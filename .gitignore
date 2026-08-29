@@ -35,6 +35,7 @@ release/
 # Gradle specific
 # ========================
 .gradle/
+.gradle-home/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 gradle-app.setting

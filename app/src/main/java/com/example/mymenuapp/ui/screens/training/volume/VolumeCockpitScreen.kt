@@ -809,29 +809,6 @@ private fun KpiDashboard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Week ${week.weekInBlock} of ${week.block.maxWeeks}",
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    autoSize = TextAutoSize.StepBased(
-                        minFontSize = 14.sp,
-                        maxFontSize = MaterialTheme.typography.titleLarge.fontSize
-                    )
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = week.block.displayName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
                     text = "RPE ${week.baseRpe}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

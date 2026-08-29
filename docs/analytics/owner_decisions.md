@@ -1181,3 +1181,46 @@ et løft.
 - **Konsekvens:** Lambdaen er nu defineret ét sted i `AnalyticsScreen` og bruges af begge kort;
   to kopier ville være husregel 6's fælde. Rullet tilbage er det `onSelectLift = {}` og
   `clickable` af rækken — og så skal 48dp-højden genovervejes, for den er der som trykmål.
+
+---
+
+## [2026-08-29] - Ejerbeslutninger for skærm: `analytics` (impeccable-scan 2026-08-29)
+
+Kilde: `docs/analytics/impeccable-scan-2026-08-29.md`. Fire fund behandlet; resten af scannet
+(C-2, AD-1, A-4, C-3, T-1) er uden for denne rundes scope og urørt.
+
+### C-1 — Back-pilen fjernes (P2)
+
+- **Ejerens beslutning:** Analytics er en top-level bundnav-fane (`rootDestination`). De øvrige fire
+  faner har ingen back-pil; Analytics må heller ikke have en. Pilen fjernes.
+- **Hvad der ændres:** `onBack`-parameteren fjernes fra `AnalyticsScreen`, og
+  `onBack = { navController.popBackStack() }` fjernes i `TrainingProgramNavHost.kt`. Topbaren falder
+  tilbage på `CompactIndustrialTopBar`'s default (`onBack = null`), som renderer "IL"-logoet — samme
+  udseende som de øvrige fire faner.
+- **Fravalgt:** at beholde pilen som "back to Log". Bunden når allerede Log på ét tryk, og en
+  top-level destination der reklamerer med "Back" er off-spec.
+- **Status:** `[EJER-BESLUTTET]`
+
+### A-2 — "+ LOG" (28dp) og kropsvægt-steppers (36dp) beholdes compact (P2)
+
+- **Ejerens beslutning:** `+ LOG` (`AnalyticsScreen.kt`, `height = 28.dp`) og kropsvægt-steppers i
+  `LogBodyweightSheet.kt:236` (`height = 36.dp`) beholdes compact. Bevidst undtagelse fra
+  48dp-touch-target-standarden, samme kategori som gitter-cellerne i Program Builder.
+- **Ingen kodeændring.** Posten findes for at en senere runde ikke "retter" dem op til 48dp uden at
+  have set denne beslutning.
+- **Status:** `[LUKKET 2026-08-29 — bevidst undtagelse, ejerens valg]`
+
+### A-1 — Vico-grafernes datapunkter: touch-only for skærmlæsere (P2) — DEFERRED
+
+- **Begrænsning:** De fire grafer bærer hver en `contentDescription`-summary, men de enkelte
+  datapunkter nås ikke af en skærmlæser — Vico håndterer touch selv, og markøren er touch-only.
+- **Beslutning:** `DEFERRED`. En løsning kræver en `semantics`-ledsager eller et per-punkt-API som
+  Vico ikke leverer — et selvstændigt spor, ikke en del af denne runde.
+- **Status:** `DEFERRED`
+
+### `AnalyticsViewModel` — ingen egen testklasse — DEFERRED
+
+- **Beslutning:** `DEFERRED`. 1245 linjer, 9 konstruktørafhængigheder, ~16 eager flows. At dække
+  `combine`/`flatMapLatest`/`debounce`-pipelinen er et stort selvstændigt spor (testinfrastruktur,
+  fixtures), uden for scope.
+- **Status:** `DEFERRED`

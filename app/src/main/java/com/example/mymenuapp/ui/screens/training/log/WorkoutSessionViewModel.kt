@@ -2324,9 +2324,14 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     // Samme kilde som loadExercisesForPicker: skifter kun den ene, viser en søgning andre
-    // data end en tom søgning.
+    // data end en tom søgning. Debounced: arket emitterer pr. tast, og kilden er et fuldt
+    // DB-JOIN, så kun den sidste søgning må ramme den — den forrige cancels med sit job.
+    private var pickerSearchJob: Job? = null
+
     fun filterExercisePicker(query: String) {
-        viewModelScope.launch {
+        pickerSearchJob?.cancel()
+        pickerSearchJob = viewModelScope.launch(ioDispatcher) {
+            delay(250)
             exerciseRepository.getAllExercisesWithPerformance().let { all ->
                 val q = query.trim()
                 val filtered = if (q.isBlank()) all else all.filter { meta ->

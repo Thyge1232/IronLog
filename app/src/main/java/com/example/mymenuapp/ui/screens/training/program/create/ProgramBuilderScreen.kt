@@ -232,6 +232,45 @@ data class ActiveInputTarget(
     val isFirstKeystroke: Boolean = true
 )
 
+/**
+ * Action callbacks handed to [ProgramBuilderContent]. Defaults are no-ops so a screenshot test can
+ * render the content with a fixed [ProgramBuilderUiState] and no ViewModel behind it.
+ */
+class ProgramBuilderActions(
+    val onBack: () -> Unit = {},
+    val onUndo: () -> Unit = {},
+    val onSaveProgramFinal: () -> Unit = {},
+    val onProgramNameChange: (String) -> Unit = {},
+    val onNameEditEnd: () -> Unit = {},
+    val onPeriodizationEditClick: () -> Unit = {},
+    val onToggleAutoSync: (Boolean) -> Unit = {},
+    val onOpenVolumeCockpit: () -> Unit = {},
+    val onToggleDayExpanded: (Long) -> Unit = {},
+    val onUpdateDayName: (Long, String) -> Unit = { _, _ -> },
+    val onAddExercise: (Long) -> Unit = {},
+    val onRequestDeleteDay: (Long) -> Unit = {},
+    val onConfirmDeleteDay: () -> Unit = {},
+    val onCancelDeleteDay: () -> Unit = {},
+    val onReorderDay: (Long, Long) -> Unit = { _, _ -> },
+    val onReorderExercise: (Long, Long) -> Unit = { _, _ -> },
+    val onCellTapped: (Long, Long, SlotField) -> Unit = { _, _, _ -> },
+    val onSwipeStep: (Long, Long, SlotField, Int) -> Unit = { _, _, _, _ -> },
+    val onApplyPreset: (Long, Long, ProgressionPreset) -> Unit = { _, _, _ -> },
+    val onRemoveExercise: (Long, Long) -> Unit = { _, _ -> },
+    val onApplyCustomStrategy: (Long, Long, String, String, String, Float) -> Unit = { _, _, _, _, _, _ -> },
+    val onApplyNotes: (Long, Long, String?) -> Unit = { _, _, _ -> },
+    val onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() },
+    val onAddDay: () -> Unit = {},
+    val onPeriodizationDismiss: () -> Unit = {},
+    val onUpdatePeriodization: (BlockType, String, Int) -> Unit = { _, _, _ -> },
+    val onNumpadInput: (String) -> Unit = {},
+    val onNumpadBackspace: () -> Unit = {},
+    val onNumpadContextAdd: (ActiveInputTarget) -> Unit = {},
+    val onNumpadContextSub: (ActiveInputTarget) -> Unit = {},
+    val onNumpadNext: () -> Unit = {},
+    val onNumpadDone: () -> Unit = {}
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ProgramBuilderScreen(
@@ -254,84 +293,11 @@ fun ProgramBuilderScreen(
         return
     }
 
-    // Arkets uge er den samme uge builderen står i — cyklus-ugen for (blok, uge-i-blok).
-    val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
-        CyclePlan.cycle[CyclePlan.currentWeekIndex(uiState.blockType, uiState.weekInBlock) ?: 0]
-    }
-
-    val volumeSummary =
-        remember(
-            uiState.days,
-            uiState.muscleGroupTargetBaselines,
-            uiState.hiddenMuscleGroups,
-            uiState.restDaysPerRotation,
-            volumeWeek
-        ) {
-            buildVolumeSummary(
-                uiState.days,
-                uiState.muscleGroupTargetBaselines,
-                uiState.hiddenMuscleGroups,
-                uiState.restDaysPerRotation,
-                volumeWeek
-            )
-        }
-
-    val listState = rememberLazyListState()
-    val fabExpanded by rememberCollapsingFabExpandedState(listState)
-
-    // Arkene lukkes ved første scroll. De er ikke-kritiske paneler over en liste der stadig kan
-    // scrolles bag dem, så et rul er i praksis "jeg vil videre" — og et halvt ark over en rullende
-    // liste er hverken lukket eller åbent.
-    //
-    // Auto-sync-arket stod også på denne liste da ændringen blev skrevet på
-    // `agents/projekt-visibility-check`. Det findes ikke mere: `modelsheet-program-builder` slettede
-    // det. Havde grenen været merget frem for skrevet af på den nuværende top, var det blevet et
-    // kald til en metode der ikke er der.
-    LaunchedEffect(listState.isScrollInProgress) {
-        // FUS-9a: closePlannedVolumeSheet-kaldet døde med arket (WP9a); periodization-sheetet
-        // er builderens aktive redigeringsflade (B1) og lukkes stadig ved scroll.
-        if (listState.isScrollInProgress) {
-            viewModel.onPeriodizationDismiss()
-        }
-    }
-    val focusManager = LocalFocusManager.current
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
-    var showActiveSaveConfirm by rememberSaveable { mutableStateOf(false) }
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-
-    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
-        val fromKeyStr = from.key as? String
-        val toKeyStr = to.key as? String
-        if (fromKeyStr != null && toKeyStr != null && fromKeyStr.startsWith("header_") && toKeyStr.startsWith(
-                "header_"
-            )
-        ) {
-            val fromDayId = fromKeyStr.removePrefix("header_").toLongOrNull()
-                ?: return@rememberReorderableLazyListState
-            val toDayId = toKeyStr.removePrefix("header_").toLongOrNull()
-                ?: return@rememberReorderableLazyListState
-            viewModel.reorderDayByKey(fromDayId, toDayId)
-        } else {
-            val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
-            val toId = to.key as? Long ?: return@rememberReorderableLazyListState
-            viewModel.reorderExerciseByKey(fromId, toId)
-        }
-    }
-
-    val haptic = LocalHapticFeedback.current
-    // BLD-07: hoisted out of DayHeader for the same reason FIX-P02-A hoisted the programme list's
-    // — the day menu is 149dp wide, opens over the row BELOW its anchor, and its fill is
-    // surfaceVariant, which measured 1.00:1 against the day band it lands on. Only the shadow told
-    // the two apart, and the next day's "+" and "⋮" were left as half-controls the eye tries to
-    // close and fails. Dimming needs the siblings to know the menu is open, and a day cannot see
-    // its siblings.
-    //
-    // Screen-level `remember`, never the ViewModel: a menu's openness is transient view state and
-    // must die with this composition rather than survive in a holder that also owns the programme.
-    var openDayMenuId by remember { mutableStateOf<Long?>(null) }
-    val anyDayMenuOpen = openDayMenuId != null
     val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val haptic = LocalHapticFeedback.current
+
     // Back no longer needs intercepting to protect unsaved work — there is none. It only has to
     // land an edit made inside the debounce window before the screen goes away.
     BackHandler(enabled = uiState.isDirty) {
@@ -387,19 +353,6 @@ fun ProgramBuilderScreen(
         }
     }
 
-    LaunchedEffect(uiState.activeInput) {
-        uiState.activeInput?.let { target ->
-            val headerIdx = dayHeaderIndex(
-                days = uiState.days,
-                expandedDayId = uiState.expandedDayId,
-                targetDayId = target.dayId
-            )
-            if (headerIdx in 0 until listState.layoutInfo.totalItemsCount) {
-                listState.animateScrollToItem(headerIdx)
-            }
-        }
-    }
-
     val selectedIds: List<Long>? = navController.currentBackStackEntry
         ?.savedStateHandle?.get<List<Long>>("selected_exercises")
     val addingToDayId = navController.currentBackStackEntry
@@ -413,6 +366,151 @@ fun ProgramBuilderScreen(
         }
     }
 
+    ProgramBuilderContent(
+        uiState = uiState,
+        canUndo = canUndo,
+        deleteConfirmDayId = deleteConfirmDayId,
+        jsonParser = viewModel.jsonParser,
+        snackbarHostState = snackbarHostState,
+        actions = ProgramBuilderActions(
+            onBack = { viewModel.flushPendingSave(); onBack() },
+            onUndo = viewModel::undo,
+            onSaveProgramFinal = viewModel::saveProgramFinal,
+            onProgramNameChange = viewModel::onProgramNameChange,
+            onNameEditEnd = viewModel::onNameEditEnd,
+            onPeriodizationEditClick = viewModel::onPeriodizationEditClick,
+            onToggleAutoSync = viewModel::onToggleAutoSync,
+            onOpenVolumeCockpit = viewModel::openVolumeCockpit,
+            onToggleDayExpanded = viewModel::toggleDayExpanded,
+            onUpdateDayName = viewModel::updateDayName,
+            onAddExercise = { dayId ->
+                navController.currentBackStackEntry?.savedStateHandle?.set("adding_to_day_id", dayId)
+                navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
+            },
+            onRequestDeleteDay = viewModel::requestDeleteDay,
+            onConfirmDeleteDay = viewModel::confirmDeleteDay,
+            onCancelDeleteDay = viewModel::cancelDeleteDay,
+            onReorderDay = viewModel::reorderDayByKey,
+            onReorderExercise = viewModel::reorderExerciseByKey,
+            onCellTapped = viewModel::onCellTapped,
+            onSwipeStep = viewModel::onSwipeStep,
+            onApplyPreset = viewModel::applyPreset,
+            onRemoveExercise = viewModel::removeExerciseFromDay,
+            onApplyCustomStrategy = viewModel::applyCustomStrategy,
+            onApplyNotes = viewModel::applyNotes,
+            onFetchHistoryNotes = viewModel::getPreviousNotesForExercise,
+            onAddDay = viewModel::addDay,
+            onPeriodizationDismiss = viewModel::onPeriodizationDismiss,
+            onUpdatePeriodization = viewModel::updatePeriodization,
+            onNumpadInput = viewModel::onNumpadInput,
+            onNumpadBackspace = viewModel::onNumpadBackspace,
+            onNumpadContextAdd = viewModel::onNumpadContextAdd,
+            onNumpadContextSub = viewModel::onNumpadContextSub,
+            onNumpadNext = viewModel::onNumpadNext,
+            onNumpadDone = viewModel::onNumpadDone
+        )
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun ProgramBuilderContent(
+    uiState: ProgramBuilderUiState,
+    canUndo: Boolean,
+    deleteConfirmDayId: Long?,
+    jsonParser: Json,
+    snackbarHostState: SnackbarHostState,
+    actions: ProgramBuilderActions,
+    modifier: Modifier = Modifier
+) {
+    // Arkets uge er den samme uge builderen står i — cyklus-ugen for (blok, uge-i-blok).
+    val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
+        CyclePlan.cycle[CyclePlan.currentWeekIndex(uiState.blockType, uiState.weekInBlock) ?: 0]
+    }
+
+    val volumeSummary =
+        remember(
+            uiState.days,
+            uiState.muscleGroupTargetBaselines,
+            uiState.hiddenMuscleGroups,
+            uiState.restDaysPerRotation,
+            volumeWeek
+        ) {
+            buildVolumeSummary(
+                uiState.days,
+                uiState.muscleGroupTargetBaselines,
+                uiState.hiddenMuscleGroups,
+                uiState.restDaysPerRotation,
+                volumeWeek
+            )
+        }
+
+    val listState = rememberLazyListState()
+    val fabExpanded by rememberCollapsingFabExpandedState(listState)
+
+    // Arkene lukkes ved første scroll. De er ikke-kritiske paneler over en liste der stadig kan
+    // scrolles bag dem, så et rul er i praksis "jeg vil videre" — og et halvt ark over en rullende
+    // liste er hverken lukket eller åbent.
+    //
+    // Auto-sync-arket stod også på denne liste da ændringen blev skrevet på
+    // `agents/projekt-visibility-check`. Det findes ikke mere: `modelsheet-program-builder` slettede
+    // det. Havde grenen været merget frem for skrevet af på den nuværende top, var det blevet et
+    // kald til en metode der ikke er der.
+    LaunchedEffect(listState.isScrollInProgress) {
+        // FUS-9a: closePlannedVolumeSheet-kaldet døde med arket (WP9a); periodization-sheetet
+        // er builderens aktive redigeringsflade (B1) og lukkes stadig ved scroll.
+        if (listState.isScrollInProgress) {
+            actions.onPeriodizationDismiss()
+        }
+    }
+    val focusManager = LocalFocusManager.current
+    var showActiveSaveConfirm by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
+        val fromKeyStr = from.key as? String
+        val toKeyStr = to.key as? String
+        if (fromKeyStr != null && toKeyStr != null && fromKeyStr.startsWith("header_") && toKeyStr.startsWith(
+                "header_"
+            )
+        ) {
+            val fromDayId = fromKeyStr.removePrefix("header_").toLongOrNull()
+                ?: return@rememberReorderableLazyListState
+            val toDayId = toKeyStr.removePrefix("header_").toLongOrNull()
+                ?: return@rememberReorderableLazyListState
+            actions.onReorderDay(fromDayId, toDayId)
+        } else {
+            val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
+            val toId = to.key as? Long ?: return@rememberReorderableLazyListState
+            actions.onReorderExercise(fromId, toId)
+        }
+    }
+
+    val haptic = LocalHapticFeedback.current
+    // BLD-07: hoisted out of DayHeader for the same reason FIX-P02-A hoisted the programme list's
+    // — the day menu is 149dp wide, opens over the row BELOW its anchor, and its fill is
+    // surfaceVariant, which measured 1.00:1 against the day band it lands on. Only the shadow told
+    // the two apart, and the next day's "+" and "⋮" were left as half-controls the eye tries to
+    // close and fails. Dimming needs the siblings to know the menu is open, and a day cannot see
+    // its siblings.
+    //
+    // Screen-level `remember`, never the ViewModel: a menu's openness is transient view state and
+    // must die with this composition rather than survive in a holder that also owns the programme.
+    var openDayMenuId by remember { mutableStateOf<Long?>(null) }
+    val anyDayMenuOpen = openDayMenuId != null
+    LaunchedEffect(uiState.activeInput) {
+        uiState.activeInput?.let { target ->
+            val headerIdx = dayHeaderIndex(
+                days = uiState.days,
+                expandedDayId = uiState.expandedDayId,
+                targetDayId = target.dayId
+            )
+            if (headerIdx in 0 until listState.layoutInfo.totalItemsCount) {
+                listState.animateScrollToItem(headerIdx)
+            }
+        }
+    }
+
     if (showActiveSaveConfirm) {
         // destructive = false: this one already used a plain SAVE rather than an error-tinted
         // label, because saving a programme destroys nothing — the body says so outright.
@@ -422,7 +520,7 @@ fun ProgramBuilderScreen(
             confirmLabel = "SAVE",
             onConfirm = {
                 showActiveSaveConfirm = false
-                viewModel.saveProgramFinal()
+                actions.onSaveProgramFinal()
             },
             onDismiss = { showActiveSaveConfirm = false },
             destructive = false
@@ -441,12 +539,13 @@ fun ProgramBuilderScreen(
             title = "Delete $deleteDayName?",
             body = "All exercises in this day will be removed.",
             confirmLabel = "DELETE",
-            onConfirm = { viewModel.confirmDeleteDay() },
-            onDismiss = { viewModel.cancelDeleteDay() }
+            onConfirm = { actions.onConfirmDeleteDay() },
+            onDismiss = { actions.onCancelDeleteDay() }
         )
     }
 
     Scaffold(
+        modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             val modeLabel = when {
@@ -484,13 +583,13 @@ fun ProgramBuilderScreen(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
-                onBack = { viewModel.flushPendingSave(); onBack() },
+                onBack = actions.onBack,
                 actions = {
                     if (canUndo) {
                         IconButton(
                             onClick = {
                                 haptic.perform(TouchRole.COMMIT)
-                                viewModel.undo()
+                                actions.onUndo()
                             },
                             modifier = Modifier.size(48.dp)
                         ) {
@@ -548,7 +647,7 @@ fun ProgramBuilderScreen(
                                     showActiveSaveConfirm = true
                                 } else {
                                     haptic.perform(TouchRole.COMMIT)
-                                    viewModel.saveProgramFinal()
+                                    actions.onSaveProgramFinal()
                                 }
                             }
                             // canSave is name-present AND at-least-one-day. Failing it used to
@@ -644,7 +743,7 @@ fun ProgramBuilderScreen(
                     ) {
                         BasicTextField(
                             value = uiState.programName,
-                            onValueChange = viewModel::onProgramNameChange,
+                            onValueChange = actions.onProgramNameChange,
                             textStyle = MaterialTheme.typography.headlineLarge.copy(
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onBackground
@@ -652,7 +751,11 @@ fun ProgramBuilderScreen(
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .onFocusChanged { if (!it.isFocused) viewModel.onNameEditEnd() },
+                                .onFocusChanged { if (!it.isFocused) actions.onNameEditEnd() }
+                                .semantics {
+                                    contentDescription = if (uiState.programName.isBlank()) "Program name"
+                                                        else "Program name: ${uiState.programName}"
+                                },
                             decorationBox = { innerTextField ->
                                 Box(
                                     modifier = Modifier.fillMaxWidth(),
@@ -702,7 +805,7 @@ fun ProgramBuilderScreen(
                             icon = Icons.Default.Timeline,
                             label = "Periodization",
                             subtitle = periodizationValue,
-                            onClick = { viewModel.onPeriodizationEditClick() }
+                            onClick = { actions.onPeriodizationEditClick() }
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -741,7 +844,7 @@ fun ProgramBuilderScreen(
                                 role = Role.Switch
                                 toggleableState = ToggleableState(uiState.autoSyncTargets)
                             },
-                            onClick = { viewModel.onToggleAutoSync(!uiState.autoSyncTargets) }
+                            onClick = { actions.onToggleAutoSync(!uiState.autoSyncTargets) }
                         ) {
                             AutoSyncStatusPill(on = uiState.autoSyncTargets)
                         }
@@ -764,7 +867,7 @@ fun ProgramBuilderScreen(
                         IronLogSettingRow(
                             icon = Icons.Default.BarChart,
                             label = "Volume",
-                            onClick = { viewModel.openVolumeCockpit() }
+                            onClick = { actions.onOpenVolumeCockpit() }
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -840,20 +943,10 @@ fun ProgramBuilderScreen(
                                             isMenuOpen = openDayMenuId == day.id,
                                             onMenuOpen = { openDayMenuId = day.id },
                                             onMenuDismiss = { openDayMenuId = null },
-                                            onToggle = { viewModel.toggleDayExpanded(day.id) },
-                                            onNameChange = { viewModel.updateDayName(day.id, it) },
-                                            onAddExercise = {
-                                                navController.currentBackStackEntry?.savedStateHandle?.set(
-                                                    "adding_to_day_id",
-                                                    day.id
-                                                )
-                                                navController.navigate(
-                                                    Screen.ExerciseLibrary(
-                                                        isSelectionMode = true
-                                                    )
-                                                )
-                                            },
-                                            onRemoveDay = { viewModel.requestDeleteDay(day.id) }
+                                            onToggle = { actions.onToggleDayExpanded(day.id) },
+                                            onNameChange = { actions.onUpdateDayName(day.id, it) },
+                                            onAddExercise = { actions.onAddExercise(day.id) },
+                                            onRemoveDay = { actions.onRequestDeleteDay(day.id) }
                                         )
                                     }
                                 }
@@ -881,27 +974,27 @@ fun ProgramBuilderScreen(
                             val onCellTap = remember(day.id, slot.id) {
                                 { field: SlotField ->
                                     focusManager.clearFocus()
-                                    viewModel.onCellTapped(day.id, slot.id, field)
+                                    actions.onCellTapped(day.id, slot.id, field)
                                 }
                             }
                             val onSwipeStep = remember(day.id, slot.id) {
                                 { field: SlotField, delta: Int ->
-                                    viewModel.onSwipeStep(day.id, slot.id, field, delta)
+                                    actions.onSwipeStep(day.id, slot.id, field, delta)
                                 }
                             }
                             val onUpdatePreset = remember(day.id, slot.id) {
                                 { preset: ProgressionPreset ->
-                                    viewModel.applyPreset(day.id, slot.id, preset)
+                                    actions.onApplyPreset(day.id, slot.id, preset)
                                 }
                             }
                             val onRemove = remember(day.id, slot.id) {
                                 {
-                                    viewModel.removeExerciseFromDay(day.id, slot.id)
+                                    actions.onRemoveExercise(day.id, slot.id)
                                 }
                             }
                             val onSaveCustom = remember(day.id, slot.id) {
                                 { dayId: Long, slotId: Long, newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
-                                    viewModel.applyCustomStrategy(
+                                    actions.onApplyCustomStrategy(
                                         dayId,
                                         slotId,
                                         newJson,
@@ -912,7 +1005,7 @@ fun ProgramBuilderScreen(
                                 }
                             }
                             val onSaveNotes = remember(day.id, slot.id) {
-                                { notes: String? -> viewModel.applyNotes(day.id, slot.id, notes) }
+                                { notes: String? -> actions.onApplyNotes(day.id, slot.id, notes) }
                             }
 
                             val isFocused by remember(slot.id) {
@@ -942,7 +1035,7 @@ fun ProgramBuilderScreen(
                                     ExerciseGridRow(
                                         slot = slot,
                                         dayId = day.id,
-                                        jsonParser = viewModel.jsonParser,
+                                        jsonParser = jsonParser,
                                         dragHandleModifier = Modifier.longPressDraggableHandle(),
                                         isFocused = isFocused,
                                         focusField = focusField,
@@ -953,9 +1046,7 @@ fun ProgramBuilderScreen(
                                         onRemove = onRemove,
                                         onSaveCustom = onSaveCustom,
                                         onSaveNotes = onSaveNotes,
-                                        onFetchHistoryNotes = { exId: Long ->
-                                            viewModel.getPreviousNotesForExercise(exId)
-                                        }
+                                        onFetchHistoryNotes = actions.onFetchHistoryNotes,
                                     )
                                 }
                             }
@@ -967,7 +1058,7 @@ fun ProgramBuilderScreen(
                     IronLogSecondaryButton(
                         text = "Add Training Day",
                         icon = Icons.Default.Add,
-                        onClick = { viewModel.addDay() },
+                        onClick = { actions.onAddDay() },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding, vertical = 24.dp)
@@ -996,9 +1087,9 @@ fun ProgramBuilderScreen(
                         currentWeek = uiState.currentWeek,
                         progressionScheme = uiState.progressionScheme
                     ),
-                    onDismiss = { viewModel.onPeriodizationDismiss() },
+                    onDismiss = { actions.onPeriodizationDismiss() },
                     onSave = { blockType, scheme, week ->
-                        viewModel.updatePeriodization(blockType, scheme, week)
+                        actions.onUpdatePeriodization(blockType, scheme, week)
                     }
                 )
             }
@@ -1048,12 +1139,12 @@ fun ProgramBuilderScreen(
                             echoContext = echoContext,
                             showNextButton = true,
                             showDoneButton = true,
-                            onKeyPress = viewModel::onNumpadInput,
-                            onBackspace = viewModel::onNumpadBackspace,
-                            onContextAdd = { viewModel.onNumpadContextAdd(active) },
-                            onContextSub = { viewModel.onNumpadContextSub(active) },
-                            onNext = viewModel::onNumpadNext,
-                            onDone = viewModel::onNumpadDone
+                            onKeyPress = actions.onNumpadInput,
+                            onBackspace = actions.onNumpadBackspace,
+                            onContextAdd = { actions.onNumpadContextAdd(active) },
+                            onContextSub = { actions.onNumpadContextSub(active) },
+                            onNext = actions.onNumpadNext,
+                            onDone = actions.onNumpadDone
                         ),
                         modifier = Modifier
                     )

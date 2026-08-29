@@ -202,7 +202,7 @@ fun MuscleTargetEditorSheet(
                 contentPadding = PaddingValues(horizontal = DialogPadding, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(MuscleGroup.entries) { muscle ->
+                items(MuscleGroup.entries, key = { it.name }) { muscle ->
                     val baseline = targetsState[muscle] ?: getDefaultTarget(muscle)
                     val effective = computeEffectiveTarget(muscle, baseline, volumeMultiplier)
                     val isHidden = hiddenMuscles.contains(muscle)

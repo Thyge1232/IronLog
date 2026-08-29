@@ -506,4 +506,131 @@ en runde.
 - **Verifikation:** `WorkoutSessionPageTest` unit tests (grønne), `tools/detect_antipatterns.py` (grøn), `./gradlew testDebugUnitTest` & `./gradlew assembleDebug`.
 - **Resterende risiko:** Ingen.
 
+---
+
+## [2026-08-29] - Implementering: `logging` (#P2-SEARCH-DEBOUNCE)
+
+- **Handoff-fil:** `docs/logging/impeccable-scan-2026-08-29.md` [P2] "Picker-søgning re-henter hele
+  øvelsesbiblioteket pr. tastetryk".
+- **Status:** `IMPLEMENTED` (uverificeret — orkestratoren kører portene centralt)
+- **Severity:** Minor (performance)
+- **Problem:** Hver tast i "Search exercises..." kaldte `filterExercisePicker` →
+  `getAllExercisesWithPerformance()` — et JOIN over hele øvelsestabellen — forfra, uden debounce og
+  uden at afbryde den forrige forespørgsel.
+- **Ærlig vurdering før ændring:** Søgningen er **ikke** et rent in-memory filter. Den re-henter
+  kilden pr. tast, så "ikke nødvendig (in-memory filter)" gælder ikke — debounce er berettiget.
+- **Tilvalgt løsning:** `WorkoutSessionViewModel.filterExercisePicker` debouncer 250ms på den
+  **injicerede** `ioDispatcher` (regel 1 — ingen hardcoded `Dispatchers.*`) og holder et
+  `pickerSearchJob: Job?`, som `cancel()`es før hver ny søgning. Kun den sidste søgning rammer
+  DB'en, og en in-flight forespørgsel afbrydes når brugeren skriver videre.
+- **Fravalgte alternativer:**
+  - *Cache den ufiltrerede liste i VM* (scannets anden anbefaling). Fravalgt: bredere ændring
+    (cache-livscyklus + invalidering ved øvelsesredigering), og debounce alene løser det målte
+    symptom. Kan tages som eget ID.
+  - *Debounce i sheeten (`QuickExercisePickerSheet`).* Fravalgt: debounce hører til den der ejer
+    den dyre kilde (VM'en); sheeten forbliver en dum renderer.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionViewModel.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionViewModelTest.kt`
+- **Verifikation:** Ikke bygget (ingen Gradle i denne runde — orkestratoren kører portene).
+  Tests opdateret: `settleSearch()` = `advanceTimeBy(250)` + `runCurrent()` på den delte
+  test-scheduler efter hvert `filterExercisePicker`-kald i de seks picker-tests — bevidst
+  `advanceTimeBy`, ikke `advanceUntilIdle` (regel 27: midnats-loopet). **Central testkørsel skal
+  bekræfte** `WorkoutSessionViewModelTest` (seks picker-tests) + at intet andet rører
+  `filterExercisePicker` (kalder: kun `WorkoutCalendarScreen.kt:280`).
+- **Resterende risiko:** 250ms er konservativt; med et meget stort bibliotek kører ét JOIN pr.
+  indtastnings-pause. `exercisePickerQuery` opdateres nu først efter debounce (sammen med
+  resultaterne), så "No matches"-tomtilstanden viser den debouncede forespørgsel — konsistent, men
+  med 250ms forsinkelse på selve tomtilstands-teksten. Tekstfeltet er upåvirket (det læser
+  `localQuery`, ikke `searchQuery`).
+
+---
+
+## [2026-08-29] - Implementering: `logging` (#P3-SETACTIONPILL-KOMMENTAR)
+
+- **Handoff-fil:** `docs/logging/impeccable-scan-2026-08-29.md` [P3] "Stale kommentar: SetActionPill
+  påstår 36dp, koden giver 48dp".
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low (dokumentationsdrift)
+- **Problem:** Kommentaren over `SetActionPill` (`WorkoutSessionComponents.kt:1313-1317`) påstod
+  "36dp, not the 48dp action height … still 36dp tall", mens koden sætter
+  `defaultMinSize(minHeight = 48.dp)` (`:1339`).
+- **Tilvalgt løsning:** Ren kommentarrettelse. Kommentaren siger nu at pillen har 48dp
+  minimumshøjde (standard touch target), og den forældede "36dp frem for 48dp"-begrundelse er
+  fjernet. Ingen adfærdsændring — `defaultMinSize(minHeight = 48.dp)` er urørt.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- **Verifikation:** Kommentarrettelse; koden (`:1339`) er læst og matcher nu teksten. Ingen build
+  nødvendig.
+
+---
+
+## [2026-08-29] - Behandlet uden kodeændring: `logging` (#P2-BACKHANDLER)
+
+- **Handoff-fil:** `docs/logging/impeccable-scan-2026-08-29.md` [P2] "Ubetinget BackHandler på aktiv
+  session hijacker system-Back".
+- **Status:** `SKIPPED — beholdt som den er (ejerbeslutning)`
+- **Beslutning:** `WorkoutSessionScreen.kt:91-93` ændres **ikke**.
+- **Begrundelse:** Guarden er bevidst: Back på en aktiv session advarer ved uloggede sæt
+  (`if (hasIncompleteSets) showJumpConfirm = true else onGoToToday()`). Det matcher appens egen
+  regel om ikke at miste input ved Back — samme beskyttelse som numpad-Back committer pending input
+  (`WorkoutCalendarScreen.kt:243-246`). Scannets indvending (at Back på en tom-i-dag-tilstand gør
+  ingenting) er reel, men at afgrænse den ville ændre adfærden på et sted der bevidst vægter
+  data-sikkerhed over "system Back always works".
+- **Filer ændret:** ingen.
+
+---
+
+## [2026-08-29] - Behandlet uden kodeændring: `logging` (#P2-8SP)
+
+- **Handoff-fil:** `docs/logging/impeccable-scan-2026-08-29.md` [P2] "8sp dag-type-label i
+  datostriben er under læsbarhedsgulvet".
+- **Status:** `SKIPPED — beholdt som bevidst undtagelse`
+- **Begrundelse:** se `owner_decisions.md` (#P2-8SP). Kort: 8sp er dag-type-tier, ikke en
+  akse-label; "12sp er minimum"-kommentaren gælder `IronLogAxisLabel`; ejerens stående regel er at
+  beholde 8sp.
+- **Filer ændret:** ingen.
+
+---
+
+## [2026-08-29] - Behandlet uden kodeændring: `logging` (#P3-DYNCOLOR)
+
+- **Handoff-fil:** `docs/logging/impeccable-scan-2026-08-29.md` [P3] "Dynamic Color er implementeret
+  men aldrig aktiveret".
+- **Status:** `SKIPPED — bevidst fravalg, nu dokumenteret`
+- **Begrundelse:** se `owner_decisions.md` (#P3-DYNCOLOR). Kort: statisk industrielt skema +
+  `signalPalette` overlever ikke wallpaper-tinting; fravalget er brand- og signal-begrundet. Ingen
+  kodeændring (scannets anbefaling var netop at *dokumentere*).
+- **Filer ændret:** ingen.
+
+---
+
+## [2026-08-29] - Ikke behandlet: `logging` (#P3-REDUCE-MOTION)
+
+- **Handoff-fil:** `docs/logging/impeccable-scan-2026-08-29.md` [P3] "Reduce Motion respekteres
+  ikke".
+- **Status:** `DEFERRED`
+- **Problem:** `WorkoutCalendarScreen.kt:448-449` (`expandVertically()` + `fadeIn(tween(150))`) og
+  `:724-725` (`slideInVertically`/`slideOutVertically` på numpad) ignorerer systemets
+  "fjern animationer"; ingen `LocalMotionDurationScale`/`reduceMotion` i `main/`.
+- **Hvorfor DEFERRED:** En korrekt løsning kræver at gate hver animation på
+  `LocalMotionDurationScale` (eller `context.settings` animation scale) med crossfade/instant
+  fallback — en bred ændring over flere komposabler i LOG-pakken, uden for denne rundes to
+  navngivne kodeændringer. Ikke bygget; markeret til en selvstændig runde (`$impeccable animate`).
+- **Filer ændret:** ingen.
+
+---
+
+## [2026-08-29] - Ikke behandlet: `logging` (#P3-NOTIF-DRAWABLES)
+
+- **Handoff-fil:** `docs/logging/impeccable-scan-2026-08-29.md` [P3] "Notifikationen bruger
+  platform-drawables, ikke Material-ikoner".
+- **Status:** `DEFERRED`
+- **Problem:** `WorkoutTimerService.kt:251,254-255` bruger `android.R.drawable.ic_menu_today`,
+  `ic_input_add`, `ic_media_next` — det eneste sted i LOG-flowet uden for Material-symbolikken.
+- **Hvorfor DEFERRED:** Off-screen og minor (ikon-drift i notifikationen). At skifte kræver egne
+  Material-vektorer eller app-drawables i `WorkoutTimerService` — en ændring der rører
+  `NotificationCompat.Builder` og skal verificeres på enheden (som ikke er i brug denne runde).
+  Markeret som polish-følge (`$impeccable polish`).
+- **Filer ændret:** ingen.
+
 

@@ -312,4 +312,43 @@ gennemsynet er sakket bagud — ikke om at der er truffet for mange beslutninger
 - **Konsekvens:** 100% konsistent visuelt udtryk for aktiv numpad/swipe-celle på tværs af Program Builder og Logging-skærmen.
 - **Status:** `[EJER-VALGT — Grill-me Mulighed A]`
 
+---
+
+## [2026-08-29] - Ejerbeslutning for skærm: `logging` (#P2-8SP)
+
+- **Kilde:** `docs/logging/impeccable-scan-2026-08-29.md` [P2] "8sp dag-type-label i datostriben er
+  under læsbarhedsgulvet".
+- **Konflikt/Tvetydighed:** Scannet påpeger at `IronLogLabelMicro` (`8.sp`, `Theme.kt:306`) i
+  datostriben (`DateStrip.kt:290`) ligger under appens egen "12sp er minimum"-kommentar
+  (`Theme.kt:315-317`). Den kommentar beskriver dog `IronLogAxisLabel` — en akse-tier, ikke
+  dag-type-tier i datostriblen.
+- **Beslutning:** **Behold 8sp.** Ingen kodeændring. Det er en bevidst undtagelse, ikke en fejl.
+- **Begrundelse:** Dag-type-labelen er med vilje skærmens mindste tekst og underordnet alt andet.
+  Ejeren har markeret størrelsen som "standing rule for this screen" — #L4 og #Q1 ovenfor afviser
+  begge at hæve den, og #Q1's begrundelse (3,3dp luft i cellen i alt) gælder stadig. Kontrasten er
+  allerede løst på tokens (#L4, `RestDayMarkerAlpha`), så teksten er lille, ikke ulæselig.
+- **Konsekvens:** Scannets P2 står åbent som en bevidst afvigelse fra 12sp-kommentaren, der kun
+  gælder `IronLogAxisLabel`. En fremtidig hævning rører datostriblens cellegeometri
+  (`DateStrip.kt:84-88`), som i dag ikke har plads til den.
+- **Status:** `[LUKKET 2026-08-29 — bevidst undtagelse, ejerens stående regel]`
+
+---
+
+## [2026-08-29] - Ejerbeslutning for skærm: `logging` (#P3-DYNCOLOR)
+
+- **Kilde:** `docs/logging/impeccable-scan-2026-08-29.md` [P3] "Dynamic Color er implementeret men
+  aldrig aktiveret".
+- **Konflikt/Tvetydighed:** M3 anbefaler Dynamic Color "hvor det passer". Appen har grenen bygget
+  (`Theme.kt:885-897`, `dynamicColor = false`; `MainActivity.kt` sender den ikke), men fravalget
+  stod ikke skrevet nogen steder.
+- **Beslutning:** **Bevidst fravalgt — behold statisk industrielt skema.** Ingen kodeændring.
+- **Begrundelse:** Appen har et statisk industrielt skema med et separat `signalPalette`
+  (rød/grøn/grå signalering til progression) og målte kontrastforhold pr. tema. Wallpaper-tinting
+  ville farve `primary`/`onSurface` efter tapetet og dermed bryde signal-palettens kalibrering og
+  den industrielle identitet. Et statisk skema er desuden forudsigeligt for en "træt
+  hjerne"-bruger — samme farve betyder det samme hver dag.
+- **Konsekvens:** Ingen brugerpåvirkning (statisk fallback findes). Scannets anbefaling om at
+  *dokumentere* fravalget er opfyldt her.
+- **Status:** `[LUKKET 2026-08-29 — bevidst fravalg, brand- og signal-begrundet]`
+
 

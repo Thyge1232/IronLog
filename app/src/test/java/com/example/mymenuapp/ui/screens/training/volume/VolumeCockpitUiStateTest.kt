@@ -121,8 +121,6 @@ class VolumeCockpitUiStateTest {
     fun `kpi cards show block status and total targets`() {
         setContent(weekIndex = 0)   // ACC u. 1: uge 1 ER referencen → ingen baseline linje
         compose.onNodeWithText("Block Status").assertIsDisplayed()
-        compose.onNodeWithText("Week 1 of 4").assertIsDisplayed()
-        compose.onNodeWithText("Accumulation").assertIsDisplayed()
         compose.onNodeWithText("RPE 7.0").assertIsDisplayed()
         compose.onNodeWithText("Total Targets").assertIsDisplayed()
         compose.onNodeWithText("24 / 100").assertIsDisplayed()

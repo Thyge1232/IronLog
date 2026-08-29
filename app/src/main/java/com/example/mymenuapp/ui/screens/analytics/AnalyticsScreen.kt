@@ -255,7 +255,6 @@ private enum class AnalyticsTab(val label: String) {
 
 @Composable
 fun AnalyticsScreen(
-    onBack: () -> Unit,
     // AC3: the AI export left the bottom bar, because a tab is somewhere you return to and that
     // screen is a way out — it builds a prompt and hands it to another app. Here it sits beside
     // the numbers it exports, which is where someone is standing when they want it.
@@ -273,15 +272,53 @@ fun AnalyticsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val kpiData by viewModel.kpiData.collectAsStateWithLifecycle()
+
+    AnalyticsContent(
+        uiState = uiState,
+        kpiData = kpiData,
+        onNavigateToAiExport = onNavigateToAiExport,
+        onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
+        onSelectExercise = { viewModel.onEvent(AnalyticsEvent.SelectExercise(it)) },
+        onLogBodyweight = { weight, date -> viewModel.logBodyweight(weight, date) },
+        onToggleKeyLiftPicker = { viewModel.toggleKeyLiftPicker(it) },
+        onToggleKeyLiftPinned = { id, pinned -> viewModel.toggleKeyLiftPinned(id, pinned) },
+        strengthModelProducer = viewModel.oneRMModelProducer,
+        relativeStrengthModelProducer = viewModel.relativeStrengthModelProducer,
+        volumeModelProducer = viewModel.volumeModelProducer,
+        readinessModelProducer = viewModel.readinessModelProducer,
+        today = remember { LocalDate.now() }
+    )
+}
+
+/**
+ * [AnalyticsScreen] without its ViewModel: state, callbacks and Vico model producers are passed
+ * in, so a screenshot golden can pin the date and feed fixed series under [LocalInspectionMode]
+ * instead of building the eight-repository [AnalyticsViewModel]. Behaviour-neutral — the screen
+ * is the only production caller and passes its collected state straight through.
+ */
+@Composable
+internal fun AnalyticsContent(
+    uiState: AnalyticsUiState,
+    kpiData: AnalyticsKpiData,
+    onNavigateToAiExport: () -> Unit,
+    onSelectPeriod: (ChartPeriod) -> Unit,
+    onSelectExercise: (Long) -> Unit,
+    onLogBodyweight: (Double, LocalDate) -> Unit,
+    onToggleKeyLiftPicker: (Boolean) -> Unit,
+    onToggleKeyLiftPinned: (Long, Boolean) -> Unit,
+    strengthModelProducer: CartesianChartModelProducer,
+    relativeStrengthModelProducer: CartesianChartModelProducer,
+    volumeModelProducer: CartesianChartModelProducer,
+    readinessModelProducer: CartesianChartModelProducer,
+    today: LocalDate = LocalDate.now()
+) {
     val selectedExerciseName =
         uiState.availableExercises.find { it.id == uiState.selectedExerciseId }?.name
     // R5: surface the concrete date window the charts plot, so the lifter never has
     // to count ISO weeks backwards from "today". Computed once per period (remembered);
     // the per-chart startDate stays local to each card (unchanged, out of R5 scope).
-    val today = remember { LocalDate.now() }
     val periodStart = remember(uiState.selectedPeriod, today) {
         val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
         if (uiState.selectedPeriod.weeks >= 52) base.withDayOfMonth(1)
@@ -331,7 +368,7 @@ fun AnalyticsScreen(
     // One definition, two callers: the PR rows and PR-14's block-lift rows are the same gesture on
     // the same tab, and two copies would be husregel 6's trap one card apart.
     val openLift: (Long) -> Unit = { exerciseId ->
-        viewModel.onEvent(AnalyticsEvent.SelectExercise(exerciseId))
+        onSelectExercise(exerciseId)
         scope.launch {
             // A15: to the top, not to wherever the Exercise tab was left. Verified on device: a
             // tap on the Hack Squat row landed halfway down its Form Gap card, because the tab
@@ -364,7 +401,6 @@ fun AnalyticsScreen(
                     // what stops the two being a duplicate: "4 weeks" as a control and
                     // "W28–W32 · Jul 6–Aug 12" as the window it resolves to.
                     subtitle = dateRangeLabel,
-                    onBack = onBack,
                     actions = {
                         IconButton(onClick = onNavigateToAiExport) {
                             Icon(
@@ -430,7 +466,7 @@ fun AnalyticsScreen(
                 selectedPeriod = uiState.selectedPeriod,
                 onSelectPeriod = {
                     haptic.perform(TouchRole.TICK)
-                    viewModel.onEvent(AnalyticsEvent.SelectPeriod(it))
+                    onSelectPeriod(it)
                 },
                 // currentPage, not targetPage: targetPage flips the moment a drag begins, so the
                 // exercise half would vanish on any stray horizontal touch. currentPage changes
@@ -480,7 +516,8 @@ fun AnalyticsScreen(
                             item {
                                 StrengthCard(
                                     uiState = uiState,
-                                    strengthModelProducer = viewModel.oneRMModelProducer,
+                                    strengthModelProducer = strengthModelProducer,
+                                    today = today,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -504,11 +541,9 @@ fun AnalyticsScreen(
                                 // got stronger or because they got heavier.
                                 RelativeStrengthCard(
                                     uiState = uiState,
-                                    relativeStrengthModelProducer =
-                                        viewModel.relativeStrengthModelProducer,
-                                    onLogBodyweight = { weight, date ->
-                                        viewModel.logBodyweight(weight, date)
-                                    },
+                                    relativeStrengthModelProducer = relativeStrengthModelProducer,
+                                    onLogBodyweight = onLogBodyweight,
+                                    clockToday = today,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -517,8 +552,9 @@ fun AnalyticsScreen(
                             item {
                                 VolumeCard(
                                     uiState = uiState,
-                                    volumeModelProducer = viewModel.volumeModelProducer,
+                                    volumeModelProducer = volumeModelProducer,
                                     kpiData = kpiData,
+                                    today = today,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -545,7 +581,7 @@ fun AnalyticsScreen(
                             item {
                                 OverallCard(
                                     keyLiftPrs = uiState.keyLiftPrs,
-                                    onEditKeyLifts = { viewModel.toggleKeyLiftPicker(true) },
+                                    onEditKeyLifts = { onToggleKeyLiftPicker(true) },
                                     frequency = uiState.frequency,
                                     rpe = uiState.rpeAdherence,
                                     duration = uiState.sessionDuration,
@@ -559,7 +595,8 @@ fun AnalyticsScreen(
                             item {
                                 ReadinessCard(
                                     uiState = uiState,
-                                    readinessModelProducer = viewModel.readinessModelProducer,
+                                    readinessModelProducer = readinessModelProducer,
+                                    today = today,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = ScreenPadding)
@@ -599,7 +636,7 @@ fun AnalyticsScreen(
             exercises = uiState.availableExercises,
             selectedId = uiState.selectedExerciseId,
             onSelect = {
-                viewModel.onEvent(AnalyticsEvent.SelectExercise(it))
+                onSelectExercise(it)
                 showExercisePicker = false
             },
             onDismiss = { showExercisePicker = false }
@@ -610,8 +647,8 @@ fun AnalyticsScreen(
         KeyLiftPickerSheet(
             exercises = uiState.availableExercises,
             pinnedIds = uiState.pinnedKeyLiftIds,
-            onTogglePinned = { id, pinned -> viewModel.toggleKeyLiftPinned(id, pinned) },
-            onDismiss = { viewModel.toggleKeyLiftPicker(false) }
+            onTogglePinned = { id, pinned -> onToggleKeyLiftPinned(id, pinned) },
+            onDismiss = { onToggleKeyLiftPicker(false) }
         )
     }
 }
@@ -709,14 +746,14 @@ private fun KpiTile(
 private fun StrengthCard(
     uiState: AnalyticsUiState,
     strengthModelProducer: CartesianChartModelProducer,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.now()
 ) {
 
 
     val labelColor = MaterialTheme.colorScheme.onSurface
     val isYearly = uiState.selectedPeriod.weeks >= 52
 
-    val today = remember { LocalDate.now() }
     val startDate = remember(uiState.selectedPeriod, today) {
         val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
         if (isYearly) base.withDayOfMonth(1)
@@ -749,7 +786,7 @@ private fun StrengthCard(
         )
     }
 
-    val rangeProvider = remember(isYearly, periodDays, startDate, yStep) {
+    val rangeProvider = remember(isYearly, periodDays, startDate, today, yStep) {
         object : CartesianLayerRangeProvider {
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double {
@@ -762,7 +799,7 @@ private fun StrengthCard(
                     // one month wider than Fatigue and Volume directly below it.
                     ChronoUnit.MONTHS.between(
                         startDate,
-                        LocalDate.now().withDayOfMonth(1)
+                        today.withDayOfMonth(1)
                     ).toDouble()
                 } else {
                     periodDays.toDouble()
@@ -1492,7 +1529,8 @@ private fun rememberAnalyticsMarker(
 private fun ReadinessCard(
     uiState: AnalyticsUiState,
     readinessModelProducer: CartesianChartModelProducer,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.now()
 ) {
     val channels = uiState.readinessChannels
     if (!channels.hasAny) {
@@ -1504,7 +1542,6 @@ private fun ReadinessCard(
     }
     val labelColor = MaterialTheme.colorScheme.onSurface
     val isYearly = uiState.selectedPeriod.weeks >= 52
-    val today = remember { LocalDate.now() }
     val startDate = remember(uiState.selectedPeriod, today) {
         val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
         if (isYearly) base.withDayOfMonth(1)
@@ -1519,12 +1556,12 @@ private fun ReadinessCard(
 
     // Fixed 0..10. The scale is bounded by definition, so pinning it keeps the line's height
     // meaningful when switching periods instead of silently rescaling to whatever was logged.
-    val rangeProvider = remember(isYearly, periodDays, startDate) {
+    val rangeProvider = remember(isYearly, periodDays, startDate, today) {
         object : CartesianLayerRangeProvider {
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
                 if (isYearly)
-                    ChronoUnit.MONTHS.between(startDate, LocalDate.now().withDayOfMonth(1)).toDouble()
+                    ChronoUnit.MONTHS.between(startDate, today.withDayOfMonth(1)).toDouble()
                 else periodDays.toDouble()
 
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
@@ -1665,13 +1702,14 @@ private fun VolumeCard(
     uiState: AnalyticsUiState,
     volumeModelProducer: CartesianChartModelProducer,
     kpiData: AnalyticsKpiData,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    today: LocalDate = LocalDate.now()
 ) {
     val isMonthly = uiState.selectedPeriod.weeks >= 52
     val periodDays = uiState.selectedPeriod.weeks * 7
 
-    val startDate = remember(uiState.selectedPeriod) {
-        val base = LocalDate.now().minusWeeks(uiState.selectedPeriod.weeks.toLong())
+    val startDate = remember(uiState.selectedPeriod, today) {
+        val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
         if (isMonthly) base.withDayOfMonth(1)
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
@@ -1690,7 +1728,7 @@ private fun VolumeCard(
         AxisScale.niceVolumeStep((uiState.volumeYMax ?: 0f).toDouble())
     }
 
-    val rangeProvider = remember(isMonthly, periodDays, startDate, yStep) {
+    val rangeProvider = remember(isMonthly, periodDays, startDate, today, yStep) {
         object : CartesianLayerRangeProvider {
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
@@ -1702,7 +1740,7 @@ private fun VolumeCard(
                     // Strength and Fatigue cards, so all three yearly charts now share an x-axis.
                     ChronoUnit.MONTHS.between(
                         startDate.withDayOfMonth(1),
-                        LocalDate.now().withDayOfMonth(1)
+                        today.withDayOfMonth(1)
                     ).toDouble()
                 } else {
                     (periodDays - 1).toDouble()
@@ -2866,7 +2904,7 @@ private fun AnalyticsExercisePickerSheet(
                         IconButton(onClick = { searchQuery = "" }) {
                             Icon(
                                 Icons.Default.Close,
-                                null
+                                contentDescription = "Clear search"
                             )
                         }
                     }
@@ -3053,7 +3091,7 @@ internal fun KeyLiftPickerSheet(
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Default.Close, null)
+                            Icon(Icons.Default.Close, contentDescription = "Clear search")
                         }
                     }
                 },
@@ -3318,8 +3356,8 @@ private fun RecentPrsCard(
                     // whole row height belongs to the touch area, and the ripple is clipped to
                     // the row rather than bleeding over the card's corners.
                     .clip(MaterialTheme.shapes.small)
-                    .clickable { onSelectPr(pr.exerciseId) }
                     .heightIn(min = SecondaryActionHeight)
+                    .clickable { onSelectPr(pr.exerciseId) }
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -3506,7 +3544,7 @@ private fun SessionHistoryCard(
         ) {
             // `count`, not the `items(List)` extension: this file already imports the grid
             // package's `items`, and the two collide by name.
-            items(sessions.size) { index ->
+            items(sessions.size, key = { sessions[it].date.toString() }) { index ->
                 val session = sessions[index]
                 Column(modifier = Modifier.width(SessionTileWidth)) {
                     Text(

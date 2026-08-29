@@ -79,6 +79,12 @@ class WorkoutSessionViewModelTest {
     /** Runs what is queued now, without moving the clock into `init`'s midnight loop (rule 27). */
     private fun settle() = testDispatcher.scheduler.runCurrent()
 
+    /** Advances past the picker search's 250ms debounce, then drains what it queued (rule 27-safe). */
+    private fun settleSearch() {
+        testDispatcher.scheduler.advanceTimeBy(250)
+        testDispatcher.scheduler.runCurrent()
+    }
+
     @Before
     fun setUp() {
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
@@ -339,6 +345,7 @@ class WorkoutSessionViewModelTest {
         )
 
         viewModel.filterExercisePicker("")
+        settleSearch()
 
         val results = viewModel.state.value.exercisePickerResults
         assertEquals(1, results[MuscleGroup.CHEST]?.size)
@@ -353,6 +360,7 @@ class WorkoutSessionViewModelTest {
         )
 
         viewModel.filterExercisePicker("bench")
+        settleSearch()
 
         val all = viewModel.state.value.exercisePickerResults.values.flatten()
         assertEquals(listOf("Bench Press"), all.map { it.exercise.name })
@@ -367,12 +375,15 @@ class WorkoutSessionViewModelTest {
         )
 
         viewModel.filterExercisePicker("rogue")
+        settleSearch()
         assertEquals(listOf("Press"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.exercise.name })
 
         viewModel.filterExercisePicker("cable")
+        settleSearch()
         assertEquals(listOf("Curl"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.exercise.name })
 
         viewModel.filterExercisePicker("triceps")
+        settleSearch()
         assertEquals(listOf("Extension"), viewModel.state.value.exercisePickerResults.values.flatten().map { it.exercise.name })
     }
 
@@ -381,6 +392,7 @@ class WorkoutSessionViewModelTest {
         stubPickerLibrary(exercise(1L, "Bench Press"))
 
         viewModel.filterExercisePicker("   bench   ")
+        settleSearch()
 
         assertEquals(1, viewModel.state.value.exercisePickerResults.values.flatten().size)
     }
@@ -390,6 +402,7 @@ class WorkoutSessionViewModelTest {
         stubPickerLibrary(exercise(1L, "Bench Press"))
 
         viewModel.filterExercisePicker("  bench  ")
+        settleSearch()
 
         assertEquals("  bench  ", viewModel.state.value.exercisePickerQuery)
     }
@@ -399,6 +412,7 @@ class WorkoutSessionViewModelTest {
         stubPickerLibrary(Exercise(id = 1L, name = "Farmer's Carry", primaryMuscles = emptyList()))
 
         viewModel.filterExercisePicker("")
+        settleSearch()
 
         assertEquals(1, viewModel.state.value.exercisePickerResults[MuscleGroup.CORE]?.size)
     }

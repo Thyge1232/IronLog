@@ -41,6 +41,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -153,6 +154,11 @@ fun IronLogScaffold(navController: NavHostController) {
     val timerState by (logViewModel?.timerManager?.timerState ?: flowOf(TimerState()))
         .collectAsStateWithLifecycle(initialValue = TimerState())
     val timerBarVisible = logViewModel != null && timerState.isRunning
+    LaunchedEffect(logViewModel?.timerManager) {
+        logViewModel?.timerManager?.onTimerFinished?.collect {
+            haptic.perform(TouchRole.ALERT)
+        }
+    }
 
     // LX22: "Finish Workout" existed ONLY as an item in the top bar's overflow menu — measured
     // at (389dp, 58dp) on a 393x873dp screen, which is the far corner from a thumb, reached at

@@ -194,3 +194,20 @@ De 5 bekræftede beslutninger efter Grill-me sessionen for Program Builderen:
    - Swipe på en låst celle (progression-styrede sæt) åbner `BackoffSetsInfoDialog`, så handlingen konsekvent forklarer værdien frem for at fejle tavst.
    - `TouchRole.TICK` anvendes ved trinvis justering (swipe-step) og `TouchRole.COMMIT` ved bekræftet sletning (`IronLogConfirmDialog`).
 
+## [2026-08-29] - Ejerbeslutning for skærm: `program-builder` + `volume-cockpit` (#PB-AUD-02)
+
+- **Handoff-fil:** `docs/program-builder/impeccable-scan-2026-08-29.md`
+- **Konflikt/Tvetydighed:** Audit-dimensionen Adaptivity scorer 2/4 fordi skærmen er
+  telefon-only med et fast 393dp-gitter — ingen tablet-, landskabs- eller size-class-tilpasning.
+  Fundet anbefaler at dokumentere dette som en bevidst produktramme frem for et overset hul.
+- **Autonom Beslutning:** "Telefon-portræt, ingen tablet/landskab/size-class-tilpasning" er en
+  bevidst produktramme, ikke manglende arbejde. Ingen kodeændring.
+- **Fravalgte alternativer:** At bygge adaptivitet (size-class-brud, landskabslayout,
+  tablet-layout) — fravalgt fordi det modarbejder produktets formål og ikke er efterspurgt.
+- **Begrundelse:** `PRODUCT.md` definerer IronLog som et gym-floor, én-hånds telefonværktøj
+  (Operating Context: "single-hand phone operation"; Brand: "high-intensity lifting environments").
+  Et gitter designet til 393dp er selve pointen, ikke en mangel.
+- **Konsekvens:** Adaptivity-dimensionen forbliver 2/4 som en accepteret tradeoff. Findes igen i
+  enhver fremtidig audit uden at skulle genbehandles.
+- **Status:** `[AUTO-BESLUTTET — kræver ejer-review]`
+

@@ -1,0 +1,129 @@
+package com.example.mymenuapp.screenshots
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
+import com.example.mymenuapp.data.models.EquipmentType
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseListItem
+import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryScreen
+import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryUiState
+import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryViewModel
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The library had no golden, so `verifyDesign` was blind to the search/filter/chips scaffold and
+ * the grouped list. The state is fixed rather than fed through the ViewModel's debounce/combine
+ * pipeline: a screenshot test photographs one frame, and the pipeline is what
+ * `ExerciseLibraryViewModelTest` already covers.
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class ExerciseLibraryScreenshotTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun meta(
+        id: Long,
+        name: String,
+        muscle: MuscleGroup,
+        equipment: EquipmentType? = null,
+        brand: String? = null
+    ) = ExerciseWithMeta(
+        exercise = Exercise(
+            id = id,
+            name = name,
+            primaryMuscles = listOf(muscle),
+            equipment = equipment,
+            brand = brand
+        ),
+        lastWeight = null,
+        lastReps = null
+    )
+
+    private val libraryState = ExerciseLibraryUiState(
+        isLoading = false,
+        groupedExercises = linkedMapOf(
+            MuscleGroup.CHEST to listOf(
+                ExerciseListItem.Single(meta(1, "Bench Press", MuscleGroup.CHEST, EquipmentType.BARBELL, "Eleiko")),
+                ExerciseListItem.Single(meta(2, "Incline Dumbbell Press", MuscleGroup.CHEST, EquipmentType.DUMBBELL)),
+                ExerciseListItem.Single(meta(3, "Chest Fly", MuscleGroup.CHEST, EquipmentType.MACHINE, "Technogym"))
+            ),
+            MuscleGroup.BACK to listOf(
+                ExerciseListItem.VariantGroup(
+                    groupKey = "lat pulldown_MACHINE",
+                    name = "Lat Pulldown",
+                    equipment = EquipmentType.MACHINE,
+                    variants = listOf(
+                        meta(4, "Lat Pulldown", MuscleGroup.BACK, EquipmentType.MACHINE, "Hammer Strength"),
+                        meta(5, "Lat Pulldown", MuscleGroup.BACK, EquipmentType.MACHINE, "Gym80")
+                    )
+                ),
+                ExerciseListItem.Single(meta(6, "Barbell Row", MuscleGroup.BACK, EquipmentType.BARBELL))
+            ),
+            MuscleGroup.QUADS to listOf(
+                ExerciseListItem.Single(meta(7, "Squat", MuscleGroup.QUADS, EquipmentType.BARBELL))
+            ),
+            MuscleGroup.CORE to listOf(
+                ExerciseListItem.Single(meta(8, "Plank", MuscleGroup.CORE, EquipmentType.BODYWEIGHT))
+            )
+        ),
+        favoriteIds = setOf(1L, 7L),
+        totalExerciseCountByMuscle = mapOf(
+            MuscleGroup.CHEST to 3,
+            MuscleGroup.BACK to 3,
+            MuscleGroup.QUADS to 1,
+            MuscleGroup.CORE to 1
+        )
+    )
+
+    private fun render(dark: Boolean) {
+        val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(libraryState)
+        every { viewModel.selectedIds } returns MutableStateFlow<Set<Long>>(emptySet())
+        every { viewModel.selectionMode } returns MutableStateFlow(false)
+        every { viewModel.searchQuery } returns MutableStateFlow("")
+        every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
+        every { viewModel.deleteConfirmId } returns MutableStateFlow<Long?>(null)
+
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ExerciseLibraryScreen(
+                        onBack = {},
+                        onExerciseClick = {},
+                        onBatchAdd = {},
+                        onAddExerciseClick = {},
+                        viewModel = viewModel
+                    )
+                }
+            }
+        }
+    }
+
+    private fun capture(name: String, dark: Boolean) {
+        render(dark = dark)
+        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Test
+    fun `exercise library light`() = capture("exercise-library-light", dark = false)
+
+    @Test
+    fun `exercise library dark`() = capture("exercise-library-dark", dark = true)
+}

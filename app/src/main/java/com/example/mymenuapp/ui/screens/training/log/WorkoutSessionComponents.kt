@@ -1159,7 +1159,7 @@ fun ExerciseNotesSheet(
                             modifier = Modifier.heightIn(max = 280.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            items(historicalNotes) { (dateStr, noteStr) ->
+                            items(historicalNotes, key = { it.first }) { (dateStr, noteStr) ->
                                 // Week-bucket tag reuses the app's own convention
                                 // (CopyHistoryBottomSheet). Parsed back from the formatted
                                 // string; repo uses "EEE, MMM d, yyyy" so this is not a
@@ -1311,10 +1311,9 @@ fun ExerciseNotesSheet(
 /**
  * LX29e: the set card's two actions. A pill, not a button — see the call site for why.
  *
- * 36dp, not the 48dp action height: this is not a screen action, it is a utility under a
- * table, and it sits inside a card that is itself inside a scrolling list. The touch target
- * is still 36dp tall by 100dp+ wide, which is over the 48x48 minimum in the axis that is
- * hard to hit and comfortably over it in the other.
+ * 48dp minimum height — the standard touch target. A utility under a table, inside a card
+ * that is itself inside a scrolling list, still gets the full 48dp so it stays reliably
+ * tappable.
  *
  * LX29f: 144dp minimum, measured and not guessed — the wider of the two labels ("Remove
  * Sets") renders at 142dp, so this is that plus a hair. Both pills therefore land on the

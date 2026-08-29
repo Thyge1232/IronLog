@@ -583,13 +583,14 @@ fun EditExerciseScreen(
             ModalBottomSheet(
                 onDismissRequest = { sheetExpanded = false },
                 containerColor = MaterialTheme.colorScheme.surface,
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = SheetPadding)
-                        .padding(bottom = 24.dp),
+                        .padding(bottom = 24.dp)
+                        .navigationBarsPadding(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     IronLogSheetHeader(onClose = { sheetExpanded = false }) {

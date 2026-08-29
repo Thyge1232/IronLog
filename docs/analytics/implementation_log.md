@@ -2648,3 +2648,54 @@ kan ikke se at ingen kalder dem.
 
 **Ikke bygget, ikke slettet.** Auditten er leveret som beslutningsgrundlag. En oprydning er en
 egen runde med sin egen godkendelse.
+
+---
+
+## [2026-08-29] - Runde: `analytics` — impeccable-scan 2026-08-29, fire fund behandlet
+
+- **Handoff-fil:** ingen; fund fra `docs/analytics/impeccable-scan-2026-08-29.md` (P2/P3), opgave fra
+  orkestratoren.
+
+### C-1 (P2) — Back-pil fjernet
+
+- **Status:** `IMPLEMENTED`
+- **Problem:** Analytics er en top-level bundnav-fane, men den eneste af fem faner med back-pil
+  (`onBack = { navController.popBackStack() }` i `TrainingProgramNavHost.kt`).
+- **Tilvalgt løsning:** Fjernet `onBack` fra `AnalyticsScreen` (parameter + `onBack = onBack` til
+  `CompactIndustrialTopBar`) og fra kaldet i `TrainingProgramNavHost.kt`. Topbaren renderer nu
+  "IL"-logoet via `CompactIndustrialTopBar`'s default (`onBack = null`).
+- **Verificeret før fjernelse:** `grep "onBack" AnalyticsScreen.kt` → 2 hits (parameter +
+  videregivelse), ingen andre brugere. `grep "AnalyticsScreen(" app/src` → 1 kaldsted
+  (`TrainingProgramNavHost.kt`). Parameteren kunne derfor fjernes sikkert.
+- **Filer ændret:** `AnalyticsScreen.kt`, `TrainingProgramNavHost.kt`
+- **Resterende risiko:** ingen; topbaren er samme komponent som de øvrige fire faner bruger.
+
+### A-3 (P2) — Ulabellede "clear search"-knapper (2×)
+
+- **Status:** `IMPLEMENTED`
+- **Problem:** To `IconButton { Icon(Icons.Default.Close, null) }` annonceres som unavngivne knapper.
+- **Tilvalgt løsning:** `contentDescription = "Clear search"` på begge `Close`-ikoner (exercise-picker
+  og key-lift-picker).
+- **Filer ændret:** `AnalyticsScreen.kt`
+- **Resterende risiko:** ingen.
+
+### A-2 (P2) — Sub-48dp targets: "+ LOG" og steppers — beholdt compact
+
+- **Status:** `SKIPPED` — bevidst, ejerbeslutning. Ingen kodeændring.
+- **Begrundelse:** Se owner_decisions.md 2026-08-29 (A-2).
+
+### A-1 (P2) — Grafernes datapunkter touch-only
+
+- **Status:** `DEFERRED` — Vico-begrænsning. Se owner_decisions.md 2026-08-29 (A-1).
+
+### `AnalyticsViewModel` — ingen egen testklasse
+
+- **Status:** `DEFERRED` — stort selvstændigt spor. Se owner_decisions.md 2026-08-29.
+
+### Verifikation
+
+- **Ikke kørt:** ingen Gradle-build/test i denne runde — en anden subagent kører Gradle, og
+  orkestratoren kører de tre porte centralt bagefter (jf. opgaveinstruks). Ændringerne er
+  kompilérbart trivielle (fjernelse af én parameter + ét navngivet argument; to
+  `contentDescription`-værdier). Kompileringsbekræftelse er `[UMÅLT]` og tilfalder den centrale
+  testkørsel.

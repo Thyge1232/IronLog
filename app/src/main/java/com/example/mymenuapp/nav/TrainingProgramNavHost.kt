@@ -114,7 +114,6 @@ fun TrainingProgramNavHost(
 
         composable<Screen.Analytics> {
             AnalyticsScreen(
-                onBack = { navController.popBackStack() },
                 onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) }
             )
         }

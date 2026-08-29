@@ -550,7 +550,7 @@ fun ExerciseLibraryScreen(
                             }
                         }
                     }
-                    items(MuscleGroup.entries.toList()) { muscle ->
+                    items(MuscleGroup.entries.toList(), key = { it.name }) { muscle ->
                         val isSelected = uiState.filterMuscle == muscle
                         val label = muscle.name
                             .replace("_", " ")

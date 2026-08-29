@@ -844,3 +844,51 @@ var gjort i forvejen; det der manglede, var statuslinjer. Ingen produktionsfil e
 - **Verifikation:** Verificeres mod porte (`detect_antipatterns.py`, `designRules`, `testDebugUnitTest`, `assembleDebug`, `verifyDesign`).
 - **Resterende risiko:** Ingen.
 
+## [2026-08-29 10:43] - Implementering: `program-builder` + `volume-cockpit` (#PB-AUD-03)
+
+- **Handoff-fil:** `docs/program-builder/impeccable-scan-2026-08-29.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low (P3)
+- **Problem:** Programnavn-feltet (`BasicTextField` med placeholder "Program Name") manglede eksplicit label-semantik — TalkBack læste værdien men ikke at det var programnavnet.
+- **Tilvalgt løsning:** `contentDescription` tilføjet i feltets eksisterende `Modifier`-kæde (efter `.onFocusChanged { ... }`) via `.semantics { ... }`. Værdien annoncerer rolle + værdi: tomt felt → `"Program name"`, udfyldt → `"Program name: <værdi>"`.
+- **Fravalgte alternativer:** `contentDescription = "Program name"` fast (uden værdien). Fravalgt fordi handoffens AC bad om rolle + værdi, og opgaven specificerer netop de to grene. Ingen `clearAndSetSemantics` — feltet er et tekstfelt og skal beholde sin redigerings-semantik; `semantics` supplerer frem for at erstatte.
+- **Acceptkriterier adresseret:** feltet annoncerer rolle ("Program name") + aktuel værdi.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
+- **Verifikation:** porte køres (se bunden af denne post).
+- **Evidens:** ingen nye screenshots (telefonen er forbudt, husregel 30). Importene `semantics` og `contentDescription` fandtes allerede i filen (`:115`, `:117`) — ingen nye imports.
+- **Resterende risiko:** `[UMÅLT]` om TalkBack faktisk når frem — `contentDescription` står i UI-dumpet, men skærmlæser-kørsel er ikke målt (husregel 30).
+- **Opfølgning:** ejer-review (PB-AUD-02, se `owner_decisions.md`).
+
+## [2026-08-29 10:43] - Implementering: `volume-cockpit` (#PB-AUD-04)
+
+- **Handoff-fil:** `docs/program-builder/impeccable-scan-2026-08-29.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low (P3)
+- **Problem:** "Block Status"-KPI'en gentog uge-nummeret og bloknavnet, som Cycle Strippen allerede viste ("Peak · Week 1 of 2" i strippen OG "Week 1 of 2" + "Peak" i KPI'en).
+- **Tilvalgt løsning:** de to duplikerede tekster fjernet fra `KpiDashboard`s "Block Status"-kort: `Text("Week ${week.weekInBlock} of ${week.block.maxWeeks}", ...)` (titleLarge + DataFontFamily + TextAutoSize) og `Text(week.block.displayName, ...)` (bodySmall). Mellemliggende `Spacer(Modifier.height(2.dp))` — som kun adskilte de to fjernede tekster — fjernet. Beholdt: "Block Status"-labelen, `Text("RPE ${week.baseRpe}")`, multiplier-linjen og TAPER/DELOAD-badget. `week` bruges stadig (RPE, multiplier, `block == PEAK/DELOAD`).
+- **Fravalgte alternativer:** at differentiere KPI'en med fx "resterende uger" eller deload/taper-status i stedet for at droppe. Fravalgt: handoffen gav begge veje, og opgaven vælger udtrykkeligt "drop den ene" (fjern).
+- **Acceptkriterier adresseret:** samme oplysning står nu ét sted (Cycle Strippen); KPI'en viser kun det strippen ikke gør.
+- **Filer ændret:** `app/src/main/java/com/example/mymenuapp/ui/screens/training/volume/VolumeCockpitScreen.kt`, `app/src/test/java/com/example/mymenuapp/ui/screens/training/volume/VolumeCockpitUiStateTest.kt`
+- **Verifikation:** porte køres (se bunden af denne post). Testen `kpi cards show block status and total targets` opdateret: assertionerne på "Week 1 of 4" og "Accumulation" fjernet; "Block Status" og "RPE 7.0" beholdt.
+- **Evidens:** ingen nye screenshots. Goldens påvirkes — se separat post om goldens nedenfor.
+- **Resterende risiko:** de Roborazzi-goldens der fotograferer KPI-dashboardet ændrer udseende. Goldens er IKKE re-recordet (husregel: en fornyet golden cementerer fejlen). Se "Golden/test-ændringer".
+- **Opfølgning:** ejer-review af goldens (før/efter).
+
+## [2026-08-29 10:43] - Implementering: `program-builder` (#PB-AUD-05) — falsk positiv
+
+- **Handoff-fil:** `docs/program-builder/impeccable-scan-2026-08-29.md`
+- **Status:** `VERIFIED` (falsk positiv — ingen kodeændring)
+- **Severity:** Low (P3)
+- **Problem:** Fundet påstod at Block Type-chipsene (`IronLogFilterChip`) ikke annoncerede valgt-tilstand for TalkBack, men markerede selv lav konfidens ("skal tjekkes i komponenten").
+- **Tilvalgt løsning:** efterprøvet i kilden, ikke antaget. `IronLogFilterChip` (`app/src/main/java/com/example/mymenuapp/ui/components/ChipColors.kt:116`) kalder M3's `FilterChip(selected = selected, ...)`. Samme fils A17-kommentar (`:170-174`) dokumenterer at både `FilterChip` og `InputChip` går gennem M3's private `SelectableChip`, som sætter `role = Role.Checkbox` og videregiver `selected` — efterprøvet i frameworkets kilde, ikke antaget. TalkBack annoncerer dermed checked/unchecked allerede.
+- **Fravalgte alternativer:** at tilføje eksplicit `selected`-semantik oven på chippen — fravalgt, det ville duplikere det M3 allerede gør og risikere dobbelt-annoncering.
+- **Acceptkriterier adresseret:** valgt chip annoncerer valgt-tilstand — bekræftet på kodeniveau.
+- **Filer ændret:** ingen.
+- **Verifikation:** kilde-læsning (se ovenfor). Ingen build påkrævet for dette ID isoleret.
+- **Evidens:** `ChipColors.kt` A17-kommentaren er belægget, ikke en gætning.
+- **Resterende risiko:** `[UMÅLT]` på enheden (husregel 30 — TalkBack tændes aldrig på ejerens telefon).
+
+## [2026-08-29] - Verifikation af runden (porte) + goldens
+
+<!-- Fyldes ud efter portene er kørt. -->
+
