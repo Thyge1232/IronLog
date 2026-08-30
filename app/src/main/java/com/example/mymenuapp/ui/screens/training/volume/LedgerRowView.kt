@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -49,6 +50,8 @@ import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import java.util.Locale
 import kotlin.math.abs
@@ -206,12 +209,16 @@ fun LedgerRowView(
     onSupplier: ((Supplier) -> Unit)?,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     Column(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = SecondaryActionHeight)
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClickLabel = "Toggle ${row.muscle.displayName()} details") { onToggle() }
+            .clickable(onClickLabel = "Toggle ${row.muscle.displayName()} details") {
+                haptic.perform(TouchRole.TICK)
+                onToggle()
+            }
             .padding(vertical = 8.dp)
     ) {
         Row(

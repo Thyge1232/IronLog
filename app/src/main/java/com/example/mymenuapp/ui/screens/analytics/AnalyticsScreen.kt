@@ -1015,9 +1015,18 @@ private fun StrengthCard(
                     .fillMaxWidth()
                     .height(160.dp)
                     .semantics {
-                        contentDescription = uiState.latestOneRM?.let {
-                            String.format(Locale.US, "Estimated 1RM, latest %.1f kilos", it)
-                        } ?: "Estimated 1RM chart"
+                        contentDescription = buildString {
+                            append("Estimated 1RM")
+                            uiState.latestOneRM?.let {
+                                append(String.format(Locale.US, ", latest %.1f kg", it))
+                            }
+                            uiState.historicalPR?.takeIf { it > 0.0 }?.let { pr ->
+                                append(String.format(Locale.US, ", PR %.1f kg", pr))
+                            }
+                            if (uiState.latestOneRM == null && uiState.historicalPR == null) {
+                                append(" chart")
+                            }
+                        }
                     }
             )
             }
@@ -1361,11 +1370,18 @@ internal fun RelativeStrengthCard(
                         .fillMaxWidth()
                         .height(160.dp)
                         .semantics {
-                            contentDescription = trend.latestRatio?.let {
-                                String.format(
-                                    Locale.US, "Relative strength, latest %.2f times bodyweight", it
-                                )
-                            } ?: "Relative strength chart"
+                            contentDescription = buildString {
+                                append("Relative strength")
+                                if (trend.latestRatio != null) {
+                                    append(String.format(Locale.US, ", latest %.2f× bodyweight", trend.latestRatio))
+                                }
+                                if (trend.latestBodyweight != null) {
+                                    append(String.format(Locale.US, ", bodyweight %.1f kg", trend.latestBodyweight))
+                                }
+                                if (trend.latestRatio == null && trend.latestBodyweight == null) {
+                                    append(" chart")
+                                }
+                            }
                         }
                 )
             }
@@ -1689,7 +1705,22 @@ private fun ReadinessCard(
                     .fillMaxWidth()
                     .height(160.dp)
                     .semantics {
-                        contentDescription = "Reported readiness: sleep, life stress and session RPE"
+                        contentDescription = buildString {
+                            append("Reported readiness")
+                            val activeChannels = buildList {
+                                if (channels.sleep) add("sleep debt")
+                                if (channels.stress) add("life stress")
+                                if (channels.fatigue) add("session RPE")
+                            }
+                            if (activeChannels.isNotEmpty()) {
+                                append(": ")
+                                append(activeChannels.joinToString(", "))
+                            }
+                            if (uiState.readinessVerdict.headline.isNotBlank()) {
+                                append(". Status: ")
+                                append(uiState.readinessVerdict.headline)
+                            }
+                        }
                     }
             )
         }
@@ -1868,9 +1899,19 @@ private fun VolumeCard(
                     .fillMaxWidth()
                     .height(200.dp)
                     .semantics {
-                        contentDescription = uiState.latestVolumeTonnage?.let {
-                            String.format(Locale.US, "Weekly tonnage, latest %.1f tonnes", it / 1000f)
-                        } ?: "Weekly tonnage chart"
+                        contentDescription = buildString {
+                            append("Weekly tonnage")
+                            uiState.latestVolumeTonnage?.let {
+                                append(String.format(Locale.US, ", latest %.1f tonnes", it / 1000f))
+                            }
+                            if (kpiData.baselineWeeks > 0) {
+                                val sign = if (kpiData.intensityChangePercent >= 0) "+" else ""
+                                append(String.format(Locale.US, ", hard sets %s%.0f%% vs prev %dw", sign, kpiData.intensityChangePercent, kpiData.baselineWeeks))
+                            }
+                            if (uiState.latestVolumeTonnage == null && kpiData.baselineWeeks <= 0) {
+                                append(" chart")
+                            }
+                        }
                     }
             )
         }
@@ -2577,10 +2618,6 @@ private fun CoachCornerCard(
  * exercise fills the remainder and appears only where it means something: no card on the Whole
  * Body tab reads it. A control that moves when you swipe reads as a different control, so the one
  * that survives the swipe is the one that must not move.
- *
- * The "$n exercises" count that used to sit in this row is gone. It fitted when the row held one
- * control and does not now, and the caret already says the name is a picker — where the count is
- * genuinely useful is inside the sheet, which is the thing it describes.
  */
 @Composable
 private fun AnalyticsFilterBar(
@@ -2593,6 +2630,7 @@ private fun AnalyticsFilterBar(
     onPickExercise: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
         Column {
             Row(
@@ -2616,7 +2654,10 @@ private fun AnalyticsFilterBar(
                             .weight(1f)
                             .heightIn(min = SecondaryActionHeight)
                             .clip(RoundedCornerShape(50))
-                            .clickable(onClick = onPickExercise)
+                            .clickable(onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onPickExercise()
+                            })
                             .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.End
@@ -2736,6 +2777,7 @@ private fun AnalyticsExercisePickerSheet(
     onSelect: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     var searchQuery by remember { mutableStateOf("") }
     val filtered = remember(exercises, searchQuery) {
         val base = if (searchQuery.isBlank()) exercises
@@ -2826,7 +2868,10 @@ private fun AnalyticsExercisePickerSheet(
                     items(filtered, key = { it.id }) { ex ->
                         val isSelected = ex.id == selectedId
                         Card(
-                            onClick = { onSelect(ex.id) },
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onSelect(ex.id)
+                            },
                             shape = IronLogCompactShape,
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant

@@ -2997,6 +2997,7 @@ private fun SegmentedGridCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     // Read outside drawBehind: ControlBorder is a @Composable getter and the draw lambda is not
     // a composable scope.
     val dividerColor = ControlBorder
@@ -3023,7 +3024,10 @@ private fun SegmentedGridCell(
             .selectable(
                 selected = isSelected,
                 role = Role.RadioButton,
-                onClick = onClick
+                onClick = {
+                    haptic.perform(if (isSelected) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
+                    onClick()
+                }
             )
             .drawBehind {
                 if (drawTrailingDivider) {

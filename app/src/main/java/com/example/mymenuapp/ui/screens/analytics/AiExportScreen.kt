@@ -88,8 +88,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -203,6 +205,7 @@ fun AiExportScreen(
                     }
                 }
                 is ExportEvent.SharePrompt -> {
+                    haptic.perform(TouchRole.COMMIT)
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, event.prompt)
@@ -210,11 +213,13 @@ fun AiExportScreen(
                     runCatching { context.startActivity(Intent.createChooser(send, "Share prompt")) }
                 }
                 is ExportEvent.CopyAndOpenChatGpt -> {
+                    haptic.perform(TouchRole.COMMIT)
                     copyPromptToClipboard(context, event.prompt)
                     snackbarHostState.showSnackbar("Prompt copied — opening ChatGPT")
                     openExternalApp(context, "com.openai.chatgpt", "https://chat.openai.com/")
                 }
                 is ExportEvent.CopyAndOpenGemini -> {
+                    haptic.perform(TouchRole.COMMIT)
                     copyPromptToClipboard(context, event.prompt)
                     snackbarHostState.showSnackbar("Prompt copied — opening Gemini")
                     openExternalApp(context, "com.google.android.apps.bard", "https://gemini.google.com/")
@@ -222,6 +227,8 @@ fun AiExportScreen(
             }
         }
     }
+
+    val scope = rememberCoroutineScope()
 
     AiExportScreenContent(
         uiState = uiState,
@@ -269,6 +276,21 @@ fun AiExportScreen(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f)
                     )
+                    IconButton(
+                        onClick = {
+                            haptic.perform(TouchRole.COMMIT)
+                            copyPromptToClipboard(context, uiState.generatedPrompt)
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Prompt copied to clipboard")
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ContentPaste,
+                            contentDescription = "Copy prompt",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 SelectionContainer {
