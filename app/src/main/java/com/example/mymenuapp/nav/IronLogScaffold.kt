@@ -805,7 +805,10 @@ private fun CompactTimerButton(
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontFamily = DataFontFamily,
+                    fontFeatureSettings = "tnum"
+                ),
                 fontWeight = FontWeight.Bold,
                 color = if (secondary) MaterialTheme.colorScheme.onTertiaryContainer
                 else MaterialTheme.colorScheme.onPrimaryContainer

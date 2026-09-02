@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +51,8 @@ import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.ui.components.muscleShortCode
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 // LX20: var `...ui.screens.training.program.create.scrollAwareFadeEdges`. Der findes TO
 // implementationer af denne modifier — en screen-lokal i ProgramBuilderScreen.kt (default 0.08)
 // og den i ui/components/FadeEdges.kt (default 0.14), hvis egen kommentar siger at den blev
@@ -206,7 +209,9 @@ fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelMedium,  // 12sp mono
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontFeatureSettings = "tnum"
+                        ),  // 12sp mono
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1, overflow = TextOverflow.Ellipsis
@@ -234,6 +239,7 @@ fun TemplatePickerBottomSheet(
     onSelect: (WorkoutDayTemplate) -> Unit,
     targetDate: LocalDate? = null
 ) {
+    val haptic = LocalHapticFeedback.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface
@@ -290,7 +296,11 @@ fun TemplatePickerBottomSheet(
                     }
                     items(days, key = { "day-${it.id}" }) { day ->
                         Surface(
-                            onClick = { onSelect(day); onDismiss() },
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onSelect(day)
+                                onDismiss()
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)

@@ -92,7 +92,7 @@ class MuscleTargetEditorSheetTest {
     fun `with no active program the row shows the baseline alone`() {
         show(block = null, multiplier = null)
 
-        compose.onNodeWithText("Baseline 12 sets/week").assertExists()
+        compose.onNodeWithText("Baseline 12\u00A0sets/week").assertExists()
     }
 
     /**

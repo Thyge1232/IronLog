@@ -377,7 +377,10 @@ fun VolumeCockpitScreen(
                                 LedgerRowView(
                                     row = row,
                                     expanded = expanded == row.muscle,
-                                    onToggle = { vm.toggleExpanded(row.muscle) },
+                                    onToggle = {
+                                        haptic.perform(TouchRole.TICK)
+                                        vm.toggleExpanded(row.muscle)
+                                    },
                                     onSupplier = if (editorHost != null) { sup ->
                                         editingSupplier = sup
                                     } else null
@@ -395,7 +398,10 @@ fun VolumeCockpitScreen(
                                             .fillMaxWidth()
                                             .heightIn(min = SecondaryActionHeight)
                                             .clip(MaterialTheme.shapes.small)
-                                            .clickable(onClickLabel = "Show inactive muscles") { zeroGroupOpen = !zeroGroupOpen }
+                                            .clickable(onClickLabel = "Show inactive muscles") {
+                                                haptic.perform(TouchRole.TICK)
+                                                zeroGroupOpen = !zeroGroupOpen
+                                            }
                                             .padding(horizontal = 4.dp, vertical = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -430,7 +436,10 @@ fun VolumeCockpitScreen(
                                                 LedgerRowView(
                                                     row = row,
                                                     expanded = expanded == row.muscle,
-                                                    onToggle = { vm.toggleExpanded(row.muscle) },
+                                                    onToggle = {
+                                                        haptic.perform(TouchRole.TICK)
+                                                        vm.toggleExpanded(row.muscle)
+                                                    },
                                                     onSupplier = if (editorHost != null) { sup ->
                                                         editingSupplier = sup
                                                     } else null
@@ -809,8 +818,11 @@ private fun KpiDashboard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "RPE ${week.baseRpe}",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = "RPE\u00A0${week.baseRpe}",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
@@ -897,8 +909,8 @@ private fun KpiDashboard(
                     val diff = totalPlanned - totalTargets
                     val deltaLabel = when {
                         diff == 0 -> "ON TARGET"
-                        diff > 0 -> "+$diff SETS"
-                        else -> "−${-diff} SETS"
+                        diff > 0 -> "+$diff\u00A0SETS"
+                        else -> "−${-diff}\u00A0SETS"
                     }
                     val role = if (diff in -1..1) SignalRole.SUCCESS else SignalRole.NEUTRAL
                     Surface(
@@ -920,7 +932,7 @@ private fun KpiDashboard(
                     if (!isFirstWeek && delta != null) {
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "Baseline W1: ${delta.week1Total} sets",
+                            text = "Baseline W1: ${delta.week1Total}\u00A0sets",
                             style = MaterialTheme.typography.bodySmall.copy(
                                 fontFamily = DataFontFamily,
                                 fontFeatureSettings = "tnum"

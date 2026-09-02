@@ -90,7 +90,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -766,7 +765,7 @@ fun ProgramBuilderContent(
                                             text = "Program Name",
                                             style = MaterialTheme.typography.headlineLarge.copy(
                                                 fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PlaceholderAlpha)
                                             )
                                         )
                                     }
@@ -805,14 +804,20 @@ fun ProgramBuilderContent(
                             icon = Icons.Default.Timeline,
                             label = "Periodization",
                             subtitle = periodizationValue,
-                            onClick = { actions.onPeriodizationEditClick() }
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                actions.onPeriodizationEditClick()
+                            }
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = "RPE ${weekConfig.baseRpe}",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = DataFontFamily,
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = FontWeight.Bold
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -844,7 +849,10 @@ fun ProgramBuilderContent(
                                 role = Role.Switch
                                 toggleableState = ToggleableState(uiState.autoSyncTargets)
                             },
-                            onClick = { actions.onToggleAutoSync(!uiState.autoSyncTargets) }
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                actions.onToggleAutoSync(!uiState.autoSyncTargets)
+                            }
                         ) {
                             AutoSyncStatusPill(on = uiState.autoSyncTargets)
                         }
@@ -867,14 +875,20 @@ fun ProgramBuilderContent(
                         IronLogSettingRow(
                             icon = Icons.Default.BarChart,
                             label = "Volume",
-                            onClick = { actions.onOpenVolumeCockpit() }
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                actions.onOpenVolumeCockpit()
+                            }
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = volumeSummary.displayValue,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = DataFontFamily,
+                                        fontFeatureSettings = "tnum",
+                                        fontWeight = FontWeight.Bold
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = FontWeight.Bold,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -943,7 +957,10 @@ fun ProgramBuilderContent(
                                             isMenuOpen = openDayMenuId == day.id,
                                             onMenuOpen = { openDayMenuId = day.id },
                                             onMenuDismiss = { openDayMenuId = null },
-                                            onToggle = { actions.onToggleDayExpanded(day.id) },
+                                            onToggle = {
+                                                haptic.perform(TouchRole.TICK)
+                                                actions.onToggleDayExpanded(day.id)
+                                            },
                                             onNameChange = { actions.onUpdateDayName(day.id, it) },
                                             onAddExercise = { actions.onAddExercise(day.id) },
                                             onRemoveDay = { actions.onRequestDeleteDay(day.id) }
@@ -964,11 +981,9 @@ fun ProgramBuilderContent(
                             // of a day holding a single exercise, so its only RPE — the one number
                             // there was no agreement to fade into — rendered in onSurfaceVariant
                             // and read as disabled.
-                            val uniformRpe by remember(day.exercises) {
-                                derivedStateOf {
-                                    day.exercises.size > 1 &&
-                                            day.exercises.map { it.rpe }.distinct().size == 1
-                                }
+                            val uniformRpe = remember(day.exercises) {
+                                day.exercises.size > 1 &&
+                                        day.exercises.map { it.rpe }.distinct().size == 1
                             }
 
                             val onCellTap = remember(day.id, slot.id) {
@@ -1008,12 +1023,8 @@ fun ProgramBuilderContent(
                                 { notes: String? -> actions.onApplyNotes(day.id, slot.id, notes) }
                             }
 
-                            val isFocused by remember(slot.id) {
-                                derivedStateOf { uiState.activeInput?.slotId == slot.id }
-                            }
-                            val focusField by remember(slot.id) {
-                                derivedStateOf { uiState.activeInput?.takeIf { it.slotId == slot.id }?.field }
-                            }
+                            val isFocused = uiState.activeInput?.slotId == slot.id
+                            val focusField = uiState.activeInput?.takeIf { it.slotId == slot.id }?.field
 
                             ReorderableItem(reorderableState, key = slot.id) { isDragging ->
                                 val haptic = LocalHapticFeedback.current
@@ -1024,8 +1035,6 @@ fun ProgramBuilderContent(
                                 }
                                 Box(
                                     // BLD-07: an exercise row is never the menu's origin — the day
-                                    // menu belongs to a header — so every one of them dims whenever
-                                    // any day menu is open. These are the rows the menu actually
                                     // lands on when the expanded day is the one being menued.
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1058,7 +1067,10 @@ fun ProgramBuilderContent(
                     IronLogSecondaryButton(
                         text = "Add Training Day",
                         icon = Icons.Default.Add,
-                        onClick = { actions.onAddDay() },
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            actions.onAddDay()
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding, vertical = 24.dp)
@@ -1203,6 +1215,7 @@ fun DayHeader(
 ) {
     var showRenameDialog by rememberSaveable { mutableStateOf(false) }
     var renameText by remember(day.name) { mutableStateOf(day.name) }
+    val haptic = LocalHapticFeedback.current
     IronLogGroupHeader(
         expanded = isExpanded,
         onClick = onToggle,
@@ -1231,7 +1244,10 @@ fun DayHeader(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clickable { onAddExercise() },
+                        .clickable {
+                            haptic.perform(TouchRole.TICK)
+                            onAddExercise()
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     // PB5: was a solid `primary` CIRCLE — reported from the phone as looking
@@ -1303,6 +1319,7 @@ fun DayHeader(
                                 )
                             },
                             onClick = {
+                                haptic.perform(TouchRole.TICK)
                                 onMenuDismiss()
                                 renameText = day.name
                                 showRenameDialog = true
@@ -1319,6 +1336,7 @@ fun DayHeader(
                                 )
                             },
                             onClick = {
+                                haptic.perform(TouchRole.REJECT)
                                 onMenuDismiss()
                                 onRemoveDay()
                             }
@@ -1336,7 +1354,10 @@ fun DayHeader(
         // differently depending on which screen you renamed from.
         val renameFocus = remember { FocusRequester() }
         val commitRename = {
-            if (renameText.isNotBlank()) onNameChange(renameText.trim())
+            if (renameText.isNotBlank()) {
+                haptic.perform(TouchRole.COMMIT)
+                onNameChange(renameText.trim())
+            }
             showRenameDialog = false
         }
         LaunchedEffect(Unit) { renameFocus.requestFocus() }
@@ -1362,7 +1383,10 @@ fun DayHeader(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showRenameDialog = false }) {
+                TextButton(onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    showRenameDialog = false
+                }) {
                     Text("CANCEL")
                 }
             }
@@ -1622,7 +1646,11 @@ fun ExerciseGridRow(
                     contentDescription = "More options for ${slot.exerciseName}"
                 )
 
-                DropdownMenu(expanded = showRowMenu, onDismissRequest = { showRowMenu = false }) {
+                DropdownMenu(
+                    expanded = showRowMenu,
+                    onDismissRequest = { showRowMenu = false },
+                    border = MenuBorder
+                ) {
                     DropdownMenuItem(
                         text = { Text("Progression Strategy…") },
                         leadingIcon = {
@@ -1633,7 +1661,11 @@ fun ExerciseGridRow(
                                 modifier = Modifier.size(18.dp)
                             )
                         },
-                        onClick = { showRowMenu = false; showStrategySheet = true }
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            showRowMenu = false
+                            showStrategySheet = true
+                        }
                     )
                     DropdownMenuItem(
                         text = { Text(if (slot.notes.isNullOrBlank()) "Add Notes" else "Edit Notes") },
@@ -1646,6 +1678,7 @@ fun ExerciseGridRow(
                             )
                         },
                         onClick = {
+                            haptic.perform(TouchRole.TICK)
                             showRowMenu = false
                             notesText = slot.notes.orEmpty()
                             showNotesDialog = true
@@ -1662,7 +1695,11 @@ fun ExerciseGridRow(
                                 modifier = Modifier.size(18.dp)
                             )
                         },
-                        onClick = { showRowMenu = false; showDeleteConfirm = true }
+                        onClick = {
+                            haptic.perform(TouchRole.REJECT)
+                            showRowMenu = false
+                            showDeleteConfirm = true
+                        }
                     )
                 }
             }
@@ -1757,6 +1794,7 @@ private fun BackoffSetsInfoDialog(
     topReps: String,
     onDismiss: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     val backoffs = remember(strategy, topWeight, topRpe) {
         if (topWeight != null && topWeight > 0.0) {
             ProgressionEngine.calculatePreviewBackoffs(
@@ -1771,7 +1809,14 @@ private fun BackoffSetsInfoDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = {
+            TextButton(onClick = {
+                haptic.perform(TouchRole.TICK)
+                onDismiss()
+            }) {
+                Text("CLOSE", fontWeight = FontWeight.Bold)
+            }
+        },
         title = { Text("Back-off sets", style = MaterialTheme.typography.titleSmall) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1996,6 +2041,7 @@ private fun ProgressionStrategySheet(
     onOpenCustom: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     var pendingOverwrite by remember { mutableStateOf<ProgressionPreset?>(null) }
     val selectOrConfirm: (ProgressionPreset) -> Unit = { target ->
         if (currentPreset == ProgressionPreset.CUSTOM && target != ProgressionPreset.CUSTOM) {
@@ -2038,7 +2084,10 @@ private fun ProgressionStrategySheet(
                     )
                 }
                 IconButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onDismiss()
+                    },
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
@@ -2070,7 +2119,11 @@ private fun ProgressionStrategySheet(
                 isSelected = currentPreset == ProgressionPreset.BLOCK_DEFAULT,
                 onClick = { selectOrConfirm(ProgressionPreset.BLOCK_DEFAULT) }
             )
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 8.dp),
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant
+            )
             Text(
                 "FIXED SCHEME",
                 style = MaterialTheme.typography.labelSmall,
@@ -2349,6 +2402,7 @@ fun ProgramPeriodizationSheet(
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(vertical = 8.dp),
+                        thickness = 1.dp,
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                     )
                     PreviewRow(
@@ -2366,6 +2420,7 @@ fun ProgramPeriodizationSheet(
                     if (previewConfig.backoffSets > 0) {
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 8.dp),
+                            thickness = 1.dp,
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                         )
                         PreviewRow(
@@ -2395,7 +2450,10 @@ fun ProgramPeriodizationSheet(
             ) {
                 IronLogTertiaryButton(
                     text = "Cancel",
-                    onClick = onDismiss,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onDismiss()
+                    },
                     modifier = Modifier.weight(1f),
                     shape = MaterialTheme.shapes.large
                 )
@@ -2530,8 +2588,11 @@ private fun StackRoundChip(label: String) {
             Spacer(Modifier.width(3.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = DataFontFamily,
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Bold
+                ),
                 color = signalPalette(SignalRole.WARNING).onTint,
                 maxLines = 1
             )

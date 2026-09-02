@@ -111,7 +111,7 @@ class OverallCardTest {
         )
         render(keyLiftPrs = prs)
         compose.onNodeWithText("Bench Press").assertExists()
-        compose.onNodeWithText("100 kg × 5", substring = true).assertExists()
+        compose.onNodeWithText("100${nbsp}kg × 5", substring = true).assertExists()
         compose.onNodeWithText("@9", substring = true).assertExists()
         compose.onNodeWithText("Aug 15", substring = true).assertExists()
     }

@@ -885,6 +885,7 @@ private fun StrengthCard(
                         else -> String.format(Locale.US, "%.1f kg from PR · %.1f kg", gap, pr)
                     },
                     style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = DataFontFamily,
                         fontFeatureSettings = "tnum"
                     ),
                     fontWeight = FontWeight.SemiBold,
@@ -1062,8 +1063,12 @@ internal fun RelativeStrengthCard(
             modifier = modifier,
             title = "Relative Strength (× bodyweight)",
             trailing = {
+                val haptic = LocalHapticFeedback.current
                 IronLogTertiaryButton(
-                    onClick = { showLogWeightSheet = true },
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        showLogWeightSheet = true
+                    },
                     height = 28.dp,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                     shape = IronLogCompactShape
@@ -1229,8 +1234,12 @@ internal fun RelativeStrengthCard(
         modifier = modifier,
         title = "Relative Strength (× bodyweight)",
         trailing = {
+            val haptic = LocalHapticFeedback.current
             IronLogTertiaryButton(
-                onClick = { showLogWeightSheet = true },
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    showLogWeightSheet = true
+                },
                 height = 28.dp,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                 shape = IronLogCompactShape
@@ -1266,6 +1275,7 @@ internal fun RelativeStrengthCard(
                         String.format(Locale.US, "~%.2f× BW · %.1f kg", ratio, bodyweight)
                     },
                     style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = DataFontFamily,
                         fontFeatureSettings = "tnum"
                     ),
                     fontWeight = if (isMeasured) FontWeight.SemiBold else FontWeight.Normal,
@@ -1823,6 +1833,7 @@ private fun VolumeCard(
                 Text(
                     text = intensityText,
                     style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = DataFontFamily,
                         fontFeatureSettings = "tnum"
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1926,10 +1937,12 @@ private fun MuscleHeatmapSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 12.dp)
             )
-            entries.forEach { entry ->
+            entries.forEachIndexed { index, entry ->
                 key(entry.muscleGroup) {
                     MuscleHeatmapRow(entry)
-                    Spacer(Modifier.height(8.dp))
+                    if (index < entries.lastIndex) {
+                        Spacer(Modifier.height(8.dp))
+                    }
                 }
             }
             Row(
@@ -2044,7 +2057,8 @@ private fun plural(n: Int, singular: String): String = if (n == 1) singular else
 private fun OverallRow(
     label: String,
     value: String,
-    details: List<String> = emptyList()
+    details: List<String> = emptyList(),
+    unit: String? = null
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -2055,20 +2069,29 @@ private fun OverallRow(
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
-            Text(
-                text = value,
-                // The KpiTile treatment one tier down: titleLarge was a tile's headline, and at
-                // 18sp beside a 14sp label in a row it would outweigh the card's own title.
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold
-                ),
-                // A5's exception, unchanged: the figure the lifter reads first keeps full-strength
-                // onSurface. Nothing here is graded good/bad by colour — the tiles' deltas were,
-                // and that judgement moved into the detail line's sign.
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = value,
+                    // The KpiTile treatment one tier down: titleLarge was a tile's headline, and at
+                    // 18sp beside a 14sp label in a row it would outweigh the card's own title.
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Bold
+                    ),
+                    // A5's exception, unchanged: the figure the lifter reads first keeps full-strength
+                    // onSurface. Nothing here is graded good/bad by colour — the tiles' deltas were,
+                    // and that judgement moved into the detail line's sign.
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (unit != null) {
+                    Text(
+                        text = unit,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
         details.forEach { detail ->
             Text(
@@ -2200,7 +2223,7 @@ private fun KeyLiftsSection(
                     Spacer(Modifier.width(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "${formatWeight(pr.weightKg)} kg × ${pr.reps}",
+                            text = "${formatWeight(pr.weightKg)}\u00A0kg × ${pr.reps}",
                             style = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = DataFontFamily,
                                 fontFeatureSettings = "tnum",
@@ -2211,7 +2234,10 @@ private fun KeyLiftsSection(
                         if (pr.rpe != null) {
                             Text(
                                 text = "@${formatRpe(pr.rpe)}",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = DataFontFamily,
+                                    fontFeatureSettings = "tnum"
+                                ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 4.dp)
                             )
@@ -2267,7 +2293,7 @@ private fun TrainedRow(frequency: TrainingFrequency?) {
     }
     OverallRow(
         label = "Trained",
-        value = "${formatOneDecimal(frequency.sessionsPerWeek)}/week",
+        value = formatOneDecimal(frequency.sessionsPerWeek),
         details = buildList {
             add(
                 "${count(frequency.sessions, plural(frequency.sessions, "session"))} " +
@@ -2278,7 +2304,8 @@ private fun TrainedRow(frequency: TrainingFrequency?) {
             if (frequency.sessions > frequency.trainingDays) {
                 add("on ${count(frequency.trainingDays, "training")} ${plural(frequency.trainingDays, "day")}")
             }
-        }
+        },
+        unit = "\u00A0/week"
     )
 }
 
@@ -2593,6 +2620,7 @@ private fun AnalyticsFilterBar(
     onPickExercise: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
         Column {
             Row(
@@ -2616,7 +2644,10 @@ private fun AnalyticsFilterBar(
                             .weight(1f)
                             .heightIn(min = SecondaryActionHeight)
                             .clip(RoundedCornerShape(50))
-                            .clickable(onClick = onPickExercise)
+                            .clickable {
+                                haptic.perform(TouchRole.TICK)
+                                onPickExercise()
+                            }
                             .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.End
@@ -2737,6 +2768,7 @@ private fun AnalyticsExercisePickerSheet(
     onDismiss: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    val haptic = LocalHapticFeedback.current
     val filtered = remember(exercises, searchQuery) {
         val base = if (searchQuery.isBlank()) exercises
         else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
@@ -2826,7 +2858,10 @@ private fun AnalyticsExercisePickerSheet(
                     items(filtered, key = { it.id }) { ex ->
                         val isSelected = ex.id == selectedId
                         Card(
-                            onClick = { onSelect(ex.id) },
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onSelect(ex.id)
+                            },
                             shape = IronLogCompactShape,
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
@@ -2899,7 +2934,10 @@ private fun AnalyticsExercisePickerSheet(
                                             )
                                             Text(
                                                 text = "${ex.sessionCount}",
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = DataFontFamily,
+                                                    fontFeatureSettings = "tnum"
+                                                ),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -2933,6 +2971,7 @@ internal fun KeyLiftPickerSheet(
     onTogglePinned: (Long, Boolean) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val filtered = remember(searchQuery, exercises) {
         if (searchQuery.isBlank()) exercises
@@ -2961,7 +3000,10 @@ internal fun KeyLiftPickerSheet(
                 )
                 Text(
                     text = "${pinnedIds.size} selected",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -3005,7 +3047,10 @@ internal fun KeyLiftPickerSheet(
                     items(filtered, key = { it.id }) { ex ->
                         val isPinned = pinnedIds.contains(ex.id)
                         Card(
-                            onClick = { onTogglePinned(ex.id, !isPinned) },
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onTogglePinned(ex.id, !isPinned)
+                            },
                             shape = IronLogCompactShape,
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isPinned) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
@@ -3015,7 +3060,11 @@ internal fun KeyLiftPickerSheet(
                                 1.5.dp,
                                 MaterialTheme.colorScheme.primary
                             ) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics {
+                                    stateDescription = if (isPinned) "Pinned" else "Not pinned"
+                                }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -3219,6 +3268,7 @@ private fun RecentPrsCard(
     onSelectPr: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
     AnalyticsCard(modifier = modifier, title = "Recent PRs") {
         if (prs.isEmpty()) {
             Text(
@@ -3240,7 +3290,10 @@ private fun RecentPrsCard(
                     // the row rather than bleeding over the card's corners.
                     .clip(MaterialTheme.shapes.small)
                     .heightIn(min = SecondaryActionHeight)
-                    .clickable { onSelectPr(pr.exerciseId) }
+                    .clickable {
+                        haptic.perform(TouchRole.TICK)
+                        onSelectPr(pr.exerciseId)
+                    }
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -3270,7 +3323,7 @@ private fun RecentPrsCard(
                         text = pr.bodyweightMultiple
                             ?.let {
                                 "${pr.date.format(PR_DATE_FORMAT)}  ·  " +
-                                        String.format(Locale.ENGLISH, "%.2fx BW", it)
+                                        String.format(Locale.ENGLISH, "%.2f×\u00A0BW", it)
                             }
                             ?: pr.date.format(PR_DATE_FORMAT),
                         style = MaterialTheme.typography.labelSmall,
@@ -3279,7 +3332,7 @@ private fun RecentPrsCard(
                 }
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "${formatWeight(pr.weight)} x ${pr.reps}",
+                    text = "${formatWeight(pr.weight)}\u00A0kg × ${pr.reps}",
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = DataFontFamily,
                         fontFeatureSettings = "tnum"
@@ -3564,6 +3617,7 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
             modifier = Modifier.width(90.dp * textScale),
             color = MaterialTheme.colorScheme.onSurface
         )
+        Spacer(Modifier.width(8.dp))
         BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
@@ -3599,7 +3653,10 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
         Spacer(Modifier.width(12.dp))
         Text(
             text = "${entry.hardSets}/${entry.weeklyTarget}",
-            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = DataFontFamily,
+                fontFeatureSettings = "tnum"
+            ),
             fontWeight = FontWeight.Bold,
             modifier = Modifier.width(44.dp * textScale), textAlign = TextAlign.End,
             color = if (entry.hardSets >= entry.weeklyTarget) color else MaterialTheme.colorScheme.onSurface
@@ -3616,7 +3673,10 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
                 delta < 0 -> "▼${-delta}"
                 else -> "–"
             },
-            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontFamily = DataFontFamily,
+                fontFeatureSettings = "tnum"
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             modifier = Modifier.width(34.dp * textScale), textAlign = TextAlign.End

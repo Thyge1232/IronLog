@@ -306,7 +306,7 @@ fun LedgerRowView(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "${s.dayName} · ${s.countedSets} ${if (s.countedSets == 1) "SET" else "SETS"}",
+                                text = "${s.dayName} · ${s.countedSets}\u00A0${if (s.countedSets == 1) "SET" else "SETS"}",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = DataFontFamily,
                                     fontFeatureSettings = "tnum"

@@ -38,10 +38,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -90,8 +87,6 @@ import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.components.ironLogSecondaryChipColors
 import com.example.mymenuapp.ui.components.IronLogTextField
-import com.example.mymenuapp.ui.components.MenuScrimOverlay
-import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -103,11 +98,7 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-private val BrandMenuMaxHeight = 280.dp
 
 val brandPresets = listOf(
     "Hammer Strength", "Watson", "Gym80",
@@ -128,12 +119,6 @@ fun EditExerciseScreen(
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
-    val zone = remember { ZoneId.systemDefault() }
-    val dateFmt = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH) }
-
-    var brandExpanded by remember { mutableStateOf(false) }
-    var isBrandMenuOpen by remember { mutableStateOf(false) }
-
 
     LaunchedEffect(exerciseId) { viewModel.loadExercise(exerciseId) }
     LaunchedEffect(uiState.isSaved) {
@@ -162,7 +147,10 @@ fun EditExerciseScreen(
             body = "You have unsaved changes. Are you sure you want to leave?",
             confirmLabel = "DISCARD",
             onConfirm = { viewModel.confirmDiscard(); onBack() },
-            onDismiss = { viewModel.cancelDiscard() },
+            onDismiss = {
+                haptic.perform(TouchRole.TICK)
+                viewModel.cancelDiscard()
+            },
             dismissLabel = "KEEP EDITING",
             emphasiseDismiss = true
         )
@@ -174,7 +162,10 @@ fun EditExerciseScreen(
             body = "Are you sure you want to delete '${uiState.name}'? This cannot be undone.",
             confirmLabel = "DELETE",
             onConfirm = { viewModel.confirmDelete() },
-            onDismiss = { viewModel.dismissDelete() },
+            onDismiss = {
+                haptic.perform(TouchRole.TICK)
+                viewModel.dismissDelete()
+            },
             destructive = true
         )
     }
@@ -267,13 +258,6 @@ fun EditExerciseScreen(
     ) { innerPadding ->
         var advancedExpanded by remember { mutableStateOf(false) }
 
-        // Brand-menuen lukkes ved scroll så popuppen ikke hænger frit
-        LaunchedEffect(listState.isScrollInProgress) {
-            if (listState.isScrollInProgress) {
-                isBrandMenuOpen = false
-            }
-        }
-
         LaunchedEffect(uiState.isLoading) {
             if (!uiState.isLoading) {
                 advancedExpanded =
@@ -333,7 +317,7 @@ fun EditExerciseScreen(
                                 val totalSelected = (if (uiState.primaryMuscle != null) 1 else 0) + uiState.secondaryMuscles.size
                                 if (totalSelected > 0) {
                                     Text(
-                                        text = "$totalSelected selected",
+                                        text = "$totalSelected\u00A0selected",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                         fontWeight = FontWeight.Bold
@@ -454,7 +438,10 @@ fun EditExerciseScreen(
                             IndustrialSectionCard(
                                 title = "Brand & Increment (optional)",
 
-                                onHeaderClick = { advancedExpanded = !advancedExpanded },
+                                onHeaderClick = {
+                                    haptic.perform(TouchRole.TICK)
+                                    advancedExpanded = !advancedExpanded
+                                },
                                 trailing = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         // B#3: Header summary
@@ -465,7 +452,7 @@ fun EditExerciseScreen(
                                             )
                                             if (uiState.preferredIncrementKg != 2.5f) {
                                                 val inc = uiState.preferredIncrementKg
-                                                append(if (inc % 1.0f == 0.0f) "${inc.toInt()} kg" else "${inc} kg")
+                                                append(if (inc % 1.0f == 0.0f) "${inc.toInt()}\u00A0kg" else "${inc}\u00A0kg")
                                             }
                                         }
                                         if (summary.isNotEmpty()) {
@@ -500,8 +487,6 @@ fun EditExerciseScreen(
                                                 haptic.perform(TouchRole.TICK)
                                                 viewModel.setBrand(it)
                                             },
-                                            isMenuOpen = isBrandMenuOpen,              // TILFØJET
-                                            onMenuOpenChange = { isBrandMenuOpen = it }, // TILFØJET
                                             modifier = Modifier.fillMaxWidth()
                                         )
                                         // ---- INCREMENT ----
@@ -524,11 +509,6 @@ fun EditExerciseScreen(
                         }
                     }
                 }
-                MenuScrimOverlay(
-                    visible = isBrandMenuOpen,
-                    onDismiss = { isBrandMenuOpen = false }
-                )
-
             }
         }
     }
@@ -540,8 +520,6 @@ fun EditExerciseScreen(
     private fun BrandSelector(
         selectedBrand: String,
         onPick: (String) -> Unit,
-        isMenuOpen: Boolean,
-        onMenuOpenChange: (Boolean) -> Unit,
         modifier: Modifier = Modifier
     ) {
         var sheetExpanded by remember { mutableStateOf(false) }
@@ -583,7 +561,7 @@ fun EditExerciseScreen(
             ModalBottomSheet(
                 onDismissRequest = { sheetExpanded = false },
                 containerColor = MaterialTheme.colorScheme.surface,
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
             ) {
                 Column(
                     modifier = Modifier

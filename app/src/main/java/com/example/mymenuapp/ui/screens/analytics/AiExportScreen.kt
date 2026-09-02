@@ -118,6 +118,7 @@ import com.example.mymenuapp.ui.components.IronLogRemovableChip
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.components.ironLogAssistChipColors
 import com.example.mymenuapp.ui.components.ironLogAssistChipOutlineColors
+import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.ControlBorder
@@ -431,7 +432,7 @@ fun AiExportScreenContent(
                     end = ScreenPadding,
                     bottom = 32.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 item {
                     AiImportSection(
@@ -503,7 +504,10 @@ fun AiExportScreenContent(
                         title = "Include Metrics",
                         trailing = {
                             IconButton(
-                                onClick = onShowMetricHelp,
+                                onClick = {
+                                    haptic.perform(TouchRole.TICK)
+                                    onShowMetricHelp()
+                                },
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
@@ -527,7 +531,10 @@ fun AiExportScreenContent(
                         title = "Prompt Preview & Export",
                         trailing = {
                             IconButton(
-                                onClick = onShowFullPrompt,
+                                onClick = {
+                                    haptic.perform(TouchRole.TICK)
+                                    onShowFullPrompt()
+                                },
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
@@ -677,8 +684,12 @@ private fun DateFieldRow(
     formatter: DateTimeFormatter,
     onClick: () -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            onClick()
+        },
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.fillMaxWidth()
@@ -706,7 +717,10 @@ private fun DateFieldRow(
                 )
                 Text(
                     date?.format(formatter) ?: "Select date",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = if (date != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -767,8 +781,12 @@ private fun TrendExerciseSection(
         // A10: "Add exercise" udgår frem for at stå grå — en grå knap inviterer
         // stadig til et tryk, og arket bag den ville give et ubrugeligt resultat.
         if (enabled) {
+            val haptic = LocalHapticFeedback.current
             AssistChip(
-                onClick = onAdd,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onAdd()
+                },
                 leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 label = { Text("Add exercise", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) },
                 colors = ironLogAssistChipOutlineColors(),
@@ -802,6 +820,7 @@ private fun AiExportExercisePickerSheet(
     onDismiss: () -> Unit,
     snackbarHostState: SnackbarHostState
 ) {
+    val haptic = LocalHapticFeedback.current
     // 1. Udregn unikt antal gennemførte øvelser fra indlæste træningspas
     val activeLoggedCount = remember(uiState.workouts) {
         uiState.workouts
@@ -846,7 +865,10 @@ private fun AiExportExercisePickerSheet(
                     ) {
                         Text(
                             text = "$selectedCount selected",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum"
+                            ),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -856,7 +878,10 @@ private fun AiExportExercisePickerSheet(
                 }
                 Text(
                     text = "${uiState.availableExercises.size} available",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -871,7 +896,7 @@ private fun AiExportExercisePickerSheet(
                 trailingIcon = {
                     if (uiState.exerciseSearchQuery.isNotEmpty()) {
                         IconButton(onClick = { onSearch("") }) {
-                            Icon(Icons.Default.Close, null)
+                            Icon(Icons.Default.Close, contentDescription = "Clear search")
                         }
                     }
                 },
@@ -888,7 +913,10 @@ private fun AiExportExercisePickerSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 AssistChip(
-                    onClick = onSelectActive,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onSelectActive()
+                    },
                     enabled = activeLoggedCount > 0,
                     label = {
                         Text(if (activeLoggedCount > 0) "Select Logged ($activeLoggedCount)" else "Select Logged (0)")
@@ -896,7 +924,10 @@ private fun AiExportExercisePickerSheet(
                     colors = ironLogAssistChipColors()
                 )
                 AssistChip(
-                    onClick = onClearAll,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onClearAll()
+                    },
                     enabled = uiState.config.strengthTrendExerciseIds.isNotEmpty(),
                     label = { Text("Clear All") },
                     colors = ironLogAssistChipColors()
@@ -945,7 +976,10 @@ private fun AiExportExercisePickerSheet(
                     items(filtered, key = { it.id }) { ex ->
                         val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
                         Card(
-                            onClick = { onToggle(ex.id, !isSelected) },
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onToggle(ex.id, !isSelected)
+                            },
                             shape = IronLogCompactShape,
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isSelected)
@@ -1009,7 +1043,10 @@ private fun AiExportExercisePickerSheet(
                                             )
                                             Text(
                                                 text = "${ex.sessionCount}",
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = DataFontFamily,
+                                                    fontFeatureSettings = "tnum"
+                                                ),
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -1059,11 +1096,15 @@ private fun ResponseLanguageContent(
     config: ExportConfig,
     onLocaleChange: (PromptLocale) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PromptLocale.entries.forEach { locale ->
             IronLogFilterChip(
                 selected = config.locale == locale,
-                onClick = { onLocaleChange(locale) },
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onLocaleChange(locale)
+                },
                 label = { Text(localeLabel(locale)) }
             )
         }
@@ -1082,12 +1123,16 @@ private fun DataGranularityContent(
     config: ExportConfig,
     onGranularityChange: (Granularity) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GRANULARITIES.forEach { gran ->
                 IronLogFilterChip(
                     selected = config.granularity == gran,
-                    onClick = { onGranularityChange(gran) },
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onGranularityChange(gran)
+                    },
                     label = { Text(gran.name) }
                 )
             }
@@ -1113,10 +1158,14 @@ private fun IncludeMetricsContent(
     config: ExportConfig,
     onMetricToggle: (MetricType) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     FlowChipGroup(
         items = METRIC_TYPES.toImmutableList(),
         selected = config.includedMetrics,
-        onSelect = onMetricToggle,
+        onSelect = {
+            haptic.perform(TouchRole.TICK)
+            onMetricToggle(it)
+        },
         multiSelect = true,
         label = { metricLabel(it) }
     )
@@ -1219,7 +1268,10 @@ private fun PromptPreviewWithExportSection(
         }
 
         Surface(
-            onClick = onShowFull,
+            onClick = {
+                haptic.perform(TouchRole.TICK)
+                onShowFull()
+            },
             shape = MaterialTheme.shapes.medium,
             color = surfaceVariantColor,
             border = BorderStroke(1.dp, outlineVariantColor),
@@ -1448,7 +1500,7 @@ private fun AiImportSection(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         IndustrialSectionCard(title = "Paste AI Response") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1609,8 +1661,8 @@ private fun AiActionItemCard(
                         Spacer(modifier = Modifier.height(4.dp))
                         val diffItems = mutableListOf<Triple<String, String, String>>()
                         action.newTargetWeight?.let { newW ->
-                            val oldW = action.currentTargetWeight?.let { "${it}kg" } ?: "−"
-                            diffItems.add(Triple("Target: ", oldW, "${newW}kg"))
+                            val oldW = action.currentTargetWeight?.let { "${it}\u00A0kg" } ?: "−"
+                            diffItems.add(Triple("Target: ", oldW, "${newW}\u00A0kg"))
                         }
                         action.newTargetReps?.let { newR ->
                             val oldR = action.currentTargetReps?.toString() ?: "−"
@@ -1638,7 +1690,10 @@ private fun AiActionItemCard(
                         }
                         Text(
                             text = annotatedDiff,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum"
+                            )
                         )
                     }
 
@@ -1663,15 +1718,18 @@ private fun AiActionItemCard(
                         val newUnit = if (action.newSets == 1) "set" else "sets"
                         val annotatedSetsDiff = buildAnnotatedString {
                             withStyle(SpanStyle(color = mutedColor)) {
-                                append("Volume: ${action.currentSets} $oldUnit ➔ ")
+                                append("Volume: ${action.currentSets}\u00A0$oldUnit ➔ ")
                             }
                             withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
-                                append("${action.newSets} $newUnit")
+                                append("${action.newSets}\u00A0$newUnit")
                             }
                         }
                         Text(
                             text = annotatedSetsDiff,
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum"
+                            )
                         )
                     }
 

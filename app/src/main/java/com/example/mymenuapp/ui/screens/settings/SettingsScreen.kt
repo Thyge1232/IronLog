@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.DarkMode
@@ -37,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -47,8 +47,12 @@ import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogSettingRow
+import com.example.mymenuapp.ui.components.RowChevron
 import java.util.Locale
+import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 
 /**
  * The one place that answers "what can I actually change?" (AC4).
@@ -81,6 +85,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val haptic = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxSize()) {
         // Every other screen in the app announces itself with this bar; the first version of
@@ -94,7 +99,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(ScreenPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             IndustrialSectionCard(title = "Appearance") {
                 var themeMenuOpen by remember { mutableStateOf(false) }
@@ -108,7 +113,10 @@ fun SettingsScreen(
                         ThemeMode.DARK -> Icons.Default.DarkMode
                     },
                     label = "Theme",
-                    onClick = { themeMenuOpen = true }
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        themeMenuOpen = true
+                    }
                 ) {
                     ThemePicker(
                         current = state.themeMode,
@@ -124,7 +132,10 @@ fun SettingsScreen(
                 IronLogSettingRow(
                     icon = Icons.Default.Timer,
                     label = "Default rest",
-                    onClick = { restMenuOpen = true }
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        restMenuOpen = true
+                    }
                 ) {
                     ValuePicker(
                         current = state.restTimerSeconds.toDouble(),
@@ -144,7 +155,10 @@ fun SettingsScreen(
                 ) {
                     Switch(
                         checked = state.isTimerSoundEnabled,
-                        onCheckedChange = viewModel::setTimerSoundEnabled,
+                        onCheckedChange = {
+                            haptic.perform(TouchRole.TICK)
+                            viewModel.setTimerSoundEnabled(it)
+                        },
                         // S1: labelen er en søskende, ikke et barn, så kontakten havde intet
                         // navn. De to pickere løses af rækkeklikket; det kan denne ikke.
                         modifier = Modifier.semantics {
@@ -159,7 +173,10 @@ fun SettingsScreen(
                 ) {
                     Switch(
                         checked = state.isTimerBeepEnabled,
-                        onCheckedChange = viewModel::setTimerBeepEnabled,
+                        onCheckedChange = {
+                            haptic.perform(TouchRole.TICK)
+                            viewModel.setTimerBeepEnabled(it)
+                        },
                         modifier = Modifier.semantics {
                             contentDescription = "Beep when rest ends"
                         }
@@ -171,7 +188,10 @@ fun SettingsScreen(
                 IronLogSettingRow(
                     icon = Icons.Default.SaveAlt,
                     label = "Backup & Restore",
-                    onClick = onNavigateToBackup
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onNavigateToBackup()
+                    }
                 ) {
                     // B2. The one thing this screen says that the lifter cannot work out for
                     // themselves. There is no scheduled backup and no reminder, so before this
@@ -180,7 +200,9 @@ fun SettingsScreen(
                     // to a manual export from nine minutes earlier.
                     Text(
                         text = formatLastBackup(state.lastBackupAt),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = if (state.lastBackupAt == null) {
                             MaterialTheme.colorScheme.error
                         } else {
@@ -188,13 +210,16 @@ fun SettingsScreen(
                         }
                     )
                     Spacer(Modifier.width(8.dp))
-                    Chevron()
+                    RowChevron(expanded = false)
                 }
                 IronLogSettingRow(
                     icon = Icons.Default.Memory,
                     label = "AI export",
-                    onClick = onNavigateToAiExport
-                ) { Chevron() }
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onNavigateToAiExport()
+                    }
+                ) { RowChevron(expanded = false) }
             }
 
             // S4: var en håndrullet Row, så blev en række i et kort. Kortet gik 2026-08-21 på
@@ -237,11 +262,15 @@ private fun ValuePicker(
     onDismiss: () -> Unit,
     onSelect: (Double) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     Box {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = label(current),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontFamily = DataFontFamily,
+                    fontFeatureSettings = "tnum"
+                ),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -257,8 +286,19 @@ private fun ValuePicker(
         DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(label(option)) },
-                    onClick = { onSelect(option) },
+                    text = {
+                        Text(
+                            text = label(option),
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum"
+                            )
+                        )
+                    },
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onSelect(option)
+                    },
                     trailingIcon = {
                         // A menu has no fill to show selection with, so the current value is
                         // marked rather than merely listed.
@@ -289,6 +329,7 @@ private fun ThemePicker(
     onDismiss: () -> Unit,
     onSelect: (ThemeMode) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     Box {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -309,7 +350,10 @@ private fun ThemePicker(
             ThemeMode.entries.forEach { mode ->
                 DropdownMenuItem(
                     text = { Text(mode.label) },
-                    onClick = { onSelect(mode) },
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onSelect(mode)
+                    },
                     trailingIcon = {
                         if (mode == current) {
                             Icon(
@@ -332,17 +376,6 @@ private val ThemeMode.label: String
         ThemeMode.LIGHT -> "Light"
         ThemeMode.DARK -> "Dark"
     }
-
-@Composable
-private fun Chevron() {
-    Icon(
-        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.size(20.dp)
-    )
-}
-
 
 /**
  * `Locale.US` even here. `%d` on a value under an hour renders the same in Danish and English, so
@@ -369,3 +402,4 @@ private fun formatLastBackup(epochMillis: Long?): String {
 }
 
 private val REST_OPTIONS = listOf(60.0, 90.0, 120.0, 180.0, 240.0, 300.0)
+

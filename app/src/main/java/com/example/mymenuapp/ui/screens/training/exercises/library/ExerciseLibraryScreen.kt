@@ -129,6 +129,7 @@ fun ExerciseLibraryScreen(
     var showMuscleFilterSheet by rememberSaveable { mutableStateOf(false) }
 
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
+    val haptic = LocalHapticFeedback.current
 
     // Muskelfilteret lukkes ved første scroll i listen bagved. Arket dækker en liste hvis indhold
     // det selv bestemmer, så et rul under et åbent filter er en handling på et resultat man ikke
@@ -229,7 +230,10 @@ fun ExerciseLibraryScreen(
                                 ?.replaceFirstChar { it.uppercase(Locale.ENGLISH) } ?: "All"
                             IronLogFilterChip(
                                 selected = uiState.filterMuscle != null,
-                                onClick = { showMuscleFilterSheet = true },
+                                onClick = {
+                                    haptic.perform(TouchRole.TICK)
+                                    showMuscleFilterSheet = true
+                                },
                                 trailingIcon = {
                                     Icon(
                                         Icons.Default.ArrowDropDown,
@@ -243,7 +247,10 @@ fun ExerciseLibraryScreen(
                         item {
                             IronLogFilterChip(
                                 selected = uiState.filterFavoritesOnly,
-                                onClick = { viewModel.setFavoritesOnlyFilter(!uiState.filterFavoritesOnly) },
+                                onClick = {
+                                    haptic.perform(TouchRole.TICK)
+                                    viewModel.setFavoritesOnlyFilter(!uiState.filterFavoritesOnly)
+                                },
                                 leadingIcon = {
                                     Icon(
                                         if (uiState.filterFavoritesOnly) Icons.Default.Star else Icons.Default.StarBorder,
@@ -258,6 +265,7 @@ fun ExerciseLibraryScreen(
                             IronLogFilterChip(
                                 selected = uiState.filterEquipmentType == EquipmentType.BARBELL,
                                 onClick = {
+                                    haptic.perform(TouchRole.TICK)
                                     val next = if (uiState.filterEquipmentType == EquipmentType.BARBELL) null
                                     else EquipmentType.BARBELL
                                     viewModel.setEquipmentTypeFilter(next)
@@ -269,6 +277,7 @@ fun ExerciseLibraryScreen(
                             IronLogFilterChip(
                                 selected = uiState.filterEquipmentType == EquipmentType.DUMBBELL,
                                 onClick = {
+                                    haptic.perform(TouchRole.TICK)
                                     val next = if (uiState.filterEquipmentType == EquipmentType.DUMBBELL) null
                                     else EquipmentType.DUMBBELL
                                     viewModel.setEquipmentTypeFilter(next)
@@ -280,6 +289,7 @@ fun ExerciseLibraryScreen(
                             IronLogFilterChip(
                                 selected = uiState.filterEquipmentType == EquipmentType.MACHINE,
                                 onClick = {
+                                    haptic.perform(TouchRole.TICK)
                                     val next = if (uiState.filterEquipmentType == EquipmentType.MACHINE) null
                                     else EquipmentType.MACHINE
                                     viewModel.setEquipmentTypeFilter(next)
@@ -757,6 +767,7 @@ private fun BrandPickerBottomSheet(
                                             )
                                         },
                                         onClick = {
+                                            haptic.perform(TouchRole.TICK)
                                             showBrandMenu = false
                                             onToggleFavorite(variant.exercise.id)
                                         }
@@ -883,6 +894,7 @@ fun ExerciseLibraryRow(
                                 )
                             },
                             onClick = {
+                                haptic.perform(TouchRole.TICK)
                                 showRowMenu = false
                                 onToggleFavorite()
                             }
@@ -959,7 +971,7 @@ fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null
         RowCountBadge(filteredCount)
         Spacer(Modifier.width(4.dp))
         // #12: prose → Inter (RowStatus), ikke mono (RowMeta).
-        RowStatus(if (showSplit) "/ $totalCount $unitLabel" else unitLabel)
+        RowStatus(if (showSplit) "/ $totalCount\u00A0$unitLabel" else unitLabel)
     })
 }
 
@@ -1061,9 +1073,9 @@ private fun FlatVariantGroupRow(
     onClick: () -> Unit
 ) {
     val equipName = group.equipment?.name?.replace("_", " ")?.lowercase()?.replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-    val brandsPart = if (equipName != null) "$equipName · ${group.variants.size} brands"
-    else "${group.variants.size} brands"
-    val subtitle = if (selectedCount > 0) "$brandsPart · $selectedCount selected" else brandsPart
+    val brandsPart = if (equipName != null) "$equipName · ${group.variants.size}\u00A0brands"
+    else "${group.variants.size}\u00A0brands"
+    val subtitle = if (selectedCount > 0) "$brandsPart · $selectedCount\u00A0selected" else brandsPart
 
     IronLogRow(
         modifier = Modifier.fillMaxWidth(),
