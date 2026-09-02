@@ -140,3 +140,54 @@ Tilføjet `val listState = rememberLazyListState()`, bundet til `LazyColumn(stat
 - `./gradlew testDebugUnitTest --tests "*Analytics*" --tests "*ExerciseLibrary*" --tests "*WorkoutCalendar*" --tests "*CopyHistory*" --tests "*WorkoutSession*"`: BUILD SUCCESSFUL (35 tasks, 0 fejl).
 - `git status -- app/src/test/screenshots/`: 0 goldens ændret.
 
+## [2026-09-02] - #P3-ROUND-3-TACTILE-HARDWARE-POLISH: Modal Bottom Sheets Tactile Hardware & Semantics Polish (Round 3)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Low (P3) / Polish
+- **Kontekst:** Gennemførelse af RUNDE 3 af Modal Bottom Sheets Impeccable Craft & Tactile Hardware Polish jf. The Heavy Forge Console. Systemisk haptik på FilterChips, standardiserede headers og lukke-affordances i AiExportScreen, haptik og stateDescription semantik i QuickExercisePickerSheet, ProgramBuilderScreen, EditExerciseScreen og VolumeCockpitScreen.
+
+### 1. Systemisk Haptik på FilterChips
+- `ChipColors.kt`: I `IronLogFilterChip` tilføjet `LocalHapticFeedback.current` og wrapped `onClick` med `haptic.perform(TouchRole.TICK); onClick()` så alle FilterChips på tværs af sheets automatisk yder taktil respons ved tryk.
+
+### 2. Standardiseret Header & Lukke-affordance i AiExportScreen
+- `AiExportScreen.kt`:
+  - `CustomDateRangeSheet`: Rå `Text("Custom Date Range", ...)` erstattet med `IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close date range")` med titleLarge og FontWeight.Bold.
+  - `MetricHelpSheet`: Rå `Text("Metric Descriptions", ...)` erstattet med `IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close metric descriptions")`.
+  - `MetricHelpSheet`: Tilføjet `rememberScrollState()`, `.weight(1f, fill = false).verticalScroll(scrollState)` samt `.scrollAwareFadeEdgesVertical(color = MaterialTheme.colorScheme.surface, canScrollUp = scrollState.canScrollBackward, canScrollDown = scrollState.canScrollForward)` på metrik-kolonnen for adaptiv scrolling og fade edges.
+
+### 3. Tactile & Semantics Polish i QuickExercisePickerSheet
+- `QuickExercisePickerSheet.kt`:
+  - `IronLogSheetHeader`: Tilføjet `closeContentDescription = if (isSwapMode) "Close swap exercise" else "Close add exercises"`.
+  - `LazyColumn`: Bundet `rememberLazyListState()` og tilføjet `.scrollAwareFadeEdgesVertical(...)`.
+  - Række-klik: Haptisk feedback opdateret til `haptic.perform(TouchRole.TICK)` før `onToggle(id)` ved ethvert valg/fravalg.
+  - `ExercisePickerRow`: `Surface` tilføjet `modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (isSelected) "Selected" else "Not selected" }`.
+  - Bundknap `IronLogPrimaryButton`: Tilføjet `haptic.perform(TouchRole.COMMIT)` før `onConfirm()`.
+
+### 4. TalkBack State Descriptions & Semantics Polish
+- `ProgramBuilderScreen.kt`:
+  - `ProgressionStrategySheet`: Close-ikon opdateret med `contentDescription = "Close progression strategy"`.
+  - `StrategyRow`: `Row` tilføjet `semantics { stateDescription = if (isSelected) "Selected" else "Not selected" }`.
+- `EditExerciseScreen.kt`:
+  - `BrandPickerSheet`: `IronLogSheetHeader` sendt `closeContentDescription = "Close brand picker"`.
+  - `Surface` for "Standard / Custom" og preset brands tilføjet `semantics { stateDescription = if (isSelected/isPicked) "Selected" else "Not selected" }`.
+
+### 5. VolumeCockpit SupplierSetEditorSheet Commit Haptics
+- `VolumeCockpitScreen.kt`:
+  - `SupplierSetEditorSheet`: `IronLogSheetHeader` sendt `closeContentDescription = "Close set editor"`.
+  - `IronLogPrimaryButton` ("DONE"): Tilføjet `haptic.perform(TouchRole.COMMIT)` før `onDismiss()`.
+
+### 6. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/components/ChipColors.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/QuickExercisePickerSheet.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/exercises/library/EditExerciseScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/volume/VolumeCockpitScreen.kt`
+- `docs/modalsheets/implementation_log.md`
+
+### 7. Verifikation
+- `py tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest --tests "*Analytics*" --tests "*ExerciseLibrary*" --tests "*ProgramBuilder*" --tests "*VolumeCockpit*" --tests "*WorkoutSession*"`: Afventer resultat.
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
+

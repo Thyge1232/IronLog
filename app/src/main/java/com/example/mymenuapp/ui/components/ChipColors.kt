@@ -25,6 +25,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +37,8 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SlateGray
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 
 @Composable
 internal fun ironLogChipColors(): SelectableChipColors =
@@ -103,6 +106,7 @@ internal fun IronLogFilterChip(
     enabled: Boolean = true,
     colors: SelectableChipColors = ironLogChipColors()
 ) {
+    val haptic = LocalHapticFeedback.current
     val resolvedLeading: (@Composable () -> Unit)? = leadingIcon ?: if (selected && showSelectedCheck) {
         {
             Icon(
@@ -115,7 +119,10 @@ internal fun IronLogFilterChip(
 
     FilterChip(
         selected = selected,
-        onClick = onClick,
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            onClick()
+        },
         label = {
             // #ID 8: Tvinger 100% vertikal midter-justering af tekst-labelen
             Box(contentAlignment = Alignment.Center) {

@@ -745,7 +745,7 @@ private fun SupplierSetEditorSheet(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            IronLogSheetHeader(onClose = onDismiss) {
+            IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close set editor") {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = supplier.exerciseName,
@@ -779,9 +779,13 @@ private fun SupplierSetEditorSheet(
                 decreaseEnabled = currentSets > 1
             )
 
+            val haptic = LocalHapticFeedback.current
             IronLogPrimaryButton(
                 text = "DONE",
-                onClick = onDismiss,
+                onClick = {
+                    haptic.perform(TouchRole.COMMIT)
+                    onDismiss()
+                },
                 modifier = Modifier.fillMaxWidth()
             )
         }

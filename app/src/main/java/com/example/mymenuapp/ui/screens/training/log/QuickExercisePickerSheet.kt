@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,6 +66,7 @@ import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.lastPerformanceLabel
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -141,7 +145,10 @@ fun QuickExercisePickerSheet(
                     .fillMaxWidth()
                     .padding(horizontal = SheetPadding, vertical = 8.dp)
             ) {
-                IronLogSheetHeader(onClose = onDismiss) {
+                IronLogSheetHeader(
+                    onClose = onDismiss,
+                    closeContentDescription = if (isSwapMode) "Close swap exercise" else "Close add exercises"
+                ) {
                     Text(
                         text = if (isSwapMode) "SWAP EXERCISE" else "ADD EXERCISES",
                         style = MaterialTheme.typography.titleMedium,
@@ -329,14 +336,20 @@ fun QuickExercisePickerSheet(
                             )
                         }
                     } else {
+                        val listState = rememberLazyListState()
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .scrollAwareFadeEdgesVertical(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    canScrollUp = listState.canScrollBackward,
+                                    canScrollDown = listState.canScrollForward
+                                ),
                             verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
                             items(filteredExercises, key = { it.exercise.id }) { meta ->
                                 val id = meta.exercise.id
-                                val edge = (id !in selectedIds && selectedIds.isEmpty()) ||
-                                        (id in selectedIds && selectedIds.size == 1)
                                 ExercisePickerRow(
                                     exercise = meta.exercise,
                                     isSelected = id in selectedIds,
@@ -347,8 +360,8 @@ fun QuickExercisePickerSheet(
                                     // er det samme svar på det. Ejeren bad om den her 2026-08-17.
                                     lastPerformanceLabel = lastPerformanceLabel(meta, today),
                                     onClick = {
+                                        haptic.perform(TouchRole.TICK)
                                         onToggle(id)
-                                        if (edge) haptic.perform(TouchRole.TICK)
                                     })
                             }
                         }
@@ -362,7 +375,11 @@ fun QuickExercisePickerSheet(
                     selectedIds.isEmpty() -> "Select exercises"
                     else -> "Add ${selectedIds.size} Exercise${if (selectedIds.size > 1) "s" else ""}"
                 },
-                onClick = onConfirm, enabled = selectedIds.isNotEmpty(),
+                onClick = {
+                    haptic.perform(TouchRole.COMMIT)
+                    onConfirm()
+                },
+                enabled = selectedIds.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 12.dp)
             )
         }
@@ -381,7 +398,7 @@ private fun ExercisePickerRow(
     Surface(
         onClick = onClick,
         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (isSelected) "Selected" else "Not selected" }
     ) {
         Row(
             // #5-rest: row-as-target. Hele rækken er allerede clickable via root Surface(onClick)

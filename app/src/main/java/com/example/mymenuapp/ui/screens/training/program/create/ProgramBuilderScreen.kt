@@ -117,6 +117,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.platform.LocalDensity
@@ -2130,7 +2131,7 @@ private fun ProgressionStrategySheet(
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
-                        Icons.Default.Close, contentDescription = "Close",
+                        Icons.Default.Close, contentDescription = "Close progression strategy",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -2234,6 +2235,7 @@ private fun StrategyRow(
                 haptic.perform(TouchRole.TICK)
                 onClick()
             }
+            .semantics { stateDescription = if (isSelected) "Selected" else "Not selected" }
             .background(bg, MaterialTheme.shapes.medium)
             .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically

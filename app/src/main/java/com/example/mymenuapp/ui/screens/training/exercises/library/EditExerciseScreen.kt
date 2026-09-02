@@ -580,7 +580,7 @@ fun EditExerciseScreen(
                         .navigationBarsPadding(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    IronLogSheetHeader(onClose = { sheetExpanded = false }) {
+                    IronLogSheetHeader(onClose = { sheetExpanded = false }, closeContentDescription = "Close brand picker") {
                         Text(
                             text = "BRAND",
                             style = MaterialTheme.typography.titleMedium,
@@ -616,6 +616,7 @@ fun EditExerciseScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(PrimaryActionHeight)
+                                .semantics { stateDescription = if (isNonePicked) "Selected" else "Not selected" }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -661,6 +662,7 @@ fun EditExerciseScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(PrimaryActionHeight)
+                                    .semantics { stateDescription = if (isPicked) "Selected" else "Not selected" }
                             ) {
                                 Row(
                                     modifier = Modifier

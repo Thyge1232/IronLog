@@ -110,6 +110,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
@@ -638,11 +639,14 @@ private fun CustomDateRangeSheet(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                "Custom Date Range",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
+            IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close date range") {
+                Text(
+                    "Custom Date Range",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             DateFieldRow("From", fromLocal, dateFmt) { showFromPicker = true }
             if (fromFuture) Text(
                 "Start date cannot be in the future",
@@ -1207,6 +1211,7 @@ private fun MetricHelpSheet(onDismiss: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
+            val scrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1215,12 +1220,25 @@ private fun MetricHelpSheet(onDismiss: () -> Unit) {
                     .navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text(
-                    text = "Metric Descriptions",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close metric descriptions") {
+                    Text(
+                        text = "Metric Descriptions",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(scrollState)
+                        .scrollAwareFadeEdgesVertical(
+                            color = MaterialTheme.colorScheme.surface,
+                            canScrollUp = scrollState.canScrollBackward,
+                            canScrollDown = scrollState.canScrollForward
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     METRIC_TYPES.forEach { metric ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
