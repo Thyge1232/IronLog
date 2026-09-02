@@ -121,6 +121,7 @@ import com.example.mymenuapp.domain.SessionDuration
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
@@ -2847,7 +2848,10 @@ private fun AnalyticsExercisePickerSheet(
             // The shared sheet header, like the other three sheets in the app. This one had a
             // bare title row and no close control — the only way out was the scrim or a back
             // gesture. It is the same kind of picker as the library's, which does use it.
-            IronLogSheetHeader(onClose = onDismiss) {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                closeContentDescription = "Close exercise picker"
+            ) {
                 Text(
                     "SELECT EXERCISE",
                     style = MaterialTheme.typography.titleMedium,
@@ -2860,7 +2864,10 @@ private fun AnalyticsExercisePickerSheet(
                     // silently period-filtered list. Both numbers are now on screen, so neither
                     // can be mistaken for the other.
                     "${exercises.count { it.sessionCount > 0 }}/${exercises.size} with data",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -2927,6 +2934,9 @@ private fun AnalyticsExercisePickerSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 64.dp)
+                                .semantics {
+                                    stateDescription = if (isSelected) "Selected" else "Not selected"
+                                }
                         ) {
                             Column(
                                 modifier = Modifier.padding(
@@ -3046,7 +3056,10 @@ internal fun KeyLiftPickerSheet(
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            IronLogSheetHeader(onClose = onDismiss) {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                closeContentDescription = "Close key lifts"
+            ) {
                 Text(
                     text = "Key Lifts",
                     style = MaterialTheme.typography.titleMedium,
@@ -3093,10 +3106,17 @@ internal fun KeyLiftPickerSheet(
                     )
                 }
             } else {
+                val listState = rememberLazyListState()
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
+                        .weight(1f)
+                        .scrollAwareFadeEdgesVertical(
+                            color = MaterialTheme.colorScheme.surface,
+                            canScrollUp = listState.canScrollBackward,
+                            canScrollDown = listState.canScrollForward
+                        ),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     items(filtered, key = { it.id }) { ex ->

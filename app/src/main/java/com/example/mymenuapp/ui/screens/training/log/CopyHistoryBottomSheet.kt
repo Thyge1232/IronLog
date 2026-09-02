@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -40,14 +41,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.EmptyStateCompact
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -73,7 +79,10 @@ fun CopyHistoryBottomSheet(
                 .padding(horizontal = SheetPadding)
                 .navigationBarsPadding()
         ) {
-            IronLogSheetHeader(onClose = onDismiss) {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                closeContentDescription = "Close copy history"
+            ) {
                 Text(
                     text = "COPY WORKOUT",
                     style = MaterialTheme.typography.titleMedium,
@@ -112,7 +121,14 @@ fun CopyHistoryBottomSheet(
                 // grows with its content up to the sheet's own bound, so two sessions give a short
                 // sheet and twenty give a tall one. Forcing the remaining space would open a
                 // half-empty sheet on a lifter with little history.
+                val listState = rememberLazyListState()
                 LazyColumn(
+                    state = listState,
+                    modifier = Modifier.scrollAwareFadeEdgesVertical(
+                        color = MaterialTheme.colorScheme.surface,
+                        canScrollUp = listState.canScrollBackward,
+                        canScrollDown = listState.canScrollForward
+                    ),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     sectioned.forEach { (header, items) ->
@@ -183,10 +199,14 @@ private fun SessionRow(
     onClick: () -> Unit,
     targetDate: LocalDate? = null
 ) {
+    val haptic = LocalHapticFeedback.current
     var isExpanded by remember { mutableStateOf(false) }
 
     Surface(
-        onClick = { isExpanded = !isExpanded },
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            isExpanded = !isExpanded
+        },
         shape = MaterialTheme.shapes.medium,
         color = if (isExpanded) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
         modifier = Modifier.fillMaxWidth()
@@ -209,13 +229,19 @@ private fun SessionRow(
                         text = session.scheduledDate.format(
                             DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
                         ),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
                         fontWeight = FontWeight.Medium
                     )
                     if (session.scheduledDate.year != LocalDate.now().year) {
                         Text(
                             text = session.scheduledDate.year.toString(),
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum"
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

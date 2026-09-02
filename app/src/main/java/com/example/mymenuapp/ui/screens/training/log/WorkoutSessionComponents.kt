@@ -33,7 +33,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1089,7 +1091,7 @@ fun ExerciseNotesSheet(
                 IconButton(onClick = requestDismiss) {
                     Icon(
                         Icons.Default.Close,
-                        contentDescription = "Close",
+                        contentDescription = "Close exercise notes",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1155,10 +1157,19 @@ fun ExerciseNotesSheet(
                             )
                         }
 
-                        else -> LazyColumn(
-                            modifier = Modifier.heightIn(max = 280.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
+                        else -> {
+                            val listState = rememberLazyListState()
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .heightIn(max = 280.dp)
+                                    .scrollAwareFadeEdgesVertical(
+                                        color = MaterialTheme.colorScheme.surface,
+                                        canScrollUp = listState.canScrollBackward,
+                                        canScrollDown = listState.canScrollForward
+                                    ),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                             items(historicalNotes, key = { it.first }) { (dateStr, noteStr) ->
                                 // Week-bucket tag reuses the app's own convention
                                 // (CopyHistoryBottomSheet). Parsed back from the formatted
@@ -1245,6 +1256,7 @@ fun ExerciseNotesSheet(
                         }
                     }
                 }
+            }
             }
             Spacer(Modifier.height(24.dp))
             // #5: footer ALWAYS present with fixed height — bottom edge + thumb-zone
@@ -2782,7 +2794,10 @@ fun PostWorkoutSurveyDialog(
                         Text(
                             text = if (incompleteSets == 1) "1 incomplete set"
                             else "$incompleteSets incomplete sets",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum"
+                            ),
                             fontWeight = FontWeight.Bold,
                             // 6.46:1 light, 8.44:1 dark on this tint — the same pairing the
                             // critical scale cell uses, measured in the same round.

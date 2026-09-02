@@ -65,6 +65,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -92,6 +94,7 @@ import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.nestedTreeLine
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -521,21 +524,29 @@ fun ExerciseLibraryScreen(
                     ) {
                         Icon(
                             Icons.Default.Close,
-                            contentDescription = "Close",
+                            contentDescription = "Close muscle filter",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
+                val listState = rememberLazyListState()
                 LazyColumn(
+                    state = listState,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 380.dp)
+                        .scrollAwareFadeEdgesVertical(
+                            color = MaterialTheme.colorScheme.surface,
+                            canScrollUp = listState.canScrollBackward,
+                            canScrollDown = listState.canScrollForward
+                        )
                 ) {
                     item {
                         val isSelected = uiState.filterMuscle == null
                         Surface(
                             onClick = {
+                                haptic.perform(TouchRole.TICK)
                                 viewModel.setMuscleFilter(null)
                                 showMuscleFilterSheet = false
                             },
@@ -545,6 +556,9 @@ fun ExerciseLibraryScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(PrimaryActionHeight)
+                                .semantics {
+                                    stateDescription = if (isSelected) "Selected" else "Not selected"
+                                }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -570,6 +584,7 @@ fun ExerciseLibraryScreen(
                             .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                         Surface(
                             onClick = {
+                                haptic.perform(TouchRole.TICK)
                                 viewModel.setMuscleFilter(muscle)
                                 showMuscleFilterSheet = false
                             },
@@ -579,6 +594,9 @@ fun ExerciseLibraryScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(PrimaryActionHeight)
+                                .semantics {
+                                    stateDescription = if (isSelected) "Selected" else "Not selected"
+                                }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -683,16 +701,23 @@ private fun BrandPickerBottomSheet(
                 IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
                     Icon(
                         Icons.Default.Close,
-                        contentDescription = "Close",
+                        contentDescription = "Close brand picker",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
+            val listState = rememberLazyListState()
             LazyColumn(
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 420.dp)
+                    .scrollAwareFadeEdgesVertical(
+                        color = MaterialTheme.colorScheme.surface,
+                        canScrollUp = listState.canScrollBackward,
+                        canScrollDown = listState.canScrollForward
+                    )
             ) {
                 items(group.variants, key = { it.exercise.id }) { variant ->
                     val brandName = variant.exercise.brand?.ifBlank { "Standard / Custom" } ?: "Standard / Custom"
@@ -716,6 +741,9 @@ private fun BrandPickerBottomSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(PrimaryActionHeight)
+                            .semantics {
+                                stateDescription = if (isPicked) "Selected" else "Not selected"
+                            }
                     ) {
                         Row(
                             modifier = Modifier

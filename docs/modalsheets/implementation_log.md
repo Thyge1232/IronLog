@@ -84,3 +84,59 @@
 - `py tools/detect_antipatterns.py`: 100% clean (0 fejl).
 - `./gradlew testDebugUnitTest --tests "*WorkoutCalendar*" --tests "*EditExercise*" --tests "*MuscleTargetEditor*" --tests "*WorkoutSession*"`: Alle tests bestået.
 - `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
+## [2026-09-02] - #P2-ROUND-2-CRAFT-POLISH: Modal Bottom Sheets Impeccable Craft (Round 2)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium (P2)
+- **Kontekst:** Gennemførelse af RUNDE 2 Impeccable Craft Audit (`docs/modalsheets/round-2-craft-audit.md`, fund [L1]-[L22]) med fokus på scroll-fade (`scrollAwareFadeEdgesVertical`), TalkBack kontekstuelle close-labels (`closeContentDescription`), TalkBack semantisk tilstand (`stateDescription`), haptisk feedback (`TouchRole.TICK`) og tabular numerals (`tnum` / `DataFontFamily`).
+
+### 1. IronLogSheetHeader & Kontekstuelle TalkBack Labels
+- `IronLogSheetHeader.kt`: Udvidet med `closeContentDescription: String = "Close"` parameter for bagudkompatibel custom talkback description på close `Icon`.
+- `WorkoutCalendarComponents.kt`: `WorkoutDayPickerSheet` sender `closeContentDescription = "Close template picker"`.
+- `CopyHistoryBottomSheet.kt`: Sender `closeContentDescription = "Close copy history"`.
+- `AnalyticsScreen.kt`:
+  - `ExercisePickerSheet`: Sender `closeContentDescription = "Close exercise picker"`.
+  - `KeyLiftPickerSheet`: Sender `closeContentDescription = "Close key lifts"`.
+- `ExerciseLibraryScreen.kt`:
+  - `showMuscleFilterSheet`: Close `Icon` opdateret til `contentDescription = "Close muscle filter"`.
+  - `BrandPickerBottomSheet`: Close `Icon` opdateret til `contentDescription = "Close brand picker"`.
+- `WorkoutSessionComponents.kt`:
+  - `ExerciseNotesSheet`: Close `Icon` opdateret til `contentDescription = "Close exercise notes"`.
+
+### 2. Scroll-Aware Fade Edges (scrollAwareFadeEdgesVertical)
+Tilføjet `val listState = rememberLazyListState()`, bundet til `LazyColumn(state = listState)` og påført `.scrollAwareFadeEdgesVertical(color = MaterialTheme.colorScheme.surface, canScrollUp = listState.canScrollBackward, canScrollDown = listState.canScrollForward)` på:
+- `ExerciseLibraryScreen.kt`: `BrandPickerBottomSheet` (max 420.dp) og `showMuscleFilterSheet` (max 380.dp).
+- `CopyHistoryBottomSheet.kt`: Sessionsliste.
+- `WorkoutCalendarComponents.kt`: `WorkoutDayPickerSheet` templatesliste.
+- `AnalyticsScreen.kt`: `KeyLiftPickerSheet` liste.
+- `WorkoutSessionComponents.kt`: `ExerciseNotesSheet` History tab liste (max 280.dp).
+
+### 3. TalkBack State Descriptions & Haptic Feedback
+- `ExerciseLibraryScreen.kt`:
+  - `BrandPickerBottomSheet`: Variant `Surface` tilføjet `modifier = Modifier.semantics { stateDescription = if (isPicked) "Selected" else "Not selected" }`.
+  - `showMuscleFilterSheet`: "All Muscle Groups" og individuelle muskel-rækker tilføjet `haptic.perform(TouchRole.TICK)` og `semantics { stateDescription = if (isSelected) "Selected" else "Not selected" }`.
+- `AnalyticsScreen.kt`:
+  - `ExercisePickerSheet`: Exercise `Card` tilføjet `modifier = Modifier.semantics { stateDescription = if (isSelected) "Selected" else "Not selected" }`.
+- `CopyHistoryBottomSheet.kt`:
+  - `SessionRow`: Tilføjet `haptic.perform(TouchRole.TICK)` ved expand/collapse toggle.
+
+### 4. Tabular Numerals (DataFontFamily & tnum)
+- `CopyHistoryBottomSheet.kt`: `SessionRow` dato og årstal formateret med `style.copy(fontFamily = DataFontFamily, fontFeatureSettings = "tnum")`.
+- `AnalyticsScreen.kt`: `ExercisePickerSheet` tæller `"${exercises.count { it.sessionCount > 0 }}/${exercises.size} with data"` formateret med `style.copy(fontFamily = DataFontFamily, fontFeatureSettings = "tnum")`.
+- `WorkoutSessionComponents.kt`: `PostWorkoutSurveyDialog` advarselstekst for incomplete sets formateret med `style.copy(fontFamily = DataFontFamily, fontFeatureSettings = "tnum")`.
+
+### 5. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/components/IronLogSheetHeader.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarComponents.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/CopyHistoryBottomSheet.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/exercises/library/ExerciseLibraryScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- `docs/modalsheets/implementation_log.md`
+
+### 6. Verifikation
+- `py tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest --tests "*Analytics*" --tests "*ExerciseLibrary*" --tests "*WorkoutCalendar*" --tests "*CopyHistory*" --tests "*WorkoutSession*"`: BUILD SUCCESSFUL (35 tasks, 0 fejl).
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
