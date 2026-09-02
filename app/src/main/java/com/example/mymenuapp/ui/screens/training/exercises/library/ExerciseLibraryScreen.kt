@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -502,7 +503,8 @@ fun ExerciseLibraryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = SheetPadding)
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = 16.dp)
+                    .navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -666,7 +668,8 @@ private fun BrandPickerBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = SheetPadding)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 16.dp)
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -685,8 +688,13 @@ private fun BrandPickerBottomSheet(
                     )
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                group.variants.forEach { variant ->
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+            ) {
+                items(group.variants, key = { it.exercise.id }) { variant ->
                     val brandName = variant.exercise.brand?.ifBlank { "Standard / Custom" } ?: "Standard / Custom"
                     val isFav = variant.exercise.id in favoriteIds
                     val isPicked = isSelecting && variant.exercise.id in selectedIds
@@ -767,11 +775,7 @@ private fun BrandPickerBottomSheet(
                                             )
                                         },
                                         onClick = {
-<<<<<<< HEAD
                                             haptic.perform(if (isFav) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
-=======
-                                            haptic.perform(TouchRole.TICK)
->>>>>>> ddd57c66262932c4a7b0a79bb1c91b3931a7cdd2
                                             showBrandMenu = false
                                             onToggleFavorite(variant.exercise.id)
                                         }
@@ -882,7 +886,7 @@ fun ExerciseLibraryRow(
                     RowTrailingIconButton(
                         onClick = { showRowMenu = true },
                         icon = Icons.Default.MoreVert,
-                        contentDescription = "More options"
+                        contentDescription = "More options for ${meta.exercise.name}"
                     )
                     DropdownMenu(
                         expanded = showRowMenu,
@@ -898,11 +902,7 @@ fun ExerciseLibraryRow(
                                 )
                             },
                             onClick = {
-<<<<<<< HEAD
                                 haptic.perform(if (isFavorite) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
-=======
-                                haptic.perform(TouchRole.TICK)
->>>>>>> ddd57c66262932c4a7b0a79bb1c91b3931a7cdd2
                                 showRowMenu = false
                                 onToggleFavorite()
                             }

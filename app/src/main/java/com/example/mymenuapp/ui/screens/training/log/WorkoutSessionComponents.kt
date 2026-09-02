@@ -50,7 +50,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Info
@@ -152,7 +151,6 @@ import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.IronLogCellValue
@@ -290,7 +288,8 @@ fun ExerciseGridCard(
     dragHandleModifier: Modifier? = null,
     isReadOnly: Boolean = false,
     setsEditable: Boolean = false,
-    onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() }
+    onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() },
+    modifier: Modifier = Modifier
 ) {
     var isDeleteMode by remember { mutableStateOf(false) }
     var showDeleteExerciseDialog by rememberSaveable { mutableStateOf(false) }
@@ -394,7 +393,7 @@ fun ExerciseGridCard(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
     ) {
@@ -426,7 +425,7 @@ fun ExerciseGridCard(
                     RowTrailingIconButton(
                         onClick = { showRowMenu = true },
                         icon = Icons.Default.MoreVert,
-                        contentDescription = "More options"
+                        contentDescription = "More options for ${item.template?.name ?: "Exercise"}"
                     )
                     DropdownMenu(
                         expanded = showRowMenu,
@@ -534,6 +533,7 @@ fun ExerciseGridCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .semantics { heading() }
                         .padding(bottom = 8.dp)
                 ) {
                     Row(modifier = Modifier.weight(1f)) {
@@ -1063,8 +1063,9 @@ fun ExerciseNotesSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = DialogPadding)
-                .padding(bottom = 32.dp)
+                .padding(horizontal = SheetPadding)
+                .padding(bottom = 16.dp)
+                .navigationBarsPadding()
                 .imePadding() // #10: footer lifts above soft-keyboard (no-op under adjustResize)
         ) {
             Row(
@@ -2586,15 +2587,6 @@ private fun KpiBlock(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                if (highlight) {
-                    Icon(
-                        imageVector = Icons.Default.EmojiEvents,
-                        contentDescription = null,
-                        tint = signalPalette(SignalRole.SUCCESS).onTint,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
                 Text(
                     label,
                     style = MaterialTheme.typography.labelMedium, // H2-#3: min 12sp
@@ -2737,7 +2729,7 @@ fun PostWorkoutSurveyDialog(
                 // last item is whatever the content height decides, and PlannedVolumeSheet
                 // reached under the nav bar from exactly this construction last round.
                 .navigationBarsPadding()
-                .padding(horizontal = DialogPadding, vertical = DialogPadding),
+                .padding(horizontal = SheetPadding, vertical = SheetPadding),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(

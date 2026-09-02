@@ -262,3 +262,30 @@ v38 og v39, så den næste ikke skal måle det igen.
   migrationsfilen, rejs v39-tabellen fra `schemas/39.json`, kør mod `sqlite3` — er den samme for
   enhver fremtidig migration og er en kandidat til `tools/`. Ikke bygget: `tools/` er fælles
   infrastruktur, og runden bliver ikke bredere.
+
+---
+
+## 2026-09-02 - Implementering: `exercise-library` (#A-1-A11Y)
+
+- **Handoff / Reference:** Impeccable Master Plan — Fase 2 (P2 tilgængelighedshærdning, auditrapport 2026-09-02).
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium
+- **Problem:**
+  1. `ExerciseLibraryRow` brugte en statisk `contentDescription = "More options"` på overflow-ikonknappen (`RowTrailingIconButton`), hvilket ikke gav skærmlæsere kontekst for, hvilken øvelse der blev tilgået.
+  2. `IronLogFilterChip` i `EditExerciseScreen` (Target Muscles-sektionen) manglede semantisk differentiering mellem primær, sekundær og ikke-valgt muskelgruppe, så TalkBack-brugere kun fik standard afkrydset/ikke-afkrydset tilstand i stedet for muskelrollens hierarki.
+- **Tilvalgt løsning:**
+  1. `contentDescription = "More options for ${meta.exercise.name}"` sat på `RowTrailingIconButton` i `ExerciseLibraryRow` (`ExerciseLibraryScreen.kt:881`).
+  2. `modifier = Modifier.semantics { stateDescription = when { isPrimary -> "Primary muscle"; isSecondary -> "Secondary muscle"; else -> "Not selected" } }` tilføjet til `IronLogFilterChip` i `EditExerciseScreen.kt` (Target Muscles).
+  3. Ny Robolectric semantics-test `ExerciseLibrarySemanticsTest.kt` oprettet til verifikation af både overflow-menuknap og målmuskel-chippenes stateDescription.
+- **Fravalgte alternativer:**
+  - *Hardcode generisk "More options"*: Utilstrækkeligt jf. WCAG 4.1.2 og Impeccable Audit.
+  - *Visuelle ændringer i chippen*: Unødvendige — UI'et bar allerede visuelle badges ("PRIMARY" / "SEC"), så opgaven var 100% semantisk hærdning for assistive teknologi.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/exercises/library/ExerciseLibraryScreen.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/exercises/library/EditExerciseScreen.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/training/exercises/library/ExerciseLibrarySemanticsTest.kt` (ny)
+- **Verifikation:**
+  - `./gradlew testDebugUnitTest --tests "*ExerciseLibrary*"` grøn (alle tests inkl. `ExerciseLibrarySemanticsTest`, 2/2 passer).
+  - `./gradlew testDebugUnitTest --tests "*Exercise*"` grøn.
+  - `py tools/detect_antipatterns.py` — 0 overtrædelser (100% clean).
+  - `git status -- app/src/test/screenshots/` — 0 goldens rørt.

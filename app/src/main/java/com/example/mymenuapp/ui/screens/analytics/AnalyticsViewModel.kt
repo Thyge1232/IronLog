@@ -845,9 +845,22 @@ class AnalyticsViewModel @Inject constructor(
         viewModelScope.launch {
             // A failure here must not take the screen with it: the PR card is the least
             // important thing on it, and every chart below loads independently.
-            val bests = runCatching { analyticsRepository.getSetRowsForPrs() }
-                .getOrDefault(emptyList())
-            _allPrs.value = PrCalculator.findPrs(bests)
+            try {
+                analyticsRepository.getBodyweightInRange(
+                    LocalDate.of(2000, 1, 1),
+                    LocalDate.now().plusDays(1)
+                ).collect { weighIns ->
+                    val bests = runCatching { analyticsRepository.getSetRowsForPrs() }
+                        .getOrDefault(emptyList())
+                    _allPrs.value = withContext(defaultDispatcher) {
+                        PrCalculator.findPrs(bests, weighIns)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Analytics", "Failed to load PRs", e)
+            }
         }
     }
 

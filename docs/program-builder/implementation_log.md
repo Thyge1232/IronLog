@@ -937,3 +937,54 @@ flyttet fra `Surface` til den indre `Box` (som wrapper indhold i stedet for `fil
 vokser ved stor skrift uden at stjæle bredden fra navnet. Goldens re-recordet; flash-vision bekræfter
 navnene synlige igen og ingen clipping tilbage.
 
+## [2026-09-02] - Implementering: `program-builder` a11y-hærdning (#A-1-REORDER)
+
+- **Handoff-fil:** `docs/program-builder/impeccable-scan-2026-09-02.md` (Fund A-1 og A-2)
+- **Status:** `IMPLEMENTED`
+- **Severity:** P2 (accessibility) / P3 (polish)
+- **Problem:** Genordning af træningsdage og øvelser var udelukkende tilgængelig via drag-gestus (`ReorderableItem`), så TalkBack- og switch-access-brugere manglede tilgængelighedshandlinger til at flytte elementer op/ned (A-1). Derudover manglede tabelkolonne-overskriften (`TableHeader`) `heading()`-semantik som navigations-landmark (A-2).
+- **Tilvalgt løsning:**
+  - Beregning af `slotIndex` i øvelseslisten og tilføjelse af `Modifier.semantics { customActions = listOfNotNull(...) }` med `CustomAccessibilityAction("Move ${slot.exerciseName} up/down")` knyttet til `actions.onReorderExercise(...)`.
+  - Beregning af `dayIndex` for dage og tilføjelse af `Modifier.semantics { customActions = listOfNotNull(...) }` med `CustomAccessibilityAction("Move ${day.name} up/down")` knyttet til `actions.onReorderDay(...)`.
+  - Tilføjelse af `Modifier.semantics { heading() }` på `TableHeader`'s `Row`.
+- **Fravalgte alternativer:**
+  - Faste synlige op/ned-pileknapper i UI'et — fravalgt for at bevare det eksisterende visuelle design og touch-layout; `CustomAccessibilityAction` er Androids native platform-mønster for a11y drag-and-drop.
+- **Acceptkriterier adresseret:**
+  - Øvelser kan flyttes op/ned via TalkBack custom actions (kun gyldige retninger ud fra indeks).
+  - Dage kan flyttes op/ned via TalkBack custom actions (kun gyldige retninger ud fra indeks).
+  - `TableHeader` er markeret med `heading()` semantik.
+- **Filer ændret:** `ProgramBuilderScreen.kt`, `ProgramBuilderSemanticsTest.kt` (ny test)
+- **Verifikation:** `./gradlew testDebugUnitTest --tests "*ProgramBuilder*"` — 38 tests bestået, 0 fejl (herunder 3 nye a11y-semantikstests i `ProgramBuilderSemanticsTest`).
+- **Resterende risiko:** `[UMÅLT]` på fysisk enhed med aktiv TalkBack (husregel 30: TalkBack aktiveres ikke på ejerens telefon; verificeret deterministisk via Compose semantics tree i unit tests).
+
+## [2026-09-02] - Implementering: `volume-cockpit` large-font & compact resilience (#A-3-LARGE-FONT-RESILIENCE)
+
+- **Handoff-fil:** Impeccable Master Plan Fase 3 ($impeccable adapt)
+- **Status:** `IMPLEMENTED`
+- **Severity:** P2 (accessibility & layout resilience)
+- **Problem:** Ved 1.3× font scale og kompakte skærmbredder risikerede muskelnavne i `LedgerRowView` uønsket orddeling (f.eks. "Bac/k" eller "Che/st") pga. `maxLines = 2` uden `softWrap = false`, og `VolumeBar` (60dp) samt `StatusPill` (88dp min) beslaglagde for meget horisontal bredde. I `CycleStrip` kunne "Week 3 of 4" bryde isoleret ved tallet 4 ("Week 3 of" / "4") i stedet for som en sammenhængende enhed, og `Surface` manglede fleksibel vægt mellem navigationsknapperne.
+- **Tilvalgt løsning:**
+  - `LedgerRowView.kt`:
+    - Muskelnavn: sat `maxLines = 1`, `softWrap = false`, `overflow = TextOverflow.Ellipsis` for at eliminere uønsket orddeling.
+    - `VolumeBar`: reduceret fast bredde fra `60.dp` til `48.dp` (progressiv canvas-tegning skalerer automatisk).
+    - `StatusPill`: reduceret minimumsbredde fra `widthIn(min = 88.dp)` til `widthIn(min = 72.dp)` i begge grene (0 sets og status-label), hvilket frigør 28dp ekstra til muskelnavnet.
+  - `CycleStrip.kt`:
+    - Status-tekst: non-breaking spaces (`\u00A0`) omkring ugetallet og 'of': `"${selected.block.displayName} · Week\u00A0${selected.weekInBlock}\u00A0of\u00A0${selected.block.maxWeeks}"`, så linjeombrydning kun kan ske ved midtpunktet (`· `) og "Week X of Y" holdes samlet.
+    - Centreret pill-`Surface`: tilføjet `Modifier.weight(1f, fill = false).padding(horizontal = 4.dp)` mellem de to 48dp `IconButton`s.
+  - `CycleStripLabelMappingTest.kt`: opdateret string assertion til at forvente de specificerede non-breaking spaces.
+- **Fravalgte alternativer:**
+  - Dynamisk `TextAutoSize` på muskelnavne (ville gøre teksten uforholdsmæssigt lille og modvirke hensigten med stor skriftstørrelse).
+  - Yderligere reduktion af StatusPill under 72dp (ville risikere tekstklipning ved labels som "ON TARGET" og "OVER +5").
+- **Acceptkriterier adresseret:**
+  - AC1: Muskelnavne orddeler ikke, men trunkerer med ellipsis ved 1 linje; VolumeBar justeret til 48dp; StatusPill min-bredde justeret til 72dp.
+  - AC2: Cyklus- og ugestatus anvender non-breaking spaces; Surface har fleksibel vægt.
+- **Filer ændret:** `LedgerRowView.kt`, `CycleStrip.kt`, `CycleStripLabelMappingTest.kt`, `docs/program-builder/implementation_log.md`
+- **Verifikation:**
+  - `./gradlew testDebugUnitTest --tests "*CycleStrip*"` — PASSED (14s).
+  - `./gradlew testDebugUnitTest --tests "*VolumeCockpit*"` — PASSED (19s).
+  - `py tools/detect_antipatterns.py` — PASSED (100% clean).
+  - Roborazzi goldens: urørt (`git status -- app/src/test/screenshots` er ren). Layoutændringerne vil påvirke `volume-cockpit-fit-dark-large-font.png`, `volume-cockpit-fit-light-large-font.png`, `volume-cockpit-light-large-font.png`, `volume-cockpit-dark.png`, `volume-cockpit-light.png`, `volume-cockpit-fit-dark.png`, `volume-cockpit-fit-light.png` som selvstændig ejerbeslutning ved næste golden-re-record.
+- **Resterende risiko:** Ingen kendte funktionelle regressionsrisici; goldens afventer ejerens re-record/godkendelse.
+
+
+

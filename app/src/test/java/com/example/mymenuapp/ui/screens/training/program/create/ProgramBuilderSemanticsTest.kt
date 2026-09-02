@@ -1,0 +1,213 @@
+package com.example.mymenuapp.ui.screens.training.program.create
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * A-1 & A-2: Tilgængelighedstest for ProgramBuilder.
+ * Verificerer:
+ * 1) TalkBack custom actions for omrokering af øvelser (op/ned)
+ * 2) TalkBack custom actions for omrokering af dage (op/ned)
+ * 3) TableHeader har semantics heading()
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class ProgramBuilderSemanticsTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val testState = ProgramBuilderUiState(
+        programName = "A1 Test Program",
+        days = persistentListOf(
+            WorkoutDayDraft(
+                id = 1L,
+                name = "Day 1",
+                exercises = persistentListOf(
+                    ExerciseSlotDraft(
+                        id = 101L,
+                        exerciseId = 1L,
+                        exerciseName = "Squat",
+                        sets = "3",
+                        reps = "5",
+                        weight = "140",
+                        rpe = "8.0",
+                        progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
+                        preferredIncrementKg = 2.5f,
+                        primaryMuscles = listOf(MuscleGroup.QUADS)
+                    ),
+                    ExerciseSlotDraft(
+                        id = 102L,
+                        exerciseId = 2L,
+                        exerciseName = "Bench Press",
+                        sets = "3",
+                        reps = "8",
+                        weight = "100",
+                        rpe = "7.5",
+                        progressionPreset = ProgressionPreset.HIT_STANDARD,
+                        preferredIncrementKg = 2.5f,
+                        primaryMuscles = listOf(MuscleGroup.CHEST)
+                    ),
+                    ExerciseSlotDraft(
+                        id = 103L,
+                        exerciseId = 3L,
+                        exerciseName = "Deadlift",
+                        sets = "3",
+                        reps = "5",
+                        weight = "180",
+                        rpe = "8.5",
+                        progressionPreset = ProgressionPreset.STRAIGHT_SETS,
+                        preferredIncrementKg = 2.5f,
+                        primaryMuscles = listOf(MuscleGroup.HAMSTRINGS)
+                    )
+                )
+            ),
+            WorkoutDayDraft(
+                id = 2L,
+                name = "Day 2",
+                exercises = persistentListOf()
+            )
+        ),
+        expandedDayId = 1L
+    )
+
+    @Test
+    fun `table header has heading semantics`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        val headingNodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        val count = headingNodes.fetchSemanticsNodes().size
+        assertTrue("Der skal findes mindst én node med Heading-semantik (TableHeader)", count >= 1)
+    }
+
+    @Test
+    fun `exercise rows expose reorder accessibility actions and invoke callbacks`() {
+        var reorderedExercise: Pair<Long, Long>? = null
+
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions(
+                        onReorderExercise = { fromId, toId ->
+                            reorderedExercise = Pair(fromId, toId)
+                        }
+                    )
+                )
+            }
+        }
+
+        val customActionNodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+            .fetchSemanticsNodes()
+
+        // Filtrer noder der har øvelses-actions
+        val squatActions = customActionNodes
+            .mapNotNull { it.config.getOrNull(SemanticsActions.CustomActions) }
+            .firstOrNull { actions -> actions.any { it.label.contains("Squat") } }
+
+        assertNotNull("Squat række skal have custom actions", squatActions)
+        assertEquals("Første øvelse må kun have 'down' action", listOf("Move Squat down"), squatActions!!.map { it.label })
+
+        // Udfør action
+        val squatDown = squatActions.first()
+        val result = squatDown.action()
+        assertTrue("Action skal returnere true", result)
+        assertEquals("onReorderExercise skal kaldes med (101L, 102L)", Pair(101L, 102L), reorderedExercise)
+
+        // Midterste øvelse: Bench Press har både op og ned
+        val benchActions = customActionNodes
+            .mapNotNull { it.config.getOrNull(SemanticsActions.CustomActions) }
+            .firstOrNull { actions -> actions.any { it.label.contains("Bench Press") } }
+
+        assertNotNull("Bench Press række skal have custom actions", benchActions)
+        assertEquals(
+            "Midterste øvelse skal have både up og down actions",
+            listOf("Move Bench Press up", "Move Bench Press down"),
+            benchActions!!.map { it.label }
+        )
+
+        // Sidste øvelse: Deadlift må kun have op
+        val deadliftActions = customActionNodes
+            .mapNotNull { it.config.getOrNull(SemanticsActions.CustomActions) }
+            .firstOrNull { actions -> actions.any { it.label.contains("Deadlift") } }
+
+        assertNotNull("Deadlift række skal have custom actions", deadliftActions)
+        assertEquals("Sidste øvelse må kun have 'up' action", listOf("Move Deadlift up"), deadliftActions!!.map { it.label })
+    }
+
+    @Test
+    fun `day headers expose reorder accessibility actions and invoke callbacks`() {
+        var reorderedDay: Pair<Long, Long>? = null
+
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions(
+                        onReorderDay = { fromId, toId ->
+                            reorderedDay = Pair(fromId, toId)
+                        }
+                    )
+                )
+            }
+        }
+
+        val customActionNodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions))
+            .fetchSemanticsNodes()
+
+        val day1Actions = customActionNodes
+            .mapNotNull { it.config.getOrNull(SemanticsActions.CustomActions) }
+            .firstOrNull { actions -> actions.any { it.label.contains("Day 1") } }
+
+        assertNotNull("Day 1 skal have custom actions", day1Actions)
+        assertEquals("Første dag må kun have 'down' action", listOf("Move Day 1 down"), day1Actions!!.map { it.label })
+
+        val day1Down = day1Actions.first()
+        val result = day1Down.action()
+        assertTrue("Action skal returnere true", result)
+        assertEquals("onReorderDay skal kaldes med (1L, 2L)", Pair(1L, 2L), reorderedDay)
+
+        val day2Actions = customActionNodes
+            .mapNotNull { it.config.getOrNull(SemanticsActions.CustomActions) }
+            .firstOrNull { actions -> actions.any { it.label.contains("Day 2") } }
+
+        assertNotNull("Day 2 skal have custom actions", day2Actions)
+        assertEquals("Sidste dag må kun have 'up' action", listOf("Move Day 2 up"), day2Actions!!.map { it.label })
+    }
+}

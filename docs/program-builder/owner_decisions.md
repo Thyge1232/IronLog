@@ -20,6 +20,7 @@ gentages ikke her, så de to ikke kan komme til at sige noget forskelligt.
 | 2026-08-22 | NEXT-tast navigation: SETS ➔ WEIGHT ➔ REPS ➔ RPE inden for øvelsen (matcher skærmens visuelle venstre-mod-højre rækkefølge); på RPE hoppes til SETS på næste øvelse på samme dag (eller `onDone` ved sidste) | Denne fil |
 | 2026-08-22 | Dynamisk vægt placeholder: `"-"` frem for `"Auto"` ved tom vægt i `ExerciseGridRow` | Denne fil |
 | 2026-08-22 | GridCell swipe & låste celler: Swipe på låst celle åbner `BackoffSetsInfoDialog`; `TouchRole.TICK` ved trin og `TouchRole.COMMIT` ved bekræftet sletning | Denne fil |
+| 2026-09-02 | TalkBack Custom Actions for omrokering af øvelser/dage (#A-1-REORDER) og TableHeader heading() (#A-2) uden ændring af visuelle knapper | `implementation_log.md` #A-1-REORDER |
 
 ---
 

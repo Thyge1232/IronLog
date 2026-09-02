@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 internal fun IronLogSheetHeader(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    closeContentDescription: String = "Close",
     title: @Composable RowScope.() -> Unit
 ) {
     Row(
@@ -46,7 +47,7 @@ internal fun IronLogSheetHeader(
         IconButton(onClick = onClose) {
             Icon(
                 imageVector = Icons.Default.Close,
-                contentDescription = "Close",
+                contentDescription = closeContentDescription,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

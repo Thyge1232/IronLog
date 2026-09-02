@@ -1,6 +1,7 @@
 package com.example.mymenuapp.domain
 
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * Finds the moments a lifter beat their own best, from the raw sets rather than from a stored
@@ -89,8 +90,21 @@ object PrCalculator {
      * one evening, and the card fills with the same lift on the same date — which is exactly how
      * this was caught, on screen, one build after the calculator's tests all passed.
      */
-    fun findPrs(sets: List<SetRow>): List<PrEvent> =
-        sets
+    fun findPrs(
+        sets: List<SetRow>,
+        weighIns: List<BodyweightReading> = emptyList(),
+        maxGapDays: Long = 21L,
+        carryForwardDays: Long = 7L
+    ): List<PrEvent> {
+        val sortedMeasured = if (weighIns.isEmpty()) emptyList() else {
+            weighIns
+                .filter { it.kg > 0f }
+                .groupBy { it.date }
+                .map { (d, list) -> BodyweightReading(d, list.map { it.kg }.average().toFloat()) }
+                .sortedBy { it.date }
+        }
+
+        return sets
             .filter { it.weight > 0.0 && it.reps in 1..OneRMCalculator.E1RM_RELIABLE_REP_CEILING }
             .groupBy { it.exerciseId }
             .flatMap { (_, rows) ->
@@ -106,19 +120,63 @@ object PrCalculator {
                         best = e1rm
                         // The first entry sets the bar rather than clearing it.
                         if (previous <= 0.0) null
-                        else PrEvent(
-                            exerciseId = row.exerciseId,
-                            date = row.date,
-                            e1rm = e1rm,
-                            weight = row.weight,
-                            reps = row.reps,
-                            rpe = row.rpe,
-                            previousBest = previous,
-                            bodyweightKg = row.bodyweightKg
-                        )
+                        else {
+                            val resolvedBw = when {
+                                row.bodyweightKg != null && row.bodyweightKg > 0.0 -> row.bodyweightKg
+                                row.bodyweightKg == null && weighIns.isNotEmpty() ->
+                                    resolveBodyweightOn(row.date, sortedMeasured, maxGapDays, carryForwardDays)
+                                else -> row.bodyweightKg
+                            }
+                            PrEvent(
+                                exerciseId = row.exerciseId,
+                                date = row.date,
+                                e1rm = e1rm,
+                                weight = row.weight,
+                                reps = row.reps,
+                                rpe = row.rpe,
+                                previousBest = previous,
+                                bodyweightKg = resolvedBw
+                            )
+                        }
                     }
             }
             .sortedByDescending { it.date }
+    }
+
+    internal fun resolveBodyweightOn(
+        date: LocalDate,
+        sortedMeasured: List<BodyweightReading>,
+        maxGapDays: Long = 21L,
+        carryForwardDays: Long = 7L
+    ): Double? {
+        if (sortedMeasured.isEmpty()) return null
+        val exact = sortedMeasured.firstOrNull { it.date == date }
+        if (exact != null) return exact.kg.toDouble()
+
+        val before = sortedMeasured.lastOrNull { it.date < date }
+        val after = sortedMeasured.firstOrNull { it.date > date }
+
+        return when {
+            before != null && after != null -> {
+                val span = ChronoUnit.DAYS.between(before.date, after.date)
+                if (span in 1..maxGapDays) {
+                    val t = ChronoUnit.DAYS.between(before.date, date).toDouble() / span.toDouble()
+                    before.kg.toDouble() + (after.kg.toDouble() - before.kg.toDouble()) * t
+                } else {
+                    null
+                }
+            }
+            before != null && after == null -> {
+                val daysSince = ChronoUnit.DAYS.between(before.date, date)
+                if (daysSince in 0..carryForwardDays) {
+                    before.kg.toDouble()
+                } else {
+                    null
+                }
+            }
+            else -> null
+        }
+    }
 
     private val SetRow.e1rm: Double
         get() = OneRMCalculator.estimate1RM(weight, reps, rpe)

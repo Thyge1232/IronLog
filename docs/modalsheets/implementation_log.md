@@ -1,0 +1,86 @@
+# Implementeringslog — Modal Bottom Sheets
+
+## [2026-09-02] - #P1-MODALSHEETS-OPTIMIZE-ADAPT: Modal Bottom Sheets P1 Udbedringer
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** High (P1)
+- **Kontekst:** Udbedring af P1-fund fra Impeccable Native Audit (`docs/modalsheets/impeccable-modalsheet-audit.md`) vedrørende kant-til-kant insets (Platform Conformance), `skipPartiallyExpanded` konsistens (Adaptivity) og liste-virtualisering / scrolling (Performance & Adaptivity).
+
+### 1. System-wide Edge-to-Edge navigationBarsPadding() & Inset Normalisering
+- **Problem:** Arkene brugte vilkårlige `padding(bottom = 24.dp)` eller `padding(bottom = 32.dp)` som "falsk bund", hvilket medførte risiko for klipning bag systemets navigationslinje / 3-button navigation på Android. Flere ark manglede tillige `skipPartiallyExpanded = true`, så de åbnede halvt.
+- **Implementering:**
+  - `VolumeCockpitScreen.kt` (`SupplierSetEditorSheet`): Tilføjet `.navigationBarsPadding()`, bundpadding justeret fra 32.dp til 16.dp.
+  - `AiExportScreen.kt`:
+    - `showFullPrompt`: Tilføjet `.navigationBarsPadding()`, bundpadding justeret fra 24.dp til 16.dp.
+    - `CustomDateRangeSheet`: Tilføjet `sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)`, `.navigationBarsPadding()`, bundpadding justeret fra 24.dp til 16.dp.
+    - `ExerciseFilterSheet`: Tilføjet `.navigationBarsPadding()`.
+    - `MetricHelpSheet`: Tilføjet `sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)`, `.navigationBarsPadding()`, bundpadding justeret fra 24.dp til 16.dp.
+  - `ExerciseLibraryScreen.kt`:
+    - `showMuscleFilterSheet`: Tilføjet `.navigationBarsPadding()`, bundpadding justeret fra 24.dp til 16.dp.
+    - `BrandPickerBottomSheet` (`ExerciseDetailSheet`): Tilføjet `.navigationBarsPadding()`, bundpadding justeret fra 24.dp til 16.dp.
+  - `AnalyticsScreen.kt`:
+    - `AnalyticsExercisePickerSheet`: Tilføjet `.navigationBarsPadding()`, bundpadding justeret fra 32.dp til 16.dp (foran `.imePadding()`).
+    - `KeyLiftPickerSheet`: Tilføjet `.navigationBarsPadding()`, bundpadding justeret fra 32.dp til 16.dp (foran `.imePadding()`).
+  - `WorkoutSessionComponents.kt`:
+    - `ExerciseNotesSheet`: Tilføjet `.navigationBarsPadding()` før `.imePadding()`, bundpadding justeret fra 32.dp til 16.dp.
+
+### 2. Performance & Adaptivity (Virtualisering & Scrolling)
+- **Problem:**
+  - `BrandPickerBottomSheet` i `ExerciseLibraryScreen.kt` instansierede alle varianter synkront i en almindelig `Column`, hvilket gav jank og manglende scrolling hvis der er mange brands/varianter.
+  - `ProgressionStrategySheet` i `ProgramBuilderScreen.kt` manglede scroll-håndtering på sin `Column`, hvilket førte til klipning af strategier på kompakte skærme eller ved højere font-skalering (1.3×).
+- **Implementering:**
+  - `ExerciseLibraryScreen.kt`: Omskrevet variantlisten til `LazyColumn` med `verticalArrangement = Arrangement.spacedBy(8.dp)`, `modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)` og `items(group.variants, key = { it.exercise.id })`.
+  - `ProgramBuilderScreen.kt`: Tilføjet `.verticalScroll(rememberScrollState())` på `ProgressionStrategySheet`s indre `Column`.
+
+### 3. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/volume/VolumeCockpitScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/exercises/library/ExerciseLibraryScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
+- `docs/modalsheets/implementation_log.md`
+
+### 4. Verifikation
+- `py tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest --tests "*Analytics*" --tests "*ExerciseLibrary*" --tests "*ProgramBuilder*" --tests "*VolumeCockpit*" --tests "*WorkoutSession*"`: Gennemført.
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
+## [2026-09-02] - #P2-P3-MODALSHEETS-STANDARDIZE: Modal Bottom Sheets P2 & P3 Udbedringer
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium (P2) & Low (P3)
+- **Kontekst:** Udbedring af P2- og P3-fund fra Impeccable Native Audit (`docs/modalsheets/impeccable-modalsheet-audit.md`) vedrørende `skipPartiallyExpanded = true` konsistens, tilgængelighed/semantik i headings og standardisering af padding-tokens (`DialogPadding` -> `SheetPadding`).
+
+### 1. `skipPartiallyExpanded = true` Konsistens (Adaptivity / P2)
+- **Problem:** Ark der mangler `skipPartiallyExpanded = true` eller har sat det til `false`, åbner i halv højde ("partially expanded"), hvilket bryder appens mekaniske flow og tvinger brugeren til at swipe en ekstra gang for at se indholdet.
+- **Implementering:**
+  - `WorkoutCalendarComponents.kt`: `TemplatePickerBottomSheet` tilføjet `sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)`.
+  - `EditExerciseScreen.kt`: Brand/variant bottom sheet ændret fra `skipPartiallyExpanded = false` til `skipPartiallyExpanded = true`.
+
+### 2. Standardisering af Header & Tilgængelighed i MuscleTargetEditorSheet (Accessibility / P2)
+- **Problem:** `WEEKLY SET TARGETS` i `MuscleTargetEditorSheet.kt` manglede semantisk heading-annotering for TalkBack-brugere, og arket brugte inkonsistent `DialogPadding` i stedet for `SheetPadding`.
+- **Implementering:**
+  - `MuscleTargetEditorSheet.kt`:
+    - Tilføjet `modifier = Modifier.semantics { heading() }` på `Text("WEEKLY SET TARGETS", ...)`.
+    - Skiftet horisontal padding fra `DialogPadding` til `SheetPadding` i Header Row (linje 153), `LazyColumn contentPadding` (linje 203) og Footer Row (linje 372).
+
+### 3. Ensretning af padding-konstanter (Appearance & Theming / P3)
+- **Problem:** `ExerciseNotesSheet` og `PostWorkoutSurveyDialog`/Sheet i `WorkoutSessionComponents.kt` brugte `DialogPadding` (24.dp) i stedet for det tiltænkte `SheetPadding` (20.dp).
+- **Implementering:**
+  - `WorkoutSessionComponents.kt`:
+    - `ExerciseNotesSheet`: Skiftet horisontal padding fra `DialogPadding` til `SheetPadding`.
+    - `PostWorkoutSurveyDialog`: Skiftet `padding(horizontal = DialogPadding, vertical = DialogPadding)` til `padding(horizontal = SheetPadding, vertical = SheetPadding)`.
+    - Fjernet ubrugt `import com.example.mymenuapp.ui.theme.DialogPadding`.
+
+### 4. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarComponents.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/exercises/library/EditExerciseScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/volume/MuscleTargetEditorSheet.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- `docs/modalsheets/implementation_log.md`
+
+### 5. Verifikation
+- `py tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest --tests "*WorkoutCalendar*" --tests "*EditExercise*" --tests "*MuscleTargetEditor*" --tests "*WorkoutSession*"`: Alle tests bestået.
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.

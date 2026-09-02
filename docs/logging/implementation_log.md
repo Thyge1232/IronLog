@@ -8,6 +8,36 @@ Build efter hver batch: `./gradlew testDebugUnitTest assembleDebug` — begge, h
 
 ---
 
+## [2026-09-02] - Impeccable Audit Follow-up: P2 Accessibility (A-1, A-2, A-3)
+
+- **Audit-kilde:** `docs/logging/impeccable-scan-2026-09-02.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** P2 (Minor / Accessibility)
+- **Problem:**
+  - `WorkoutSessionComponents.kt:429`: `RowTrailingIconButton` havde generisk `contentDescription = "More options"`, så TalkBack-brugere ikke kunne skelne hvilken øvelse menuen tilhørte.
+  - `WorkoutSessionComponents.kt:534`: Sæt-tabel header-rækken (`SET`, `KG`, `REPS`, `RPE`, `✓`) manglede `heading()` semantik.
+  - `WorkoutSessionScreen.kt:231`: Genordning af øvelser understøttede kun træk med finger via `longPressDraggableHandle()`, uden tilgængelige TalkBack-handlinger til at flytte øvelser op og ned.
+- **Tilvalgt løsning:**
+  - `WorkoutSessionComponents.kt`:
+    - `contentDescription` på `RowTrailingIconButton` opdateret til `"More options for ${item.template?.name ?: "Exercise"}"`.
+    - Sæt-tabel header-rækken tilføjet `Modifier.semantics { heading() }`.
+    - `ExerciseGridCard` tilføjet `modifier: Modifier = Modifier`, som føres videre til dets rod-`Column`.
+  - `WorkoutSessionScreen.kt`:
+    - I `ReorderableItem` beregnes `exerciseIndex = exercises.indexOfFirst { it.clientId == item.clientId }`.
+    - `ExerciseGridCard` modtager `Modifier.semantics` med `customActions`:
+      - `if (exerciseIndex > 0)`: `CustomAccessibilityAction("Move ${item.template?.name ?: "exercise"} up") { exercises.add(exerciseIndex - 1, exercises.removeAt(exerciseIndex)); onReorder(exercises.toList()); true }`
+      - `if (exerciseIndex != -1 && exerciseIndex < exercises.lastIndex)`: `CustomAccessibilityAction("Move ${item.template?.name ?: "exercise"} down") { exercises.add(exerciseIndex + 1, exercises.removeAt(exerciseIndex)); onReorder(exercises.toList()); true }`
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionScreen.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionSemanticsTest.kt` (ny test)
+- **Verifikation:**
+  - `WorkoutSessionSemanticsTest` PASS.
+  - `./gradlew testDebugUnitTest --tests "*WorkoutSession*"` PASS.
+  - `py tools/detect_antipatterns.py` PASS (100% clean).
+
+---
+
 ## [2026-08-14] - Implementering: `logging` (#PR-01) — to fatigue-definitioner slettet
 
 - **Handoff-fil:** INGEN. Fra `docs/product-review/2026-08-14-product-review.md`. Ejerens ord:

@@ -31,6 +31,9 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -232,7 +235,29 @@ fun WorkoutSessionScreen(
                             LaunchedEffect(isDragging) {
                                 if (isDragging) haptic.perform(TouchRole.GRAB)
                             }
+                            val exerciseIndex = exercises.indexOfFirst { it.clientId == item.clientId }
                             ExerciseGridCard(
+                                modifier = Modifier.semantics {
+                                    val actions = listOfNotNull(
+                                        if (exerciseIndex > 0) {
+                                            CustomAccessibilityAction("Move ${item.template?.name ?: "exercise"} up") {
+                                                exercises.add(exerciseIndex - 1, exercises.removeAt(exerciseIndex))
+                                                onReorder(exercises.toList())
+                                                true
+                                            }
+                                        } else null,
+                                        if (exerciseIndex != -1 && exerciseIndex < exercises.lastIndex) {
+                                            CustomAccessibilityAction("Move ${item.template?.name ?: "exercise"} down") {
+                                                exercises.add(exerciseIndex + 1, exercises.removeAt(exerciseIndex))
+                                                onReorder(exercises.toList())
+                                                true
+                                            }
+                                        } else null
+                                    )
+                                    if (actions.isNotEmpty()) {
+                                        customActions = actions
+                                    }
+                                },
                                 item = currentItem,
                                 isExpanded = isExpanded,
                                 onToggleExpand = { expanded ->

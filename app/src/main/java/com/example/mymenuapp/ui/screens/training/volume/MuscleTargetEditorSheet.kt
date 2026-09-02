@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -64,8 +65,8 @@ import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.DialogPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.perform
@@ -150,7 +151,7 @@ fun MuscleTargetEditorSheet(
             // HEADER (fast søskende)
             Row(
                 modifier = Modifier.fillMaxWidth()
-                    .padding(horizontal = DialogPadding).padding(top = 8.dp),
+                    .padding(horizontal = SheetPadding).padding(top = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 // #5: top-aligned — Undo er en handling ved titlen, ikke en medcentreret
                 // kontrol mod en flerlinjers headerkolonne.
@@ -159,6 +160,7 @@ fun MuscleTargetEditorSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         "WEEKLY SET TARGETS",
+                        modifier = Modifier.semantics { heading() },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface
@@ -200,7 +202,7 @@ fun MuscleTargetEditorSheet(
                         canScrollUp = listState.canScrollBackward,
                         canScrollDown = listState.canScrollForward
                     ),
-                contentPadding = PaddingValues(horizontal = DialogPadding, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = SheetPadding, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(MuscleGroup.entries, key = { it.name }) { muscle ->
@@ -369,7 +371,7 @@ fun MuscleTargetEditorSheet(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth()
-                        .padding(horizontal = DialogPadding)
+                        .padding(horizontal = SheetPadding)
                         .padding(top = 16.dp, bottom = 16.dp)
                         .navigationBarsPadding(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)

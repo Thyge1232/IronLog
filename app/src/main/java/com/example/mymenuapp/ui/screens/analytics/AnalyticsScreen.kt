@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,7 +61,6 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -1073,21 +1073,29 @@ internal fun RelativeStrengthCard(
             title = "Relative Strength (× bodyweight)",
             trailing = {
                 val haptic = LocalHapticFeedback.current
-                IronLogTertiaryButton(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        showLogWeightSheet = true
-                    },
-                    height = 28.dp,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                    shape = IronLogCompactShape
+                Box(
+                    modifier = Modifier.defaultMinSize(
+                        minWidth = SecondaryActionHeight,
+                        minHeight = SecondaryActionHeight
+                    ),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "+ LOG",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.5.sp
-                    )
+                    IronLogTertiaryButton(
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            showLogWeightSheet = true
+                        },
+                        height = 28.dp,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        shape = IronLogCompactShape
+                    ) {
+                        Text(
+                            text = "+ LOG",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.5.sp
+                        )
+                    }
                 }
             }
         ) {
@@ -1244,21 +1252,29 @@ internal fun RelativeStrengthCard(
         title = "Relative Strength (× bodyweight)",
         trailing = {
             val haptic = LocalHapticFeedback.current
-            IronLogTertiaryButton(
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    showLogWeightSheet = true
-                },
-                height = 28.dp,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                shape = IronLogCompactShape
+            Box(
+                modifier = Modifier.defaultMinSize(
+                    minWidth = SecondaryActionHeight,
+                    minHeight = SecondaryActionHeight
+                ),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "+ LOG",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
-                )
+                IronLogTertiaryButton(
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        showLogWeightSheet = true
+                    },
+                    height = 28.dp,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    shape = IronLogCompactShape
+                ) {
+                    Text(
+                        text = "+ LOG",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp
+                    )
+                }
             }
         }
     ) {
@@ -2681,17 +2697,10 @@ private fun AnalyticsFilterBar(
                             .weight(1f)
                             .heightIn(min = SecondaryActionHeight)
                             .clip(RoundedCornerShape(50))
-<<<<<<< HEAD
                             .clickable {
                                 haptic.perform(TouchRole.TICK)
                                 onPickExercise()
                             }
-=======
-                            .clickable(onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                onPickExercise()
-                            })
->>>>>>> 5eaa1a330a2039095999c2bed8004a662c05698f
                             .padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.End
@@ -2813,7 +2822,6 @@ private fun AnalyticsExercisePickerSheet(
 ) {
     val haptic = LocalHapticFeedback.current
     var searchQuery by remember { mutableStateOf("") }
-    val haptic = LocalHapticFeedback.current
     val filtered = remember(exercises, searchQuery) {
         val base = if (searchQuery.isBlank()) exercises
         else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
@@ -2829,7 +2837,8 @@ private fun AnalyticsExercisePickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = SheetPadding)
-                .padding(bottom = 32.dp)
+                .padding(bottom = 16.dp)
+                .navigationBarsPadding()
                 // P17: this sheet's whole point is its search field; without imePadding the
                 // keyboard covered the results it filters.
                 .imePadding(),
@@ -3032,7 +3041,8 @@ internal fun KeyLiftPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = SheetPadding)
-                .padding(bottom = 32.dp)
+                .padding(bottom = 16.dp)
+                .navigationBarsPadding()
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -3342,13 +3352,6 @@ private fun RecentPrsCard(
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Default.EmojiEvents,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = pr.exerciseName,

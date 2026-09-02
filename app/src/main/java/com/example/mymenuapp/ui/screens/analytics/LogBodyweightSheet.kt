@@ -2,14 +2,18 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -218,34 +222,47 @@ fun LogBodyweightSheet(
 
                     // 4 quick steppers: [-1.0], [-0.1], [+0.1], [+1.0]
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = SecondaryActionHeight),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val steppers = listOf(-1.0, -0.1, 0.1, 1.0)
                         steppers.forEach { step ->
                             val label = if (step > 0) "+${String.format(Locale.US, "%.1f", step)}" else String.format(Locale.US, "%.1f", step)
-                            IronLogTertiaryButton(
-                                onClick = {
-                                    weightKg = ((weightKg + step) * 10.0).roundToLong() / 10.0
-                                    if (weightKg < 20.0) weightKg = 20.0
-                                    if (weightKg > 300.0) weightKg = 300.0
-                                    haptic.perform(TouchRole.TICK)
-                                },
-                                modifier = Modifier.weight(1f),
-                                height = 36.dp,
-                                shape = IronLogCompactShape,
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                            val stepMagnitude = String.format(Locale.US, "%.1f", kotlin.math.abs(step))
+                            val description = if (step > 0) "Increase bodyweight by $stepMagnitude kg" else "Decrease bodyweight by $stepMagnitude kg"
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = SecondaryActionHeight),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelMedium.copy(
-                                        fontFamily = DataFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    maxLines = 1
-                                )
+                                IronLogTertiaryButton(
+                                    onClick = {
+                                        weightKg = ((weightKg + step) * 10.0).roundToLong() / 10.0
+                                        if (weightKg < 20.0) weightKg = 20.0
+                                        if (weightKg > 300.0) weightKg = 300.0
+                                        haptic.perform(TouchRole.TICK)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .semantics { contentDescription = description },
+                                    height = 36.dp,
+                                    shape = IronLogCompactShape,
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = DataFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }

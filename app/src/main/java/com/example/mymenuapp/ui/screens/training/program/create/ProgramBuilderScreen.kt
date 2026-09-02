@@ -110,8 +110,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -945,10 +948,27 @@ fun ProgramBuilderContent(
                                             haptic.perform(TouchRole.GRAB)
                                         }
                                     }
+                                    val dayIndex = uiState.days.indexOfFirst { it.id == day.id }
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                                            .semantics {
+                                                customActions = listOfNotNull(
+                                                    if (dayIndex > 0) {
+                                                        CustomAccessibilityAction("Move ${day.name} up") {
+                                                            actions.onReorderDay(day.id, uiState.days[dayIndex - 1].id)
+                                                            true
+                                                        }
+                                                    } else null,
+                                                    if (dayIndex in 0 until uiState.days.lastIndex) {
+                                                        CustomAccessibilityAction("Move ${day.name} down") {
+                                                            actions.onReorderDay(day.id, uiState.days[dayIndex + 1].id)
+                                                            true
+                                                        }
+                                                    } else null
+                                                )
+                                            }
                                     ) {
                                         DayHeader(
                                             day = day,
@@ -976,6 +996,7 @@ fun ProgramBuilderContent(
 
                     if (uiState.expandedDayId == day.id) {
                         items(day.exercises, key = { it.id }) { slot ->
+                            val slotIndex = day.exercises.indexOfFirst { it.id == slot.id }
                             // Dimming an RPE says "this one is the same as all the others", which
                             // needs others to be the same as. `distinct().size <= 1` was also true
                             // of a day holding a single exercise, so its only RPE — the one number
@@ -1040,6 +1061,22 @@ fun ProgramBuilderContent(
                                         .fillMaxWidth()
                                         .menuScrim(anyDayMenuOpen)
                                         .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
+                                        .semantics {
+                                            customActions = listOfNotNull(
+                                                if (slotIndex > 0) {
+                                                    CustomAccessibilityAction("Move ${slot.exerciseName} up") {
+                                                        actions.onReorderExercise(slot.id, day.exercises[slotIndex - 1].id)
+                                                        true
+                                                    }
+                                                } else null,
+                                                if (slotIndex in 0 until day.exercises.lastIndex) {
+                                                    CustomAccessibilityAction("Move ${slot.exerciseName} down") {
+                                                        actions.onReorderExercise(slot.id, day.exercises[slotIndex + 1].id)
+                                                        true
+                                                    }
+                                                } else null
+                                            )
+                                        }
                                 ) {
                                     ExerciseGridRow(
                                         slot = slot,
@@ -1475,7 +1512,8 @@ fun TableHeader() {
             .fillMaxWidth()
             .height(32.dp)
             .background(MaterialTheme.colorScheme.background)
-            .padding(start = ScreenPadding, end = RowPaddingCompact),
+            .padding(start = ScreenPadding, end = RowPaddingCompact)
+            .semantics { heading() },
         verticalAlignment = Alignment.CenterVertically
     ) {
         val cols = gridColumnWidths()
@@ -2058,6 +2096,7 @@ private fun ProgressionStrategySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = ScreenPadding)
                 .padding(bottom = 24.dp)
                 .navigationBarsPadding()

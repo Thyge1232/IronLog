@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -268,7 +269,8 @@ fun AiExportScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = SheetPadding, vertical = 16.dp)
-                    .padding(bottom = 24.dp)
+                    .padding(bottom = 16.dp)
+                    .navigationBarsPadding()
             ) {
                 IronLogSheetHeader(onClose = { showFullPrompt = false }) {
                     Text(
@@ -624,6 +626,7 @@ private fun CustomDateRangeSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -631,7 +634,8 @@ private fun CustomDateRangeSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = SheetPadding)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 16.dp)
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
@@ -868,7 +872,8 @@ private fun AiExportExercisePickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = SheetPadding)
-                .padding(bottom = 16.dp),
+                .padding(bottom = 16.dp)
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             IronLogSheetHeader(onClose = onDismiss) {
@@ -1199,13 +1204,15 @@ private fun MetricHelpSheet(onDismiss: () -> Unit) {
     // #ID 6: Metric Descriptions konverteret til M3 ModalBottomSheet med 56dp knap i tommelfingerzonen
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = SheetPadding)
-                    .padding(bottom = 24.dp),
+                    .padding(bottom = 16.dp)
+                    .navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(

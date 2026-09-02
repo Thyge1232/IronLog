@@ -67,6 +67,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -349,6 +351,13 @@ fun EditExerciseScreen(
                                             haptic.perform(TouchRole.TICK)
                                             viewModel.toggleMuscle(muscle)
                                         },
+                                        modifier = Modifier.semantics {
+                                            stateDescription = when {
+                                                isPrimary -> "Primary muscle"
+                                                isSecondary -> "Secondary muscle"
+                                                else -> "Not selected"
+                                            }
+                                        },
                                         colors = if (isSecondary) ironLogSecondaryChipColors() else ironLogChipColors(),
                                         label = {
                                             Row(
@@ -561,7 +570,7 @@ fun EditExerciseScreen(
             ModalBottomSheet(
                 onDismissRequest = { sheetExpanded = false },
                 containerColor = MaterialTheme.colorScheme.surface,
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             ) {
                 Column(
                     modifier = Modifier

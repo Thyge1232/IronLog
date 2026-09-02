@@ -2,6 +2,7 @@ package com.example.mymenuapp.domain
 
 import com.example.mymenuapp.domain.PrCalculator.SetRow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -269,5 +270,157 @@ class PrCalculatorTest {
     fun `an empty history produces nothing rather than throwing`() {
         assertTrue(PrCalculator.findPrs(emptyList()).isEmpty())
         assertTrue(PrCalculator.recent(emptyList(), day(1), 5).isEmpty())
+    }
+
+    @Test
+    fun `direct bodyweight on SetRow takes precedence over weigh-ins`() {
+        val weighIns = listOf(
+            BodyweightReading(day(1), 80.0f),
+            BodyweightReading(day(10), 82.0f)
+        )
+        val prs = PrCalculator.findPrs(
+            sets = listOf(
+                best(bench, 1, 100.0, 5),
+                SetRow(bench, day(10), weight = 170.0, reps = 5, rpe = 8f, bodyweightKg = 85.0)
+            ),
+            weighIns = weighIns
+        )
+
+        assertEquals(1, prs.size)
+        assertEquals(85.0, prs.single().bodyweightKg!!, 0.001)
+        assertEquals(2.0, prs.single().bodyweightMultiple!!, 0.001)
+    }
+
+    @Test
+    fun `missing bodyweight is linearly interpolated between two weigh-ins`() {
+        // Day 1: 80.0 kg, Day 20: 89.5 kg (span = 19 days, +9.5 kg)
+        // Day 10 is 9 days after day 1 -> 80.0 + 9.5 * (9 / 19) = 84.5 kg
+        val weighIns = listOf(
+            BodyweightReading(day(1), 80.0f),
+            BodyweightReading(day(20), 89.5f)
+        )
+        val prs = PrCalculator.findPrs(
+            sets = listOf(
+                best(bench, 1, 100.0, 5),
+                best(bench, 10, 169.0, 5) // bodyweightKg is null
+            ),
+            weighIns = weighIns
+        )
+
+        assertEquals(1, prs.size)
+        assertEquals(84.5, prs.single().bodyweightKg!!, 0.001)
+        assertEquals(2.0, prs.single().bodyweightMultiple!!, 0.001)
+    }
+
+    @Test
+    fun `interpolation is rejected when gap between weigh-ins exceeds maxGapDays`() {
+        // Day 1 to Day 26 is 25 days, exceeding default maxGapDays = 21
+        val weighIns = listOf(
+            BodyweightReading(day(1), 80.0f),
+            BodyweightReading(day(26), 85.0f)
+        )
+        val prs = PrCalculator.findPrs(
+            sets = listOf(
+                best(bench, 1, 100.0, 5),
+                best(bench, 10, 110.0, 5)
+            ),
+            weighIns = weighIns,
+            maxGapDays = 21L
+        )
+
+        assertEquals(1, prs.size)
+        assertNull(prs.single().bodyweightKg)
+        assertNull(prs.single().bodyweightMultiple)
+    }
+
+    @Test
+    fun `missing bodyweight carries forward from latest weigh-in within carryForwardDays`() {
+        // Latest weigh-in on Day 10 at 80.0 kg. PR on Day 15 (5 days later <= 7 days)
+        val weighIns = listOf(
+            BodyweightReading(day(10), 80.0f)
+        )
+        val prs = PrCalculator.findPrs(
+            sets = listOf(
+                best(bench, 1, 100.0, 5),
+                best(bench, 15, 160.0, 5)
+            ),
+            weighIns = weighIns,
+            carryForwardDays = 7L
+        )
+
+        assertEquals(1, prs.size)
+        assertEquals(80.0, prs.single().bodyweightKg!!, 0.001)
+        assertEquals(2.0, prs.single().bodyweightMultiple!!, 0.001)
+    }
+
+    @Test
+    fun `carry-forward is rejected when days since latest weigh-in exceeds carryForwardDays`() {
+        // Latest weigh-in on Day 10 at 80.0 kg. PR on Day 20 (10 days later > 7 days)
+        val weighIns = listOf(
+            BodyweightReading(day(10), 80.0f)
+        )
+        val prs = PrCalculator.findPrs(
+            sets = listOf(
+                best(bench, 1, 100.0, 5),
+                best(bench, 20, 110.0, 5)
+            ),
+            weighIns = weighIns,
+            carryForwardDays = 7L
+        )
+
+        assertEquals(1, prs.size)
+        assertNull(prs.single().bodyweightKg)
+        assertNull(prs.single().bodyweightMultiple)
+    }
+
+    @Test
+    fun `adding a subsequent weigh-in upgrades carry-forward to linear interpolation`() {
+        // Initially, PR on Day 15 only has Day 10 (80.0 kg) -> carry-forward = 80.0 kg
+        val initialWeighIns = listOf(
+            BodyweightReading(day(10), 80.0f)
+        )
+        val initialPrs = PrCalculator.findPrs(
+            sets = listOf(best(bench, 1, 100.0, 5), best(bench, 15, 170.0, 5)),
+            weighIns = initialWeighIns
+        )
+        assertEquals(80.0, initialPrs.single().bodyweightKg!!, 0.001)
+
+        // Now a weigh-in on Day 20 at 90.0 kg arrives:
+        // Day 15 is halfway between Day 10 (80.0) and Day 20 (90.0) -> interpolated = 85.0 kg
+        val updatedWeighIns = listOf(
+            BodyweightReading(day(10), 80.0f),
+            BodyweightReading(day(20), 90.0f)
+        )
+        val updatedPrs = PrCalculator.findPrs(
+            sets = listOf(best(bench, 1, 100.0, 5), best(bench, 15, 170.0, 5)),
+            weighIns = updatedWeighIns
+        )
+        assertEquals(85.0, updatedPrs.single().bodyweightKg!!, 0.001)
+        assertEquals(2.0, updatedPrs.single().bodyweightMultiple!!, 0.001)
+    }
+
+    @Test
+    fun `exact date weigh-in is used when SetRow has no bodyweight`() {
+        val weighIns = listOf(BodyweightReading(day(8), 82.5f))
+        val prs = PrCalculator.findPrs(
+            sets = listOf(best(bench, 1, 100.0, 5), best(bench, 8, 165.0, 5)),
+            weighIns = weighIns
+        )
+        assertEquals(82.5, prs.single().bodyweightKg!!, 0.001)
+        assertEquals(2.0, prs.single().bodyweightMultiple!!, 0.001)
+    }
+
+    @Test
+    fun `multiple weigh-ins on the same date are averaged`() {
+        val weighIns = listOf(
+            BodyweightReading(day(8), 80.0f),
+            BodyweightReading(day(8), 82.0f)
+        )
+        val prs = PrCalculator.findPrs(
+            sets = listOf(best(bench, 1, 100.0, 5), best(bench, 8, 162.0, 5)),
+            weighIns = weighIns
+        )
+        assertEquals(81.0, prs.single().bodyweightKg!!, 0.001)
+        assertEquals(2.0, prs.single().bodyweightMultiple!!, 0.001)
     }
 }

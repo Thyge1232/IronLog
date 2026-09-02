@@ -45,7 +45,7 @@ class CycleStripLabelMappingTest {
         }
 
         // Centreret status-pill
-        compose.onNodeWithText("Accumulation · Week 1 of 4").assertExists()
+        compose.onNodeWithText("Accumulation · Week\u00A01\u00A0of\u00A04").assertExists()
 
         val labels = (1..CyclePlan.cycle.size).map { it.toString() }
         val centers = labels.map { label ->

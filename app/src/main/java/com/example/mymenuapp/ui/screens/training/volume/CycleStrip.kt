@@ -184,12 +184,13 @@ fun CycleStrip(
 
             // Centreret uge- og blokstatus i tommelfingerzonen (nul spildplads!)
             Surface(
+                modifier = Modifier.weight(1f, fill = false).padding(horizontal = 4.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 shape = RoundedCornerShape(50),
                 border = BorderStroke(1.dp, CardHairline)
             ) {
                 Text(
-                    text = "${selected.block.displayName} · Week ${selected.weekInBlock} of ${selected.block.maxWeeks}",
+                    text = "${selected.block.displayName} · Week\u00A0${selected.weekInBlock}\u00A0of\u00A0${selected.block.maxWeeks}",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
                         fontFamily = DataFontFamily,

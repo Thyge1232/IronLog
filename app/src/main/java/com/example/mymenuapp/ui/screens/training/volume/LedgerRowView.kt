@@ -108,7 +108,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
 
     Canvas(
         modifier = modifier
-            .width(60.dp)
+            .width(48.dp)
             .height(10.dp)
             .clip(RoundedCornerShape(2.dp))
     ) {
@@ -136,7 +136,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
 }
 
 /**
- * #8: StatusPill med fast 88dp bredde for at låse kolonne-alignment.
+ * #8: StatusPill med fast 72dp minimumsbredde for at låse kolonne-alignment.
  */
 @Composable
 private fun StatusPill(
@@ -154,7 +154,7 @@ private fun StatusPill(
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.widthIn(min = 88.dp).heightIn(min = 24.dp).padding(horizontal = 4.dp)
+                modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 24.dp).padding(horizontal = 4.dp)
             ) {
                 Text(
                     text = "0 SETS",
@@ -183,7 +183,7 @@ private fun StatusPill(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.widthIn(min = 88.dp).heightIn(min = 24.dp).padding(horizontal = 4.dp)
+            modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 24.dp).padding(horizontal = 4.dp)
         ) {
             Text(
                 text = text,
@@ -232,7 +232,8 @@ fun LedgerRowView(
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
+                maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )

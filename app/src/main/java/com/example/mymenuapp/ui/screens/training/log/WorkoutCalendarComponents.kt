@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,12 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
-<<<<<<< HEAD
 import androidx.compose.ui.platform.LocalHapticFeedback
-=======
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
->>>>>>> 5eaa1a330a2039095999c2bed8004a662c05698f
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +65,7 @@ import com.example.mymenuapp.ui.theme.perform
 // Denne skærm flyttes til den delte. Adfærden er uændret, fordi kaldet nedenfor sætter en
 // absolut bredde og dermed ikke rører nogen af de to fraktioner.
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SetRowHeight
@@ -247,6 +247,7 @@ fun TemplatePickerBottomSheet(
     val haptic = LocalHapticFeedback.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         // S1: header and destination date sit OUTSIDE the scrolling list, and the programme name
@@ -261,7 +262,10 @@ fun TemplatePickerBottomSheet(
                 .padding(horizontal = SheetPadding)
                 .navigationBarsPadding()
         ) {
-            IronLogSheetHeader(onClose = onDismiss) {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                closeContentDescription = "Close template picker"
+            ) {
                 Text(
                     text = "IMPORT TEMPLATE",
                     style = MaterialTheme.typography.titleMedium,
@@ -282,7 +286,17 @@ fun TemplatePickerBottomSheet(
             } else {
                 Spacer(Modifier.height(16.dp))
             }
-            LazyColumn(modifier = Modifier.padding(bottom = 32.dp)) {
+            val listState = rememberLazyListState()
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .padding(bottom = 32.dp)
+                    .scrollAwareFadeEdgesVertical(
+                        color = MaterialTheme.colorScheme.surface,
+                        canScrollUp = listState.canScrollBackward,
+                        canScrollDown = listState.canScrollForward
+                    )
+            ) {
                 programsWithDays.forEach { (program, days) ->
                     if (days.isEmpty()) return@forEach
                     stickyHeader(key = "program-${program.id}") {

@@ -2,6 +2,84 @@
 
 ---
 
+## [2026-09-02] - Intelligent kropsvægts-interpolering for PRs (#F-1-BW-INTERPOLATION)
+
+- **Kilde:** Brugerens godkendte specifikation (Mulighed B) / Relative Strength Domain Integration
+- **Status:** `IMPLEMENTED`
+- **Severity:** Feature / Domain Logic
+- **Problem:**
+  - Historiske eller nylige PRs manglede ofte direkte `bodyweightKg` på selve `SetRow`, hvilket medførte at `bodyweightMultiple` var `null` i `RecentPrsCard` og analytics, selvom brugeren havde logget indvejninger omkring tidspunktet.
+  - Manglende reaktiv kobling mellem nye indvejninger og PR-kalkulationen betød, at en ny indvejning via `+ LOG` eller survey ikke opdaterede PR-kortets relative styrke (`x.xx BW`) uden genstart af appen.
+- **Tilvalgt løsning:**
+  - `PrCalculator.kt`:
+    - Udvidet `findPrs` med `weighIns: List<BodyweightReading> = emptyList()`, `maxGapDays: Long = 21L`, `carryForwardDays: Long = 7L`.
+    - Implementeret `resolveBodyweightOn(date, sortedMeasured, maxGapDays, carryForwardDays)`:
+      - Direkte `row.bodyweightKg` på `SetRow` har altid forrang.
+      - Manglende kropsvægt interpoleres lineært mellem to vejninger hvis spændet er <= `maxGapDays` (21 dage). Huller > 21 dage afvises (returnerer `null`).
+      - Seneste vejning føres frem (carry-forward) op til `carryForwardDays` (7 dage) for friske PRs; afvises efter 7 dage.
+      - Efterfølgende ny indvejning opgraderer automatisk carry-forward til præcis lineær interpolation.
+      - Målinger på selve dagen anvendes direkte; flere målinger samme dag midles.
+  - `AnalyticsViewModel.kt`:
+    - `loadPrs()` lytter nu reaktivt på `analyticsRepository.getBodyweightInRange(LocalDate.of(2000, 1, 1), LocalDate.now().plusDays(1))`.
+    - Ved hver flow-emission hentes PR-kandidaterne og `_allPrs.value = withContext(defaultDispatcher) { PrCalculator.findPrs(bests, weighIns) }` opdateres, hvilket via `setupPrFlow()` øjeblikkeligt reflekterer de opdaterede kropsvægte og BW-multipler i UI.
+  - `PrCalculatorTest.kt`:
+    - Tilføjet 8 enhedstests der dækker forrang af SetRow-kropsvægt, lineær interpolation, afvisning ved huller > 21 dage, carry-forward inden for 7 dage, afvisning af carry-forward > 7 dage, opgradering fra carry-forward til lineær interpolation ved efterfølgende vejning, eksakt match og dags-gennemsnit.
+  - `AnalyticsViewModelTest.kt`:
+    - Tilføjet test `loadPrs reactively recalculates PRs with bodyweight when new weigh-in is emitted` der beviser den reaktive opdatering af `bodyweightMultiple` i `recentPrs`.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/domain/PrCalculator.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModel.kt`
+  - `app/src/test/java/com/example/mymenuapp/domain/PrCalculatorTest.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsViewModelTest.kt`
+- **Verifikation:**
+  - `./gradlew testDebugUnitTest --tests "*PrCalculatorTest*" --tests "*Analytics*"` PASS (107 tests).
+  - `py tools/detect_antipatterns.py` PASS (100% clean).
+  - `git status -- app/src/test/screenshots/` 0 ændrede goldens.
+
+---
+
+## [2026-09-02] - Fjernelse af Emoji/Trophy ikoner (#D-1-NO-EMOJI)
+
+- **Kilde:** Ejerbeslutning / Impeccable Craft Floor & The Heavy Forge Console
+- **Status:** `IMPLEMENTED`
+- **Severity:** Minor / Visual Polish
+- **Problem:**
+  - `RecentPrsCard` i AnalyticsScreen viste `Icons.Default.EmojiEvents` foran hver PR-række, hvilket stred imod den rå, industrielle æstetik (The Heavy Forge Console / no-emoji design principle).
+  - `StatTile` i `WorkoutSessionComponents.kt` viste `Icons.Default.EmojiEvents` ved `highlight = true` (PR opnået).
+- **Tilvalgt løsning:**
+  - `AnalyticsScreen.kt`: Fjernet `Icon(imageVector = Icons.Default.EmojiEvents, ...)` og efterfølgende `Spacer(Modifier.width(10.dp))` i `RecentPrsCard`, så rækken starter direkte og rent med `Column(Modifier.weight(1f))`. Fjernet ubrugt import `Icons.Default.EmojiEvents`.
+  - `WorkoutSessionComponents.kt`: Fjernet `if (highlight) { Icon(imageVector = Icons.Default.EmojiEvents, ...) Spacer(...) }` fra `StatTile`, så stat-tile står rent med grøn fremhævet typografi uden unødvendige dekorationer. Fjernet ubrugt import `Icons.Default.EmojiEvents`.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- **Verifikation:**
+  - `py tools/detect_antipatterns.py` PASS (0 anti-patterns, 100% clean).
+  - `./gradlew testDebugUnitTest --tests "*Analytics*" --tests "*WorkoutSession*"` PASS.
+
+---
+
+## [2026-09-02] - Impeccable Audit Follow-up: P2 Accessibility & Touch Targets (#A-2)
+
+- **Audit-kilde:** `docs/analytics/impeccable-scan-2026-09-02.md`
+- **Status:** `IMPLEMENTED`
+- **Severity:** P2 (Minor / Accessibility)
+- **Problem:**
+  - `RelativeStrengthCard` tom tilstand og med data brugte `IronLogTertiaryButton(height = 28.dp)` til `+ LOG` knappen uden udvidet touch container.
+  - `LogBodyweightSheet` hurtig-steppere `[-1.0]`, `[-0.1]`, `[+0.1]`, `[+1.0]` var 36dp høje uden explicit 48dp touch-flade og manglede udtømmende skærmlæserbeskrivelse.
+- **Tilvalgt løsning:**
+  - `AnalyticsScreen.kt`: Både den tomme tilstands og den databærende `RelativeStrengthCard` `trailing` har fået `IronLogTertiaryButton` wrappet i `Box(modifier = Modifier.defaultMinSize(minWidth = SecondaryActionHeight, minHeight = SecondaryActionHeight), contentAlignment = Alignment.Center)`, så touch target er mindst 48×48dp (`SecondaryActionHeight`), mens den visuelle knaphøjde bevares på 28dp.
+  - `LogBodyweightSheet.kt`: Stepper-rækken har fået `.heightIn(min = SecondaryActionHeight)` og hver knap er pakket i `Box(modifier = Modifier.weight(1f).heightIn(min = SecondaryActionHeight), contentAlignment = Alignment.Center)`. Derudover har hver stepper fået beriget `contentDescription` via `Modifier.semantics { contentDescription = "Increase/Decrease bodyweight by X.X kg" }`.
+- **Filer ændret:**
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+  - `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/LogBodyweightSheet.kt`
+  - `app/src/test/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsAccessibilityTest.kt` (ny test)
+- **Verifikation:**
+  - `AnalyticsAccessibilityTest` PASS.
+  - `./gradlew testDebugUnitTest --tests "*Analytics*"` PASS.
+  - `py tools/detect_antipatterns.py` PASS (100% clean).
+
+---
+
 ## [2026-08-13] - Runde 3, del 2: `analytics` (#R2) — ét loft, men kun på PR-tallet
 
 - **Handoff-fil:** `docs/analytics/handoffs/analytics-handoff.md` (v2)
