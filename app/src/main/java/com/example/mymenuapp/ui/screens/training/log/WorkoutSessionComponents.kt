@@ -327,10 +327,10 @@ fun ExerciseGridCard(
         when {
             completed.isEmpty() -> null
             completed.distinctBy { it.weight to it.reps }.size == 1 ->
-                if (completed.size > 1) "${completed.size} × ${formatWeight(completed.first().weight)}×${completed.first().reps}"
+                if (completed.size > 1) "${completed.size} × ${formatWeight(completed.first().weight)}\u00A0kg × ${completed.first().reps}"
                 else null
 
-            else -> completed.joinToString(" · ") { "${formatWeight(it.weight)}×${it.reps}" }
+            else -> completed.joinToString(" · ") { "${formatWeight(it.weight)}\u00A0kg × ${it.reps}" }
         }
     }
     val lastSessionDisplay = remember(item.history) {
@@ -338,14 +338,10 @@ fun ExerciseGridCard(
         when {
             completedHistory.isEmpty() -> null
             completedHistory.distinctBy { it.weight to it.reps }.size == 1 ->
-                if (completedHistory.size > 1) "${completedHistory.size} × ${
-                    formatWeight(
-                        completedHistory.first().weight
-                    )
-                }×${completedHistory.first().reps}"
-                else "${formatWeight(completedHistory.first().weight)}×${completedHistory.first().reps}"
+                if (completedHistory.size > 1) "${completedHistory.size} × ${formatWeight(completedHistory.first().weight)}\u00A0kg × ${completedHistory.first().reps}"
+                else "${formatWeight(completedHistory.first().weight)}\u00A0kg × ${completedHistory.first().reps}"
 
-            else -> completedHistory.joinToString(" · ") { "${formatWeight(it.weight)}×${it.reps}" }
+            else -> completedHistory.joinToString(" · ") { "${formatWeight(it.weight)}\u00A0kg × ${it.reps}" }
         }
     }
     val topSetDone = remember(item.sets) {
@@ -827,7 +823,10 @@ fun UnifiedSetRow(
                             textAlign = TextAlign.Center,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum")
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontFamily = DataFontFamily,
+                                fontFeatureSettings = "tnum"
+                            )
                         )
                     }
                     Spacer(Modifier.width(ColumnDividerWidth))
@@ -1327,9 +1326,13 @@ private fun SetActionPill(
     onClick: () -> Unit,
     enabled: Boolean = true
 ) {
+    val haptic = LocalHapticFeedback.current
     val content = if (enabled) tint else tint.copy(alpha = 0.38f)
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            onClick()
+        },
         enabled = enabled,
         shape = RoundedCornerShape(50),
         color = Color.Transparent,
@@ -1898,7 +1901,7 @@ fun PostSessionFlashScreen(
 
                 val volumeDeltaText = summary.volumeDeltaKg?.let { d ->
                     val sign = if (d >= 0.0) "+" else "−"
-                    "$sign${String.format(Locale.US, "%,d", kotlin.math.abs(d).roundToInt())} KG"
+                    "$sign${String.format(Locale.US, "%,d", kotlin.math.abs(d).roundToInt())}\u00A0KG"
                 }
                 val volumeDeltaCaption = remember(summary) {
                     if (summary.volumeDeltaKg == null) null else buildString {
@@ -1923,7 +1926,7 @@ fun PostSessionFlashScreen(
                     }
                 }
                 val durationDeltaText = summary.durationDeltaMinutes?.takeIf { it != 0L }?.let { d ->
-                    "${if (d > 0) "+" else "−"}${kotlin.math.abs(d)} MIN"
+                    "${if (d > 0) "+" else "−"}${kotlin.math.abs(d)}\u00A0MIN"
                 }
                 // #8-rest: lifts the headline did not surface (rep-gated in calculator).
                 val otherLifts = remember(summary) {
@@ -1950,7 +1953,7 @@ fun PostSessionFlashScreen(
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                     val volumeFootnote = summary.densityKgPerMin?.let { density ->
-                        val dText = "${density.roundToInt()} kg/min"
+                        val dText = "${density.roundToInt()}\u00A0kg/min"
                         summary.densityDeltaPercent?.takeIf { it != 0 }?.let { pct ->
                             "$dText (${if (pct > 0) "+" else "−"}${kotlin.math.abs(pct)}%)"
                         } ?: dText
@@ -3044,6 +3047,7 @@ private fun SegmentedGridCell(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = DataFontFamily,
                 fontFeatureSettings = "tnum",
                 fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
             ),

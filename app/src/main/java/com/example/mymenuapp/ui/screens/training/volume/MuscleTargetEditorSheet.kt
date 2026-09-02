@@ -261,7 +261,7 @@ fun MuscleTargetEditorSheet(
                                 )
                             } else {
                                 Text(
-                                    "Baseline $baseline sets/week",
+                                    "Baseline $baseline\u00A0sets/week",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -269,12 +269,10 @@ fun MuscleTargetEditorSheet(
                         }
                         // #1: live mutation‑lambdas (læser SnapshotStateMap ved kald‑tid → repeat rammer ikke stale værdi)
                         val onDecrease: () -> Unit = {
-                            haptic.perform(TouchRole.TICK)
                             targetsState[muscle] =
                                 ((targetsState[muscle] ?: baseline) - 1).coerceAtLeast(2)
                         }
                         val onIncrease: () -> Unit = {
-                            haptic.perform(TouchRole.TICK)
                             targetsState[muscle] =
                                 ((targetsState[muscle] ?: baseline) + 1).coerceAtMost(36)
                         }

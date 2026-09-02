@@ -31,15 +31,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogLabelMicro
 import com.example.mymenuapp.ui.theme.RestDayMarkerAlpha
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -110,6 +114,7 @@ fun DateStrip(
             .map { today.plusDays(it.toLong()) }
     }
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
     val initialIndex = remember(dates, selectedDate) {
         dates.indexOfFirst { it == selectedDate }
             .takeIf { it != -1 } ?: (dates.size / 2)
@@ -183,6 +188,7 @@ fun DateStrip(
                     height = cellHeight,
                     enabled = date.toEpochDay() !in clippedDays,
                     onClick = {
+                        haptic.perform(TouchRole.TICK)
                         if (date == selectedDate && onSelectedDateTapped != null) {
                             onSelectedDateTapped()
                         } else {
@@ -262,7 +268,10 @@ private fun DateStripItem(
             ) {
                 Text(
                     text = dayNum,
-                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = when {
                         isSelected -> MaterialTheme.colorScheme.onPrimary
                         isToday -> MaterialTheme.colorScheme.primary

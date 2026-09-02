@@ -476,6 +476,7 @@ private fun RenameProgramDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit
 ) {
+    val haptic = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
     // TextFieldValue frem for String: markeringen er en del af værdien, og
     // selection = hele navnet betyder at ét tastetryk overskriver det (spec:
@@ -510,7 +511,12 @@ private fun RenameProgramDialog(
                 label = { Text("Program name") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(
-                    onDone = { if (canConfirm) onConfirm(fieldValue.text) }
+                    onDone = {
+                        if (canConfirm) {
+                            haptic.perform(TouchRole.COMMIT)
+                            onConfirm(fieldValue.text)
+                        }
+                    }
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -519,7 +525,10 @@ private fun RenameProgramDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(fieldValue.text) },
+                onClick = {
+                    haptic.perform(TouchRole.COMMIT)
+                    onConfirm(fieldValue.text)
+                },
                 enabled = canConfirm
             ) {
                 Text(
@@ -661,7 +670,10 @@ fun ProgramRow(
                 contentAlignment = Alignment.Center
             ) {
                 RowTrailingIconButton(
-                    onClick = onMenuOpen,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onMenuOpen()
+                    },
                     icon = Icons.Default.MoreVert,
                     contentDescription = "More options for ${summary.program.name}"
                 )
@@ -699,6 +711,7 @@ fun ProgramRow(
                             )
                         },
                         onClick = {
+                            haptic.perform(TouchRole.TICK)
                             onMenuDismiss()
                             onEdit()
                         }
@@ -725,6 +738,7 @@ fun ProgramRow(
                             )
                         },
                         onClick = {
+                            haptic.perform(TouchRole.TICK)
                             onMenuDismiss()
                             onRename()
                         }
@@ -749,6 +763,7 @@ fun ProgramRow(
                             )
                         },
                         onClick = {
+                            haptic.perform(TouchRole.REJECT)
                             onDelete()
                             onMenuDismiss()
                         }
@@ -765,10 +780,10 @@ fun ProgramRow(
         val structure = remember(summary.daysCount, summary.exerciseCount) {
             buildString {
                 append(summary.daysCount)
-                append(if (summary.daysCount == 1) " day" else " days")
+                append(if (summary.daysCount == 1) "\u00A0day" else "\u00A0days")
                 append(" · ")
                 append(summary.exerciseCount)
-                append(if (summary.exerciseCount == 1) " exercise" else " exercises")
+                append(if (summary.exerciseCount == 1) "\u00A0exercise" else "\u00A0exercises")
             }
         }
         RowSubtitle(structure)

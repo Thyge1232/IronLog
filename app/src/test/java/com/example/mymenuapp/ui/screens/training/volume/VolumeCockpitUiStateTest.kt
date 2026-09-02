@@ -121,11 +121,11 @@ class VolumeCockpitUiStateTest {
     fun `kpi cards show block status and total targets`() {
         setContent(weekIndex = 0)   // ACC u. 1: uge 1 ER referencen → ingen baseline linje
         compose.onNodeWithText("Block Status").assertIsDisplayed()
-        compose.onNodeWithText("RPE 7.0").assertIsDisplayed()
+        compose.onNodeWithText("RPE\u00A07.0").assertIsDisplayed()
         compose.onNodeWithText("Total Targets").assertIsDisplayed()
         compose.onNodeWithText("24 / 100").assertIsDisplayed()
         compose.onNodeWithText("SETS").assertIsDisplayed()
-        compose.onNodeWithText("−76 SETS").assertIsDisplayed()
+        compose.onNodeWithText("−76\u00A0SETS").assertIsDisplayed()
         // uge 1 er referencen — der er ingen baseline linje at vise mod sig selv
         compose.onNodeWithText("Baseline W1", substring = true).assertDoesNotExist()
     }
@@ -139,8 +139,8 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithContentDescription("Next week").performClick()
         // uge 2 (index 1, ×1.25): planned 24 / target 111, delta -87
         compose.onNodeWithText("24 / 111").assertIsDisplayed()
-        compose.onNodeWithText("−87 SETS").assertIsDisplayed()
-        compose.onNodeWithText("Baseline W1: 100 sets").assertIsDisplayed()
+        compose.onNodeWithText("−87\u00A0SETS").assertIsDisplayed()
+        compose.onNodeWithText("Baseline W1: 100\u00A0sets").assertIsDisplayed()
     }
 
     // ── Rækkerne ─────────────────────────────────────────────────────────
@@ -170,7 +170,7 @@ class VolumeCockpitUiStateTest {
         setContent()
         compose.onNodeWithText("Quads").performClick()
         compose.onNodeWithText("Squat").assertIsDisplayed()
-        compose.onNodeWithText("Dag 0 · 8 SETS").assertIsDisplayed()
+        compose.onNodeWithText("Dag 0 · 8\u00A0SETS").assertIsDisplayed()
         compose.onAllNodesWithText("BAND", substring = true, useUnmergedTree = true)
             .assertCountEquals(0)
     }
@@ -270,8 +270,8 @@ class VolumeCockpitUiStateTest {
     fun `the delta badge and baseline line display cleanly when space is tight`() {
         setContent()
         compose.onNodeWithText("24 / 126").assertIsDisplayed()
-        compose.onNodeWithText("−102 SETS").assertIsDisplayed()
-        compose.onNodeWithText("Baseline W1: 100 sets").assertIsDisplayed()
+        compose.onNodeWithText("−102\u00A0SETS").assertIsDisplayed()
+        compose.onNodeWithText("Baseline W1: 100\u00A0sets").assertIsDisplayed()
     }
 
     /** Samme pille ved 393dp: der er plads til den fulde reference, så den forkortes ikke. */
@@ -280,7 +280,7 @@ class VolumeCockpitUiStateTest {
     fun `the delta badge and baseline line display cleanly when there is room`() {
         setContent()
         compose.onNodeWithText("24 / 126").assertIsDisplayed()
-        compose.onNodeWithText("−102 SETS").assertIsDisplayed()
-        compose.onNodeWithText("Baseline W1: 100 sets").assertIsDisplayed()
+        compose.onNodeWithText("−102\u00A0SETS").assertIsDisplayed()
+        compose.onNodeWithText("Baseline W1: 100\u00A0sets").assertIsDisplayed()
     }
 }

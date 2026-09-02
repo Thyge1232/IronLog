@@ -632,22 +632,15 @@ fun WorkoutCalendarContent(
             beyondViewportPageCount = 2
         ) { page ->
             val pageDate = pageToDate(page)
-            val ps by remember(pageDate) {
-                derivedStateOf {
-                    pageCache[pageDate] ?: WorkoutPageState.loading(pageDate)
-                }
-            }
+            val ps = pageCache[pageDate] ?: WorkoutPageState.loading(pageDate)
             val pageIsToday = pageDate == today
             val pageIsFuture = pageDate.isAfter(today)
-            val displayMode =
-                remember(ps.isLoading, ps.workout, ps.exercises.isEmpty(), pageIsFuture) {
-                    when {
-                        ps.isLoading && ps.exercises.isEmpty() -> "LOADING"
-                        ps.workout == null && !pageIsFuture -> "PAST_EMPTY"
-                        ps.workout == null && pageIsFuture -> "FUTURE_EMPTY"
-                        else -> "ACTIVE"
-                    }
-                }
+            val displayMode = when {
+                ps.isLoading && ps.exercises.isEmpty() -> "LOADING"
+                ps.workout == null && !pageIsFuture -> "PAST_EMPTY"
+                ps.workout == null && pageIsFuture -> "FUTURE_EMPTY"
+                else -> "ACTIVE"
+            }
             val deleteExercise = remember(onDeleteExercise, pageDate) {
                 { id: Long -> onDeleteExercise(id, pageDate) }
             }

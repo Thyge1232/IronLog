@@ -168,7 +168,10 @@ fun CycleStrip(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(
-                onClick = { onSelect((selectedIndex - 1).coerceAtLeast(0)) },
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onSelect((selectedIndex - 1).coerceAtLeast(0))
+                },
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(
@@ -200,7 +203,10 @@ fun CycleStrip(
             }
 
             IconButton(
-                onClick = { onSelect((selectedIndex + 1).coerceAtMost(cycle.lastIndex)) },
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onSelect((selectedIndex + 1).coerceAtMost(cycle.lastIndex))
+                },
                 modifier = Modifier.size(48.dp)
             ) {
                 Icon(
