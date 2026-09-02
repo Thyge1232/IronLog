@@ -757,6 +757,7 @@ private fun BrandPickerBottomSheet(
                                             )
                                         },
                                         onClick = {
+                                            haptic.perform(if (isFav) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
                                             showBrandMenu = false
                                             onToggleFavorite(variant.exercise.id)
                                         }
@@ -883,6 +884,7 @@ fun ExerciseLibraryRow(
                                 )
                             },
                             onClick = {
+                                haptic.perform(if (isFavorite) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
                                 showRowMenu = false
                                 onToggleFavorite()
                             }

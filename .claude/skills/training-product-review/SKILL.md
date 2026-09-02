@@ -1,6 +1,6 @@
 ---
 name: training-product-review
-description: Helikopterperspektivisk produkt- og systemanalyse af IronLog som ét samlet træningssystem. Brug når appen skal vurderes på tværs af features — kerne-loop, feedback loops, træningslogik, data, manglende capabilities, produktretning. Kortlægger hvilke træningsbeslutninger appen faktisk understøtter (Decision Mapping), læser eksisterende owner_decisions og domain-laget FØR den anbefaler noget, kræver fil:linje som evidens, og gemmer rapporten i docs/product-review/. Skriver aldrig kode.
+description: Helikopterperspektivisk produkt- og systemanalyse af IronLog som ét samlet træningssystem. Brug når appen skal vurderes på tværs af features — kerne-loop, feedback loops, SFRA træningslogik, periodiseringsevaluering, data availability, manglende capabilities, produktretning og decision mapping. Kortlægger hvilke træningsbeslutninger appen faktisk understøtter, læser eksisterende owner_decisions og domain-laget FØR den anbefaler noget, kræver fil:linje som evidens, og gemmer rapporten i docs/product-review/. Skriver aldrig kode.
 ---
 
 # Training Product Review

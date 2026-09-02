@@ -80,11 +80,11 @@ PLAN ──► TRAIN ──► MEASURE ──► UNDERSTAND ──► ADJUST ─
 
 ## 3. Fund
 
-*Maksimalt 8 fund i alt. Fund der ikke berører en konkret beslutning fra Fase 3 er udelukket.*
+*Maksimalt 8 fund i alt. Fund der ikke berører en konkret beslutning fra Fase 3 er udelukket. Handoffs skal altid specificere berørte filstier og konkrete acceptkriterier til builder-agenter (`domain-builder`, `ui-builder`).*
 
 | ID | Titel | Evidens (`fil:linje`) | Hvorfor det betyder noget (Beslutning & Linse) | Forslag | Handoff | Prioritet |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **PR-XX** | [Klar, handlingsorienteret titel] | `Fil.kt:linje` (både skrivere & læsere) | Rammer beslutning [X]. Linse: [Valgfri linse, max 1]. Konsekvens for løfteren. | Konkret forslag til løsning. | `domain-builder` / `ui-builder` / `ui-prototyper` | `Critical` / `High` / `Medium` / `Low` |
+| **PR-XX** | [Klar, handlingsorienteret titel] | `Fil.kt:linje` (både skrivere & læsere) | Rammer beslutning [X]. Linse: [Valgfri linse, max 1]. Konsekvens for løfteren. | Konkret forslag til løsning inkl. berørte filstier og acceptkriterier. | `domain-builder` / `ui-builder` / `ui-prototyper` | `Critical` / `High` / `Medium` / `Low` |
 
 ### Handoff-kategorier:
 - **`domain-builder`**: Forretningslogik, beregningsmotorer, Room queries/DAO, Flow pipelines eller datamodeller uden UI.
