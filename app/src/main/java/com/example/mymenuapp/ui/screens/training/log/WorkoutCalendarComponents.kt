@@ -57,6 +57,8 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import com.example.mymenuapp.ui.theme.DataFontFamily
+import androidx.compose.ui.semantics.contentDescription
 // LX20: var `...ui.screens.training.program.create.scrollAwareFadeEdges`. Der findes TO
 // implementationer af denne modifier — en screen-lokal i ProgramBuilderScreen.kt (default 0.08)
 // og den i ui/components/FadeEdges.kt (default 0.14), hvis egen kommentar siger at den blev
@@ -279,7 +281,10 @@ fun TemplatePickerBottomSheet(
             if (targetDate != null) {
                 Text(
                     text = targetDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
                 )
@@ -290,7 +295,7 @@ fun TemplatePickerBottomSheet(
             LazyColumn(
                 state = listState,
                 modifier = Modifier
-                    .padding(bottom = 32.dp)
+                    .padding(bottom = 16.dp)
                     .scrollAwareFadeEdgesVertical(
                         color = MaterialTheme.colorScheme.surface,
                         canScrollUp = listState.canScrollBackward,
@@ -327,7 +332,8 @@ fun TemplatePickerBottomSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .padding(vertical = 3.dp),
+                                .padding(vertical = 3.dp)
+                                .semantics { contentDescription = "Import ${day.name} from ${program.name}" },
                             shape = MaterialTheme.shapes.medium,
                             color = MaterialTheme.colorScheme.surfaceVariant,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -347,9 +353,9 @@ fun TemplatePickerBottomSheet(
                                 )
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
-                                    contentDescription = "Import training day",
+                                    contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
                         }
