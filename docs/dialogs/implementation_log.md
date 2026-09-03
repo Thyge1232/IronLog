@@ -8,6 +8,35 @@ Append-only log over arkitektoniske beslutninger, tilvalg, fravalg og gennemfør
 - **Audit-dokument**: [`docs/dialogs/impeccable-dialog-audit.md`](file:///c:/IronLog/repo/docs/dialogs/impeccable-dialog-audit.md)
 - **Scope**: 1 kerne-komponent (`IronLogConfirmDialog`), 21 call sites, 1 rå confirm dialog, 5 specialiserede `AlertDialog`s, 3 `DatePickerDialog`s.
 
+## [2026-09-03] - #P1-P2-WAVE-3-STANDARDIZATION: Input Dialogs & Jump to Date Pickers
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** High (P1) & Medium (P2)
+- **Kontekst:** Gennemførelse af Bølge 3 (Finale) jf. Master-Audit (`docs/dialogs/impeccable-dialog-audit.md`).
+
+### 1. Tilgængelighed & Semantik (Accessibility)
+- `ProgramBuilderScreen.kt` (`RenameDayDialog`): Tilføjet TalkBack `modifier = Modifier.semantics { heading() }` på titlen, samt `TouchRole.TICK` haptisk feedback på `onDismissRequest`.
+- `TrainingProgramListScreen.kt` (`RenameProgramDialog`): Tilføjet TalkBack `modifier = Modifier.semantics { heading() }` på titlen, samt `TouchRole.TICK` på `onDismissRequest` og dismissButton ("CANCEL").
+
+### 2. The Heavy Forge Console Casing & Haptik
+- `WorkoutCalendarScreen.kt` (`JumpToDateDialog`):
+  - Standardiseret confirm label til `"JUMP"` (bold) med `TouchRole.COMMIT` ved dato-bekræftelse og `TouchRole.TICK` ved ugyldig dismiss.
+  - Standardiseret dismiss label til `"CANCEL"` med `TouchRole.TICK` på både knap og `onDismissRequest`.
+
+### 3. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/TrainingProgramListScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarScreen.kt`
+- `docs/dialogs/implementation_log.md`
+
+### 4. Verifikation
+- `python tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL (36s, 26 tasks, 0 fejl).
+- `./gradlew assembleDebug`: BUILD SUCCESSFUL (10s, 37 tasks).
+- `./gradlew verifyDesign`: BUILD SUCCESSFUL (14s, 25 tasks).
+- `./gradlew printTestCount`: 1391 unit tests passing.
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
 ## [2026-09-03] - #P1-P2-WAVE-2-STANDARDIZATION: Volume Target, Backoff Sets & Advance Week Dialogs
 
 - **Status:** `IMPLEMENTED`
