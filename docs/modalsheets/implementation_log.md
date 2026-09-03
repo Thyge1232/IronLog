@@ -140,6 +140,36 @@ Tilføjet `val listState = rememberLazyListState()`, bundet til `LazyColumn(stat
 - `./gradlew testDebugUnitTest --tests "*Analytics*" --tests "*ExerciseLibrary*" --tests "*WorkoutCalendar*" --tests "*CopyHistory*" --tests "*WorkoutSession*"`: BUILD SUCCESSFUL (35 tasks, 0 fejl).
 - `git status -- app/src/test/screenshots/`: 0 goldens ændret.
 
+## [2026-09-03] - #P2-P3-WAVE-4-POLISH: Modal Bottom Sheets Wave 4 (Analytics, AI Export & Bodyweight) Polish
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium (P2) & Low (P3)
+- **Kontekst:** Gennemførelse af Bølge 4 (Analytics, AI Export & Bodyweight Sheets) jf. Impeccable Master Audit (`docs/modalsheets/impeccable-master-audit.md`).
+
+### 1. Tilgængelighed & Semantik (Accessibility)
+- `AiExportScreen.kt` (`FullPromptSheet`): Tilføjet `closeContentDescription = "Close full prompt"` på header samt TalkBack `heading()` semantik på titlen.
+- `AiExportScreen.kt` (`ExerciseFilterSheet`): Tilføjet `closeContentDescription = "Close exercise filter"` på header samt TalkBack `heading()` semantik på "EXERCISE FILTER".
+- `AnalyticsScreen.kt` (`AnalyticsExercisePickerSheet`): Tilføjet TalkBack `heading()` semantik på "SELECT EXERCISE".
+- `AnalyticsScreen.kt` (`KeyLiftPickerSheet`): Tilføjet TalkBack `heading()` semantik på "Key Lifts".
+- `LogBodyweightSheet.kt`: Tilføjet TalkBack `heading()` semantik på "LOG BODYWEIGHT" overskriften.
+
+### 2. Scroll-Aware Fade Edges & Tabular Numbers (The Heavy Forge Console)
+- `AiExportScreen.kt` (`FullPromptSheet`): Bundet `val promptScrollState = rememberScrollState()` og integreret `.scrollAwareFadeEdgesVertical(...)` for glidende scrolling-grænser mod sheet-kanten, samt `DataFontFamily` med `tnum` for mekanisk kodestil på prompt-visningen.
+
+### 3. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AnalyticsScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/LogBodyweightSheet.kt`
+- `docs/modalsheets/implementation_log.md`
+
+### 4. Verifikation
+- `python tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL in 35s (26 tasks, 0 failures).
+- `./gradlew assembleDebug`: BUILD SUCCESSFUL in 10s (37 tasks).
+- `./gradlew verifyDesign`: BUILD SUCCESSFUL in 14s (25 tasks).
+- `./gradlew printTestCount`: 1391 unit tests passing.
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
 ## [2026-09-03] - #P2-P3-WAVE-3-POLISH: Modal Bottom Sheets Wave 3 (Progression Strategy & Exercise Library) Polish
 
 - **Status:** `IMPLEMENTED`
