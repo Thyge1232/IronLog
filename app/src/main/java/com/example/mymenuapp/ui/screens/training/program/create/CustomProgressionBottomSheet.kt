@@ -34,6 +34,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.horizontalFadeEdges
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.example.mymenuapp.ui.components.formatWeight
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -192,7 +195,8 @@ fun CustomProgressionBottomSheet(
                     "PROGRESSION MODEL",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() }
                 )
                 Text(
                     slot.exerciseName,
@@ -204,11 +208,17 @@ fun CustomProgressionBottomSheet(
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
+            val scrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
+                    .scrollAwareFadeEdgesVertical(
+                        color = MaterialTheme.colorScheme.surface,
+                        canScrollUp = scrollState.canScrollBackward,
+                        canScrollDown = scrollState.canScrollForward
+                    )
                     .padding(horizontal = SheetPadding)
                     .padding(bottom = 16.dp)
             ) {
