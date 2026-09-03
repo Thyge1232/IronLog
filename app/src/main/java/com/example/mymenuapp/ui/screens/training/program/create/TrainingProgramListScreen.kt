@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -498,8 +499,17 @@ private fun RenameProgramDialog(
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Rename Program", fontWeight = FontWeight.Bold) },
+        onDismissRequest = {
+            haptic.perform(TouchRole.TICK)
+            onDismiss()
+        },
+        title = {
+            Text(
+                text = "Rename Program",
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
+        },
         text = {
             IronLogTextField(
                 value = fieldValue,
@@ -546,7 +556,10 @@ private fun RenameProgramDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = {
+                haptic.perform(TouchRole.TICK)
+                onDismiss()
+            }) {
                 Text("CANCEL")
             }
         }

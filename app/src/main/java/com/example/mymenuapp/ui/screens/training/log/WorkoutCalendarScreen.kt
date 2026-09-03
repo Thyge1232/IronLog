@@ -69,6 +69,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatWeight
@@ -854,24 +856,37 @@ private fun JumpToDateDialog(
             // nothing could open it.
             initialSelectedDateMillis = initialDate.toEpochDay() * MILLIS_PER_DAY
         )
+        val haptic = LocalHapticFeedback.current
         DatePickerDialog(
-            onDismissRequest = onDismiss,
+            onDismissRequest = {
+                haptic.perform(TouchRole.TICK)
+                onDismiss()
+            },
             confirmButton = {
                 TextButton(onClick = {
                     val millis = state.selectedDateMillis
                     if (millis == null) {
+                        haptic.perform(TouchRole.TICK)
                         onDismiss()
                     } else {
                         // UTC, not the system zone. DatePicker hands back UTC midnight for the
                         // chosen day; reading it in a zone behind UTC lands on the previous date.
                         // On a Danish phone (UTC+1/+2) it happens to agree, so this would have
                         // shipped looking correct and been off by one for anyone west of London.
+                        haptic.perform(TouchRole.COMMIT)
                         onPick(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
                     }
-                }) { Text("Jump") }
+                }) {
+                    Text("JUMP", fontWeight = FontWeight.Bold)
+                }
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onDismiss()
+                }) {
+                    Text("CANCEL")
+                }
             }
         ) {
             // Provided a SECOND time, inside the dialog's content.
