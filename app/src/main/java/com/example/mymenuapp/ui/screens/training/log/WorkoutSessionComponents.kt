@@ -69,6 +69,8 @@ import androidx.compose.ui.semantics.heading
 import com.example.mymenuapp.ui.theme.ControlBorder
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.SignalAmberOnTint
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1209,7 +1211,10 @@ fun ExerciseNotesSheet(
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(
                                                     text = dateStr,
-                                                    style = MaterialTheme.typography.labelMedium,
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFamily = DataFontFamily,
+                                                        fontFeatureSettings = "tnum"
+                                                    ),
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.primary
                                                 )
@@ -2862,6 +2867,7 @@ fun PostWorkoutSurveyDialog(
             IronLogPrimaryButton(
                 text = "Save & Finish",
                 onClick = {
+                    haptic.perform(TouchRole.COMMIT)
                     onSubmit(sleep, stress, rpe, bodyweight.toDoubleOrNull()?.takeIf { it > 0.0 })
                 },
                 modifier = Modifier.fillMaxWidth()
