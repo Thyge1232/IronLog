@@ -1401,8 +1401,17 @@ fun DayHeader(
         }
         LaunchedEffect(Unit) { renameFocus.requestFocus() }
         AlertDialog(
-            onDismissRequest = { showRenameDialog = false },
-            title = { Text("Rename Day", fontWeight = FontWeight.Bold) },
+            onDismissRequest = {
+                haptic.perform(TouchRole.TICK)
+                showRenameDialog = false
+            },
+            title = {
+                Text(
+                    text = "Rename Day",
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
+                )
+            },
             text = {
                 IronLogTextField(
                     value = renameText,
