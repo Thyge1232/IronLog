@@ -6,8 +6,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -51,7 +54,13 @@ internal fun IronLogConfirmDialog(
     val haptic = LocalHapticFeedback.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, fontWeight = FontWeight.Bold) },
+        title = {
+            Text(
+                text = title,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
+        },
         text = { Text(body) },
         confirmButton = {
             // P7: the confirm fires a haptic here rather than at fifteen call sites. Two of them
@@ -75,9 +84,15 @@ internal fun IronLogConfirmDialog(
         },
         dismissButton = {
             if (emphasiseDismiss) {
-                FilledTonalButton(onClick = onDismiss) { Text(dismissLabel) }
+                FilledTonalButton(onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onDismiss()
+                }) { Text(dismissLabel) }
             } else {
-                TextButton(onClick = onDismiss) { Text(dismissLabel) }
+                TextButton(onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onDismiss()
+                }) { Text(dismissLabel) }
             }
         }
     )
