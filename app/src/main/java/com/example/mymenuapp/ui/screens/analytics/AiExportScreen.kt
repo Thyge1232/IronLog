@@ -11,6 +11,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -273,12 +275,12 @@ fun AiExportScreen(
                     .padding(bottom = 16.dp)
                     .navigationBarsPadding()
             ) {
-                IronLogSheetHeader(onClose = { showFullPrompt = false }) {
+                IronLogSheetHeader(onClose = { showFullPrompt = false }, closeContentDescription = "Close full prompt") {
                     Text(
                         text = "Full AI Prompt",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).semantics { heading() }
                     )
                     IconButton(
                         onClick = {
@@ -298,12 +300,21 @@ fun AiExportScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 SelectionContainer {
+                    val promptScrollState = rememberScrollState()
                     Text(
                         text = uiState.generatedPrompt,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .verticalScroll(rememberScrollState()),
-                        style = MaterialTheme.typography.labelSmall
+                            .verticalScroll(promptScrollState)
+                            .scrollAwareFadeEdgesVertical(
+                                color = MaterialTheme.colorScheme.surface,
+                                canScrollUp = promptScrollState.canScrollBackward,
+                                canScrollDown = promptScrollState.canScrollForward
+                            ),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        )
                     )
                 }
             }
@@ -880,13 +891,13 @@ private fun AiExportExercisePickerSheet(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            IronLogSheetHeader(onClose = onDismiss) {
+            IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close exercise filter") {
                 Text(
                     text = "EXERCISE FILTER",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).semantics { heading() }
                 )
                 val selectedCount = uiState.config.strengthTrendExerciseIds.size
                 if (selectedCount > 0) {
