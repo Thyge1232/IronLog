@@ -179,6 +179,7 @@ import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
@@ -2304,11 +2305,17 @@ fun ProgramPeriodizationSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
+        val scrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
+                .scrollAwareFadeEdgesVertical(
+                    color = MaterialTheme.colorScheme.surface,
+                    canScrollUp = scrollState.canScrollBackward,
+                    canScrollDown = scrollState.canScrollForward
+                )
                 // Bottom padding so the last row is not flush against the viewport edge once
                 // scrolled to the end. It is NOT clearance for the footer: that Surface is a
                 // sibling below this Column, which carries weight(1f, fill = false), so it takes
@@ -2321,7 +2328,8 @@ fun ProgramPeriodizationSheet(
                 "EDIT TRAINING BLOCK",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() }
             )
             // Reads the edited selection, not `current`. It used to print
             // current.weekInBlock/current.blockType while the stepper and the preview below ran
@@ -2331,7 +2339,10 @@ fun ProgramPeriodizationSheet(
             // `current`: it counts elapsed weeks and this sheet does not move it.
             Text(
                 "Macro Cycle Week ${current.currentWeek} · Block Week $week/${selectedBlockType.maxWeeks}",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontFamily = DataFontFamily,
+                    fontFeatureSettings = "tnum"
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
