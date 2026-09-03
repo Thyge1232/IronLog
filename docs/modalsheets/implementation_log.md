@@ -140,6 +140,38 @@ Tilføjet `val listState = rememberLazyListState()`, bundet til `LazyColumn(stat
 - `./gradlew testDebugUnitTest --tests "*Analytics*" --tests "*ExerciseLibrary*" --tests "*WorkoutCalendar*" --tests "*CopyHistory*" --tests "*WorkoutSession*"`: BUILD SUCCESSFUL (35 tasks, 0 fejl).
 - `git status -- app/src/test/screenshots/`: 0 goldens ændret.
 
+## [2026-09-03] - #P2-P3-WAVE-3-POLISH: Modal Bottom Sheets Wave 3 (Progression Strategy & Exercise Library) Polish
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium (P2) & Low (P3)
+- **Kontekst:** Gennemførelse af Bølge 3 (Progression Strategy & Exercise Library Sheets) jf. Impeccable Master Audit (`docs/modalsheets/impeccable-master-audit.md`).
+
+### 1. Spacing & Theming (The Heavy Forge Console)
+- `ProgramBuilderScreen.kt` (`ProgressionStrategySheet`): Ændret horisontal padding fra `ScreenPadding` (16.dp) til `SheetPadding` (20.dp) for konsistent token-stringens.
+
+### 2. Scroll-Aware Fade Edges (Visual Polish)
+- `ProgramBuilderScreen.kt` (`ProgressionStrategySheet`): Bundet `val scrollState = rememberScrollState()` og påført `.scrollAwareFadeEdgesVertical(color = surface, canScrollUp, canScrollDown)` på indholdskolonnen over navigationslinjen.
+
+### 3. Tilgængelighed & Semantik (Accessibility)
+- `ProgramBuilderScreen.kt` (`ProgressionStrategySheet`): Tilføjet `modifier = Modifier.semantics { heading() }` på `PROGRESSION STRATEGY` titlen.
+- `ExerciseLibraryScreen.kt` (`showMuscleFilterSheet`): Tilføjet `modifier = Modifier.weight(1f).semantics { heading() }` på `SELECT MUSCLE GROUP` titlen.
+- `ExerciseLibraryScreen.kt` (`BrandPickerBottomSheet`): Tilføjet `modifier = Modifier.weight(1f).semantics { heading() }` på fabrikat-titlen (`group.name.uppercase()`).
+- `EditExerciseScreen.kt` (`BrandPickerSheet`): Tilføjet `modifier = Modifier.weight(1f).semantics { heading() }` på `BRAND` titlen.
+
+### 4. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/exercises/library/ExerciseLibraryScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/exercises/library/EditExerciseScreen.kt`
+- `docs/modalsheets/implementation_log.md`
+
+### 5. Verifikation
+- `python tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL in 34s (26 tasks, 0 failures).
+- `./gradlew assembleDebug`: BUILD SUCCESSFUL in 10s (37 tasks).
+- `./gradlew verifyDesign`: BUILD SUCCESSFUL in 14s (25 tasks).
+- `./gradlew printTestCount`: 1391 unit tests passing.
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
 ## [2026-09-03] - #P1-P3-CLUSTER-BC-POLISH: Modal Bottom Sheets Wave 2 (Cluster B & C) Polish
 
 - **Status:** `IMPLEMENTED`
