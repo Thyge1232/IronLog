@@ -1857,7 +1857,13 @@ private fun BackoffSetsInfoDialog(
                 Text("CLOSE", fontWeight = FontWeight.Bold)
             }
         },
-        title = { Text("Back-off sets", style = MaterialTheme.typography.titleSmall) },
+        title = {
+            Text(
+                text = "Back-off sets",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() }
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (backoffs.isEmpty()) {

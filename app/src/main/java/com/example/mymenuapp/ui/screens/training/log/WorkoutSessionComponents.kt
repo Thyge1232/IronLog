@@ -121,6 +121,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -1766,12 +1767,16 @@ fun PostSessionFlashScreen(
         val nextBlockName = activePeriodization?.nextBlockType?.displayName
         val currentBlockName = activePeriodization?.blockType?.displayName
         AlertDialog(
-            onDismissRequest = { showAdvanceConfirm = false },
+            onDismissRequest = {
+                haptic.perform(TouchRole.TICK)
+                showAdvanceConfirm = false
+            },
             title = {
                 Text(
-                    if (rollsOver && nextBlockName != null) "Start $nextBlockName?"
+                    text = if (rollsOver && nextBlockName != null) "Start $nextBlockName?"
                     else "Advance to Week $nextWeek?",
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.semantics { heading() }
                 )
             },
             text = {
@@ -1788,7 +1793,7 @@ fun PostSessionFlashScreen(
                 // rather than a TextButton. Deliberate — this one is forward-going, not
                 // destructive, and it is the action the lifter came to the screen for.
                 IronLogPrimaryButton(
-                    text = "Advance",
+                    text = "ADVANCE",
                     onClick = {
                         haptic.perform(TouchRole.COMMIT)
                         showAdvanceConfirm = false
@@ -1797,7 +1802,10 @@ fun PostSessionFlashScreen(
                 )
             },
             dismissButton = {
-                TextButton(onClick = { showAdvanceConfirm = false }) { Text("CANCEL") }
+                TextButton(onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    showAdvanceConfirm = false
+                }) { Text("CANCEL") }
             }
         )
     }

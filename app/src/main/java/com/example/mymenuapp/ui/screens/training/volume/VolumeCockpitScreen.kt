@@ -68,8 +68,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -657,18 +660,26 @@ fun VolumeCockpitScreen(
 
 @Composable
 private fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(
-                onClick = onDismiss,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onDismiss()
+                },
                 modifier = Modifier.heightIn(min = SecondaryActionHeight)
             ) {
-                Text("Close", fontWeight = FontWeight.Bold)
+                Text("CLOSE", fontWeight = FontWeight.Bold)
             }
         },
         title = {
-            Text("Volume Target Calculation", fontWeight = FontWeight.Bold)
+            Text(
+                text = "Volume Target Calculation",
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
