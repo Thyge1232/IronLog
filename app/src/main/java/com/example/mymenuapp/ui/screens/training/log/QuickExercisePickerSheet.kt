@@ -35,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -128,8 +129,11 @@ fun QuickExercisePickerSheet(
         }
     }
 
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = sheetState,
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
@@ -372,9 +376,9 @@ fun QuickExercisePickerSheet(
             HorizontalDivider()
             IronLogPrimaryButton(
                 text = when {
-                    isSwapMode -> "Swap Exercise"
-                    selectedIds.isEmpty() -> "Select exercises"
-                    else -> "Add ${selectedIds.size} Exercise${if (selectedIds.size > 1) "s" else ""}"
+                    isSwapMode -> "SWAP EXERCISE"
+                    selectedIds.isEmpty() -> "SELECT EXERCISES"
+                    else -> "ADD ${selectedIds.size} ${if (selectedIds.size == 1) "EXERCISE" else "EXERCISES"}"
                 },
                 onClick = {
                     haptic.perform(TouchRole.COMMIT)

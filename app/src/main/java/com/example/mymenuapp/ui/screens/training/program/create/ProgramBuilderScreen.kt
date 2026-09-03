@@ -1426,15 +1426,21 @@ fun DayHeader(
                 )
             },
             confirmButton = {
-                TextButton(onClick = commitRename) {
+                TextButton(
+                    onClick = commitRename,
+                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                ) {
                     Text("SAVE", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    showRenameDialog = false
-                }) {
+                TextButton(
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        showRenameDialog = false
+                    },
+                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                ) {
                     Text("CANCEL")
                 }
             }
@@ -1859,10 +1865,13 @@ private fun BackoffSetsInfoDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = {
-                haptic.perform(TouchRole.TICK)
-                onDismiss()
-            }) {
+            TextButton(
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onDismiss()
+                },
+                modifier = Modifier.heightIn(min = SecondaryActionHeight)
+            ) {
                 Text("CLOSE", fontWeight = FontWeight.Bold)
             }
         },

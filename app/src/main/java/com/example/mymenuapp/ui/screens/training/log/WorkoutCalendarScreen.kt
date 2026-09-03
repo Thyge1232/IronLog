@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
@@ -69,6 +70,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.components.CustomNumpad
@@ -76,8 +78,6 @@ import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.analytics.ExportEvent
 import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
-import com.example.mymenuapp.ui.theme.TouchRole
-import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -863,28 +863,34 @@ private fun JumpToDateDialog(
                 onDismiss()
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val millis = state.selectedDateMillis
-                    if (millis == null) {
-                        haptic.perform(TouchRole.TICK)
-                        onDismiss()
-                    } else {
-                        // UTC, not the system zone. DatePicker hands back UTC midnight for the
-                        // chosen day; reading it in a zone behind UTC lands on the previous date.
-                        // On a Danish phone (UTC+1/+2) it happens to agree, so this would have
-                        // shipped looking correct and been off by one for anyone west of London.
-                        haptic.perform(TouchRole.COMMIT)
-                        onPick(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
-                    }
-                }) {
+                TextButton(
+                    onClick = {
+                        val millis = state.selectedDateMillis
+                        if (millis == null) {
+                            haptic.perform(TouchRole.TICK)
+                            onDismiss()
+                        } else {
+                            // UTC, not the system zone. DatePicker hands back UTC midnight for the
+                            // chosen day; reading it in a zone behind UTC lands on the previous date.
+                            // On a Danish phone (UTC+1/+2) it happens to agree, so this would have
+                            // shipped looking correct and been off by one for anyone west of London.
+                            haptic.perform(TouchRole.COMMIT)
+                            onPick(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
+                        }
+                    },
+                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                ) {
                     Text("JUMP", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onDismiss()
-                }) {
+                TextButton(
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onDismiss()
+                    },
+                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                ) {
                     Text("CANCEL")
                 }
             }

@@ -721,18 +721,24 @@ private fun CustomDateRangeSheet(
                     showFromPicker = false
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        haptic.perform(TouchRole.COMMIT)
-                        showFromPicker = false
-                    }) {
+                    TextButton(
+                        onClick = {
+                            haptic.perform(TouchRole.COMMIT)
+                            showFromPicker = false
+                        },
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                    ) {
                         Text("OK", fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        showFromPicker = false
-                    }) {
+                    TextButton(
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            showFromPicker = false
+                        },
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                    ) {
                         Text("CANCEL")
                     }
                 }
@@ -757,18 +763,24 @@ private fun CustomDateRangeSheet(
                     showToPicker = false
                 },
                 confirmButton = {
-                    TextButton(onClick = {
-                        haptic.perform(TouchRole.COMMIT)
-                        showToPicker = false
-                    }) {
+                    TextButton(
+                        onClick = {
+                            haptic.perform(TouchRole.COMMIT)
+                            showToPicker = false
+                        },
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                    ) {
                         Text("OK", fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        showToPicker = false
-                    }) {
+                    TextButton(
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            showToPicker = false
+                        },
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                    ) {
                         Text("CANCEL")
                     }
                 }

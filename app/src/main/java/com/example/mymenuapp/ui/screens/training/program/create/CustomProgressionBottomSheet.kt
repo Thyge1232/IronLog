@@ -410,13 +410,13 @@ fun CustomProgressionBottomSheet(
                         // Through the same guard as the scrim, so the two ways out agree.
                         // MS-03: through the text overload, so this footer cannot spell its
                         // own label differently from APPLY STRATEGY beside it.
-                        text = "Cancel",
+                        text = "CANCEL",
                         onClick = requestDismiss,
                         modifier = Modifier.weight(1f),
                         shape = MaterialTheme.shapes.large
                     )
                     IronLogPrimaryButton(
-                        text = "Apply Strategy",
+                        text = "APPLY STRATEGY",
                         onClick = {
                             haptic.perform(TouchRole.COMMIT)
                             val jsonString = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)

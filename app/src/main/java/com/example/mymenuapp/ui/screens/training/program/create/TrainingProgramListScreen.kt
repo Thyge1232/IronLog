@@ -539,7 +539,8 @@ private fun RenameProgramDialog(
                     haptic.perform(TouchRole.COMMIT)
                     onConfirm(fieldValue.text)
                 },
-                enabled = canConfirm
+                enabled = canConfirm,
+                modifier = Modifier.heightIn(min = SecondaryActionHeight)
             ) {
                 Text(
                     "RENAME",
@@ -556,10 +557,13 @@ private fun RenameProgramDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = {
-                haptic.perform(TouchRole.TICK)
-                onDismiss()
-            }) {
+            TextButton(
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onDismiss()
+                },
+                modifier = Modifier.heightIn(min = SecondaryActionHeight)
+            ) {
                 Text("CANCEL")
             }
         }

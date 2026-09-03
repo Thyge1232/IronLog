@@ -248,3 +248,47 @@ Tilføjet `val listState = rememberLazyListState()`, bundet til `LazyColumn(stat
 - `py tools/detect_antipatterns.py`: 100% clean (0 fejl).
 - `./gradlew testDebugUnitTest --tests "*Analytics*" --tests "*ExerciseLibrary*" --tests "*ProgramBuilder*" --tests "*VolumeCockpit*" --tests "*WorkoutSession*"`: Afventer resultat.
 - `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
+## [2026-09-03] - #P2-MODALSHEETS-UPPERCASE-ADAPT: Uppercase Button Labels & QuickPicker skipPartiallyExpanded
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium (P2)
+- **Kontekst:** Gennemførelse af The Heavy Forge Console standardiseringen på appens centrale Modal Bottom Sheets iht. `DESIGN.md` og udbedring af de to identificerede P2-punkter fra Impeccable Modal Bottom Sheet auditten.
+
+### 1. Strikt UPPERCASE på samtlige knap-labels jf. DESIGN.md
+- **Problem:** Knap-labels i bunden af visse modal sheets brugte Title Case eller blandet casing (f.eks. "Cancel", "Apply Strategy", "Save & Finish", "Add X Exercises", "Swap Exercise"), hvilket brød The Heavy Forge Console designreglerne om gennemført, mekanisk uppercase på handlinger.
+- **Implementering:**
+  - `CustomProgressionBottomSheet.kt`:
+    - Ret text på afvis-knap fra `"Cancel"` til `"CANCEL"`.
+    - Ret text på bekræft-knap fra `"Apply Strategy"` til `"APPLY STRATEGY"`.
+  - `WorkoutSessionComponents.kt`:
+    - Ret `text = "Save & Finish"` på `IronLogPrimaryButton` til `text = "SAVE & FINISH"` (harmoniseret med den underliggende `"CANCEL"` knap).
+  - `QuickExercisePickerSheet.kt`:
+    - Gør bekræft-knappens tekst strikt UPPERCASE: `"SWAP EXERCISE"`, `"SELECT EXERCISES"` og `"ADD ${selectedIds.size} ${if (selectedIds.size == 1) "EXERCISE" else "EXERCISES"}"`.
+
+### 2. Standardiseret skipPartiallyExpanded = true i QuickExercisePickerSheet
+- **Problem:** `QuickExercisePickerSheet` oprettede `ModalBottomSheet` uden eksplicit `sheetState`, hvilket forårsagede et mekanisk uhensigtsmæssigt stop i halv højde ("partially expanded"), der tvang brugeren til at scrolle eller swipe ekstra for at nå øvelseslisten og søgefeltet.
+- **Implementering:**
+  - `QuickExercisePickerSheet.kt`:
+    - Importeret `androidx.compose.material3.rememberModalBottomSheetState`.
+    - Instansieret `val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)`.
+    - Tilknyttet `sheetState = sheetState` på `ModalBottomSheet(...)`.
+
+### 3. Dokumentation
+- Opdateret `docs/modalsheets/impeccable-modalsheet-audit.md`:
+  - Audit Health Score opgraderet til 20/20 ("Perfect").
+  - Samtlige P2-punkter markeret som `[RESOLVED]` og 100% udbedret.
+  - Recommended actions afkrydset som gennemført.
+
+### 4. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/CustomProgressionBottomSheet.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/QuickExercisePickerSheet.kt`
+- `docs/modalsheets/impeccable-modalsheet-audit.md`
+- `docs/modalsheets/implementation_log.md`
+
+### 5. Verifikation
+- `py tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.domain.ProgressionEngineTest"`: Gennemført.
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+

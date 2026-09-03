@@ -69,7 +69,6 @@ import androidx.compose.ui.semantics.heading
 import com.example.mymenuapp.ui.theme.ControlBorder
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.SignalAmberOnTint
-import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -1802,10 +1801,13 @@ fun PostSessionFlashScreen(
                 )
             },
             dismissButton = {
-                TextButton(onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    showAdvanceConfirm = false
-                }) { Text("CANCEL") }
+                TextButton(
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        showAdvanceConfirm = false
+                    },
+                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                ) { Text("CANCEL") }
             }
         )
     }
@@ -2873,7 +2875,7 @@ fun PostWorkoutSurveyDialog(
             )
             Spacer(Modifier.height(40.dp))
             IronLogPrimaryButton(
-                text = "Save & Finish",
+                text = "SAVE & FINISH",
                 onClick = {
                     haptic.perform(TouchRole.COMMIT)
                     onSubmit(sleep, stress, rpe, bodyweight.toDoubleOrNull()?.takeIf { it > 0.0 })

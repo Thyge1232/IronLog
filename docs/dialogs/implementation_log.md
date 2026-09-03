@@ -9,6 +9,49 @@ Append-only log over arkitektoniske beslutninger, tilvalg, fravalg og gennemfør
 - **Audit-dokument**: [`docs/dialogs/impeccable-dialog-audit.md`](file:///c:/IronLog/repo/docs/dialogs/impeccable-dialog-audit.md)
 - **Scope**: 1 kerne-komponent (`IronLogConfirmDialog`), 21 call sites, 1 rå confirm dialog, 5 specialiserede `AlertDialog`s, 3 `DatePickerDialog`s.
 
+## [2026-09-03] - #P1-WAVE-4-STANDARDIZATION: 48dp Touch Targets across all Dialog Buttons
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** High (P1)
+- **Kontekst:** Løft af samtlige touch targets på knapper inden i `AlertDialog` og `DatePickerDialog` til minimum 48.dp (`SecondaryActionHeight`) jf. `DESIGN.md` og Master-Audit (`docs/dialogs/impeccable-dialog-audit.md`).
+
+### 1. Tilgængelighed & Ergonomi (Accessibility / 48dp Touch Targets)
+
+- `IronLogConfirmDialog.kt`:
+  - `confirmButton` (`TextButton`): Tilføjet `modifier = Modifier.heightIn(min = SecondaryActionHeight)`.
+  - `dismissButton`: Tilføjet `modifier = Modifier.heightIn(min = SecondaryActionHeight)` til både `FilledTonalButton` (emphasiseDismiss) og `TextButton`.
+- `TrainingProgramListScreen.kt` (`RenameProgramDialog`):
+  - `confirmButton` (`TextButton` "RENAME"): Tilføjet `modifier = Modifier.heightIn(min = SecondaryActionHeight)`.
+  - `dismissButton` (`TextButton` "CANCEL"): Tilføjet `modifier = Modifier.heightIn(min = SecondaryActionHeight)`.
+- `ProgramBuilderScreen.kt`:
+  - `RenameDayDialog`: Tilføjet `modifier = Modifier.heightIn(min = SecondaryActionHeight)` til `confirmButton` ("SAVE") og `dismissButton` ("CANCEL").
+  - `BackoffSetsInfoDialog`: Tilføjet `modifier = Modifier.heightIn(min = SecondaryActionHeight)` til `confirmButton` ("CLOSE").
+- `WorkoutSessionComponents.kt` (`AdvanceWeekDialog` / `showAdvanceConfirm`):
+  - `dismissButton` (`TextButton` "CANCEL"): Tilføjet `modifier = Modifier.heightIn(min = SecondaryActionHeight)` (confirm er allerede 48dp+ via `IronLogPrimaryButton`).
+- `WorkoutCalendarScreen.kt` (`JumpToDateDialog`):
+  - `confirmButton` (`TextButton` "JUMP"): Tilføjet `modifier = Modifier.heightIn(min = SecondaryActionHeight)`.
+  - `dismissButton` (`TextButton` "CANCEL"): Tilføjet `modifier = Modifier.heightIn(min = SecondaryActionHeight)`.
+- `AiExportScreen.kt` (`DatePickerDialog` x2):
+  - Begge `confirmButton`s (`TextButton` "OK"): Tilføjet `modifier = Modifier.heightIn(min = SecondaryActionHeight)`.
+  - Begge `dismissButton`s (`TextButton` "CANCEL"): Tilføjet `modifier = Modifier.heightIn(min = SecondaryActionHeight)`.
+
+### 2. Filer ændret
+
+- `app/src/main/java/com/example/mymenuapp/ui/components/IronLogConfirmDialog.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/TrainingProgramListScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/analytics/AiExportScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/volume/VolumeCockpitScreen.kt` (fjernelse af pre-existing duplikerede/konfliktende imports)
+- `docs/dialogs/impeccable-dialog-audit.md`
+- `docs/dialogs/implementation_log.md`
+
+### 3. Verifikation
+
+- `python tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- Bevaret al haptik, TalkBack `heading()`, UPPERCASE formatering og dismiss logik uændret.
+
 ## [2026-09-03] - #P1-P2-WAVE-3-STANDARDIZATION: Input Dialogs & Jump to Date Pickers
 
 - **Status:** `IMPLEMENTED`

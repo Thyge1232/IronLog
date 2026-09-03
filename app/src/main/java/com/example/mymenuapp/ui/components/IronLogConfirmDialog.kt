@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +13,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
@@ -71,10 +73,13 @@ internal fun IronLogConfirmDialog(
             // backs "Close", "Done" and "Apply", which commit nothing; a buzz on every filled
             // button turns the signal into background noise. A confirm dialog is the one control
             // in this app that ALWAYS means "yes, do the irreversible thing".
-            TextButton(onClick = {
-                haptic.perform(TouchRole.COMMIT)
-                onConfirm()
-            }) {
+            TextButton(
+                onClick = {
+                    haptic.perform(TouchRole.COMMIT)
+                    onConfirm()
+                },
+                modifier = Modifier.heightIn(min = SecondaryActionHeight)
+            ) {
                 Text(
                     text = confirmLabel,
                     color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified,
@@ -84,15 +89,21 @@ internal fun IronLogConfirmDialog(
         },
         dismissButton = {
             if (emphasiseDismiss) {
-                FilledTonalButton(onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onDismiss()
-                }) { Text(dismissLabel) }
+                FilledTonalButton(
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onDismiss()
+                    },
+                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                ) { Text(dismissLabel) }
             } else {
-                TextButton(onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onDismiss()
-                }) { Text(dismissLabel) }
+                TextButton(
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onDismiss()
+                    },
+                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                ) { Text(dismissLabel) }
             }
         }
     )
