@@ -8,6 +8,35 @@ Append-only log over arkitektoniske beslutninger, tilvalg, fravalg og gennemfør
 - **Audit-dokument**: [`docs/dialogs/impeccable-dialog-audit.md`](file:///c:/IronLog/repo/docs/dialogs/impeccable-dialog-audit.md)
 - **Scope**: 1 kerne-komponent (`IronLogConfirmDialog`), 21 call sites, 1 rå confirm dialog, 5 specialiserede `AlertDialog`s, 3 `DatePickerDialog`s.
 
+## [2026-09-03] - #P1-P2-WAVE-2-STANDARDIZATION: Volume Target, Backoff Sets & Advance Week Dialogs
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** High (P1) & Medium (P2)
+- **Kontekst:** Gennemførelse af Bølge 2 jf. Master-Audit (`docs/dialogs/impeccable-dialog-audit.md`).
+
+### 1. Tilgængelighed & Semantik (Accessibility)
+- `VolumeCockpitScreen.kt` (`TargetCalculationInfoDialog`): Tilføjet TalkBack `modifier = Modifier.semantics { heading() }` på titlen.
+- `ProgramBuilderScreen.kt` (`BackoffSetsInfoDialog`): Tilføjet TalkBack `modifier = Modifier.semantics { heading() }` på titlen.
+- `WorkoutSessionComponents.kt` (`AdvanceWeekDialog` / `showAdvanceConfirm`): Tilføjet TalkBack `modifier = Modifier.semantics { heading() }` på titlen.
+
+### 2. The Heavy Forge Console Casing & Haptik
+- `VolumeCockpitScreen.kt` (`TargetCalculationInfoDialog`): Standardiseret knaplabel fra `"Close"` til `"CLOSE"` (bold) samt tilføjet `TouchRole.TICK` haptik ved afvisning/luk.
+- `WorkoutSessionComponents.kt` (`AdvanceWeekDialog`): Standardiseret confirm label til `"ADVANCE"` (uppercase) samt tilføjet `TouchRole.TICK` haptik ved afvisning/annullering (både knap og `onDismissRequest`).
+
+### 3. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/volume/VolumeCockpitScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- `docs/dialogs/implementation_log.md`
+
+### 4. Verifikation
+- `python tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL (36s, 26 tasks, 0 fejl).
+- `./gradlew assembleDebug`: BUILD SUCCESSFUL (10s, 37 tasks).
+- `./gradlew verifyDesign`: BUILD SUCCESSFUL (14s, 25 tasks).
+- `./gradlew printTestCount`: 1391 unit tests passing.
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
 ## [2026-09-03] - #P1-P2-WAVE-1-STANDARDIZATION: IronLogConfirmDialog, Privacy Gate & Date Pickers
 
 - **Status:** `IMPLEMENTED`
