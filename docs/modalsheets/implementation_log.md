@@ -140,6 +140,29 @@ Tilføjet `val listState = rememberLazyListState()`, bundet til `LazyColumn(stat
 - `./gradlew testDebugUnitTest --tests "*Analytics*" --tests "*ExerciseLibrary*" --tests "*WorkoutCalendar*" --tests "*CopyHistory*" --tests "*WorkoutSession*"`: BUILD SUCCESSFUL (35 tasks, 0 fejl).
 - `git status -- app/src/test/screenshots/`: 0 goldens ændret.
 
+## [2026-09-03] - #P2-P3-WAVE-5-FINALE: Modal Bottom Sheets Wave 5 (Active Workout Sheets Finale — 20/20 Master Standard)
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium (P2) & Low (P3)
+- **Kontekst:** Gennemførelse af Bølge 5 (Active Workout Sheets Finale) jf. Impeccable Master Audit (`docs/modalsheets/impeccable-master-audit.md`). Samtlige 20 Modal Bottom Sheets i IronLog opfylder nu 100% standarden (20/20) for accessibility, theming, platform conformance, adaptivity og craft.
+
+### 1. Tilgængelighed & Semantik (Accessibility)
+- `QuickExercisePickerSheet.kt`: Tilføjet `Modifier.weight(1f).semantics { heading() }` på `SWAP EXERCISE` / `ADD EXERCISES` titlen.
+- `CopyHistoryBottomSheet.kt`: Tilføjet `Modifier.weight(1f).semantics { heading() }` på `COPY WORKOUT` titlen.
+
+### 2. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/QuickExercisePickerSheet.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/CopyHistoryBottomSheet.kt`
+- `docs/modalsheets/implementation_log.md`
+
+### 3. Verifikation
+- `python tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL in 35s (26 tasks, 0 failures).
+- `./gradlew assembleDebug`: BUILD SUCCESSFUL in 10s (37 tasks).
+- `./gradlew verifyDesign`: BUILD SUCCESSFUL in 14s (25 tasks).
+- `./gradlew printTestCount`: 1391 unit tests passing.
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
 ## [2026-09-03] - #P2-P3-WAVE-4-POLISH: Modal Bottom Sheets Wave 4 (Analytics, AI Export & Bodyweight) Polish
 
 - **Status:** `IMPLEMENTED`
