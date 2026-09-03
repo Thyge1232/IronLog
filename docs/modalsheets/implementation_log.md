@@ -140,6 +140,37 @@ Tilføjet `val listState = rememberLazyListState()`, bundet til `LazyColumn(stat
 - `./gradlew testDebugUnitTest --tests "*Analytics*" --tests "*ExerciseLibrary*" --tests "*WorkoutCalendar*" --tests "*CopyHistory*" --tests "*WorkoutSession*"`: BUILD SUCCESSFUL (35 tasks, 0 fejl).
 - `git status -- app/src/test/screenshots/`: 0 goldens ændret.
 
+## [2026-09-03] - #P2-P3-CLUSTER-A-POLISH: Modal Bottom Sheets Wave 1 (Cluster A) Polish
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium (P2) & Low (P3)
+- **Kontekst:** Gennemførelse af Bølge 1 (Cluster A: Active Workout & Calendar Sheets) jf. Impeccable Master Audit (`docs/modalsheets/impeccable-master-audit.md`).
+
+### 1. Tabular Numerals & DataFontFamily
+- `WorkoutSessionComponents.kt` (`ExerciseNotesSheet`): `dateStr` Text opdateret med `fontFamily = DataFontFamily, fontFeatureSettings = "tnum"`.
+- `WorkoutCalendarComponents.kt` (`TemplatePickerBottomSheet`): `targetDate` Text opdateret med `fontFamily = DataFontFamily, fontFeatureSettings = "tnum"`.
+
+### 2. Taktil Feedback (The Heavy Forge Console)
+- `WorkoutSessionComponents.kt` (`PostWorkoutSurveyDialog`): `IronLogPrimaryButton("Save & Finish")` tilføjet `haptic.perform(TouchRole.COMMIT)` før `onSubmit(...)`.
+
+### 3. Spacing & Tilgængelighed
+- `WorkoutCalendarComponents.kt` (`TemplatePickerBottomSheet`):
+  - `LazyColumn`: Normaliseret bund-padding fra `32.dp` til `16.dp` over `.navigationBarsPadding()`.
+  - Dag-rækker: Tilføjet TalkBack-semantik `Modifier.semantics { contentDescription = "Import ${day.name} from ${program.name}" }` på `Surface`, og trailing-ikon sat til `contentDescription = null` for at forhindre dobbelt oplæsning.
+
+### 4. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutSessionComponents.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/log/WorkoutCalendarComponents.kt`
+- `docs/modalsheets/implementation_log.md`
+
+### 5. Verifikation
+- `python tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL in 39s (25 tasks, 0 failures).
+- `./gradlew assembleDebug`: BUILD SUCCESSFUL in 9s.
+- `./gradlew verifyDesign`: BUILD SUCCESSFUL in 13s.
+- `./gradlew printTestCount`: 1391 unit tests passing.
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
 ## [2026-09-02] - #P3-ROUND-3-TACTILE-HARDWARE-POLISH: Modal Bottom Sheets Tactile Hardware & Semantics Polish (Round 3)
 
 - **Status:** `IMPLEMENTED`
