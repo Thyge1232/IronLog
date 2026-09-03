@@ -2095,11 +2095,17 @@ private fun ProgressionStrategySheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
+        val scrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = ScreenPadding)
+                .verticalScroll(scrollState)
+                .scrollAwareFadeEdgesVertical(
+                    color = MaterialTheme.colorScheme.surface,
+                    canScrollUp = scrollState.canScrollBackward,
+                    canScrollDown = scrollState.canScrollForward
+                )
+                .padding(horizontal = SheetPadding)
                 .padding(bottom = 24.dp)
                 .navigationBarsPadding()
         ) {
@@ -2112,7 +2118,8 @@ private fun ProgressionStrategySheet(
                         "PROGRESSION STRATEGY",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() }
                     )
                     Text(
                         exerciseName,
