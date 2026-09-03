@@ -3,7 +3,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -354,18 +357,13 @@ fun AiExportScreen(
 
     // FIX: Privacy-gate uden UI gav døde knapper på first run.
     if (uiState.showPrivacyDialog) {
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissPrivacyDialog() },
-            title = { Text("Export Prompt", fontWeight = FontWeight.Bold) },
-            text = { Text("Copies training data to clipboard.") },
-            confirmButton = {
-                TextButton(onClick = { viewModel.acceptPrivacy() }) {
-                    Text("CONTINUE", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissPrivacyDialog() }) { Text("CANCEL") }
-            }
+        IronLogConfirmDialog(
+            title = "Export Prompt",
+            body = "Copies training data to clipboard.",
+            confirmLabel = "CONTINUE",
+            onConfirm = { viewModel.acceptPrivacy() },
+            onDismiss = { viewModel.dismissPrivacyDialog() },
+            destructive = false
         )
     }
 }
@@ -702,19 +700,87 @@ private fun CustomDateRangeSheet(
         }
     }
 
+    val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val haptic = LocalHapticFeedback.current
+    val englishConfiguration = remember(configuration) {
+        Configuration(configuration).apply { setLocale(Locale.ENGLISH) }
+    }
+    val englishContext = remember(context, englishConfiguration) {
+        context.createConfigurationContext(englishConfiguration)
+    }
+
     if (showFromPicker) {
-        DatePickerDialog(
-            onDismissRequest = { showFromPicker = false },
-            confirmButton = { TextButton(onClick = { showFromPicker = false }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { showFromPicker = false }) { Text("Cancel") } }
-        ) { DatePicker(state = fromState) }
+        CompositionLocalProvider(
+            LocalConfiguration provides englishConfiguration,
+            LocalContext provides englishContext
+        ) {
+            DatePickerDialog(
+                onDismissRequest = {
+                    haptic.perform(TouchRole.TICK)
+                    showFromPicker = false
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        haptic.perform(TouchRole.COMMIT)
+                        showFromPicker = false
+                    }) {
+                        Text("OK", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        showFromPicker = false
+                    }) {
+                        Text("CANCEL")
+                    }
+                }
+            ) {
+                CompositionLocalProvider(
+                    LocalConfiguration provides englishConfiguration,
+                    LocalContext provides englishContext
+                ) {
+                    DatePicker(state = fromState)
+                }
+            }
+        }
     }
     if (showToPicker) {
-        DatePickerDialog(
-            onDismissRequest = { showToPicker = false },
-            confirmButton = { TextButton(onClick = { showToPicker = false }) { Text("OK") } },
-            dismissButton = { TextButton(onClick = { showToPicker = false }) { Text("Cancel") } }
-        ) { DatePicker(state = toState) }
+        CompositionLocalProvider(
+            LocalConfiguration provides englishConfiguration,
+            LocalContext provides englishContext
+        ) {
+            DatePickerDialog(
+                onDismissRequest = {
+                    haptic.perform(TouchRole.TICK)
+                    showToPicker = false
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        haptic.perform(TouchRole.COMMIT)
+                        showToPicker = false
+                    }) {
+                        Text("OK", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        showToPicker = false
+                    }) {
+                        Text("CANCEL")
+                    }
+                }
+            ) {
+                CompositionLocalProvider(
+                    LocalConfiguration provides englishConfiguration,
+                    LocalContext provides englishContext
+                ) {
+                    DatePicker(state = toState)
+                }
+            }
+        }
     }
 }
 
