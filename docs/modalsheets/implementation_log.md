@@ -140,6 +140,36 @@ Tilføjet `val listState = rememberLazyListState()`, bundet til `LazyColumn(stat
 - `./gradlew testDebugUnitTest --tests "*Analytics*" --tests "*ExerciseLibrary*" --tests "*WorkoutCalendar*" --tests "*CopyHistory*" --tests "*WorkoutSession*"`: BUILD SUCCESSFUL (35 tasks, 0 fejl).
 - `git status -- app/src/test/screenshots/`: 0 goldens ændret.
 
+## [2026-09-03] - #P1-P3-CLUSTER-BC-POLISH: Modal Bottom Sheets Wave 2 (Cluster B & C) Polish
+
+- **Status:** `IMPLEMENTED`
+- **Severity:** Medium (P2) & Low (P3)
+- **Kontekst:** Gennemførelse af Bølge 2 (Cluster B & C: Program Builder & Custom Progression) jf. Impeccable Master Audit (`docs/modalsheets/impeccable-master-audit.md`).
+
+### 1. Scroll-Aware Fade Edges (Visual Polish)
+- `CustomProgressionBottomSheet.kt`: Bundet `rememberScrollState()` og tilføjet `.scrollAwareFadeEdgesVertical(color = surface, canScrollUp, canScrollDown)` på indholdskolonnen over sticky footer.
+- `ProgramBuilderScreen.kt` (`ProgramPeriodizationSheet`): Bundet `rememberScrollState()` og tilføjet `.scrollAwareFadeEdgesVertical(...)` på indholdskolonnen over sticky footer.
+
+### 2. Tilgængelighed & Semantik (Accessibility)
+- `CustomProgressionBottomSheet.kt`: Tilføjet `modifier = Modifier.semantics { heading() }` på `PROGRESSION MODEL` overskriften.
+- `ProgramBuilderScreen.kt` (`ProgramPeriodizationSheet`): Tilføjet `modifier = Modifier.semantics { heading() }` på `EDIT TRAINING BLOCK` overskriften.
+
+### 3. Tabular Numerals (The Heavy Forge Console)
+- `ProgramBuilderScreen.kt` (`ProgramPeriodizationSheet`): Tilføjet `fontFamily = DataFontFamily, fontFeatureSettings = "tnum"` på uge/blok statuslinjen (`Macro Cycle Week ... · Block Week ...`).
+
+### 4. Filer ændret
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/CustomProgressionBottomSheet.kt`
+- `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
+- `docs/modalsheets/implementation_log.md`
+
+### 5. Verifikation
+- `python tools/detect_antipatterns.py`: 100% clean (0 fejl).
+- `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL in 35s (25 tasks, 0 failures).
+- `./gradlew assembleDebug`: BUILD SUCCESSFUL in 10s.
+- `./gradlew verifyDesign`: BUILD SUCCESSFUL in 14s.
+- `./gradlew printTestCount`: 1391 unit tests passing.
+- `git status -- app/src/test/screenshots/`: 0 goldens ændret.
+
 ## [2026-09-03] - #P2-P3-CLUSTER-A-POLISH: Modal Bottom Sheets Wave 1 (Cluster A) Polish
 
 - **Status:** `IMPLEMENTED`
