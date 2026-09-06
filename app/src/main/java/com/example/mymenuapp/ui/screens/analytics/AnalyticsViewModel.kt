@@ -30,6 +30,7 @@ import com.example.mymenuapp.domain.RelativeStrengthCalculator
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationWindow
+import com.example.mymenuapp.domain.volume.RotationFactor
 import com.example.mymenuapp.domain.RpeAdherenceCalculator
 import com.example.mymenuapp.domain.RpeAdherenceTrend
 import com.example.mymenuapp.domain.Session1RMPoint
@@ -325,7 +326,11 @@ class AnalyticsViewModel @Inject constructor(
      * not seven days long. See RotationCalculator.
      */
     private val _today = MutableStateFlow(LocalDate.now())
-    private val _muscleTargets = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
+    private data class TargetConfig(
+        val baselines: Map<MuscleGroup, Int> = emptyMap(),
+        val multiplier: Float = 1.0f
+    )
+    private val _targetConfig = MutableStateFlow(TargetConfig())
     private val _activeBlockType = MutableStateFlow<BlockType?>(null)
 
     /**
@@ -406,13 +411,10 @@ class AnalyticsViewModel @Inject constructor(
                 val multiplier = blockType
                     ?.weekConfig(program?.weekInBlock?.coerceAtLeast(1) ?: 1)
                     ?.volumeMultiplier ?: 1.0f
-                val targets = MuscleGroup.entries.associateWith { muscle ->
-                    computeEffectiveTarget(muscle, baselineMap[muscle], multiplier)
-                }
-                Triple(blockType, targets, program?.id)
-            }.collect { (blockType, effectiveTargets, programId) ->
+                Triple(blockType, TargetConfig(baselineMap, multiplier), program?.id)
+            }.collect { (blockType, config, programId) ->
                 _activeBlockType.value = blockType
-                _muscleTargets.value = effectiveTargets
+                _targetConfig.value = config
                 _activeProgramId.value = programId
             }
         }
@@ -961,10 +963,10 @@ class AnalyticsViewModel @Inject constructor(
                 .flowOn(ioDispatcher)
         }
         combine(
-            currentStats, previousStats, _muscleTargets, rotationWindow
-        ) { muscleStats, previousRotation, targets, window ->
-            RotationHeatmapInputs(muscleStats, previousRotation, targets, window)
-        }.onEach { (muscleStats, previousRotation, targets, window) ->
+            currentStats, previousStats, _targetConfig, rotationWindow
+        ) { muscleStats, previousRotation, targetConfig, window ->
+            RotationHeatmapInputs(muscleStats, previousRotation, targetConfig, window)
+        }.onEach { (muscleStats, previousRotation, targetConfig, window) ->
                 val thisRotation = muscleStats.associate { it.muscleGroup to it.hardSets }
                 val lastRotation = previousRotation.associate { it.muscleGroup to it.hardSets }
                 // Union of both rotations, not just this one. A muscle that went from 12 hard
@@ -977,17 +979,17 @@ class AnalyticsViewModel @Inject constructor(
                             previousRotation.map { it.muscleGroup }
                                 .filterNot { thisRotation.containsKey(it) }
                 val entries = orderedMuscles.map { muscle ->
-                    val weekly = targets[muscle] ?: getDefaultTarget(muscle)
+                    val target = computeEffectiveTarget(
+                        muscle = muscle,
+                        baseline = targetConfig.baselines[muscle],
+                        volumeMultiplier = targetConfig.multiplier,
+                        rotationFactor = RotationFactor.of(window.lengthDays)
+                    )
                     MuscleHeatmapEntry(
                         muscleGroup = muscle,
                         hardSets = thisRotation[muscle] ?: 0,
-                        // The weekly target expressed over this rotation. Without this, every
-                        // rotation longer than a week reads as overtraining and every shorter
-                        // one as slacking.
-                        weeklyTarget = RotationCalculator.scaleWeeklyTarget(
-                            weeklyTarget = weekly,
-                            lengthDays = window.lengthDays
-                        ),
+                        // The weekly target expressed over this rotation with single-step rounding.
+                        weeklyTarget = target,
                         previousHardSets = window.previousRange?.let { lastRotation[muscle] ?: 0 }
                     )
                 }
@@ -1008,7 +1010,7 @@ class AnalyticsViewModel @Inject constructor(
     private data class RotationHeatmapInputs(
         val current: List<MuscleVolumeStats>,
         val previous: List<MuscleVolumeStats>,
-        val targets: Map<MuscleGroup, Int>,
+        val targetConfig: TargetConfig,
         val window: RotationWindow
     )
 
