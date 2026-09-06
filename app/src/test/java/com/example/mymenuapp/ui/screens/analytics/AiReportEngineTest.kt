@@ -445,6 +445,28 @@ class AiReportEngineTest {
     }
 
     @Test
+    fun `rotation targets respect domain clamp limits`() {
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Volume)),
+            activeProgram = null,
+            weeklyVolume = mapOf(
+                1 to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.BACK to 40.0),
+                    avgRpe = null,
+                    label = "Rotation Aug 1–Aug 8",
+                    windowDays = 8
+                )
+            ),
+            muscleTargets = mapOf(MuscleGroup.BACK to 36),
+            baselineTargets = mapOf(MuscleGroup.BACK to 36)
+        ).first
+
+        // scaleWeeklyTarget(36, 8) was 41 (unclamped). computeEffectiveTarget clamps to EffectiveWeeklyTarget.CLAMP_MAX (36).
+        assertTrue(prompt.contains("BACK: 40.0 sets / target 36 (111%)"))
+    }
+
+    @Test
     fun `calendar weeks are left exactly as they were`() {
         val prompt = promptFor(
             weekly = mapOf(

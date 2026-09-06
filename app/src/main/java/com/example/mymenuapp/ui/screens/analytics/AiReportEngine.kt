@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
@@ -7,7 +8,6 @@ import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RpeAdherence
 import com.example.mymenuapp.domain.RpeAdherenceCalculator
-import com.example.mymenuapp.domain.RotationCalculator
 import java.time.temporal.ChronoUnit
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import kotlinx.serialization.json.Json
@@ -360,7 +360,14 @@ class AiReportEngine @Inject constructor(
                     // rotation is ~14% too low, and every percentage inherits the error.
                     val baselineTarget = unscaledTargets[muscle]
                         ?.takeIf { it > 0 }
-                        ?.let { RotationCalculator.scaleWeeklyTarget(it, data.windowDays) }
+                        ?.let {
+                            computeEffectiveTarget(
+                                muscle = muscle,
+                                baseline = it,
+                                volumeMultiplier = null,
+                                rotationDays = data.windowDays
+                            )
+                        }
                     val targetPart = baselineTarget?.let { " / target $it" } ?: ""
                     // Percentage on primary sets only — the population the target describes.
                     val compliancePart = if (baselineTarget != null && baselineTarget > 0) {
