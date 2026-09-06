@@ -37,6 +37,8 @@ object RotationFactor {
         ) / 7f
     )
 
+    fun of(lengthDays: Int): Float = round2(lengthDays / 7f)
+
     /** Delegationens auto-faktor. 1.00f eksakt (AC1): length(0, 0, -1) = 7. */
     val AUTO: Float = of(restDaysPerRotation = -1, trainingDaysPerRotation = 0)
 

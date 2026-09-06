@@ -33,6 +33,7 @@ import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
+import com.example.mymenuapp.domain.volume.RotationFactor
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import com.example.mymenuapp.domain.LoggedSetData
 import com.example.mymenuapp.domain.TimerManager
@@ -892,7 +893,7 @@ class WorkoutSessionViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 _muscleStats,
-                _state.map { it.muscleGroupTargets }.distinctUntilChanged(),
+                _state.map { it.muscleGroupTargetBaselines }.distinctUntilChanged(),
                 _state.map { it.activeProgramPeriodization }.distinctUntilChanged(),
                 _hiddenMuscleGroups,
                 // N1: the selected day's trained muscles. distinctUntilChanged on the
@@ -908,7 +909,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 @Suppress("UNCHECKED_CAST")
                 val statsMap = values[0] as Map<MuscleGroup, Int>
                 @Suppress("UNCHECKED_CAST")
-                val targets = values[1] as Map<MuscleGroup, Int>
+                val baselines = values[1] as Map<MuscleGroup, Int>
                 val periodization = values[2] as ProgramPeriodization?
                 @Suppress("UNCHECKED_CAST")
                 val hidden = values[3] as Set<MuscleGroup>
@@ -924,16 +925,19 @@ class WorkoutSessionViewModel @Inject constructor(
                 // N1: include the day's muscles even with no hard-set stats / saved
                 // target yet, so e.g. QUADS surfaces on a LOWER day instead of hiding
                 // behind the horizontal fade. The hidden-toggle still wins.
-                (statsMap.keys + targets.keys + dayMuscles)
+                (statsMap.keys + baselines.keys + dayMuscles)
                     .filter { !hidden.contains(it) }
                     .map { muscle ->
+                        val target = computeEffectiveTarget(
+                            muscle = muscle,
+                            baseline = baselines[muscle],
+                            volumeMultiplier = periodization?.weekConfig?.volumeMultiplier,
+                            rotationFactor = RotationFactor.of(rotationDays)
+                        )
                         MuscleVolume(
                             muscleGroup = muscle,
                             hardSetsDone = statsMap[muscle] ?: 0,
-                            weeklyTarget = RotationCalculator.scaleWeeklyTarget(
-                                weeklyTarget = targets[muscle] ?: getDefaultTarget(muscle),
-                                lengthDays = rotationDays
-                            ),
+                            weeklyTarget = target,
                             isAutoAdjusted = isAuto
                         )
                     }

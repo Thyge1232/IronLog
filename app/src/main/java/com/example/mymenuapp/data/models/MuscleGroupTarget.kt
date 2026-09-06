@@ -58,10 +58,27 @@ fun getDefaultTarget(muscle: MuscleGroup): Int = when (muscle) {
  * RotationFactor.AUTO som rotationsfaktor. Auto er præcis 1.00f (RotationFactor-AC1), så x*1.00f
  * er IEEE 754-eksakt — delegationen er byte-identisk med den gamle formel (T8-påstanden).
  */
-fun computeEffectiveTarget(muscle: MuscleGroup, baseline: Int?, volumeMultiplier: Float?): Int =
+fun computeEffectiveTarget(
+    muscle: MuscleGroup,
+    baseline: Int?,
+    volumeMultiplier: Float?,
+    rotationFactor: Float = RotationFactor.AUTO
+): Int =
     EffectiveWeeklyTarget.effective(
         rawBaseline = baseline,
         defaultBaseline = getDefaultTarget(muscle),
         volumeMultiplier = volumeMultiplier ?: 1.0f,
-        rotationFactor = RotationFactor.AUTO   // én auto-definition i domænet
+        rotationFactor = rotationFactor
     ).target
+
+fun computeEffectiveTarget(
+    muscle: MuscleGroup,
+    baseline: Int?,
+    volumeMultiplier: Float?,
+    rotationDays: Int
+): Int = computeEffectiveTarget(
+    muscle = muscle,
+    baseline = baseline,
+    volumeMultiplier = volumeMultiplier,
+    rotationFactor = RotationFactor.of(rotationDays)
+)
