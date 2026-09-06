@@ -212,6 +212,10 @@ object RotationCalculator {
     }
 
     /** A weekly target expressed over a rotation of [lengthDays]. 14/week over 8 days = 16. */
+    @Deprecated(
+        message = "Brug computeEffectiveTarget med rotationDays eller RotationFactor for at undgå compound rounding fejl.",
+        level = DeprecationLevel.WARNING
+    )
     fun scaleWeeklyTarget(weeklyTarget: Int, lengthDays: Int): Int =
         Math.round(weeklyTarget * lengthDays / DEFAULT_LENGTH_DAYS.toFloat())
 }
