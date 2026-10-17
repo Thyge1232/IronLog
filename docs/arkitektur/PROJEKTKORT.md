@@ -96,10 +96,10 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` (822 l.) → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
-| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (2.751 l.) → `ProgramBuilderViewModel.kt` (1.170 l.) |
+| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (1.281 l.) + `ProgramBuilderGridAndSheets.kt` (1.200 l. — `ExerciseGridRow`, `GridCell`, `ProgressionStrategySheet`, `ProgramPeriodizationSheet`) → `ProgramBuilderViewModel.kt` (1.170 l.) |
 | **`programId = -1L`** | betyder "nyt program" — `NavHost` kalder `resetForNewProgram()`, ellers `loadProgram(id)` (`TrainingProgramNavHost.kt:88-93`) |
 | **Progression** | `ProgressionUtils.kt` — `resolveProgressionPreset`, `createBlockDefaultJsonForWeek`, `createHitStandardJson`, `createStraightSetsJson`. **Bruges også fra log-pakken** |
-| **Ark** | `CustomProgressionBottomSheet.kt` (486 l.), `ProgramPeriodizationSheet` (i `ProgramBuilderScreen.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
+| **Ark** | `CustomProgressionBottomSheet.kt` (486 l.), `ProgramPeriodizationSheet` (i `ProgramBuilderGridAndSheets.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
 | **Tests** | `ProgramBuilderViewModelTest`, `ProgramBuilderSemanticsTest`, `TrainingProgramListViewModelTest`, `VolumeSummaryTest`, `VolumeLedgerGoldennessTest`, `ProgressionPresetResolutionTest`, `ProgramRepositoryTest`, `ProgramBuilderScreenshotTest`, `ProgramListScreenshotTest` |
 
 ### ANALYTICS (bundfane 1)
@@ -257,7 +257,7 @@ Undtagelser: `TimerManager` (klasse med egen `CoroutineScope`, `@Inject`), `Time
 
 **`nav/`** — `Screen.kt` (typesikre `@Serializable` ruter), `BottomNavDestination.kt` (5 faner:
 ANALYTICS · LOG · PROGRAMS · LIBRARY · SETTINGS), `TrainingProgramNavHost.kt` (9 destinationer),
-`IronLogScaffold.kt` (818 l. — top-bar, bundlinje, hviletimer-bjælke, afslut-bjælke).
+`IronLogScaffold.kt` (452 l. — top-bar, bundlinje) + `ScaffoldBars.kt` (194 l. — `RestTimerBar`, `FinishWorkoutBar`).
 **`IronLogScaffold` henter `WorkoutSessionViewModel` fra log-ruten via
 `hiltViewModel<…>(it)` (linje 102–103)** — samme instans som skærmen, med vilje.
 
