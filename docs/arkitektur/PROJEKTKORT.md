@@ -106,7 +106,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 
 | | |
 |---|---|
-| **Skærm** | `AnalyticsScreen.kt` — **3.765 l., projektets største fil** (+ `LogBodyweightSheet.kt`) |
+| **Skærm** | `AnalyticsScreen.kt` (2.612 l.) + `AnalyticsHeaderAndKpiComponents.kt` + `LogBodyweightSheet.kt` |
 | **ViewModel** | `AnalyticsViewModel.kt` (1.243 l., 8 afhængigheder) — dækket af `AnalyticsViewModelTest` (`BlockOutcomeLoader` fjernet i `f8dfec5`) |
 | **Domain** | `AnalyticsCalculator`, `PrCalculator`, `OneRmTrendCalculator`, `StrengthTrend`, `ReadinessAdvisor`, `ReadinessTrend`, `WellnessSignal`, `FormGapCalculator`, `RelativeStrength`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`, `SessionDurationCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `BlockOutcome` (kun `NBSP`), `AxisScale`, `HardSetConstants` |
 | **Data** | `AnalyticsRepository` (920 l.) → `AnalyticsDao` (780 l., næsten kun `@Query` med projektioner) |
