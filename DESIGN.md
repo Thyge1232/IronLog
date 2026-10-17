@@ -105,13 +105,14 @@ Paletten er forankret i stål, grafit og kulfarver med strengt reserverede seman
   - `SignalRed` (`#DC2626`): Fejl, afbrudte flows, regression warnings.
   - `SignalOrange` (`#F97316`): Høj træthed/fatigue.
 
-## Typography
+## Typography (Ingen "DOS-terminal" på almindelig tekst)
 Typografien følger projektets kompakte `K13`-standard i `Theme.kt` (så store tal aldrig sprænger rækkebredden på telefonen):
-- **InterFontFamily:** Anvendes til overskrifter (`titleLarge = 18sp`, `titleMedium = 16sp`), brødtekst (`bodyMedium = 14sp`, `bodySmall = 12sp`) og knapper.
-- **DataFontFamily (JetBrains Mono, `tnum`):** Anvendes konsekvent til numeriske værdier:
+- **`InterFontFamily` til ALLE ord, labels, undertitler og knapper:**
+  - Overskrifter (`titleLarge = 18sp`, `titleMedium = 16sp`), brødtekst (`bodyMedium = 14sp`, `bodySmall = 12sp`) samt almindelige UI-labels/undertitler (`vs prev 4w`, `Form Gap`, filter-dropdowns). `Inter` er ~18 % smallere end monospace og fjerner "DOS-terminal"-udseendet på tekst.
+- **`DataFontFamily` (`JetBrains Mono`, `tnum`) KUN til reelle tal, tabeller, koder og timere:**
   - `IronLogHeroValue` (`24sp`, `lineHeight = 26sp`): Kun til **1 primært fokustal** i en top-bar/KPI (fx aktiv hviletimer eller Total Targets).
   - `IronLogCellValue` (`18sp`, `lineHeight = 24sp`): Sæt-cellernes tal (`KG`, `REPS`, `RPE`) — større end `bodyLarge` (`16sp`), men kompakt nok til aldrig at klemme øvelsesnavnet.
-  - `labelMedium` (`12sp`) / `IronLogAxisLabel` (`12sp`) / `labelSmall` (`11sp`): Kompakt metadata, chips og graf-akser.
+  - `IronLogAxisLabel` (`12sp`) / `labelSmall` (`11sp` til tal-badges som `1/2`, `0/3`, `e1RM 159.0`): Kompakte numeriske tags og graf-akser.
 - **Optisk Typografisk Adskillelse:** Numre med måleenheder formateres så *tallet* bærer primær vægt (`DataFontFamily`, fed, fuld kontrast), mens *enheden* (`kg`, `reps`, `min`, `@RPE`) er dæmpet med `onSurfaceVariant` og sat ned i størrelse.
 
 ## Layout & Pladsøkonomi
@@ -119,11 +120,11 @@ Typografien følger projektets kompakte `K13`-standard i `Theme.kt` (så store t
 - **Sektionsafstande:** `16.dp`–`24.dp` lodret luft mellem sektionskort; undgå spildplads i toppen af skærme så primære data starter over folden.
 - **Bund-frigang:** Minimum `32.dp` bund-padding over fodbjælker og floating knapper for at sikre fuld scrolle-adgang.
 
-## Elevation, Depth & Moderne Overlays (`Haze`)
-IronLog kombinerer flade, høj-kontrast datakort på lærredet med moderne **translucent blur (`dev.chrisbanes.haze:haze`)** på overliggende kontrolflader:
-- **Kort på lærredet:** Flad, tonal lagdeling (`surface` `#1A1A1A` mod `background` `#0F0F0F`) og `1dp` `DividerHairline` (`SlateGray.copy(alpha = 0.65f)`).
-- **Sticky Bars, Aktiv Hviletimer & Floating Overlays (`Haze`):** Anvender `haze` / `hazeChild` med subtil surface-tint og `1dp` top/bund-hairline, så indhold der scroller ind under top-bar, hviletimer eller bund-bar skaber dybde uden at stjæle ekstra vertikal skærmplads.
-- **Modale Ark (`ModalBottomSheet`):** Tonal elevation (`surfaceContainerHigh`) med skarp `IronLogSheetHeader`.
+## Elevation, Tonale Flader & Moderne Overlays (Slut med "Wireframe-rammer")
+IronLog undgår "CAD-wireframe"-udseendet (hvor hvert kort, hver tast og hver knap har en hård `1dp` grå streg-ramme):
+- **Tonale flader frem for `1dp`-kasserammer:** Kort, taster (`NumericKeypad`) og inputfelter adskilles primært via `surfaceContainerLow` → `surfaceContainer` → `surfaceContainerHigh`. Brug kun en synlig kant (`primary` / `ControlBorder`) på det **aktive/fokuserede** felt eller hvor to identiske flader mødes.
+- **Sticky Bars, Aktiv Hviletimer & Floating Overlays (`Haze`):** Anvender `dev.chrisbanes.haze:haze` (`1.5.4`) med subtil surface-tint og `1dp` top/bund-hairline, så indhold der scroller ind under top-bar, hviletimer eller bund-bar skaber dybde uden at stjæle ekstra vertikal skærmplads.
+- **Grafer (Data-først, ingen gitter-støj):** Fjern lodrette gitterlinjer; hold vandrette hjælpelinjer solide og afdæmpede (`alpha ≤ 0.14f`), så selve datakurven (`ChartBlue` + subtil vertikal gradient-fill) dominerer visuelt.
 
 ## Shapes, Badges & Ikoner (`graphics-shapes` & `icons-lucide`)
 - **Knapper og Kort:** `RoundedCornerShape(8.dp)` eller `12.dp` for en robust industrifornemmelse.
@@ -133,38 +134,25 @@ IronLog kombinerer flade, høj-kontrast datakort på lærredet med moderne **tra
 
 ## Components & Normalisering
 - **Komponent-Normalisering:** Gentages et UI-mønster 2+ steder, *skal* det anvende vores standardkomponenter i stedet for ad-hoc implementation:
-  - `IndustrialSectionCard`: Rektangulært kort med semantisk heading-titel, `DividerHairline` og intern 16dp polstring.
-  - `KpiTile`: Standard 3-kolonne/2-kolonne KPI-flise med label, primærværdi og sublabel.
+  - `IndustrialSectionCard`: Rektangulært kort med tonal fladeadskillelse, semantisk heading-titel og intern 16dp polstring.
+  - `KpiTile`: Standard 3-kolonne/2-kolonne KPI-flise med `DataFontFamily`-primærværdi og `Inter`-sublabel.
   - `IronLogSheetHeader`: Standardiseret bundskuffe-header med stor fed `primary` titel og 48dp lukkeknap.
-  - `NumericKeypad`: Integreret bund-tastatur med store talfelter (`56dp`), auto-advance, direkte RPE-trin og decimalbeskyttelse.
-  - `UnifiedSetRow`: `SetRowHeight = 56dp` touch-række med `CellHeight = 44dp` indre felter (`SET`, `KG`, `REPS`, `RPE`, checkbox) og tydelig visuel forskel på *aktivt sæt* vs. *fuldført sæt*.
+  - `NumericKeypad`: Integreret bund-tastatur med tonale talfelter (`56dp`) uden støjende kasserammer, auto-advance, direkte RPE-trin og decimalbeskyttelse.
+  - `UnifiedSetRow`: `SetRowHeight = 56dp` touch-række med kompakte, taktile input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), subtil grøn/tonal række-tint på fuldførte sæt (frem for løse streger under hvert tal) og en lav-profil bundrække til `+ Add Set` / `Remove`.
   - `MetaBadge`: Kompakte statusmærkater (f.eks. "PR", "WARMUP", "DROP", "BODYWEIGHT").
 
 ## Impeccable Ergonomics & Interaction Discipline
 
-### 1. Karakter & Markante Status-Badges (Make It Bolder)
-- Undgå sterile "corporate gray" templates. Brug rå, kompromisløse status-badges (`PR`, `OVERLOADED`, `FATIGUE DROP`, `WARMUP`) med `signalPalette` farver, `RoundedCornerShape(4.dp)` og fed uppercase `labelSmall` typografi.
-
-### 2. Taktil Haptisk Respons (Haptic Feedback)
-- Hver eneste afsluttede handling (sæt-afkrydsning, stepper-klik, keypad-tast, bottom sheet valg) SKAL afgive en præcis haptisk puls (`TouchRole.TICK`). Brugeren skal kunne mærke, at appen registrerede handlingen uden at behøve at stirre på skærmen.
-
-### 3. Zero Layout-Jank Invarianter
-- Containere og rækker med dynamisk indhold skal have eksplicitte minimumshøjder (`defaultMinSize(minHeight = 44.dp)` el. lign.) og `DataFontFamily` med `tnum`, så kort, tabeller og grafer aldrig hopper eller vibrerer under opdatering.
-
-### 4. Anti-Nesting (Ingen Cards-Inside-Cards)
-- Maksimalt ét ydre kort-lag (`IndustrialSectionCard` / `AnalyticsCard`). Indvendig opdeling udføres med kontrolleret sektionsluft (8–16dp) og 1dp `DividerHairline` — aldrig med indlejrede under-kort.
-
-### 5. Mekanisk Motion & Zero Latency
-- Ingen svømmende, langsomme overgange. Animationer skal være lynhurtige alpha-fades eller mekaniske fjedre (`spring(stiffness = StiffnessMediumLow)`), der aldrig forsinker brugeren under træning.
+1. **Karakter & Markante Status-Badges:** Brug rå, kompromisløse status-badges (`PR`, `OVERLOADED`, `FATIGUE DROP`, `WARMUP`) med `signalPalette`-farver og `RoundedCornerShape(4.dp)`.
+2. **Taktil Haptisk Respons:** Hver eneste afsluttede handling (sæt-afkrydsning, stepper-klik, keypad-tast, bottom sheet valg) SKAL afgive en præcis haptisk puls (`TouchRole.TICK`).
+3. **Zero Layout-Jank Invarianter:** Containere og rækker med dynamisk indhold skal have eksplicitte minimumshøjder og `DataFontFamily` med `tnum`, så kort, tabeller og grafer aldrig hopper under opdatering.
+4. **Anti-Nesting (Ingen Cards-Inside-Cards):** Maksimalt ét ydre kort-lag (`IndustrialSectionCard` / `AnalyticsCard`). Indvendig opdeling udføres med sektionsluft (8–16dp) eller `1dp` `DividerHairline`.
+5. **Mekanisk Motion & Zero Latency:** Hurtige alpha-fades eller mekaniske fjedre (`spring(stiffness = StiffnessMediumLow)`), der aldrig forsinker brugeren under træning.
 
 ## Do's and Don'ts
-- **DO:** Brug altid `DataFontFamily` med `tnum` til tal og måleenheder.
-- **DO:** Dæmp måleenheder (`kg`, `reps`, `min`) for at fremhæve selve tallet optisk.
-- **DO:** Genbrug standardkomponenter (`IndustrialSectionCard`, `KpiTile`, `IronLogSheetHeader`).
-- **DO:** Brug `haptic.perform(TouchRole.TICK)` ved alle interaktive bekræftelser.
-- **DO:** Brug `DividerHairline` med 1dp tykkelse mellem rækker.
-- **DO:** Brug non-breaking space `\u00A0` mellem tal og enheder (`100\u00A0kg`).
-- **DON'T:** Byg aldrig kort inde i kort (Cards-inside-Cards syndrom).
-- **DON'T:** Brug aldrig rå hex-farveliteraler (`Color(0xFF...)`) udenfor `ui/theme/Theme.kt` (håndhæves af `designRules`).
-- **DON'T:** Brug aldrig flydende font-størrelser eller afvigende skrifttyper udenfor `K13`-standarden.
-- **DON'T:** Smid aldrig brugerens igangværende indtastning væk ved Android Back-bevægelse.
+- **DO:** Brug `DataFontFamily` (`tnum`) til **tal, vægte, RPE og timere** — og `InterFontFamily` til **ord, undertitler og forklarende labels**.
+- **DO:** Brug tonale overflader (`surfaceContainer*`) frem for hårde `1dp`-rammer om alle kort og taster.
+- **DO:** Brug `Haze` på sticky top-/timer-bars, så de føles lette og ikke stjæler skærmplads.
+- **DO:** Brug `haptic.perform(TouchRole.TICK)` ved alle interaktive bekræftelser og non-breaking space `\u00A0` mellem tal og enheder (`100\u00A0kg`).
+- **DON'T:** Tegn aldrig stiplede gitterlinjer på begge akser i grafer, så gitteret larmer mere end datalinjen.
+- **DON'T:** Byg aldrig kort inde i kort (Cards-inside-Cards), og brug aldrig rå hex-farveliteraler (`Color(0xFF...)`) eller rå `fontSize = N.sp` udenfor `ui/theme/Theme.kt` (`designRules`).
