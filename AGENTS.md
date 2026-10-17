@@ -69,13 +69,19 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
   - **Flash (`Model: "flash"`):** Foretager **AL implementering**, kodning, kommentar-sanering, testskrivning og research (`ui-builder`, `domain-builder`, `testing`, `research`) ud fra en nøje detaljeret plan/handoff fra Argon.
 - **Ingen samtidige fulde Gradle-kørsler (regel 9):** to parallelle `./gradlew` på samme maskine kolliderer på `build/kspCaches` og Kotlin-daemonen. Parallelle subagenter kører `python tools/detect_antipatterns.py <ændrede-filer>` eller isolerede `--tests`; den fulde verifikation køres sekventielt af hovedsessionen. Ved låst daemon: `./gradlew --stop`.
 
-### Byg, porte og telefonen
+### Byg, porte og telefonen (2-trins model mod spildtid)
 
-- **Alle 3 porte + testtal efter enhver ændring i produktionskode (`levering-og-efterproevning`, `testing`):**
-  1. `./gradlew testDebugUnitTest` — kører unit- og screenshot-tests, men **sammenligner 0 pixler** (`captureRoboImage` er en no-op uden Roborazzi-task).
-  2. `./gradlew assembleDebug` — beviser at ressourcer, manifest og fuld APK bygger.
-  3. `./gradlew verifyDesign` — kører `designRules` (K13-fontstørrelser, hex-forbud uden for `ui/theme/`, `TouchRole`), `verifyRoborazziDebug`, `checkAgentRulesSync` og `checkDesignSync`. Må kun springes over når runden demonstrerbart ikke rører UI (skriv årsagen i rapporten).
-  4. `./gradlew printTestCount` — eneste gyldige kilde til testtallet (`tests`, `suites`, `just now`). En `--tests`-filtreret kørsel efterlader lavt `suites`-tal og må aldrig citeres som total.
+- **2-trins verifikation (`levering-og-efterproevning`, `laeg-agentarbejde-ind`, `testing`):**
+  - **Trin 1 — Fast Loop (~5–12 sek., køres ved hvert subagent-trin og del-fletning):**
+    1. `python tools/detect_antipatterns.py <ændrede-filer>` (0 antipatterns, 0 kommentarblokke `> 3 linjer`).
+    2. `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.<BerørtTest>"` (kun de berørte testklasser; aldrig hele suiten på 105 klasser midt i en runde).
+    3. *(Ved UI-ændring på én skærm)*: `./gradlew designRules` + evt. `./gradlew verifyRoborazziDebug --tests "<BerørtScreenshotTest>"`.
+  - **Trin 2 — Fuld Port (køres KUN ÉN GANG i hovedtræet ved afslutning af en samlet runde/fase, i ét samlet Gradle-kald):**
+    ```bash
+    ./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount
+    ```
+    - `testDebugUnitTest` alene sammenligner 0 pixler (`captureRoboImage` er en no-op uden `verifyRoborazziDebug`).
+    - `printTestCount` er eneste gyldige kilde til totalt testtal (`tests`, `suites` ≥ 100, `just now`). En `--tests`-filtreret kørsel må aldrig citeres som total i `docs/baseline.md`.
 - **Roborazzi-goldens er en port, ikke en fil man bare opdaterer:** en ændret golden i `app/src/test/screenshots/` tæller **aldrig** med i et spors grønne og kræver altid selvstændig ejerbeslutning.
 - **Telefonen er ejerens live træningsdatabase (regel 3, 3b, 20, 21, 30; detaljerne i `run-ironlog`):** kør aldrig `connectedAndroidTest`/`connectedDebugAndroidTest`, afinstallér aldrig appen ved signeringsfejl, tænd aldrig TalkBack, og brug `input swipe X Y X Y 120` + screenshot-verifikation ved Compose-steppere.
 

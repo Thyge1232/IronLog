@@ -19,14 +19,12 @@ En leverance er først færdig, når en læser uden samtalens kontekst kan efter
      python tools/detect_antipatterns.py <ændrede-filer>
      ```
      Enhver eksisterende eller ny kommentarblok `> 3 linjer` (`PROSE_COMMENT_BLOCK`) i de rørte filer SKAL slettes eller forkortes til `0–3 linjer` før commit.
-   - **I et isoleret subagent-worktree** (når andre agenter kører samtidig, jf. regel 9):
+   - **Fast Loop (subagent i worktree / del-leverance — ~5–12 sek.):**
      - Kør målrettet test: `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.<TestKlasse>"`
-   - **I hovedtræet / ved samlet levering:** Kør alle 3 porte + optælling sekventielt:
+     - Ved UI-ændring på én skærm: `./gradlew designRules` + evt. `./gradlew verifyRoborazziDebug --tests "<BerørtScreenshotTest>"`
+   - **Fuld Port (kun én gang ved samlet levering på `main` — i ét samlet Gradle-kald):**
      ```bash
-     ./gradlew testDebugUnitTest
-     ./gradlew assembleDebug
-     ./gradlew verifyDesign
-     ./gradlew printTestCount
+     ./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount
      ```
    - Tjek altid `git status -- app/src/test/screenshots/`. En ændret Roborazzi-golden tæller **aldrig** med i et spors grønne og kræver selvstændig ejerbeslutning.
    - Kunne en port eller enhedsflade ikke køres, mærkes den eksplicit `[UMÅLT]` med årsag.

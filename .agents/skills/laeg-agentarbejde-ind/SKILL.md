@@ -31,19 +31,22 @@ En subagents rapport er en **påstand, ikke et bevis**: agenten så kun sit eget
    - **Flet efter rettelse:** Kun små, adfærdsneutrale rettelser (fx manglende import, kommentar eller hovedbogs-statuslinje).
    - **Afvis:** Koden løser ikke opgaven eller bryder en regel. Commit mellemtilstanden på `agents/<slug>` med en besked der navngiver *hvad der er rigtigt* og *hvad der er forkert*, og **behold** worktree + gren til næste agent.
 
-5. **Flet, kør alle 3 porte + `printTestCount` i hovedtræet, og opdatér hovedbøger:**
-   ```bash
-   git merge --no-ff agents/<slug>
-   ./gradlew testDebugUnitTest
-   ./gradlew assembleDebug
-   ./gradlew verifyDesign
-   ./gradlew printTestCount
-   ```
+5. **Flet og verificér efter 2-trins modellen (`AGENTS.md` §3):**
+   - **Ved del-fletning (flere spor i samme runde mangler):**
+     ```bash
+     git merge --no-ff agents/<slug>
+     ./gradlew testDebugUnitTest --tests "com.example.mymenuapp.<BerørtTest>" designRules
+     ```
+   - **Ved rundens sidste fletning (Fuld Port — ét samlet Gradle-kald):**
+     ```bash
+     git merge --no-ff agents/<slug>
+     ./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount
+     ```
    - Opdatér i samme commit (eller som del af merge-afslutningen):
      - `docs/baseline.md` (hvis `printTestCount` eller Room-skema flyttede sig; behold maks. de 5 nyeste rækker).
      - `docs/arkitektur/PROJEKTKORT.md` & `DATAFLOW-OG-RISICI.md` (ved ny/fjernet VM, DAO, repo, DI eller fil >1.000 linjer).
-     - Lukkede poster (`[LUKKET <dato> — <hvorfor>]`) og kandidatfund fra `Nye fælder og opdagelser` i `docs/<område>/implementation_log.md`.
-     - **Token-budget & arkivering (Argons pligt):** Kør `bash tools/open-items.sh`. Når en runde/handoff er lukket, eller en aktiv fil i `docs/<skærm>/` overstiger 150 linjer, flyttes de lukkede afsnit/handoffs til `docs/arkiv/`, så aktive hovedbøger kun rummer faste beslutninger + de 2 nyeste runder.
+     - Lukkede poster (`[LUKKET <dato> — <hvorfor>]`) og kandidatfund i `docs/<område>/implementation_log.md`.
+     - **Token-budget & arkivering (Argons pligt):** Kør `bash tools/open-items.sh`. Når en runde/handoff er lukket, eller en aktiv fil i `docs/<skærm>/` overstiger 150 linjer, flyttes de lukkede afsnit/handoffs til `docs/arkiv/`.
 
 6. **Ryd worktree og gren op (kun efter grønne porte på `main`, regel 19c):**
    ```bash

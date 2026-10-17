@@ -22,11 +22,11 @@ colors:
   surface-light: "#FFFFFF"
   surface-variant-light: "#F3F4F6"
 typography:
-  display:
-    fontFamily: "Inter, sans-serif"
-    fontSize: "36sp"
+  hero-value:
+    fontFamily: "JetBrains Mono, monospace"
+    fontSize: "24sp"
     fontWeight: 700
-    lineHeight: "44sp"
+    lineHeight: "26sp"
   headline:
     fontFamily: "Inter, sans-serif"
     fontSize: "20sp"
@@ -34,18 +34,25 @@ typography:
     lineHeight: "28sp"
   title:
     fontFamily: "Inter, sans-serif"
-    fontSize: "16sp"
-    fontWeight: 500
+    fontSize: "18sp"
+    fontWeight: 600
+    lineHeight: "26sp"
+  cell-value:
+    fontFamily: "JetBrains Mono, monospace"
+    fontSize: "18sp"
+    fontWeight: 700
     lineHeight: "24sp"
+    fontFeature: "tnum"
   body:
     fontFamily: "Inter, sans-serif"
     fontSize: "14sp"
     fontWeight: 400
     lineHeight: "20sp"
-  data:
+  label:
     fontFamily: "JetBrains Mono, monospace"
-    fontSize: "15sp"
-    fontWeight: 700
+    fontSize: "12sp"
+    fontWeight: 500
+    lineHeight: "16sp"
     fontFeature: "tnum"
 rounded:
   xs: "2dp"
@@ -81,12 +88,12 @@ components:
 ## Overview
 **Creative North Star: "The Heavy Forge Precision Console"**
 
-IronLog er et kompromisløst industrielt præcisionsværktøj bygget til at blive betjent under maksimal fysisk anstrengelse. Designet afviser trendy bløde pastelfarver, flydende animationer der forsinker brugeren, og unødvendig pynt. Hvert element har en klar mekanisk funktion, krystalklar kontrast og øjeblikkelig taktil respons.
+IronLog er et kompromisløst industrielt præcisionsværktøj bygget til at blive betjent under maksimal fysisk anstrengelse. Designet afviser trendy bløde pastelfarver, flydende animationer der forsinker brugeren, og unødvendig pynt. Hvert element har en klar mekanisk funktion, krystalklar kontrast og øjeblikkelig taktil respons — med **høj informationstæthed uden pladsspild**.
 
 **Nøglekarakteristika:**
 - **Høj Kontrast & Læsbarhed:** Sort/grafit baggrunde med knivskarpe hvide og stål-blå accenter, der kan aflæses i kraftigt sollys eller med sved i øjnene.
-- **Dual-Font System:** Inter til naturlig, venlig tekst og JetBrains Mono med `tnum` (tabulære tal) til samtlige vægte, reps, RPE og tidsmålinger.
-- **Taktil Ergonomi:** Minimum 48×48dp trykfelter på alle vitale handlinger og custom NumericKeypad for lynhurtig dataindtastning.
+- **Dual-Font System:** Inter til naturlig, venlig tekst og JetBrains Mono med `tnum` (tabulære tal) til samtlige vægte, reps, RPE og tidsmålinger (`IronLogCellValue = 18sp`, `IronLogHeroValue = 24sp`).
+- **Taktil Ergonomi uden pladsspild:** `SetRowHeight = 56dp` som ydre touch-zone med kompakte `CellHeight = 44dp` datbokse indeni, så sæt-rækker både rammes sikkert med tommelfingeren og holder flere sæt synlige på skærmen samtidig.
 
 ## Colors
 Paletten er forankret i stål, grafit og kulfarver med strengt reserverede semantiske statusfarver (`signalPalette`).
@@ -99,33 +106,38 @@ Paletten er forankret i stål, grafit og kulfarver med strengt reserverede seman
   - `SignalOrange` (`#F97316`): Høj træthed/fatigue.
 
 ## Typography
-Typografien følger projektets `K13`-standard.
-- **InterFontFamily:** Anvendes til alle overskrifter, korttitler, instruktioner og hjælpetekster.
-- **DataFontFamily (JetBrains Mono):** Anvendes konsekvent til alle numeriske dataværdier (vægt i kg, reps, RPE, procenter, stopurs-tid) med `fontFeatureSettings = "tnum"` for at sikre, at tal aldrig skifter bredde under indtastning.
-- **Optisk Typografisk Adskillelse:** Numre med måleenheder formateres så *tallet* bærer primær vægt (`DataFontFamily`, fed, fuld kontrast), mens *enheden* (`kg`, `reps`, `min`, `@RPE`) er dæmpet med `onSurfaceVariant` og sat en halv størrelse ned for øjeblikkelig aflæsning på under 2 sekunder.
+Typografien følger projektets kompakte `K13`-standard i `Theme.kt` (så store tal aldrig sprænger rækkebredden på telefonen):
+- **InterFontFamily:** Anvendes til overskrifter (`titleLarge = 18sp`, `titleMedium = 16sp`), brødtekst (`bodyMedium = 14sp`, `bodySmall = 12sp`) og knapper.
+- **DataFontFamily (JetBrains Mono, `tnum`):** Anvendes konsekvent til numeriske værdier:
+  - `IronLogHeroValue` (`24sp`, `lineHeight = 26sp`): Kun til **1 primært fokustal** i en top-bar/KPI (fx aktiv hviletimer eller Total Targets).
+  - `IronLogCellValue` (`18sp`, `lineHeight = 24sp`): Sæt-cellernes tal (`KG`, `REPS`, `RPE`) — større end `bodyLarge` (`16sp`), men kompakt nok til aldrig at klemme øvelsesnavnet.
+  - `labelMedium` (`12sp`) / `IronLogAxisLabel` (`12sp`) / `labelSmall` (`11sp`): Kompakt metadata, chips og graf-akser.
+- **Optisk Typografisk Adskillelse:** Numre med måleenheder formateres så *tallet* bærer primær vægt (`DataFontFamily`, fed, fuld kontrast), mens *enheden* (`kg`, `reps`, `min`, `@RPE`) er dæmpet med `onSurfaceVariant` og sat ned i størrelse.
 
-## Layout
+## Layout & Pladsøkonomi
 - **Skærmpadding:** Konsekvent `16.dp` horisontal padding på alle primære skærme (`ScreenPadding`).
-- **Sektionsafstande:** `24.dp` lodret luft mellem store industrielle sektionskort (`spacedBy(24.dp)`).
+- **Sektionsafstande:** `16.dp`–`24.dp` lodret luft mellem sektionskort; undgå spildplads i toppen af skærme så primære data starter over folden.
 - **Bund-frigang:** Minimum `32.dp` bund-padding over fodbjælker og floating knapper for at sikre fuld scrolle-adgang.
 
-## Elevation & Depth
-IronLog anvender flad, tonal lagdeling frem for tunge diffuse skygger.
-- **Dividers:** `DividerHairline` (`SlateGray.copy(alpha = 0.65f)`) tegnet med præcis 1dp tykkelse for synlig, men diskret adskillelse.
-- **Modale Ark:** `ModalBottomSheet` anvender tonal elevation (`8.dp` overfladeskygge) for at fremhæve inputskuffer over den dæmpede baggrund.
+## Elevation, Depth & Moderne Overlays (`Haze`)
+IronLog kombinerer flade, høj-kontrast datakort på lærredet med moderne **translucent blur (`dev.chrisbanes.haze:haze`)** på overliggende kontrolflader:
+- **Kort på lærredet:** Flad, tonal lagdeling (`surface` `#1A1A1A` mod `background` `#0F0F0F`) og `1dp` `DividerHairline` (`SlateGray.copy(alpha = 0.65f)`).
+- **Sticky Bars, Aktiv Hviletimer & Floating Overlays (`Haze`):** Anvender `haze` / `hazeChild` med subtil surface-tint og `1dp` top/bund-hairline, så indhold der scroller ind under top-bar, hviletimer eller bund-bar skaber dybde uden at stjæle ekstra vertikal skærmplads.
+- **Modale Ark (`ModalBottomSheet`):** Tonal elevation (`surfaceContainerHigh`) med skarp `IronLogSheetHeader`.
 
-## Shapes
-- **Knapper og Kort:** `RoundedCornerShape(8.dp)` eller `12.dp` for en robust, let afrundet industrifornemmelse.
-- **Status Chips & Badges:** `RoundedCornerShape(4.dp)` (`MetaBadges`).
-- **Touch Targets:** Alle primære taster og knapper overholder minimum `48.dp` i højde/bredde.
+## Shapes, Badges & Ikoner (`graphics-shapes` & `icons-lucide`)
+- **Knapper og Kort:** `RoundedCornerShape(8.dp)` eller `12.dp` for en robust industrifornemmelse.
+- **Status Chips, PR-markører & Badges:** `RoundedCornerShape(4.dp)` (`MetaBadges`) eller geometriske polygon-badges via `androidx.graphics:graphics-shapes` (`1.0.1`) til PR/RPE-indikatorer.
+- **Ikoner:** Skarpe, tekniske 2px stroke-ikoner fra `com.composables:icons-lucide` (`1.1.0`) suppleret af `material-icons-extended`.
+- **Touch Targets:** Ydre hit-box minimum `48.dp` (`SetRowHeight = 56.dp`, `SecondaryActionHeight = 48.dp`), mens det visuelle indre felt (`CellHeight = 44.dp`, `ChipMinHeight = 38.dp`) holdes kompakt for at bevare skærmplads.
 
 ## Components & Normalisering
 - **Komponent-Normalisering:** Gentages et UI-mønster 2+ steder, *skal* det anvende vores standardkomponenter i stedet for ad-hoc implementation:
   - `IndustrialSectionCard`: Rektangulært kort med semantisk heading-titel, `DividerHairline` og intern 16dp polstring.
   - `KpiTile`: Standard 3-kolonne/2-kolonne KPI-flise med label, primærværdi og sublabel.
   - `IronLogSheetHeader`: Standardiseret bundskuffe-header med stor fed `primary` titel og 48dp lukkeknap.
-  - `NumericKeypad`: Integreret bund-tastatur med store talfelter, auto-advance, direkte RPE-trin og decimalbeskyttelse.
-  - `UnifiedSetRow`: 44dp vertikalt centreret række med præcis opdeling af SET, KG, REPS, RPE og checkbox.
+  - `NumericKeypad`: Integreret bund-tastatur med store talfelter (`56dp`), auto-advance, direkte RPE-trin og decimalbeskyttelse.
+  - `UnifiedSetRow`: `SetRowHeight = 56dp` touch-række med `CellHeight = 44dp` indre felter (`SET`, `KG`, `REPS`, `RPE`, checkbox) og tydelig visuel forskel på *aktivt sæt* vs. *fuldført sæt*.
   - `MetaBadge`: Kompakte statusmærkater (f.eks. "PR", "WARMUP", "DROP", "BODYWEIGHT").
 
 ## Impeccable Ergonomics & Interaction Discipline
