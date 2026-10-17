@@ -1,19 +1,19 @@
 # WORKSPACE — INDGANG FOR AGENT (IronLog)
 
-**Denne fil (`AGENTS.md`) er projektets eneste kilde til regler (SSOT).** `CLAUDE.md` og `GEMINI.md` er genererede, byte-identiske kopier; ret kun her og kør `bash tools/sync-agent-rules.sh` (håndhæves af `./gradlew checkAgentRulesSync`). Beslutningernes grunde, datoer og de historiske regler 1–31 står i `docs/<skærm>/owner_decisions.md`, `docs/<skærm>/implementation_log.md` og `docs/arkitektur/REGLER-HISTORIK-OG-BAGGRUND.md`; her står kun reglerne.
+**Denne fil (`AGENTS.md`) er projektets eneste kilde til regler (SSOT) og indlæses universelt.** Beslutningernes grunde, datoer og de historiske regler 1–31 står i `docs/<skærm>/owner_decisions.md`, `docs/<skærm>/implementation_log.md` og `docs/arkitektur/REGLER-HISTORIK-OG-BAGGRUND.md`; her står kun reglerne.
 
 ## 1. Indgangen
 
-**Læs `docs/START-HER.md` §0 (tilstanden), derefter denne fil (reglerne), `docs/arkitektur/PROJEKTKORT.md` (koden) og din skill.**
+**Læs `docs/START-HER.md` (tilstanden), derefter denne fil (reglerne), `docs/arkitektur/PROJEKTKORT.md` (koden) og din skill.**
 
 | Dokument | Svarer på | Opdateres |
 |---|---|---|
-| `docs/START-HER.md` | hvor arbejdet står (§0), aktive worktrees, åbne punkter | ved sessionsslut og før compact (`overlevering`) |
-| `AGENTS.md` (`CLAUDE.md` / `GEMINI.md`) | de bindende regler | når en regel ændres (`bash tools/sync-agent-rules.sh`) |
+| `docs/START-HER.md` | hvor arbejdet står, aktive worktrees, åbne punkter | ved sessionsslut og før compact (`overlevering`) |
+| `AGENTS.md` | de bindende regler | når en regel ændres |
 | `docs/baseline.md` | testantal (`printTestCount`), skemaversion, kendte golden-afvigelser | i **samme commit** som testtal eller Room-skema ændres |
 | `docs/arkitektur/PROJEKTKORT.md` & `DATAFLOW-OG-RISICI.md` | skærme, ViewModels, DI-graf, repositories/DAOs, dataflows og hotspots | i **samme commit** ved ny/fjernet VM, DAO, repo, migration eller fil >1.000 linjer |
 | `DESIGN.md` & `PRODUCT.md` | design-systemet (tokens, K13-typografi, spacing) og produktets rammer | i **samme commit** som tokens i `Theme.kt` (`checkDesignSync`) eller produktscope ændres |
-| `docs/<skærm>/owner_decisions.md`, `implementation_log.md`, `qa-report.md` | ejerbeslutninger (inkl. fravalg), kandidatfund, QA-domme og handoffs | append-only; åbne poster lukkes i **samme commit** som rettelsen |
+| `docs/<skærm>/owner_decisions.md`, `implementation_log.md`, `qa-report.md` | ejerbeslutninger (inkl. fravalg), kandidatfund, QA-domme og handoffs | åbne poster lukkes i **samme commit** som rettelsen; afsluttede runder arkiveres til `docs/arkiv/` |
 | `docs/arkitektur/REGLER-HISTORIK-OG-BAGGRUND.md` | nummererede regler 1–31 med hændelser, UX-pipeline-stier, gamle §-numre | når en nummereret regel tilføjes eller uddybes |
 
 **Hvor tingene ligger:** `app/src/main/java/com/example/mymenuapp/` (`data/local/` Room DAOs/entities · `data/repository/` domæne-repositories · `domain/` ren forretningslogik · `ui/screens/<feature>/` Compose + `@HiltViewModel` · `ui/theme/` tokens · `di/` Hilt-moduler; package er `com.example.mymenuapp`, `applicationId` er `com.example.ironlog`) · `app/src/test/screenshots/` (Roborazzi-goldens) · `.agents/skills/` (SSOT for projektets 14 skills; spejles til `.claude/skills/` via `sync-agent-rules.sh`) · `tools/` (`open-items.sh`, `detect_antipatterns.py`, `new-worktree.sh`, `sync-agent-rules.sh`).
