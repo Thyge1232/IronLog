@@ -4,6 +4,7 @@ import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.TextBlue
+import com.example.mymenuapp.ui.theme.SignalRedOnTint
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -510,13 +511,13 @@ fun ExerciseGridCard(
                         SetActionPill(
                             label = "Add Set",
                             icon = Icons.Default.Add,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = TextBlue,
                             onClick = onAddSet
                         )
                         SetActionPill(
                             label = if (isDeleteMode) "Done" else "Remove Sets",
                             icon = if (isDeleteMode) Icons.Default.Check else Icons.Default.RemoveCircleOutline,
-                            tint = if (isDeleteMode) MaterialTheme.colorScheme.error
+                            tint = if (isDeleteMode) SignalRedOnTint
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             // #5 AC3: nothing to remove -> disabled. DONE stays tappable to exit.
                             enabled = isDeleteMode || item.sets.isNotEmpty(),

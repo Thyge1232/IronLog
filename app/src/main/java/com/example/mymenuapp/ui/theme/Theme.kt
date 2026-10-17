@@ -305,7 +305,8 @@ val IronLogHeroValue = TextStyle(
     fontFamily = DataFontFamily,
     fontWeight = FontWeight.Bold,
     fontSize = 24.sp,
-    lineHeight = 26.sp
+    lineHeight = 26.sp,
+    fontFeatureSettings = "tnum"
 )
 
 
@@ -331,7 +332,7 @@ const val HighlightAlpha = 0.15f
 const val PressedStateAlpha = 0.50f
 
 /** Alfa til foreslåede placeholder-værdier (sikrer ≥4.5:1 kontrast). */
-const val PlaceholderAlpha = 0.60f
+const val PlaceholderAlpha = 0.65f
 
 /** Alfa til hviledags-dash i datostrippen (sikrer ≥4.5:1 kontrast). */
 val RestDayMarkerAlpha: Float
