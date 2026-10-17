@@ -219,7 +219,7 @@ fun UnifiedSetRow(
                             text = "${set.setNumber}",
                             textAlign = TextAlign.Center,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (isCompleted) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontFamily = DataFontFamily,
                                 fontFeatureSettings = "tnum"
@@ -388,8 +388,7 @@ fun SetActionPill(
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = null,
         modifier = Modifier
-            .padding(vertical = 4.dp)
-            .defaultMinSize(minHeight = 40.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .widthIn(min = SetActionPillMinWidth)
     ) {
         Row(
@@ -472,9 +471,6 @@ fun SwipeAdjustCell(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxHeight()
-            .padding(horizontal = 2.dp, vertical = 4.dp)
-            .then(cellModifier)
-            .clip(cellShape)
             .clickable(
                 enabled = !isReadOnly,
                 interactionSource = remember { MutableInteractionSource() },
@@ -521,6 +517,9 @@ fun SwipeAdjustCell(
                     }
                 )
             }
+            .padding(horizontal = 2.dp, vertical = 2.dp)
+            .then(cellModifier)
+            .clip(cellShape)
     ) {
         Text(
             text = displayText,
@@ -530,7 +529,9 @@ fun SwipeAdjustCell(
             color = when {
                 showPlaceholder -> MaterialTheme.colorScheme.onSurface.copy(alpha = PlaceholderAlpha)
                 else -> MaterialTheme.colorScheme.onSurface
-            }
+            },
+            maxLines = 1,
+            softWrap = false
         )
     }
 }

@@ -123,7 +123,7 @@ internal fun RestTimerBar(
                     text = timeText,
                     style = IronLogHeroValue,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.widthIn(min = 52.dp)
+                    modifier = Modifier.widthIn(min = 64.dp)
                 )
                 Spacer(Modifier.width(8.dp))
                 var presetMenuOpen by remember { mutableStateOf(false) }
