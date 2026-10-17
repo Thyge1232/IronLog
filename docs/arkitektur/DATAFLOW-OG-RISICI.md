@@ -3,8 +3,8 @@
 Følgesvend til [PROJEKTKORT.md](PROJEKTKORT.md). Her står **hvordan data bevæger sig**, hvilke
 komponenter der er dyre at røre, og hvad der blev observeret undervejs.
 
-Kortlagt 2026-08-21 mod `ux/fase-1` @ `043d89b`. **Intet i denne fil er udført** — afsnit 3 og 4
-er observationer og forslag, ikke ændringer.
+Kortlagt 2026-08-21 mod `ux/fase-1` @ `043d89b`. **Opdateret 2026-10-17** (`main` @ `78d3ce8`).
+Afsnit 3 og 4 er observationer og forslag.
 
 ---
 
@@ -15,8 +15,8 @@ er observationer og forslag, ikke ændringer.
 Den vigtigste sti i projektet, og den med flest samtidige hensyn.
 
 ```
-UnifiedSetRow (tryk)                      WorkoutSessionComponents.kt:683
-  → WorkoutSessionViewModel.toggleSetCompleted(setId, isCompleted, date)   :2572
+UnifiedSetRow (tryk)                      WorkoutSessionComponents.kt:688
+  → WorkoutSessionViewModel.toggleSetCompleted(setId, isCompleted, date)   :2603
      │ toggleMutex.withLock { … }          serialiserer samtidige tryk
      │
      ├─ pageCache[date] ?: return@launch   ingen side ⇒ HELE trykket droppes
@@ -63,10 +63,10 @@ DateStrip / swipe → setCurrentPageDate(date)
 ### C. Afslut session
 
 ```
-FinishWorkoutBar (IronLogScaffold.kt:544) → finishWorkout()          :3056
+FinishWorkoutBar (IronLogScaffold.kt:437) → finishWorkout()          :3087
   → PostWorkoutSurveyDialog: søvn, stress, session-RPE, kropsvægt
   → ProgressionEngine.evaluateSession → SessionVerdict + NextSessionTarget (pr. øvelse)
-  → LoggingRepository.completeWorkoutAndProgressTargets(...)          :632
+  → LoggingRepository.completeWorkoutAndProgressTargets(...)          :629
        db.withTransaction {
          WorkoutDao.markWorkoutCompleteWithSurvey(...)   ← snapshot: varighed, blok, uge, starttid
          WorkoutDao.updateNextSessionTargets(...)        pr. planned_exercise
@@ -84,7 +84,7 @@ programmet siden rykker videre. Alle er nullable = "ukendt" for gamle rækker.
 ```
 UD:  AiExportScreen → AiExportViewModel.generatePrompt()
        AnalyticsRepository (volumen, RPE, 1RM) + ProgramDao/WorkoutDao (direkte)
-       + RotationCalculator (rotationsvinduer, ikke kalenderuger)
+       + RotationCalculator / EffectiveWeeklyTarget (rotationsvinduer og effektive mål)
        → AiReportEngine.build…() → tekst + tokentælling
        → ExportEvent.CopyAndOpenChatGpt/Gemini → clipboard + Intent   ⇒ FORLADER APPEN
 
@@ -123,13 +123,13 @@ en dræbt proces kan genskabe både hviletimer og sessionens starttidspunkt.
 
 | Komponent | Hvorfor det er centralt |
 |---|---|
-| `WorkoutSessionViewModel.kt` (3.406 l., **15 afhængigheder**, 59 offentlige funktioner) | Ejer hele LOG-skærmen: sidecache, aktivt input, numpad, timer, survey, undo, reorder, kopiering. Rører du dens konstruktør, brækker `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest` og `IronLogScaffold.kt:101` |
-| `AnalyticsScreen.kt` (3.547 l.) | Projektets største fil. Ingen ViewModel-test bag den — `AnalyticsViewModel` (1.238 l.) har ingen egen testklasse |
-| `LoggingRepository` (697 l.) | Alle skrivninger til en session. Seks `db.withTransaction`-blokke. Brugt af 3 VM'er + loaderen |
-| `AnalyticsRepository` (901 l.) + `AnalyticsDao` (781 l.) | Alle tal på Whole Body OG i AI-eksporten. `IMPORT_CUTOFF = 2026-04-23` gælder hver forespørgsel der kræver `isCompleted` |
+| `WorkoutSessionViewModel.kt` (3.438 l., **15 afhængigheder**, 59 offentlige funktioner) | Ejer hele LOG-skærmen: sidecache, aktivt input, numpad, timer, survey, undo, reorder, kopiering. Rører du dens konstruktør, brækker `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest` og `IronLogScaffold.kt:103` |
+| `AnalyticsScreen.kt` (3.765 l.) | Projektets største fil. `AnalyticsViewModel` (1.243 l., 8 afhængigheder) dækkes af `AnalyticsViewModelTest` |
+| `LoggingRepository` (694 l.) | Alle skrivninger til en session. Seks `db.withTransaction`-blokke. Brugt af 2 VM'er + loaderen |
+| `AnalyticsRepository` (920 l.) + `AnalyticsDao` (780 l.) | Alle tal på Whole Body OG i AI-eksporten. `IMPORT_CUTOFF = 2026-04-23` gælder hver forespørgsel der kræver `isCompleted` |
 | `di/DatabaseModule.kt` | Databasen, 6 DAO'er og `@Named("ironlog_json") Json`. `Json`-konfigurationen bestemmer, om `progressionStrategyJson` overhovedet kan afkodes |
 | `UserPreferencesRepository` (310 l.) | 12 forbrugere, inkl. `MainActivity` (tema) og servicen. Alt kortlivet UI-tilstand ender her |
-| `ui/theme/Theme.kt` (896 l.) | Eneste lovlige kilde til farve og typeskala. En token-ændring rammer 26 goldens |
+| `ui/theme/Theme.kt` (917 l.) | Eneste lovlige kilde til farve og typeskala. En token-ændring rammer Roborazzi-goldens og `checkDesignSync` |
 | `Migration_39_40.kt` | Indeholder **to** migrationer. Uden `fallbackToDestructiveMigration` bricker en fejl her appen ved opgradering |
 | `PageSupportCaches` | Deles mellem loader og VM med vilje. To instanser ⇒ loaderen varmer en cache, ingen læser |
 | `ProgressionEngine` | Beslutter hver eneste vægt appen foreslår. 14 offentlige funktioner, alle rene, alle testet |
@@ -138,27 +138,27 @@ en dræbt proces kan genskabe både hviletimer og sessionens starttidspunkt.
 
 ## 3. Observationer
 
-Adskilt i **fakta** (målt) og **inferens** (min tolkning). Ingen af dem er rettet.
+Adskilt i **fakta** (målt) og **inferens** (min tolkning).
 
 ### Fakta — verificeret med søgning
 
 **Lagbrud: `domain/` importerer opad.**
 `domain/AnalyticsCalculator.kt:3` importerer `ui.screens.training.log.ExerciseWithSets` — en
 UI-model. Da `WorkoutSessionViewModel` samtidig bruger `AnalyticsCalculator`, er der en ægte
-tovejsafhængighed mellem de to filer. Tilsvarende importerer `domain/BlockOutcome.kt` og
-`domain/ReadinessAdvisor.kt` `StagnationStatus`/`StagnationTrigger`/`StagnationReading`, der er
-erklæret i `data/repository/AnalyticsRepository.kt`. Kotlin tillader det inden for ét modul —
+tovejsafhængighed mellem de to filer. Tilsvarende importerer `domain/ReadinessAdvisor.kt:3`
+`StagnationStatus`/`StagnationTrigger`/`StagnationReading`, der er erklæret i
+`data/repository/AnalyticsRepository.kt` (`domain/BlockOutcome.kt` blev reduceret til `NBSP` i `f8dfec5`). Kotlin tillader det inden for ét modul —
 det ville brække med det samme, hvis `domain` blev et selvstændigt Gradle-modul.
 
 **ViewModel springer repository-laget over.**
 `AiExportViewModel.kt:151-152` injicerer `ProgramDao` og `WorkoutDao` direkte. Det er den eneste
-ViewModel der gør det; de otte andre går gennem repositories.
+ViewModel der gør det; de ni andre går gennem repositories.
 
 **`MockDataRepository` og `MockDataDao` er ubrugte.**
 `grep -rn "MockDataRepository"` giver ét træf: en kommentar i `di/Domainmodule.kt:10`.
 `MockDataDao` refereres kun fra `AppDatabase` og `DatabaseModule` — ingen forbruger.
 
-**`MainActivity.db` er ubrugt.** `@Inject lateinit var db: AppDatabase` (linje 24) optræder på
+**`MainActivity.db` er ubrugt.** `@Inject lateinit var db: AppDatabase` (linje 23) optræder på
 netop én linje i filen — sin egen erklæring.
 
 **`LoggingRepository.exerciseDao` er ubrugt.** Ét træf i filen (erklæringen). Efterladt
@@ -176,17 +176,17 @@ en dokumenteret arbejdsdeling.
 `MyMenuApp/MyMenuApp.kt` erklærer rodpakken.
 
 **DAO-projektioner bruges som UI-modeller.** `ExerciseDao.ExerciseWithMeta` optræder i
-`ExerciseLibraryScreen.kt:812`, `QuickExercisePickerSheet.kt` og `ui/components/Formatters.kt`;
-`ProgramDao.ProgramSummary` i `TrainingProgramListScreen.kt:70`. **Ingen composable kalder en DAO** —
+`ExerciseLibraryScreen.kt:860`, `QuickExercisePickerSheet.kt` og `ui/components/Formatters.kt`;
+`ProgramDao.ProgramSummary` i `TrainingProgramListScreen.kt:74`. **Ingen composable kalder en DAO** —
 det er typerne, ikke kaldene, der er lækket.
 
 **Krydsafhængighed mellem features.** `resolveProgressionPreset` bor i
 `ui/screens/training/program/create/ProgressionUtils.kt` og bruges fra log-pakken
-(`WorkoutPageLoader.kt:15`, `WorkoutSessionViewModel.kt:44`). `WorkoutCalendarScreen.kt:73`
+(`WorkoutPageLoader.kt:15`, `WorkoutSessionViewModel.kt:45`). `WorkoutCalendarScreen.kt:79`
 importerer `ExportEvent` fra analytics-pakken.
 
-**Testhuller.** Uden direkte testklasse: `AnalyticsViewModel` (1.238 l.), `SettingsViewModel`,
-`ExerciseRepository`, `TrainingProgramRepository`, `WorkoutRepository`, `MuscleGroupTargetRepository`.
+**Testhuller.** Uden direkte testklasse: `ExerciseRepository`, `TrainingProgramRepository`,
+`WorkoutRepository`, `MuscleGroupTargetRepository` (`AnalyticsViewModel` og `SettingsViewModel` har fået egne testklasser siden kortlægningen).
 
 **`MigrationTest` køres aldrig.** Ni tests, instrumenterede, og `connectedAndroidTest` er forbudt
 i dette projekt (reglen kom af, at en kørsel slettede ejerens 7.799 sæt 2026-08-12). De kompileres
@@ -225,7 +225,7 @@ Rangeret efter forholdet mellem risiko og indsats. **Ingen af dem er en byggeopg
    rettelse i `LoggingRepositoryTest.kt:64`.
 4. **Beslut om `firebase-ai` skal blive.** Enten er den planlagt (skriv det ned), eller også er
    den en ubrugt afhængighed i APK'en.
-5. **Giv `AnalyticsViewModel` en testklasse.** 1.238 linjer bag den største skærm i projektet.
+5. ~~**Giv `AnalyticsViewModel` en testklasse.**~~ *(Udført: `AnalyticsViewModelTest.kt` tilføjet i `a2a4c3e`/`bc5110f`).*
 6. **Flyt `StagnationStatus`/`StagnationTrigger`/`StagnationReading` til `domain/`** — så peger
    `domain` ikke længere ind i `data.repository`. Rent flyt af erklæringer.
 7. **Flyt de tre fejlplacerede filer** så pakke og mappe stemmer. Kosmetisk, men det er den

@@ -10,37 +10,41 @@ UI-/feature-arbejde) → din skill.
 
 ---
 
-## 0. Status ved sessionsskifte, 2026-08-24
+## 0. Status ved sessionsskifte, 2026-10-17
 
 **Læs dette afsnit først. Det er hvor processen står, ikke hvad den handler om.**
 
-- **`main` er på `55e0574` og pushet til origin.** Både `volume-cockpit-audit-r2` og
-  `fusion-volume-cockpit` er merget (fast-forward, 2026-08-24, ejerens "Go"). Grenene findes
-  stadig lokalt og på origin — enheds-QA afventer. **`git worktree list` er facit:** i dag
-  ét træ, `C:/IronLog/repo`, på `main`.
-- Testtal: **1037 tests / 97 suites** (`./gradlew printTestCount`, `results just now`,
-  failures=0 — tallet ejes af `docs/baseline.md`).
-- **Alle tre porte grønne:** `testDebugUnitTest`, `assembleDebug`, `verifyDesign` (inkl.
-  `verifyRoborazziDebug`).
-- **Seneste runder, begge færdige og merget:**
-  - *Fusion Program Builder ↔ Volume Cockpit* — `docs/volume-fusion-response.md` (P-1…P-13,
-    WP1–WP11, ét FUS-commit pr. WP, afvigelser dokumenteret).
-  - *Volume Cockpit — Audit Runde 2* — `docs/volume-cockpit-audit-r2-response.md`.
+- **`main` er på `78d3ce8` og synkroniseret med `origin/main`.** **`git worktree list` er facit:**
+  i dag ét træ, `E:/Ironlog`, på `main` (`working tree clean`).
+- **Testtal:** **1051 tests / 105 suites** (`./gradlew printTestCount`, `results just now`,
+  `failures=0 errors=0 skipped=0` — tallet ejes af `docs/baseline.md`).
+- **Portenes faktiske tilstand (målt 2026-10-17):**
+  - `testDebugUnitTest`: **GRØN** (1051 tests / 105 suites, 0 fejl).
+  - `assembleDebug`: **GRØN**.
+  - `checkAgentRulesSync`, `checkDesignSync` og `designRules`: **GRØNNE** (3 regler, 0 brud).
+  - `verifyRoborazziDebug` (del af `verifyDesign`): **RØD med 39 forældede goldens**
+    (`[ÅBEN — afventer ejerens beslutning]`). UI-poleringsbølgerne (`5eaa1a3`..`1577d18`) ændrede
+    spacing, 48dp touch targets, fade edges og uppercase dialogknapper uden at genoptage goldens.
+    Jf. `AGENTS.md` genoptages goldens kun på ejerbeslutning.
+- **Seneste runder, færdige og merget på `main`:**
+  - *Harmonisering af effektive volumenmål & pensionering af `RotationCalculator.scaleWeeklyTarget`*
+    (`6dc79a2`..`78d3ce8`) — Volume Cockpit, Analytics, WorkoutSession og `AiReportEngine` deler
+    nu `computeEffectiveTarget`.
+  - *5D Master-Audits & Impeccable-standardisering af alle 20 Modal Bottom Sheets (Wave 1–5) og
+    21 Dialoger (Wave 1–3)* (`a2a4c3e`..`1577d18`) — hovedbøger i `docs/modalsheets/` og `docs/dialogs/`.
+  - *Oprydning af død `BlockOutcome`-kæde* (`f8dfec5`) og *Log Bodyweight fra Relative Strength-kortet* (`ef1a39c`).
+  - *Holistic System Review & Training Product Review* (`docs/system-review/2026-09-03-holistic-review.md`,
+    `docs/product-review/2026-09-03-product-review.md`). *Pas på:* system-reviewet fra 2026-09-03 blev
+    skrevet uden kørt build og påstod "1391 tests / 0 screenshot-afvigelser"; det målte facit er
+    1051 tests og 39 udestående golden-diffs.
 - **Åbent, dokumenteret:**
-  - Supplier-arkets skrivevej (`updateSlotSets`) er `[UMÅLT]`-dækket i JVM-tests — afventer
-    manuel enhedsverifikation.
-  - Mørkt tema på post-session-rapporten forbliver `[UMÅLT]` (transitivt målt, ikke direkte).
-  - Fusionens enheds-live-tjek `[AFVENTER — ejerens valg 2026-08-24]` (telefonen var PIN-låst;
-    appen er installeret).
-  - 13 gamle `docs/program-builder/screenshots/*.png` er slettet i arbejdstræet (ekstern
-    oprydning, **ikke committet** — rør dem ikke).
-- **Beslutningskøen er tom.** Alle `[AUTO-BESLUTTET]`, `[ÅBEN]` og `[BLOCKED]`-statuslinjer er
-  lukket pr. 2026-08-24 (ejerens lukkerunde). Siger `tools/open-items.sh` noget andet, er det
-  en kandidat — åbn kilden, se nedenfor.
-
-Forrige udgave (2026-08-21) blev ryddet op 2026-08-24: §§1–6's historik (gamle worktree-lister,
-afsluttede runder, produktreview-forløb) er væk; det vedvarende bor i `AGENTS.md` og i
-skærmenes egne hovedbøger. Historikken ligger i git.
+  - **39 forældede Roborazzi-goldens** i `verifyRoborazziDebug` efter UI-poleringsrunderne (`[ÅBEN — afventer ejerens beslutning]`).
+  - **SYS-02** (`ProgramBuilderViewModel.kt`, `VolumeCockpitScreen.kt`): 1500ms coalescing på
+    steppers mangler persistent `SavedStateHandle`-sikring ved uventet process death før autosave.
+  - **SYS-01 / PR-17** (`WorkoutDataModels.kt`): Sanering af udgåede Room-kolonner afventer næste
+    planlagte Room-skemaændring.
+  - Supplier-arkets skrivevej (`updateSlotSets`) og mørkt tema på post-session-rapporten forbliver
+    `[UMÅLT]` i JVM-tests.
 
 ## 1. Fælder der koster mest at genlære
 

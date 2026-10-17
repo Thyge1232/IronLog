@@ -84,12 +84,11 @@ PLAN ──► TRAIN ──► MEASURE ──► UNDERSTAND ──► ADJUST ─
 
 | ID | Titel | Evidens (`fil:linje`) | Hvorfor det betyder noget (Beslutning & Linse) | Forslag | Handoff | Prioritet |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **PR-XX** | [Klar, handlingsorienteret titel] | `Fil.kt:linje` (både skrivere & læsere) | Rammer beslutning [X]. Linse: [Valgfri linse, max 1]. Konsekvens for løfteren. | Konkret forslag til løsning inkl. berørte filstier og acceptkriterier. | `domain-builder` / `ui-builder` / `ui-prototyper` | `Critical` / `High` / `Medium` / `Low` |
+| **PR-XX** | [Klar, handlingsorienteret titel] | `Fil.kt:linje` (både skrivere & læsere) | Rammer beslutning [X]. Linse: [Valgfri linse, max 1]. Konsekvens for løfteren. | Konkret forslag til løsning inkl. berørte filstier og acceptkriterier. | `domain-builder` / `ui-builder` | `Critical` / `High` / `Medium` / `Low` |
 
 ### Handoff-kategorier:
 - **`domain-builder`**: Forretningslogik, beregningsmotorer, Room queries/DAO, Flow pipelines eller datamodeller uden UI.
 - **`ui-builder`**: Jetpack Compose implementation på eksisterende eller nye skærme/ark ud fra etableret design.
-- **`ui-prototyper`**: Komplekse UI-interaktioner eller dashboards, der kræver visuel mockup/brugergodkendelse i HTML/Tailwind før Compose-kodning.
 
 ---
 

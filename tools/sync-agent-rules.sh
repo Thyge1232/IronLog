@@ -57,12 +57,13 @@ EOF
 # UDEN header, så headerens egen tekst ikke tæller som drift.
 strip_header() {
   # Fjerner den genererede header-blok hvis den er der; ellers passerer filen uændret.
-  awk 'BEGIN{skip=0}
+  # Normaliserer CRLF -> LF så awk-mønstre på linjeslut ($0) og diff virker på Windows/MSYS.
+  tr -d '\r' < "$1" | awk 'BEGIN{skip=0}
        NR==1 && /^<!-- =+$/ {skip=1}
        skip==1 && /-->$/ {skip=2; next}
        skip==2 && NF==0 {skip=0; next}
        skip==0 {print}
-       skip==1 {next}' "$1"
+       skip==1 {next}'
 }
 
 mode="${1:-sync}"
@@ -75,7 +76,7 @@ for t in "${TARGETS[@]}"; do
       drift=1
       continue
     fi
-    if ! diff -q <(strip_header "$t") "$SSOT" >/dev/null 2>&1; then
+    if ! diff -q <(strip_header "$t") <(tr -d '\r' < "$SSOT") >/dev/null 2>&1; then
       echo "DRIFT: $t er ikke længere identisk med $SSOT." >&2
       echo "       Er rettelsen lavet i $t, så flyt den til $SSOT først." >&2
       echo "       Kør derefter: bash tools/sync-agent-rules.sh" >&2

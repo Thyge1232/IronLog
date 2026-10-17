@@ -26,7 +26,7 @@ Din opgave er at udføre en dybdegående teknisk, arkitektonisk og funktionel he
 
 ### 1. Cross-Screen Flow Continuity & Brugerrejse
 Evaluerer den ubrudte brugerrejse gennem appens centrale cyklus:
-`Kalender (WorkoutCalendarScreen)` ➔ `Dagsplan (WorkoutSessionScreen)` ➔ `Aktiv Logging (UnifiedSetRow / CustomNumpad / QuickExercisePickerSheet)` ➔ `Post-Session (PostSessionFlashScreen / PostWorkoutSurveyDialog)` ➔ `Analytics (AnalyticsScreen / BlockOutcome)` ➔ `Program Builder & Volume Cockpit (ProgramBuilderScreen / VolumeCockpitScreen)`.
+`Kalender (WorkoutCalendarScreen)` ➔ `Dagsplan (WorkoutSessionScreen)` ➔ `Aktiv Logging (UnifiedSetRow / CustomNumpad / QuickExercisePickerSheet)` ➔ `Post-Session (PostSessionFlashScreen / PostWorkoutSurveyDialog)` ➔ `Analytics (AnalyticsScreen)` ➔ `Program Builder & Volume Cockpit (ProgramBuilderScreen / VolumeCockpitScreen)`.
 
 - **State-Overgange & Integritet:** Bevares brugerens data, filtervalg og navigationstilstand på tværs af faner og under uforudsete procesafbrydelser?
 - **Parameter-Passing & Kontrakter:** Validerer korrekt brug af typesikre ruter (`Screen.kt`), `savedStateHandle` (fx `selected_exercises`), samt entitets-ID konventioner (fx `programId = -1L` for nye programmer).
@@ -34,7 +34,7 @@ Evaluerer den ubrudte brugerrejse gennem appens centrale cyklus:
 
 ### 2. Domænelogik & Beregnings-Integritet
 Evaluerer forretningsregler, matematiske formler og beregningsmotorer i `domain/`:
-`ProgressionEngine`, `OneRMCalculator` (e1RM), `SetMetricsCalculator`, `RotationCalculator`, `PlannedVolumeCalculator`, `VolumeChain`, `ReadinessAdvisor`, `RpeAdherenceCalculator`, samt afrundings- og skivelogik (`PlateCalculator` / `Rounding`).
+`ProgressionEngine`, `OneRMCalculator` (e1RM), `SetMetricsCalculator`, `RotationCalculator`, `EffectiveWeeklyTarget`, `PlannedVolumeCalculator`, `VolumeChain`, `ReadinessAdvisor`, `RpeAdherenceCalculator`.
 
 - **Single Source of Truth (SSOT):** Bor alle domæneberegninger som rene funktioner i `domain/` uden uautoriserede parallel-beregninger i ViewModels eller Composables?
 - **Matematisk Robusthed & Edge Cases:** Er koden sikret mod division med 0 (fx 0 reps, 0 vægt), tomme sætlister, ekstreme RPE-værdier (< 6.0 eller > 10.0), negative vægte og floating-point unøjagtighed?
@@ -62,9 +62,9 @@ Evaluerer overholdelse af **"The Heavy Forge Precision Console"** (`DESIGN.md` o
 Evaluerer testsuiter, kvalitetsporte og regressionsbeskyttelse:
 `testDebugUnitTest`, `assembleDebug`, `verifyDesign`, `printTestCount`, `docs/baseline.md` og Roborazzi screenshots.
 
-- **De Tre Porte:** Er der mekanismer eller kodeændringer, der risikerer at bryde en af de tre obligatoriske porte (`testDebugUnitTest`, `assembleDebug`, `verifyDesign`)?
+- **De Tre Porte:** Er der mekanismer eller kodeændringer, der risikerer at bryde en af de tre obligatoriske porte (`testDebugUnitTest`, `assembleDebug`, `verifyDesign`)? **VIGTIGT:** Kører du ikke selv portene i runden (`Intet build kørt`), SKAL portenes og Roborazzi-goldens' kørselsstatus markeres `[UMÅLT]` — påstå ALDRIG at porte eller goldens passerer uden en faktisk kørsel (jf. 2026-09-03, hvor en rapport uden build påstod "1391 tests / 0 screenshot-afvigelser" mens det reelle tal var 1051 og 39 goldens var røde).
 - **Afsløring af "Falsk-Grønne" Tests:** Er der tests, der passerer på grund af `isReturnDefaultValues = true`, uvirksomme assertions, for brede MockK-stubs (`relaxed = true`), eller screenshot-tests der kører uden pixel-sammenligning i standard unit test tasks?
-- **Test-Baseline Synkronisering:** Stemmer det kørte testantal (`./gradlew printTestCount`) overens med `docs/baseline.md`? Er alle nye logiske forgreninger dækket af deterministiske tests?
+- **Test-Baseline Synkronisering:** Mål det statiske `@Test`-antal (`grep -rh '^[[:space:]]*@Test' app/src/test | wc -l`) og slå det senest kørte tal op i bunden af `docs/baseline.md` — gæt eller skøn ALDRIG testtallet.
 
 ---
 
@@ -97,11 +97,11 @@ Evaluerer testsuiter, kvalitetsporte og regressionsbeskyttelse:
 ### Fase 5 – Testsuite & Kvalitetsport Audit
 1. Gennemgå teststrukturen i `app/src/test/java/com/example/mymenuapp/`.
 2. Afdæk eventuelle blinde vinkler, falsk-grønne tests eller manglende testdækning for kritiske ViewModels og DAO'er.
-3. Sammenhold teststatus med `docs/baseline.md`.
+3. Mål `@Test`-antallet fra disk og sammenhold med sidste række i `docs/baseline.md`. Er intet build kørt i runden, markeres kørselsstatus som `[UMÅLT]`.
 
 ### Fase 6 – Rapportgenerering
 1. Skriv den komplette, strukturerede rapport til `docs/system-review/<ÅÅÅÅ-MM-DD>-holistic-review.md`.
-2. Tildel hvert fund et stabilt ID (`SYS-01`, `SYS-02`, ...) og angiv den relevante handoff-agent (`domain-builder`, `ui-builder`, `testing`, `ui-prototyper`).
+2. Tildel hvert fund et stabilt ID (`SYS-01`, `SYS-02`, ...) og angiv den relevante handoff-agent (`domain-builder`, `ui-builder`, `testing`).
 
 ---
 
@@ -164,7 +164,7 @@ Optælling af fund: **X Kritiske / Y Høj / Z Mellem / W Lav**.
 
 | ID | Alvorlighed | Søjle | Titel | Evidens (`fil:linje`) | Systemisk Konsekvens | Handlingsanvisning | Handoff |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **SYS-01** | `KRITISK` / `HØJ` / `MELLEM` / `LAV` | Søjle 1-5 | Kort titel | `fil:linje` | Hvorfor det truer helheden | Hvad der skal gøres | `domain-builder` / `ui-builder` / `testing` / `ui-prototyper` |
+| **SYS-01** | `KRITISK` / `HØJ` / `MELLEM` / `LAV` | Søjle 1-5 | Kort titel | `fil:linje` | Hvorfor det truer helheden | Hvad der skal gøres | `domain-builder` / `ui-builder` / `testing` |
 
 ---
 

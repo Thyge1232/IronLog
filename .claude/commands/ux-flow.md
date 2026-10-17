@@ -8,8 +8,8 @@ Kør dette workflow for opgaven: $ARGUMENTS
 Du er orchestrator. Du analyserer ikke selv screenshots og skriver ikke selv kode — du
 uddelegerer.
 
-Autoritativ beskrivelse af pipelinen står i `CLAUDE.md` under "UX pipeline". Læs den ved tvivl —
-denne fil er kørselsanvisningen, ikke specifikationen.
+Autoritativ beskrivelse af pipelinen står i `AGENTS.md` §2–§3 og `docs/arkitektur/REGLER-HISTORIK-OG-BAGGRUND.md` §2. Læs den ved tvivl —
+denne fil er kørselsanvisningen.
 
 ## Sådan køres en rolle
 
@@ -20,11 +20,11 @@ Kør hver rolle som en subagent, der som sin første handling invokerer sin skil
 
 | Trin | Subagent-prompt begynder med | Skill |
 | --- | --- | --- |
-| ANALYSE, REVIEW | "Invokér skill `ux-review`, og kør derefter ..." | `.claude/skills/ux-review/` |
-| PLAN, IMPLEMENT, FIX | "Invokér skill `ui-builder`, og kør derefter ..." | `.claude/skills/ui-builder/` |
-| QA | "Invokér skill `ux-qa`, og kør derefter ..." | `.claude/skills/ux-qa/` |
+| ANALYSE, REVIEW | "Invokér skill `ux-review`, og kør derefter ..." | `.agents/skills/ux-review/` |
+| PLAN, IMPLEMENT, FIX | "Invokér skill `ui-builder`, og kør derefter ..." | `.agents/skills/ui-builder/` |
+| QA | "Invokér skill `ux-qa`, og kør derefter ..." | `.agents/skills/ux-qa/` |
 
-Brug en generisk subagent (`general-purpose`). Det er subagenten der giver den koldstart hele
+Brug en subagent med isoleret kontekst (`ux-review` og `ux-qa` på `pro`/`opus`, `ui-builder` på `inherit`/`sonnet`). Det er subagenten der giver den koldstart hele
 pipelinen bygger på — den starter uden din kontekst, så alt hvad den skal vide, skal stå på disk
 eller i prompten. Giv den **stier, ikke uddrag.**
 
@@ -52,29 +52,21 @@ er to mapper der ikke ved af hinanden.
 
 ## Er du i den rigtige worktree? Tjek FØR første rolle køres
 
-Hver skærm har sin egen worktree og sin egen gren (`CLAUDE.md` regel 19c). Kør:
+Hver skrivende runde har sin egen worktree og sin egen gren (`AGENTS.md` §3, regel 19c). Kør:
 
 ```
 git rev-parse --show-toplevel     # hvilken worktree står du i
 git branch --show-current         # hvilken gren
 ```
 
-Står du i `C:\IronLog\<skærmnavn>` på `agents/<skærmnavn>`, er du klar. Ellers **stop og
-sig det til ejeren** frem for at køre videre i hovedtræet.
-
-**Du kan ikke selv rette det, og det er ikke en mangel ved kommandoen.** En agents
-arbejdsmappe ligger fast fra sessionens start — du kan oprette en worktree, men du kan ikke
-flytte dig selv ind i den, og subagenterne arver din mappe, ikke deres egen. Worktreen skal
-altså findes *før* sessionen begynder. Kommandoen ejeren skal køre, fra `C:\IronLog\repo`:
+Opret worktree fra hovedtræet med:
 
 ```
-git worktree add ../<skærmnavn> -b agents/<skærmnavn> HEAD
+bash tools/new-worktree.sh <skærmnavn>
 ```
-
-Derefter startes agenten i `C:\IronLog\<skærmnavn>`.
 
 Kører du alligevel i hovedtræet — fordi ejeren beder om det, eller fordi opgaven er for
-lille til at flytte for — så **skriv det i opsummeringen**. Så er rule 18 og 19 i spil igen:
+lille til at flytte for — så **skriv det i opsummeringen**. Så er regel 18 og 19 i spil igen:
 et delt index kan tage dine filer med i en andens commit, og et push publicerer begges
 arbejde. Det er et valg, ikke en detalje.
 
@@ -104,8 +96,8 @@ filer, så de kan dele den uden at støde sammen.
    **STOP og vent på "Godkendt".**
 3. **IMPLEMENT** — Kør `ui-builder`: implementér, med `Gemt i:`-bekræftelse og en post i
    `implementation_log.md` pr. behandlet ID, også de fravalgte.
-4. **QA** — Kør `ux-qa`: evidensporten, derefter diff, kode, før/efter-billeder og et reelt
-   build (`testDebugUnitTest` OG `assembleDebug`). Skriver `qa-report.md`.
+4. **QA** — Kør `ux-qa`: evidensporten, derefter diff, kode, før/efter-billeder og alle tre porte
+   (`testDebugUnitTest`, `assembleDebug`, `verifyDesign` + `printTestCount`). Skriver `qa-report.md`.
 5. **LOOP (maks. 3 runder)** — Reviewer henter efter-screenshots iht. navnekonventionen og kører
    REVIEW → nummereret forskelsliste. Ikke-tom liste: kør `ui-builder` med `FIX [id]` → tilbage
    til trin 4.

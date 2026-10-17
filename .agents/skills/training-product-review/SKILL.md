@@ -64,7 +64,6 @@ Følg skabelonen i [`references/report-template.md`](references/report-template.
 - Hvert fund skal tildeles en specifik handoff-agent:
   - `domain-builder`: Logik, Room, Flow, beregnere eller datamodeller uden UI.
   - `ui-builder`: Jetpack Compose UI, skærme, dialoger eller lister.
-  - `ui-prototyper`: Visuel skitse eller interaktiv HTML/Tailwind widget til afklaring af komplekst UI før kodning.
 
 ---
 

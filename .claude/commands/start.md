@@ -7,8 +7,8 @@ Orientér dig før du planlægger noget. Opgaven er: $ARGUMENTS
 
 ## Læs ikke reglerne igen
 
-`AGENTS.md` er SSOT og indlæses automatisk som `CLAUDE.md`. **Reglerne er allerede i din
-kontekst.** Læs dem ikke ind én gang til — det er 1.200 linjer du allerede har.
+`AGENTS.md` er SSOT og indlæses automatisk som `CLAUDE.md` / `GEMINI.md` (131 linjer). **Reglerne er
+allerede i din kontekst.** Læs dem ikke ind én gang til.
 
 Denne kommando henter det, der **ikke** er auto-indlæst: hvor projektet står lige nu, hvad der er
 åbent, og hvor koden ligger.
@@ -26,7 +26,7 @@ git log --oneline -5              # hvad der lige er sket
 **`git worktree list` er facit, ikke `docs/START-HER.md`.** Den liste er blevet forældet to
 gange, og en agent der stoler på filen frem for kommandoen, leder efter en mappe der ikke findes.
 
-Står du i `repo/`, er du orkestrator. Står du i et agenttræ, er du agent — og bliver der.
+Står du i hovedtræet (`main`), er du den ledende session. Står du i et agenttræ (`agents/<slug>`), er du subagent — og bliver der.
 
 ## 2. Læs status, men tro den ikke
 
@@ -71,10 +71,10 @@ til, fordi ingen læste efter.
 
 ## 6. Vælg skill — og skriv fravalget
 
-`ls .claude/skills/` og vælg. **Skriv hvilken du valgte, og hvilke du gik forbi.** En skill der
+`ls .agents/skills/` og vælg. **Skriv hvilken du valgte, og hvilke du gik forbi.** En skill der
 findes og ikke bruges, er værre end ingen skill, fordi den næste antager at den blev brugt.
 
-Passer ingen, så sig det — det er et gyldigt svar, og det står i `AGENTS.md` under "Rundens gang".
+Passer ingen, så sig det — det er et gyldigt svar, og det står i `AGENTS.md` §2 Skillene.
 
 ## 7. Tallet, hvis runden rører tests
 

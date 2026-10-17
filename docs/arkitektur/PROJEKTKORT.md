@@ -4,8 +4,8 @@
 repoet igennem.** Beskriver arkitekturen som den **er**, ikke som den burde være. Anbefalinger og
 observerede problemer ligger i [DATAFLOW-OG-RISICI.md](DATAFLOW-OG-RISICI.md).
 
-Kortlagt 2026-08-21 mod `ux/fase-1` @ `043d89b`. **Opdateret 2026-08-24** efter volumen-fusionen
-(main @ `5434e51`). Alle stier er relative til repo-roden.
+Kortlagt 2026-08-21 mod `ux/fase-1` @ `043d89b`. **Opdateret 2026-10-17** (`main` @ `78d3ce8`).
+Alle stier er relative til repo-roden.
 Se [§ Vedligeholdelse](#vedligeholdelse) for hvad der forældes hurtigst.
 
 ---
@@ -15,19 +15,19 @@ Se [§ Vedligeholdelse](#vedligeholdelse) for hvad der forældes hurtigst.
 | | | Sådan er det målt |
 |---|---|---|
 | Gradle-moduler | **1** (`:app`) | `settings.gradle.kts` |
-| Kotlin-filer | 277 (main 176 / test 99 / androidTest 2) | `find app/src -name '*.kt' \| wc -l` |
-| Linjer i `main` | 46.850 | `find … -exec wc -l {} +` |
+| Kotlin-filer | 284 (main 175 / test 107 / androidTest 2) | `find app/src -name '*.kt' \| wc -l` |
+| Linjer i `main` | 48.292 | `find … -exec wc -l {} +` |
 | Room-entiteter | 8 | `entities = [...]` i `AppDatabase.kt` |
 | DAO'er | 7 | `abstract fun …Dao()` |
 | Migrationer | 34 (i 30 filer) | `grep -o 'val MIGRATION_[0-9_]*'` — alle 34 er registreret i `ALL_MIGRATIONS` |
 | Room-version | 41 | `AppDatabase.kt:60` |
 | `@HiltViewModel` | 10 | `grep -rn '@HiltViewModel'` |
 | Repositories | 10 | `data/repository/` + `MuscleGroupTargetRepository` |
-| Interfaces i `main` | 9 = 7 DAO'er + `TimeSource` + `WorkoutPageLoader` | `grep -rn '^interface '` |
+| Interfaces i `main` | 11 = 7 DAO'er + `TimeSource` + `WorkoutPageLoader` + `VolumeCockpitHost` + `VolumeCockpitEditorHost` | `grep -rn '^interface '` |
 | `@Binds` | **1** | `di/PageLoaderModule.kt` |
 | Use cases / interactors | **0 filer** | `find -iname '*usecase*'` → tom |
-| Roborazzi-goldens | 54 PNG | `ls app/src/test/screenshots/` |
-| `@Test`-annotationer | 1.037 statisk (test) + 9 (androidTest) | `grep -rh '^[[:space:]]*@Test'`. **Det kørte tal ejes af `docs/baseline.md`** (senest 1037 pr. 2026-08-24) og hentes med `./gradlew printTestCount` — brug ikke det statiske tal som facit |
+| Roborazzi-goldens | 66 PNG | `ls app/src/test/screenshots/` |
+| `@Test`-annotationer | 1.051 statisk (test) + 9 (androidTest) | `grep -rh '^[[:space:]]*@Test'`. **Det kørte tal ejes af `docs/baseline.md`** (senest 1051 / 105 suites pr. 2026-10-17) og hentes med `./gradlew printTestCount` — brug ikke det statiske tal som facit |
 
 ---
 
@@ -67,16 +67,16 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Rute** | `Screen.WorkoutUnified` → `nav/TrainingProgramNavHost.kt:42` |
-| **Skærm** | `ui/screens/training/log/WorkoutCalendarScreen.kt` (877 l.) — sideholder + ark |
-| **Indhold** | `WorkoutSessionScreen.kt:61` (kaldes fra `WorkoutCalendarScreen.kt:634`, kun ved `"ACTIVE"`) |
-| **Komponenter** | `WorkoutSessionComponents.kt` (3.069 l. — `ExerciseGridCard`, `UnifiedSetRow`, `PostSessionFlashScreen`, `PostWorkoutSurveyDialog`), `WorkoutCalendarComponents.kt`, `DateStrip.kt` |
-| **Ark** | `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `MuscleTargetEditorSheet` (hostes her — filen bor i volume-pakken siden FUS-1), `TemplatePickerBottomSheet` (i `WorkoutCalendarComponents.kt:229`) |
-| **ViewModel** | `WorkoutSessionViewModel.kt` (3.406 l., **15 injicerede afhængigheder**) |
+| **Skærm** | `ui/screens/training/log/WorkoutCalendarScreen.kt` (924 l.) — sideholder + ark |
+| **Indhold** | `WorkoutSessionScreen.kt:61` (kaldes fra `WorkoutCalendarScreen.kt:713`, kun ved `"ACTIVE"`) |
+| **Komponenter** | `WorkoutSessionComponents.kt` (3.199 l. — `ExerciseGridCard`, `UnifiedSetRow`, `PostSessionFlashScreen`, `PostWorkoutSurveyDialog`), `WorkoutCalendarComponents.kt`, `DateStrip.kt` |
+| **Ark** | `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `MuscleTargetEditorSheet` (hostes her — filen bor i volume-pakken siden FUS-1), `TemplatePickerBottomSheet` (i `WorkoutCalendarComponents.kt:243`) |
+| **ViewModel** | `WorkoutSessionViewModel.kt` (3.438 l., **15 injicerede afhængigheder**) |
 | **Sideindlæsning** | `WorkoutPageLoader.kt` — `interface` + `DefaultWorkoutPageLoader`, bundet i `di/PageLoaderModule.kt` |
 | **Byggere / caches** | `WorkoutPageBuilders.kt`, `PageSupportCaches.kt` (5 caches, delt mellem loader og VM) |
 | **Repositories** | `LoggingRepository`, `WorkoutRepository`, `ExerciseRepository`, `ProgramRepository`, `TrainingProgramRepository`, `MuscleGroupTargetRepository`, `AnalyticsRepository`, `UserPreferencesRepository` |
-| **Domain** | `ProgressionEngine`, `SetMetricsCalculator`, `AnalyticsCalculator`, `RotationCalculator`, `TimerManager` |
-| **Tests** | `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest`, `ComputeToggleMutationTest`, `DefaultWorkoutPageLoaderTest`, `WorkoutPageBuildersTest`, `PageSupportCachesTest`, `CopyHistoryGroupingTest`, `DayTypeLabelTest`, `QuickExercisePickerSheetTest`, `TemplatePickerBottomSheetTest`, `MuscleTargetEditorSheetTest`, `BackupAgeTest` — alle under `app/src/test/java/…/ui/screens/training/log/` |
+| **Domain** | `ProgressionEngine`, `SetMetricsCalculator`, `AnalyticsCalculator`, `RotationCalculator`, `TimerManager`, `EffectiveWeeklyTarget` |
+| **Tests** | `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest`, `WorkoutSessionSemanticsTest`, `ComputeToggleMutationTest`, `DefaultWorkoutPageLoaderTest`, `WorkoutPageBuildersTest`, `PageSupportCachesTest`, `CopyHistoryGroupingTest`, `DayTypeLabelTest`, `QuickExercisePickerSheetTest`, `TemplatePickerBottomSheetTest`, `MuscleTargetEditorSheetTest`, `SegmentedGridRowTest`, `BackupAgeTest` — alle under `app/src/test/java/…/ui/screens/training/log/` (+ `screenshots/`: `WorkoutCalendarScreenshotTest`, `WorkoutSessionScreenshotTest`, `PostSessionFlashScreenshotTest`, `PostWorkoutSurveyScreenshotTest`, `BackupAgeLineScreenshotTest`) |
 | **Testdouble** | `FakeWorkoutPageLoader.kt` — **plus fixturerne** `testWorkout/testSet/testExercise/testPage` i samme fil. Byg ikke dine egne |
 
 ### VOLUME COCKPIT (i Program Builder, 2026-08-23; fusioneret 2026-08-24)
@@ -84,60 +84,59 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Rute** | Ingen egen — fuldskærms-overlay fra builderen (`uiState.showVolumeCockpit`). Feature-flaget `volumeCockpitEnabled` er slettet (FUS-9a) — cockpittet åbnes altid |
-| **Skærm** | `ui/screens/training/volume/VolumeCockpitScreen.kt` (+ `CycleStrip.kt`, `LedgerRowView.kt`, `RestDaysSheet.kt`, `RestDaysValue.kt`, `MuscleTargetEditorSheet.kt` — flyttet hertil FUS-1 og hostet af skærmen; `BaselinesFold.kt` slettet FUS-9b) |
+| **Skærm** | `ui/screens/training/volume/VolumeCockpitScreen.kt` (970 l. + `CycleStrip.kt`, `LedgerRowView.kt`, `RestDaysValue.kt`, `MuscleTargetEditorSheet.kt` — flyttet hertil FUS-1 og hostet af skærmen; `BaselinesFold.kt` og `RestDaysSheet.kt` slettet FUS-9b / FUS-2) |
 | **ViewModel** | `VolumeCockpitViewModel` (`@HiltViewModel`, SavedStateHandle-persisted view-state: uge/mode/expanded — fold/surface/frozen slettet FUS-9b) |
 | **Hosts** | `domain/volume/VolumeCockpitHost` (læsning: `programInputs: Flow<ProgramVolumeInputs>`) + `ui/.../volume/VolumeCockpitEditorHost` (valgfri builder-evner: rest days, baselines/targets, uge — `setProgramWeekIndex`, `updateSlotSets` m.fl.) — implementeret af `ProgramBuilderViewModel` |
 | **Domain** | `domain/volume/` (8 filer): `PlannedVolumeCalculator` (ledger + Gate2Port), `EffectiveWeeklyTarget` (target-funktionen, D1-delegation), `RotationFactor`, `VolumeTolerance` (band), `VolumeChain` (+fabrik), `CyclePlan`, `VolumeLedger` (inputs), `VolumeCockpitHost` |
 | **Arket** | `PlannedVolumeSheet` er slettet (FUS-9a) — cockpittet er den eneste volumenflade; `buildVolumeSummary` i `ProgramBuilderScreen.kt` (omdøbt FUS-10) leverer Volume-rækkens værdi |
-| **Tests** | `domain/volume/`: `VolumeToleranceTest`, `RotationFactorTest`, `VolumeChainTest`, `PlannedVolumeCalculatorTest`; `ui/.../volume/`: `VolumeCockpitViewModelTest`, `VolumeCockpitUiStateTest`, `VolumeCockpitSupplierSheetTest`, `VolumeCockpitGroupTest`, `RestDaysSheetTest`, `RestDaysValueLabelTest`, `VolumeStatusLabelTest`, `VolumeDeltaLineTest`, `CycleStripLabelMappingTest`; `program/create/`: `VolumeSummaryTest`, `VolumeLedgerGoldennessTest`; `screenshots/`: `VolumeCockpit*ScreenshotTest`; `data/models/MuscleGroupTargetTest` (+T8) |
+| **Tests** | `domain/volume/`: `VolumeToleranceTest`, `RotationFactorTest`, `VolumeChainTest`, `PlannedVolumeCalculatorTest`, `CyclePlanTest`, `EffectiveTargetRotationHarmonizationTest`; `ui/.../volume/`: `VolumeCockpitViewModelTest`, `VolumeCockpitUiStateTest`, `VolumeCockpitSupplierSheetTest`, `VolumeCockpitGroupTest`, `RestDaysStepperTest`, `RestDaysValueLabelTest`, `VolumeStatusLabelTest`, `VolumeDeltaLineTest`, `CycleStripLabelMappingTest`, `CycleStripProportionTest`; `program/create/`: `VolumeSummaryTest`, `VolumeLedgerGoldennessTest`; `screenshots/`: `VolumeCockpit*ScreenshotTest`; `data/models/MuscleGroupTargetTest` (+T8) |
 
 ### PROGRAMS (bundfane 3)
 
 | | |
 |---|---|
-| **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
-| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (2.525 l.) → `ProgramBuilderViewModel.kt` (1.220 l.) |
-| **`programId = -1L`** | betyder "nyt program" — `NavHost` kalder `resetForNewProgram()`, ellers `loadProgram(id)` (`TrainingProgramNavHost.kt:88-90`) |
+| **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` (822 l.) → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
+| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (2.751 l.) → `ProgramBuilderViewModel.kt` (1.170 l.) |
+| **`programId = -1L`** | betyder "nyt program" — `NavHost` kalder `resetForNewProgram()`, ellers `loadProgram(id)` (`TrainingProgramNavHost.kt:88-93`) |
 | **Progression** | `ProgressionUtils.kt` — `resolveProgressionPreset`, `createBlockDefaultJsonForWeek`, `createHitStandardJson`, `createStraightSetsJson`. **Bruges også fra log-pakken** |
-| **Ark** | `CustomProgressionBottomSheet.kt`, `ProgramPeriodizationSheet` (i `ProgramBuilderScreen.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
-| **Tests** | `ProgramBuilderViewModelTest`, `TrainingProgramListViewModelTest`, `VolumeSummaryTest`, `ProgressionPresetResolutionTest`, `ProgramRepositoryTest` |
+| **Ark** | `CustomProgressionBottomSheet.kt` (486 l.), `ProgramPeriodizationSheet` (i `ProgramBuilderScreen.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
+| **Tests** | `ProgramBuilderViewModelTest`, `ProgramBuilderSemanticsTest`, `TrainingProgramListViewModelTest`, `VolumeSummaryTest`, `VolumeLedgerGoldennessTest`, `ProgressionPresetResolutionTest`, `ProgramRepositoryTest`, `ProgramBuilderScreenshotTest`, `ProgramListScreenshotTest` |
 
 ### ANALYTICS (bundfane 1)
 
 | | |
 |---|---|
-| **Skærm** | `AnalyticsScreen.kt` — **3.547 l., projektets største fil** |
-| **ViewModel** | `AnalyticsViewModel.kt` (1.238 l., 9 afhængigheder) — **har ingen egen testklasse** |
-| **Hjælper** | `BlockOutcomeLoader.kt` (injiceret i VM'en, egen `BlockOutcomeLoaderTest`) |
-| **Domain** | `AnalyticsCalculator`, `PrCalculator`, `OneRmTrendCalculator`, `ReadinessAdvisor`, `ReadinessTrend`, `WellnessSignal`, `FormGapCalculator`, `RelativeStrength`, `TrainingFrequencyCalculator`, `SessionDurationCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `BlockOutcome`, `AxisScale`, `HardSetConstants` |
-| **Data** | `AnalyticsRepository` (901 l.) → `AnalyticsDao` (781 l., næsten kun `@Query` med projektioner) |
+| **Skærm** | `AnalyticsScreen.kt` — **3.765 l., projektets største fil** (+ `LogBodyweightSheet.kt`) |
+| **ViewModel** | `AnalyticsViewModel.kt` (1.243 l., 8 afhængigheder) — dækket af `AnalyticsViewModelTest` (`BlockOutcomeLoader` fjernet i `f8dfec5`) |
+| **Domain** | `AnalyticsCalculator`, `PrCalculator`, `OneRmTrendCalculator`, `StrengthTrend`, `ReadinessAdvisor`, `ReadinessTrend`, `WellnessSignal`, `FormGapCalculator`, `RelativeStrength`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`, `SessionDurationCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `BlockOutcome` (kun `NBSP`), `AxisScale`, `HardSetConstants` |
+| **Data** | `AnalyticsRepository` (920 l.) → `AnalyticsDao` (780 l., næsten kun `@Query` med projektioner) |
 | **Diagrammer** | Vico (`com.patrykandpatrick.vico:compose-m3:2.1.3`) |
-| **Tests** | Domain-testene ovenfor + `BlockOutcomeLineTest`, `OverallCardTest`, `AnalyticsRepositoryTest` + 8 Roborazzi-klasser |
+| **Tests** | Domain-testene ovenfor + `AnalyticsViewModelTest`, `AnalyticsAccessibilityTest`, `OverallCardTest`, `AnalyticsRepositoryTest` + Roborazzi-klasser (`AnalyticsScreenScreenshotTest`, `OverallCardScreenshotTest`, `RelativeStrengthCardScreenshotTest`, `ReadinessLegendScreenshotTest`, `LargeFontWrapScreenshotTest`) |
 
 ### AI-EKSPORT (fra Analytics og Settings — **ikke** en fane)
 
 | | |
 |---|---|
 | **Rute** | `Screen.AiExport(programId)` — kaldes altid med `-1L` fra begge kaldssteder |
-| **Skærm/VM** | `AiExportScreen.kt` (1.719 l.) → `AiExportViewModel.kt` (1.024 l., **11 afhængigheder**) |
-| **Prompt** | `AiReportEngine.kt` (981 l.) + `ExportConfig.kt` |
+| **Skærm/VM** | `AiExportScreen.kt` (1.916 l.) → `AiExportViewModel.kt` (1.024 l., **11 afhængigheder**) |
+| **Prompt** | `AiReportEngine.kt` (988 l.) + `ExportConfig.kt` |
 | **Retur-vej** | Modellens svar indsættes som tekst → `domain/ai/AiPatchParser` → `AiPatchValidator` → `ValidatedAiPatch` |
 | **Udgang** | Clipboard + `Intent` (`ExportEvent.CopyAndOpenChatGpt` / `…Gemini` / `SharePrompt`) — **appen kalder ingen AI-API** |
 | **Tests** | `AiExportViewModelTest`, `AiReportEngineTest`, `AiPatchParserTest`, `AiPatchValidatorTest`, `AiCoachStudioScreenshotTest` |
 
 ### LIBRARY (bundfane 4)
 
-`ExerciseLibraryScreen.kt` (1.113 l.) → `ExerciseLibraryViewModel` → `ExerciseRepository` → `ExerciseDao`.
-Redigering: `Screen.EditExercise(exerciseId)`, `-1L` = ny. `EditExerciseScreen` → `EditExerciseViewModel`.
+`ExerciseLibraryScreen.kt` (1.160 l.) → `ExerciseLibraryViewModel` → `ExerciseRepository` → `ExerciseDao`.
+Redigering: `Screen.EditExercise(exerciseId)`, `-1L` = ny. `EditExerciseScreen` (702 l.) → `EditExerciseViewModel`.
 Udvælgelse tilbage til LOG går gennem `savedStateHandle["selected_exercises"]`, ikke gennem en delt VM.
-Tests: `ExerciseLibraryViewModelTest`, `EditExerciseViewModelTest`, `ExerciseDisplayNameTest`, `RecencyBucketTest`, `LastPerformanceLabelTest`.
+Tests: `ExerciseLibraryViewModelTest`, `ExerciseLibrarySemanticsTest`, `EditExerciseViewModelTest`, `ExerciseDisplayNameTest`, `RecencyBucketTest`, `LastPerformanceLabelTest`, `ExerciseLibraryScreenshotTest`, `EditExerciseScreenshotTest`.
 
 ### SETTINGS (bundfane 5) og BACKUP
 
-`SettingsScreen.kt` → `SettingsViewModel` → `UserPreferencesRepository` → DataStore. **Ingen egen testklasse for VM'en.**
+`SettingsScreen.kt` → `SettingsViewModel` → `UserPreferencesRepository` → DataStore. Testet i `SettingsViewModelTest` og `SettingsScreenshotTest`.
 Backup: `Screen.Backup` → `BackupScreen`/`BackupViewModel` → `BackupRepository` → `BackupDao` + SAF-URI.
 ⚠️ **De to backup-UI-filer ligger i `data/backup/` men erklærer pakken `ui.screens.backup`** — søg på pakkenavn, ikke på mappe.
-Tests: `BackupViewModelTest`, `BackupRepositoryTest`, `BackupExportIntegrityTest`, `BackupFileNameTest`, `ZeroIdNormalizerTest`, `UserPreferencesRepositoryTest`.
+Tests: `BackupViewModelTest`, `BackupRepositoryTest`, `BackupExportIntegrityTest`, `BackupFileNameTest`, `ZeroIdNormalizerTest`, `UserPreferencesRepositoryTest`, `SettingsViewModelTest`, `SettingsScreenshotTest`.
 
 ---
 
@@ -155,9 +154,9 @@ Tests: `BackupViewModelTest`, `BackupRepositoryTest`, `BackupExportIntegrityTest
 | `di/Domainmodule.kt` | Intet — `object AppModule` er tom | — |
 
 **Alt andet kommer fra `@Inject constructor`.** Der er ingen manuelle providers for repositories,
-`TimerManager`, `DataSeeder`, `AiReportEngine` eller `BlockOutcomeLoader`.
+`TimerManager`, `DataSeeder` eller `AiReportEngine`.
 
-**`BackupDao` er ikke i modulet** — `BackupRepository` henter den med `db.backupDao()` (`BackupRepository.kt:30`).
+**`BackupDao` er ikke i modulet** — `BackupRepository` henter den med `db.backupDao()` (`BackupRepository.kt:41`).
 
 Entry points: `@HiltAndroidApp MyMenuApp` · `@AndroidEntryPoint MainActivity` · `@AndroidEntryPoint WorkoutTimerService`.
 
@@ -189,15 +188,15 @@ konstruktøren i testen — ikke via DI.
 
 | Repository | DAO/kilde | Bruges af | Test |
 |---|---|---|---|
-| `LoggingRepository` (697 l.) | `WorkoutDao`, `ProgramDao`, `ExerciseDao`, `AppDatabase` | `WorkoutSessionViewModel`, `ProgramBuilderViewModel`, `DefaultWorkoutPageLoader` | `LoggingRepositoryTest` |
-| `AnalyticsRepository` (901 l.) | `AnalyticsDao` | `AnalyticsViewModel`, `AiExportViewModel`, `BlockOutcomeLoader`, `WorkoutSessionViewModel` | `AnalyticsRepositoryTest` |
+| `LoggingRepository` (694 l.) | `WorkoutDao`, `ProgramDao`, `ExerciseDao`, `AppDatabase` | `WorkoutSessionViewModel`, `ProgramBuilderViewModel`, `DefaultWorkoutPageLoader` | `LoggingRepositoryTest` |
+| `AnalyticsRepository` (920 l.) | `AnalyticsDao` | `AnalyticsViewModel`, `AiExportViewModel`, `WorkoutSessionViewModel` | `AnalyticsRepositoryTest` |
 | `UserPreferencesRepository` (310 l.) | `DataStore<Preferences>` | 6 VM'er + `TimerManager` + `WorkoutTimerService` + `MainActivity` | `UserPreferencesRepositoryTest` |
 | `ProgramRepository` | `ProgramDao`, `AppDatabase` | `ProgramBuilderViewModel`, `WorkoutSessionViewModel`, `DataSeeder` | `ProgramRepositoryTest` |
-| `TrainingProgramRepository` | `ProgramDao` | 4 VM'er + `BlockOutcomeLoader` | ingen |
+| `TrainingProgramRepository` | `ProgramDao` | 4 VM'er (`WorkoutSessionViewModel`, `ProgramBuilderViewModel`, `TrainingProgramListViewModel`, `AnalyticsViewModel`, `AiExportViewModel`) | ingen |
 | `ExerciseRepository` | `ExerciseDao` | 5 forbrugere | ingen |
 | `WorkoutRepository` | `WorkoutDao` | `AnalyticsViewModel`, `WorkoutSessionViewModel`, `DefaultWorkoutPageLoader` | ingen |
 | `BackupRepository` | `BackupDao` (lazy), `Context`, `UserPreferencesRepository` | `BackupViewModel` | `BackupRepositoryTest`, `BackupExportIntegrityTest` |
-| `MuscleGroupTargetRepository` ⚠️ ligger i `data/models/` | `MuscleGroupTargetDao` | `WorkoutSessionViewModel`, `AnalyticsViewModel`, `AiExportViewModel`, `ProgramBuilderViewModel` | ingen (modellen dækkes af `MuscleGroupTargetTest`) |
+| `MuscleGroupTargetRepository` ⚠️ ligger i `data/models/` | `MuscleGroupTargetDao` | `WorkoutSessionViewModel`, `AnalyticsViewModel`, `AiExportViewModel`, `ProgramBuilderViewModel`, `VolumeCockpitViewModel` | ingen (modellen dækkes af `MuscleGroupTargetTest`) |
 | `MockDataRepository` | `MockDataDao` | **ingen** — se risici | ingen |
 
 **To repositories deler `ProgramDao`** (`ProgramRepository` + `TrainingProgramRepository`) og
@@ -247,33 +246,33 @@ forhindrer appen i at starte. `MigrationTest` er den eneste beskyttelse, og den 
 
 ## 5. Øvrige lag
 
-**`domain/` (27 filer) — rent, ingen Android-import undtagen `TimerManager`.**
+**`domain/` (36 filer inkl. `domain/ai/` og `domain/volume/`, heraf 25 i rodpakken) — rent, ingen Android-import undtagen `TimerManager`.**
 Overvejende `object` med rene funktioner: `ProgressionEngine`, `AnalyticsCalculator`, `PrCalculator`,
-`OneRMCalculator`, `SetMetricsCalculator`, `RotationCalculator`, `ReadinessAdvisor`, `WellnessSignal`,
-`FormGapCalculator`, `BlockOutcome`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`,
+`OneRMCalculator`, `SetMetricsCalculator`, `RotationCalculator`, `ReadinessAdvisor`, `ReadinessTrend`, `WellnessSignal`,
+`FormGapCalculator`, `RelativeStrength`, `StrengthTrend`, `BlockOutcome` (kun `NBSP`), `WorkCapacityCalculator`, `TrainingFrequencyCalculator`,
 `SessionDurationCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `OneRmTrendCalculator`,
-`AxisScale`, `HardSetConstants`, `AiPatchParser`, `AiPatchValidator`.
+`AxisScale`, `HardSetConstants`, samt `domain/ai/` (`AiPatchDomain`, `AiPatchParser`, `AiPatchValidator`) og `domain/volume/` (8 filer).
 Undtagelser: `TimerManager` (klasse med egen `CoroutineScope`, `@Inject`), `TimeSource` (interface),
 `ProgressionStrategy` (sealed interface), `BlockType`/`WeekConfig` (periodiseringsregler).
 
 **`nav/`** — `Screen.kt` (typesikre `@Serializable` ruter), `BottomNavDestination.kt` (5 faner:
 ANALYTICS · LOG · PROGRAMS · LIBRARY · SETTINGS), `TrainingProgramNavHost.kt` (9 destinationer),
-`IronLogScaffold.kt` (803 l. — top-bar, bundlinje, hviletimer-bjælke, afslut-bjælke).
+`IronLogScaffold.kt` (818 l. — top-bar, bundlinje, hviletimer-bjælke, afslut-bjælke).
 **`IronLogScaffold` henter `WorkoutSessionViewModel` fra log-ruten via
-`hiltViewModel<…>(workoutEntry)` (linje 101–102)** — samme instans som skærmen, med vilje.
+`hiltViewModel<…>(it)` (linje 102–103)** — samme instans som skærmen, med vilje.
 
 **`services/WorkoutTimerService.kt`** — foreground service (`specialUse`), injicerer `TimerManager`
 og `UserPreferencesRepository`. Styres via `Intent`-actions fra `WorkoutSessionViewModel`.
 Eneste baggrundsarbejde i appen — **ingen WorkManager, ingen netværk.**
 
-**`ui/components/` (19 filer)** — designsystemet: `IronLogButtons`, `IronLogRows` (657 l.),
+**`ui/components/` (19 filer)** — designsystemet: `IronLogButtons`, `IronLogRows` (685 l.),
 `IronLogTextField`, `IronLogSettingRow`, `IronLogSheetHeader`, `IronLogConfirmDialog`,
-`IndustrialStepper`, `IndustrialSectionCard`, `CompactIndustrialTopBar`, `CustomNumpad` (384 l.),
+`IndustrialStepper`, `IndustrialSectionCard`, `CompactIndustrialTopBar`, `CustomNumpad` (387 l.),
 `ChipColors`, `FlowChipGroup`, `MetaBadges`, `Skeleton`, `EmptyStates`, `FadeEdges`,
 `MenuScrimOverlay`, `IncrementSelector`, `Formatters`.
 
-**`ui/theme/Theme.kt` (896 l.)** — eneste sted farver og typeskala må defineres. Håndhævet
-maskinelt af `gradle/design-rules.gradle.kts` (regler `K13-fontsize`, `K-color-literal`, TouchRole),
+**`ui/theme/Theme.kt` (917 l.)** — eneste sted farver og typeskala må defineres. Håndhævet
+maskinelt af `gradle/design-rules.gradle.kts` (regler `K13-fontsize`, `K-color-literal`, TouchRole, `checkDesignSync`),
 kørt via `./gradlew verifyDesign`. Undertrykkelse: `design-rules:allow <RULE-ID> — <grund>`.
 
 **`data/seed/`** — `DataSeeder` kaldes fra `MyMenuApp.onCreate()` på `Dispatchers.IO` og seeder kun
@@ -288,11 +287,11 @@ tomme tabeller. `MuscleGroupTargetSeedCallback` seeder mål ved `onCreate` af da
 
 | Type | Hvor | Værktøj |
 |---|---|---|
-| Domain-tests (25 klasser) | `test/…/domain/` | ren JUnit, ingen mocks |
+| Domain-tests (29 klasser) | `test/…/domain/` | ren JUnit, ingen mocks |
 | Repository-tests (6) | `test/…/data/repository/` | MockK mod DAO-interfaces |
-| ViewModel-tests (7) | ved siden af VM'en | MockK `relaxed = true` + `MainDispatcherRule` |
+| ViewModel-tests (10) | ved siden af VM'en | MockK `relaxed = true` + `MainDispatcherRule` |
 | Compose-UI-tests | `test/…/ui/screens/` | Robolectric + `createComposeRule` |
-| Screenshot-goldens (54 PNG) | `test/…/screenshots/` + `test/screenshots/` | Robolectric + Roborazzi |
+| Screenshot-goldens (66 PNG i 21 klasser) | `test/…/screenshots/` + `test/screenshots/` | Robolectric + Roborazzi |
 | Migration (9 tests) | `androidTest/…/MigrationTest.kt` | `MigrationTestHelper` — **kompileres, køres ikke** |
 
 **Testdoubles:** kun **én** håndskrevet fake — `FakeWorkoutPageLoader.kt`, som også ejer
@@ -307,8 +306,7 @@ under Robolectric — den eneste test der rører den rigtige DI-provider.
 0/null/false i stedet for at kaste. Nødvendigt fordi sæt-logning konstruerer en `Intent` —
 og prisen er at en test kan bestå uden at bevise noget om ægte framework-adfærd.
 
-**Uden direkte testklasse:** `AnalyticsViewModel` (1.238 l.), `SettingsViewModel`,
-`ExerciseRepository`, `TrainingProgramRepository`, `WorkoutRepository`, `MuscleGroupTargetRepository`.
+**Uden direkte testklasse:** `ExerciseRepository`, `TrainingProgramRepository`, `WorkoutRepository`, `MuscleGroupTargetRepository` (samtlige 10 `@HiltViewModel` har nu egen testklasse).
 
 ---
 
@@ -374,6 +372,6 @@ betyder; hvilke risici der er kendte og accepterede.
 bumpes · en fil krydser ~1.000 linjer · et repository får en ny forbruger · et Gradle-modul
 tilføjes. **Ikke** ved almindelige UI-ændringer.
 
-Tallene i [§ 0](#0-fakta-målt-ikke-skønnet) er øjebliksbilleder pr. 2026-08-21. Uenighed mellem
+Tallene i [§ 0](#0-fakta-målt-ikke-skønnet) er øjebliksbilleder pr. 2026-10-17. Uenighed mellem
 kortet og koden: **koden vinder** — og ret så kortet i samme commit, jf. `CLAUDE.md`'s
 "luk hovedbogen i samme commit som rettelsen".
