@@ -506,6 +506,7 @@ internal fun BackoffSetsInfoDialog(
                     Text(
                         "$count × $percent% of the top set",
                         style = MaterialTheme.typography.bodySmall.copy(
+                            fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.Bold
                         )
                     )
@@ -923,7 +924,7 @@ fun ProgramPeriodizationSheet(
             // Displays edited week/maxWeeks from local state, keeping macro-cycle on current.
             Text(
                 "Macro Cycle Week ${current.currentWeek} · Block Week $week/${selectedBlockType.maxWeeks}",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )

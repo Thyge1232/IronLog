@@ -726,6 +726,7 @@ fun ProgramBuilderContent(
                                 Text(
                                     text = volumeSummary.displayValue,
                                     style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFeatureSettings = "tnum",
                                         fontWeight = FontWeight.Bold
                                     ),
                                     color = MaterialTheme.colorScheme.onSurface,
