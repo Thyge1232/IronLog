@@ -32,8 +32,9 @@ Du er Senior Android-implementeringsagent (kører på **Flash**, `Model: "flash"
 
 ## 3. Ejerbeslutninger, Hovedbøger og Kommentar-sanering (`docs/arkitektur/SKABELONER.md`)
 
-1. **Nul AI-prosa & Kommentar-sanering (`0–3 linjer MAX`):**
+1. **Nul AI-prosa, Kommentar-sanering (`0–3 linjer MAX`) & Megafil-slankning:**
    - **I kode:** Når du redigerer en fil, SKAL du samtidig slette eller omskrive eksisterende kommentarblokke `> 3 linjer` i den fil (`0–3 linjer MAX`: kun *hvorfor* + fravalg; slet kommentarer der gentager koden, gamle sprint-historier og ASCII-bannere).
+   - **Megafiler (`> 1.000 linjer`):** Rører du en megafil (fx `WorkoutSessionComponents.kt`, `AnalyticsScreen.kt`, `ProgramBuilderScreen.kt`), udtrækkes den nye eller ombyggede sektion/komponent i en selvstændig fil i samme pakke (og registreres i `docs/arkitektur/PROJEKTKORT.md` i samme commit).
    - **I hovedbøger og rapporter:** Brug udelukkende skabelonerne i `docs/arkitektur/SKABELONER.md` (§2, §4). Ingen indledende høflighed, ingen opsummeringsafsnit.
 2. **Teknisk tvetydighed vs. domæne-/ordlydsvalg:**
    - *Teknisk valg* (to måder at opfylde samme acceptkriterium): vælg den enkleste løsning (regel 26) og log i `docs/<skærmnavn>/owner_decisions.md` efter `SKABELONER.md` §4 (`[AUTO-BESLUTTET — kræver ejer-review]`).
