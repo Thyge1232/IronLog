@@ -13,93 +13,43 @@ Du komplementerer `ui-builder`:
 - **`domain-builder` (dig):** Ejer beregningsmotorer, datamodeller, forretningsregler, Flow-pipelines, Room-transaktioner, AI-prompts og patches. Rører ALDRIG Compose UI.
 - **`ui-builder`:** Ejer skærme, Composable-funktioner, UI-state visualisering, tema, layout og styling.
 
-Denne skill bygger på **AGENTS.md / CLAUDE.md**. Hvor reglerne taler, vinder de altid.
-
----
+Denne skill bygger på **`AGENTS.md`** og **`docs/arkitektur/SKABELONER.md`**. Hvor reglerne taler, vinder de altid.
 
 ## 1. Inputs & Forudsætninger
 
-Før du rører en linje kode, skal du have læst og forstået:
-
-1. **Arkitektur & Dataflow:**
-   - Slå den berørte feature op i `docs/arkitektur/PROJEKTKORT.md` (filer, afhængigheder, testlandskab).
-   - Læs dataflowet og risikoprofilen i `docs/arkitektur/DATAFLOW-OG-RISICI.md`.
-2. **Eksisterende ejerbeslutninger:**
-   - Læs `docs/<område>/owner_decisions.md` for at undgå at genforeslå fravalgte løsninger.
-3. **Kaldsvej:**
-   - Find hele kæden fra ViewModel ned til Repository og DAO eller Domain-objekt.
-   - Påstår du at noget virker, skal du dokumentere hvem der sætter betingelsen, ikke kun hvor den læses.
-4. **Referencer:**
-   - `references/engines-and-dataflow.md` — specifikationer for nøglemotorer og dataflows.
-   - `references/domain-guardrails.md` — dybdegående guardrails for coroutines, Room og falsifikation.
-
----
+Før du rører en linje kode, skal du kun læse de linjeudsnit, din brief udpeger:
+1. **Arkitektur & Dataflow:** `docs/arkitektur/PROJEKTKORT.md` og `DATAFLOW-OG-RISICI.md`.
+2. **Eksisterende ejerbeslutninger:** `docs/<område>/owner_decisions.md`.
+3. **Kaldsvej:** Dokumentér både hvem der *sætter* betingelsen, og hvem der *læser* den (`fil:linje`).
+4. **Referencer (læses kun ved behov):** `references/engines-and-dataflow.md` og `references/domain-guardrails.md`.
 
 ## 2. Workflow
 
-Følg denne sekvens strengt:
-
-### Trin 1: Identificér lag og snitflader
-- **Domain (`domain/`):** Rene Kotlin-objekter og -funktioner uden Android-afhængigheder (`ProgressionEngine`, `AnalyticsCalculator`, `OneRMCalculator`, `VolumeTolerance`). Skal kunne testes med plain JUnit4.
-- **Data (`data/`):** Room-entiteter (`@Serializable`), DAO-interfaces, og repositories (`LoggingRepository`, `AnalyticsRepository`, `BackupRepository`). Håndterer transaktioner (`db.withTransaction`) og datakilder.
-- **ViewModel (`ui/screens/**/`):** Orkestrering af flows, UI-state (`StateFlow`), og event-håndtering. Flyt beregninger ud i domain frem for at lade ViewModels svulme op.
-
-### Trin 2: Tjek genbrug (Regel 14)
-- **Ingen ny definition af noget der allerede findes.**
-- Søg altid efter eksisterende formatering (`Formatters.kt`: `formatWeight`, `formatRpe`, `fmtInc`), afrunding (`ProgressionEngine.floorToIncrement`), konstanter (`HardSetConstants`), eller datoomregninger (`Converters.kt`, `RotationCalculator`).
-- Er en funktion intern i et andet modul men genbrugelig, gøres den `internal` og genbruges frem for at kopiere den.
-
-### Trin 3: Byg Flow / StateFlow / Coroutines sikkert
-- Injektér altid dispatchers via Hilt (`@Named("io_dispatcher")`, `@Named("default_dispatcher")`, `@Named("main_dispatcher")`). Brug ALDRIG hardcoded `Dispatchers.IO` i repositories eller ViewModels.
-- Skrivninger på kritiske loops (f.eks. set completion) skal beskyttes mod race conditions med `Mutex` eller serialiseres over Channels (`toggleDbChannel`).
-- Optimistisk UI-opdatering skal følges af transaktionel database-persistens (`db.withTransaction`).
-
-### Trin 4: Sikr rapporter og AI-data
-- **Deterministisk formatering:** Alle tal og flydende tal skal formateres med eksplicit `Locale.US` (regel 28). Undgå komma-formatering (`da-DK`), som knækker parsere og AI-prompts.
-- **Validering:** AI patches og eksterne inputs skal valideres via `AiPatchValidator` inden de anvendes på databasen. Ingen rå model-outputs må skrives direkte til Room.
-- **RPE & 1RM konsistens:** Brug altid de etablerede beregnere (`RpeAdherenceCalculator`, `OneRMCalculator`), så session summary, AI-eksport og analytics viser identiske tal.
-
-### Trin 5: Log beslutninger og fravalg
-- Opret eller opdater `docs/<område>/owner_decisions.md` og `docs/<område>/implementation_log.md`.
-- **Fravalgene er vigtigst:** Dokumentér hvilke alternativer der blev overvejet og hvorfor de faldt.
-- Træffer du en beslutning der ændrer forretningslogik, markér den med `[AUTO-BESLUTTET - Kræver ejer-review]`.
-
-### Trin 6: Skriv dækkende tests
-- Domain-logik testes med ren JUnit4 uden mocks.
-- Test kanten, ikke kun midten: 0-input, negative værdier, clamp-grænser, tomme lister, nullables.
-- Repository testes med MockK (`mockkStatic("androidx.room.RoomDatabaseKt")` ved `withTransaction`).
-- ViewModel testes med `MainDispatcherRule` og delt `UnconfinedTestDispatcher`.
-- Falsificér testen: Verificér at testen fejler hvis du ændrer logikken.
-
----
+1. **Identificér lag:** Domain (`domain/` — ren Kotlin, plain JUnit4) · Data (`data/` — Room entities/DAOs/repositories, `db.withTransaction`) · ViewModel (`ui/screens/**/` — `StateFlow`/events; flyt beregninger til `domain/`).
+2. **Genbrug eksisterende logik (Regel 14):** Søg først i `Formatters.kt` (`formatWeight`, `formatRpe`, `fmtInc`), `ProgressionEngine.floorToIncrement`, `HardSetConstants`, `Converters.kt`, `RotationCalculator`.
+3. **Coroutines & Flows:** Injicér altid `@Named("io_dispatcher")`, `@Named("default_dispatcher")`, `@Named("main_dispatcher")` og `TimeSource`. Beskyt kritiske loops med `Mutex` eller `Channel`.
+4. **Rapporter & AI-data:** Eksplicit `Locale.US` på al formatering (regel 28); valider eksterne patches med `AiPatchValidator`; brug `RpeAdherenceCalculator` og `OneRMCalculator`.
+5. **Kommentar-sanering (`0–3 linjer MAX`) & Nul AI-prosa:**
+   - I enhver fil du redigerer, SKAL du samtidig slette eller omskrive eksisterende kommentarblokke `> 3 linjer` (`0–3 linjer MAX`: kun *hvorfor* + fravalg; slet kommentarer der gentager koden eller historiske essays).
+   - Log beslutninger og fravalg i `docs/<område>/owner_decisions.md` og `implementation_log.md` på maks. 8 linjer pr. post efter `docs/arkitektur/SKABELONER.md` §4 (`[AUTO-BESLUTTET — kræver ejer-review]`).
+6. **Skriv dækkende tests:** Domain med plain JUnit4; Repository med MockK (`mockkStatic("androidx.room.RoomDatabaseKt")`); ViewModel med delt `UnconfinedTestDispatcher` og `Turbine`. Falsificér testen mod grænseværdier.
 
 ## 3. Guardrails (Do's & Don'ts)
 
-- **Rør ALDRIG Compose UI eller styling:** Hvis en opgave kræver nye composables, layout eller UI-justeringer, afgrænser `domain-builder` sig til datamodeller og logik, og overlader UI-arbejdet til `ui-builder`.
-- **Kør ALDRIG `connectedAndroidTest` eller `connectedDebugAndroidTest`:** AGP afinstallerer APK'en og sletter databasen (katastrofen 2026-08-12, hvor 7.799 sæt gik tabt).
-- **Ingen floating point unøjagtighed i vægte og procenter:** Brug `ProgressionEngine.floorToIncrement(value, inc)` med epsilon (`1e-9`) til trin-beregninger. Sammenlign aldrig floats direkte med `==`; brug tolerancebånd (fx `abs(v) < 0.001f` eller `isOverTargetEffort`).
-- **Del ÉN `UnconfinedTestDispatcher` i tests:** MainDispatcherRule, konstruktørens injicerede dispatchers og `runTest` skal have samme instans (regel 5).
-- **Rør ALDRIG `runTest`/`advanceUntilIdle()` på `WorkoutSessionViewModel`:** Midnats-løkken hænger suiten uden stack trace (regel 27). Brug ikke-suspend `@Test` + `scheduler.runCurrent()`.
-- **Ingen uregistrerede Room-ændringer:** Ændres en `@Entity`, SKAL der skrives en migration i `data/local/migrations/`, den skal registreres i `AppDatabase.ALL_MIGRATIONS`, og `AppDatabase.version` skal bumpes. Der er ingen `fallbackToDestructiveMigration()`.
+- **Rør ALDRIG Compose UI eller styling** — overlad UI til `ui-builder`.
+- **Kør ALDRIG `connectedAndroidTest` / `connectedDebugAndroidTest`** (sletter ejerens database; regel 3b).
+- **Ingen direkte float-lighed (`==`):** Brug `ProgressionEngine.floorToIncrement(value, inc)` med epsilon (`1e-9`) eller tolerancebånd.
+- **Del ÉN `UnconfinedTestDispatcher` i tests (regel 5)** og brug **aldrig** `runTest`/`advanceUntilIdle()` på `WorkoutSessionViewModel` (regel 27 — brug `scheduler.runCurrent()`).
+- **Room-ændringer:** Skriv altid migration i `data/local/migrations/`, registrér i `AppDatabase.ALL_MIGRATIONS`, bump `AppDatabase.version`, og opdatér `docs/baseline.md` i samme commit.
 
----
+## 4. Verifikation og Aflevering (`SKABELONER.md` §2)
 
-## 4. Verifikation
-
-Efter kodeændringer verificeres:
-1. **Målrettet test:**
+1. **Kommentar- og antipattern-gate på ændrede filer (skal give `0` hits):**
+   ```bash
+   python tools/detect_antipatterns.py <ændrede-filer>
+   ```
+2. **Målrettet test (ved parallel kørsel, regel 9):**
    ```bash
    ./gradlew testDebugUnitTest --tests "com.example.mymenuapp.domain.<Klasse>Test"
    ```
-2. **Antipattern-tjek:**
-   ```bash
-   python tools/detect_antipatterns.py
-   ```
-3. **Fuld verifikation (køres af orkestrator / sequential gate):**
-   ```bash
-   ./gradlew testDebugUnitTest
-   ./gradlew assembleDebug
-   ./gradlew verifyDesign
-   ./gradlew printTestCount
-   ```
-   *Husk: Kør aldrig to `./gradlew` kommandoer samtidigt på Windows (regel 9).*
+3. **Afleveringsrapport (maks. 30 linjer, jf. `docs/arkitektur/SKABELONER.md` §2):** Aflevér kun de 4 felter (`Løsning`, `Konfidens`, `Usikkerheder`, `Mandat`) uden AI-prosa.

@@ -50,11 +50,10 @@ En påstand om kontrast, afstand eller størrelse er kun gyldig, når den er **m
 
 ## 5. Leverance (`handoffs/<skærmnavn>-handoff.md` + `review-evidence.md`)
 
-Strukturér handoff-dokumentet skarpt uden kodeblokke:
-1. **Input-status & Kontekst:** ADB/kode-kilder, temaer tjekket, læste `owner_decisions.md`-poster.
-2. **Executive Summary:** Score (`1.0–5.0`, maks. `2.0` ved ≥ 2 HIGH-blokkere) og vigtigste fund.
-3. **Målte fund (UI/Ergonomi, Skærmhelhed, Ordlyd, State-gaps):** Med eksakte dp/kontrast-tal fra `ui-measure` og kildehenvisning (`fil:linje`).
-4. **Hvad der virker (Bevar dette):** 2–3 konkrete styrker ved skærmen, som `ui-builder` ikke må ødelægge.
-5. **Prioriteret Action-tabel & Specifikation pr. ID:**
-   - Kolonner: `ID | Severity (Critical/High/Medium/Low) | Component | Problem (målt) | Måltilstand & Specifikation | Acceptkriterium (målbart)`.
-6. **Opdatér `docs/<skærmnavn>/review-evidence.md`:** Eksakt liste over de screenshots (`-foer.png` / `-efter-<fase>.png`), dumps og token-/Roborazzi-målinger, som `ux-qa` skal verificere hvert ID imod.
+Følg skabelonen i **`docs/arkitektur/SKABELONER.md` §3** strengt (maks. **80 linjer**, nul AI-prosa, ingen kodeblokke):
+1. **Header & Kontekst (3 linjer):** Score (`1.0–5.0`, maks. `2.0` ved ≥ 2 HIGH-blokkere), temaer målt, læste `owner_decisions.md`-poster og ADB/token-kilder.
+2. **Bevar dette (2–3 bullets, 1 linje hver):** Konkrete styrker ved skærmen, som `ui-builder` ikke må ødelægge.
+3. **Action-tabel (eneste specifikation — ingen prosa uden for tabellen):**
+   - Kolonner: `| ID | Sev | Fil:Linje | Målt problem (tal/token) | Måltilstand (token/dp/komponent) | Acceptkriterium (målbart) |`.
+4. **Fravalg (1–3 bullets):** Hvad runden bevidst ikke rører.
+5. **Opdatér `docs/<skærmnavn>/review-evidence.md`:** Eksakt liste over screenshots (`-foer.png` / `-efter-<fase>.png`), dumps og token-/Roborazzi-målinger, som `ux-qa` skal verificere hvert ID imod.

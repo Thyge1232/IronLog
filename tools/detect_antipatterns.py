@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """
-IronLog & Impeccable Anti-Pattern Detector
-Scans Kotlin Composable files in app/src/main/java for common AI-slop anti-patterns:
-1. Hardcoded Color(0x...) outside Theme.kt/Color.kt
-2. Cards-inside-Cards syndrome
-3. Missing tabular numbers (tnum) on DataFontFamily
-4. Sub-44dp touch targets on clickable list elements
+IronLog Anti-Pattern & Prose Comment Scanner.
+Brug:
+  python tools/detect_antipatterns.py                  # Scanner hele app/src/main/java
+  python tools/detect_antipatterns.py <fil1.kt> ...    # Scanner angivne filer inkl. >3-linjers kommentarblokke
 """
 
 import os
@@ -14,108 +12,122 @@ import sys
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC_DIR = os.path.join(REPO_ROOT, "app", "src", "main", "java")
+MAX_COMMENT_LINES = 3
 
 findings = []
 
-def scan_file(filepath):
+def check_dp_val(dp_str, text_context):
+    val = float(dp_str)
+    if val in (0.0, 1.0, 2.0) or (val % 4.0 == 0.0):
+        return True
+    if val == 3.0 and ("vertical = 3.dp" in text_context or "vertical = 3." in text_context or "vertical = 3" in text_context):
+        return True
+    if val == 6.0 and ("horizontal = 6.dp, vertical = 2.dp" in text_context or "horizontal = 6." in text_context or "horizontal = 6" in text_context):
+        return True
+    return False
+
+def scan_file(filepath, check_comments=False):
     relpath = os.path.relpath(filepath, REPO_ROOT).replace("\\", "/")
-    
-    # Ignore Theme.kt, Color.kt and files under ui/theme for theme-level declarations
     is_theme_dir = "ui/theme" in relpath
     is_theme_file = "Theme.kt" in filepath or "Color.kt" in filepath or is_theme_dir
-    
+
     with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
         lines = f.readlines()
-        
+
+    # 0. Check contiguous comment blocks > MAX_COMMENT_LINES (3 lines)
+    if check_comments:
+        c_start = None
+        for idx, line in enumerate(lines, 1):
+            s = line.strip()
+            is_comment = s.startswith("//") or s.startswith("/*") or s.startswith("*") or s.endswith("*/")
+            if is_comment:
+                if c_start is None:
+                    c_start = idx
+            else:
+                if c_start is not None:
+                    c_len = idx - c_start
+                    if c_len > MAX_COMMENT_LINES:
+                        findings.append((
+                            relpath,
+                            c_start,
+                            "PROSE_COMMENT_BLOCK",
+                            f"Kommentarblok på {c_len} linjer (linje {c_start}-{idx-1}, max {MAX_COMMENT_LINES} tilladt — slet eller forkort til 0-3 linjer)"
+                        ))
+                    c_start = None
+        if c_start is not None and (len(lines) + 1 - c_start) > MAX_COMMENT_LINES:
+            c_len = len(lines) + 1 - c_start
+            findings.append((
+                relpath,
+                c_start,
+                "PROSE_COMMENT_BLOCK",
+                f"Kommentarblok på {c_len} linjer (linje {c_start}-{len(lines)}, max {MAX_COMMENT_LINES} tilladt)"
+            ))
+
     in_padding = 0
     for idx, line in enumerate(lines, 1):
         stripped = line.strip()
         if stripped.startswith("//") or stripped.startswith("*") or stripped.startswith("/*") or stripped.startswith("import "):
             continue
 
-        # 1. Hardcoded Color literals outside Theme
         if not is_theme_file and re.search(r'Color\s*\(\s*0x[0-9a-fA-F]{6,8}\s*\)', line):
-            findings.append((relpath, idx, "HARDCODED_COLOR", "Hardcoded Color(0x...) literal found outside Theme.kt/Color.kt"))
-            
-        # 2. Raw hex strings in UI code (e.g. "#FFFFFF")
-        if not is_theme_file and re.search(r'"#[0-9a-fA-F]{6}"', line) and not "fontFeatureSettings" in line:
-            findings.append((relpath, idx, "RAW_HEX_STRING", "Raw hex color string found in UI composable"))
-            
-        # 3. DataFontFamily without tnum
-        if "DataFontFamily" in line and not "fontFeatureSettings" in line and not is_theme_file:
-            # Check if tnum is defined within the surrounding lines (e.g. within same style/copy block)
+            findings.append((relpath, idx, "HARDCODED_COLOR", "Hardcoded Color(0x...) uden for ui/theme/"))
+
+        if not is_theme_file and re.search(r'"#[0-9a-fA-F]{6}"', line) and "fontFeatureSettings" not in line:
+            findings.append((relpath, idx, "RAW_HEX_STRING", "Rå hex-farvestreng i UI-composable"))
+
+        if "DataFontFamily" in line and "fontFeatureSettings" not in line and not is_theme_file:
             start_idx = max(0, idx - 4)
             end_idx = min(len(lines), idx + 4)
-            context = "".join(lines[start_idx:end_idx])
-            if "tnum" not in context:
-                findings.append((relpath, idx, "MISSING_TNUM", "DataFontFamily used without explicit fontFeatureSettings = 'tnum'"))
+            if "tnum" not in "".join(lines[start_idx:end_idx]):
+                findings.append((relpath, idx, "MISSING_TNUM", "DataFontFamily uden fontFeatureSettings = 'tnum'"))
 
-        # 4. Ad-hoc TextStyle(...) outside ui/theme/
         if not is_theme_dir and re.search(r'\bTextStyle\s*\(', line):
-            findings.append((relpath, idx, "ADHOC_TEXTSTYLE", "Direct TextStyle(...) construction found outside ui/theme/ (use or copy MaterialTheme.typography instead)"))
-
-        # 5. Off-grid padding literals breaking 4/8dp standard spacing scale
-        # Scanner extracts dp literals inside padding(...) and PaddingValues(...)
-        # Approved optical micro-paddings:
-        # - 0.dp, 1.dp, 2.dp
-        # - Multiples of 4.dp (4.dp, 8.dp, 12.dp, 16.dp, 20.dp, 24.dp, 28.dp, 32.dp, etc.)
-        # - 3.dp if line contains 'vertical = 3.dp' or 'vertical = 3.'
-        # - 6.dp if line contains 'horizontal = 6.dp, vertical = 2.dp' or 'horizontal = 6.'
-        def check_dp_val(dp_str, text_context):
-            val = float(dp_str)
-            if val in (0.0, 1.0, 2.0) or (val % 4.0 == 0.0):
-                return True
-            if val == 3.0 and ("vertical = 3.dp" in text_context or "vertical = 3." in text_context or "vertical = 3" in text_context):
-                return True
-            if val == 6.0 and ("horizontal = 6.dp, vertical = 2.dp" in text_context or "horizontal = 6." in text_context or "horizontal = 6" in text_context):
-                return True
-            return False
+            findings.append((relpath, idx, "ADHOC_TEXTSTYLE", "Direkte TextStyle(...) uden for ui/theme/"))
 
         if re.search(r'\b(?:padding|PaddingValues)\s*\(', line):
-            # Check closed padding calls on this line
             for m in re.finditer(r'\b(?:padding|PaddingValues)\s*\(([^)]*)\)', line):
                 for dp_m in re.finditer(r'(\d+(?:\.\d+)?)\.dp\b', m.group(1)):
                     if not check_dp_val(dp_m.group(1), line):
-                        findings.append((relpath, idx, "HARDCODED_OFFGRID_PADDING", f"Off-grid padding literal {dp_m.group(1)}.dp found (violates 4/8dp standard spacing scale: xs=4, sm=8, md=16, lg=24, xl=32)"))
-            # If padding is multi-line (unclosed)
+                        findings.append((relpath, idx, "HARDCODED_OFFGRID_PADDING", f"Off-grid padding {dp_m.group(1)}.dp (brug 4/8dp skala)"))
             net_paren = line.count('(') - line.count(')')
             if net_paren > 0:
                 in_padding += net_paren
                 opens = [m.start() for m in re.finditer(r'\b(?:padding|PaddingValues)\s*\(', line)]
                 if opens:
-                    last_open = opens[-1]
-                    unclosed_part = line[last_open:]
-                    for dp_m in re.finditer(r'(\d+(?:\.\d+)?)\.dp\b', unclosed_part):
+                    for dp_m in re.finditer(r'(\d+(?:\.\d+)?)\.dp\b', line[opens[-1]:]):
                         if not check_dp_val(dp_m.group(1), line):
-                            findings.append((relpath, idx, "HARDCODED_OFFGRID_PADDING", f"Off-grid padding literal {dp_m.group(1)}.dp found (violates 4/8dp standard spacing scale: xs=4, sm=8, md=16, lg=24, xl=32)"))
+                            findings.append((relpath, idx, "HARDCODED_OFFGRID_PADDING", f"Off-grid padding {dp_m.group(1)}.dp (brug 4/8dp skala)"))
         elif in_padding > 0:
             in_padding += line.count('(') - line.count(')')
             for dp_m in re.finditer(r'(\d+(?:\.\d+)?)\.dp\b', line):
                 if not check_dp_val(dp_m.group(1), line):
-                    findings.append((relpath, idx, "HARDCODED_OFFGRID_PADDING", f"Off-grid padding literal {dp_m.group(1)}.dp found (violates 4/8dp standard spacing scale: xs=4, sm=8, md=16, lg=24, xl=32)"))
+                    findings.append((relpath, idx, "HARDCODED_OFFGRID_PADDING", f"Off-grid padding {dp_m.group(1)}.dp (brug 4/8dp skala)"))
             if in_padding <= 0:
                 in_padding = 0
 
 def main():
-    for root, _, files in os.walk(SRC_DIR):
-        for file in files:
-            if file.endswith(".kt"):
-                scan_file(os.path.join(root, file))
-                
-    print("==================================================")
-    print("  IronLog & Impeccable Anti-Pattern Scan Results  ")
-    print("==================================================")
-    
+    args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    check_comments = "--comments" in sys.argv[1:] or len(args) > 0
+
+    if args:
+        for arg in args:
+            full = arg if os.path.isabs(arg) else os.path.join(REPO_ROOT, arg)
+            if os.path.isfile(full):
+                scan_file(full, check_comments=True)
+    else:
+        for root, _, files in os.walk(SRC_DIR):
+            for file in files:
+                if file.endswith(".kt"):
+                    scan_file(os.path.join(root, file), check_comments=check_comments)
+
     if not findings:
-        print("[OK] No anti-patterns found! Codebase is 100% clean.")
+        print("[OK] 0 anti-patterns og 0 kommentarblokke > 3 linjer.")
         return 0
-        
-    print(f"[WARN] Found {len(findings)} potential anti-pattern(s):\n")
+
+    print(f"[WARN] Fandt {len(findings)} fund:\n")
     for file, line, rule, desc in findings:
         print(f"  [{rule}] {file}:{line} -> {desc}")
-        
-    print("==================================================")
-    return 0
+    return 1 if args else 0
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -39,11 +39,12 @@ En plan er en **arbejdsordre**: en session eller subagent uden denne samtale ska
    - Navngiv nærliggende fristelser, som bevidst holdes ude af scope, med én linjes begrundelse (så `ui-builder`/`domain-builder` ikke udvider runden undervejs).
 
 6. **Slut med NÆSTE HANDLING — og afvent brugerens `"Go"`.**
-   - Planen slutter med ét konkret næste skridt (fx oprettelse af worktree og subagent-kald med modelvalg: **Argon** (`Model: "inherit"` / `"pro"`) til review/QA, **Flash** (`Model: "flash"`) til al implementering i `ui-builder`, `domain-builder` og `testing`).
+   - Planen slutter med ét konkret næste skridt (oprettelse af worktree og subagent-brief efter **`docs/arkitektur/SKABELONER.md` §1** på maks. 25 linjer uden kodestumper i prompten: **Argon** (`Model: "inherit"` / `"pro"`) til review/QA, **Flash** (`Model: "flash"`) til al implementering i `ui-builder`, `domain-builder` og `testing`).
    - Ingen produktionskode skrives før brugeren har givet `"Go"`.
 
 ## Må ikke
 
+- Skrive AI-prosa eller indsætte rå kildekode i subagent-briefs (peg kun på `fil:linje`, jf. `SKABELONER.md` §1).
 - Skrive *"byg X"* eller citere et testtal/status uden at have verificeret det i koden og `docs/baseline.md` i denne session.
 - Bruge vage verber (*sikr, forbedr, optimér*) som acceptkriterium.
 - Planlægge to samtidige fulde `./gradlew`-kørsler på tværs af parallelle subagenter (regel 9 — parallelle agenter kører målrettede `--tests` eller `detect_antipatterns.py`; hovedsessionen kører de 3 porte sekventielt).

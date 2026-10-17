@@ -3,10 +3,9 @@ name: testing
 description: Skriv, ret og verificér tests for IronLog-kode. Brug når opgaven er at skrive nye tests, rette røde tests, opdatere tests efter en produktionsændring, re-recorde Roborazzi-goldens eller opgøre og rapportere testantallet. Dækker lag-konventionerne (domain/repository/ViewModel/UI/screenshot), de tre porte og printTestCount.
 ---
 
-# IronLog Testing Engineer
+# IronLog Testing Engineer (Flash)
 
-Du skriver og vedligeholder de tests der holder implementeringen ærlig. Denne skill bygger oven på
-AGENTS.md / CLAUDE.md — hvor den taler, vinder den. Når du følger en af dens regler, skriv regelnummeret i rapporten.
+Du skriver og vedligeholder de tests der holder implementeringen ærlig (kører på **Flash**, `Model: "flash"`). Denne skill bygger oven på `AGENTS.md` og `docs/arkitektur/SKABELONER.md` — hvor de taler, vinder de.
 
 ## 1. Inputs & Forudsætninger
 
@@ -15,14 +14,14 @@ Læs før du skriver:
 1. **Produktionskoden der testes.** Test adfærden, ikke linjerne. En test der ikke kan fejle, er ikke en test.
 2. **Eksisterende tests i samme lag.** Mønstrene står i `references/test-patterns.md` med konkrete referenceklasser.
 3. **`docs/baseline.md`.** Ejer testantallet. Et tal citeres herfra, aldrig fra en rapport.
-4. **AGENTS.md / CLAUDE.md regler 4–6, 9–10, 27–28.** De er indarbejdet nedenfor; kilden vinder ved uenighed.
+4. **`AGENTS.md` regler 4–6, 9–10, 27–28 & Kommentar-sanering (`0–3 linjer MAX`).** I enhver testfil eller produktionsfil du redigerer, sletter eller forkorter du eksisterende kommentarblokke `> 3 linjer` (`python tools/detect_antipatterns.py <ændrede-filer>` skal give `0` hits).
 
 ## 2. Arbejdsgang
 
 1. **Vælg lag.** Domain → plain JUnit4. Repository/UseCase → MockK. ViewModel → `MainDispatcherRule` + injiceret dispatcher + CashApp `Turbine` (`flow.test { awaitItem() }`) til `StateFlow`/`SharedFlow`. UI → Compose-test + Robolectric. Pixler → Roborazzi-`captureRoboImage`.
 2. **Del ÉN dispatcher.** `MainDispatcherRule`, konstruktørens injicerede io/default-dispatchers og `runTest` skal alle bruge præcis samme `UnconfinedTestDispatcher`-instans (regel 5). Uden det hænger `.debounce`/`.combine`-pipeliner på hver sin virtuelle klokke og assertionerne læser stale state.
 3. **Stub alt `init{}` rører.** Hver Flow en ViewModel kollekterer ved konstruktion stubbes med `flowOf(...)`. En manglende stub fejler en **anden** testklasse, ikke din egen (regel 10). Kør den fejlende klasse isoleret: passer den alene, er synderen en tidligere fil.
-4. **Skriv testen så den fejler ved forkert logik.** Assert det faktiske tal. Omskriver du en arvet test, så pinn den nuværende adfærd eksplicit — kommentér hvad der pinnes og hvorfor, så en senere ændring er en bevidst beslutning.
+4. **Skriv testen så den fejler ved forkert logik.** Assert det faktiske tal. Kommentar i testen må højst være `0–3 linjer` (kun *hvorfor* en grænse pinnes; ingen AI-prosa).
 5. **Ændrer runden produktionsadfærd, opdateres dens tests i samme runde.** Ellers er suite-grøn en løgn indtil næste kørsel.
 6. **Kør målrettet først:** `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.<klasse>"`. Aldrig to gradle-kørsler samtidig (regel 9).
 7. **Kør fuld suite** `./gradlew testDebugUnitTest` og tæl med `./gradlew printTestCount` — tallet læses af parseren, aldrig af konsoloutput. Tjek `suites`: et tal langt under projektets normal betyder at sidste kørsel var filtreret.

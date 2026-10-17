@@ -14,7 +14,7 @@
 | `docs/arkitektur/PROJEKTKORT.md` & `DATAFLOW-OG-RISICI.md` | skærme, ViewModels, DI-graf, repositories/DAOs, dataflows og hotspots | i **samme commit** ved ny/fjernet VM, DAO, repo, migration eller fil >1.000 linjer |
 | `DESIGN.md` & `PRODUCT.md` | design-systemet (tokens, K13-typografi, spacing) og produktets rammer | i **samme commit** som tokens i `Theme.kt` (`checkDesignSync`) eller produktscope ændres |
 | `docs/<skærm>/owner_decisions.md`, `implementation_log.md`, `qa-report.md` | ejerbeslutninger (inkl. fravalg), kandidatfund, QA-domme og handoffs | åbne poster lukkes i **samme commit** som rettelsen; afsluttede runder arkiveres til `docs/arkiv/` |
-| `docs/arkitektur/REGLER-HISTORIK-OG-BAGGRUND.md` | nummererede regler 1–31 med hændelser, UX-pipeline-stier, gamle §-numre | når en nummereret regel tilføjes eller uddybes |
+| `docs/arkitektur/SKABELONER.md` & `REGLER-HISTORIK-OG-BAGGRUND.md` | faste skabeloner (briefs, aflevering, handoffs, logs, kommentarer) + historiske regler 1–31 | når en skabelon eller nummereret regel tilføjes |
 
 **Hvor tingene ligger:** `app/src/main/java/com/example/mymenuapp/` (`data/local/` Room DAOs/entities · `data/repository/` domæne-repositories · `domain/` ren forretningslogik · `ui/screens/<feature>/` Compose + `@HiltViewModel` · `ui/theme/` tokens · `di/` Hilt-moduler; package er `com.example.mymenuapp`, `applicationId` er `com.example.ironlog`) · `app/src/test/screenshots/` (Roborazzi-goldens) · `.agents/skills/` (SSOT for projektets 14 skills; spejles til `.claude/skills/` via `sync-agent-rules.sh`) · `tools/` (`open-items.sh`, `detect_antipatterns.py`, `new-worktree.sh`, `sync-agent-rules.sh`).
 
@@ -41,27 +41,33 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 
 ## 3. Bindende regler
 
-### Roller og ansvar
+### Roller, ansvar og nul AI-prosa
 
 - **Brugeren** sætter retning, prioriterer og giver eksplicit `"Go"` før ny implementation.
 - **Argon (orkestrator med ansvar / den ledende session)** planlægger (`planlaegning`), briefer, reviewer (`ux-review`, `ux-qa`, `holistic-app-review`, `training-product-review`), efterprøver leverancer (`laeg-agentarbejde-ind`), kører de tre porte sekventielt i hovedtræet og lander på `main`. Den skriver **aldrig** produktionskode eller adfærdsændringer i hovedtråden — kun hovedbøger (`docs/`), kommentarer og bevist død kode (med grep-søgningen citeret). En enkelt lille rettelse, der ikke kan bære en subagent-koldstart, er eneste undtagelse.
-- **Pragmatisk før overkompliceret (regel 26):** mindste ændring der opfylder acceptkriteriet. Ingen ekstra parametre, abstraktioner eller hjælpefunktioner til én kalder. Brug projektets importerede biblioteker (`Haze` til glassmorphism/blur, `androidx.graphics:graphics-shapes` til polygoner/morphing, `icons-lucide` til ikoner, `Turbine` til Flow-tests) frem for at kode dem fra bunden. Ingen unødig prosa i UI-copy (undertitler kun når rækkens navn ikke forklarer adfærden), kodekommentarer (1–3 linjer: *hvorfor* + fravalget) eller svar.
+- **Pragmatisk før overkompliceret (regel 26):** mindste ændring der opfylder acceptkriteriet. Ingen ekstra parametre, abstraktioner eller hjælpefunktioner til én kalder. Brug projektets importerede biblioteker (`Haze` til glassmorphism/blur, `androidx.graphics:graphics-shapes` til polygoner/morphing, `icons-lucide` til ikoner, `Turbine` til Flow-tests) frem for at kode dem fra bunden. Ingen unødig prosa i UI-copy (undertitler kun når rækkens navn ikke forklarer adfærden).
+- **Nul AI-prosa & Kommentar-sanering (0–3 linjer MAX):**
+  - **Ingen AI-prosa** i svar, briefs, rapporter, hovedbøger eller kodekommentarer — kun `fil:linje`, målte tal, tabeller og dokumentreferencer (`docs/arkitektur/SKABELONER.md`).
+  - **Kodekommentarer (inkl. KDoc) må være 0–3 linjer max:** kun ikke-indlysende *hvorfor* (invariant/grænse) + evt. pointer til hovedbog (`Se docs/<skærm>/owner_decisions.md #ID`). Ingen historiske essays eller dagbogsnoter i koden.
+  - **Løbende kommentar-oprydning ved filredigering:** Hver gang en subagent (`Flash`) redigerer en fil, **skal** den i samme commit slette eller skære eksisterende gamle kommentarblokke > 3 linjer i den berørte fil ned til 0–3 linjer (verificeres med `python tools/detect_antipatterns.py <ændrede-filer>`).
 - **Udfordr præmissen med målinger og `fil:linje` (regel 23, 31):** en opgaveseddel eller et tidligere review er en påstand, ikke evidens. Tjek altid `docs/<område>/owner_decisions.md` og koden før du planlægger eller bygger.
 - **Radiotavshed ved subagent-start:** når en subagent affyres via `invoke_subagent`, sendes ingen mellemliggende statusbeskeder til brugeren; svaret gives først, når subagenten er 100 % færdig og efterprøvet.
 
-### Grene og fletning
+### Grene, subagent-kommunikation og fletning
 
 - **Ét worktree pr. skrivende subagent (regel 18, 19, 19c):** oprettes fra hovedtræet med `bash tools/new-worktree.sh <slug>` på grenen `agents/<slug>`. Bliv i dit eget træ; slet aldrig et træ du ikke selv oprettede.
-- **Aflevering følger `levering-og-efterproevning`:** 4 faste felter (`Løsning` inkl. fravalg, `Konfidens` med genkørbar kommando og kontrafaktisk linje, `Usikkerheder` / `[UMÅLT]`, `Mandat`) ≤ 60 linjer + `Nye fælder og opdagelser` i `implementation_log.md`.
-- **Efterprøvning, fletning og oprydning følger `laeg-agentarbejde-ind`:** `LAV` læses først og merges ikke; `MIDDEL`/`HØJ` efterprøves med diff, mutationsprøve og de 3 porte + `printTestCount` i hovedtræet før `git merge --no-ff` og Git Bash `rm -rf` + `git branch -d`.
+- **Stram kommunikation via `docs/arkitektur/SKABELONER.md`:**
+  - **Brief (`Argon → Flash`, §1):** Maks. **25 linjer**. Giv kun eksakte filstier og linjeintervaller (`Fil.kt:120-160`), aldrig rå kodeblokke eller lange forklaringer i prompten.
+  - **Aflevering (`Flash → Argon`, §2 / `levering-og-efterproevning`):** Maks. **30 linjer**. Kun de 4 faste felter (`Løsning` inkl. kommentar-sanering og fravalg, `Konfidens` med kommando og kontrafaktisk linje, `Usikkerheder` / `[UMÅLT]`, `Mandat`).
+- **Efterprøvning, fletning og oprydning følger `laeg-agentarbejde-ind`:** `LAV` læses først og merges ikke; `MIDDEL`/`HØJ` efterprøves med diff, mutationsprøve, kontrol af 0 kommentarblokke > 3 linjer og de 3 porte + `printTestCount` i hovedtræet før `git merge --no-ff` og Git Bash `rm -rf` + `git branch -d`.
 - **Eksplicitte filstier ved commit (regel 18, 25):** brug aldrig `git add -u`, `git add -A` eller `/commit`-plugins. Kør altid `git diff --cached --name-status` før `git commit`. Ved afvist push: kør `git reflog` før nyt forsøg (regel 19b).
 
 ### Subagenter og modeller
 
 - **Model-routing (eksplicit brugerkrav — Argon & Flash):**
   - **Argon (`Model: "inherit"` når hovedsessionen kører Argon, ellers `Model: "pro"`):** Er orkestrator med det fulde ansvar og kører al planlægning (`planlaegning`), efterprøvning (`laeg-agentarbejde-ind`), review, critique og QA (`ux-review`, `ux-qa`, `holistic-app-review`, `training-product-review`).
-  - **Flash (`Model: "flash"`):** Foretager **AL implementering**, kodning, testskrivning og research (`ui-builder`, `domain-builder`, `testing`, `research`) ud fra en nøje detaljeret plan/handoff fra Argon.
-- **Ingen samtidige fulde Gradle-kørsler (regel 9):** to parallelle `./gradlew` på samme maskine kolliderer på `build/kspCaches` og Kotlin-daemonen. Parallelle subagenter kører `python tools/detect_antipatterns.py` eller isolerede `--tests`; den fulde verifikation køres sekventielt af hovedsessionen. Ved låst daemon: `./gradlew --stop`.
+  - **Flash (`Model: "flash"`):** Foretager **AL implementering**, kodning, kommentar-sanering, testskrivning og research (`ui-builder`, `domain-builder`, `testing`, `research`) ud fra en nøje detaljeret plan/handoff fra Argon.
+- **Ingen samtidige fulde Gradle-kørsler (regel 9):** to parallelle `./gradlew` på samme maskine kolliderer på `build/kspCaches` og Kotlin-daemonen. Parallelle subagenter kører `python tools/detect_antipatterns.py <ændrede-filer>` eller isolerede `--tests`; den fulde verifikation køres sekventielt af hovedsessionen. Ved låst daemon: `./gradlew --stop`.
 
 ### Byg, porte og telefonen
 

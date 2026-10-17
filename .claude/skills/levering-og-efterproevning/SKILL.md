@@ -13,10 +13,14 @@ En leverance er først færdig, når en læser uden samtalens kontekst kan efter
    - Påstår du at noget virker, navngiv både hvem der **sætter** tilstanden/flaget, og hvem der **læser** den (`fil:linje` hele vejen fra skærmen ned til DAO/domæne).
    - Påstår du at noget er dødt/slettet, citér den eksakte `grep -rn`-søgning og dens hits.
 
-2. **Kør de relevante verifikationsporte (gæt aldrig på grøn):**
+2. **Kør kommentar-sanering og verifikationsporte (gæt aldrig på grøn):**
+   - **Kommentar-gate på alle ændrede `.kt`-filer (`0–3 linjer MAX`):**
+     ```bash
+     python tools/detect_antipatterns.py <ændrede-filer>
+     ```
+     Enhver eksisterende eller ny kommentarblok `> 3 linjer` (`PROSE_COMMENT_BLOCK`) i de rørte filer SKAL slettes eller forkortes til `0–3 linjer` før commit.
    - **I et isoleret subagent-worktree** (når andre agenter kører samtidig, jf. regel 9):
      - Kør målrettet test: `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.<TestKlasse>"`
-     - Ved UI-ændringer: `python tools/detect_antipatterns.py <sti>`
    - **I hovedtræet / ved samlet levering:** Kør alle 3 porte + optælling sekventielt:
      ```bash
      ./gradlew testDebugUnitTest
@@ -31,11 +35,11 @@ En leverance er først færdig, når en læser uden samtalens kontekst kan efter
    ```bash
    grep -rn "<ændret klassenavn, QA-ID eller funktion>" docs/
    ```
-   - **Lukket post / QA-ID / spørgsmål:** flip statuslinjen til `[LUKKET <dato> — <hvorfor>]` i `owner_decisions.md`, `implementation_log.md` eller `qa-report.md`.
+   - **Lukket post / QA-ID / spørgsmål:** flip statuslinjen til `[LUKKET <dato> — <hvorfor>]` i `owner_decisions.md`, `implementation_log.md` eller `qa-report.md` (efter `docs/arkitektur/SKABELONER.md` §4, maks. 8 linjer pr. post).
    - **Ændret testtal eller Room-skema:** opdatér `docs/baseline.md` i samme commit.
    - **Ny/fjernet VM, DAO, repository, DI-binding eller fil >1.000 linjer:** opdatér `docs/arkitektur/PROJEKTKORT.md` og `DATAFLOW-OG-RISICI.md` i samme commit.
    - **Ændret token i `Theme.kt`:** opdatér `DESIGN.md` (`./gradlew checkDesignSync`).
-   - **Ændret regel i `AGENTS.md`:** kør `bash tools/sync-agent-rules.sh` (`./gradlew checkAgentRulesSync`).
+   - **Ændret regel i `AGENTS.md` eller `.agents/skills/`:** kør `bash tools/sync-agent-rules.sh` (`./gradlew checkAgentRulesSync`).
 
 4. **Commit kun egne stier og kontrollér diffen (regel 18, 25):**
    ```bash
@@ -45,15 +49,16 @@ En leverance er først færdig, når en læser uden samtalens kontekst kan efter
    git show --stat HEAD
    ```
 
-5. **Aflevér efter Leveringskontrakten (`AGENTS.md` §3 — maks. 60 linjer for felt 1–4):**
-   1. **`Løsning`:** hvad der blev valgt (`fil:linje`), og **hvad der blev fravalgt** med begrundelse.
-   2. **`Konfidens` (`HØJ` / `MIDDEL` / `LAV`):** `HØJ` kræver **både** den genkørbare kommando **og** en kontrafaktisk linje (*hvad ville kommandoen svare, hvis ændringen var forkert eller fraværende?*).
+5. **Aflevér efter Leveringskontrakten (`docs/arkitektur/SKABELONER.md` §2 — maks. 30 linjer, nul AI-prosa):**
+   1. **`Løsning`:** hvad der blev valgt (`fil:linje`), **hvad der blev fravalgt** med årsag, og antal sanerede kommentarblokke.
+   2. **`Konfidens` (`HØJ` / `MIDDEL` / `LAV`):** `HØJ` kræver **både** den genkørbare kommando **og** en kontrafaktisk linje (*hvad ville kommandoen svare, hvis ændringen var forkert?*).
    3. **`Usikkerheder`:** hvad der ikke kunne måles (`[UMÅLT]`), og hvorfor.
-   4. **`Mandat`:** alt der blev rørt ud over den tildelte opgave og hvorfor (tomt = inden for mandat).
-   5. **`Nye fælder og opdagelser`** *(uden for 60-linjers loftet)*: skrives samtidig som kandidatfund i `docs/<område>/implementation_log.md`.
+   4. **`Mandat`:** valgt/fravalgt skill + evt. afvigelser fra opgaven.
+   5. **`Nye fælder og opdagelser`:** skrives direkte som 1-linjes kandidatfund i `docs/<område>/implementation_log.md`.
 
 ## Må ikke
 
+- Skrive AI-prosa, indledende høflighed eller kodekommentarer `> 3 linjer`.
 - Melde `Konfidens: HØJ` uden kontrafaktisk linje eller på en test, der ikke fejler når produktionsændringen vendes om.
 - Kalde UI-arbejde færdigt på `testDebugUnitTest` alene (den sammenligner 0 pixler).
 - Overskrive Roborazzi-goldens (`recordRoborazziDebug`) uden eksplicit ordre fra brugeren.

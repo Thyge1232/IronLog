@@ -9,12 +9,13 @@ En subagents rapport er en **påstand, ikke et bevis**: agenten så kun sit eget
 
 ## Gør dette
 
-1. **Tjek arbejdstræ, mandat og golden-filer først:**
+1. **Tjek arbejdstræ, mandat, kommentar-loft (`0–3 linjer`) og golden-filer først:**
    ```bash
    git worktree list
    git diff --name-status main...agents/<slug>
+   python tools/detect_antipatterns.py $(git diff --name-only main...agents/<slug> -- '*.kt')
    ```
-   - Sammenlign de ændrede filer med `Mandat`-feltet i agentens rapport. Er filer rørt uden for opgaven (eller er `app/src/test/screenshots/*.png` eller `review-evidence.md` rørt af en builder), gennemgås hver fil manuelt eller afvises.
+   - Sammenlign de ændrede filer med `Mandat`-feltet i agentens rapport (`docs/arkitektur/SKABELONER.md` §2). Er filer rørt uden for opgaven, er `review-evidence.md` eller `screenshots/*.png` rørt af en builder, eller har agenten efterladt kommentarblokke `> 3 linjer` (`PROSE_COMMENT_BLOCK`), rettes/afvises leverancen.
 
 2. **Efterprøv efter Konfidens-niveau (`AGENTS.md` §3):**
    - Er der flere leverancer, læses **`LAV` først** (hvor runden er mest sårbar).

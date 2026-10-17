@@ -43,14 +43,13 @@ Gennemgå diffen mod samtlige otte områder:
 3. **Handoff-compliance pr. ID:** Måltilstand, dp, tokens og acceptkriterier reelt opfyldt. Afviser `ui-builder` et ID med egen måling (`SKIPPED`/`BLOCKED`), efterprøves målingen.
 4. **Design-system (`DESIGN.md`):** K13-typografi (`11/12/14/18/22/28sp`), ingen rå hex uden for `ui/theme/`, korrekt brug af `Haze`, `graphics-shapes` og `icons-lucide`.
 5. **Tilgængelighed:** Touch targets ≥ `48dp` (`TouchRole`), farve aldrig eneste statusbærer, engelsk `contentDescription`/`stateDescription` (ingen dansk semantik i en engelsk app).
-6. **Scope creep og død kode:** Ændringer uden for tildelte ID'er flagges `[SCOPE CREEP]`. Grep efter ubrugte `private const`/hjælpefunktioner efterladt af omlægningen.
-7. **Logærlighed:** Stemmer `implementation_log.md` med `git diff`? Er nedrevne ID'er markeret `SUPERSEDED BY #<ID>`? Er huller i handoffen rapporteret tilbage til revieweren?
+6. **Scope creep, død kode og kommentar-loft (`0–3 linjer MAX`):** Ændringer uden for tildelte ID'er flagges `[SCOPE CREEP]`. Kør `python tools/detect_antipatterns.py <ændrede-filer>` — kommentarblokke `> 3 linjer` eller ubrugte `private const`/hjælpefunktioner er `FAIL`.
+7. **Logærlighed:** Stemmer `implementation_log.md` med `git diff`? Er nedrevne ID'er markeret `SUPERSEDED BY #<ID>`?
 8. **Commit-hygiejne:** Kun rundens egne filer i committen; hovedbøger (`[LUKKET ...]`) og `PROJEKTKORT.md` opdateret i samme commit.
 
-## 4. Output i `docs/<skærmnavn>/qa-report.md`
+## 4. Output i `docs/<skærmnavn>/qa-report.md` (`docs/arkitektur/SKABELONER.md` §5)
 
-Append rapporten med dato og rundenummer (`Runde X/3 — N forskelle tilbage`):
-1. **Konklusion først:** Samlet `PASS | FAIL | PARTIAL` + resultat af de 3 porte og `printTestCount`.
-2. **Dom pr. ID:** `PASS | FAIL | RISK | CANNOT VERIFY | PASS [UMÅLT PÅ SKÆRM]` med eksakt evidens (`fil:linje` + målt værdi fra `ui-measure`). Ved `FAIL`: præcis beskrivelse til `ui-builder`s `FIX [id]` uden kode.
-3. **Nummereret forskelsliste:** Den eksakte arbejdsliste til `ui-builder` (tom liste = runden er lukket).
-4. **Afsluttende tabel:** `| ID | QA-status | Severity (Critical/Major/Minor) | Problem | Næste handling |`.
+Append rapporten efter **`SKABELONER.md` §5** (maks. **40 linjer**, nul AI-prosa):
+1. **Header (2 linjer):** `PASS | FAIL | PARTIAL` + resultat af de 3 porte, `printTestCount` og `detect_antipatterns.py`.
+2. **Dom-tabel pr. ID:** `| ID | Dom (PASS/FAIL/RISK/CANNOT VERIFY) | Sev | Fil:Linje | Målt værdi (før → efter) | Evidens / FIX-krav |`.
+3. **Arbejdsliste til `ui-builder` (`FIX [id]`):** Nummereret 1-linjes liste over præcis hvad der skal rettes (tom liste = runden er lukket).

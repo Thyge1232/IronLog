@@ -13,9 +13,7 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-// The design conventions from CLAUDE.md that the compiler cannot check — K13's type scale, the
-// hex-colour ban outside ui/theme/, and TouchRole. Registers `designRules` and hooks it to
-// `check`. See the file itself for why this is a Gradle task rather than an Android Lint module.
+// K13-typografi, hex-forbud uden for ui/theme/ og TouchRole (AGENTS.md §3).
 apply(from = rootProject.file("gradle/design-rules.gradle.kts"))
 
 android {
@@ -36,7 +34,6 @@ android {
     }
 
     sourceSets {
-        // MigrationTestHelper loads the exported schema JSONs from androidTest assets.
         getByName("androidTest").assets.srcDirs("$projectDir/schemas")
     }
 
@@ -57,36 +54,20 @@ android {
 
     testOptions {
         unitTests {
-            // AC5: WorkoutSessionViewModel's set-logging path reaches android.jar on its way out —
-            // completing a set starts the rest timer, which builds an `Intent` and hands it to a
-            // Service. Without this, that constructor throws "Method not mocked" from inside
-            // viewModelScope, where nothing catches it; the failure then lands on whichever
-            // coroutine test runs next (CLAUDE.md rule 10).
-            //
-            // The cost is real and worth stating: an unmocked Android call now returns 0/null/
-            // false instead of failing loudly, so a test that depends on real framework behaviour
-            // will pass while proving nothing. Nothing here depends on the Intent — it is
-            // constructed, handed to a mocked Context, and never read.
+            // Rest-timer bygger Intent i viewModelScope; uden default- returværdier fejler næste test (regel 10).
             isReturnDefaultValues = true
-
-            // Robolectric has to read the app's real resources to render anything — the Inter and
-            // JetBrains Mono font files above all, since a screenshot with fallback type would be
-            // a golden of the wrong app.
+            // Robolectric skal læse rigtige fonts (Inter/JetBrains Mono) til Roborazzi-goldens.
             isIncludeAndroidResources = true
         }
     }
-
-
 
     kotlin {
         compilerOptions {
             jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
         }
     }
-
 }
 dependencies {
-    // Compose BOM (controls all compose versions)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
@@ -99,20 +80,16 @@ dependencies {
     implementation(libs.androidx.compose.runtime.saveable)
     implementation(libs.androidx.compose.animation)
 
-    // Lifecycle (unified to 2.8.7)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 
-    // Core & Activity
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
 
-    // Data & Serialization
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation(libs.kotlinx.serialization.json)
 
-    // External libs & Modern UI
     implementation("sh.calvin.reorderable:reorderable:3.0.0")
     implementation("com.patrykandpatrick.vico:compose:2.1.3")
     implementation("com.patrykandpatrick.vico:core:2.1.3")
@@ -124,19 +101,16 @@ dependencies {
     implementation(libs.icons.lucide)
     implementation(libs.firebase.ai)
 
-    // Room Database
     val roomVersion = "2.7.2"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
 
-    // Navigation & Hilt
     implementation(libs.androidx.navigation.compose)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
 
-    // Testing & Debug
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -147,10 +121,7 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
-    // Screenshot regression tests. They render on the JVM through Robolectric — no device, and
-    // therefore no path to the `connectedAndroidTest` accident that deleted the owner's 7.799
-    // sets on 2026-08-12 (rule 3b). They compile against the real Theme.kt, so a token edit
-    // shows up as a pixel diff on the next `testDebugUnitTest`.
+    // JVM-baserede screenshot-tests (undgår connectedAndroidTest på fysisk enhed, jf. regel 3b).
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
@@ -160,52 +131,14 @@ dependencies {
     testImplementation(libs.androidx.junit)
 }
 
-/**
- * The one command that runs both design guards.
- *
- * It exists because neither guard runs in the loop CLAUDE.md actually mandates:
- *
- *  - `testDebugUnitTest` executes the screenshot tests but compares NOTHING. Without a Roborazzi
- *    task in the graph `captureRoboImage` is a no-op, so the tests pass no matter what the pixels
- *    say. Verified, not assumed: DividerHairline was moved 0.65 -> 0.40 and `testDebugUnitTest`
- *    returned BUILD SUCCESSFUL, while `verifyRoborazziDebug` failed both token sheets.
- *  - `check` would have been the natural host for both, and it is unusable here: it pulls in
- *    AGP's Android Lint, and `lintAnalyzeDebug` crashes on this project with "Found class
- *    KaFunctionCall, but interface was expected" out of ComposableFlowOperatorDetector. Same root
- *    cause as the screenshot plugin — AGP 8.7.3's tooling against Kotlin 2.2.20 — and pre-existing.
- *
- * So: `./gradlew verifyDesign` alongside the existing `testDebugUnitTest` + `assembleDebug`.
- * Folding it into CLAUDE.md's required loop is an owner decision, not something this file can
- * make on its own.
- */
+// Samler alle 4 design- og synkroniseringsporte, da testDebugUnitTest sammenligner 0 pixler.
 tasks.register("verifyDesign") {
     group = "verification"
     description = "K13/colour/TouchRole rules + the design-system screenshot goldens."
     dependsOn("designRules", "verifyRoborazziDebug", "checkAgentRulesSync", "checkDesignSync")
 }
 
-/**
- * The test count, counted the one way `docs/baseline.md` trusts.
- *
- * That file's own preamble records why this task exists: across one working day the number was
- * passed along verbally as 262, 282, 292 and 302, every one of them wrong when it was used. The
- * fix was to keep it in a file. This is the other half — keeping the *method* in one place too,
- * because every agent has been re-deriving the same XML parse by hand, and a hand-rolled one has
- * already broken twice on a missing `python`.
- *
- * Reads the JUnit XML rather than Gradle's console output, which reports per-module totals that
- * do not survive an up-to-date run.
- *
- * DELIBERATELY has no `dependsOn`. Attaching it to `testDebugUnitTest` would rerun the suite on
- * every count, and the point is to be able to ask cheaply after a run you already did. The price
- * is that the results can be stale, so the task prints the age of the newest file — an answer that
- * says "results are 3 h old" is the one case where the number must not be believed.
- *
- * The age check has one blind spot, found by using it: a `--tests`-filtered run leaves FRESH
- * results for a handful of classes, so the task reports a tiny number and calls it "just now".
- * The suite count is the tell — this project runs 50+ suites, and anything far below that means
- * the last run was filtered, not that tests disappeared.
- */
+// Parser JUnit XML i build/test-results uden dependsOn (tjek altid suites-tal og alder: "just now").
 tasks.register("printTestCount") {
     group = "verification"
     description = "Unit-test totals parsed from app/build/test-results — the number baseline.md wants."
@@ -219,8 +152,6 @@ tasks.register("printTestCount") {
                     "(or cleanTestDebugUnitTest testDebugUnitTest to force a full rerun)."
             )
         }
-        // The first <testsuite> tag per file. Suites are not nested here, but matching every
-        // occurrence would double-count the moment one is.
         val suiteTag = Regex("""<testsuite\b[^>]*>""")
         fun attr(tag: String, name: String): Int =
             Regex("""\b$name="(\d+)"""").find(tag)?.groupValues?.get(1)?.toInt() ?: 0
@@ -254,12 +185,7 @@ tasks.register("printTestCount") {
     }
 }
 
-/**
- * AGENTS.md er den eneste, universelle regelfil (SSOT).
- * CLAUDE.md og GEMINI.md må ikke eksistere, da Antigravity indlæser både AGENTS.md og GEMINI.md
- * i <user_rules> samtidig (dobbelt tokenforbrug i hver tur).
- * Desuden skal .agents/skills/ og .claude/skills/ være synkrone.
- */
+// Sikrer at AGENTS.md er eneste regelfil (ingen CLAUDE.md/GEMINI.md dubletter) og at skills er synkrone.
 tasks.register("checkAgentRulesSync") {
     group = "verification"
     description = "AGENTS.md er eneste regelfil (ingen CLAUDE.md/GEMINI.md dubletter), og .claude/skills matcher .agents/skills."
@@ -296,19 +222,7 @@ tasks.register("checkAgentRulesSync") {
     }
 }
 
-/**
- * DESIGN.md er spec'en for design-systemet; Theme.kt er koden. Drift mellem de to er den
- * fejlform AGENTS.md's kort-regel beskriver — spec'en forældes, og næste læser tager den
- * fordi den er billigere at læse end koden. Denne task gør drift til en byggefejl (samme
- * mønster som checkAgentRulesSync): DESIGN.md's palette skal findes i Theme.kt med samme
- * hex, og rounded/spacing-værdierne skal findes som `N.dp`-literaler i Theme.kt.
- *
- * Alias-tabellen binder spec-navnene (primary, bg-dark, …) til kodens tokens (SteelBlue,
- * DarkColorScheme.background, …) — samme farve, to navne. Typografi er bevidst IKKE
- * håndhævet: DESIGN.md's skala er K13-standarden, ikke 1:1 M3-roller, og `15sp` (data)
- * findes ikke som literal i Theme.kt. Skal typografi portes, kræver det en roller-mapping
- * først — skriv den ind her, ikke som en særregel.
- */
+// Sikrer at DESIGN.md's hex-farver og dp-tokens findes i Theme.kt med samme værdi.
 tasks.register("checkDesignSync") {
     group = "verification"
     description = "DESIGN.md's tokens skal findes i Theme.kt med samme værdi."

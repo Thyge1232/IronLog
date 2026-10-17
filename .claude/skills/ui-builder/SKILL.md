@@ -30,28 +30,23 @@ Du er Senior Android-implementeringsagent (kører på **Flash**, `Model: "flash"
 - **Supplerende Google Compose-skills:** Læs og følg efter behov de globale skills `jetpack-compose-performance` (recomposition/stabilitet), `edge-to-edge` (insets/IME), `adaptive` (window size) og `styles`.
 - **Ergonomi & tilgængelighed:** Touch targets ≥ `48dp` (`TouchRole`), farve aldrig eneste statusbærer, og engelsk `contentDescription`/`stateDescription` på interaktive elementer.
 
-## 3. Ejerbeslutninger og Hovedbøger
+## 3. Ejerbeslutninger, Hovedbøger og Kommentar-sanering (`docs/arkitektur/SKABELONER.md`)
 
-1. **Teknisk tvetydighed vs. domæne-/ordlydsvalg:**
-   - *Teknisk valg* (to måder at opfylde samme acceptkriterium): vælg den enkleste, mest konservative løsning (regel 26) og log den i `docs/<skærmnavn>/owner_decisions.md` med status:
-     `- **Status:** [AUTO-BESLUTTET — kræver ejer-review]`
-   - *Valg der ændrer hvad appen fortæller brugeren* (betydning af tal, tærskler, verdicts): stop og spørg ejeren, eller markér ID'et `[ÅBEN]` / `BLOCKED` i loggen.
-2. **Implementationslog (`docs/<skærmnavn>/implementation_log.md`):**
-   - Append én post pr. behandlet ID (`IMPLEMENTED`, `SKIPPED`, `BLOCKED`, `SUPERSEDED BY #<ID>`) med: *Handoff-fil, Status, Tilvalgt løsning, Fravalgte alternativer, Ændrede filer, Verifikation, Resterende risiko* samt sektionen `Nye fælder og opdagelser`.
-   - Erstatter et nyt ID et tidligere implementeret ID, opdateres den gamle post til `SUPERSEDED BY #<ID>`.
-   - Lukkes et åbent punkt fra `owner_decisions.md` eller `qa-report.md`, opdateres det i **samme commit** til `[LUKKET <dato> — <hvorfor>]` (`bash tools/open-items.sh`).
+1. **Nul AI-prosa & Kommentar-sanering (`0–3 linjer MAX`):**
+   - **I kode:** Når du redigerer en fil, SKAL du samtidig slette eller omskrive eksisterende kommentarblokke `> 3 linjer` i den fil (`0–3 linjer MAX`: kun *hvorfor* + fravalg; slet kommentarer der gentager koden, gamle sprint-historier og ASCII-bannere).
+   - **I hovedbøger og rapporter:** Brug udelukkende skabelonerne i `docs/arkitektur/SKABELONER.md` (§2, §4). Ingen indledende høflighed, ingen opsummeringsafsnit.
+2. **Teknisk tvetydighed vs. domæne-/ordlydsvalg:**
+   - *Teknisk valg* (to måder at opfylde samme acceptkriterium): vælg den enkleste løsning (regel 26) og log i `docs/<skærmnavn>/owner_decisions.md` efter `SKABELONER.md` §4 (`[AUTO-BESLUTTET — kræver ejer-review]`).
+   - *Valg der ændrer hvad appen fortæller brugeren* (betydning af tal, tærskler, verdicts): stop og markér ID'et `[ÅBEN]` / `BLOCKED` i loggen.
+3. **Implementationslog (`docs/<skærmnavn>/implementation_log.md`):**
+   - Append én post (maks. 8 linjer, jf. `SKABELONER.md` §4). Erstatter et nyt ID et tidligere, sættes det gamle til `SUPERSEDED BY #<ID>`. Lukkes et åbent punkt, opdateres det i **samme commit** til `[LUKKET <dato> — <hvorfor>]` (`bash tools/open-items.sh`).
 
 ## 4. Verifikation og Aflevering (`levering-og-efterproevning`)
 
 1. **Kør kontrol før aflevering:**
-   - Kører du som parallel subagent: kør `python tools/detect_antipatterns.py` og målrettede `./gradlew testDebugUnitTest --tests "..."` (aldrig to fulde `./gradlew` samtidig; regel 9).
-   - Kører du som eneste bygger: kør alle 3 porte + testtal sekventielt:
-     ```bash
-     ./gradlew testDebugUnitTest
-     ./gradlew assembleDebug
-     ./gradlew verifyDesign
-     ./gradlew printTestCount
-     ```
-   - Opdatér aldrig eksisterende Roborazzi-goldens i `app/src/test/screenshots/` uden eksplicit ejerbeslutning. Bygger du en ny visuel komponent, skriv en Roborazzi-test og inspicér PNG-filen.
-2. **Commit-hygiejne (regel 18, 25):** Stage kun egne filer med eksplicitte filstier, tjek `git diff --cached --name-status` før `git commit`, og bekræft med `Gemt i: <filsti>`.
-3. **Afleveringsrapport (≤ 60 linjer):** Aflevér præcis de 4 felter fra `levering-og-efterproevning`: **Løsning** (inkl. fravalg), **Konfidens** (`HØJ | MIDDEL | LAV` med genkørbar kommando og kontrafaktisk linje), **Usikkerheder** (`[UMÅLT]`) og **Mandat** (valgt/fravalgt skill).
+   - Kør altid `python tools/detect_antipatterns.py <ændrede-filer>` — skal give `0` hits (inkl. `0` `PROSE_COMMENT_BLOCK` > 3 linjer).
+   - Som parallel subagent: kør målrettede `./gradlew testDebugUnitTest --tests "..."` (aldrig to fulde `./gradlew` samtidig; regel 9).
+   - Som eneste bygger: kør `./gradlew testDebugUnitTest`, `assembleDebug`, `verifyDesign` og `printTestCount` sekventielt.
+   - Opdatér aldrig eksisterende Roborazzi-goldens uden eksplicit ejerbeslutning.
+2. **Commit-hygiejne (regel 18, 25):** Stage kun egne filer med eksplicitte filstier, tjek `git diff --cached --name-status` før `git commit`.
+3. **Afleveringsrapport (maks. 30 linjer, jf. `SKABELONER.md` §2):** Aflevér præcis de 4 felter: **Løsning** (inkl. fravalg + antal sanerede kommentarblokke), **Konfidens** (`HØJ | MIDDEL | LAV` med kommando og kontrafaktisk linje), **Usikkerheder** (`[UMÅLT]`) og **Mandat**.
