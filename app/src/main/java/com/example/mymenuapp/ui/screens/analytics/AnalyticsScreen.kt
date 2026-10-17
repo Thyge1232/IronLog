@@ -43,17 +43,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.automirrored.filled.TrendingDown
-import androidx.compose.material.icons.automirrored.filled.TrendingFlat
-import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -197,57 +190,16 @@ import java.util.Locale
 private const val MARKER_MAX_LINES = 4
 
 /**
- * Weeks between x-axis labels, for every chart on this screen.
- *
- * All four asked for a label every week and got different answers. Vico's aligned placer does not
- * use the requested spacing directly — it multiplies it:
- *
- *     spacing * ceil(maxLabelWidth / (layerDimensions.xSpacing * spacing))
- *
- * `xSpacing` is pixels per x-unit, so the multiplier falls out of each chart's own plot WIDTH,
- * which is whatever is left after its y-axis labels. Strength's are "170 kg" and Readiness's are
- * "10", so at three months Strength got a multiplier of 2 and showed W21 · W23 · W25 …, while
- * Readiness and Form Gap kept the multiplier of 1 and printed all twelve weeks touching each
- * other. Same constant in the source, two axes on screen.
- *
- * Asking for a spacing that is already coarse enough leaves the multiplier at 1 on every card, so
- * the request and the result agree. Twelve weekly labels do not fit any of these plots; six do.
- *
- * Returned in WEEKS because the line charts carry one x-unit per day and Volume one per week —
- * each converts. The yearly view is a month index everywhere and needs no conversion.
+ * Weeks between x-axis labels: 2 weeks for periods >= 12w, else 1 week.
  */
 private fun weeksPerTick(periodWeeks: Int): Int = if (periodWeeks >= 12) 2 else 1
 
-/**
- * The width every chart's start axis reserves for its labels.
- *
- * A plot begins where its y-axis labels end, so four charts with labels of different widths start
- * at four different x — and the same week then sits in four different places down the column.
- * Measured at three months before this: W21 at x=170 on Readiness, 175 on Form Gap and 218 on
- * Strength, because "170 kg" is wider than "10". Nothing about that is visible while reading one
- * card; it only bites when comparing a spike in one against the week in another, which is the
- * whole reason these four are stacked.
- *
- * A reference STRING rather than a dp value, so Vico measures it in the font the labels actually
- * use — a hardcoded width would be wrong the moment the type scale moves. "888 kg" is the widest
- * label any of the four produces: three digits is the ceiling for an e1RM in kilos, and it is
- * wider than Volume's "10.0t", Form Gap's "100%" and Readiness's "10".
- *
- * The narrow axes pay about 15dp of plot width for this. That is the trade, made deliberately.
- */
+// Aligns start-axis margin across stacked charts using widest reference label.
 private val AxisLabelMinWidth = TextComponent.MinWidth.text("888 kg")
 
 @OptIn(ExperimentalMaterial3Api::class)
 /**
- * The two questions this screen answers, and the split the cards already made.
- *
- * Scope, not topic. Every card on [Exercise] is downstream of the ViewModel's `_selectedExercise`;
- * nothing on [Body] reads it at all. Before the split the exercise picker was pinned above both
- * groups, so choosing a lift left the heatmap unchanged while the control still looked global —
- * the picker appeared to govern a screen it governed half of.
- *
- * Two, deliberately. The bottom bar already has five tabs, and tabs inside a tab is two levels of
- * horizontal navigation; it survives three at most and reads best at two.
+ * Tab split: [Exercise] scoped to selected lift, [Body] whole-body program metrics.
  */
 private enum class AnalyticsTab(val label: String) {
     Exercise("Exercise"),
@@ -294,10 +246,7 @@ fun AnalyticsScreen(
 }
 
 /**
- * [AnalyticsScreen] without its ViewModel: state, callbacks and Vico model producers are passed
- * in, so a screenshot golden can pin the date and feed fixed series under [LocalInspectionMode]
- * instead of building the eight-repository [AnalyticsViewModel]. Behaviour-neutral — the screen
- * is the only production caller and passes its collected state straight through.
+ * Stateless content host for AnalyticsScreen to support inspection and screenshot tests.
  */
 @Composable
 internal fun AnalyticsContent(
@@ -325,15 +274,7 @@ internal fun AnalyticsContent(
         if (uiState.selectedPeriod.weeks >= 52) base.withDayOfMonth(1)
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
-
-    // A12: dates only. The subtitle used to lead with the ISO week span — "W29–W33 · Jul 13–Aug
-    // 12" — while the control above it said "4 weeks". Both were true and they read as a
-    // contradiction: a 28-day window snapped back to the previous Monday covers 31 days and
-    // TOUCHES five week numbers, one of them partial at each end. Counting the W's gave five.
-    //
-    // The dates are the half a lifter can check against their own log, so they are the half that
-    // stays. Week numbers keep their job on the charts' x-axis, where they are a compact tick
-    // label for a column and not a claim about the window's length.
+    // Dates-only subtitle: lifter-verifiable date span without redundant week count.
     val dateRangeLabel = remember(periodStart, today, uiState.selectedPeriod) {
         val crossesYear = periodStart.year != today.year
         val fmt = if (uiState.selectedPeriod.weeks >= 52 || crossesYear)
@@ -345,10 +286,7 @@ internal fun AnalyticsContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val pagerState = rememberPagerState(pageCount = { AnalyticsTab.entries.size })
     val scope = rememberCoroutineScope()
-    // A15: one list state per tab, hoisted so the PR drill-down can reach the Exercise tab's.
-    // They must be separate instances — a shared one would tie the two tabs' scroll together,
-    // which is not what either of them does today. Hoisting changes nothing else: a LazyColumn
-    // inside a pager page already keeps its position across swipes, and it still does.
+    // Distinct scroll states per tab so switching preserves individual positions.
     val haptic = LocalHapticFeedback.current
     val exerciseListState = rememberLazyListState()
     val bodyListState = rememberLazyListState()
@@ -360,24 +298,11 @@ internal fun AnalyticsContent(
     // Hoisted out of the old ScopeCard: the exercise row now lives in the pinned header, so the
     // sheet it opens has to live at screen level too.
     var showExercisePicker by rememberSaveable { mutableStateOf(false) }
-
-    // A3: a row that names a lift opens it. It selects the exercise and swipes to the tab that
-    // reads that selection, rather than navigating anywhere — every card on the Exercise tab is
-    // already downstream of this one value, so there is nothing else to route to. The period is
-    // untouched, so you land on the same window you were just looking at.
-    //
-    // One definition, two callers: the PR rows and PR-14's block-lift rows are the same gesture on
-    // the same tab, and two copies would be husregel 6's trap one card apart.
+    // Selecting an exercise switches to Exercise tab keeping current period.
     val openLift: (Long) -> Unit = { exerciseId ->
         onSelectExercise(exerciseId)
         scope.launch {
-            // A15: to the top, not to wherever the Exercise tab was left. Verified on device: a
-            // tap on the Hack Squat row landed halfway down its Form Gap card, because the tab
-            // keeps its scroll position. The tap means "show me this lift" and the answer to that
-            // starts at Coach's Corner.
-            //
-            // Only here. A plain swipe between tabs still keeps its place, which is correct — that
-            // is navigation, not a request for a different subject.
+            // Scroll to top of Exercise tab so the tapped lift's header is visible.
             exerciseListState.scrollToItem(0)
             pagerState.animateScrollToPage(
                 AnalyticsTab.entries.indexOf(AnalyticsTab.Exercise)
@@ -392,15 +317,7 @@ internal fun AnalyticsContent(
             Column {
                 CompactIndustrialTopBar(
                     title = "ANALYTICS",
-                    // Was "<exercise> · <period> · <weeks> · <dates>": four chunks in the chrome,
-                    // wrapping to two lines with a lone "11" on the second. Three of the four are
-                    // visible as controls a few dp below — the exercise in the row under this bar,
-                    // the period as a selected chip — so the bar keeps only the one fact that is
-                    // stated nowhere else.
-                    //
-                    // It is the readout for the period control in the filter bar below, which is
-                    // what stops the two being a duplicate: "4 weeks" as a control and
-                    // "W28–W32 · Jul 6–Aug 12" as the window it resolves to.
+                    // Compact date span readout corresponding to active period.
                     subtitle = dateRangeLabel,
                     actions = {
                         IconButton(onClick = onNavigateToAiExport) {
@@ -416,19 +333,7 @@ internal fun AnalyticsContent(
         }
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-
-            // A TabRow, not a bare pager. The log screen swipes between DATES: a homogeneous,
-            // ordered run with "today" as an anchor and a DateStrip permanently saying where you
-            // are. These are TOPICS, with no order and no anchor, and a page you cannot see is a
-            // page you never find. The tabs make the second one discoverable; the swipe stays
-            // because it is the faster way once you know it is there.
-            // `surface`, not `background`. background is 0xFFE9ECF0 in the light theme — a grey
-            // that made the whole header read as a dimmed strip above the content. surface is the
-            // card colour, so the chrome now matches the cards it introduces.
-            //
-            // contentColor is a token rather than Color.Black, which is what was actually asked
-            // for: onSurface is Charcoal in light and OffWhite in dark, so "black text" holds
-            // where it was asked for without blacking out the dark theme.
+            // Primary topic tab bar with surface container color matching cards.
             PrimaryTabRow(
                 selectedTabIndex = pagerState.currentPage,
                 containerColor = MaterialTheme.colorScheme.surface,
@@ -451,18 +356,7 @@ internal fun AnalyticsContent(
                     )
                 }
             }
-
-            // ONE bar for everything that decides what you are looking at, pinned under the tabs
-            // and reshaped by the tab you are on. The owner's design, and it is the better one.
-            //
-            // Three rows of chrome had accumulated here — period chips, then the exercise row
-            // below them, then a 16dp seam of `background` grey between the two. Measured against
-            // the tokens that was 209dp above the first card on a 763dp content area, 27%, which
-            // the owner counted before I measured it. Two of those rows are one row now.
-            //
-            // The period sits on the LEFT and never moves between tabs, because it governs both;
-            // the exercise fills the rest and exists only where it means something. A control
-            // that changes position when you swipe reads as a different control.
+            // Pinned filter bar: period selector and tab-specific exercise picker.
             AnalyticsFilterBar(
                 selectedPeriod = uiState.selectedPeriod,
                 onSelectPeriod = {
@@ -495,16 +389,9 @@ internal fun AnalyticsContent(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     when (AnalyticsTab.entries[page]) {
-                        // One lift. Every card here is downstream of _selectedExercise, which is
-                        // why the picker belongs on this tab and only this tab. It used to be
-                        // pinned above the whole screen, where three of seven cards ignored it:
-                        // choosing Bench Press left the heatmap unchanged while the control still
-                        // looked like it governed everything below it.
+                        // Exercise-specific cards downstream of selected exercise.
                         AnalyticsTab.Exercise -> {
-                            // The exercise picker was the first item of this list and scrolled
-                            // away with it. It is pinned in AnalyticsFilterBar now, at the owner's
-                            // request: the cards below are all about one lift, and which lift that
-                            // is should not be a fact you have to scroll back up to recover.
+                            // Pinned in AnalyticsFilterBar rather than scrolling away.
                             item {
                                 CoachCornerCard(
                                     verdict = uiState.readinessVerdict,
@@ -536,10 +423,7 @@ internal fun AnalyticsContent(
                                 )
                             }
                             item {
-                                // Below the session list, not between the curve and its own
-                                // sets: those two are one thought (B6). This card answers the
-                                // next question — whether the kilos moved because the lifter
-                                // got stronger or because they got heavier.
+                                // Placed below session list to separate e1RM from BW ratio.
                                 RelativeStrengthCard(
                                     uiState = uiState,
                                     relativeStrengthModelProducer = relativeStrengthModelProducer,
@@ -567,18 +451,7 @@ internal fun AnalyticsContent(
                         // follows only the period (setupReadinessFlow), the heatmap is a rotation
                         // window, and the PR list spans every lift.
                         AnalyticsTab.Body -> {
-                            // OC-01: one card where there were three. The verdict, how often the
-                            // lifter trained, how close to plan, and how long — all of it opens
-                            // the tab that holds everything program-wide, and all of it is one
-                            // card because three identical frames in a row told the lifter the
-                            // four facts weighed the same.
-                            //
-                            // BTB-01 put the verdict here (it lived in Coach's Corner until
-                            // 2026-08-17, on the tab scoped to ONE lift, with a `Block:` prefix
-                            // doing the work the wrong tab could not). The group header that used
-                            // to open this tab is gone entirely: it stated the scope the tab
-                            // already states, and the one fact it carried alone — how far into the
-                            // rotation the counts reach — now sits in the heatmap's own subtitle.
+                            // Whole-body overview card combining frequency, adherence and duration.
                             item {
                                 OverallCard(
                                     keyLiftPrs = uiState.keyLiftPrs,
@@ -656,92 +529,6 @@ internal fun AnalyticsContent(
 
 
 
-/**
- * One of the three delta figures under the verdict.
- *
- * Takes a [modifier] so the row can give it a share of the width. Without one the three tiles
- * sized themselves to their own content inside a `SpaceEvenly` row, which is fine at font scale
- * 1.0 and collides at 1.3: the three sublabels ran together into
- * "vs prev 4wvs prev 4wlatest · vs", with "baseline" pushed off the end. Three separate captions
- * reading as one string, in the row a lifter checks first.
- */
-@Composable
-private fun KpiTile(
-    label: String,
-    value: String,
-    color: Color = MaterialTheme.colorScheme.onSurface,
-    modifier: Modifier = Modifier,
-    sublabel: String? = null,
-) {
-    val (numberPart, unitPart) = remember(value) {
-        val trimmed = value.trim()
-        val match = Regex("""^([^\d]*\d+(?:[.,]\d+)?)\s*(.*)$""").matchEntire(trimmed)
-        if (match != null && match.groupValues[2].isNotEmpty()) {
-            match.groupValues[1] to match.groupValues[2]
-        } else {
-            trimmed to ""
-        }
-    }
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = numberPart,
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontFamily = DataFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
-                ),
-                color = color
-            )
-            if (unitPart.isNotEmpty()) {
-                Spacer(Modifier.width(2.dp))
-                Text(
-                    text = unitPart,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp)
-                )
-            }
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (sublabel != null) {
-            Text(
-                text = sublabel,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    lineHeight = 14.sp
-                ),
-                // P31: no alpha. onSurfaceVariant IS the secondary-text role, and three sites
-                // here dimmed it a second time to 0.7 — measured 4.33:1 light / 4.03:1 dark,
-                // just under the 4.5:1 floor for 11sp. Undimmed it is 10.31:1 / 6.86:1, and
-                // the tier below it is still onSurfaceVariant-against-onSurface.
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                // Wraps rather than ellipsising: "vs prev 12w" losing its number would leave the
-                // figure above it comparing against nothing stated. Two short lines are readable;
-                // "vs prev" is not.
-                minLines = 2,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
 
 @Composable
 private fun StrengthCard(
@@ -760,11 +547,7 @@ private fun StrengthCard(
         if (isYearly) base.withDayOfMonth(1)
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
-    // R1: the axis' right edge is the window's real length, matching the series exactly. It was
-    // `periodWeeks * 7`, which is short whenever `startDate` snaps back to a Monday — and rule 12
-    // is precisely that a card's getMaxX and the series it plots must agree, or points fall
-    // outside the range and never render. Fixing the calculators alone would have moved the
-    // silently-dropped days from the data into the axis.
+    // Window length matching plotted series bounds exactly (regel 12).
     val periodDays = ChronoUnit.DAYS.between(startDate, today).toInt()
     if (!uiState.hasOneRMData) {
         EmptyChartPlaceholder("Log working sets to start strength curve", modifier)
@@ -792,12 +575,7 @@ private fun StrengthCard(
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double {
                 return if (isYearly) {
-                    // Month-index space (x = months + intra-month fraction): right edge is
-                    // the month count, matching the ViewModel's monthCount exactly — edit the
-                    // two together or the last dot falls outside the plotted range.
-                    // Right edge is the CURRENT month; it used to be now.plusMonths(1), which
-                    // reserved a slot for a month that has not happened yet and left this chart
-                    // one month wider than Fatigue and Volume directly below it.
+                    // Month-index space matching ViewModel's month count.
                     ChronoUnit.MONTHS.between(
                         startDate,
                         today.withDayOfMonth(1)
@@ -806,11 +584,7 @@ private fun StrengthCard(
                     periodDays.toDouble()
                 }
             }
-
-            // Padding in whole steps, not in percent of the span. The percentages were 15% below
-            // and 25% above, which is nothing at all when the span is zero — one session in the
-            // period, or several at the same e1RM with the trend and PR lines on top of them,
-            // collapsed the range to a single value and the axis showed exactly one label.
+            // Snaps y-range to multiples of yStep.
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) =
                 AxisScale.snapRange(minY, maxY, yStep, floorAtZero = true).start
 
@@ -821,6 +595,7 @@ private fun StrengthCard(
 
     val bottomAxis = HorizontalAxis.rememberBottom(
         label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
+        guideline = null,
         valueFormatter = { _, value, _ ->
             // yearly x is a month index (truncate the intra-month fraction); non-yearly x is days.
             val date = if (isYearly) startDate.plusMonths(value.toLong())
@@ -862,22 +637,12 @@ private fun StrengthCard(
     }
     AnalyticsCard(modifier = modifier, title = "Estimated 1RM (kg)") {
         Column {
-            // Subtitle removed: it named the dots, the trend line and the PR line, all three of
-            // which the legend below the chart already names with their own colours and dashes.
-            // Distance to PR: the one number on this screen that is motivating rather than
-            // diagnostic. Both halves are already in uiState — the PR line is drawn from
-            // historicalPR and latestOneRM is the right end of the same scatter — so this
-            // costs no query. On the yearly view "latest" is the current month's peak, which
-            // is why the wording avoids claiming it was the last session.
+            // Distance to PR displayed directly when historical PR is available.
             val pr = uiState.historicalPR
             val latest = uiState.latestOneRM
             if (pr != null && pr > 0.0 && latest != null && latest > 0f) {
                 val gap = pr.toFloat() - latest
-                // R7 reopened the negative gap that R5 had closed by construction: the line is a
-                // measured single again, so an estimate that has passed it puts the dot above the
-                // line. `gap <= 0.05` alone would call that "At PR", which is the exact sentence
-                // R5 existed to stop. Three states, not two — the rejected alternative was to
-                // clamp the gap at zero, which hides a real fact about the lifter's training.
+                // Difference relative to historical PR.
                 val atPr = gap in -0.05f..0.05f
                 val aboveMeasured = gap < -0.05f
                 Text(
@@ -891,18 +656,7 @@ private fun StrengthCard(
                         fontFeatureSettings = "tnum"
                     ),
                     fontWeight = FontWeight.SemiBold,
-                    // Q1: `onTint`, not `base`. This is text on the plain card surface, and
-                    // `labelMedium` is 12sp — SemiBold does not reach WCAG's large-text
-                    // exemption, which needs 18sp or 14sp bold, so the floor here is 4.5:1 and
-                    // not 3:1. SignalGreen measures 3.30:1 on the light card and 5.28:1 on the
-                    // dark one: a light-theme-only failure, at a stricter threshold than the
-                    // KPI tiles A5 fixed, because this text is smaller. The on-tint tier gives
-                    // 7.13:1 and 9.99:1.
-                    //
-                    // A5 was written as one place when it was a pattern. The rule is that a
-                    // role's `base` is not a text colour on the card surface, whichever card
-                    // the text sits in; legend swatches and chart lines keep it, which is what
-                    // it is for.
+                    // onTint ensures WCAG >= 4.5:1 contrast against card background.
                     color = if (atPr || aboveMeasured) signalPalette(SignalRole.SUCCESS).onTint
                     else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 4.dp)
@@ -927,19 +681,7 @@ private fun StrengthCard(
                     )
                 }
             }
-            // Keyed on yStep so the whole host is rebuilt when the step changes.
-            //
-            // Vico places labels at `minY + k * step` (DefaultVerticalAxisItemPlacer, and it only
-            // ever multiplies the requested step by an integer), so every label is round as long
-            // as minY is a multiple of the step — which `AxisScale.snapRange` guarantees. It held
-            // only within one composition. Switching 4 weeks → 3 months moves yStep 2 → 5, and
-            // the host kept the range snapped to the OLD step while the axis already used the new
-            // one: minY 142 with a step of 5 printed 142 · 147 · 152 · 157 · 162. Round spacing,
-            // no round number in sight, and it persisted until something forced a recomposition —
-            // navigating away and back was enough to show the correct 140 · 145 · … · 170.
-            //
-            // Measured on device, not inferred: the log read `yStep=2.0` then `yStep=5.0` across
-            // the switch, with the wrong axis rendered in between.
+            // Rebuilds host when yStep changes to snap axis correctly.
             key(yStep) {
             CartesianChartHost(
                 chart = rememberCartesianChart(
@@ -989,10 +731,11 @@ private fun StrengthCard(
                             textSize = IronLogAxisLabel.fontSize,
                             minWidth = AxisLabelMinWidth
                         ),
-                        // round, not truncate. toInt() cuts toward zero, so 139.9 read "139 kg" —
-                        // the Form Gap axis beside it already rounds for exactly this reason, and
-                        // two charts labelling the same kind of number by different rules is what
-                        // this pass exists to end.
+                        guideline = rememberLineComponent(
+                            fill = fill(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
+                            thickness = 1.dp
+                        ),
+                        // Rounding prevents truncation bias on integer kg labels.
                         valueFormatter = { _, value, _ -> "${Math.round(value)} kg" },
                         itemPlacer = remember(yStep) {
                             VerticalAxis.ItemPlacer.step({ yStep }, true)
@@ -1001,13 +744,7 @@ private fun StrengthCard(
 
                     bottomAxis = bottomAxis,
                     marker = rememberAnalyticsMarker(markerFormatter),
-                    // Vico's default is `getXDeltaGcd()`, and the axis places a label every
-                    // `spacing * xStep`. That made the week labels depend on how the lifter's
-                    // sessions happen to fall: four sessions exactly a week apart give a GCD of 7,
-                    // so a 28-day window got ONE label instead of five. The PR line had been
-                    // hiding it — its x=0 point pulled the GCD down to 1 — so R7 exposed the bug
-                    // rather than causing it. x is days here and a month index on the yearly
-                    // branch; 1.0 is the natural step for both.
+                    // Constant 1.0 step avoids GCD collapsing labels when sessions are sparse.
                     getXStep = { 1.0 }
                 ),
                 modelProducer = strengthModelProducer,
@@ -1038,11 +775,7 @@ private fun StrengthCard(
 }
 
 /**
- * PR-07. Bodyweight in kg against e1RM/bodyweight, on two y-axes and one x-space.
- *
- * The dots are weigh-ins, the kg line between them is interpolation, and it breaks over a gap
- * wider than [RelativeStrengthCalculator.MAX_GAP_DAYS] — see the calculator for why that
- * distinction is what makes filling gaps compatible with a codebase that otherwise refuses to.
+ * Bodyweight against e1RM/bodyweight on dual y-axes sharing common x-space.
  */
 @Composable
 internal fun RelativeStrengthCard(
@@ -1175,6 +908,7 @@ internal fun RelativeStrengthCard(
 
     val bottomAxis = HorizontalAxis.rememberBottom(
         label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
+        guideline = null,
         valueFormatter = { _, value, _ ->
             val date = if (isYearly) startDate.plusMonths(value.toLong())
             else startDate.plusDays(value.toLong())
@@ -1217,11 +951,7 @@ internal fun RelativeStrengthCard(
             )
         )
     )
-    // Dashed = filled in. Measured: teal against this card's blue is 1.06:1 in the light theme,
-    // separated by hue alone, so the dash is also the second channel K12 asks for.
-    //
-    // A6: unbroken on the yearly view. There the points are monthly averages of MEASURED
-    // weigh-ins — nothing is interpolated — so a dash would claim something untrue.
+    // Dashed line indicates interpolated weigh-in intervals on non-yearly views.
     val bodyweightLine = LineCartesianLayer.rememberLine(
         fill = LineCartesianLayer.LineFill.single(fill(bodyweightColor)),
         stroke = if (isYearly) {
@@ -1332,13 +1062,7 @@ internal fun RelativeStrengthCard(
             // Same reason as StrengthCard: a step change must rebuild the host, or the range
             // stays snapped to the old step while the axis already uses the new one.
             key(kgStep, ratioStep, showRatio) {
-                // A2: the ratio layer, its axis and its legend appear together or not at all.
-                // One point cannot be drawn as a line, and an axis for an invisible curve is
-                // worse than no axis.
-                //
-                // Two branches rather than one spread call. `rememberCartesianChart(*layers)`
-                // compiles, runs, throws nothing — and renders an empty plot. Caught only by the
-                // golden; the unit tests and assembleDebug were both green over a blank chart.
+            // Rebuilds chart when step or ratio visibility changes.
                 val kgLayer = rememberLineCartesianLayer(
                     lineProvider = series(kgLines),
                     rangeProvider = kgRangeProvider,
@@ -1349,6 +1073,10 @@ internal fun RelativeStrengthCard(
                         color = labelColor,
                         textSize = IronLogAxisLabel.fontSize,
                         minWidth = AxisLabelMinWidth
+                    ),
+                    guideline = rememberLineComponent(
+                        fill = fill(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
+                        thickness = 1.dp
                     ),
                     valueFormatter = { _, value, _ -> "${Math.round(value)} kg" },
                     itemPlacer = remember(kgStep) {
@@ -1370,6 +1098,7 @@ internal fun RelativeStrengthCard(
                                 color = labelColor,
                                 textSize = IronLogAxisLabel.fontSize
                             ),
+                            guideline = null,
                             valueFormatter = { _, value, _ ->
                                 String.format(Locale.US, "%.2f×", value)
                             },
@@ -1418,13 +1147,7 @@ internal fun RelativeStrengthCard(
 }
 
 /**
- * PR-07's bubble.
- *
- * [analyticsMarkerFormatter] cannot serve this card: it formats every series with one unit and
- * indexes its names within a single layer. Here there are two layers and two units. Targets
- * arrive in layer order, kg first — verify that on device if the bubble ever reads "78.4×".
- * Coincident points inside one layer are the same value twice (the weigh-in dot and the line
- * through it), so one reading per layer is enough.
+ * Dual-layer marker formatting both bodyweight (kg) and ratio (x) series.
  */
 private fun relativeStrengthMarkerFormatter(
     startDate: LocalDate,
@@ -1518,21 +1241,9 @@ private fun rememberAnalyticsMarker(
             fill = fill(MaterialTheme.colorScheme.surfaceVariant)
         ),
         padding = insets(horizontal = 8.dp, vertical = 4.dp),
-        // The marker was the one Vico site in this file still on a literal — the other eight
-        // pass the token through `.fontSize`, which is how a TextStyle reaches an API that wants
-        // a TextUnit. Same 12sp as before, so nothing moves on screen; the difference is that
-        // the axis tier now has one owner instead of one owner and an exception.
+        // Uses token fontSize for consistent axis tier sizing.
         textSize = IronLogAxisLabel.fontSize,
-        // [analyticsMarkerFormatter] puts every series after the first on its OWN line, and Vico's
-        // TextComponent defaults to `lineCount = 1` (Defaults.TEXT_COMPONENT_LINE_COUNT). So the
-        // formatter wrote three lines and the component rendered one, ellipsising it: holding a
-        // point on the strength chart showed "W30 · Est. 1RM 146.7 kg…" and silently dropped the
-        // EMA Trend and Lifted PR values the marker exists to reveal.
-        //
-        // A ceiling, not a count: it is a maximum, so the bubble is still one line where only one
-        // series is hit. Four covers the widest chart here (three named series plus the x line).
-        // Raise it if a chart ever plots more than four named series — too high is harmless, too
-        // low silently truncates, which is how this shipped.
+        // Multi-line budget for bubble displaying x-label and series values.
         lineCount = MARKER_MAX_LINES
     )
     val indicatorComponent = rememberShapeComponent(
@@ -1546,16 +1257,7 @@ private fun rememberAnalyticsMarker(
     return rememberDefaultCartesianMarker(
         label = labelComponent,
         valueFormatter = valueFormatter,
-        // AroundPoint, not the default Top — and the two are not interchangeable once the label
-        // can be more than one line. `updateLayerMargins` reserves `label.getHeight()` at the top
-        // of the plot for Top/AbovePoint, and `getHeight` pads to `lineCount` blank lines, so
-        // raising lineCount to 4 above reserved four lines of margin PERMANENTLY, marker shown or
-        // not. Inside a fixed 160dp chart that flattened the plot to a sliver — a regression the
-        // owner spotted on the device within minutes of the truncation fix landing.
-        //
-        // AroundPoint contributes no margin (`-> Unit` in updateLayerMargins) and puts the bubble
-        // above the marked point, flipping below it when there is no room. So the label is free to
-        // be tall without the chart paying for it while idle.
+        // AroundPoint avoids reserving fixed top margin when marker is idle.
         labelPosition = DefaultCartesianMarker.LabelPosition.AroundPoint,
         indicator = { indicatorComponent },
         guideline = guidelineComponent
@@ -1564,9 +1266,7 @@ private fun rememberAnalyticsMarker(
 
 
 /**
- * The post-session survey over time — the only chart on this screen that MEASURES fatigue
- * instead of inferring it from performance. Sits under the whole-body heading because sleep,
- * stress and session RPE belong to the day, not to the lift selected at the top.
+ * Surveyed fatigue, stress and sleep trends over the selected period.
  */
 @Composable
 private fun ReadinessCard(
@@ -1590,11 +1290,7 @@ private fun ReadinessCard(
         if (isYearly) base.withDayOfMonth(1)
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
-    // R1: the axis' right edge is the window's real length, matching the series exactly. It was
-    // `periodWeeks * 7`, which is short whenever `startDate` snaps back to a Monday — and rule 12
-    // is precisely that a card's getMaxX and the series it plots must agree, or points fall
-    // outside the range and never render. Fixing the calculators alone would have moved the
-    // silently-dropped days from the data into the axis.
+    // Real window length matching plotted series range (regel 12).
     val periodDays = ChronoUnit.DAYS.between(startDate, today).toInt()
 
     // Fixed 0..10. The scale is bounded by definition, so pinning it keeps the line's height
@@ -1612,18 +1308,10 @@ private fun ReadinessCard(
                 ReadinessTrendCalculator.WORST.toDouble()
         }
     }
-
-    // Same x-space and the same tick cadence as the other charts — the cadence comes from
-    // [weeksPerTick] rather than from a 7 repeated at four call sites.
-    //
-    // The vertical alignment that follows from it is real, but it did not come for free. A plot
-    // starts where its y-axis labels end, and "170 kg" is wider than "10", so W21 measured x=170
-    // here against 218 on Strength — the same week in two places down one column.
-    // [AxisLabelMinWidth] pins the axes to one width; the line charts now agree to within 4px.
-    // Volume keeps a ~13px offset because it is a COLUMN layer and its bars are centred in
-    // week-wide slots, which is a different x-mapping, not a width left unfixed.
+    // Tick cadence from weeksPerTick aligned with start axis label reservation.
     val bottomAxis = HorizontalAxis.rememberBottom(
         label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
+        guideline = null,
         valueFormatter = { _, value, _ ->
             if (isYearly) {
                 val date = startDate.plusMonths(value.toLong())
@@ -1721,6 +1409,10 @@ private fun ReadinessCard(
                             textSize = IronLogAxisLabel.fontSize,
                             minWidth = AxisLabelMinWidth
                         ),
+                        guideline = rememberLineComponent(
+                            fill = fill(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
+                            thickness = 1.dp
+                        ),
                         valueFormatter = { _, value, _ -> "${Math.round(value)}" },
                         itemPlacer = remember { VerticalAxis.ItemPlacer.step({ 2.0 }, true) }
                     ),
@@ -1791,11 +1483,7 @@ private fun VolumeCard(
             override fun getMinX(minX: Double, maxX: Double, extraStore: ExtraStore) = 0.0
             override fun getMaxX(minX: Double, maxX: Double, extraStore: ExtraStore): Double =
                 if (isMonthly) {
-                    // No coerceAtMost(11) here. The ViewModel emits a bar for every month from
-                    // startDate through the current month inclusive — 13 columns at x = 0..12 —
-                    // so clamping the right edge to 11 pushed the CURRENT month's bar outside the
-                    // range and it never rendered on the 1-year view. Same expression as the
-                    // Strength and Fatigue cards, so all three yearly charts now share an x-axis.
+                    // Month span through current month inclusive.
                     ChronoUnit.MONTHS.between(
                         startDate.withDayOfMonth(1),
                         today.withDayOfMonth(1)
@@ -1819,6 +1507,7 @@ private fun VolumeCard(
 
     val bottomAxis = HorizontalAxis.rememberBottom(
         label = rememberTextComponent(color = labelColor, textSize = IronLogAxisLabel.fontSize),
+        guideline = null,
         valueFormatter = { _, value, _ ->
             if (isMonthly) {
                 val date = startDate.plusMonths(value.toLong())
@@ -1866,12 +1555,7 @@ private fun VolumeCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 2.dp)
             )
-            // Tonnage alone cannot say whether a heavier week was heavier work or just more
-            // of it, so the intensity side of the same comparison sits with it rather than in
-            // a fourth KPI tile (three tiles already fill the Coach's Corner row on a phone).
-            // "Hard sets" is the same population the heatmap counts — both now resolve a
-            // missing RPE to 8.0 (HardSetConstants / the COALESCE in AnalyticsDao), so the two
-            // numbers on this screen cannot contradict each other.
+            // Hard set intensity delta compared against previous baseline.
             if (kpiData.baselineWeeks > 0) {
                 val intensityText = remember(kpiData) {
                     val sign = if (kpiData.intensityChangePercent >= 0) "+" else ""
@@ -1881,10 +1565,7 @@ private fun VolumeCard(
                 }
                 Text(
                     text = intensityText,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
@@ -1907,6 +1588,10 @@ private fun VolumeCard(
                             color = labelColor,
                             textSize = IronLogAxisLabel.fontSize,
                             minWidth = AxisLabelMinWidth
+                        ),
+                        guideline = rememberLineComponent(
+                            fill = fill(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
+                            thickness = 1.dp
                         ),
                         valueFormatter = { _, value, _ ->
                             String.format(
@@ -1964,11 +1649,7 @@ private fun MuscleHeatmapSection(
                 // Says what the running count means and what it is measured against, because
                 // both changed: the window is the rotation, and the target was scaled onto it.
                 text = buildString {
-                    // "Day 3 of 8" came down from the group header above this tab when that header
-                    // was deleted. It is not decoration: the count is a RUNNING one, so 4/16 on
-                    // day 2 is on pace and the same 4/16 on day 7 is not, and nothing else on the
-                    // card can tell those apart. It belongs beside the numbers it qualifies
-                    // anyway — the header stated it once, four cards further up.
+                    // Running day count relative to rotation schedule.
                     if (rotation.anchored) append("Day ${rotation.dayInRotation} of ${rotation.lengthDays} · ")
                     append("hard sets vs your ${rotation.lengthDays}-day target")
                     // It follows the rotation and ignores the period picker entirely, so
@@ -2043,74 +1724,16 @@ private fun MuscleHeatmapSection(
     }
 }
 
-/**
- * Colour for a signed KPI figure, decided by the figure.
- *
- * It used to be decided by the verdict's [ReadinessTone]: a negative delta only got a warning
- * colour if the tone was already WARN or ERROR, so with tone GOOD it fell through to NEUTRAL and
- * a −8.1 kg trend printed in plain onSurface — while the label right beneath it read "▼",
- * because the ARROW was derived from the number. Label and colour on one tile, disagreeing.
- *
- * [higherIsBetter] is why this cannot simply be "negative is bad": a planned volume drop in a
- * deload is not a loss, and the Form Gap tile (which keeps its own thresholds) counts upward
- * toward worse.
- *
- * #3: [neutralBand] is the tile's own "this is noise" window. The Tonnage label shows a neutral
- * Δ inside ±5, but the colour graded any negative red — "-4.8%" under "Tonnage Δ" in the danger
- * tint, two channels of one tile disagreeing about whether anything is wrong. Inside the band
- * the value keeps the same full-strength onSurface the NEUTRAL role already returns; outside it
- * the colour and the arrow turn together. Default 0 keeps every other call site unchanged.
- */
-@Composable
-private fun kpiDeltaColor(
-    delta: Float,
-    higherIsBetter: Boolean = true,
-    neutralBand: Float = 0f
-): Color {
-    if (neutralBand > 0f && kotlin.math.abs(delta) <= neutralBand) {
-        return MaterialTheme.colorScheme.onSurface
-    }
-    val role = signalRoleForDelta(delta.toDouble(), higherIsBetter)
-    // Deliberate exception: an unsignalled KPI value keeps full-strength onSurface rather than
-    // the palette's dimmer neutral. This is the tile's headline number, and legibility of a
-    // figure the lifter reads first outranks palette purity.
-    //
-    // A5: `onTint`, not `base`. The palette's own doc says base is "the raw signal, for borders,
-    // icons and full-strength marks" — it is not a text colour, and these tiles are text on the
-    // plain card surface. Measured against that surface: SignalGreen base is 3.30:1 in light,
-    // which clears WCAG's 3:1 for 18sp bold and nothing more, while the screen's own bar for a
-    // number read under gym glare is 7:1. The onTint tier is the signal-800 in light and the
-    // signal-400 in dark, so the hue that makes the tile scannable survives: green 7.13:1 light
-    // / 9.99:1 dark, amber 7.09 / 10.43, red 8.31 / 6.29.
-    return if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.onSurface
-    else signalPalette(role).base
-}
 
 /**
- * A count bound to the word that says what it counts.
- *
- * Same no-break space and same reason as [BlockOutcome.NBSP]'s own doc: at `font_scale` 1.3 these
- * detail lines wrap, and a break between a figure and its unit leaves a bare numeral ending one
- * line and a bare noun opening the next. Only the pair is bound — the rest of the line keeps
- * ordinary spaces so a wrap always has somewhere to go, since `Text`'s default overflow is Clip.
+ * Non-breaking space binding value and unit to prevent awkward wrapping.
  */
 private fun count(n: Int, unit: String): String = "$n${BlockOutcome.NBSP}$unit"
 
 private fun plural(n: Int, singular: String): String = if (n == 1) singular else "${singular}s"
 
 /**
- * One labelled figure inside [OverallCard]: what it is on the left, the number on the right, and
- * what the number rests on underneath it.
- *
- * The tiles this replaces put the label UNDER the value and centred it, which is what made three
- * cards of them read as one repeated shape (OC-01's AI-slop finding). A row also has width the
- * tile did not, which is the whole of OC-05: `pp` and `RPE points` existed because a third of a
- * card is narrow, not because the content is short.
- *
- * [details] are right-aligned, under the value rather than under the label, so the number and the
- * thing it is computed from read as one block. Nothing is `maxLines`-capped: at large font scales
- * an ellipsis would drop the end of a figure's own explanation, and a wrap that keeps every pair
- * intact is the better failure — see AC4 and `LargeFontWrapScreenshotTest`.
+ * Labeled KPI row in OverallCard pairing metric name with right-aligned value.
  */
 @Composable
 private fun OverallRow(
@@ -2155,10 +1778,7 @@ private fun OverallRow(
         details.forEach { detail ->
             Text(
                 text = detail,
-                // bodySmall, not labelSmall. Theme.kt's own note on this tier says why it exists:
-                // short prose had a choice between 14sp Inter and 11sp JetBrains Mono and kept
-                // picking the mono. These lines are sentences with numbers in them, and at 11sp
-                // mono the longest of them needs three lines where Inter needs one.
+                // bodySmall Inter for readable prose sentences with embedded numbers.
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
@@ -2315,22 +1935,7 @@ private fun KeyLiftsSection(
 }
 
 /**
- * OC-02. Sessions, and nothing that can be worked out from them.
- *
- * `Rest days/week` and its `11 in 29 days` are gone from the card. Not because they are "7 minus
- * the rate" — they are not, and the trap is worth stating: rest days are counted from DISTINCT
- * training days while the session rate is counted from sessions, so on a week with a two-a-day the
- * two rates do not sum to 7. They are gone because a day without training carries nothing the
- * training days do not already say, and stating it a second way put `29` on the card twice.
- *
- * `TrainingFrequency.restDays` and `restDaysPerWeek` are left untouched in the domain, but NOT for
- * the reason the handoff gives. It says the AI export "uses the same numbers"; it does not read
- * these — `AiReportEngine` has its own `restDaysIn` (`:609`) over ISO weeks, and the only
- * `restDaysPerRotation` hits elsewhere are a different field on `ProgramTemplate`. Searched:
- * `grep -rn "restDaysPerWeek|\.restDays" app/src/main --include=*.kt`, and after this round every
- * hit is inside `TrainingFrequencyCalculator.kt` itself. They are kept because removing a domain
- * field is a decision the owner has not made, not because something still reads them — logged as a
- * candidate finding in `implementation_log.md`.
+ * Training frequency: completed sessions count and weekly rate.
  */
 @Composable
 private fun TrainedRow(frequency: TrainingFrequency?) {
@@ -2339,10 +1944,7 @@ private fun TrainedRow(frequency: TrainingFrequency?) {
         return
     }
     if (frequency.tooShortToRate) {
-        // A rate needs a week to be a rate. Under seven days the row shows the raw count instead
-        // of multiplying two days of data up to a weekly figure — an extrapolation presented in
-        // the same type as a measurement is the thing this screen keeps having to be talked out
-        // of. AC5.
+        // Raw session count shown when period is shorter than one full week.
         OverallRow(
             label = "Trained",
             value = count(frequency.sessions, plural(frequency.sessions, "session")),
@@ -2369,17 +1971,7 @@ private fun TrainedRow(frequency: TrainingFrequency?) {
 }
 
 /**
- * How closely the lifter trained at the intensity they programmed — whole body, over the period.
- *
- * The one figure that says something about EXECUTION rather than about result. Volume says how
- * much was done and the strength curve says what came of it; neither can tell a block that was
- * followed from one that was consistently overshot by a point and a half of RPE.
- *
- * All three of its figures survive the move off the tile row (OC-05, not OC-02): the share, the
- * average deviation and the change against the previous window are three different facts and none
- * can be derived from the others. What changes is that a row can afford to name them — `Avg vs
- * plan` / `RPE points` and `vs prev 4w` / `pp` were written that short because a tile is a third
- * of a card wide.
+ * Intensity adherence: target RPE compliance and deviation vs program.
  */
 @Composable
 private fun RpeOnTargetRow(rpe: RpeAdherenceTrend, periodWeeks: Int) {
@@ -2415,10 +2007,7 @@ private fun RpeOnTargetRow(rpe: RpeAdherenceTrend, periodWeeks: Int) {
                 else "${(if (delta > 0) "+" else "")}$delta${BlockOutcome.NBSP}percentage points " +
                     "vs previous ${count(periodWeeks, "weeks")}"
             )
-            // Coverage, separate from adherence on purpose — the AI export learned the same
-            // lesson. Folded together, a lifter who logs RPE on half their sets and hits target on
-            // every one of them reads as 50% adherent, which reports a logging gap as poor
-            // execution.
+            // Explicit RPE coverage tracked separately from adherence score.
             if (current.rated < current.total) {
                 add("${current.rated} of ${count(current.total, "sets")} carried an RPE")
             }
@@ -2427,17 +2016,7 @@ private fun RpeOnTargetRow(rpe: RpeAdherenceTrend, periodWeeks: Int) {
 }
 
 /**
- * OC-03 and OC-04. Mean session length, or no row at all.
- *
- * The row is absent below `SessionDurationCalculator.COVERAGE_THRESHOLD_PERCENT`, which is the
- * half of OC-04 the owner has not ruled on — see `owner_decisions.md`. Absent rather than shown
- * with a caveat: a mean over 10 of 455 sessions is not a period figure with a footnote, it is a
- * different number, and this screen has already been talked out of printing one of those twice
- * (`tooShortToRate` above, and FrequencyCard's own rate before it).
- *
- * The detail says what the mean rests on and stops there. It does NOT restate the period's session
- * total — the row above already carries it, and putting `10 of 18` here would be OC-02's exact
- * fault reintroduced one row down.
+ * Mean workout duration when sufficient session timing data is logged.
  */
 @Composable
 private fun DurationRow(duration: SessionDuration?) {
@@ -2449,583 +2028,6 @@ private fun DurationRow(duration: SessionDuration?) {
             "${count(duration.timedSessions, "timed")} ${plural(duration.timedSessions, "session")}"
         )
     )
-}
-
-@Composable
-private fun CoachCornerCard(
-    verdict: ReadinessVerdict,
-    kpiData: AnalyticsKpiData,
-    modifier: Modifier = Modifier
-) {
-    // The verdict's tone is the domain's name for the same idea the theme calls a role. Mapping
-    // it keeps one set of colours: this screen used to pick its own, and had drifted to orange
-    // for a warning while the log and the builder used amber.
-    val verdictPalette = signalPalette(verdict.tone.toSignalRole())
-    val tint = verdictPalette.base
-    val onTint = verdictPalette.onTint
-    val verdictIcon = when (verdict.icon) {
-        ReadinessIcon.TREND_UP -> Icons.AutoMirrored.Filled.TrendingUp
-        ReadinessIcon.TREND_DOWN -> Icons.AutoMirrored.Filled.TrendingDown
-        ReadinessIcon.TREND_FLAT -> Icons.AutoMirrored.Filled.TrendingFlat
-        ReadinessIcon.SPEED -> Icons.Default.Speed
-    }
-    // Recovery channel overrides the strip only when fatigue is critical.
-    val highFatigue =
-        kpiData.formGapReliable && kpiData.fatiguePercent > FormGapCalculator.HIGH_GAP_PERCENT
-    val fatiguePalette = signalPalette(SignalRole.WARNING)
-    val stripTint = if (highFatigue) fatiguePalette.base else tint
-    val stripFg = if (highFatigue) fatiguePalette.onTint else onTint
-    val stripIcon = if (highFatigue) Icons.Default.Speed else verdictIcon
-    // Threshold interpolated, not spelled out — the string used to hardcode "7%" beside a
-    // constant that could move without it.
-    // 28 characters at a 7% threshold. The strip is one line with ellipsis and its budget is
-    // ~35 (measured — see ReadinessAdvisor.verdictFor); "— monitor recovery" put this at 37 and
-    // it truncated on device without anyone seeing it, because this state was never captured.
-    val stripText = if (highFatigue) {
-        "HIGH FATIGUE (>${FormGapCalculator.HIGH_GAP_PERCENT.toInt()}%) — recover"
-    } else verdict.headline
-    // #3: one band for the label's arrow AND the value's colour. They used to read two
-    // different rules — the arrow neutral inside ±5, the colour signalled on any non-zero
-    // delta — so a -4.8% tile showed a danger-red number under a neutral Δ.
-    val volumeBand = 5f
-    // In a deload the volume drop is the plan, so the tile carries no signal either way — the
-    // same neutralisation the verdict applies, and for the same reason it is spelled out there:
-    // it must not read as progress any more than as a loss.
-    val volColor = if (kpiData.expectedVolumeDrop) MaterialTheme.colorScheme.onSurface
-    else kpiDeltaColor(kpiData.volumeChangePercent, neutralBand = volumeBand)
-    val oneRmColor = kpiDeltaColor(kpiData.oneRMChangeKg)
-    // "—" rather than "+0.0%" when there is no previous period. A zero delta and an absent
-    // comparison are different facts, and the tiles rendered them identically.
-    val volText = remember(kpiData) {
-        if (!kpiData.hasPreviousBaseline) "—"
-        else "${if (kpiData.volumeChangePercent >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.volumeChangePercent)}%"
-    }
-    val oneRMText = remember(kpiData) {
-        if (!kpiData.hasPreviousBaseline) "—"
-        else "${if (kpiData.oneRMChangeKg >= 0) "+" else ""}${String.format(Locale.US, "%.1f", kpiData.oneRMChangeKg)}kg"
-    }
-    val fatigueText = remember(kpiData) { "${String.format(Locale.US, "%.1f", kpiData.fatiguePercent)}%" }
-    val baseLabel = remember(kpiData) {
-        when {
-            !kpiData.hasPreviousBaseline -> "no earlier data"
-            kpiData.baselineWeeks > 0 -> "vs prev ${kpiData.baselineWeeks}w"
-            else -> null
-        }
-    }
-    // The period label moves into the card's `trailing` slot, which is what that slot is for.
-    // The exercise name was an eyebrow ABOVE the heading; it now sits below it, because the
-    // shared card puts its title first. Card name, then subject — which is also the order the
-    // rest of the app reads in.
-    // No exercise eyebrow and no period label any more. Both were right when the scope lived in
-    // a card that scrolled away — the lifter needed to know what the verdict was about. The scope
-    // row is pinned under the top bar now and the selected period chip is a few dp above, so the
-    // card was repeating two things that cannot leave the screen. Removing the earlier duplicates
-    // is what made these two duplicates.
-    AnalyticsCard(modifier = modifier, title = "Coach's Corner") {
-        Column {
-            // ── VERDICT BLOCK ──
-            // One box, not two. There used to be a status strip and a prose box stacked with an
-            // 8dp gap, in the same tint, carrying the same icon at 20dp and 28dp, and ending in
-            // the same sentence — "PROGRESSING — block is working" directly above "… Block is
-            // working." The tint measures 1.10:1 against the card in light, so the pair did not
-            // read as two boxes anyway; it read as one green block wearing two arrows, and the
-            // repetition cost the headline the emphasis it was there to have.
-            //
-            // The tint stays the verdict's, EXCEPT when high fatigue overrides the headline —
-            // then the whole block takes the fatigue colour, because a box coloured for one
-            // verdict with a headline about another is the same fault one level down.
-            Surface(shape = MaterialTheme.shapes.small, color = stripTint.copy(alpha = 0.12f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Icon(stripIcon, contentDescription = null, tint = stripFg, modifier = Modifier.size(28.dp))
-                    Column {
-                        // P36: two lines. This is the VERDICT — the one sentence the screen
-                        // exists to deliver — and it was the only text in the card capped to a
-                        // single line, while the detail beneath it wrapped freely. At
-                        // font_scale 1.30 that read "PROGRESSING ON HIGH VO…" above four
-                        // comfortable lines of explanation.
-                        Text(
-                            text = stripText,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = stripFg,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = verdict.detail,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-            // ── DIVIDER + KPI FOOTER (folded AtAGlanceRow; numbers keep DataFont scan-weight) ──
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(Modifier.height(12.dp))
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                KpiTile(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .defaultMinSize(minWidth = 96.dp),
-                    // A2: "Tonnage", not "Vol". This figure is the change in weekly TONNAGE
-                    // (AnalyticsRepository's volumeChangePercent). Three cards down, the Volume
-                    // card's own subtitle says "Hard sets +13% vs prev 4w" — a different
-                    // statistic, correctly computed, carrying the same "vs prev 4w" tail. With
-                    // "Vol" naming neither of them, the two read as one number contradicting
-                    // itself by a factor of six. Nothing is recomputed here; the label just says
-                    // which of the two quantities it is.
-                    label = when {
-                        kpiData.volumeChangePercent > volumeBand -> "Tonnage ▲"
-                        kpiData.volumeChangePercent < -volumeBand -> "Tonnage ▼"
-                        else -> "Tonnage Δ"
-                    },
-                    value = volText,
-                    sublabel = baseLabel,
-                    color = volColor
-                )
-                KpiTile(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .defaultMinSize(minWidth = 96.dp),
-                    // "Trend", not "1RM". The figure is the change in the mean daily top-set
-                    // e1RM — the same series the Strength card plots as "EMA Trend" — not the
-                    // change in your best. Labelling a trend delta "1RM" is what let the number
-                    // and the verdict be read as the same claim while they were computed from
-                    // different statistics. Your actual best is two cards down, as
-                    // "x kg from PR · <PR>".
-                    label = when {
-                        kpiData.oneRMChangeKg > 0 -> "Trend ▲"
-                        kpiData.oneRMChangeKg < 0 -> "Trend ▼"
-                        else -> "Trend Δ"
-                    },
-                    value = oneRMText,
-                    sublabel = baseLabel,
-                    color = oneRmColor
-                )
-                KpiTile(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .defaultMinSize(minWidth = 96.dp),
-                    label = "Form Gap",
-                    value = fatigueText,
-                    // Was "vs trend" — left behind when the gap moved from an EMA deviation to
-                    // an acute-vs-chronic comparison.
-                    sublabel = "vs baseline",
-                    // Warning at both thresholds, not danger: the readiness strip calls the same
-                    // HIGH_GAP_PERCENT crossing "monitor recovery", and two tiles describing one
-                    // number must not disagree about how alarmed to be.
-                    //
-                    // A1: the two warning levels used to differ by an alpha, and both were
-                    // unreadable in light. Measured on the white card: raw SignalAmber is 2.15:1
-                    // and the 0.7 variant 1.72:1, against a 3:1 floor for 18sp bold. The same two
-                    // measure 10.13:1 and 4.57:1 on the dark surface, which is why nothing caught
-                    // it — the failure exists in one theme only, and it was worst in the state
-                    // that means "you are notably weaker than baseline".
-                    //
-                    // The dimmed variant is gone rather than corrected. A signal made harder to
-                    // read because it is less severe is still a number the lifter has to read, and
-                    // the two levels are already distinguished three other ways: by the figure
-                    // itself, by the chart's 3% and 7% threshold lines directly below, and by the
-                    // verdict strip flipping to "HIGH FATIGUE" only at the upper crossing.
-                    color = when {
-                        !kpiData.formGapReliable -> signalPalette(SignalRole.NEUTRAL).base
-                        kpiData.fatiguePercent > FormGapCalculator.NOTABLE_GAP_PERCENT ->
-                            signalPalette(SignalRole.WARNING).base
-                        else -> signalPalette(SignalRole.SUCCESS).base
-                    }
-                )
-            }
-        }
-    }
-}
-
-
-/**
- * Everything that decides what you are looking at, in one pinned row that reshapes per tab.
- *
- * This replaced two rows and the seam between them. The period was three chips in a full-width
- * row; the exercise was a second full-width row below it, scrolling away with the list; and the
- * list's 16dp top padding painted a strip of `background` grey between the two white rows that
- * read as a join rather than as spacing. Measured against the tokens, the chrome above the first
- * card had reached 209dp of a 763dp content area — 27%, counted by the owner before I measured it.
- *
- * The period is on the LEFT and holds that position on both tabs, because it governs both. The
- * exercise fills the remainder and appears only where it means something: no card on the Whole
- * Body tab reads it. A control that moves when you swipe reads as a different control, so the one
- * that survives the swipe is the one that must not move.
- */
-@Composable
-private fun AnalyticsFilterBar(
-    selectedPeriod: ChartPeriod,
-    onSelectPeriod: (ChartPeriod) -> Unit,
-    /** False on the Whole Body tab, where nothing reads the selection. */
-    showExercise: Boolean,
-    /** Null means nothing is selected yet — a different state from [showExercise] being false. */
-    exerciseName: String?,
-    onPickExercise: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val haptic = LocalHapticFeedback.current
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = SecondaryActionHeight)
-                    // Only 8dp at the start: PeriodPicker carries its own 10dp so its tap target
-                    // extends past the text, and stacking both would set it in from the screen
-                    // edge further than the card titles below it.
-                    .padding(start = 8.dp, end = ScreenPadding),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                PeriodPicker(
-                    selectedPeriod = selectedPeriod,
-                    onSelectPeriod = onSelectPeriod
-                )
-                if (showExercise) {
-                    Spacer(Modifier.width(4.dp))
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = SecondaryActionHeight)
-                            .clip(RoundedCornerShape(50))
-                            .clickable {
-                                haptic.perform(TouchRole.TICK)
-                                onPickExercise()
-                            }
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Text(
-                            text = exerciseName ?: "Select exercise",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (exerciseName == null)
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Icon(
-                            imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Change exercise",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 2.dp).size(18.dp)
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-        }
-    }
-}
-
-
-/**
- * The window every card on both tabs is drawn over.
- *
- * Deliberately NOT the app's `ValuePicker` from the settings screen, though it is the same shape:
- * that one is `private` to its file and sized for a settings row's trailing slot. Two copies of a
- * small control is the hazard B3 was about — if a third site ever wants this, the answer is to
- * lift ONE of them into `ui/components/`, not to write a third.
- *
- * The label is the same string the chips it replaced carried, so the top bar's subtitle still
- * reads as this control's expansion rather than as a competing statement of the period.
- */
-@Composable
-private fun PeriodPicker(
-    selectedPeriod: ChartPeriod,
-    onSelectPeriod: (ChartPeriod) -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .clickable {
-                    haptic.perform(TouchRole.TICK)
-                    expanded = true
-                }
-                // #4: the clickable used to end at the pill's own content — a labelMedium line
-                // plus 8dp top and bottom, ~30dp — inside a bar that is 48dp tall and beside an
-                // exercise picker that fills those 48dp. A thumb landing in the dead strip above
-                // or below the label did nothing. The height sits OUTSIDE the clickable so the
-                // whole 48dp is the hit target; the clip keeps the ripple a pill, and with no
-                // background on the row nothing changes visually at rest.
-                .heightIn(min = SecondaryActionHeight)
-                .padding(horizontal = 8.dp, vertical = 8.dp)
-                .semantics { contentDescription = "Period: ${selectedPeriod.label}" },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = selectedPeriod.label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1
-            )
-            Icon(
-                imageVector = Icons.Default.ArrowDropDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            ChartPeriod.entries.forEach { period ->
-                DropdownMenuItem(
-                    text = { Text(period.label) },
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onSelectPeriod(period)
-                        expanded = false
-                    },
-                    trailingIcon = {
-                        // A menu has no fill to show selection with, so the current value is
-                        // marked rather than merely listed — same reasoning as ValuePicker's.
-                        if (period == selectedPeriod) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                )
-            }
-        }
-    }
-}
-
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AnalyticsExercisePickerSheet(
-    exercises: List<ExerciseOption>,
-    selectedId: Long?,
-    onSelect: (Long) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    var searchQuery by remember { mutableStateOf("") }
-    val filtered = remember(exercises, searchQuery) {
-        val base = if (searchQuery.isBlank()) exercises
-        else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
-        base.sortedWith(compareByDescending<ExerciseOption> { it.sessionCount > 0 }.thenBy { it.name })
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .padding(bottom = 16.dp)
-                .navigationBarsPadding()
-                // P17: this sheet's whole point is its search field; without imePadding the
-                // keyboard covered the results it filters.
-                .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // The shared sheet header, like the other three sheets in the app. This one had a
-            // bare title row and no close control — the only way out was the scrim or a back
-            // gesture. It is the same kind of picker as the library's, which does use it.
-            IronLogSheetHeader(
-                onClose = onDismiss,
-                closeContentDescription = "Close exercise picker"
-            ) {
-                Text(
-                    "SELECT EXERCISE",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f).semantics { heading() }
-                )
-                Text(
-                    // Trained-in-period out of the whole library, rather than a bare count of a
-                    // silently period-filtered list. Both numbers are now on screen, so neither
-                    // can be mistaken for the other.
-                    "${exercises.count { it.sessionCount > 0 }}/${exercises.size} with data",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            IronLogTextField(
-                value = searchQuery, onValueChange = { searchQuery = it },
-                placeholder = { Text("Search exercises...") }, singleLine = true,
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Clear search"
-                            )
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (filtered.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(80.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        // The list is the whole library now, so an empty one means the library is
-                        // empty — not that nothing was trained in the selected period.
-                        text = if (searchQuery.isBlank()) "No exercises in your library yet" else "No match for \"$searchQuery\"",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 148.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    // The 400dp cap was sized for a list the period filter kept at 26 or fewer.
-                    // Showing the whole library tripled it to 68, and a 400dp window over 34 rows
-                    // is a keyhole. `weight(1f)` lets the grid take the sheet's remaining height
-                    // instead — the sheet is already `skipPartiallyExpanded`, so that height is
-                    // the full screen minus the header and search field.
-                    modifier = Modifier.weight(1f)
-                ) {
-                    items(filtered, key = { it.id }) { ex ->
-                        val isSelected = ex.id == selectedId
-                        Card(
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                onSelect(ex.id)
-                            },
-                            shape = IronLogCompactShape,
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-                            ),
-                            border = if (isSelected) BorderStroke(
-                                2.dp,
-                                MaterialTheme.colorScheme.primary
-                            ) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 64.dp)
-                                .semantics {
-                                    stateDescription = if (isSelected) "Selected" else "Not selected"
-                                }
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(
-                                    horizontal = 12.dp,
-                                    vertical = 8.dp
-                                )
-                            ) {
-                                Row(verticalAlignment = Alignment.Top) {
-                                    Text(
-                                        text = ex.name, style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    // U3/K10 SSOT Single-Select Cirkel-Dot Indikator
-                                    Box(
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .border(
-                                                width = 2.dp,
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                shape = CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (isSelected) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(10.dp)
-                                                    .background(
-                                                        MaterialTheme.colorScheme.primary,
-                                                        CircleShape
-                                                    )
-                                            )
-                                        }
-                                    }
-                                }
-                                Spacer(Modifier.weight(1f))
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    MetaBadges(equipment = ex.equipment, brand = ex.brand)
-                                    if (ex.sessionCount > 0) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.CalendarMonth,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(12.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Text(
-                                                text = "${ex.sessionCount}",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = DataFontFamily,
-                                                    fontFeatureSettings = "tnum"
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    } else {
-                                        // These used to be missing from the list entirely. Saying
-                                        // "the charts will be empty" is a different message from
-                                        // "this exercise does not exist", and only one of them
-                                        // was true.
-                                        Text(
-                                            text = "no data",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -3191,38 +2193,7 @@ internal fun KeyLiftPickerSheet(
 private enum class LegendStyle { Dot, SolidLine, DashedLine }
 
 /**
- * The readiness chart's three keys, wrapping BY ITEM.
- *
- * `FlowRow`, not `Row`, and that is the whole reason this is its own composable. A `Row` gives its
- * last child whatever width is left over, so at `font_scale` 1.3 the third item was squeezed and
- * its LABEL broke inside itself — measured, not guessed (`LargeFontWrapScreenshotTest` reads the
- * rendered `TextLayoutResult` and got `[Sleep , debt]`):
- *
- * ```
- * 1.0   — Session RPE   — Life stress   --- Sleep debt
- * 1.3   — Session RPE   — Life stress   --- Sleep
- *                                           debt
- * ```
- *
- * "debt" landed on its own line with no key beside it, which is the one thing a legend cannot
- * afford to lose: its entire job is to pair a key with a name. `FlowRow` moves an item that does
- * not fit down as a WHOLE, key included, and gives it the full width there.
- *
- * **Not a no-break space in the label**, unlike the count-and-unit pairs in the cards above. The
- * pair here is two composables — a `Canvas` and a `Text` — with no character between them to bind,
- * and making the label itself unbreakable inside a `Row` that still squeezes it would only trade
- * the wrap for a clipped label. The container is the only level at which this pair can be held
- * together.
- *
- * Own composable also so the wrapping can be measured against the real card width in a test rather
- * than on a device. The chart cannot come along: Vico
- * delivers its model over a real dispatcher, which is what `LocalInspectionMode` exists to work
- * around in the goldens that do carry a chart. It sits below the legend and constrains nothing
- * about its width.
- *
- * The three colours are passed in rather than looked up here. They are the same values the chart's
- * three lines are built from, and a second lookup would be a second definition of which channel
- * owns which colour — the drift `lines` above is ordered to prevent.
+ * Readiness legend wrapping items as units via FlowRow to prevent split keys.
  */
 @Composable
 internal fun ReadinessLegend(
@@ -3295,22 +2266,10 @@ private fun LegendItem(
 }
 
 /**
- * The surface every analytics chart sits on — now the app's own card, not a local look-alike.
- *
- * This Card was written out seven times in this file, byte for byte, and differed from
- * `IndustrialSectionCard` on two properties: `shapes.medium` (8dp) and flat, against the house
- * card's `shapes.large` (12dp) with a 1dp shadow. That difference was drift, not a decision —
- * confirmed by the owner — so the charts now sit on the same surface as every other card in the
- * app and this wrapper is a one-line delegation rather than a second implementation.
- *
- * Kept as a named wrapper rather than calling `IndustrialSectionCard` at seven sites only so the
- * charts have one place to change. An earlier version of this comment claimed the charts could
- * not use the shared title slot because of their subtitles and legends — that was wrong. Those
- * belong in `content`, which is where they now sit, and the headings go through `title` like
- * every other card in the app.
+ * Shared container card for analytics sections backed by IndustrialSectionCard.
  */
 @Composable
-private fun AnalyticsCard(
+internal fun AnalyticsCard(
     modifier: Modifier = Modifier,
     title: String? = null,
     trailing: @Composable (() -> Unit)? = null,
@@ -3325,18 +2284,7 @@ private fun AnalyticsCard(
 }
 
 /**
- * What the lifter has beaten lately (AC6).
- *
- * The app has always known its PRs — `getActualPR` computes them and the post-session summary
- * says "3 PRs" — but the number appeared for a few seconds after a session and was then gone.
- * This is the same fact with a memory.
- *
- * Placed directly under the strength chart because that chart plots the line these are the peaks
- * of. Follows the period chips like every other card; an empty period says so rather than
- * disappearing, since a card that vanishes reads as a bug rather than as "nothing this month".
- *
- * Renders nothing at all only when the lifter has never set a PR anywhere — a first program has
- * no records by definition, and an explanation of that on the analytics screen would be noise.
+ * Personal records set within the selected analytics time window.
  */
 @Composable
 private fun RecentPrsCard(
@@ -3360,10 +2308,7 @@ private fun RecentPrsCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // A3: SecondaryActionHeight is 48dp, so the row was already tall enough to be
-                    // a target — it simply was not one. `clickable` before the padding so the
-                    // whole row height belongs to the touch area, and the ripple is clipped to
-                    // the row rather than bleeding over the card's corners.
+                    // Full 48dp SecondaryActionHeight touch target for exercise navigation.
                     .clip(MaterialTheme.shapes.small)
                     .heightIn(min = SecondaryActionHeight)
                     .clickable {
@@ -3383,12 +2328,7 @@ private fun RecentPrsCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        // The bodyweight multiple only appears once a session has recorded one,
-                        // so every record set before AC6 shows the date alone rather than a
-                        // fabricated 1.0x.
-                        // Locale.ENGLISH like the date above it and like formatWeight beside
-                        // it. Without it the phone's locale put a comma in "0,71x BW" next to a
-                        // period in "152.5", inside one row.
+                        // Bodyweight multiple displayed only when recorded; Locale.ENGLISH for decimal dot.
                         text = pr.bodyweightMultiple
                             ?.let {
                                 "${pr.date.format(PR_DATE_FORMAT)}  ·  " +
@@ -3424,28 +2364,13 @@ private val PR_DATE_FORMAT: DateTimeFormatter =
 private fun formatOneDecimal(value: Float): String = String.format(Locale.US, "%.1f", value)
 
 /**
- * A weight that reached here as a `Float`, printed the way a barbell is loaded.
- *
- * `formatWeight` ends in `v.toString()`, which is exactly right for a logged plate weight — an
- * exact `Double` straight out of the DB — and wrong for anything that has been through a `Float`.
- * Widening one carries its binary expansion along: `147.56227f.toDouble()` is
- * `147.56227111816406`, and every digit of that was printed. It put
- * "147.5622711181 6406" in the session list, wrapped over three lines, in a 60dp column.
- *
- * Rounding to two decimals rather than one keeps 1.25kg fractional plates honest while leaving
- * nothing for the expansion to hide in.
+ * Formats a Float weight to avoid IEEE binary float expansion artifacts.
  */
 private fun formatLiftedWeight(kg: Float): String =
     formatWeight(kotlin.math.round(kg * 100.0) / 100.0)
 
 /**
- * A signed RPE deviation, with the sign decided by what is PRINTED rather than by the raw float.
- *
- * A8: the sign used to come from `value > 0f`, so an average deviation of 0.04 rendered "+0.0" —
- * a signed zero, in a tile whose neighbour already uses "—" to mean "nothing to compare with".
- * A reader has three states to tell apart (above plan, on plan, no data) and two of them looked
- * like a rounding artefact. Rounding first and signing the result collapses every deviation that
- * displays as zero onto one string, in both directions.
+ * Formats signed RPE deviation based on rounded printed value.
  */
 private fun formatSignedRpe(value: Float): String {
     // `formatOneDecimal` is Locale.US, so this always parses back and "-0.0" == 0.0 catches the
@@ -3459,15 +2384,7 @@ private fun formatSignedRpe(value: Float): String {
 }
 
 /**
- * B6 — the sessions behind the strength curve.
- *
- * "What have I done on bench press, session by session, with date, weight, reps and RPE" had no
- * screen. The trend line above answered a version of it and could not be clicked into, which
- * makes a curve an assertion rather than a summary.
- *
- * One row per session, showing that session's TOP set — the same set each dot on the chart above
- * is computed from. Not every set of every session: that is a different and much larger screen,
- * and it would stop this card from being readable as "the numbers behind the graph".
+ * Horizontal strip of recent top sets backing the strength progression curve.
  */
 @Composable
 private fun SessionHistoryCard(
@@ -3479,20 +2396,7 @@ private fun SessionHistoryCard(
     AnalyticsCard(
         modifier = modifier,
         title = "Sessions",
-        // A19: the count appears ONLY when the list is capped.
-        //
-        // It used to show unconditionally, as a bare "8" in the corner — an unlabelled number,
-        // the same fault A16 fixed one row below it. But labelling it just moved the problem:
-        // over eight visible rows, "8 sessions" states a fact the reader can get by counting.
-        // The number earns its place in exactly one case, and it is the case where the list
-        // CANNOT show it: 40 rows drawn out of 99 that exist. Then it is the only thing on the
-        // card saying that 59 sessions are missing, and dropping it would let the card read as
-        // the whole history. Rule 26 cuts the redundant instance, not the load-bearing one.
-        //
-        // A18 turned that answer around, and the same test is why. As a horizontal strip the card
-        // shows three tiles at a time whatever the period holds, so the total is never derivable
-        // from what is on screen — not at eight sessions and not at ninety-nine. The count is now
-        // load-bearing in every case, so it is always shown.
+        // Session count header badge indicating total sessions in period.
         trailing = if (sessions.isNotEmpty()) {
             {
                 Text(
@@ -3515,27 +2419,7 @@ private fun SessionHistoryCard(
             )
             return@AnalyticsCard
         }
-
-        // A18 + A17: a horizontal strip, not a vertical table.
-        //
-        // Two problems had one answer. The card was a Column of 48dp rows inside a single
-        // LazyColumn item: eight sessions took 384dp of a 565dp viewport, and because a Column
-        // composes every child whether or not it is on screen, a year of a twice-weekly lift had
-        // to be capped at 40 of ~99 rows with no way to reach the rest.
-        //
-        // A LazyRow fixes both. It virtualises — only the tiles on screen compose — so the cap is
-        // gone entirely and a year is as cheap as a month. And the card is now one tile tall
-        // instead of eight rows.
-        //
-        // Horizontal inside a vertical page is also the SAFE nesting, which a vertical inner list
-        // would not have been: Compose splits the gesture by axis, so sideways drags move the
-        // strip and vertical ones move the tab. An inner vertical scroller on a full-width card
-        // traps the page instead — your thumb scrolls the card and the screen stands still until
-        // the inner list hits its end.
-        //
-        // The cost, stated plainly: you can no longer scan a column of e1RM values down the page.
-        // Three sessions are visible at a time and each tile carries its own labels. That is the
-        // trade the owner chose — glance at the last few, rather than compare the whole column.
+        // Virtualized horizontal strip displaying top set per session.
         LazyRow(
             state = stripState,
             modifier = Modifier
@@ -3584,14 +2468,7 @@ private fun SessionHistoryCard(
                         maxLines = 1
                     )
                     Text(
-                        // The unit rides with the number, because the strip has no column header
-                        // to carry it — that was A16's answer for a table and it does not survive
-                        // the layout change. Naming it per tile costs four characters and keeps
-                        // each tile readable on its own; leaving the colour to say "estimate"
-                        // would make hue the only channel.
-                        //
-                        // One decimal: this is an ESTIMATE, and the extra digits formatWeight
-                        // used to emit here were the float's binary expansion, not precision.
+                        // Single-decimal e1RM estimate per session tile.
                         text = "e1RM ${formatOneDecimal(session.raw1RM)}",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = DataFontFamily,
@@ -3606,17 +2483,7 @@ private fun SessionHistoryCard(
     }
 }
 
-/**
- * A17 + A18: width of one session tile in the horizontal strip.
- *
- * The rows this replaced used `SecondaryActionHeight` (48dp) — a TOUCH TARGET token, on a list
- * nothing could touch — and eight of them took 384dp of a 565dp viewport. The strip is one tile
- * tall instead.
- *
- * 104dp holds the widest realistic line, "47.5 x 17" at 14sp in the monospaced data face, and
- * puts three tiles plus a sliver of the fourth on a 329dp card — the sliver being what says the
- * strip scrolls, together with the edge fade.
- */
+// Width of one session tile in horizontal strip.
 private val SessionTileWidth = 104.dp
 
 @Composable
@@ -3649,25 +2516,14 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
     val color = heatRampColor(progress, emptyColor)
     val label = muscleGroupLabel(entry.muscleGroup)
     val delta = entry.previousHardSets?.let { entry.hardSets - it }
-
-    // The three text columns are sized in dp, which does not move when the user scales text. At
-    // font scale 1.30 "Hamstrings" no longer fitted 90dp and wrapped to "Hamstring / s": the row
-    // doubled in height and its bar stopped lining up with its own name. A column whose whole job
-    // is to hold text has to grow with the text, so the widths scale by the same factor the
-    // glyphs do. The bar absorbs the difference — it is the only flexible element in the row.
+    // Scales text column widths proportionally with user font scaling.
     val textScale = LocalDensity.current.fontScale
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {
-                // FIX BUG-009: Accessibility state
-                // A4: English. The app's UI is English and this was the only Danish left in the
-                // screen's semantics, so TalkBack read "2 af 9 sæt, 3 færre end sidste uge" in
-                // the middle of an otherwise English screen. Same class as CLAUDE.md rule 28:
-                // the language has to be the app's, not whichever one was nearest when the line
-                // was written. It survived this long because nothing renders it visually — only
-                // a screen reader ever says it out loud.
+                // English contentDescription for accessibility compliance.
                 stateDescription = buildString {
                     append("${entry.hardSets} of ${entry.weeklyTarget} sets")
                     when {
@@ -3694,13 +2550,7 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
                 .clip(RoundedCornerShape(1.dp))
                 .background(emptyColor)
         ) {
-            // R3: scale the track to max(target, hardSets). An over-target muscle no
-            // longer clamps to a full bar that hides the surplus, and the target tick
-            // gets a meaningful, always-visible x: at the right edge when under target
-            // (the goal line), inside the bar when over (you passed it). The tick is a
-            // SHAPE channel so a colour-blind lifter reads compliance without the heat
-            // gradient — combined with the bold "x/y" text this is 3 independent
-            // channels (S10 REGEL 1). No per-recomposition allocation (float math only).
+            // Scale track to max(target, hardSets); target tick acts as shape channel.
             val maxRef = maxOf(entry.weeklyTarget, entry.hardSets).coerceAtLeast(1)
             val fillFraction = (entry.hardSets.toFloat() / maxRef).coerceIn(0f, 1f)
             val tickFraction = (entry.weeklyTarget.toFloat() / maxRef).coerceIn(0f, 1f)
@@ -3730,10 +2580,7 @@ private fun MuscleHeatmapRow(entry: MuscleHeatmapEntry) {
             modifier = Modifier.width(44.dp * textScale), textAlign = TextAlign.End,
             color = if (entry.hardSets >= entry.weeklyTarget) color else MaterialTheme.colorScheme.onSurface
         )
-        // Direction vs last week. Deliberately NOT colour-coded: more sets than last week is
-        // only "good" while you are under target, and this column cannot know that. Compliance
-        // already has two channels (the heat gradient and the target tick), so the arrow adds
-        // a third — direction — without asserting a judgement the number does not support.
+        // Direction indicator vs previous week without normative color tint.
         Spacer(Modifier.width(8.dp))
         Text(
             text = when {
