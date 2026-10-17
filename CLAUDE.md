@@ -36,27 +36,27 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 
 | Skill | Udløses når |
 |---|---|
-| `planlaegning` | en **plan eller arbejdsordre** skal skrives, opdeles i faser eller opdateres |
+| `planlaegning` | en **plan eller arbejdsordre** skal skrives, opdeles i faser eller opdateres (Argon) |
 | `levering-og-efterproevning` | en opgave skal **afleveres eller efterprøves** (leveringskontrakten, de 3 porte, flade-grep i `docs/`) |
-| `laeg-agentarbejde-ind` | en **subagent har afleveret**, eller `agents/<slug>`-grene skal efterprøves, muteres og flettes ind på `main` |
+| `laeg-agentarbejde-ind` | en **subagent har afleveret**, eller `agents/<slug>`-grene skal efterprøves, muteres og flettes ind på `main` (Argon) |
 | `overlevering` | sessionen skal **overleveres** i `docs/START-HER.md` §0 (også ved kontekst ≥ 150k) |
-| `ux-review` | en **skærm skal reviewes** (UI, UX og ordlyd i én leverance; aldrig frihånds; kører på Argon) |
-| `ui-builder` | en **handoff-specifikation** i `docs/<skærm>/handoffs/` skal implementeres i Compose (`Haze`, `graphics-shapes`, `icons-lucide`) |
+| `ux-review` | en **skærm skal reviewes** (UI, UX og ordlyd i én leverance; aldrig frihånds; Argon) |
+| `ui-builder` | en **handoff-specifikation** i `docs/<skærm>/handoffs/` skal implementeres i Compose (`Haze`, `graphics-shapes`, `icons-lucide`; Flash) |
 | `ux-qa` | en **implementeret UX-runde** skal verificeres mod diff, kode, `review-evidence.md` og porte (Argon) |
-| `domain-builder` | **domænelogik, beregningsmotorer, Room, Flows eller AI-rapporter** skal bygges eller ændres (rører aldrig UI) |
-| `testing` | **unit-, ViewModel- (`Turbine`), UI- eller Roborazzi-tests** skal skrives, rettes, fejlsøges eller optælles |
+| `domain-builder` | **domænelogik, beregningsmotorer, Room, Flows eller AI-rapporter** skal bygges eller ændres (rører aldrig UI; Flash) |
+| `testing` | **unit-, ViewModel- (`Turbine`), UI- eller Roborazzi-tests** skal skrives, rettes, fejlsøges eller optælles (Flash) |
 | `ui-measure` | en **påstand om kontrast (WCAG), pixels, padding eller alignment** skal måles frem for skønnes |
 | `run-ironlog` | appen skal **bygges, installeres og køres på den fysiske telefon** via ADB med screenshots og UI-dump |
 | `holistic-app-review` | **hele softwaresystemet** skal vurderes på tværs af 5 søjler (`docs/system-review/`; Argon) |
 | `training-product-review` | appen skal analyseres som **samlet træningssystem** (SFRA, periodisering, decision mapping; `docs/product-review/`; Argon) |
-| `retro` | **sessionen, workflowet, skills, tokenforbrug eller `AGENTS.md`** skal evalueres og rettes i samme tur |
+| `retro` | **sessionen, workflowet, skills, tokenforbrug eller `AGENTS.md`** skal evalueres og rettes i samme tur (Argon) |
 
 ## 3. Bindende regler
 
 ### Roller og ansvar
 
 - **Brugeren** sætter retning, prioriterer og giver eksplicit `"Go"` før ny implementation.
-- **Den ledende session** planlægger (`planlaegning`), briefer, efterprøver leverancer (`laeg-agentarbejde-ind`), kører de tre porte sekventielt i hovedtræet og lander på `main`. Den skriver **aldrig** produktionskode eller adfærdsændringer i hovedtråden — kun hovedbøger (`docs/`), kommentarer og bevist død kode (med grep-søgningen citeret). En enkelt lille rettelse, der ikke kan bære en subagent-koldstart, er eneste undtagelse.
+- **Argon (orkestrator med ansvar / den ledende session)** planlægger (`planlaegning`), briefer, reviewer (`ux-review`, `ux-qa`, `holistic-app-review`, `training-product-review`), efterprøver leverancer (`laeg-agentarbejde-ind`), kører de tre porte sekventielt i hovedtræet og lander på `main`. Den skriver **aldrig** produktionskode eller adfærdsændringer i hovedtråden — kun hovedbøger (`docs/`), kommentarer og bevist død kode (med grep-søgningen citeret). En enkelt lille rettelse, der ikke kan bære en subagent-koldstart, er eneste undtagelse.
 - **Pragmatisk før overkompliceret (regel 26):** mindste ændring der opfylder acceptkriteriet. Ingen ekstra parametre, abstraktioner eller hjælpefunktioner til én kalder. Brug projektets importerede biblioteker (`Haze` til glassmorphism/blur, `androidx.graphics:graphics-shapes` til polygoner/morphing, `icons-lucide` til ikoner, `Turbine` til Flow-tests) frem for at kode dem fra bunden. Ingen unødig prosa i UI-copy (undertitler kun når rækkens navn ikke forklarer adfærden), kodekommentarer (1–3 linjer: *hvorfor* + fravalget) eller svar.
 - **Udfordr præmissen med målinger og `fil:linje` (regel 23, 31):** en opgaveseddel eller et tidligere review er en påstand, ikke evidens. Tjek altid `docs/<område>/owner_decisions.md` og koden før du planlægger eller bygger.
 - **Radiotavshed ved subagent-start:** når en subagent affyres via `invoke_subagent`, sendes ingen mellemliggende statusbeskeder til brugeren; svaret gives først, når subagenten er 100 % færdig og efterprøvet.
@@ -70,7 +70,9 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 
 ### Subagenter og modeller
 
-- **Model-routing (Argon & Flash):** Analyse, planlægning, critique, QA og kompleks implementering (`ux-review`, `ux-qa`, `holistic-app-review`, `training-product-review`, `ui-builder`, `domain-builder`) kører på **Argon** (`Model: "inherit"` når hovedsessionen kører Argon, ellers `Model: "pro"`). Hurtige research-opslag, fil-læsning, grep-kortlægning og isolerede testkørsler (`research`, `testing`) kører på **Flash** (`Model: "flash"`).
+- **Model-routing (eksplicit brugerkrav — Argon & Flash):**
+  - **Argon (`Model: "inherit"` når hovedsessionen kører Argon, ellers `Model: "pro"`):** Er orkestrator med det fulde ansvar og kører al planlægning (`planlaegning`), efterprøvning (`laeg-agentarbejde-ind`), review, critique og QA (`ux-review`, `ux-qa`, `holistic-app-review`, `training-product-review`).
+  - **Flash (`Model: "flash"`):** Foretager **AL implementering**, kodning, testskrivning og research (`ui-builder`, `domain-builder`, `testing`, `research`) ud fra en nøje detaljeret plan/handoff fra Argon.
 - **Ingen samtidige fulde Gradle-kørsler (regel 9):** to parallelle `./gradlew` på samme maskine kolliderer på `build/kspCaches` og Kotlin-daemonen. Parallelle subagenter kører `python tools/detect_antipatterns.py` eller isolerede `--tests`; den fulde verifikation køres sekventielt af hovedsessionen. Ved låst daemon: `./gradlew --stop`.
 
 ### Byg, porte og telefonen

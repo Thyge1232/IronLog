@@ -39,7 +39,7 @@ En plan er en **arbejdsordre**: en session eller subagent uden denne samtale ska
    - Navngiv nærliggende fristelser, som bevidst holdes ude af scope, med én linjes begrundelse (så `ui-builder`/`domain-builder` ikke udvider runden undervejs).
 
 6. **Slut med NÆSTE HANDLING — og afvent brugerens `"Go"`.**
-   - Planen slutter med ét konkret næste skridt (fx oprettelse af worktree og subagent-kald med modelvalg: `Argon` til review/QA/implementering, `Flash` til research/testkørsel).
+   - Planen slutter med ét konkret næste skridt (fx oprettelse af worktree og subagent-kald med modelvalg: **Argon** (`Model: "inherit"` / `"pro"`) til review/QA, **Flash** (`Model: "flash"`) til al implementering i `ui-builder`, `domain-builder` og `testing`).
    - Ingen produktionskode skrives før brugeren har givet `"Go"`.
 
 ## Må ikke
