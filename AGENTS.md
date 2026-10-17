@@ -59,14 +59,15 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 - **Stram kommunikation via `docs/arkitektur/SKABELONER.md`:**
   - **Brief (`Argon → Flash`, §1):** Maks. **25 linjer**. Giv kun eksakte filstier og linjeintervaller (`Fil.kt:120-160`), aldrig rå kodeblokke eller lange forklaringer i prompten.
   - **Aflevering (`Flash → Argon`, §2 / `levering-og-efterproevning`):** Maks. **30 linjer**. Kun de 4 faste felter (`Løsning` inkl. kommentar-sanering og fravalg, `Konfidens` med kommando og kontrafaktisk linje, `Usikkerheder` / `[UMÅLT]`, `Mandat`).
-- **Efterprøvning, fletning og oprydning følger `laeg-agentarbejde-ind`:** `LAV` læses først og merges ikke; `MIDDEL`/`HØJ` efterprøves med diff, mutationsprøve, kontrol af 0 kommentarblokke > 3 linjer og de 3 porte + `printTestCount` i hovedtræet før `git merge --no-ff` og Git Bash `rm -rf` + `git branch -d`.
+- **Efterprøvning og review kræver ALTID en NY, FRISK Argon-subagent (`laeg-agentarbejde-ind`, `ux-qa`):** Hovedsessionen må **aldrig** flette en `Flash`-leverance (`agents/<slug>`) ind på `main` uden først at spawne en **ny, frisk Argon-reviewer-subagent** (`TypeName: "research"`, `Model: "inherit"` / `"pro"`) med helt ren kontekst. Den friske Argon-reviewer inspicerer hele `git diff`, kildefilerne, WCAG-kontrast (`ui-measure`), plads/tekstbredde og `0–3 linjer` kommentar-loft og afleverer dom (`PASS | FAIL | RISK` + `FIX [id]`). Først når den friske Argon-reviewer melder `PASS`, må hovedsessionen køre porte og flette (`git merge --no-ff`).
 - **Eksplicitte filstier ved commit (regel 18, 25):** brug aldrig `git add -u`, `git add -A` eller `/commit`-plugins. Kør altid `git diff --cached --name-status` før `git commit`. Ved afvist push: kør `git reflog` før nyt forsøg (regel 19b).
 
 ### Subagenter og modeller
 
-- **Model-routing (eksplicit brugerkrav — Argon & Flash):**
-  - **Argon (`Model: "inherit"` når hovedsessionen kører Argon, ellers `Model: "pro"`):** Er orkestrator med det fulde ansvar og kører al planlægning (`planlaegning`), efterprøvning (`laeg-agentarbejde-ind`), review, critique og QA (`ux-review`, `ux-qa`, `holistic-app-review`, `training-product-review`).
-  - **Flash (`Model: "flash"`):** Foretager **AL implementering**, kodning, kommentar-sanering, testskrivning og research (`ui-builder`, `domain-builder`, `testing`, `research`) ud fra en nøje detaljeret plan/handoff fra Argon.
+- **Model-routing og 3-leddet pipeline (eksplicit brugerkrav — Argon Plan → Flash Build → Frisk Argon Review):**
+  - **Argon Orkestrator (hovedsessionen):** Planlægger (`planlaegning`), skriver kompakte briefs (`≤ 25 linjer`), styrer worktrees, kører de sekventielle Gradle-porte i hovedtræet og fletter kun ind på `main` efter godkendt review.
+  - **Flash Builder (`Model: "flash"`):** Foretager **AL implementering**, kodning, kommentar-sanering, testskrivning og megafil-opdeling (`ui-builder`, `domain-builder`, `testing`) i isoleret worktree (`agents/<slug>`).
+  - **Frisk Argon Reviewer (`Model: "inherit"` når hovedsessionen er Argon, ellers `Model: "pro"`, `TypeName: "research"`):** En **ny, separat subagent med frisk kontekst**, der uafhængigt efterprøver og QA-reviewer (`laeg-agentarbejde-ind`, `ux-qa`, `ux-review`, `holistic-app-review`, `training-product-review`) enhver `Flash`-leverance, før den må flettes.
 - **Ingen samtidige fulde Gradle-kørsler (regel 9):** to parallelle `./gradlew` på samme maskine kolliderer på `build/kspCaches` og Kotlin-daemonen. Parallelle subagenter kører `python tools/detect_antipatterns.py <ændrede-filer>` eller isolerede `--tests`; den fulde verifikation køres sekventielt af hovedsessionen. Ved låst daemon: `./gradlew --stop`.
 
 ### Byg, porte og telefonen (2-trins model mod spildtid)
