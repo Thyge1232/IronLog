@@ -30,7 +30,7 @@ internal fun IndustrialSectionCard(
     title: String? = null,
     titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surface,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     border: BorderStroke = BorderStroke(1.dp, CardHairline),
     onHeaderClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
@@ -40,7 +40,7 @@ internal fun IndustrialSectionCard(
         color = containerColor,
         shape = MaterialTheme.shapes.large,
         border = border,
-        shadowElevation = 1.dp,
+        shadowElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
@@ -65,12 +65,7 @@ internal fun IndustrialSectionCard(
                 ) {
                     Text(
                         title,
-                        // No fontWeight override. It used to force Bold (700), which meant the
-                        // [titleStyle] parameter could never decide the weight — and nothing in
-                        // the app has ever passed one, so the override always won. The scale
-                        // already says what a card title weighs: titleMedium is Medium (500).
-                        // Inter ships all four weights here, so this is a real 500, not a
-                        // synthesised one.
+                        // titleMedium defaults to Medium (500) jf. Inter typeskala.
                         style = titleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

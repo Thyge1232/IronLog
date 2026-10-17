@@ -2,34 +2,26 @@ package com.example.mymenuapp.nav
 
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,9 +62,6 @@ import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
-import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -160,20 +149,9 @@ fun IronLogScaffold(navController: NavHostController) {
         }
     }
 
-    // LX22: "Finish Workout" existed ONLY as an item in the top bar's overflow menu — measured
-    // at (389dp, 58dp) on a 393x873dp screen, which is the far corner from a thumb, reached at
-    // the end of a session when the lifter is most tired and most likely holding the phone in
-    // one hand. It also shared that menu with "Delete Workout" in red, two rows below it.
-    //
-    // Same gate as the menu item it duplicates (hasActiveWorkout), so WHEN the app offers to
-    // finish is unchanged; only WHERE. The menu item stays: it is the discoverable location for
-    // anyone who has learned it, and removing it would be a second change riding on this one.
+    // LX22: Finish Workout i bund-bar (finishBarVisible) og bevaret i top-menuen.
     val finishBarVisible = logViewModel != null && scaffoldState.hasActiveWorkout
-    // P23, the rule for the whole app: a flag that holds a QUESTION or an editor survives
-    // (rememberSaveable), a transient popup MENU does not (remember). The manifest sets no
-    // screenOrientation and no configChanges, so a rotation recreates the activity — and a
-    // half-answered "Delete this workout?" vanishing is a question the user never got to
-    // answer, while a dropdown reopening itself under a rotated finger is just noise.
+    // P23: Dialoger overlever rotation (rememberSaveable), flygtige menuer gør ikke (remember).
     var showTopBarMenu by remember { mutableStateOf(false) }
     var showEditConfirm by rememberSaveable { mutableStateOf(false) }
     var showDeleteWorkoutConfirm by rememberSaveable { mutableStateOf(false) }
@@ -234,30 +212,7 @@ fun IronLogScaffold(navController: NavHostController) {
                     }
                 }
 
-                // LX3: the date on its own line, always. Expanding an exercise collapses the
-                // muscle strip and the date strip, which left the screen the lifter actually
-                // logs in with no date on it at all — and logging into the wrong day is not a
-                // mistake the app can undo for them. "TODAY" rather than the date on today,
-                // because that is the answer to the question being asked.
-                // LX26 (Q1): the day TYPE joins the date on that line, for the same reason and a
-                // stronger one. The screen's largest text is the PROGRAM name, which is identical
-                // every day and therefore carries nothing about today; what the lifter is training
-                // lived only at 8sp inside the strip that this line exists because it disappears.
-                //
-                // Appended rather than swapped with the title: the owner's day types run 15-16
-                // characters ("LOWER 2 - HINGE"), which a top-bar title would truncate, and the
-                // program name still says WHICH program is running when several exist.
-                // The owner removed the formatted date from this line on 2026-08-13. It was
-                // redundant with the date strip immediately below, which shows weekday and number
-                // at a larger size.
-                //
-                // What LX3 above was protecting is NOT gone, but it is weaker, and that is worth
-                // knowing before this line is trimmed any further. The strip collapses when an
-                // exercise is expanded, so the top bar can be the only thing on screen that says
-                // which day is being logged into. The signal that survives is "TODAY": present on
-                // today, absent on every other day. Absence is a quieter warning than a date, so
-                // if the wrong-day mistake ever actually happens, this is the line to look at
-                // first — do not remove the "TODAY" prefix as well.
+                // LX3/LX26: Dagens programnavn, dagtype og "TODAY"-markør vises i topbaren.
                 val dateLine = scaffoldState.currentPageDate?.let { _ ->
                     val todayPart = "TODAY".takeIf { scaffoldState.currentPageIsToday }
                     val dayTypePart = scaffoldState.currentPageDayType
@@ -330,14 +285,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                         logViewModel.openTargetEditor()
                                     }
                                 )
-                                // R4 (audit): recovery-sti = første item på completed sessions.
-                                // "Finish Workout" og "Edit Sets" er gensidigt eksklusive
-                                // (hasActiveWorkout vs. isCurrentPageCompleted), så rækkefølgen
-                                // mellem dem er irrelevant.
-                                //
-                                // PSM-12: `canEditSets`, ikke `isCurrentPageCompleted` alene.
-                                // Gaten er den samme plus `!isSessionFinished` — se
-                                // ScaffoldUiState.
+                                // R4/PSM-12: Edit Sets vises når sessionen kan redigeres.
                                 if (scaffoldState.canEditSets) {
                                     DropdownMenuItem(
                                         text = {
@@ -363,23 +311,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                         }
                                     )
                                 }
-                                // `hasActiveWorkout` requires `!isCompleted`, so until 2026-08-13 a
-                                // FINISHED session could not be deleted at all — not from this
-                                // menu, not from anywhere. A session logged against the wrong date
-                                // was therefore permanent, and that is how the owner found this.
-                                //
-                                // The second half of the gate is `isEditingCompletedSession`, not
-                                // `isCurrentPageCompleted`, and the difference is the whole safety
-                                // argument: offering it on every completed page would hang an
-                                // irreversible red action off every session in the history, one
-                                // stray tap from months of work. Behind "Edit Sets" it takes a
-                                // deliberate unlock — the confirm dialog for which already says
-                                // volume and PR history update immediately — before the delete is
-                                // even visible. Two doors, then the delete's own confirm.
-                                //
-                                // PSM-12 adds a third condition, `!isSessionFinished`: from the
-                                // post-session report the first door stood open, because
-                                // finishWorkout sets isCompleted and isSessionFinished together.
+                                // canDeleteWorkout kræver deliberate unlock via Edit Sets for at undgå fejlsletning.
                                 if (scaffoldState.canDeleteWorkout) {
                                     DropdownMenuItem(
                                         text = {
@@ -402,13 +334,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                         }
                                     )
                                 }
-                                // LX21: "Backup & Restore" stod her, under en divider, som eneste
-                                // app-handling i en menu der ellers udelukkende handler om dagens
-                                // session — Finish, Edit Targets, Edit Sets, Delete Workout. Den
-                                // findes uændret i Settings under "Data", hvor den også bærer
-                                // linjen om hvornår der sidst blev taget backup, som denne
-                                // genvej ikke gjorde. Divideren forsvinder med den; uden et punkt
-                                // under sig adskilte den ingenting.
+                                // LX21: Backup & Restore findes i Settings under Data.
                             }
                         }
                     }
@@ -455,12 +381,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                 BottomNavDestination.Library -> currentDestination?.hierarchy?.any {
                                     it.hasRoute(Screen.ExerciseLibrary::class) || it.hasRoute(Screen.EditExercise::class)
                                 } == true
-                                // AC3/AC4: Backup and the AI export are listed under Settings,
-                                // so Settings is the tab they belong to — same reasoning as
-                                // Builder belonging to Programs above. Analytics also offers the
-                                // export as a top-bar shortcut; a shortcut does not change where
-                                // a screen lives, and lighting Analytics from there would claim
-                                // a parent the back stack does not have.
+                                // AC3/AC4: Backup og AI export hører under Settings-fanen.
                                 BottomNavDestination.Settings -> currentDestination?.hierarchy?.any {
                                     it.hasRoute(Screen.Settings::class) ||
                                             it.hasRoute(Screen.Backup::class) ||
@@ -486,9 +407,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                     Icon(
                                         imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
                                         contentDescription = destination.label,
-                                        // P28: 24dp is M3's own NavigationBarItem size and the
-                                        // app's standalone-icon size. 22dp appeared exactly
-                                        // twice in the codebase and nowhere else.
+                                        // P28: 24dp er M3's navigation standardstørrelse.
                                         modifier = Modifier.size(24.dp)
                                     )
                                 },
@@ -496,17 +415,10 @@ fun IronLogScaffold(navController: NavHostController) {
                                     Text(
                                         text = destination.label,
                                         style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = DataFontFamily,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                             fontFeatureSettings = "tnum"
                                         ),
-                                        // At font scale 1.30 five labels no longer fitted their
-                                        // fifth of the bar and wrapped mid-word: "ANALYTIC" over
-                                        // a lone "S", "PROGRAM" over another. A nav label is a
-                                        // name, not prose — one line, and it shrinks to stay on
-                                        // it rather than breaking. The icon above carries the
-                                        // meaning if the text ever does run short, and the same
-                                        // string is already the item's contentDescription.
+                                        // Nav-label er én linje og skalerer automatisk ved høj font-skalering.
                                         maxLines = 1,
                                         softWrap = false,
                                         overflow = TextOverflow.Visible,
@@ -535,284 +447,5 @@ fun IronLogScaffold(navController: NavHostController) {
             navController = navController,
             modifier = Modifier.padding(innerPadding)
         )
-    }
-}
-
-
-
-/**
- * The session's own way out, in the thumb's half of the screen.
- *
- * Deliberately NOT a solid primary surface. `Log set` in every set row already is one, and the
- * screen's rule is one solid primary at a time — a second would compete with the control the
- * lifter uses forty times a session for the one they use once. An outlined button on the same
- * `surfaceVariant` the rest timer sits on reads as a bar-level action without out-shouting it.
- *
- * It sits BELOW the rest timer on purpose. The timer is transient and demands attention while it
- * runs; the finish action is permanent for the length of the session and should not move when the
- * timer appears and disappears.
- */
-@Composable
-private fun FinishWorkoutBar(
-    onFinish: () -> Unit,
-    applyNavigationPadding: Boolean = false
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
-    ) {
-        // The border and the label take DIFFERENT blues, and the reason is the threshold each
-        // one has to clear. `primary` on `surfaceVariant` measures 4.70:1 light and 4.11:1 dark:
-        // fine for the border, which is a non-text boundary at 3:1, and short of the 4.5:1 text
-        // floor in dark. It would scrape past on WCAG's large-text exemption — 14sp bold is
-        // exactly the 14pt-bold boundary — and that is the exemption this repo has been wrong
-        // about before, so it is not being leaned on for the one word that names the action.
-        // `TextBlue` is the app's existing blue-text token and measures 7.93:1 / 8.39:1 here.
-        OutlinedButton(
-            onClick = onFinish,
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = TextBlue
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = ScreenPadding, vertical = 8.dp)
-                .height(SecondaryActionHeight)
-        ) {
-            Icon(Icons.Default.Done, null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Finish Workout", fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-@Composable
-private fun RestTimerBar(
-    secondsRemaining: Int,
-    selectedDuration: Int,
-    onPresetSelected: (Int) -> Unit,
-    onSub30: () -> Unit,
-    onAdd30: () -> Unit,
-    onSkip: () -> Unit,
-    applyNavigationPadding: Boolean = false
-) {
-    val haptic = LocalHapticFeedback.current
-    val mm = secondsRemaining / 60
-    val ss = secondsRemaining % 60
-    val timeText = String.format(Locale.US, "%d:%02d", mm, ss)
-
-    // A+B (owner): selectable rest intervals. A preset resets the running timer
-    // to that duration AND remembers it as the default for the next logged set.
-    // AC3/AC4: the choice now persists via UserPreferencesRepository, and the same value is
-    // editable from Settings > Rest timer.
-    val presets = remember { listOf(60, 90, 120, 180, 240) }
-
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
-    ) {
-        // LX32: one row, not two. The five preset chips had a full-width row to themselves —
-        // a permanent second bar, on the screen where vertical space is scarcest, for a choice
-        // that is made rarely and then left alone. Folded into a dropdown anchored on the
-        // current value: the bar now states the default AND offers the change in the space one
-        // chip used to take.
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(SecondaryActionHeight)
-                    .padding(horizontal = ScreenPadding),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Timer,
-                    contentDescription = "Rest timer",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = timeText,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.widthIn(min = 52.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                var presetMenuOpen by remember { mutableStateOf(false) }
-                Box {
-                    TimerPresetChip(
-                        label = String.format(Locale.US, "%d:%02d", selectedDuration / 60, selectedDuration % 60),
-                        selected = false,
-                        trailingCaret = true,
-                        onClick = { presetMenuOpen = true }
-                    )
-                    DropdownMenu(
-                        expanded = presetMenuOpen,
-                        onDismissRequest = { presetMenuOpen = false }
-                    ) {
-                        presets.forEach { preset ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = String.format(Locale.US, "%d:%02d", preset / 60, preset % 60),
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = DataFontFamily,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        fontWeight = if (selectedDuration == preset) FontWeight.Bold
-                                        else FontWeight.Normal
-                                    )
-                                },
-                                // The current default is ticked rather than merely bolded: the
-                                // chip row showed selection by fill, and a menu has no fill.
-                                trailingIcon = if (selectedDuration == preset) {
-                                    {
-                                        Icon(
-                                            Icons.Default.Done,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                } else null,
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    onPresetSelected(preset)
-                                    presetMenuOpen = false
-                                }
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                CompactTimerButton(
-                    label = "−30",
-                    onClick = {
-                        haptic.perform(TouchRole.TICK); onSub30()
-                    }
-                )
-                CompactTimerButton(
-                    label = "+30",
-                    onClick = {
-                        haptic.perform(TouchRole.TICK); onAdd30()
-                    }
-                )
-                CompactTimerButton(
-                    label = "Skip",
-                    secondary = true,
-                    onClick = {
-                        haptic.perform(TouchRole.TICK); onSkip()
-                    }
-                )
-            }
-
-        }
-    }
-}
-
-@Composable
-private fun TimerPresetChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    /** LX32: marks the chip as a menu anchor rather than one of a row of choices. */
-    trailingCaret: Boolean = false
-) {
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.height(SecondaryActionHeight)
-    ) {
-        // LX32-fix: fillMaxHeight + padding, NOT fillMaxSize. Every chip in the old preset row
-        // arrived with weight(1f), so it always had a width and fillMaxSize was harmless. As a
-        // menu anchor it has no width, and fillMaxSize made it swallow the whole bar — the
-        // −30/+30/Skip controls were pushed clean off the screen.
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (trailingCaret) {
-                    Spacer(Modifier.width(2.dp))
-                    Icon(
-                        Icons.Default.ArrowDropDown,
-                        contentDescription = "Change rest interval",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactTimerButton(
-    label: String,
-    onClick: () -> Unit,
-    secondary: Boolean = false
-) {
-    // #6 (audit): Skip (secondary) demoted to neutral tonal — it was the darkest
-    // element on screen and won the squint-test against the set-log button.
-    // primaryContainer stays for ±30s; primary is unique to set-log.
-    //
-    // Hvorfor tertiaryContainer og ikke secondaryContainer: i DENNE theme er
-    // secondaryContainer GraphiteLight (#4B5563), altså netop det mørke element
-    // der vandt squint-testen. tertiaryContainer (#E5E7EB lys / #374151 mørk)
-    // bærer derfor tonal-rollen — en navngiven theme-undtagelse, ikke en ny hue.
-    //
-    // UI2-#12: den forklaring stod i en ANDEN, identisk kopi af denne funktion
-    // nederst i WorkoutCalendarScreen.kt, som ingen kaldte. Kopien er slettet og
-    // begrundelsen flyttet herop, hvor den hører til.
-    //
-    // Målt efter auditens spørgsmål: mod barens egen surfaceVariant giver
-    // tertiaryContainer 1,13:1 (lys) / 1,47:1 (mørk), primaryContainer 1,11:1 /
-    // 1,32:1. Skip er altså marginalt den kraftigste af de to fyld — modsat
-    // hensigten ovenfor — men forskellen er så lille at den ikke kan ses. Lades
-    // stå; noteret så næste læser ikke skal måle det igen.
-    Surface(
-        onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
-        color = if (secondary) MaterialTheme.colorScheme.tertiaryContainer
-        else MaterialTheme.colorScheme.primaryContainer,
-        modifier = Modifier.height(48.dp).widthIn(min = 48.dp)
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum"
-                ),
-                fontWeight = FontWeight.Bold,
-                color = if (secondary) MaterialTheme.colorScheme.onTertiaryContainer
-                else MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        }
     }
 }

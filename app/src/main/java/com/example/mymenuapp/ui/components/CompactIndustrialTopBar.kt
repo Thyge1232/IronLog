@@ -65,10 +65,7 @@ fun CompactIndustrialTopBar(
                         )
                     }
                 } else {
-                    // Theme-adaptive: dark field / white glyph in light, light field / dark
-                    // glyph in dark. The reasoning, the measurements and what the pinned
-                    // single blue looked like beside the accent bar live at LogoTile in
-                    // Theme.kt.
+                    // Theme-adaptive: LogoTile og LogoGlyph defineret i Theme.kt.
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -112,14 +109,11 @@ fun CompactIndustrialTopBar(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        // #4 (audit): subtitleColor-parameteren (default primary) bevarer alle
-                        // eksisterende call-sites; builder sender onSurfaceVariant.
+                        // #4 (audit): subtitleColor (default primary) bevarer call-sites.
                         if (subtitle != null) {
                             Text(
-                                text = subtitle,          // ✓ smart-cast: String (non-null)
+                                text = subtitle,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = DataFontFamily,
-                                    fontFeatureSettings = "tnum",
                                     lineHeight = 12.sp
                                 ),
                                 color = subtitleColor,
