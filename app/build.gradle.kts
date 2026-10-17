@@ -112,15 +112,17 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation(libs.kotlinx.serialization.json)
 
-    // External libs
+    // External libs & Modern UI
     implementation("sh.calvin.reorderable:reorderable:3.0.0")
     implementation("com.patrykandpatrick.vico:compose:2.1.3")
     implementation("com.patrykandpatrick.vico:core:2.1.3")
     implementation("com.patrykandpatrick.vico:compose-m3:2.1.3")
     implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.3.5")
+    implementation(libs.androidx.graphics.shapes)
+    implementation(libs.haze)
+    implementation(libs.haze.materials)
+    implementation(libs.icons.lucide)
     implementation(libs.firebase.ai)
-    implementation(libs.androidx.material3)
-    implementation(libs.androidx.runtime.saveable)
 
     // Room Database
     val roomVersion = "2.7.2"
@@ -138,6 +140,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.turbine)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation("androidx.room:room-testing:$roomVersion")
     androidTestImplementation(libs.androidx.espresso.core)
