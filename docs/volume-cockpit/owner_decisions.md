@@ -1,23 +1,15 @@
-# Volume Cockpit — ejerbeslutninger
+# Ejerbeslutninger: `volume-cockpit`
 
-## [2026-08-23] — Fase 1
+Kun gældende, permanente beslutninger og åbne poster (loft: **150 linjer**). Fuld historik ligger i [docs/arkiv/2026-08-09/ledgers/volume-cockpit/owner_decisions.md](file:///e:/Ironlog/docs/arkiv/2026-08-09/ledgers/volume-cockpit/owner_decisions.md).
 
-### Delegationen er byte-identisk under auto — bevidst
+## Faste ejerbeslutninger og fravalg (genåbnes ikke uden ny præmis)
 
-- **Status:** `[LUKKET 2026-08-23 — T8-gittertesten beviser det]`
-- `computeEffectiveTarget` → `EffectiveWeeklyTarget.effective(..., RotationFactor.AUTO)`. Auto = 1.00f eksakt (IEEE), clamp og Math.round-semantik identiske; gittertest over alle muskler × 8 baselines × 6 multiplikatorer.
+| ID / Emne | Beslutning |
+|---|---|
+| **`computeEffectiveTarget` (Fase 1 & `78d3ce8`)** | `computeEffectiveTarget` delegerer til `EffectiveWeeklyTarget.effective(...)` med eksakt IEEE-semantik (`Auto = 1.00f`) og deles nu af Volume Cockpit, Analytics, Session og `AiReportEngine`. |
+| **FUS-2 (BAND-linje fjernet)** | Kæde-/BAND-linjen i `LedgerRowView.kt` er permanent fjernet efter ejerbeslutning 2026-08-26 (`VolumeCockpitUiStateTest` vogter fraværet). |
+| **PR-18 (Visuel udformning af volumenafvigelser)** | **Do Not Build (Mulighed C, 2026-08-27):** Ingen gule/orange advarselsfarver ved > 2 sæt afvigelse. `VolumeTolerance.band` (±20%), rolige piller (`ON TARGET`, `OK ±N`, `OVER +N`, `BEHIND −N`) og `ZERO VOLUME`-folden bevares for at undgå alarm fatigue. |
 
-## [2026-08-23, aften] — Oprydning
+## Åbne poster
 
-De fem `[AUTO-BESLUTTET — kræver ejer-review]`-poster (Gate2Port-porten, K2 båndkanter, kæden i
-udfoldet tilstand, UNDER = DANGER og de øvrige omskrivningsvalg) er **slettet på ejerens anmodning
-2026-08-23** sammen med handoffen. Beslutningerne står fortsat i koden — de er ikke længere
-sporet som åbne.
-
-## [2026-08-27] — Grill-me Ejerbeslutning: PR-18 (Visuel udformning af volumenafvigelser)
-
-- **Konflikt/Tvetydighed:** Forslag om skarpere advarselsfarver (gul/orange) på rækker med volumenafvigelser (> 2 sæt fra target).
-- **Beslutning:** **Mulighed C (Do Not Build — godkendt af ejer jf. Grill-me):** Forslaget afvises. Det nuværende design med `VolumeTolerance.band` (±20%), rolige piller (`ON TARGET`, `OK ±N`, `OVER +N`, `BEHIND −N`) og `ZERO VOLUME`-folden bevares uændret.
-- **Begrundelse:** Forhindrer domænekollision med `VolumeTolerance`, fjerner risiko for alarm fatigue og "juletræ-effekt" under programlægning, og respekterer atleters bevidste periodiseringsvalg uden formynderiske advarsler.
-- **Status:** `[LUKKET 2026-08-27 — ejerens valg: Mulighed C]`
-
+*Ingen åbne ejerbeslutninger.*

@@ -95,11 +95,12 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 ### Test og tokenøkonomi
 
 - **ViewModel- og Room-testfælder (regel 4, 5, 6, 10, 27; detaljerne i `testing`):** del én `UnconfinedTestDispatcher`, stub hver `Flow` i `init{}`, brug aldrig `runTest`/`advanceUntilIdle()` på `WorkoutSessionViewModel` (brug `scheduler.runCurrent()`), og mock `db.withTransaction` via `mockkStatic` + `secondArg`.
-- **Tokenøkonomi:** grep først (`PROJEKTKORT.md` som indeks), læs kun relevante linjeudsnit, undgå worktree-ceremoni på trivielle enkelt-linjes rettelser i hovedtråden, og kør `overlevering` ved kontekst ≥ 150k.
+- **Tokenøkonomi og linjeloft (Argons ansvar):** grep først (`PROJEKTKORT.md` som indeks), læs kun relevante linjeudsnit, og kør `overlevering` ved kontekst ≥ 150k. Aktive filer i `docs/` må aldrig vokse uendeligt — **Argon** har pligt til løbende ved `laeg-agentarbejde-ind` og `overlevering` at flytte lukkede runder, gamle handoffs og ældre testrækker til `docs/arkiv/` (kontrolleres af `bash tools/open-items.sh`):
+  - `docs/START-HER.md` ≤ **40 linjer** · `docs/baseline.md` ≤ **50 linjer** (kun de 5 nyeste rækker) · aktive `docs/<skærm>/{owner_decisions,implementation_log,qa-report}.md` ≤ **150 linjer** (kun faste beslutninger + de 2 nyeste runder).
 
 ### Dokumentationsflow
 
-- **Luk hovedbogen i SAMME commit som rettelsen (`levering-og-efterproevning`):** enhver åben post i `docs/` opdateres i samme commit med et af de tre faste præfikser (så `bash tools/open-items.sh` kan parse dem): `[ÅBEN]`, `[AUTO-BESLUTTET — kræver ejer-review]` eller `[LUKKET <dato> — <hvorfor>]`.
+- **Luk hovedbogen i SAMME commit som rettelsen (`levering-og-efterproevning`):** enhver åben post i `docs/` opdateres i samme commit med et af de tre faste præfikser (så `bash tools/open-items.sh` kan parse dem): `[ÅBEN]`, `[AUTO-BESLUTTET — kræver ejer-review]` eller `[LUKKET <dato> — <hvorfor>]`. Når en runde eller handoff er lukket, arkiverer Argon den til `docs/arkiv/`.
 - **Rundens scope udvides ikke undervejs:** nye fund under bygning skrives som kandidatfund i `docs/<område>/implementation_log.md` og bygges ikke uden ejerbeslutning.
 
 ## 4. Det gør vi ikke

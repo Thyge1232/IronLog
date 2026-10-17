@@ -18,11 +18,12 @@ Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagen
    ```
    - Har sessionen ændret produktionskode eller tests uden at køre portene endnu, enten kør `./gradlew testDebugUnitTest printTestCount` eller markér portstatus eksplicit som `[UMÅLT]`.
 
-2. **Tjek at hovedbøger og kort er synkrone før du lukker:**
-   - Er testtal eller skema ændret? → `docs/baseline.md` skal være opdateret.
+2. **Tjek at hovedbøger, kort og token-lofter er synkrone før du lukker:**
+   - Kør `bash tools/open-items.sh` — kontrollér både åbne poster og at **0 aktive filer er over linjeloftet** (`START-HER.md` ≤ 40, `baseline.md` ≤ 50, `docs/<skærm>/*.md` ≤ 150). Er en fil over loftet, arkiverer **Argon** lukkede runder/handoffs til `docs/arkiv/` i samme tur.
+   - Er testtal eller skema ændret? → `docs/baseline.md` skal være opdateret (maks. 5 nyeste rækker).
    - Er ViewModels, DAOs, repositories, DI eller hotspots (>1.000 linjer) ændret? → `docs/arkitektur/PROJEKTKORT.md` og `DATAFLOW-OG-RISICI.md` skal være opdateret.
    - Er åbne poster løst? → Lukket med `[LUKKET <dato> — <hvorfor>]` i skærmens hovedbog.
-   - Er `AGENTS.md` ændret? → Kør `bash tools/sync-agent-rules.sh --check`.
+   - Er `AGENTS.md` eller `.agents/skills/` ændret? → Kør `bash tools/sync-agent-rules.sh --check`.
 
 3. **Opdatér `docs/START-HER.md` §0 (`## 0. Status ved sessionsskifte, <ÅÅÅÅ-MM-DD>`):**
    Hold afsnit 0 stramt (maks. ~25 linjer) med præcis disse fem punkter:

@@ -1,42 +1,63 @@
 #!/usr/bin/env bash
-# Hvad er åbent, på tværs af ALLE skærme.
+# Hvad er åbent på tværs af ALLE aktive skærmmapper + Token-budget kontrol.
 #
-# Findes fordi "hvad er der tilbage?" blev besvaret forkert 2026-08-19: én mappes
-# beslutningsfil blev læst og kaldt hele billedet, mens docs/settings/ havde to åbne
-# poster. Samme dag stod fem fund som åbne i dokumenterne efter at koden havde lukket
-# dem. Begge fejl er billige at gentage og dyre at opdage.
-#
-# Søger med ÉN kommando, i alle skærmmapper, efter hvert af de markører repoet
-# faktisk bruger — de er ikke ensrettede, og at ensrette dem ville kræve at skrive
-# elleve filer om. Derfor møder scriptet vokabularet hvor det er.
-#
-# Et hit er en KANDIDAT, ikke et faktum. Efterprøv i kilden før du rapporterer det
-# videre eller sender en agent efter det (agent-preamble regel 9).
+# Søger kun i aktive skærmmapper (ignorerer docs/arkiv/, docs/arkitektur/ og history/),
+# og kontrollerer samtidig at ingen aktiv status- eller hovedbogsfil bryder sit linjeloft
+# (AGENTS.md §3 "Tokenøkonomi og linjeloft").
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 hits=0
 section() { printf '\n=== %s ===\n' "$1"; }
 
-section "Ejerbeslutninger der venter"
+# Find aktive skærmmapper (alt under docs/ undtagen arkiv, arkitektur, product-review, system-review)
+ACTIVE_LEDGER_FILES=()
+for d in docs/*/; do
+  name="$(basename "$d")"
+  case "$name" in
+    arkiv|arkitektur|product-review|system-review) continue ;;
+  esac
+  for f in "$d/owner_decisions.md" "$d/implementation_log.md" "$d/qa-report.md"; do
+    [ -f "$f" ] && ACTIVE_LEDGER_FILES+=("$f")
+  done
+done
+
+section "Ejerbeslutninger der venter ([AUTO-BESLUTTET] / [ÅBEN])"
 while IFS= read -r l; do printf '  %s\n' "$l"; hits=$((hits+1)); done < <(
-  grep -rn "AUTO-BESLUTTET" docs/*/owner_decisions.md 2>/dev/null \
-    | grep -i "status" | cut -c1-160)
+  grep -rnE "\[(AUTO-BESLUTTET|ÅBEN)" "${ACTIVE_LEDGER_FILES[@]}" 2>/dev/null \
+    | grep -v "LUKKET" | cut -c1-160)
 
 section "BLOCKED / afventer"
 while IFS= read -r l; do printf '  %s\n' "$l"; hits=$((hits+1)); done < <(
-  grep -rn "BLOCKED\|afventer ejer" docs/*/owner_decisions.md docs/*/implementation_log.md 2>/dev/null \
-    | grep -i "status" | cut -c1-160)
+  grep -rn "BLOCKED\|afventer ejer" "${ACTIVE_LEDGER_FILES[@]}" 2>/dev/null \
+    | grep -i "status" | grep -v "LUKKET\|var \`BLOCKED\`" | cut -c1-160)
 
 section "QA-domme der ikke er PASS"
 while IFS= read -r l; do printf '  %s\n' "$l"; hits=$((hits+1)); done < <(
-  grep -rnE "^\| *[A-Za-z0-9./ -]+ *\| *(FAIL|RISK|CANNOT VERIFY|PARTIAL)" docs/*/qa-report.md 2>/dev/null \
-    | cut -c1-160)
+  grep -rnE "^\| *[A-Za-z0-9./ -]+ *\| *(FAIL|RISK|CANNOT VERIFY|PARTIAL)" "${ACTIVE_LEDGER_FILES[@]}" 2>/dev/null \
+    | grep -v "LUKKET" | cut -c1-160)
 
-section "Ikke besluttet"
-while IFS= read -r l; do printf '  %s\n' "$l"; hits=$((hits+1)); done < <(
-  grep -rn "^## Ikke besluttet" -A 6 docs/*/owner_decisions.md 2>/dev/null \
-    | grep -E "^\S+[-:][0-9]+[-:]\*\*" | cut -c1-160)
+section "Token-budget: Aktive filer over linjeloft (Argons arkiveringspligt)"
+budget_warnings=0
+check_cap() {
+  local file="$1" max="$2"
+  [ -f "$file" ] || return 0
+  local lines
+  lines=$(wc -l < "$file" | tr -d ' ')
+  if [ "$lines" -gt "$max" ]; then
+    printf '  OVER LOFT: %-48s %4s linjer (max %s) -> arkivér til docs/arkiv/\n' "$file" "$lines" "$max"
+    budget_warnings=$((budget_warnings+1))
+  fi
+}
 
-printf '\n%s kandidater. Hver enkelt skal efterprøves i kilden — dokumenterne er\n' "$hits"
-printf 'gaaet forud for koden fem gange paa en dag.\n'
+check_cap "docs/START-HER.md" 40
+check_cap "docs/baseline.md" 50
+check_cap "AGENTS.md" 150
+for f in "${ACTIVE_LEDGER_FILES[@]}"; do
+  check_cap "$f" 150
+done
+if [ "$budget_warnings" -eq 0 ]; then
+  printf '  OK: Alle aktive status- og hovedbogsfiler overholder deres linjeloft.\n'
+fi
+
+printf '\n%s åbne kandidater · %s filer over linjeloftet.\n' "$hits" "$budget_warnings"

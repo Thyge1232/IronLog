@@ -39,9 +39,10 @@ En subagents rapport er en **påstand, ikke et bevis**: agenten så kun sit eget
    ./gradlew printTestCount
    ```
    - Opdatér i samme commit (eller som del af merge-afslutningen):
-     - `docs/baseline.md` (hvis `printTestCount` eller Room-skema flyttede sig).
+     - `docs/baseline.md` (hvis `printTestCount` eller Room-skema flyttede sig; behold maks. de 5 nyeste rækker).
      - `docs/arkitektur/PROJEKTKORT.md` & `DATAFLOW-OG-RISICI.md` (ved ny/fjernet VM, DAO, repo, DI eller fil >1.000 linjer).
      - Lukkede poster (`[LUKKET <dato> — <hvorfor>]`) og kandidatfund fra `Nye fælder og opdagelser` i `docs/<område>/implementation_log.md`.
+     - **Token-budget & arkivering (Argons pligt):** Kør `bash tools/open-items.sh`. Når en runde/handoff er lukket, eller en aktiv fil i `docs/<skærm>/` overstiger 150 linjer, flyttes de lukkede afsnit/handoffs til `docs/arkiv/`, så aktive hovedbøger kun rummer faste beslutninger + de 2 nyeste runder.
 
 6. **Ryd worktree og gren op (kun efter grønne porte på `main`, regel 19c):**
    ```bash
