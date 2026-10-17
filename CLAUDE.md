@@ -28,11 +28,11 @@
 | `docs/<skærm>/owner_decisions.md`, `implementation_log.md`, `qa-report.md` | ejerbeslutninger (inkl. fravalg), kandidatfund, QA-domme og handoffs | append-only; åbne poster lukkes i **samme commit** som rettelsen |
 | `docs/arkitektur/REGLER-HISTORIK-OG-BAGGRUND.md` | nummererede regler 1–31 med hændelser, UX-pipeline-stier, gamle §-numre | når en nummereret regel tilføjes eller uddybes |
 
-**Hvor tingene ligger:** `app/src/main/java/com/example/mymenuapp/` (`data/local/` Room DAOs/entities · `data/repository/` domæne-repositories · `domain/` ren forretningslogik · `ui/screens/<feature>/` Compose + `@HiltViewModel` · `ui/theme/` tokens · `di/` Hilt-moduler; package er `com.example.mymenuapp`, `applicationId` er `com.example.ironlog`) · `app/src/test/screenshots/` (Roborazzi-goldens) · `.agents/skills/` & `.claude/skills/` (14 skills) · `tools/` (`open-items.sh`, `detect_antipatterns.py`, `new-worktree.sh`, `sync-agent-rules.sh`).
+**Hvor tingene ligger:** `app/src/main/java/com/example/mymenuapp/` (`data/local/` Room DAOs/entities · `data/repository/` domæne-repositories · `domain/` ren forretningslogik · `ui/screens/<feature>/` Compose + `@HiltViewModel` · `ui/theme/` tokens · `di/` Hilt-moduler; package er `com.example.mymenuapp`, `applicationId` er `com.example.ironlog`) · `app/src/test/screenshots/` (Roborazzi-goldens) · `.agents/skills/` (SSOT for projektets 14 skills; spejles til `.claude/skills/` via `sync-agent-rules.sh`) · `tools/` (`open-items.sh`, `detect_antipatterns.py`, `new-worktree.sh`, `sync-agent-rules.sh`).
 
 ## 2. Skillene
 
-Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill du valgte og hvilke du fravalgte (regel 31). Fejler et `Skill`-kald med `Unknown skill`, læses `.agents/skills/<navn>/SKILL.md` direkte fra disk, og det nævnes i rapporten.
+Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill du valgte og hvilke du fravalgte (regel 31). Fejler et `Skill`-kald med `Unknown skill`, læses `.agents/skills/<navn>/SKILL.md` direkte fra disk, og det nævnes i rapporten. Supplerende globale Google Android-skills (`jetpack-compose-performance`, `edge-to-edge`, `adaptive`, `styles` samt `android-cli`) bruges ved UI-modernisering og performance-arbejde.
 
 | Skill | Udløses når |
 |---|---|
@@ -40,15 +40,15 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 | `levering-og-efterproevning` | en opgave skal **afleveres eller efterprøves** (leveringskontrakten, de 3 porte, flade-grep i `docs/`) |
 | `laeg-agentarbejde-ind` | en **subagent har afleveret**, eller `agents/<slug>`-grene skal efterprøves, muteres og flettes ind på `main` |
 | `overlevering` | sessionen skal **overleveres** i `docs/START-HER.md` §0 (også ved kontekst ≥ 150k) |
-| `ux-review` | en **skærm skal reviewes** (UI, UX og ordlyd i én leverance; aldrig frihånds; kører på Pro/Opus) |
-| `ui-builder` | en **handoff-specifikation** i `docs/<skærm>/handoffs/` skal implementeres i Compose |
-| `ux-qa` | en **implementeret UX-runde** skal verificeres mod diff, kode, `review-evidence.md` og porte (Pro/Opus) |
+| `ux-review` | en **skærm skal reviewes** (UI, UX og ordlyd i én leverance; aldrig frihånds; kører på Argon) |
+| `ui-builder` | en **handoff-specifikation** i `docs/<skærm>/handoffs/` skal implementeres i Compose (`Haze`, `graphics-shapes`, `icons-lucide`) |
+| `ux-qa` | en **implementeret UX-runde** skal verificeres mod diff, kode, `review-evidence.md` og porte (Argon) |
 | `domain-builder` | **domænelogik, beregningsmotorer, Room, Flows eller AI-rapporter** skal bygges eller ændres (rører aldrig UI) |
-| `testing` | **unit-, ViewModel-, UI- eller Roborazzi-tests** skal skrives, rettes, fejlsøges eller optælles |
+| `testing` | **unit-, ViewModel- (`Turbine`), UI- eller Roborazzi-tests** skal skrives, rettes, fejlsøges eller optælles |
 | `ui-measure` | en **påstand om kontrast (WCAG), pixels, padding eller alignment** skal måles frem for skønnes |
 | `run-ironlog` | appen skal **bygges, installeres og køres på den fysiske telefon** via ADB med screenshots og UI-dump |
-| `holistic-app-review` | **hele softwaresystemet** skal vurderes på tværs af 5 søjler (`docs/system-review/`) |
-| `training-product-review` | appen skal analyseres som **samlet træningssystem** (SFRA, periodisering, decision mapping; `docs/product-review/`) |
+| `holistic-app-review` | **hele softwaresystemet** skal vurderes på tværs af 5 søjler (`docs/system-review/`; Argon) |
+| `training-product-review` | appen skal analyseres som **samlet træningssystem** (SFRA, periodisering, decision mapping; `docs/product-review/`; Argon) |
 | `retro` | **sessionen, workflowet, skills, tokenforbrug eller `AGENTS.md`** skal evalueres og rettes i samme tur |
 
 ## 3. Bindende regler
@@ -57,7 +57,7 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 
 - **Brugeren** sætter retning, prioriterer og giver eksplicit `"Go"` før ny implementation.
 - **Den ledende session** planlægger (`planlaegning`), briefer, efterprøver leverancer (`laeg-agentarbejde-ind`), kører de tre porte sekventielt i hovedtræet og lander på `main`. Den skriver **aldrig** produktionskode eller adfærdsændringer i hovedtråden — kun hovedbøger (`docs/`), kommentarer og bevist død kode (med grep-søgningen citeret). En enkelt lille rettelse, der ikke kan bære en subagent-koldstart, er eneste undtagelse.
-- **Pragmatisk før overkompliceret (regel 26):** mindste ændring der opfylder acceptkriteriet. Ingen ekstra parametre, abstraktioner eller hjælpefunktioner til én kalder. Ingen unødig prosa i UI-copy (undertitler kun når rækkens navn ikke forklarer adfærden), kodekommentarer (1–3 linjer: *hvorfor* + fravalget) eller svar.
+- **Pragmatisk før overkompliceret (regel 26):** mindste ændring der opfylder acceptkriteriet. Ingen ekstra parametre, abstraktioner eller hjælpefunktioner til én kalder. Brug projektets importerede biblioteker (`Haze` til glassmorphism/blur, `androidx.graphics:graphics-shapes` til polygoner/morphing, `icons-lucide` til ikoner, `Turbine` til Flow-tests) frem for at kode dem fra bunden. Ingen unødig prosa i UI-copy (undertitler kun når rækkens navn ikke forklarer adfærden), kodekommentarer (1–3 linjer: *hvorfor* + fravalget) eller svar.
 - **Udfordr præmissen med målinger og `fil:linje` (regel 23, 31):** en opgaveseddel eller et tidligere review er en påstand, ikke evidens. Tjek altid `docs/<område>/owner_decisions.md` og koden før du planlægger eller bygger.
 - **Radiotavshed ved subagent-start:** når en subagent affyres via `invoke_subagent`, sendes ingen mellemliggende statusbeskeder til brugeren; svaret gives først, når subagenten er 100 % færdig og efterprøvet.
 
@@ -70,7 +70,7 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 
 ### Subagenter og modeller
 
-- **Model-routing:** Analyse, planlægning, critique og QA (`ux-review`, `ux-qa`, `holistic-app-review`, `training-product-review`) kører **altid** på **Pro / Opus** (`Model: "pro"` / `model: "opus"`). Implementering og testkørsel (`ui-builder`, `domain-builder`, `testing`) ud fra en nøje detaljeret plan kører på **Sonnet / inherit**.
+- **Model-routing (Argon & Flash):** Analyse, planlægning, critique, QA og kompleks implementering (`ux-review`, `ux-qa`, `holistic-app-review`, `training-product-review`, `ui-builder`, `domain-builder`) kører på **Argon** (`Model: "inherit"` når hovedsessionen kører Argon, ellers `Model: "pro"`). Hurtige research-opslag, fil-læsning, grep-kortlægning og isolerede testkørsler (`research`, `testing`) kører på **Flash** (`Model: "flash"`).
 - **Ingen samtidige fulde Gradle-kørsler (regel 9):** to parallelle `./gradlew` på samme maskine kolliderer på `build/kspCaches` og Kotlin-daemonen. Parallelle subagenter kører `python tools/detect_antipatterns.py` eller isolerede `--tests`; den fulde verifikation køres sekventielt af hovedsessionen. Ved låst daemon: `./gradlew --stop`.
 
 ### Byg, porte og telefonen

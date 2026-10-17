@@ -11,18 +11,18 @@ once.
 
 ## Before anything else
 
-`adb` is not on PATH. From the Bash tool:
+`adb` may not be on PATH. From the Bash tool:
 
-```
-ADB=/c/Users/thyge/AppData/Local/Android/Sdk/platform-tools/adb.exe
-$ADB devices
+```bash
+ADB="/c/Users/${USERNAME:-vvvvv}/AppData/Local/Android/Sdk/platform-tools/adb.exe"
+"$ADB" devices
 ```
 
 If no device is listed, ask the user to plug the phone in and stop — do not install
 against nothing and report success.
 
 Build and install with `./gradlew installDebug`. Never `adb uninstall` to resolve a
-signing mismatch: it deletes the user's logged training history. See CLAUDE.md rule 3.
+signing mismatch: it deletes the user's logged training history. See `AGENTS.md` rule 3.
 
 ## Waking and launching
 

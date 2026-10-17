@@ -141,3 +141,6 @@ export_*.txt
 *.hprof
 *.moved-aside
 !gradle/wrapper/gradle-wrapper.jar
+__pycache__/
+*.pyc
+

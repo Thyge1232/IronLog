@@ -19,7 +19,7 @@ Læs før du skriver:
 
 ## 2. Arbejdsgang
 
-1. **Vælg lag.** Domain → plain JUnit4. Repository/UseCase → MockK. ViewModel → `MainDispatcherRule` + injiceret dispatcher. UI → Compose-test + Robolectric. Pixler → Roborazzi-`captureRoboImage`.
+1. **Vælg lag.** Domain → plain JUnit4. Repository/UseCase → MockK. ViewModel → `MainDispatcherRule` + injiceret dispatcher + CashApp `Turbine` (`flow.test { awaitItem() }`) til `StateFlow`/`SharedFlow`. UI → Compose-test + Robolectric. Pixler → Roborazzi-`captureRoboImage`.
 2. **Del ÉN dispatcher.** `MainDispatcherRule`, konstruktørens injicerede io/default-dispatchers og `runTest` skal alle bruge præcis samme `UnconfinedTestDispatcher`-instans (regel 5). Uden det hænger `.debounce`/`.combine`-pipeliner på hver sin virtuelle klokke og assertionerne læser stale state.
 3. **Stub alt `init{}` rører.** Hver Flow en ViewModel kollekterer ved konstruktion stubbes med `flowOf(...)`. En manglende stub fejler en **anden** testklasse, ikke din egen (regel 10). Kør den fejlende klasse isoleret: passer den alene, er synderen en tidligere fil.
 4. **Skriv testen så den fejler ved forkert logik.** Assert det faktiske tal. Omskriver du en arvet test, så pinn den nuværende adfærd eksplicit — kommentér hvad der pinnes og hvorfor, så en senere ændring er en bevidst beslutning.
