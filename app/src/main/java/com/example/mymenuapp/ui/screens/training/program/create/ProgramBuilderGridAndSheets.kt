@@ -79,9 +79,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.mymenuapp.domain.progression.ProgressionEngine
-import com.example.mymenuapp.domain.progression.ProgressionPreset
-import com.example.mymenuapp.domain.progression.ProgressionStrategy
+import androidx.compose.ui.unit.times
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -94,14 +96,14 @@ import com.example.mymenuapp.ui.components.RowProgressionTag
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
-import com.example.mymenuapp.ui.components.TouchRole
-import com.example.mymenuapp.ui.components.perform
+import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
+import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.MenuBorder
-import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.RowPaddingCompact
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetFooterPadding
@@ -109,9 +111,10 @@ import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TextBlue
+import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.footerTopEdge
+import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
-import com.example.mymenuapp.utils.formatWeight
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import java.util.Locale
@@ -120,9 +123,7 @@ import kotlin.math.roundToInt
 // BLD-05: Cell touch insets separate adjacent hit targets without squeezing content text.
 internal val CellTouchInset = 4.dp
 internal val MinTouchTarget = 48.dp
-internal val StrategySummaryCardShape = RoundedCornerShape(8.dp)
 internal val StatusChipShape = RoundedCornerShape(50)
-internal val PreviewPillShape = RoundedCornerShape(50)
 
 internal val SetsColWidthBase = 30.dp
 internal val RepsColWidthBase = 30.dp
@@ -632,7 +633,7 @@ fun GridCell(
                     )
                 }
         )
-        val markerColor = MaterialTheme.colorScheme.primary
+        val markerColor = TextBlue
         Text(
             text = buildAnnotatedString {
                 append(value)
@@ -653,7 +654,7 @@ fun GridCell(
                 fontFeatureSettings = "tnum",
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
                 color = when {
-                    placeholderStyle -> MaterialTheme.colorScheme.onSurface.copy(alpha = PlaceholderAlpha)
+                    placeholderStyle -> MaterialTheme.colorScheme.onSurfaceVariant
                     locked -> MaterialTheme.colorScheme.onSurfaceVariant
                     dimmed && !isFocused -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface
