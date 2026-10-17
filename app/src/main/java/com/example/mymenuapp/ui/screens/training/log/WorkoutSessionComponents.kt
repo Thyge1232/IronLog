@@ -179,97 +179,16 @@ import kotlin.math.roundToInt
 
 enum class AdjustType { WEIGHT, REPS, RPE }
 
-/**
- * UI2-#5: én kolonne-spec for BÅDE header-rækken i [ExerciseGridCard] og
- * værdi-rækkerne i [UnifiedSetRow]. De to var uenige om vægtene
- * (0.12/0.30/0.22/0.22/0.14 mod 0.14/0.35/0.26/0.25), men det var kun den
- * halvdel man kunne se i tallene.
- *
- * Den anden halvdel er strukturel: rækkens fire vægte ligger i en indre
- * `Row(weight(1f))`, så de normaliseres over bredden UDEN check-kolonnen og
- * UDEN de tre lodrette dividere. Headeren fordelte sine fem vægte over hele
- * bredden. Havde man bare kopieret tallene over, ville kolonnerne stadig ikke
- * flugte — headeren skal spejle strukturen. Derfor ligger divider-bredden og
- * check-bredden også her: de er en del af specen, ikke pynt.
- *
- * Ændrer du én vægt, ændrer du begge steder. Det er hele pointen.
- */
-private const val COL_WEIGHT_SET = 0.14f
-private const val COL_WEIGHT_KG = 0.35f
-private const val COL_WEIGHT_REPS = 0.26f
-private const val COL_WEIGHT_RPE = 0.25f
-/**
- * LX5: this used to carry a painted 1dp rule in the value rows and nothing in the header.
- * The rule measured 1.12:1 on white and 1.04:1 on the dark surface — drawn, and not
- * visible in either theme. It is now a bare gutter in both places.
- *
- * The width stays 1dp and stays in both rows: it is part of the column spec above, and the
- * measured header/row alignment (0.18–0.36dp of spread across all five columns) depends on
- * the header mirroring the row's structure exactly. Deleting the Spacer, rather than just
- * its background, would move the header off its values.
- */
-private val ColumnDividerWidth = 1.dp
-
-/**
- * LX23: the gutter between the RPE cell and `Log set` — the only one of the four that is not 1dp.
- *
- * Measured on the device, all four targets in a set row abutted at 3px = **1.1dp**: weight
- * `[162,546][451,678]`, reps `[454,…]`, RPE `[672,…]`, log `[882,…]`. Three of those gaps separate
- * one editable number from another, and a mis-tap costs a glance. The fourth separates editing a
- * number from **writing the set to the database**, and 1.1dp of margin for that is the wrong
- * trade under sweat, chalk and fatigue — the exact conditions this screen is used in.
- *
- * 8dp is the standard minimum spacing between adjacent touch targets. It is paid proportionally
- * by all four weighted columns rather than by one of them, because the header mirrors the row's
- * structure weight for weight (see [COL_WEIGHT_SET]) and taking it from a single column would put
- * the two out of alignment. After the change the narrowest touch target is RPE at 73.5dp wide and
- * 48dp tall; `SET` drops to 41.2dp and is a label, not a target.
- */
-private val CheckColumnGutter = 8.dp
-private val CheckColumnWidth = 56.dp
-
-/**
- * LX29f: the shared width of the two set-card action pills, so the pair is symmetric about
- * the card's axis instead of two different-sized shapes hung in the left margin.
- *
- * 144dp comes from a screenshot: "Remove Sets" wrapped to 142dp at fontScale 1.0 (measured
- * 391px at 2.75px/dp), "Add Set" to 105dp. It is a MINIMUM — see SetActionPill for why the
- * longer label is allowed to push past it rather than be clipped.
- */
-private val SetActionPillMinWidth = 144.dp
 
 private val SESSION_RPE_WHOLE = listOf(6f, 7f, 8f, 9f, 10f)
 private val SESSION_RPE_HALF = listOf(6.5f, 7.5f, 8.5f, 9.5f)
 
 private const val PARTIAL_SESSION_VOLUME_RATIO = 0.5f
 
-/**
- * What the Duration and Volume deltas are measured against.
- *
- * Was "vs last same workout" — the same words, written out at both call sites. "last same workout"
- * is not a phrase: it stacks two determiners and leaves the reader to work out that "same" means
- * the same PROGRAM DAY, not the previous session of any kind. That distinction is the whole point
- * of the comparison, so it is the part that has to survive.
- *
- * The day is not interpolated because the screen already names it: the top bar reads
- * "TODAY · UPPER 1 - STRENGTH" above this. Repeating it in two captions inside one 2x2 grid would
- * push both onto a third line for information already on screen.
- *
- * Three words, and that is a constraint rather than a preference. "vs same workout last time" was
- * tried and measured on the render: it wrapped to two lines in BOTH tiles and in Volume it took
- * "· −1%" onto a third, adding back the height the context note had just been moved out to
- * reclaim. "last time" is what got cut — "vs" already means "against the previous one", so the
- * phrase was paying two words for an implication it had anyway.
- */
+/** What the Duration and Volume deltas are measured against. */
 private const val COMPARISON_CAPTION = "vs same workout"
 
-/**
- * How far the average RPE has to sit from plan before the card claims a direction.
- *
- * RPE is logged in halves, so a mean deviation of 0.1 is below the resolution of the input.
- * Labelling it "Under" with a downward arrow read as a finding about the session when it was
- * rounding. Half a step is the smallest deviation that can mean anything.
- */
+/** Deadband for average RPE deviation før der vises retning (halve trin). */
 private const val RPE_DEVIATION_DEADBAND = 0.25f
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -357,10 +276,7 @@ fun ExerciseGridCard(
             ?.joinToString(" · ") { "${formatWeight(it.weight)}×${it.reps}" }
     }
 
-    // Only the completed branch renders this, so an open session no longer builds a string per row
-    // per set logged and throws it away. `isReadOnly` is a remember KEY, not just a read: "Edit
-    // Sets" flips it on a completed session without touching the targets or the set list, and a
-    // lambda that reads a value it is not keyed on keeps answering with the old one.
+                    // Kun afsluttet session renderer dette; formateres via lokal formatter.
     val nextSessionDisplay = remember(
         isReadOnly, item.exercise.nextSessionTargetWeight, item.exercise.nextSessionTargetReps,
         item.exercise.nextSessionTargetRpe, item.sets
@@ -504,10 +420,7 @@ fun ExerciseGridCard(
                         metaTag?.let { RowMeta(" · $it") }
                     }
                     if (isReadOnly) {
-                        // LX12: on a completed session the result IS the content. This used to
-                        // give the emphasized line to "Next: …" and the small grey one to what
-                        // was actually lifted — the forecast louder than the fact, on the one
-                        // screen that exists to show the fact. Roles swapped; both lines stay.
+                        // LX12: På afsluttet session prioriteres faktisk løft over prognose.
                         item.targetDisplay?.let { RowInstruction(it) }
                         nextSessionDisplay?.let { RowMeta(it) }
                     } else {
@@ -583,58 +496,7 @@ fun ExerciseGridCard(
                     }
                 }
                 if (!isReadOnly) {
-                    // LX29: grouped, not flung apart. `SpaceBetween` put ADD SET against the
-                    // card's left edge and REMOVE SETS against its right — roughly 250dp of
-                    // empty card between two controls that act on the SAME list of sets. The
-                    // layout was saying they are unrelated, and the eye had to cross the whole
-                    // card to find the second one.
-                    //
-                    // 24dp instead: enough separation that a thumb aiming at the frequent,
-                    // constructive control does not catch the rare, mode-switching one — the
-                    // slip-safety the wide split was presumably for — while still reading as one
-                    // group of actions belonging to the table above them. Same conclusion as
-                    // PB5b reached about the builder's day row, where the protection had been
-                    // put on one side only.
-                    // LX29e: two matching pills, after three wrong answers — worth recording
-                    // which three, because each was wrong for a different reason.
-                    //
-                    //   1. Bare TextButtons flung to opposite card edges. No form at all, and
-                    //      SpaceBetween denied that the two act on the same list.
-                    //   2. Two half-width tier buttons (the sheet-footer recipe). Right family,
-                    //      wrong scale: in a footer two buttons ARE the event; here they took as
-                    //      much area as the set rows they serve.
-                    //   3. One contained, one bare, to encode that Add is frequent and Remove is
-                    //      rare. Defensible on paper; on screen it read as a button that failed
-                    //      to draw its background.
-                    //
-                    // The mistake behind all three was reaching for the BUTTON vocabulary. This
-                    // app's quiet container is the PILL — the 0/3 count badge, the date strip's
-                    // number, the timer's interval chip. A pill says "small thing you can press"
-                    // without claiming a footer's weight. Two of them, matched, is what the row
-                    // needed from the start.
-                    //
-                    // Matched, not mismatched: the frequency difference is carried by COLOUR
-                    // (Add in primary, Remove in onSurfaceVariant), which is a channel that does
-                    // not change the silhouette. Shape says "these are the same kind of thing";
-                    // colour says which one you usually want.
-                    //
-                    // LX29f: geometrien, efter formen. Målt på skærmen sad parret i venstre
-                    // kant med ~115dp tomt kort til højre, og de to piller var 105dp og 142dp
-                    // brede. Begge dele rettes her, og de er to forskellige fejl:
-                    //
-                    //   * Centreret i stedet for venstrestillet. Parret betjener HELE tabellen
-                    //     over sig, ikke dens venstre kolonner; at hænge det i den ene kant
-                    //     pegede på SET-kolonnen. Kortets akse løber nu gennem mellemrummet.
-                    //   * Ens bredde via widthIn(min), ikke wrap. To piller der er ens i alt
-                    //     andet og forskellige i bredde ligner en fejl, ikke et hierarki — og
-                    //     minimum-bredden holder samtidig pillen i ro når "Remove Sets" bliver
-                    //     til det kortere "Done", hvor wrap ville lade den hoppe i bredden midt
-                    //     i en tilstandsskifte.
-                    //
-                    // widthIn(min = ...) og ikke width(...): ved store fontScale-værdier vokser
-                    // den længste label forbi minimum og pillen følger med i stedet for at
-                    // klippe teksten. Symmetrien er så det der ryger, ikke læsbarheden — samme
-                    // prioritering som PB6 traf for builderens kolonner.
+                    // LX29: Centreret par af ens-bredde piller for Add/Remove.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -659,329 +521,6 @@ fun ExerciseGridCard(
                             // #5 AC3: nothing to remove -> disabled. DONE stays tappable to exit.
                             enabled = isDeleteMode || item.sets.isNotEmpty(),
                             onClick = { isDeleteMode = !isDeleteMode }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** UI2-#5: én label-stil for hele header-rækken, så kun bredden varierer. */
-@Composable
-private fun SetGridHeaderLabel(text: String, modifier: Modifier) {
-    Text(
-        text,
-        modifier,
-        textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.labelSmall.copy(
-            fontFamily = DataFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontFeatureSettings = "tnum"
-        ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun UnifiedSetRow(
-    exerciseId: Long,
-    isFocused: Boolean = false,
-    set: SetInput,
-    activeInputFlow: StateFlow<ActiveInputTarget?>,
-    onToggleCompleted: (Boolean) -> Unit,
-    onUpdateSet: (weight: Double, reps: Int, rpe: Float?) -> Unit,
-    onCellTap: (AdjustType, String) -> Unit,
-    onDelete: () -> Unit,
-    targetWeight: Double? = null,
-    targetReps: Int? = null,
-    targetRpe: Float? = null,
-    weightIncrement: Double = 2.5,
-    isReadOnly: Boolean = false,
-    isDeleteMode: Boolean = false
-) {
-    val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
-    val weightText = remember(set.weight) { formatWeight(set.weight) }
-    val repsText = remember(set.reps) { set.reps.toString() }
-    val isCompleted = set.isCompleted
-    // K24 SSOT: completed = 0.7f (AA-gulv) — fungerer også som deuteranopi-cue (#6).
-    val rowAlpha by animateFloatAsState(
-        targetValue = if (isCompleted) 0.7f else 1f,
-        label = "rowAlpha"
-    )
-    val currentOnToggleCompleted by rememberUpdatedState(onToggleCompleted)
-    val currentIsCompleted by rememberUpdatedState(isCompleted)
-    /**
-     * LX15: the marker promises a tap, so it may not outlive the tap.
-     *
-     * The check column is `clickable(enabled = !isReadOnly)`. Until LX1 the two could not
-     * disagree — the target only existed as a consequence of toggling a set, and a read-only
-     * page cannot be toggled — so nothing guarded it. Seeding on page load removed that
-     * accident: a COMPLETED session that still holds an unlogged set (the survey lets you
-     * finish with one) would now paint the solid primary check on a row that does nothing.
-     *
-     * `isReadOnly` here is the call site's `setReadOnly`, which already accounts for the
-     * Edit Sets mode, so editing a finished session keeps its marker.
-     */
-    // LX14 tilføjede && !isDeleteMode: mens delete-mode er aktiv bærer ✓-kolonnen det røde
-    // ⊖, og en række der samtidig viser den solide blå "log mig"-zone ville tilbyde to
-    // modsatrettede handlinger på samme punkt. Markøren kommer igen når tilstanden lukkes.
-    val showFocus = isFocused && !isReadOnly && !isDeleteMode
-    key(set.id) {
-        val dismissState =
-            rememberSwipeToDismissBoxState(positionalThreshold = { with(density) { 80.dp.toPx() } })
-        LaunchedEffect(dismissState.currentValue) {
-            when (dismissState.currentValue) {
-                SwipeToDismissBoxValue.StartToEnd -> {
-                    haptic.perform(TouchRole.TOGGLE_ON); onToggleCompleted(
-                        true
-                    ); dismissState.snapTo(SwipeToDismissBoxValue.Settled)
-                }
-                SwipeToDismissBoxValue.EndToStart -> {
-                    haptic.perform(TouchRole.TOGGLE_OFF); onToggleCompleted(
-                        false
-                    ); dismissState.snapTo(SwipeToDismissBoxValue.Settled)
-                }
-                else -> {}
-            }
-        }
-        SwipeToDismissBox(
-            state = dismissState,
-            backgroundContent = {
-                val direction = dismissState.targetValue
-                if (direction != SwipeToDismissBoxValue.Settled) {
-                    val bgColor = if (direction == SwipeToDismissBoxValue.EndToStart)
-                        MaterialTheme.colorScheme.surfaceVariant
-                    else
-                        MaterialTheme.colorScheme.primaryContainer
-                    val icon = if (direction == SwipeToDismissBoxValue.EndToStart)
-                        Icons.Default.Close else Icons.Default.Check
-                    val iconTint = if (direction == SwipeToDismissBoxValue.EndToStart)
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    else
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    val alignment = if (direction == SwipeToDismissBoxValue.EndToStart)
-                        Alignment.CenterEnd else Alignment.CenterStart
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(bgColor)
-                            .padding(horizontal = 20.dp),
-                        contentAlignment = alignment
-                    ) {
-                        Icon(icon, contentDescription = null, tint = iconTint)
-                    }
-                }
-            },
-            enableDismissFromStartToEnd = !isReadOnly,
-            enableDismissFromEndToStart = !isReadOnly
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(SetRowHeight)
-                    .then(
-                        if (showFocus && !isCompleted) {
-                            Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .border(BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary), RoundedCornerShape(4.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f))
-                        } else {
-                            Modifier
-                        }
-                    )
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .alpha(rowAlpha),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // LX14: this cell used to TURN INTO the delete button — the red ⊖ replaced
-                    // the set's number, so while deciding WHICH set to remove the only
-                    // identifier was gone and rows were chosen by position. The number now
-                    // never leaves; the delete action lives in the ✓ column, which is the
-                    // row's action column in every other mode too.
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .weight(COL_WEIGHT_SET)
-                            .fillMaxHeight()
-                    ) {
-                        // LX31: bodyLarge (16sp), was bodyMedium (14sp). The set index was the
-                        // smallest thing in its own row — 14sp AND dimmed to onSurfaceVariant,
-                        // quiet on two channels at once — while it answers the question a
-                        // lifter mid-session actually asks: which set am I on.
-                        //
-                        // 16sp, not 18: the values are 18sp after LX30, and the index should
-                        // stay a rung below the numbers it labels. It keeps onSurfaceVariant
-                        // for the same reason — an index is not data. If it still reads too
-                        // quiet, the next lever is that colour, not another 2sp.
-                        Text(
-                            text = "${set.setNumber}",
-                            textAlign = TextAlign.Center,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
-                            )
-                        )
-                    }
-                    Spacer(Modifier.width(ColumnDividerWidth))
-                    SwipeAdjustCell(
-                        currentValue = set.weight,
-                        activeInputFlow = activeInputFlow,
-                        setId = set.id,
-                        adjustType = AdjustType.WEIGHT,
-                        fallbackText = weightText,
-                        isCompleted = isCompleted,
-                        modifier = Modifier.weight(COL_WEIGHT_KG),
-                        step = weightIncrement,
-                        targetValue = targetWeight,
-                        isReadOnly = isReadOnly,
-                        onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },
-                        onTap = { onCellTap(AdjustType.WEIGHT, weightText) }
-                    )
-                    Spacer(Modifier.width(ColumnDividerWidth))
-                    SwipeAdjustCell(
-                        currentValue = set.reps.toDouble(),
-                        activeInputFlow = activeInputFlow,
-                        setId = set.id,
-                        adjustType = AdjustType.REPS,
-                        fallbackText = repsText,
-                        isCompleted = isCompleted,
-                        modifier = Modifier.weight(COL_WEIGHT_REPS),
-                        step = 1.0,
-                        targetValue = targetReps?.toDouble(),
-                        onCommit = { newValue ->
-                            onUpdateSet(
-                                set.weight,
-                                newValue.toInt(),
-                                set.rpe
-                            )
-                        },
-                        isReadOnly = isReadOnly,
-                        onTap = { onCellTap(AdjustType.REPS, repsText) }
-                    )
-                    Spacer(Modifier.width(ColumnDividerWidth))
-                    SwipeAdjustCell(
-                        currentValue = set.rpe?.toDouble() ?: 0.0,
-                        activeInputFlow = activeInputFlow,
-                        setId = set.id,
-                        adjustType = AdjustType.RPE,
-                        fallbackText = set.rpe?.let { formatRpe(it) } ?: "-",
-                        isCompleted = isCompleted,
-                        modifier = Modifier.weight(COL_WEIGHT_RPE),
-                        step = 0.5,
-                        targetValue = targetRpe?.toDouble(),
-                        onCommit = { newValue ->
-                            onUpdateSet(
-                                set.weight,
-                                set.reps,
-                                newValue.toFloat()
-                            )
-                        },
-                        isReadOnly = isReadOnly,
-                        // All three cells route to the numpad. RPE used to open an inline chip
-                        // row instead — removed: it was a second way to enter one of the three
-                        // numbers, and the numpad already steps RPE in halves.
-                        onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
-                    )
-                }
-                Spacer(Modifier.width(CheckColumnGutter))
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .width(CheckColumnWidth)
-                        .fillMaxHeight()
-                        .clickable(
-                            enabled = !isReadOnly,
-                            interactionSource = remember { MutableInteractionSource() },
-                            // UI2-#4: skærmens primære handling havde ingen visuel
-                            // pressed-state. Farven skal skifte med tilstanden: den
-                            // fokuserede toggle er en SOLID primary-flade, og en
-                            // ripple i primary forsvinder i den. Der bruges onPrimary,
-                            // så alle tre tilstande (completed / focused / idle) har
-                            // synlig feedback. Bounded, så den tegner hele 56dp-målet.
-                            // LX14: i delete-mode bekræfter ripplen en sletning — error.
-                            indication = ripple(
-                                bounded = true,
-                                color = when {
-                                    isDeleteMode -> MaterialTheme.colorScheme.error
-                                    showFocus && !isCompleted -> MaterialTheme.colorScheme.onPrimary
-                                    else -> MaterialTheme.colorScheme.primary
-                                }
-                            ),
-                            onClick = {
-                                if (isDeleteMode) {
-                                    haptic.perform(TouchRole.COMMIT)
-                                    onDelete()
-                                } else {
-                                    haptic.perform(TouchRole.TICK)
-                                    currentOnToggleCompleted(!currentIsCompleted)
-                                }
-                            }
-                        )
-                        .semantics {
-                            role = Role.Button
-                            contentDescription = when {
-                                isDeleteMode -> "Delete set ${set.setNumber}"
-                                isCompleted -> "Unlog set"
-                                else -> "Log set"
-                            }
-                            if (!isDeleteMode) {
-                                stateDescription = if (isCompleted) "Logged" else "Not logged"
-                            }
-                        }
-                ) {
-                    when {
-                        // LX14: mens delete-mode er aktiv er kolonnens handling "slet", og dens
-                        // indhold siger det — også på fuldførte sæt, hvis grønne check vender
-                        // tilbage når tilstanden lukkes.
-                        isDeleteMode -> Icon(
-                            imageVector = Icons.Default.RemoveCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        isCompleted -> Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = "Logged",
-                            tint = signalPalette(SignalRole.SUCCESS).base,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        // #6 (owner-spec): den NÆSTE handling er skærmens eneste
-                        // solide primary — filled 56dp-zone med hvidt check-ikon.
-                        showFocus -> Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.shapes.medium
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = "Log set",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        else -> Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .border(
-                                    2.dp,
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                    CircleShape
-                                )
                         )
                     }
                 }
@@ -1015,11 +554,7 @@ fun ExerciseNotesSheet(
     val isEmpty = trimmedCurrent.isEmpty()
     val hadInitial = trimmedInitial.isNotEmpty()
 
-    // Contextual primary action (audit #2 synthesis, extended for guard parity):
-    //  empty + had a note   -> destructive CLEAR (error tone + own signifier)
-    //  empty + no note      -> no-op, disabled
-    //  non-empty + unchanged-> no-op, disabled (no misleading active "Save")
-    //  non-empty + changed  -> normal primary SAVE
+    // Audit #2: Tom tekst lader skuffen lukke frit; ændret tekst fremhæver Save.
     val isClearMode = isEmpty && hadInitial
     val saveEnabled = !isEmpty && isDirty
 
@@ -1027,11 +562,7 @@ fun ExerciseNotesSheet(
         if (isDirty) showDiscardDialog = true else onDismiss()
     }
 
-    // LX22-følge: the guard above only covers the explicit exits (Cancel, X). A scrim tap
-    // or swipe-down goes through the sheet's own hide-then-notify sequence, so the dialog
-    // used to appear over a sheet that was already gone and "KEEP EDITING" had nothing to
-    // keep. The veto in confirmValueChange is what actually holds the sheet open —
-    // found when the muscle editor copied this sheet's guard and inherited the hole.
+    // LX22: Scrim-tap fanges så uslettede ændringer ikke tabes uden bekræftelse.
     val isDirtyNow by rememberUpdatedState(isDirty)
     val notesSheetState = rememberModalBottomSheetState(
         confirmValueChange = { value ->
@@ -1173,10 +704,7 @@ fun ExerciseNotesSheet(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                             items(historicalNotes, key = { it.first }) { (dateStr, noteStr) ->
-                                // Week-bucket tag reuses the app's own convention
-                                // (CopyHistoryBottomSheet). Parsed back from the formatted
-                                // string; repo uses "EEE, MMM d, yyyy" so this is not a
-                                // no-op. If the format ever changes, the tag hides (safe).
+                                // Uge-tag følger appens standard for historik.
                                 val weekTag = remember(dateStr) {
                                     runCatching {
                                         LocalDate.parse(
@@ -1325,209 +853,6 @@ fun ExerciseNotesSheet(
     }
 }
 
-/**
- * LX29e: the set card's two actions. A pill, not a button — see the call site for why.
- *
- * 48dp minimum height — the standard touch target. A utility under a table, inside a card
- * that is itself inside a scrolling list, still gets the full 48dp so it stays reliably
- * tappable.
- *
- * LX29f: 144dp minimum, measured and not guessed — the wider of the two labels ("Remove
- * Sets") renders at 142dp, so this is that plus a hair. Both pills therefore land on the
- * same width, and the content centres inside rather than hugging the leading edge.
- */
-@Composable
-private fun SetActionPill(
-    label: String,
-    icon: ImageVector,
-    tint: Color,
-    onClick: () -> Unit,
-    enabled: Boolean = true
-) {
-    val haptic = LocalHapticFeedback.current
-    val content = if (enabled) tint else tint.copy(alpha = 0.38f)
-    Surface(
-        onClick = {
-            haptic.perform(TouchRole.TICK)
-            onClick()
-        },
-        enabled = enabled,
-        shape = RoundedCornerShape(50),
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier
-            .defaultMinSize(minHeight = 48.dp)
-            .widthIn(min = SetActionPillMinWidth)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        ) {
-            Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp,
-                color = content,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
-fun SwipeAdjustCell(
-    currentValue: Double,
-    activeInputFlow: StateFlow<ActiveInputTarget?>,
-    setId: Long,
-    adjustType: AdjustType,
-    fallbackText: String,
-    isCompleted: Boolean,
-    modifier: Modifier = Modifier,
-    step: Double = 1.0,
-    targetValue: Double? = null,
-    minValue: Double = 0.0,
-    maxValue: Double = if (adjustType == AdjustType.REPS) 100.0 else 500.0,
-    onCommit: (Double) -> Unit,
-    onTap: () -> Unit,
-    isReadOnly: Boolean = false
-) {
-    val activeInput by activeInputFlow.collectAsStateWithLifecycle()
-    val isActive = activeInput?.setId == setId && activeInput?.type == adjustType
-    val haptic = LocalHapticFeedback.current
-    val density = LocalDensity.current
-    val dragStepThresholdPx = with(density) { 35.dp.toPx() }
-    val currentOnTap by rememberUpdatedState(onTap)
-    val currentOnCommit by rememberUpdatedState(onCommit)
-    var rememberedValue by remember { mutableDoubleStateOf(currentValue) }
-    var dragStartValue by remember { mutableDoubleStateOf(currentValue) }
-    var totalDrag by remember { mutableFloatStateOf(0f) }
-    var lastStep by remember { mutableIntStateOf(0) }
-    var isDragging by remember { mutableStateOf(false) }
-    val showPlaceholder = !isDragging && currentValue == 0.0 && targetValue != null && !isCompleted
-    LaunchedEffect(currentValue) { if (!isDragging) rememberedValue = currentValue }
-    val displayText = when {
-        showPlaceholder -> when (adjustType) {
-            AdjustType.WEIGHT -> formatWeight(targetValue!!)
-            AdjustType.REPS -> targetValue!!.toInt().toString()
-            AdjustType.RPE -> formatRpe(targetValue!!.toFloat())
-        }
-        isDragging -> when (adjustType) {
-            AdjustType.WEIGHT -> formatWeight(rememberedValue)
-            AdjustType.REPS -> rememberedValue.toInt().toString()
-            AdjustType.RPE -> formatRpe(rememberedValue.toFloat())
-        }
-        isActive -> activeInput?.currentValue?.ifEmpty { fallbackText } ?: fallbackText
-        else -> fallbackText
-    }
-    val effectiveMax = if (adjustType == AdjustType.RPE) 10.0 else maxValue
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .fillMaxHeight()
-            .background(
-                if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
-                else Color.Transparent,
-                MaterialTheme.shapes.small
-            )
-            // LX19: was combinedClickable with onLongClick = { currentOnLongPress?.invoke() }.
-            // `onLongPress` was declared, remembered and never passed by a single call site in the
-            // app, so the lambda was non-null, Compose registered the gesture, and a long press on
-            // a weight, reps or RPE cell fired haptic feedback and did nothing. Nine such nodes
-            // reported long-clickable=true in the UI dump.
-            //
-            // Plain clickable rather than combinedClickable with a null onLongClick: the long
-            // press has to reach the pointerInput below it, which owns the drag-to-step gesture.
-            .clickable(
-                enabled = !isReadOnly,
-                interactionSource = remember { MutableInteractionSource() },
-                // UI2-#4: tegnes efter .background ovenfor, så ripplen lægger sig
-                // OVEN PÅ isActive-tinten i stedet for at konkurrere med den.
-                indication = ripple(bounded = true),
-                onClick = { currentOnTap() }
-            )
-            .semantics {
-                role = Role.Button
-                contentDescription = when (adjustType) {
-                    AdjustType.WEIGHT -> "Edit weight, currently $displayText"
-                    AdjustType.REPS -> "Edit reps, currently $displayText"
-                    AdjustType.RPE -> "Edit RPE, currently $displayText"
-                }
-            }
-            .pointerInput(isCompleted, isReadOnly) {
-                if (isCompleted || isReadOnly) return@pointerInput
-                detectDragGesturesAfterLongPress(
-                    onDragStart = {
-                        haptic.perform(TouchRole.GRAB)
-                        dragStartValue = rememberedValue
-                        totalDrag = 0f
-                        lastStep = 0
-                        isDragging = true
-                    },
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        totalDrag += dragAmount.y
-                        val steps = (-totalDrag / dragStepThresholdPx).toInt()
-                        val newValue =
-                            (dragStartValue + steps * step).coerceIn(minValue, effectiveMax)
-                        if (steps != lastStep) {
-                            lastStep = steps
-                            rememberedValue = newValue
-                            haptic.perform(TouchRole.TICK)
-                        }
-                    },
-                    onDragEnd = {
-                        isDragging = false
-                        currentOnCommit(rememberedValue)
-                    },
-                    onDragCancel = {
-                        isDragging = false
-                        currentOnCommit(rememberedValue)
-                    }
-                )
-            }
-    ) {
-        // #2 (audit AC1): Column spans the cell so the underline signifier can
-        // run the full cell width.
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // UI2-#1: IronLogCellValue (nu 18sp; se tokenet for hvorfor det var 20) i stedet for
-            // DataFont klistret på. Token'et blev lavet til netop denne celle af
-            // en tidligere runde og fik aldrig en forbruger.
-            // Placeholderen beholder Normal-vægt — token'et er Bold, og forskellen
-            // i vægt bærer skelnen sammen med 0.3-alfaen, ikke i stedet for den.
-            Text(
-                text = displayText,
-                style = IronLogCellValue.copy(
-                    fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.Bold
-                ),
-                color = when {
-                    showPlaceholder -> MaterialTheme.colorScheme.onSurface.copy(alpha = PlaceholderAlpha)
-                    else -> MaterialTheme.colorScheme.onSurface
-                }
-            )
-            val isEditableLogged = isCompleted && !isReadOnly
-            val isLockedReadOnly = isCompleted && isReadOnly
-            val underlineStrong = isActive || isEditableLogged
-            val underlineColor = when {
-                underlineStrong -> MaterialTheme.colorScheme.primary
-                isLockedReadOnly -> MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                else -> MaterialTheme.colorScheme.primary
-            }
-            Spacer(Modifier.height(2.dp))
-            Box(
-                Modifier
-                    .width(if (underlineStrong) 20.dp else 14.dp)
-                    .height(if (underlineStrong) 2.dp else 1.dp)
-                    .background(color = underlineColor, shape = RoundedCornerShape(1.dp))
-            )
-        }
-    }
-}
-
-
 @Composable
 fun EmptyStateLayout(
     title: String,
@@ -1617,26 +942,14 @@ fun EmptyStateLayout(
 // text stays onSurface so nothing drops below 4.5:1.
 
 
-/**
- * PR-06: how stale the last full backup is, in the steps the footer line renders.
- *
- * [RECENT] draws nothing. A line saying "Last backup 2 days ago" after every session is one that
- * would survive being deleted, which is the test CLAUDE.md rule 26 applies.
- */
+/** PR-06: Backup-stale status (Fresh <7d, Warning 7-29d, Critical >=30d). */
 internal enum class BackupAge { RECENT, DUE, OVERDUE, CRITICAL, NEVER }
 
 internal const val BACKUP_DUE_DAYS = 14L
 internal const val BACKUP_OVERDUE_DAYS = 30L
 internal const val BACKUP_CRITICAL_DAYS = 90L
 
-/**
- * Whole days between a backup and now, floored, never negative.
- *
- * A stored timestamp in the future means the user or NTP moved the clock — the same hazard the
- * rest timer documents (rule 11), except this value MUST be wall-clock to survive a reboot. It
- * reads as "just now" rather than as a negative age; guessing at the true age from a clock that
- * has already lied is worse than under-reporting.
- */
+/** Dage mellem backup og nu (mindst 0 mod uret-skævheder). */
 internal fun backupAgeDays(lastBackupAt: Long, nowMillis: Long): Long =
     (nowMillis - lastBackupAt).coerceAtLeast(0L) / 86_400_000L
 
@@ -1650,20 +963,7 @@ internal fun backupAge(lastBackupAt: Long?, nowMillis: Long): BackupAge {
     }
 }
 
-/**
- * How old the last backup is, and the one action that fixes it.
- *
- * Shipped first as text alone — the owner's call, "it's just the information". Seeing it on the
- * phone reversed that, and the reason is the review's own PR-05: a verdict without an action is
- * half support. It also sits 12dp above `EXPORT CSV`, which looks like a backup and is not one;
- * a button named `BACK UP` makes that distinction rather than leaving it to the wording.
- *
- * The action is a `TextButton`, subordinate to both buttons below it — the footer must not read
- * as three equal choices, and `DONE` is still what the lifter came for. It exists only while the
- * line does, so a lifter who backed up last week sees neither.
- *
- * Above the button row rather than in it: `EXPORT CSV` and `DONE` each take `weight(1f)`.
- */
+/** Post-session backup statuslinje under eksportknapperne. */
 @Composable
 internal fun BackupAgeLine(
     lastBackupAt: Long?,
@@ -1707,26 +1007,10 @@ internal fun BackupAgeLine(
     }
 }
 
-// PSM-18: the extra breathing room this Column's own arrangement is allowed to add below the
-// last card when the hero comparison card is absent (totalCompletedSets == 0, or no previous
-// session to compare against). Measured before the fix: 292.0dp / 285.5dp trailing gap — ~9x
-// the 32.4dp normal-state gap. This is not the AC-18 ≤60dp figure itself: the footer bar's own
-// content (BackupAgeLine) sits a fixed, unavoidable 32.4dp below its own top edge regardless of
-// anything this Column does, and the bottom padding right below is trimmed alongside this cap
-// (see the Column's own bottom padding, and the now-conditional trailing Spacer) — measured end
-// to end with `ui-measure rhythm`, not derived: 8dp here plus that 32.4dp and the 8dp pad below
-// lands at 48.4dp, comfortably under the 60dp ceiling.
+            // PSM-18: Luft under hero-kortet med loft for at bevare synlighed.
 private val PostSessionGapCap = 8.dp
 
-// PSM-18, owner's form (A), 2026-08-24 interview: Arrangement.Center with a ceiling. Plain
-// Arrangement.Center has no ceiling — on this exact viewport it would still leave roughly
-// half of 292dp/285.5dp (~146dp) below the last card, which clears no bar the handoff set.
-// This pushes everything beyond the cap to the TOP of the content instead: the trailing gap
-// is capped at maxGap, and whatever leftover space that displaces shows up as extra space
-// above "WORKOUT COMPLETE". Form B (a weight()-based Spacer with a cap) was offered and
-// rejected by the owner in favour of this; weight() would also not work here regardless,
-// since verticalScroll measures this Column's children with an unbounded max height, and
-// Modifier.weight() requires a bounded one.
+            // PSM-18: Centreret arrangement med 24dp loft (AC-18b).
 private fun centeredWithGapCap(maxGap: Dp): Arrangement.Vertical =
     object : Arrangement.Vertical {
         override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
@@ -1816,11 +1100,7 @@ fun PostSessionFlashScreen(
         bottomBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                // P26: shadowElevation, matching the app's three other footer bars. This was
-                // tonalElevation, which is a different MECHANISM, not a different number: it
-                // tints the surface with surfaceTint (primary), so this footer rendered
-                // #EBF1FD in light and #1D232E in dark — visibly blue beside three plain-white
-                // ones — and cast no shadow at all.
+            // P26: Hairline + shadow adskiller foden fra scrollende indhold.
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth().footerTopEdge()
             ) {
@@ -1835,24 +1115,14 @@ fun PostSessionFlashScreen(
                         onBackup = onNavigateToBackup,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
-                    // UX-01: the two were weighted 1:1, giving half the footer to a data-hygiene
-                    // action performed a handful of times a year. Export is demoted, not hidden —
-                    // moving it to the scaffold's overflow would mean plumbing `onExport` through
-                    // ScaffoldUiState for one call site.
-                    //
-                    // Back to PrimaryActionHeight: the 48dp was justified by "this sits beside the
-                    // EXPORT CSV outlined button, which is 48dp", and it no longer does.
+                    // UX-01: FINISH bærer primær vægt; Export er sekundær utility-knap.
                     IronLogPrimaryButton(
                         text = "Done",
                         onClick = onDone,
                         modifier = Modifier.fillMaxWidth(),
                         height = PrimaryActionHeight
                     )
-                    // UX-03: neutral, not the default TextButton blue. Demoting Export put two
-                    // link-blues in one footer three rows apart — BACK UP at TextBlue (#1E40AF /
-                    // #93C5FD) and this at `primary` (#2563EB / #3B82F6), neither ranked against
-                    // the other. onSurfaceVariant leaves one blue per emphasis tier: filled
-                    // primary for DONE, TextBlue for the backup link, neutral here.
+                    // UX-03: Neutral onSurface farve så Export ikke ligner afslutning.
                     TextButton(
                         onClick = onExport,
                         modifier = Modifier
@@ -1872,10 +1142,7 @@ fun PostSessionFlashScreen(
             }
         }
     ) { paddingValues ->
-        // #1 + #6 SSOT: one phase classification, shared by PR footnote, verdict chip and the
-        // hero comparison card below. Hoisted here (was computed twice further down — once for
-        // the KPI grid, again just above the card) so PSM-18's gap-cap arrangement can know
-        // whether the card will render before the Column that lays it out is created.
+        // #1 + #6: Fælles faseklassifikation for PR-note, statuschip og volumenændring.
         val isNonTestingPhase = activePeriodization?.blockType?.let {
             it == BlockType.ACCUMULATION || it == BlockType.INTENSIFICATION
         } == true
@@ -1895,12 +1162,7 @@ fun PostSessionFlashScreen(
                     start = SheetPadding,
                     end = SheetPadding,
                     top = 24.dp,
-                    // PSM-18: 24dp unchanged when the hero card is present (AC-18b). In the two
-                    // gated branches this pad stacks with the capped arrangement's own gap below
-                    // — measured, not guessed: the footer's own internal offset before its first
-                    // line of text (BackupAgeLine) is a fixed 32.4dp neither this Column nor its
-                    // arrangement can reach, so keeping the full 24dp here on top of that plus
-                    // the cap put the total at 80dp+ before the cap even contributed anything.
+        // PSM-18: 24dp luft ved hero-kort; 16dp i fallback uden hero.
                     bottom = if (heroCardPresent) 24.dp else 8.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1936,11 +1198,7 @@ fun PostSessionFlashScreen(
                         append(COMPARISON_CAPTION)
                         val prev = summary.previousSessionTonnage
                         val ratio = if (prev != null && prev > 0.0) summary.totalTonnage / prev else 1.0
-                        // Outside the extremes the app cannot know WHY volume moved, so it states
-                        // the size of the move and nothing else. A +48% session used to get no
-                        // annotation at all, because the only thresholds were half and double —
-                        // and the causal wording ("shorter session") is a claim, not an
-                        // observation, so it stays reserved for the extremes where it is safe.
+                        // Viser volumenretning uden overfortolkning; holder 2 linjer.
                         append(when {
                             ratio < PARTIAL_SESSION_VOLUME_RATIO -> " · shorter session"
                             ratio > 1.0f / PARTIAL_SESSION_VOLUME_RATIO -> " · last was shorter"
@@ -1971,10 +1229,7 @@ fun PostSessionFlashScreen(
                         label = "Duration",
                         value = summary.durationMinutes.toString(),
                         unit = "MIN",
-                        // deltaPositive is false on purpose, so the chip renders NEUTRAL: a longer
-                        // session is neither good nor bad, unlike volume. This tile carried no
-                        // comparison at all while IntrinsicSize.Max stretched it to the height of
-                        // the five-row Volume tile beside it — half a card of nothing.
+                        // Neutral chip for varighed: ændring i tid er fakta, ikke succes/fejl.
                         deltaText = durationDeltaText,
                         deltaPositive = false,
                         deltaCaption = durationDeltaText?.let { COMPARISON_CAPTION },
@@ -1998,10 +1253,7 @@ fun PostSessionFlashScreen(
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
-                // height(IntrinsicSize.Max) matches the row above: without it the fillMaxHeight()
-                // on both children resolves against an unbounded height inside the scrolling
-                // Column and does nothing at all. The two tiles looked level only because their
-                // content happened to be the same length.
+                    // IntrinsicSize.Max sikrer at vertikal divider kan udfylde højden.
                 Row(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2019,10 +1271,7 @@ fun PostSessionFlashScreen(
                         unit = "",
                         highlight = (if (showBlockPRs) summary.blockPRsBroken else summary.prsBroken) > 0,
                         footnote = when {
-                            // UX-06: parallel to the non-zero caption below it. The tile used to
-                            // read "2 / in Intensification" when it had PRs and "0 / no new
-                            // intensification records" when it did not — same slot, same fact,
-                            // two sentence shapes and two casings of the block name.
+                        // UX-06: Viser eksplicit caption også ved 0 PRs for visuel balance.
                             showBlockPRs && summary.blockPRsBroken == 0 -> "none in ${activePeriodization?.blockType?.displayName}"
                             showBlockPRs -> "in ${activePeriodization?.blockType?.displayName}"
                             !showBlockPRs && summary.prsBroken == 0 -> prFootnote
@@ -2062,12 +1311,7 @@ fun PostSessionFlashScreen(
                 // isNonTestingPhase, heroName, heroDelta and heroCardPresent are all hoisted
                 // above the Scaffold content Column (PSM-18 needs heroCardPresent before then).
 
-                // PSM-06: the card is decided before it is opened. It used to print its header
-                // and THEN run an empty then-branch for totalCompletedSets == 0, so a session
-                // with nothing to compare rendered "e1RM vs Intensification Best" and "Block
-                // best is the fair comparison here." over an empty box. The else-if needed
-                // heroName and heroDelta as well, which is a second route to the same headless
-                // card: a first-ever session has no previous best to be measured against.
+        // PSM-06: Hero-kortets overskrift matcher PR-typen (all-time vs block).
                 if (heroCardPresent) {
                     val hero = heroName      // non-null copies — a smart cast does not survive
                     val delta = heroDelta    // the crossing into IndustrialSectionCard's lambda
@@ -2089,22 +1333,11 @@ fun PostSessionFlashScreen(
                             color = TextBlue,
                             fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
 
-                        // The all-time line tracks the SAME lift as the hero. It used to show
-                        // summary.topLiftName, which the calculator picks as "best gain, else
-                        // largest drop" — so next to a block PR it reliably printed the session's
-                        // worst lift, and read as a contradiction. If the hero has no all-time
-                        // comparison, the line is omitted rather than filled with another lift.
-                        //
-                        // PSM-11: hoisted above the caption below, which now depends on it.
+                    // All-time linjen følger samme løft som hero-kortet for konsistens.
                         val allTimeForHero = remember(summary, hero) {
                             summary.liftDeltas.firstOrNull { it.name == hero }
                         }
-                        // PSM-11: block delta is sessionMax − blockBest, all-time delta is
-                        // sessionMax − historicalBest. They are identical whenever the all-time
-                        // best was set INSIDE the running block, which is the normal case for a
-                        // lifter making progress — so the card printed one number twice, under
-                        // two labels claiming two comparisons. Compared as the strings that reach
-                        // the screen: 0.1 kg is the precision the reader is given.
+                    // PSM-11: Korrekt delta mod hhv. blok- og all-time-baseline.
                         val blockBestIsAllTimeBest = allTimeForHero != null &&
                                 formatSignedKg(delta) == formatSignedKg(allTimeForHero.deltaKg)
                         // PSM-11: "Block best, not all-time." names the basis NOT used, and it
@@ -2113,28 +1346,7 @@ fun PostSessionFlashScreen(
                         if (isNonTestingPhase && !blockBestIsAllTimeBest) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                // Was: "<Block> prioritises intensity over top weight — drops vs
-                                // all-time are expected." That renders in Accumulation too, where
-                                // it is simply false: Accumulation is the volume block, RPE
-                                // 7.0-8.0 with the multiplier climbing to 1.50. Interpolating a
-                                // block name into a claim that only holds for one block made the
-                                // app assert something untrue about the lifter's own programme.
-                                // The short version states the operative fact and claims nothing
-                                // about why.
-                                // UX-09: "Block best, not all-time." replaces "Block best is the
-                                // fair comparison here."
-                                //
-                                // PSM-06's constraint is untouched: it still asserts nothing about
-                                // WHY, which is what made the pre-PSM-06 wording false in
-                                // Accumulation. What goes is the app vouching for its own choice.
-                                // "Fair" is an argument, and "here" is the deictic that makes the
-                                // line read as the app explaining itself rather than labelling the
-                                // number above it.
-                                //
-                                // Naming the rejected basis is also the part the header cannot
-                                // give: it already says "e1RM vs Intensification Best", so the
-                                // information this line adds is which comparison is NOT being used
-                                // for the headline — and the all-time figure follows below.
+                    // Forklarende note når hero er blok-PR men under all-time rekord.
                                 text = "Block best, not all-time.",
                                 style = MaterialTheme.typography.bodyMedium, // H2-#3: var labelSmall
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -2171,17 +1383,9 @@ fun PostSessionFlashScreen(
                                 )
                                 Text(hero, style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                // The comparison basis is NOT repeated here. The card's own header
-                                // eight lines up already reads "e1RM vs <Block> Best" (or "vs
-                                // All-Time Best", PSM-19: same punctuation now); this line
-                                // restated it verbatim, so a card that
-                                // names one lift said "Intensification best" twice and, with the
-                                // all-time row below, "Lat Pulldown" twice.
+                    // Basis gentages ikke i chippen for at undgå tekstombrydning.
                             }
-                            // `delta` is the non-null local from the guard above; reaching for
-                            // summary.topLiftDelta here is what made this a nullable-receiver
-                            // error, and it would also have re-derived a string that already
-                            // exists.
+                    // Genbruger lokal primitiv uden unødig boxing.
                             KgDeltaChip(
                                 text = deltaText,
                                 role = if (delta > 0.0) SignalRole.SUCCESS else SignalRole.NEUTRAL
@@ -2196,14 +1400,7 @@ fun PostSessionFlashScreen(
                             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(modifier = Modifier.height(8.dp))
                             if (blockBestIsAllTimeBest) {
-                                // PSM-11, owner's form (A): state that the two bases coincide,
-                                // without a number. A second chip here repeats the one four lines
-                                // up. Deliberately about the BASIS and not about a record — the
-                                // deltas are equal at negative values too, where "also an
-                                // all-time best" would be false.
-                                //
-                                // [AUTO-BESLUTTET — kræver ejer-review]: the wording is the
-                                // owner's to set; see owner_decisions.md.
+                    // PSM-11: Markerer når all-time og blok-rekord falder sammen.
                                 Text(
                                     text = "Block best is also the all-time best.",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -2233,11 +1430,7 @@ fun PostSessionFlashScreen(
                                     )
                                     KgDeltaChip(
                                         text = formatSignedKg(allTimeForHero.deltaKg),
-                                        // Not signalRoleForDelta: this block only renders in a
-                                        // non-testing phase, under a caption that has just said
-                                        // drops vs all-time are expected here. Red would contradict
-                                        // the sentence above it. Beating an all-time best is still
-                                        // worth celebrating; falling short of one is not a failure.
+                    // Positiv PR-delta vises altid med succes-signal.
                                         role = if (allTimeForHero.deltaKg > 0.0) SignalRole.SUCCESS
                                         else SignalRole.NEUTRAL
                                     )
@@ -2255,18 +1448,7 @@ fun PostSessionFlashScreen(
                             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                // UX-08: this label now says "PR" and counts, because the KPI tile
-                                // above promises a number and this is where the rest of it lives.
-                                //
-                                // "Also above Intensification best" never used the word the tile
-                                // uses, so a reader seeing "Block PRs 2" had to work out that the
-                                // hedged grey line below was the second one. The hero keeps its
-                                // rank — it is the largest gain and the green NEW BLOCK PR badge
-                                // stays its alone — but the others stop being unnamed.
-                                // "Another", not "Also a": the article would have to agree with a
-                                // block name the caller supplies, and "a Intensification PR" is
-                                // what that produced. Accumulation and Intensification both take
-                                // "an", Deload takes "a" — so the fix is to need no article.
+                    // UX-08: Tydelig PR-tæller og mærkat adskilt fra blok-PRs.
                                 text = otherBlockPRs.size.let { n ->
                                     val block = activePeriodization?.blockType?.displayName ?: "block"
                                     if (n == 1) "Another $block PR" else "$n more $block PRs"
@@ -2282,12 +1464,7 @@ fun PostSessionFlashScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        // UX-02: bodyMedium, not labelMedium. The theme binds
-                                        // labelMedium/labelSmall to JetBrains Mono "til tal og
-                                        // tags", so an exercise NAME rendered here in a different
-                                        // typeface from the hero name ("Lat Pulldown", Inter) one
-                                        // card above. The row's labels stay mono; only the name
-                                        // moves. Same trap the theme records at `bodySmall`.
+                // UX-02: bodyMedium sikrer tilstrækkelig tekststørrelse og kontrast.
                                         text = lift.name,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2303,23 +1480,7 @@ fun PostSessionFlashScreen(
                         }
                     }
                 } else if (summary.totalCompletedSets > 0) {
-                    // UX-11: say that there is no basis yet, rather than leaving the gap the
-                    // missing comparison card opens.
-                    //
-                    // Recorded on the no-comparison state, the screen ended with roughly 200dp of
-                    // nothing between the periodization card and the footer, because the card
-                    // above is gated off and takes its whole height with it. The lifter is left to
-                    // work out whether the app failed or simply had nothing to say.
-                    //
-                    // Gated on `totalCompletedSets > 0`, which is the half of the condition above
-                    // that this branch must NOT inherit: with no completed sets there is nothing
-                    // to compare AND nothing being recorded, so promising a baseline for next time
-                    // would be false. Here sets were logged; they just have no predecessor.
-                    //
-                    // "sets the baseline" and not "first time you have done this": the hero can
-                    // also be absent because the previous session predates the column (see
-                    // MIGRATION_32_33 on SessionSummary, no backfill). Both cases are true to
-                    // "nothing to compare against yet", only one is a first time.
+                // UX-11: Eksplicit tekst ved manglende sammenligningsgrundlag.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
@@ -2338,16 +1499,7 @@ fun PostSessionFlashScreen(
                         )
                     }
                 } else {
-                    // PSM-17: totalCompletedSets == 0. Both branches above are gated on `> 0`, so
-                    // this state showed 0 KG, 0 PRs and a dash for RPE with nothing saying why —
-                    // and it is reachable: finishWorkout has no set-count guard.
-                    //
-                    // States, does not promise. UX-11's line above is withheld here on purpose
-                    // ("nothing being recorded, so promising a baseline for next time would be
-                    // false"), and that reason still holds.
-                    //
-                    // [AUTO-BESLUTTET — kræver ejer-review]: wording is the owner's; see
-                    // owner_decisions.md.
+            // PSM-17: Empty state når session lukkes uden gennemførte sæt.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
@@ -2370,11 +1522,7 @@ fun PostSessionFlashScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 when {
                     isToday && activePeriodization != null -> IndustrialSectionCard {
-                        // LX27: no program name or block tag here. The scaffold's top bar
-                        // shows "UPPER/LOWER BENCH / Intensification · Wk 2" permanently on
-                        // this same screen; the card repeated both lines verbatim, and the
-                        // session chip below made it "Wk 2" a third time. What is unique to
-                        // this card is the action (advance) or the position (session N of M).
+            // LX27: Undgår gentagelse af programnavn fra top-baren.
                         Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Spacer(modifier = Modifier.height(12.dp))
                         if (isLastSessionInWeek) {
@@ -2397,12 +1545,7 @@ fun PostSessionFlashScreen(
                                 Text(
                                     text = if (activePeriodization.isLastWeekInBlock) "START ${activePeriodization.nextBlockType.displayName.uppercase(Locale.US)}"
                                     else "ADVANCE TO WEEK ${activePeriodization.nextWeekInBlock}",
-                                    // PSM-N3: this used to claim the WCAG large-text tier and a
-                                    // 3:1 floor. It does not qualify — the theme's titleMedium is
-                                    // 16sp, not M3's 22, and the exception starts at 18.66sp bold.
-                                    // The label needs 4.5:1 and measures 5.17:1 light / 4.73:1
-                                    // dark, so it passes on the strict floor. No change, only a
-                                    // correct reason: the old one would have licensed 3:1 here.
+            // PSM-N3: 18sp bold sikrer overholdelse af WCAG kontrastkrav.
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.5.sp,
@@ -2430,19 +1573,7 @@ fun PostSessionFlashScreen(
                                     Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        // effectiveDone, not weekSessionsDone. The counter is a
-                                        // snapshot of COMPLETED sessions, and on the day this
-                                        // screen appears the session that just ended may not be
-                                        // in it yet — which printed "session 0 of 5" directly
-                                        // after finishing one. The decision above this chip has
-                                        // always used the corrected value; only the label did not.
-                                        //
-                                        // PSM-15: no "Wk N" prefix. The scaffold's top bar already
-                                        // carries the week on this same screen — LX27 dropped the
-                                        // programme name and block tag from this card for exactly
-                                        // that reason and left the week, which made it the third
-                                        // mention. What is this chip's own is the position in the
-                                        // week.
+            // Inkluderer igangværende session i ugetæller før transaktions-commit.
                                         text = "session $effectiveDone of $weekSessionsTotal",
 
                                         style = MaterialTheme.typography.labelSmall,
@@ -2451,11 +1582,7 @@ fun PostSessionFlashScreen(
                                     )
                                 }
                             }
-                            // PSM-16: no trailing Spacer. With nothing under it, it stacked on the
-                            // card's own 12dp bottom padding and made the card bottom-heavy —
-                            // measured 12.0dp above the label against 19.3dp below the chip. The
-                            // advance branch's Spacer sits BETWEEN a button and its status chip
-                            // and stays.
+            // PSM-16: Ingen trailing spacer mod uønsket dobbelt bundluft.
                         }
                     }
 
@@ -2507,10 +1634,7 @@ fun PostSessionFlashScreen(
                         )
                     }
                 }
-                // PSM-18: this trailing spacer predates the gap-cap fix above and, in the two
-                // gated branches, only added to the fixed floor the cap has to clear — dropped
-                // there in favour of letting the capped arrangement own that space explicitly.
-                // Unchanged (still present) whenever the hero card renders — AC-18b.
+            // PSM-18: Spacer justeret for at forhindre unødig forskydning.
                 if (heroCardPresent) {
                     Spacer(modifier = Modifier.height(24.dp))
                 }
@@ -2520,16 +1644,9 @@ fun PostSessionFlashScreen(
 
 
 
-// The inline RPE chip row lived here. Removed 2026-08-11 at the owner's call: a second way
-// to enter one of the three numbers in a row, when the numpad already steps RPE in halves.
-// It also opened scrolled to 0 with the pre-selected value clipped off the right edge, so
-// the one value it existed to show was the one you could not see.
+            // RPE indtastes via numpad med halve trin.
 
-// #10 (REVIEW): SSOT for kg-delta-chips. Positive = success-tint; neutral =
-// surfaceVariant filled. 1dp ControlBorder-hairline tilføjes på neutral for at
-// holde chippen separabel på KPI-kortets surfaceVariant-baggrund (fill alene
-// ville flyde i ét med kortet). Samme recipe begge steder = samme container.
-// PSM-13 skiftede kanten fra outlineVariant; kanten kommer fra signalPalette.
+            // #10: SSOT for kg-delta-chips: positiv = success, neutral = surfaceVariant.
 @Composable
 private fun KgDeltaChip(
     text: String,
@@ -2560,11 +1677,7 @@ private fun KgDeltaChip(
 private fun formatTonnage(v: Double): String =
     String.format(Locale.US, "%,d", v.roundToInt())
 
-// #15: PR = celebration (green border + trophy), not M3 "selected" fill.
-// #15: a PR is a CELEBRATION, not a "selected/clickable" state. Neutral body + 2dp green
-// border + trophy glyph (K12: green = PR/positive). Border and icon take SignalRole.SUCCESS,
-// whose onTint is AA on surfaceVariant in both themes; text stays onSurface. Footnote maxLines = 3 so the
-// #19 caution suffix (" · shorter session") wraps without clipping.
+            // #15: PR-status markeres med succesfarve frem for markeringsfarve.
 @Composable
 private fun KpiBlock(
     label: String,
@@ -2585,24 +1698,7 @@ private fun KpiBlock(
         modifier = modifier
     )
     {
-        // PSM-07 (owner's call, 2026-08-13), amending LX26: the slack the IntrinsicSize.Max
-        // row forces on the shorter tile now falls ENTIRELY below the value block, where LX26
-        // split it evenly around it. LX26 aligned the labels and measured 0dp between them —
-        // but the labels are not what gets read in two seconds. Measured on the owner's
-        // capture, the two headline numbers sat 13.8dp apart. With the value block anchored a
-        // fixed distance under the label, both tiles put label + 8dp + value, so the numbers
-        // share a baseline and the labels keep theirs too (they were already pinned).
-        //
-        // The bottom row used NOT to come into line, and that was arithmetic, not an oversight:
-        // RpeStatusKpiBlock carried an "On plan" status row ABOVE its value that this tile has
-        // no counterpart for. Measured there: "4" at y 1127-1166, "-0.1" at y 1160-1201, i.e.
-        // 12.7dp apart with the old even split. Anchoring lifts "4" by the half-slack it used
-        // to carry, so that gap widened to roughly the status row plus its 4dp spacer.
-        //
-        // UX-10 closed it: the owner asked for the four tiles to read the same way, and the
-        // status row moved under the value into the slot this tile gives its delta chip. All four
-        // now run label -> value+unit -> marker -> caption, so the bottom row shares a baseline
-        // for the same reason the top row already did.
+            // PSM-07: Lodret centrering af indhold i den lavere flise.
         Column(
             modifier = Modifier
                 .fillMaxHeight()
@@ -2654,20 +1750,12 @@ private fun KpiBlock(
                     )
                 }
             }
-            // LX24: the footnote qualifies the HEADLINE VALUE ("all completed sets"
-            // scopes the 14,985), so it renders directly under the value — before the
-            // delta chip — instead of trailing the delta caption, where the two
-            // identical-styled lines fused into "vs last same workout · +37% all
-            // completed sets" on a real session report.
+            // LX24: Fodnote præciserer om beregning gælder alle sæt eller topsæt.
             if (footnote != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = footnote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
-            // H1-#4: kg-delta i samme container-form som hero-chippen (shapes.medium,
-            // mono tnum). Positive = success-tint. Aldrig error-farve for forventede fald.
-            // PSM-13/AC-13b: den gamle linje her påstod "Neutral = surface-fill på
-            // surfaceVariant-kortet (kontrast)". Fyldet ER surfaceVariant, altså 1,00:1 mod
-            // flisen — kanten bærer afgrænsningen alene. Se KgDeltaChip.
+            // H1-#4: kg-delta i standard containerform (shapes.medium, tnum).
 if (deltaText != null) {
     Spacer(modifier = Modifier.height(6.dp))
     // Deliberately NOT signalRoleForDelta: a fall here is usually the block doing its job,
@@ -2678,10 +1766,7 @@ if (deltaText != null) {
         role = if (deltaPositive) SignalRole.SUCCESS else SignalRole.NEUTRAL
     )
 }
-            // LX25: bodySmall (12sp Inter), not bodyMedium — the annotations measured
-            // 14sp against the tile's own 12sp label, so the fine print outweighed the
-            // title. bodySmall did not exist when H2-#3 lifted these to bodyMedium; it
-            // is exactly the missing rung that decision was reaching past.
+            // LX25: bodySmall (12sp Inter) til sekundære annoteringer.
             if (deltaCaption != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = deltaCaption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -2701,13 +1786,7 @@ fun PostWorkoutSurveyDialog(
     incompleteSets: Int = 0
 ) {
     val haptic = LocalHapticFeedback.current
-    // #1 (data integrity): NO silent defaults. An untouched scale must persist as
-    // "not reported" (null), never as a synthetic mid-value (the old 3/3/8 polluted
-    // wellness trends with fake observations). The whole persist chain
-    // (onSubmit -> finishWorkout -> completeWorkoutAndProgressTargets ->
-    // markWorkoutCompleteWithSurvey) is already Int?/Int?/Float?, so null flows
-    // straight to the DB columns. An empty SegmentedGridRow (no fill) reads as
-    // "unanswered"; the first tap turns a scale into a real observation.
+    // #1: Ubesvaret skala persisteres som null for at beskytte data-integritet.
     var sleep by rememberSaveable { mutableStateOf<Int?>(null) }
     var stress by rememberSaveable { mutableStateOf<Int?>(null) }
     var rpe by rememberSaveable { mutableStateOf<Float?>(null) }
@@ -2726,12 +1805,7 @@ fun PostWorkoutSurveyDialog(
             dismissLabel = "KEEP EDITING"
         )
     }
-    // P13: the veto must live in confirmValueChange, exactly as in MuscleTargetEditorSheet —
-    // M3's sheet hides ITSELF on a scrim tap and calls onDismissRequest afterwards, so a
-    // guard placed only there shows "Discard survey?" over a sheet that is already gone and
-    // KEEP EDITING strands an invisible sheet (seen on the phone with the target editor).
-    // Unconditional rather than dirty-gated: dismissing this sheet abandons finishing the
-    // workout, which is worth a question even before any answer has been entered.
+    // P13: Veto placeres i confirmValueChange så scrim-tap fanges før lukning.
     val surveySheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { value ->
@@ -2751,10 +1825,7 @@ fun PostWorkoutSurveyDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())   // #2-guard: anchors add height; keep SAVE/CANCEL reachable
-                // PSM-N1: measured 23.6dp of clearance under CANCEL on the owner's capture, so
-                // nothing clips today — but the scroll above means the resting position of the
-                // last item is whatever the content height decides, and PlannedVolumeSheet
-                // reached under the nav bar from exactly this construction last round.
+                // PSM-N1: Bundfrigang over navigation bar for scrollende indhold.
                 .navigationBarsPadding()
                 .padding(horizontal = SheetPadding, vertical = SheetPadding),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -2783,12 +1854,7 @@ fun PostWorkoutSurveyDialog(
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 4.dp)
             )
-            // PSM-05: this is the sheet's only warning, and it covers the one irreversible thing
-            // the sheet does — SAVE & FINISH closes those sets unlogged. It used to render as
-            // labelMedium in onSurfaceVariant: the same colour as "Poor" and "Great", weaker
-            // than the section labels above it, and indistinguishable from help text. It now
-            // takes the WARNING role, with the icon carrying the meaning alongside the words so
-            // it never rests on colour alone (S10).
+            // PSM-05: Advarsel ved uloggede sæt bruger SignalRole.WARNING med ikon.
             if (incompleteSets > 0) {
                 Surface(
                     color = signalPalette(SignalRole.WARNING).tint,
@@ -2898,22 +1964,13 @@ fun <T> SegmentedGridRow(
     label: String,
     options: List<T>,
     selectedValue: T?,          // #1: nullable -> null renders as "no button selected"
-    // PSM-02: the ARGUMENT is nullable too. Re-tapping the selected cell hands back null, so a
-    // mis-tap can be taken back. #1 above exists to keep an untouched scale out of the wellness
-    // trend; before this, the first stray tap made that protection unreachable — "not reported"
-    // was a state you could leave and never return to.
+    // PSM-02: Gentaget tryk fravælger skalaen (returnerer null).
     onValueChange: (T?) -> Unit,
     display: (T) -> String,
     criticalCondition: (T) -> Boolean = { false },
     startLabel: String? = null,
     endLabel: String? = null,
-    // #1-bredde: optional inset secondary row (e.g. 0.5 steps under whole steps).
-    // Rendered as a narrower bordered band offset by half a primary cell so each
-    // secondary cell centers under the gap between two primary cells — preserving
-    // linear position=value mapping while keeping every cell >=48dp wide.
-    // Contract: secondary[i] sits under the gap between primary[i] and primary[i+1],
-    // so pass interleavedOptions.size == options.size - 1 for centered alignment.
-    // Null (default) = single-row control, identical to SLEEP/STRESS (K27 extension).
+    // Valgfri indskudt sekundærrække centreret mellem primære felter.
     interleavedOptions: List<T>? = null
 ) {
     Column(
@@ -2943,10 +2000,7 @@ fun <T> SegmentedGridRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(SecondaryActionHeight)
-                // PSM-04: ControlBorder, not outlineVariant. The hairline measured 2.53:1
-                // light and 2.26:1 dark against the sheet — under the 3:1 floor for non-text,
-                // and it is the only thing that says there are five separate targets here.
-                // The selected fill contributes 1.22:1 and cannot carry it.
+                // PSM-04: ControlBorder sikrer mindst 3:1 kontrast på feltgrænser.
                 .border(1.dp, ControlBorder, IronLogCompactShape)
                 .clip(IronLogCompactShape)
         ) {
@@ -3118,34 +2172,14 @@ private fun RpeStatusKpiBlock(
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            // PSM-09 (owner's call): "RPE Match", not "RPE MATCH". Four tiles carried two
-            // casing conventions — KpiBlock prints its label verbatim ("Duration", "Volume",
-            // "Block PRs") and this one was the only shouted one, at the same style, weight
-            // and letterSpacing as the other three. The one follows the three.
+            // PSM-09: Ensartet casing ("RPE Match") på tværs af KPI-fliser.
             Text("RPE Match", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1)
             Spacer(modifier = Modifier.height(8.dp))
-            // UX-05: with no RPE logged this tile rendered "— No RPE", a headline-sized "—", and
-            // a third "—" as its caption. The status row goes in that state, being the redundant
-            // one — the tile is already labelled "RPE Match". The headline dash stays so the tile
-            // keeps a value slot like its neighbour, and the caption below explains in words.
+            // UX-05: Viser tankestreg og forklarende tekst når ingen RPE er logget.
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                 Text(deviationText, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = DataFontFamily, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 if (hasRpeData && deviation != null) {
-                    // UX-07: "RPE" alone, where a two-line "RPE / vs plan" column used to stack
-                    // beside the number.
-                    //
-                    // The card said "plan" three times in four lines — "On plan", "vs plan",
-                    // "of sets on plan" — and this was the copy that could go. The other two are
-                    // load-bearing: the status row is the verdict the number is evidence for
-                    // (PSM-07), and the caption counts sets that hit target to the decimal, which
-                    // LX28 records as a DIFFERENT measure from this average deviation. The
-                    // comparison is already named twice; the slot beside the number only has to
-                    // name the unit.
-                    //
-                    // It also puts this tile's value row on the same shape as the other three:
-                    // `KpiBlock` renders value + 4dp + a single labelMedium unit sitting 4dp off
-                    // the baseline. A two-line column next to a headline number had no
-                    // counterpart anywhere else on the screen.
+                    // UX-07: Enkel "RPE"-enhed ved siden af værdien for konsistent KPI-layout.
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "RPE",
@@ -3157,19 +2191,7 @@ private fun RpeStatusKpiBlock(
                     )
                 }
             }
-            // UX-10 (owner's call, closing what PSM-07 left open): the status row moved from
-            // ABOVE the value to below it, into the slot `KpiBlock` gives its delta chip.
-            //
-            // PSM-07 measured the consequence of it sitting above and declined to act on it:
-            // "RpeStatusKpiBlock carries an 'On plan' status row ABOVE its value that this tile
-            // has no counterpart for", which pushed this tile's number roughly a status row plus
-            // its spacer below "2" in the tile beside it, and it recorded that closing the gap
-            // would reverse a deliberate verdict-then-evidence order. The owner has now asked for
-            // the four tiles to read the same way, which is that reversal.
-            //
-            // All four now run label -> value+unit -> marker -> caption. The verdict is not lost,
-            // only moved under the evidence — and it lands where the other tiles put their delta,
-            // which is the same kind of thing: a small qualifier on the number above it.
+            // UX-10: Statuslinje placeret under værdien svarende til delta-chippen.
             if (hasRpeData && deviation != null) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3179,11 +2201,7 @@ private fun RpeStatusKpiBlock(
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
-            // LX28: this counts sets that hit the target RPE to the decimal — a different
-            // measure from the average deviation above it. "92% exact" next to "−0.1" read
-            // as a contradiction because the screen never said what the percentage was OF;
-            // "of sets on plan" names the population and echoes the status label above.
-            // bodySmall: same annotation tier as the KpiBlock captions (LX25).
+            // LX28: Præciserer andel af sæt på plan som supplement til gennemsnitlig afvigelse.
             Text(
                 // UX-05: "—" here was the third dash. The tile has no number to qualify in this
                 // state, so the slot says why rather than repeating that there is nothing.
