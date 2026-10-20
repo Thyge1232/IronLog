@@ -113,7 +113,7 @@ import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
-import com.example.mymenuapp.ui.components.IronLogNeutralExtendedFab
+import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogTextField
@@ -130,7 +130,7 @@ import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.MenuBorder
-import com.example.mymenuapp.ui.theme.NeutralActionContent
+import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -506,7 +506,7 @@ fun ProgramBuilderContent(
             val savePending =
                 uiState.originalProgramId == null || uiState.isDirty || uiState.isSaving
             if (uiState.activeInput == null && uiState.expandedDayId == null && savePending) {
-                IronLogNeutralExtendedFab(
+                IronLogExtendedFab(
                     expanded = fabExpanded,
                     onClick = {
                         when {
@@ -544,7 +544,7 @@ fun ProgramBuilderContent(
                         if (uiState.isSaving) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
-                                color = NeutralActionContent,
+                                color = SelectionBlueOnTint,
                                 strokeWidth = 2.dp
                             )
                         } else {
@@ -1062,6 +1062,7 @@ fun DayHeader(
     IronLogGroupHeader(
         expanded = isExpanded,
         onClick = onToggle,
+        containerColor = MaterialTheme.colorScheme.surfaceVariant,
         horizontalPadding = ScreenPadding,
         dragHandleModifier = dragHandleModifier,
         // BLD-04: chevronTargetName distinguishes collapsed days for screen readers.

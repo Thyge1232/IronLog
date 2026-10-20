@@ -319,11 +319,8 @@ internal fun IronLogGroupHeader(
     title: String = "",
     count: Int? = null,
     expanded: Boolean? = null,              // null = statisk (ingen chevron); ellers ekspanderbar
-    tonal: Boolean = true,
     containerColor: Color? = null,
-    // P-05: additiv override af LABEL-farven (ikke containerColor). null = uændret
-    // adfærd, så de øvrige kaldsteder er visuelt urørte; kun kaldsteder der
-    // eksplicit sender en værdi, flytter sig væk fra primary.
+    // P-05: label-only hue override; null keeps the other call sites untouched.
     labelColor: Color? = null,
     horizontalPadding: Dp = ScreenPadding,
     verticalPadding: Dp = 12.dp,
@@ -338,15 +335,10 @@ internal fun IronLogGroupHeader(
     content: @Composable (ColumnScope.() -> Unit)? = null
 ) {
     val isClickable = onClick != null || onLongClick != null
-    val explicitColor = containerColor
-    val resolvedColor = explicitColor
-        ?: if (tonal) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
-    val resolvedElevation = when {
-        explicitColor != null -> 0.dp
-        tonal -> 2.dp
-        else -> 0.dp
-    }
-    Surface(color = resolvedColor, tonalElevation = resolvedElevation, modifier = modifier.fillMaxWidth()) {
+    Surface(
+        color = containerColor ?: MaterialTheme.colorScheme.background,
+        modifier = modifier.fillMaxWidth()
+    ) {
         Box {
             Row(
                 modifier = Modifier
@@ -398,9 +390,6 @@ internal fun IronLogGroupHeader(
                 }
             }
         }
-    }
-    if (!tonal && explicitColor == null) {   // divider udenfor Surface (original adfærd)
-        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
