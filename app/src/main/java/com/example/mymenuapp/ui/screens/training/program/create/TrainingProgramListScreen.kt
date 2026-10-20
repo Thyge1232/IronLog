@@ -100,12 +100,8 @@ import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-// P-07: null-datoen har ikke længere en tekst. Den bar kun fraværet af data og
-// blev gentaget på fem rækker i træk; returnerer nu null, så kaldstedet kan
-// udelade linjen helt frem for at rendere en pladsholder. Returtypen er
-// String? netop for at "Not started yet" ikke overlever som død streng.
-// PR-12: bucketingen ligger nu i formatRecencyBucket, delt med biblioteket. Teksterne er
-// ordret de samme; "Trained today" er en hel sætning og bliver derfor her.
+// P-07: null date returns null so the row omits the line instead of rendering a placeholder.
+// PR-12: bucketing lives in formatRecencyBucket; "Trained today" stays a full sentence here.
 private fun formatRecency(lastTrainedDate: LocalDate?): String? {
     if (lastTrainedDate == null) return null
     val days = ChronoUnit.DAYS.between(lastTrainedDate, LocalDate.now())
@@ -128,22 +124,12 @@ fun TrainingProgramListScreen(
     val listState = rememberLazyListState()
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
-    // FIX-P02-A: menuens åbenhed er hoistet fra ProgramRow op på skærmen, fordi
-    // dæmpningen af de ØVRIGE elementer (de andre rækker, begge sticky headers,
-    // sektions-divideren og FAB'en) kræver at de kender den. `Long?` frem for et
-    // `Boolean` pr. række: id'et udpeger samtidig ophavsrækken, som er den ene
-    // ting der IKKE må dæmpes.
-    //
-    // Den bliver på skærmniveau og går IKKE i ViewModel'en. Menuens åbenhed er
-    // transient view-state — den skal dø med denne composition, ikke overleve i
-    // en state holder der også ejer programmerne.
+    // Menu openness is hoisted to the screen so siblings can dim, and stays out of the ViewModel:
+    // transient view state must die with this composition, not with the programs it controls.
     var openMenuForId by remember { mutableStateOf<Long?>(null) }
     val anyMenuOpen = openMenuForId != null
 
-    // En åben rækkemenu følger ikke sin ophavsrække under scroll — den er ankret til det sted på
-    // skærmen hvor den blev åbnet, mens rækken flytter sig. Den dæmpning `menuScrim` lægger på ALLE
-    // andre elementer, peger derfor på en forkert række så snart listen bevæger sig. Menuen lukkes
-    // i stedet ved første scroll.
+    // An open row menu is anchored to the screen, not the row, so it closes on the first scroll.
     LaunchedEffect(listState.isScrollInProgress) {
         if (listState.isScrollInProgress) {
             openMenuForId = null
@@ -165,10 +151,7 @@ fun TrainingProgramListScreen(
     }
 
     if (uiState.showDeleteConfirmForId != null) {
-        // P-01 (Fase 1-gate "destruktiv sikkerhed"): menuen navngiver sit program,
-        // men menuen lukker når Delete trykkes. Dialogen er det SIDSTE checkpoint
-        // før permanent datatab og skal derfor bære navnet videre. Samme opslag
-        // som Activate-dialogen nedenfor — ingen ny mekanisme.
+        // The menu names its program but closes on Delete; the dialog must carry the name onward.
         val deleteName = uiState.programs
             .find { it.program.id == uiState.showDeleteConfirmForId }
             ?.program?.name ?: "this program"
@@ -201,10 +184,7 @@ fun TrainingProgramListScreen(
         )
     }
 
-    // P-13: omdøbning kostede før en fuld navigation til ProgramBuilderScreen —
-    // appens tungeste skærm — for en ét-felts opgave. Dialogen holder løfteren
-    // på listen og på samme scroll-position. Navnet slås op på samme måde som
-    // de to dialoger ovenfor; ingen ny mekanisme.
+    // P-13: rename in a dialog keeps the list and scroll position instead of opening ProgramBuilderScreen.
     val renameId = uiState.showRenameForId
     if (renameId != null) {
         val currentName = uiState.programs
@@ -286,19 +266,8 @@ fun TrainingProgramListScreen(
         } else {
             val (activePrograms, unsortedInactive) = uiState.programs.partition { it.program.isActive }
 
-            // LST-05: INACTIVE stod alfabetisk, mens hver række viste sin recency uden at den
-            // betød noget for rækkefølgen. Ejeren valgte senest-trænet-først: de programmer man
-            // reelt skifter mellem, kommer øverst, og de fem der aldrig er kørt holder op med at
-            // ligge foran det man brugte for en måned siden.
-            //
-            // Tre trin, og det midterste er det eneste ejeren tog stilling til. De fem uden
-            // historik skal stadig sorteres på noget indbyrdes; alfabetisk efter dem med historik
-            // er den eneste rækkefølge der er stabil mellem to besøg, og den er skrevet ned i
-            // owner_decisions.md frem for besluttet i stilhed.
-            //
-            // `remember` på listen, ikke på sorteringen alene: comparatoren er billig, men
-            // partition + sortedWith kører ellers ved hver recomposition af skærmen, og listen
-            // rekomponerer hver gang en menu åbnes eller lukkes (openMenuForId).
+            // LST-05: inactive programs sort most recently trained first, never-trained last by name.
+            // remember(unsortedInactive): the sort must not rerun when openMenuForId recomposes.
             val inactivePrograms = remember(unsortedInactive) {
                 unsortedInactive.sortedWith(
                     compareBy<ProgramSummary> { it.lastTrainedDate == null }
@@ -316,12 +285,8 @@ fun TrainingProgramListScreen(
             ) {
                 if (activePrograms.isNotEmpty()) {
                     stickyHeader(key = "active_header") {
-                        // P-05: sektionsoverskrifter er statisk tekst og må ikke bære
-                        // handlingsfarven. Versal + Bold bevares som hierarkisignal;
-                        // kun hue'en flyttes til den neutrale onSurface.
-                        // FIX-P02-A: headeren er sticky og kan derfor ligge lige over
-                        // eller under menufladen. Den dæmpes med resten af grunden;
-                        // `labelColor` er urørt, kun dens tegning dæmpes.
+                        // P-05: section headers are static text, so they use onSurface, not the action hue.
+                        // Sticky, so they dim with the ground while labelColor stays untouched (FIX-P02-A).
                         IronLogGroupHeader(
                             modifier = Modifier.menuScrim(anyMenuOpen),
                             uppercaseLabel = true,
@@ -335,12 +300,7 @@ fun TrainingProgramListScreen(
                     ) { summary ->
                         ProgramRow(
                             summary = summary,
-                            // FIX-P02-A: åbenheden kommer nu udefra. Rækken kender
-                            // ikke listen — skærmen fortæller den om DEN bærer
-                            // menuen (og dermed P-01's Focused-markering, uændret)
-                            // eller er trådt tilbage til grund. Ophavsrækken er
-                            // aldrig dæmpet: isDimmed er falsk præcis når
-                            // isMenuOpen er sand (AC3 / P-01.2).
+                            // FIX-P02-A: openness comes from the screen; the origin row is never dimmed.
                             isMenuOpen = openMenuForId == summary.program.id,
                             isDimmed = anyMenuOpen && openMenuForId != summary.program.id,
                             onMenuOpen = { openMenuForId = summary.program.id },
@@ -372,41 +332,13 @@ fun TrainingProgramListScreen(
 
                 if (inactivePrograms.isNotEmpty()) {
                     item(key = "section_divider") {
-                        // Var en HorizontalDivider med 8dp luft over og under. Den var
-                        // den ANDEN linje på stedet: IronLogRow tegner selv en 0,5dp
-                        // divider efter hver række (showDivider defaulter til true, og
-                        // ProgramRow sætter den ikke), så det sidste aktive program
-                        // sluttede i én linje, hvorefter denne lagde en til 8dp under.
-                        //
-                        // Dubletten er gammel, men var usynlig: begge linjer målte
-                        // 1,20:1 mod fladen. Da outlineVariant blev rettet til
-                        // DividerHairline (2,53:1 / 2,25:1), blev det ikke kun linjen
-                        // der kom frem, men PARRET. Fundet af brugeren på skærmen samme
-                        // dag.
-                        //
-                        // Sektionsskellet mangler ikke noget uden den: rækken over ender
-                        // i sin egen linje, og INACTIVE-headeren under er en fyldt
-                        // surfaceVariant-flade på mindst 48dp. Tilbage står kun luften,
-                        // som er det eneste af de tre der ikke blev sagt to gange.
-                        //
-                        // Ingen menuScrim: en gennemsigtig Spacer har intet at dæmpe, og
-                        // AC4 forbyder netop dæmpning af tomme områder.
+                        // Was a divider duplicating IronLogRow's own hairline; only the 16dp air remains.
+                        // No menuScrim: an empty Spacer has nothing to dim (AC4).
                         Spacer(Modifier.height(16.dp))
                     }
                     stickyHeader(key = "inactive_header") {
-                        // P-05: samme neutralisering som ACTIVE ovenfor.
-                        // P-04: "ARCHIVE" beskrev ikke sit indhold — fem af seks
-                        // rækker var aldrig kørt, og "archive" læses som kasseret.
-                        // "INACTIVE" er komplementet til "ACTIVE" ovenfor og dækker
-                        // både aldrig-kørte og fravalgte programmer.
-                        // BEVIDST UDEN antal: `count`-parameteren findes på
-                        // komponenten, men den renderer et RowCountBadge i
-                        // primaryContainer/onPrimaryContainer — altså blå,
-                        // ikke-interaktiv tekst i selve sektionsoverskriften.
-                        // Det er præcis det FIX-P05-A forbyder ("blå må ikke bære
-                        // ikke-interaktiv TEKST"), så antallet må ikke sættes på
-                        // igen via `count`. Rækketællingen aflæses af listen selv.
-                        // FIX-P02-A: samme dæmpning som ACTIVE-headeren ovenfor.
+                        // P-05/P-04: neutral "INACTIVE" label, deliberately without count — the badge
+                        // would be blue static text. Paired with "ACTIVE" above; dimmed via FIX-P02-A.
                         IronLogGroupHeader(
                             modifier = Modifier.menuScrim(anyMenuOpen),
                             uppercaseLabel = true,
@@ -420,12 +352,7 @@ fun TrainingProgramListScreen(
                     ) { summary ->
                         ProgramRow(
                             summary = summary,
-                            // FIX-P02-A: åbenheden kommer nu udefra. Rækken kender
-                            // ikke listen — skærmen fortæller den om DEN bærer
-                            // menuen (og dermed P-01's Focused-markering, uændret)
-                            // eller er trådt tilbage til grund. Ophavsrækken er
-                            // aldrig dæmpet: isDimmed er falsk præcis når
-                            // isMenuOpen er sand (AC3 / P-01.2).
+                            // FIX-P02-A: openness comes from the screen; the origin row is never dimmed.
                             isMenuOpen = openMenuForId == summary.program.id,
                             isDimmed = anyMenuOpen && openMenuForId != summary.program.id,
                             onMenuOpen = { openMenuForId = summary.program.id },
@@ -459,18 +386,7 @@ fun TrainingProgramListScreen(
     }
 }
 
-/**
- * P-13: Rename-dialogen. Følger de to eksisterende AlertDialogs på skærmen —
- * titel i Bold, TextButton med versal label, "CANCEL" som dismiss.
- *
- * Confirm-knappen er `primary`, ikke `error`: Rename er ikke destruktiv, og
- * titlen er konstaterende ("Rename Program"), ikke et spørgsmål som de to
- * bekræftelsesdialoger — der SPØRGES ikke om lov, der redigeres.
- *
- * Tekstfeltets tilstand (TextFieldValue, markering, fokus) bor her og ikke i
- * ViewModel'en: det er transient redigeringstilstand, som forsvinder med
- * dialogen. ViewModel'en ejer kun HVILKET program der omdøbes.
- */
+/** P-13: rename dialog; transient text/selection state lives here, the ViewModel owns only the target. */
 @Composable
 private fun RenameProgramDialog(
     currentName: String,
@@ -479,10 +395,7 @@ private fun RenameProgramDialog(
 ) {
     val haptic = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
-    // TextFieldValue frem for String: markeringen er en del af værdien, og
-    // selection = hele navnet betyder at ét tastetryk overskriver det (spec:
-    // "forudfyldt med det nuværende navn og markeret"). Med en ren String kan
-    // markeringen ikke sættes.
+    // TextFieldValue so the whole name starts selected; a plain String cannot carry the selection.
     var fieldValue by remember(currentName) {
         mutableStateOf(
             TextFieldValue(
@@ -570,20 +483,13 @@ private fun RenameProgramDialog(
     )
 }
 
-// P-01: rækkehøjden er delt mellem IronLogRow og ⋮-ankeret, så menuen hænger
-// fast på hele rækken og ikke kun på ikonets egne 48dp. Bemærk: dette er
-// rækkens MINIMUM (IronLogRow bruger heightIn), ikke dens højde — ankeret må
-// derfor ikke hardcodes til denne værdi, se FIX-P01-A i ProgramRow.
+// P-01: shared row minimum; IronLogRow uses heightIn, so the ⋮ anchor must fill the actual height.
 private val ProgramRowMinHeight = 64.dp
 
 @Composable
 fun ProgramRow(
     summary: ProgramSummary,
-    // FIX-P02-A: menuens åbenhed var før `var menuExpanded by remember` her.
-    // Den er hoistet til skærmen, fordi de øvrige elementer skal dæmpes mens
-    // den er åben, og en række ikke kan kende sine søskende. Rækken tager to
-    // uafhængige flag frem for ét: `isMenuOpen` (jeg bærer menuen) og
-    // `isDimmed` (en ANDEN bærer den). De er aldrig sande samtidig.
+    // FIX-P02-A: menu state is hoisted; isMenuOpen (this row) and isDimmed (another) are never both true.
     isMenuOpen: Boolean,
     isDimmed: Boolean,
     onMenuOpen: () -> Unit,
@@ -597,41 +503,20 @@ fun ProgramRow(
     val haptic = LocalHapticFeedback.current
 
     IronLogRow(
-        // FIX-P01-A: rækken er heightIn(min), ikke height — et to-linjers
-        // programnavn gør den højere end ProgramRowMinHeight. IntrinsicSize.Min
-        // binder rækkens højde til dens egen målte indholdshøjde (gulvet på 64dp
-        // overlever, fordi heightIn ligger indenfor og coercer opad) og gør
-        // samtidig maxHeight BUNDET for børnene — det er præcis det, en
-        // LazyColumn ellers ikke giver, og dermed det der får fillMaxHeight()
-        // på ⋮-ankeret nedenfor til at virke. Valgt frem for at måle højden til
-        // en state i IronLogRow: ren layout-mekanik, ingen ekstra frame, og
-        // ingen feedback-loop (et anker hvis højde stammer fra rækkens højde
-        // ville låse rækken fast på sit hidtil højeste indhold).
-        // FIX-P02-A: `menuScrim` er en ren draw-modifier og lægges EFTER
-        // height(IntrinsicSize.Min), men tilføjer intet layout-niveau — den kan
-        // derfor ikke flytte FIX-P01-A's kæde. Ophavsrækken får aldrig
-        // dæmpningen (isDimmed er falsk for den), så P-01.2's markering står
-        // udæmpet tilbage som den eneste figur på skærmen ved siden af menuen.
+        // FIX-P01-A: heightIn(min) plus IntrinsicSize.Min binds the row height and gives children a
+        // bounded maxHeight, so fillMaxHeight() on the ⋮ anchor measures the real row; menuScrim adds no layout.
         modifier = Modifier
             .height(IntrinsicSize.Min)
             .menuScrim(isDimmed),
         accentBar = summary.program.isActive,
         minHeight = ProgramRowMinHeight,
-        // P-01: mens menuen er åben, bærer ophavsrækken en tonal flade
-        // (RowEmphasis.Focused = eksisterende primary/HighlightAlpha — ingen ny hue).
-        // FIX-P02-A: afledt af parameteren i stedet for lokal state; markeringen
-        // og dens token er uændrede.
+        // P-01: the origin row carries RowEmphasis.Focused while its menu is open (FIX-P02-A: param).
         emphasis = if (isMenuOpen) RowEmphasis.Focused else RowEmphasis.Normal,
         onClick = onEdit,
         trailing = {
             Spacer(Modifier.width(8.dp))
-            // #1: ACTIVE → skærmens eneste solide primary (north star). 56dp =
-            // PrimaryActionHeight (K14). P-03: ARCHIVE har nu en SYNLIG sekundær
-            // Activate — outlined/tonal, 48dp (SecondaryActionHeight), aldrig solid
-            // blå, så Continue forbliver skærmens eneste solide primary.
-            // P-12: knappen er efter Trin B den ENESTE vej til Activate — menuens
-            // duplikat er fjernet. Bekræftelsesdialogen ligger på denne vej og er
-            // uændret; den er stadig slip-beskyttelsen.
+            // #1: active row's Continue is the screen's only solid primary (56dp, K14).
+            // P-03/P-12: inactive Activate is the only activation path — tonal 48dp, never solid blue.
             if (summary.program.isActive) {
                 IronLogPrimaryButton(
                     text = "Continue",
@@ -644,12 +529,8 @@ fun ProgramRow(
                 )
                 Spacer(Modifier.width(4.dp))
             } else {
-                // P-03: knappen bærer sit programnavn for TalkBack, så seks ens
-                // "Activate" i listen ikke bliver uskelnelige. Let haptik
-                // (TextHandleMove) = samme tap-konvention som rækkeklik; LongPress
-                // er reserveret til de tunge handlinger (Continue / Create).
-                // icon = null: teksten alene, så knappen ikke låner Continue's
-                // ▶-glyph og dermed dens visuelle vægt.
+                // P-03: contentDescription carries the program name; TICK matches row taps, LongPress is heavy.
+                // icon = null: text alone, so Activate does not borrow Continue's ▶ weight.
                 IronLogSecondaryButton(
                     text = "Activate",
                     onClick = {
@@ -659,29 +540,12 @@ fun ProgramRow(
                     modifier = Modifier.semantics {
                         contentDescription = "Activate ${summary.program.name}"
                     },
-                    icon = null,
-                    // Rækkefladen er tonal (surfaceVariant/Focused), ikke ren
-                    // background — primary på den flade er for svag. Fuld
-                    // onPrimaryContainer + primary-kant løfter kontrasten uden at
-                    // introducere en ny hue.
-                    //
-                    // UI2-#15: contentColor-overstyringen er væk, fordi
-                    // onPrimaryContainer nu ER defaulten — den halvdel af
-                    // begrundelsen gælder hver eneste sekundærknap, ikke kun
-                    // denne. Kun kanten er stadig emfase: fuld primary mod
-                    // defaultens 0,7 alfa (5,17:1 mod 3,10:1 i light).
-                    borderColor = MaterialTheme.colorScheme.primary
+                    icon = null
                 )
                 Spacer(Modifier.width(8.dp))
             }
-            // #5: RowTrailingIconButton = 48dp hit-rect (allerede SSOT); glyph 20dp
-            // bevaret (K16 — afviger bevidst fra audit's 24dp, se bro).
-            // P-01: ankeret fylder rækkens fulde højde, så menuen åbner under
-            // ophavsrækken frem for midt i den. contentAlignment = Center holder
-            // ⋮-glyphen på sin oprindelige plads — uden den glider den opad.
-            // FIX-P01-A: fillMaxHeight() i stedet for height(ProgramRowMinHeight),
-            // så ankeret følger rækkens FAKTISKE højde også når titlen ombryder
-            // til to linjer. Virker kun sammen med IntrinsicSize.Min ovenfor.
+            // #5: RowTrailingIconButton is the 48dp hit-rect; the glyph stays 20dp (K16).
+            // P-01/FIX-P01-A: fillMaxHeight anchors the menu below the real row, Center keeps ⋮ in place.
             Box(
                 modifier = Modifier.fillMaxHeight(),
                 contentAlignment = Alignment.Center
@@ -702,20 +566,8 @@ fun ProgramRow(
                     // P-01: menuen navngiver sit program. Ikke-klikbar overskrift.
                     RowMenuHeader(summary.program.name)
                     HorizontalDivider()
-                    // LST-03: rækkens eget klik åbnede builderen uden at sige det med et ord —
-                    // ingen chevron, intet navn, ingenting. Rækken så ud som en beholder for
-                    // Continue/Activate og ⋮, og menuen tilbød Rename og Delete, altså alt
-                    // undtagen den handling rækken faktisk udfører. Nu navngiver den sig selv, og
-                    // rækkeklikket er en genvej frem for den eneste vej.
-                    //
-                    // Dette er IKKE P-12's fejl igen. Menuens Activate blev fjernet fordi rækkens
-                    // egen Activate-knap lå 15dp derfra og gjorde nøjagtig det samme. Edit har
-                    // ingen synlig tvilling — det er hele fundet.
-                    //
-                    // `Tune` og ikke `Edit`: blyanten er allerede Rename i punktet nedenunder, og
-                    // to blyanter i én menu adskiller ikke "skift navnet" fra "lav programmet om".
-                    // Tune er appens eget ikon for at justere planen (builderens Progression
-                    // Strategy bruger det).
+                    // LST-03: the row click opens the builder; name it in the menu so it is a shortcut.
+                    // Tune, not Edit: the pencil is Rename below; this adjusts the program itself.
                     DropdownMenuItem(
                         modifier = Modifier.heightIn(min = 48.dp),
                         text = { Text("Edit Program") },
@@ -733,16 +585,8 @@ fun ProgramRow(
                             onEdit()
                         }
                     )
-                    // P-12: menuens Activate er FJERNET. Den var funktionelt
-                    // identisk med rækkens egen Activate-knap ~15dp derfra —
-                    // samme onActivate, samme bekræftelsesdialog, altid samtidig
-                    // synlige. Der fandtes ingen tilstand hvor menuens vej var
-                    // den eneste. Rækkens knap og dens dialog er urørte.
-                    // P-13: Rename overtager pladsen som menuens konstruktive
-                    // punkt — på BÅDE aktive og inaktive rækker, derfor uden
-                    // isActive-betingelse. Det er nu grunden til at menuen
-                    // overhovedet findes: den har et selvstændigt, ikke-
-                    // destruktivt formål frem for ren redundans.
+                    // P-12: menu Activate removed — identical to the row button 15dp away.
+                    // P-13: Rename takes the slot on both row types, giving the menu a non-destructive purpose.
                     DropdownMenuItem(
                         modifier = Modifier.heightIn(min = 48.dp),
                         text = { Text("Rename") },
@@ -760,11 +604,7 @@ fun ProgramRow(
                             onRename()
                         }
                     )
-                    // P-02: 12dp over + 12dp under = 24dp luft mellem den
-                    // konstruktive og den destruktive gruppe. Flyttet UD af den
-                    // fjernede isActive-blok, så skellet nu altid står mellem
-                    // Rename og Delete — menuen er dermed identisk på begge
-                    // rækketyper. P-02 AC1 adskiller igen noget reelt.
+                    // P-02: 12dp above and below separates the constructive from the destructive group.
                     HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                     DropdownMenuItem(
                         // P-02: eksplicit gulv, så begge punkter er lige høje og
@@ -804,16 +644,8 @@ fun ProgramRow(
             }
         }
         RowSubtitle(structure)
-        // P-07: rækker uden træningshistorik får slet ingen status-linje — den
-        // frigjorte plads bliver til en kortere række, ikke til ekstra luft
-        // (Column'ens spacedBy(2.dp) forsvinder sammen med barnet). Rækker MED
-        // historik beholder deres recency uændret.
-        // FIX-P01-A holder: gulvet er `heightIn(min = ProgramRowMinHeight)` INDE i
-        // IronLogRow, og `height(IntrinsicSize.Min)` udenom spørger den samme
-        // kæde om dens minimum-intrinsic-højde — den er nu max(64dp, 46dp) = 64dp
-        // i stedet for max(64dp, 68dp) = 68dp. Rækken bliver altså 4dp lavere,
-        // men maxHeight er stadig BUNDET, så ⋮-ankerets fillMaxHeight() måler
-        // stadig hele rækken og menuen åbner stadig under dens underkant.
+        // P-07: rows without history get no status line; the freed space shortens the row.
+        // FIX-P01-A holds: heightIn floor plus IntrinsicSize.Min keep the anchor's fillMaxHeight valid.
         val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
         if (recency != null) {
             RowStatus(recency)   // #2: prose i Inter, ikke mono (K13). structure-linjen forbliver RowSubtitle (allerede Inter).
