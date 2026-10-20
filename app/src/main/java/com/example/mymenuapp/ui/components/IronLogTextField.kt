@@ -50,7 +50,7 @@ internal fun IronLogTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    emphasizedBorder: Boolean = false,   // #11: søg = primært anker → stærkere kant end formularfelter
+    emphasizedBorder: Boolean = false,   // #11/AF-01: søg = tonalt felt uden hvilekant, primary-kant ved fokus
 ) {
     OutlinedTextField(
         value = value,
