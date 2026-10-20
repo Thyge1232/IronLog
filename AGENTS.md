@@ -72,7 +72,7 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
   | Rolle | Model i dag | Startes med | Ansvar |
   |---|---|---|---|
   | **Argon** (hovedsessionen) | Claude Opus (Claude Code) | brugeren | plan, briefs (`≤ 25 linjer`), worktrees, Gradle-porte i hovedtræet, fletning til `main` |
-  | **Flash** (builder) | `opencode/deepseek-v4.1-flash-free#max`; rammes gratisgrænsen, bygger en Agent-subagent (Sonnet) i stedet | opencode v2 (kommando nedenfor) | al implementering, kommentar-sanering, tests, megafil-opdeling (`ui-builder`, `domain-builder`, `testing`) i eget worktree |
+  | **Flash** (builder) | Claude Sonnet via Agent-værktøjet (`model: sonnet`, baggrund) siden 2026-10-20 (opencode free-endpoint utilgængeligt); opencode bruges igen, hvis ejeren beder om det | Agent-værktøjet; opencode v2 (kommando nedenfor) | al implementering, kommentar-sanering, tests, megafil-opdeling (`ui-builder`, `domain-builder`, `testing`) i eget worktree |
   | **Frisk Argon** (reviewer & fixer) | Claude Opus | Agent-værktøjet (`model: opus`, baggrund) | uafhængig QA (`laeg-agentarbejde-ind`, `ux-qa`); retter og committer konkrete fejl selv på `agents/<slug>` |
 
 - **Opencode-kommandoen (Git Bash, fra worktreet):** `PWD="$(pwd -W)" "$APPDATA/npm/node_modules/@opencode-ai/cli/bin/opencode2.exe" run --standalone --auto -m "<model i dag>" --title <slug> --format json "$(cat <brief.md>)" > <scratch>/oc-<slug>.jsonl` med `run_in_background`. Exe'en kaldes direkte (`.cmd`-wrapperen taber linjeskift); opfølgning med `-s <sessionID>` fra jsonl'en; `--auto` kun i eget worktree. Afleveringen er den sidste `"type":"text"`-del i jsonl'en.
