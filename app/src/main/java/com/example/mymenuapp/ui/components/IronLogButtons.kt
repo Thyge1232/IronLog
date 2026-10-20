@@ -38,8 +38,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
-import com.example.mymenuapp.ui.theme.NeutralActionContainer
-import com.example.mymenuapp.ui.theme.NeutralActionContent
+import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.TextBlue
 import java.util.Locale
 
@@ -218,7 +217,7 @@ internal fun IronLogSecondaryButton(
 
 /** Builds one semantics node: M3's FAB clears content semantics, so a label set inside never reaches TalkBack. */
 @Composable
-internal fun IronLogNeutralExtendedFab(
+internal fun IronLogExtendedFab(
     expanded: Boolean,
     onClick: () -> Unit,
     text: @Composable () -> Unit,
@@ -232,8 +231,8 @@ internal fun IronLogNeutralExtendedFab(
         icon = icon,
         onClick = onClick,
         expanded = expanded,
-        containerColor = NeutralActionContainer,
-        contentColor = NeutralActionContent,
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = SelectionBlueOnTint,
         modifier = Modifier
             .height(SecondaryActionHeight)
             .clearAndSetSemantics {

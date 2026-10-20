@@ -84,7 +84,7 @@ import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
-import com.example.mymenuapp.ui.components.IronLogNeutralExtendedFab
+import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.RowCountBadge
@@ -310,7 +310,7 @@ fun ExerciseLibraryScreen(
         floatingActionButton = {
             if (!selectionMode) {
                 // #10: tonal FAB (primaryContainer), konsistent med MY PROGRAMS.
-                IronLogNeutralExtendedFab(
+                IronLogExtendedFab(
                     expanded = fabExpanded,
                     onClick = onAddExerciseClick,
                     text = {
@@ -347,11 +347,8 @@ fun ExerciseLibraryScreen(
                 )
             }
 
-            // isLoading was computed in the ViewModel and never read here, so an empty list was
-            // reported as "No exercises found" whether or not the search had finished. The search
-            // pipeline runs through debounce(300), which delays even the first emission — so the
-            // library asserted it had nothing for at least three tenths of a second, every time
-            // it opened, and again on every keystroke.
+            // isLoading gates the skeleton: debounce(300) delays the first emission, so without
+            // this the empty state flashed on open and on every keystroke.
             if (uiState.isLoading) {
                 ExerciseListSkeleton(modifier = Modifier.padding(top = 8.dp))
             } else if (uiState.loadFailed) {
@@ -368,22 +365,15 @@ fun ExerciseLibraryScreen(
                     modifier = Modifier.align(Alignment.Center)
                 )
             } else if (uiState.groupedExercises.isEmpty()) {
-                // "No exercises found" covered two states that need opposite responses. With a
-                // muscle, equipment or favourites chip active — or a query typed — the library is
-                // not empty, the filter is; and the lifter had to remember which of four controls
-                // to undo, from a message that named none of them.
+                // A filter that matches nothing is not an empty library; the lifter had to guess
+                // which of four controls to undo from a message that named none of them.
                 val hasFilters = uiState.filterMuscle != null ||
                         uiState.filterEquipmentType != null ||
                         uiState.filterFavoritesOnly ||
                         searchQuery.isNotBlank()
 
-                // LB1: a third kind of empty. The two above are "the filter is empty" and "the
-                // library is empty", and both are answered by undoing something. Favourites-on
-                // with nothing ever favourited is neither: the filter is working, the collection
-                // is simply unstarted, and the honest answer is how to start it — not "clear
-                // filters", which only takes the lifter back to where they were. The star lives
-                // in each row's ⋮ menu, which is exactly the kind of thing a first-time state
-                // should say out loud.
+                // LB1: favourites-on with nothing favourited is neither an empty filter nor an
+                // empty library; the honest state says where the star lives (each row's ⋮ menu).
                 val favouritesUnstarted = uiState.filterFavoritesOnly &&
                         uiState.favoriteIds.isEmpty() &&
                         uiState.filterMuscle == null &&

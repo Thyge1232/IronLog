@@ -19,8 +19,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
@@ -55,12 +55,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -78,9 +76,8 @@ import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
-import com.example.mymenuapp.ui.components.IronLogNeutralExtendedFab
+import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
-import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.RowEmphasis
 import com.example.mymenuapp.ui.components.menuScrim
 import com.example.mymenuapp.ui.components.RowMenuHeader
@@ -90,9 +87,6 @@ import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatRecencyBucket
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
-import com.example.mymenuapp.ui.theme.NeutralActionContainer
-import com.example.mymenuapp.ui.theme.NeutralActionContent
-import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -225,7 +219,7 @@ fun TrainingProgramListScreen(
             )
         },
         floatingActionButton = {
-            IronLogNeutralExtendedFab(
+            IronLogExtendedFab(
                 expanded = fabExpanded,
                 onClick = {
                     haptic.perform(TouchRole.COMMIT)
@@ -516,7 +510,6 @@ fun ProgramRow(
         trailing = {
             Spacer(Modifier.width(8.dp))
             // #1: active row's Continue is the screen's only solid primary (56dp, K14).
-            // P-03/P-12: inactive Activate is the only activation path — tonal 48dp, never solid blue.
             if (summary.program.isActive) {
                 IronLogPrimaryButton(
                     text = "Continue",
@@ -528,21 +521,6 @@ fun ProgramRow(
                     contentPadding = PaddingValues(horizontal = 16.dp)
                 )
                 Spacer(Modifier.width(4.dp))
-            } else {
-                // P-03: contentDescription carries the program name; TICK matches row taps, LongPress is heavy.
-                // icon = null: text alone, so Activate does not borrow Continue's ▶ weight.
-                IronLogSecondaryButton(
-                    text = "Activate",
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onActivate()
-                    },
-                    modifier = Modifier.semantics {
-                        contentDescription = "Activate ${summary.program.name}"
-                    },
-                    icon = null
-                )
-                Spacer(Modifier.width(8.dp))
             }
             // #5: RowTrailingIconButton is the 48dp hit-rect; the glyph stays 20dp (K16).
             // P-01/FIX-P01-A: fillMaxHeight anchors the menu below the real row, Center keeps ⋮ in place.
@@ -566,6 +544,25 @@ fun ProgramRow(
                     // P-01: menuen navngiver sit program. Ikke-klikbar overskrift.
                     RowMenuHeader(summary.program.name)
                     HorizontalDivider()
+                    if (!summary.program.isActive) {
+                        DropdownMenuItem(
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            text = { Text("Activate") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Check,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onMenuDismiss()
+                                onActivate()
+                            }
+                        )
+                    }
                     // LST-03: the row click opens the builder; name it in the menu so it is a shortcut.
                     // Tune, not Edit: the pencil is Rename below; this adjusts the program itself.
                     DropdownMenuItem(
@@ -585,7 +582,6 @@ fun ProgramRow(
                             onEdit()
                         }
                     )
-                    // P-12: menu Activate removed — identical to the row button 15dp away.
                     // P-13: Rename takes the slot on both row types, giving the menu a non-destructive purpose.
                     DropdownMenuItem(
                         modifier = Modifier.heightIn(min = 48.dp),
