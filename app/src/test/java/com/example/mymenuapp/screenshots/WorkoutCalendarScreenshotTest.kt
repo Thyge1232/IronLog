@@ -54,7 +54,7 @@ class WorkoutCalendarScreenshotTest {
                         today = today,
                         pagerState = pagerState,
                         pageToDate = { page -> today.plusDays((page - PAGER_CENTER).toLong()) },
-                        completedDayTypes = emptyMap(),
+                        dayLabels = emptyMap(),
                         pageCache = pageCache,
                         programName = null,
                         nextDayTemplateId = null,

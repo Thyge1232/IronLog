@@ -7,15 +7,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,11 +40,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogLabelMicro
 import com.example.mymenuapp.ui.theme.RestDayMarkerAlpha
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SignalGreen
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.time.LocalDate
@@ -50,38 +55,14 @@ import java.util.Locale
 
 private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 
-/**
- * Owner's cap on the day-type label under the date, 2026-08-13. Content only — a visible "…" is
- * added on top when the cap cuts, so the truncation is never silent (see LX18 below).
- */
+/** Owner's cap on the day-type label; an ellipsis marks a cut (LX18). */
 private const val DayTypeMaxChars = 7
 
-/**
- * Caps the day-type label and marks the cut.
- *
- * A function with tests rather than three lines inside the composable, because this exact line has
- * been wrong before: LX18 found a `take(5)` that cut silently, and "FULLBODY" reached the screen as
- * "FULLB" with nothing to say so. The rule worth pinning is not the number — it is that a cut is
- * always visible.
- */
+/** Caps the label and appends "…", so a cut is never silent. */
 internal fun capDayTypeLabel(label: String, maxChars: Int = DayTypeMaxChars): String =
     if (label.length > maxChars) label.take(maxChars) + "…" else label
 
-/**
- * LX17: one cell's footprint, sized once and read by both the item and the centring maths.
- *
- * The width used to be a bare `72.dp` written twice — in [DateStripItem]'s modifier and in
- * [DateStrip]'s `itemWidthPx`, which is what centres the selected day. Two spellings of one
- * number, and only one of them was ever going to get changed.
- *
- * Both now scale with the type scale, because the cell stacks THREE lines of text inside a
- * fixed 48dp and the third one is the day-type label. At font_scale 1.30 that label was cut
- * horizontally through its letters — measured: the band stayed 48.7dp with 958 dark pixels
- * inside 10px of its bottom edge. A truncated string reads as deliberate; half a row of
- * glyphs reads as a broken renderer.
- *
- * coerceAtLeast keeps the 48dp touch target when the user scales type DOWN.
- */
+/** One cell's footprint, scaled with the type scale so three text lines still fit. */
 private val DateStripItemWidth = 72.dp
 
 @Composable
@@ -95,17 +76,10 @@ private fun dateStripCellSize(): Pair<Dp, Dp> {
 fun DateStrip(
     today: LocalDate,
     selectedDate: LocalDate,
-    completedDayTypes: Map<LocalDate, String>,
+    dayLabels: Map<LocalDate, DayLabel>,
     onDateSelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
-    /**
-     * Tapping the day you are already on.
-     *
-     * That tap did nothing at all before — it re-selected the selected date and animated the pager
-     * to the page it was on. The strip spans ±45 days and the log has no other way to reach beyond
-     * that, so the gesture with nothing behind it is given the jump-to-date dialog, which was
-     * built, complete, and unreachable (B11).
-     */
+    /** Tapping the selected day opens the jump-to-date dialog (B11). */
     onSelectedDateTapped: (() -> Unit)? = null,
 ) {
     val visibleDatesCount = 90
@@ -145,15 +119,7 @@ fun DateStrip(
             }
         }
 
-        // LX24: a cell clipped by the screen edge stayed fully tappable. Measured on the device,
-        // the two outermost cells reported bounds of [0,324][27,456] and [1053,324][1080,456] —
-        // **9.8dp wide**, against a 48dp minimum, and a tap on one of them changes the date the
-        // whole screen is showing. That is a lot of consequence for a sliver a thumb can hit by
-        // brushing the edge of the phone.
-        //
-        // The cell is not hidden, only made non-interactive: it is still the visual hint that the
-        // strip continues. `derivedStateOf` keeps this off the per-frame path — the set only
-        // changes when a cell crosses the threshold, not on every scroll pixel.
+        // A clipped cell stays visible but is not tappable; a sliver must not change the day.
         val minTapWidthPx = with(density) { SecondaryActionHeight.toPx() }
         val clippedDays by remember(listState, minTapWidthPx) {
             derivedStateOf {
@@ -183,7 +149,7 @@ fun DateStrip(
                     date = date,
                     isSelected = date == selectedDate,
                     isToday = date == today,
-                    dayTypeLabel = completedDayTypes[date],
+                    dayLabel = dayLabels[date],
                     width = cellWidth,
                     height = cellHeight,
                     enabled = date.toEpochDay() !in clippedDays,
@@ -206,7 +172,7 @@ private fun DateStripItem(
     date: LocalDate,
     isSelected: Boolean,
     isToday: Boolean,
-    dayTypeLabel: String?,
+    dayLabel: DayLabel?,
     width: Dp,
     height: Dp,
     enabled: Boolean,
@@ -215,15 +181,7 @@ private fun DateStripItem(
     val dayName = date.format(DATE_STRIP_DAY_FORMATTER)
     val dayNum = date.dayOfMonth.toString()
 
-    // LX11: "selected" and "today" used to differ only by which EDGE a 3dp bar sat on, and
-    // blue meant three things in one 72dp column — the day name on selected, the number on
-    // today, and the bottom label on EVERY day that had one. The selected day, the one whose
-    // content fills the screen, carried the same black number as any other day.
-    //
-    // Now M3's own date-picker grammar: selected = a FILLED pill behind the number, today =
-    // an OUTLINED one. Area against stroke survives a squint where edge-position never did.
-    // The bars are gone, and the day-type labels drop primary so blue only ever means
-    // selected-or-today; TODAY keeps it because it IS a today marker, in the text channel.
+    // M3 date-picker grammar: selected is a filled pill, today an outlined one.
     Surface(
         onClick = onClick,
         enabled = enabled,
@@ -281,17 +239,29 @@ private fun DateStripItem(
                     lineHeight = 16.sp
                 )
             }
-            if (dayTypeLabel != null) {
-                // Cap at 7 chars + visible "…"; maxLines/Ellipsis cover narrower cells.
-                // A bare `take(5)` cut "FULLBODY" to "FULLB" with nothing to say so (LX18).
-                Text(
-                    text = capDayTypeLabel(dayTypeLabel.uppercase(Locale.ENGLISH)),
-                    style = IronLogLabelMicro,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    fontWeight = FontWeight.Bold,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (dayLabel != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (dayLabel.isCompleted) {
+                        Box(
+                            Modifier
+                                .size(4.dp)
+                                .background(SignalGreen, CircleShape)
+                        )
+                    }
+                    Text(
+                        text = capDayTypeLabel(dayLabel.dayType.uppercase(Locale.ENGLISH)),
+                        style = IronLogLabelMicro,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                            alpha = if (dayLabel.isCompleted) 1f else RestDayMarkerAlpha
+                        ),
+                        maxLines = 1,
+                        fontWeight = FontWeight.Bold,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             } else if (isToday) {
                 Text(
                     text = "Today",
