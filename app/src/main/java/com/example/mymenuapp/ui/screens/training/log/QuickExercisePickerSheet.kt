@@ -108,11 +108,9 @@ fun QuickExercisePickerSheet(
     }
     val haptic = LocalHapticFeedback.current
     val tabs = remember(exercises) { exercises.keys.sortedBy { it.name } }
-    val initialPage = remember {
-        val muscle = if (isSwapMode) replacing?.primaryMuscles?.firstOrNull() else null
-        tabs.indexOf(muscle ?: tabs.firstOrNull()).coerceAtLeast(0)
-    }
-    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { tabs.size })
+    val pagerState = rememberPagerState(pageCount = { tabs.size })
+    // SW-01: results load async, so tabs can be empty on the first frame; land once they exist.
+    var landedOnReplacing by remember { mutableStateOf(!isSwapMode || replacing == null) }
     val coroutineScope = rememberCoroutineScope()
     var selectedEquipment by remember { mutableStateOf<EquipmentType?>(null) }
 
@@ -122,7 +120,10 @@ fun QuickExercisePickerSheet(
         }
     }
     LaunchedEffect(tabs) {
-        if (pagerState.currentPage >= tabs.size && tabs.isNotEmpty()) {
+        if (!landedOnReplacing && tabs.isNotEmpty()) {
+            pagerState.scrollToPage(tabs.indexOf(replacing?.primaryMuscles?.firstOrNull()).coerceAtLeast(0))
+            landedOnReplacing = true
+        } else if (pagerState.currentPage >= tabs.size && tabs.isNotEmpty()) {
             pagerState.scrollToPage(0)
         }
     }
@@ -202,9 +203,9 @@ fun QuickExercisePickerSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // S4, two defects in one line. It was
-                            // `horizontalFadeEdges(surface, 0.08f)`, which is literally
-                            // `scrollAwareFadeEdges(canScrollLeft = true, canScrollRight = true)` —
+                            // S4: fades only toward a scrollable side, in this band's own colour
+                            // (surfaceVariant), so the selected chip at position 0 is not washed out.
+                            // X1: 0.08 here and below; the shared default is 0.14.
                             .scrollAwareFadeEdges(
                                 MaterialTheme.colorScheme.surfaceVariant,
                                 muscleCanLeft,
@@ -353,9 +354,7 @@ fun QuickExercisePickerSheet(
                                     exercise = meta.exercise,
                                     isSelected = id in selectedIds,
                                     isSingleSelect = isSwapMode,
-                                    // E5: begge tilstande. E1 begrænsede linjen til swap, fordi
-                                    // beslutningen dér er "hvilken af to" — men at tilføje en øvelse
-                                    // til dagens session er også et valg, og "Last: 100×5 · 12d ago"
+                                    // E5: linjen vises i både swap og add — begge er et valg af øvelse.
                                     lastPerformanceLabel = lastPerformanceLabel(meta, today),
                                     onClick = {
                                         haptic.perform(TouchRole.TICK)
@@ -399,9 +398,8 @@ private fun ExercisePickerRow(
         modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (isSelected) "Selected" else "Not selected" }
     ) {
         Row(
-            // #5-rest: row-as-target. Hele rækken er allerede clickable via root Surface(onClick)
-            // (ripple fuld bredde); her løftes tap-højden til ≥56dp (WCAG 2.2 enhanced / træt
-            // hjerne). Checkbox-indikatoren til højre er ren visual uden egen clickable, så et
+            // #5-rest: hele rækken er target via root Surface(onClick), min. 56dp. Indikatoren til
+            // højre har ingen egen clickable, så ét tap giver præcis ét toggle.
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
@@ -415,9 +413,7 @@ private fun ExercisePickerRow(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                     color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                    // P32: the app's two other exercise pickers both cap at two lines; this
-                    // one let a user-created name grow the row without limit. Names here are
-                    // the user's own ("Iso-Lateral High Row", "Bench Press (Speed)"), so the
+                    // P32: user-created names are unbounded; cap at two lines like the other pickers.
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -434,9 +430,7 @@ private fun ExercisePickerRow(
                         // three rows above read "Machine". Same word, two cases, on one screen.
                         text = equip.displayLabel(),
                         style = MaterialTheme.typography.labelSmall,
-                        // K18/#1 (SSOT): selected meta = FULL onPrimaryContainer, never a diluted
-                        // tint (the 0.7/0.5 alphas were blue-on-blue on the selected fill); unselected
-                        // meta = full onSurfaceVariant (the old .copy(0.7f) on white ≈3.3:1 failed AA
+                        // K18/#1: full-alpha tokens only; the old 0.7f tint measured ≈3.3:1 and failed AA.
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -482,9 +476,8 @@ private fun ExercisePickerRow(
             } else {
                 // U24 Multi-Select Indikator: Firkant + Check
                 if (isSelected) {
-                    // LX19: this box was primaryContainer — the same token the selected ROW
-                    // is filled with, so the square vanished (1.00:1 by construction, both
-                    // themes) and only the check glyph floated. The indicator changed shape
+                    // LX19: primary, not primaryContainer — the latter is the selected row's own fill
+                    // (1.00:1). Primary measures 4.24:1 light / 3.13:1 dark against it.
                     Box(
                         modifier = Modifier
                             .size(20.dp)

@@ -800,9 +800,8 @@ private fun NumpadOverlay(
     }
 }
 
-/**
- * Jump to any date, in the app's own language.
- */
+// Jump to any date in English. DatePicker reads its grid locale from LocalConfiguration and its
+// title from LocalContext, so both are overridden; the state is built inside the override.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun JumpToDateDialog(
@@ -843,9 +842,8 @@ private fun JumpToDateDialog(
                             haptic.perform(TouchRole.TICK)
                             onDismiss()
                         } else {
-                            // UTC, not the system zone. DatePicker hands back UTC midnight for the
-                            // chosen day; reading it in a zone behind UTC lands on the previous date.
-                            // On a Danish phone (UTC+1/+2) it happens to agree, so this would have
+                            // UTC, not the system zone: DatePicker returns UTC midnight, and reading it
+                            // in a zone west of UTC would land on the previous date.
                             haptic.perform(TouchRole.COMMIT)
                             onPick(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
                         }
@@ -867,9 +865,8 @@ private fun JumpToDateDialog(
                 }
             }
         ) {
-            // Provided a SECOND time, inside the dialog's content.
-            //
-            // Verified on the device, not assumed: with the override only on the outside, the
+            // Provided again inside: the dialog's own window re-provides both locals, so the outer
+            // override reaches only the state, not the title and headline (verified on device).
             CompositionLocalProvider(
                 LocalConfiguration provides englishConfiguration,
                 LocalContext provides englishContext
