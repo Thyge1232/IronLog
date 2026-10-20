@@ -387,12 +387,12 @@ fun ProgramBuilderContent(
     }
 
     if (showActiveSaveConfirm) {
-        // destructive = false: this one already used a plain SAVE rather than an error-tinted
+        // destructive = false: this one already used a plain Save rather than an error-tinted
         // label, because saving a programme destroys nothing — the body says so outright.
         IronLogConfirmDialog(
             title = "Save changes to active program?",
             body = "Logged sets remain unchanged.",
-            confirmLabel = "SAVE",
+            confirmLabel = "Save",
             onConfirm = {
                 showActiveSaveConfirm = false
                 actions.onSaveProgramFinal()
@@ -410,7 +410,7 @@ fun ProgramBuilderContent(
         IronLogConfirmDialog(
             title = "Delete $deleteDayName?",
             body = "All exercises in this day will be removed.",
-            confirmLabel = "DELETE",
+            confirmLabel = "Delete",
             onConfirm = { actions.onConfirmDeleteDay() },
             onDismiss = { actions.onCancelDeleteDay() }
         )
