@@ -4,4 +4,6 @@ Kun aktive ejerbeslutninger og fravalg fra nuværende arbejdsrunder (loft: **150
 
 ## Aktive beslutninger og åbne poster
 
-*Ingen åbne poster — klar til ny runde.*
+### [2026-10-20] #AN-HDR — Header i 2 linjer
+- **Beslutning:** Ejer valgte "2 linjer" frem for skjul-ved-scroll: øvelsesvælger som titel, segmenteret Exercise/Whole Body + periode i én linje, datointerval-undertitel fjernet. Handoff: `docs/analytics/handoffs/an-header-handoff.md`.
+- **Status:** `[ÅBEN]` (under bygning, `agents/an-header`)
