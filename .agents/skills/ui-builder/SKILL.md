@@ -25,6 +25,7 @@ Ved en ny eller ændret fælles komponent (`ui/components/`): læs også `.agent
   - Ingen rå hex-farver (`Color(0x...)`), rå `fontSize = N.sp` eller rå `HapticFeedbackType` uden for `ui/theme/`.
   - Brug altid tokens fra `MaterialTheme.colorScheme` / `Theme.kt` og K13-typografien (`11/12/14/18/22/28sp`). Tilføjes eller ændres et token i `Theme.kt`, opdateres `DESIGN.md` i samme commit (`./gradlew checkDesignSync`).
   - Formater altid tal og datoer med eksplicit `Locale.US`/`Locale.ENGLISH` (`Formatters.kt`; send aldrig en beregnet `Float` gennem `formatWeight`).
+- **Byggestige (regel 26), efter at de berørte linjer er læst — stop ved første trin der opfylder acceptkriteriet:** (1) kræver handoffen det? → (2) findes komponenten i `ui/components/` eller skærmens pakke? → (3) dækker M3/Compose det? → (4) dækker et importeret bibliotek det (nedenfor)? → (5) mindste nye kode. Kontrast, touch targets og fejltilstande skæres aldrig. Skriv trinnet i afleveringens `Løsning`.
 - **Brug projektets importerede biblioteker frem for hjemmestrikkede løsninger (regel 26):**
   - **Glassmorphism & blur:** `dev.chrisbanes.haze:haze` & `haze-materials` (`1.5.4`) på sticky headers, top-bars og floating overlays.
   - **Former & morphing:** `androidx.graphics:graphics-shapes` (`1.0.1`) til afrundede polygoner og M3 Expressive badges/indikatorer.

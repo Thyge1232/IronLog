@@ -26,7 +26,7 @@ Før du rører en linje kode, skal du kun læse de linjeudsnit, din brief udpege
 ## 2. Workflow
 
 1. **Identificér lag:** Domain (`domain/` — ren Kotlin, plain JUnit4) · Data (`data/` — Room entities/DAOs/repositories, `db.withTransaction`) · ViewModel (`ui/screens/**/` — `StateFlow`/events; flyt beregninger til `domain/`).
-2. **Genbrug eksisterende logik (Regel 14):** Søg først i `Formatters.kt` (`formatWeight`, `formatRpe`, `fmtInc`), `ProgressionEngine.floorToIncrement`, `HardSetConstants`, `Converters.kt`, `RotationCalculator`.
+2. **Byggestige (regel 26) og genbrug (regel 14):** Stop ved første trin der opfylder acceptkriteriet: (1) kræver briefen det? → (2) findes logikken allerede? → (3) dækker Kotlin-stdlib/Room/Flow det? → (4) dækker en eksisterende dependency det? → (5) mindste nye kode + én test ved forgreninger. Validering og fejlhåndtering skæres aldrig. Skriv trinnet i afleveringens `Løsning`. Søg først i `Formatters.kt` (`formatWeight`, `formatRpe`, `fmtInc`), `ProgressionEngine.floorToIncrement`, `HardSetConstants`, `Converters.kt`, `RotationCalculator`.
 3. **Coroutines & Flows:** Injicér altid `@Named("io_dispatcher")`, `@Named("default_dispatcher")`, `@Named("main_dispatcher")` og `TimeSource`. Beskyt kritiske loops med `Mutex` eller `Channel`.
 4. **Rapporter & AI-data:** Eksplicit `Locale.US` på al formatering (regel 28); valider eksterne patches med `AiPatchValidator`; brug `RpeAdherenceCalculator` og `OneRMCalculator`.
 5. **Kommentar-sanering (`0–3 linjer MAX`) & Nul AI-prosa:**
