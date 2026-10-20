@@ -96,7 +96,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` (822 l.) → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
-| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (1.281 l.) + `ProgramBuilderGridAndSheets.kt` (1.200 l. — `ExerciseGridRow`, `GridCell`, `ProgressionStrategySheet`, `ProgramPeriodizationSheet`) → `ProgramBuilderViewModel.kt` (1.170 l.) |
+| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (1.080 l.) + `ProgramBuilderDayHeader.kt` (231 l. — `DayHeader`) + `ProgramBuilderGridAndSheets.kt` (1.200 l. — `ExerciseGridRow`, `GridCell`, `ProgressionStrategySheet`, `ProgramPeriodizationSheet`) → `ProgramBuilderViewModel.kt` (1.170 l.) |
 | **`programId = -1L`** | betyder "nyt program" — `NavHost` kalder `resetForNewProgram()`, ellers `loadProgram(id)` (`TrainingProgramNavHost.kt:88-93`) |
 | **Progression** | `ProgressionUtils.kt` — `resolveProgressionPreset`, `createBlockDefaultJsonForWeek`, `createHitStandardJson`, `createStraightSetsJson`. **Bruges også fra log-pakken** |
 | **Ark** | `CustomProgressionBottomSheet.kt` (486 l.), `ProgramPeriodizationSheet` (i `ProgramBuilderGridAndSheets.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
