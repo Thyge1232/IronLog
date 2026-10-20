@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -37,20 +36,23 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SlateGray
+import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
 @Composable
 internal fun ironLogChipColors(): SelectableChipColors =
     FilterChipDefaults.filterChipColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        // A14: M3's defaults gav 2,31:1 lyst / 3,03:1 mørkt på onSurface@0,38. WCAG
-        // undtager inaktive kontroller, men Trend Exercises-kortet blev netop bevaret
-        // deaktiveret FOR at valgene kunne læses — undtagelsen gælder ikke et indhold
-        // der er hele formålet. Målt her: 9,37:1 lyst, 5,96:1 mørkt.
+        // A14: M3-default gav 2,31:1 lyst / 3,03:1 mørkt; valgene er indhold, ikke dekoration.
+        // Målt her: 9,37:1 lyst, 5,96:1 mørkt.
         disabledSelectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
         disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -58,6 +60,10 @@ internal fun ironLogChipColors(): SelectableChipColors =
 @Composable
 internal fun ironLogSecondaryChipColors(): SelectableChipColors =
     FilterChipDefaults.filterChipColors(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
         selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
         selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -66,26 +72,8 @@ internal fun ironLogSecondaryChipColors(): SelectableChipColors =
         disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
-
-
-/**
- * UI2-#16: den valgte tilstand ejes af komponenten, ikke af kaldstedet.
- *
- * Chippen har altid haft en default på 18dp-fluebenet, men kaldstederne kunne
- * frit sende deres eget. På AI Coach Studio gjorde tre af fire kaldsteder netop
- * det, og de var ikke enige: Period-chippen fik 18dp og Normal vægt på den
- * valgte label, Language og Granularity fik 16dp og Bold. Samme komponent,
- * samme skærm, tre udseender — `4 weeks` stod tynd ved siden af et fedt
- * `Summary`.
- *
- * Vægten sættes nu via [LocalTextStyle] omkring label-slotten, så et kaldsted
- * ikke skal huske den. Bold vandt frem for Normal: den valgte chip er en
- * tilstand man skal kunne aflæse på afstand under genskin, og fed er den ene
- * kanal der virker uafhængigt af farve (S10).
- *
- * Sender et kaldsted alligevel sin egen [leadingIcon], respekteres den — det
- * bruges til ikoner der IKKE er et flueben (kalenderen på "Custom").
- */
+// UI2-#16: valgt tilstand ejes af komponenten — fast 18dp-flueben og Bold label.
+// Kaldsteder må kun sende leadingIcon, når ikonet ikke er et flueben (fx kalender).
 private val ChipCheckIconSize = 18.dp
 
 @Composable
@@ -141,20 +129,8 @@ internal fun IronLogFilterChip(
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
         colors = colors,
-        // The unselected chip's ONLY signifier. It had `outlineVariant`, which measures 1.12:1
-        // against the light background and 1.19:1 against the dark surface — WCAG 1.4.11 asks
-        // 3:1 of a boundary that carries meaning, and this one carries all of it: the label is
-        // legible either way, so the border is the whole of "this is a control you can press".
-        //
-        // SlateGray works in both themes against both the surface a chip can sit on and the
-        // background it can sit on: 4.83:1 / 4.08:1 in light, 3.60:1 / 3.96:1 in dark. One value,
-        // not a per-theme pair, because the failure was symmetrical.
-        //
-        // A14: den deaktiverede chip får også kanten. Dens surfaceVariant-fyld står kun
-        // 1,10:1 mod kortet, så fladen alene kan ikke bære 1.4.11's 3:1 — kanten måler
-        // 4,39:1 mod fyldet og 4,83:1 mod kortet. Fyldet kan ikke bare gøres mørkere:
-        // så holder det op med at se inaktivt ud.
-        border = if (selected && enabled) null else BorderStroke(1.dp, SlateGray)
+        // CH-01: tonal flade bærer uvalgt affordance; kun deaktiveret-valgt beholder kanten (A14).
+        border = if (selected && !enabled) BorderStroke(1.dp, SlateGray) else null
     )
 }
 
@@ -174,25 +150,16 @@ internal fun IronLogRemovableChip(
     subLabel: String? = null,
     enabled: Boolean = true
 ) {
-    // A17: TalkBack annoncerede chippen som "selected" mens et tryk sletter — det
-    // stik modsatte af hvad den gør. Årsagen er ikke FilterChip: både den og
-    // InputChip går gennem M3's private SelectableChip, som sætter
-    // `role = Role.Checkbox` og videregiver `selected`. Et komponentskifte flytter
-    // derfor ingenting, og det blev efterprøvet i frameworkets kilde frem for antaget.
-    //
-    // Semantikken sættes i stedet her, yderst i kæden, hvor den vinder over chippens
-    // egen: én knap der hedder det den gør. `clearAndSetSemantics` frem for
-    // `semantics` fordi det er selected-TILSTANDEN der skal væk, ikke suppleres.
+    // A17: M3's SelectableChip sætter role=Checkbox og selected, men et tryk sletter.
+    // Semantikken sættes derfor yderst: én knap der hedder det den gør.
     val removeAction = if (subLabel.isNullOrEmpty()) "Remove $label"
                        else "Remove $label, $subLabel"
     val semanticsModifier = if (enabled) {
         Modifier.clearAndSetSemantics {
             contentDescription = removeAction
             role = Role.Button
-            // Skal erklæres her. clearAndSetSemantics fjerner også `selectable`s
-            // klik-handling, og uden den annoncerer TalkBack en knap den ikke kan
-            // aktivere — målt i uiautomator-dumpet, hvor noden kom ud med
-            // clickable=false mens de øvrige chips havde en klikbar forfader.
+            // clearAndSetSemantics fjerner selectables klik; uden onClick annonceres
+            // en knap uden handling (målt i uiautomator-dumpet).
             onClick(label = "Remove") { onRemove(); true }
         }
     } else {
@@ -217,10 +184,7 @@ internal fun IronLogRemovableChip(
                 Text(text = label)
                 if (!subLabel.isNullOrEmpty()) {
                     Spacer(Modifier.width(4.dp))
-                    // A7: var titleMedium (16sp) — større end navnet den kvalificerer.
-                    // Størrelsen bærer underordningen; alpha 0.7 måler kun 3,16:1 i lyst.
-                    // A16: farven arves fra LocalContentColor, så den dæmpes med labelen
-                    // når chippen er deaktiveret. Låst gav 5,22:1 mod navnets 2,31:1.
+                    // A7/A16: labelSmall bærer underordningen; farven arves og dæmpes med labelen.
                     Text(
                         text = subLabel,
                         style = MaterialTheme.typography.labelSmall,
@@ -228,10 +192,7 @@ internal fun IronLogRemovableChip(
                 }
             }
         },
-        // A15: krydset udgår når chippen ikke kan trykkes. Samme begrundelse som A10
-        // brugte til at fjerne "Add exercise" frem for at gøre den grå — et
-        // affordance-signal for en handling der ikke kan udføres. Det argument blev
-        // ført i samme ID og nåede ikke hertil.
+        // A15: krydset udgår når chippen ikke kan trykkes — ingen affordance uden handling.
         trailingIcon = if (enabled) {
             {
                 Icon(
@@ -247,8 +208,8 @@ internal fun IronLogRemovableChip(
 @Composable
 internal fun ironLogAssistChipOutlineColors(): ChipColors =
     AssistChipDefaults.assistChipColors(
-        containerColor = Color.Transparent,
-        labelColor = MaterialTheme.colorScheme.primary,
-        leadingIconContentColor = MaterialTheme.colorScheme.primary,
-        trailingIconContentColor = MaterialTheme.colorScheme.primary
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        labelColor = TextBlue,
+        leadingIconContentColor = TextBlue,
+        trailingIconContentColor = TextBlue
     )
