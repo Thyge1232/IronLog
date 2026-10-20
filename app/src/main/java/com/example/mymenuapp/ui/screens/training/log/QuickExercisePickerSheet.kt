@@ -80,12 +80,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.Locale
 
-/**
- * One spelling of an equipment name for the whole sheet: "Machine", not "MACHINE".
- *
- * The chip and the row label built this string separately, and only the chip lowercased it, so the
- * same value appeared in two cases a few rows apart. Shared here so they cannot drift again.
- */
+/** One spelling of an equipment name for chip and row: "Machine", not "MACHINE". */
 private fun EquipmentType.displayLabel(): String =
     name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
 
@@ -99,13 +94,12 @@ fun QuickExercisePickerSheet(
     onToggle: (Long) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    today: LocalDate,
     modifier: Modifier = Modifier,
-    isSwapMode: Boolean = false
+    isSwapMode: Boolean = false,
+    replacing: Exercise? = null
 ) {
     var localQuery by rememberSaveable { mutableStateOf(searchQuery) }
-    // Én aflæsning pr. composition frem for én pr. række pr. recomposition. Beregningen
-    // selv ligger i lastPerformanceLabel, som tager datoen som parameter og derfor kan testes.
-    val today = remember { LocalDate.now() }
 
     LaunchedEffect(searchQuery) {
         if (searchQuery != localQuery) {
@@ -115,6 +109,8 @@ fun QuickExercisePickerSheet(
     val haptic = LocalHapticFeedback.current
     val tabs = remember(exercises) { exercises.keys.sortedBy { it.name } }
     val pagerState = rememberPagerState(pageCount = { tabs.size })
+    // SW-01: results load async, so tabs can be empty on the first frame; land once they exist.
+    var landedOnReplacing by remember { mutableStateOf(!isSwapMode || replacing == null) }
     val coroutineScope = rememberCoroutineScope()
     var selectedEquipment by remember { mutableStateOf<EquipmentType?>(null) }
 
@@ -124,7 +120,10 @@ fun QuickExercisePickerSheet(
         }
     }
     LaunchedEffect(tabs) {
-        if (pagerState.currentPage >= tabs.size && tabs.isNotEmpty()) {
+        if (!landedOnReplacing && tabs.isNotEmpty()) {
+            pagerState.scrollToPage(tabs.indexOf(replacing?.primaryMuscles?.firstOrNull()).coerceAtLeast(0))
+            landedOnReplacing = true
+        } else if (pagerState.currentPage >= tabs.size && tabs.isNotEmpty()) {
             pagerState.scrollToPage(0)
         }
     }
@@ -154,9 +153,16 @@ fun QuickExercisePickerSheet(
                     Text(
                         text = if (isSwapMode) "Swap Exercise" else "Add Exercises",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f).semantics { heading() }
+                    )
+                }
+                if (isSwapMode && replacing != null) {
+                    Text(
+                        text = "Replacing ${replacing.name}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 IronLogTextField(
@@ -197,17 +203,9 @@ fun QuickExercisePickerSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // S4, two defects in one line. It was
-                            // `horizontalFadeEdges(surface, 0.08f)`, which is literally
-                            // `scrollAwareFadeEdges(canScrollLeft = true, canScrollRight = true)` —
-                            // so it faded the left edge at scroll position 0, washing out the
-                            // selected chip that sits there (measured #EAF2FD against its true
-                            // #DBEAFF). And it faded toward `surface` while this row's background is
-                            // `surfaceVariant`: the left edge measured #1A1A1A on a #262626 band in
-                            // dark, #FDFDFD on #F3F4F6 in light. The equipment row below is correct
-                            // as it stands — it really does sit on `surface` (probed #FFFFFF /
-                            // #1A1A1A at both ends), which is why only this row changes.
-                            // X1's 0.08 is kept: the shared implementation defaults to 0.14.
+                            // S4: fades only toward a scrollable side, in this band's own colour
+                            // (surfaceVariant), so the selected chip at position 0 is not washed out.
+                            // X1: 0.08 here and below; the shared default is 0.14.
                             .scrollAwareFadeEdges(
                                 MaterialTheme.colorScheme.surfaceVariant,
                                 muscleCanLeft,
@@ -356,10 +354,7 @@ fun QuickExercisePickerSheet(
                                     exercise = meta.exercise,
                                     isSelected = id in selectedIds,
                                     isSingleSelect = isSwapMode,
-                                    // E5: begge tilstande. E1 begrænsede linjen til swap, fordi
-                                    // beslutningen dér er "hvilken af to" — men at tilføje en øvelse
-                                    // til dagens session er også et valg, og "Last: 100×5 · 12d ago"
-                                    // er det samme svar på det. Ejeren bad om den her 2026-08-17.
+                                    // E5: linjen vises i både swap og add — begge er et valg af øvelse.
                                     lastPerformanceLabel = lastPerformanceLabel(meta, today),
                                     onClick = {
                                         haptic.perform(TouchRole.TICK)
@@ -403,10 +398,8 @@ private fun ExercisePickerRow(
         modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (isSelected) "Selected" else "Not selected" }
     ) {
         Row(
-            // #5-rest: row-as-target. Hele rækken er allerede clickable via root Surface(onClick)
-            // (ripple fuld bredde); her løftes tap-højden til ≥56dp (WCAG 2.2 enhanced / træt
-            // hjerne). Checkbox-indikatoren til højre er ren visual uden egen clickable, så et
-            // tap midt på rækken og et tap på boksen giver præcis ét toggle — ingen nested click.
+            // #5-rest: hele rækken er target via root Surface(onClick), min. 56dp. Indikatoren til
+            // højre har ingen egen clickable, så ét tap giver præcis ét toggle.
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
@@ -420,10 +413,7 @@ private fun ExercisePickerRow(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                     color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                    // P32: the app's two other exercise pickers both cap at two lines; this
-                    // one let a user-created name grow the row without limit. Names here are
-                    // the user's own ("Iso-Lateral High Row", "Bench Press (Speed)"), so the
-                    // length is not bounded by anything the app controls.
+                    // P32: user-created names are unbounded; cap at two lines like the other pickers.
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -440,10 +430,7 @@ private fun ExercisePickerRow(
                         // three rows above read "Machine". Same word, two cases, on one screen.
                         text = equip.displayLabel(),
                         style = MaterialTheme.typography.labelSmall,
-                        // K18/#1 (SSOT): selected meta = FULL onPrimaryContainer, never a diluted
-                        // tint (the 0.7/0.5 alphas were blue-on-blue on the selected fill); unselected
-                        // meta = full onSurfaceVariant (the old .copy(0.7f) on white ≈3.3:1 failed AA
-                        // on labelSmall). Mirrors subColorFor() — no manual alpha drift.
+                        // K18/#1: full-alpha tokens only; the old 0.7f tint measured ≈3.3:1 and failed AA.
                         color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
                         else MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -489,12 +476,8 @@ private fun ExercisePickerRow(
             } else {
                 // U24 Multi-Select Indikator: Firkant + Check
                 if (isSelected) {
-                    // LX19: this box was primaryContainer — the same token the selected ROW
-                    // is filled with, so the square vanished (1.00:1 by construction, both
-                    // themes) and only the check glyph floated. The indicator changed shape
-                    // with state instead of state. Solid primary measures 4.24:1 light /
-                    // 3.13:1 dark against the selected row, and filled-primary-with-check is
-                    // M3's own checked-checkbox reading.
+                    // LX19: primary, not primaryContainer — the latter is the selected row's own fill
+                    // (1.00:1). Primary measures 4.24:1 light / 3.13:1 dark against it.
                     Box(
                         modifier = Modifier
                             .size(20.dp)

@@ -1,5 +1,10 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -9,6 +14,8 @@ import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -16,28 +23,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
-/**
- * SWP-01 brought the last-performance line to the sheet where exercises are actually chosen.
- * E5 (2026-08-17) then dropped the mode gate: the line shows in both swap and add.
- *
- * The pair below is kept as a pair on purpose. It no longer contrasts "with" against "without" —
- * it asserts the same thing twice, once per mode, so a gate reintroduced by accident fails a test
- * instead of passing silently.
- *
- * PR-12 put the same line behind `ExerciseLibraryScreen`'s `isSwapMode`, a gate no writer could
- * ever set — six green unit tests on the string, and nothing that asked whether the branch could
- * be reached. This renders the real sheet in both modes instead.
- *
- * `lastPerformedAt = null` deliberately: the label is then "Last: 100×5" with no recency, so the
- * assertion cannot start failing because the calendar moved.
- *
- * Existence, not `assertIsDisplayed`: the sheet renders into its own dialog window and Robolectric
- * gives that window no laid-out bounds, so every node in it reads as not displayed — including the
- * exercise name. What the gate decides is whether the Text is emitted at all.
- *
- * MB-01's four tests share the file because they render the same row through the same sheet.
- */
+// SWP-01/E5/MB-01/SW-01 on the real sheet. Existence, not `assertIsDisplayed`: Robolectric gives the
+// sheet's dialog window no bounds. `lastPerformedAt = null` keeps "Last: 100×5" calendar-independent.
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class QuickExercisePickerSheetTest {
@@ -80,10 +69,50 @@ class QuickExercisePickerSheetTest {
                     onToggle = {},
                     onConfirm = {},
                     onDismiss = {},
+                    today = LocalDate.of(2026, 1, 1),
                     isSwapMode = isSwapMode
                 )
             }
         }
+    }
+
+    /** SW-01: the results arrive after the sheet opens, as `loadExercisesForPicker` delivers them. */
+    @Test
+    fun `swap sheet names the replaced exercise and opens on its muscle tab`() {
+        val row = ExerciseDao.ExerciseWithMeta(
+            exercise = Exercise(id = 3L, name = "Barbell Row", primaryMuscles = listOf(MuscleGroup.BACK)),
+            lastWeight = null, lastReps = null, lastPerformedAt = null
+        )
+        var results by mutableStateOf<ImmutableMap<MuscleGroup, ImmutableList<ExerciseDao.ExerciseWithMeta>>>(
+            persistentMapOf()
+        )
+        compose.setContent {
+            IronLogTheme {
+                QuickExercisePickerSheet(
+                    exercises = results,
+                    selectedIds = persistentSetOf(),
+                    searchQuery = "",
+                    onSearchChange = {},
+                    onToggle = {},
+                    onConfirm = {},
+                    onDismiss = {},
+                    today = LocalDate.of(2026, 1, 1),
+                    isSwapMode = true,
+                    replacing = bench.exercise
+                )
+            }
+        }
+
+        compose.waitForIdle()
+        results = persistentMapOf(
+            MuscleGroup.BACK to persistentListOf(row),
+            MuscleGroup.CHEST to persistentListOf(bench)
+        )
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Replacing Bench Press").assertExists()
+        compose.onNodeWithText("Chest").assertIsSelected()
+        compose.onNodeWithText("Back").assertIsNotSelected()
     }
 
     @Test
@@ -96,10 +125,6 @@ class QuickExercisePickerSheetTest {
 
     /**
      * E5 reversed E1: the line now appears in add mode too.
-     *
-     * The assertion is inverted rather than deleted, and that is the point — it used to prove the
-     * gate was there, and it now proves the gate is gone. A deleted test would have left nothing
-     * asserting either way, and the next round would not know the mode had ever mattered.
      */
     @Test
     fun `the add sheet carries it too`() {
@@ -109,15 +134,8 @@ class QuickExercisePickerSheetTest {
         compose.onNodeWithText("Last: 100×5").assertExists()
     }
 
-    /**
-     * MB-01. The brand replaces "Machine" rather than stacking under it — three lines, not four, on
-     * the rows that were tallest.
-     *
-     * Matched as name-and-line on the merged row node rather than by the bare word: the equipment
-     * filter chip above the list spells "Machine" too, and `onNodeWithText` demands exactly one
-     * node. On the bare word the unbranded case below would have been satisfied by the chip alone —
-     * green precisely when the row renders nothing.
-     */
+    // MB-01: the brand replaces "Machine" rather than stacking under it. Matched on the merged row,
+    // because the equipment filter chip also says "Machine".
     @Test
     fun `a branded machine names the brand instead of the word Machine`() {
         show(isSwapMode = true, exercise = machine(brand = "Hammer Strength"))
@@ -134,10 +152,7 @@ class QuickExercisePickerSheetTest {
         compose.onNode(hasText("Chest Press") and hasText("Machine")).assertExists()
     }
 
-    /**
-     * Blank is not a brand. The gate reads `isNullOrBlank`, and on `!= null` alone an empty column
-     * would remove the word and put nothing in its place — a row with no equipment line at all.
-     */
+    /** Blank is not a brand: the gate reads `isNullOrBlank`, so an empty column keeps "Machine". */
     @Test
     fun `a machine with a blank brand still says Machine`() {
         show(isSwapMode = true, exercise = machine(brand = ""))
@@ -145,11 +160,7 @@ class QuickExercisePickerSheetTest {
         compose.onNode(hasText("Chest Press") and hasText("Machine")).assertExists()
     }
 
-    /**
-     * The rule is MACHINE-only. A barbell's brand is a preference, not an identity, so "Barbell"
-     * still says something the brand does not — both lines stay. Without this, the change could
-     * silently generalise to every equipment type.
-     */
+    /** MACHINE-only: a barbell's brand is a preference, not an identity, so both lines stay. */
     @Test
     fun `a branded barbell keeps both lines`() {
         val barbell = ExerciseDao.ExerciseWithMeta(
