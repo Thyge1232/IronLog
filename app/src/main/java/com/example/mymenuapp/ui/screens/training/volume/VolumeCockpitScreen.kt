@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -391,7 +392,7 @@ fun VolumeCockpitScreen(
                                 Spacer(Modifier.height(8.dp))
                                 HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
-                                Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                                Column(modifier = Modifier.fillMaxWidth().animateContentSize().padding(top = 8.dp)) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()

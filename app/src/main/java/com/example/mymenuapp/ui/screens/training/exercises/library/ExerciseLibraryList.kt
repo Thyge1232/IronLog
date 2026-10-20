@@ -87,7 +87,7 @@ internal fun LazyListScope.exerciseLibraryGroups(
                 }
             }
         ) { index, item ->
-            GroupedCardItem(index = index, count = rowItems.size) {
+            GroupedCardItem(index = index, count = rowItems.size, modifier = Modifier.animateItem()) {
                 when (item) {
                     is ExerciseListItem.Single -> {
                         val meta = item.meta

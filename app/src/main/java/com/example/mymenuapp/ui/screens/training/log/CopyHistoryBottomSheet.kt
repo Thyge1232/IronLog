@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -197,7 +198,7 @@ private fun SessionRow(
         color = if (isExpanded) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().animateContentSize()) {
             Row(
                 // #5-rest: hele rækken er target (≥56dp); indre COPY-knap fanger selv sit tap.
                 modifier = Modifier

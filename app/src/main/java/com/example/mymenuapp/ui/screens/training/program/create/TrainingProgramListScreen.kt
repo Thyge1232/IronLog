@@ -292,7 +292,7 @@ fun TrainingProgramListScreen(
                         items = activePrograms,
                         key = { _, summary -> summary.program.id }
                     ) { index, summary ->
-                        GroupedCardItem(index = index, count = activePrograms.size) {
+                        GroupedCardItem(index = index, count = activePrograms.size, modifier = Modifier.animateItem()) {
                             ProgramRow(
                                 summary = summary,
                                 // FIX-P02-A: openness comes from the screen; the origin row is never dimmed.
@@ -345,7 +345,7 @@ fun TrainingProgramListScreen(
                         items = inactivePrograms,
                         key = { _, summary -> summary.program.id }
                     ) { index, summary ->
-                        GroupedCardItem(index = index, count = inactivePrograms.size) {
+                        GroupedCardItem(index = index, count = inactivePrograms.size, modifier = Modifier.animateItem()) {
                             ProgramRow(
                                 summary = summary,
                                 // FIX-P02-A: openness comes from the screen; the origin row is never dimmed.
