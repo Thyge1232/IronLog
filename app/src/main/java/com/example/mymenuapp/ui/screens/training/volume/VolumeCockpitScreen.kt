@@ -230,7 +230,7 @@ fun VolumeCockpitScreen(
                         Spacer(Modifier.height(8.dp))
                         val targetWeek = CyclePlan.cycle[selectedWeek]
                         Text(
-                            text = "SET ${targetWeek.block.stripCode} WK ${targetWeek.weekInBlock} AS CURRENT",
+                            text = "Set ${targetWeek.block.stripCode} · Wk ${targetWeek.weekInBlock} as current",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
@@ -406,7 +406,7 @@ fun VolumeCockpitScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = "ZERO VOLUME (${zeroRows.size}) · " +
+                                            text = "Zero volume (${zeroRows.size}) · " +
                                                     zeroRows.joinToString(" ") { muscleShortCode(it.muscle) },
                                             style = MaterialTheme.typography.labelSmall.copy(
                                                 fontFamily = DataFontFamily,
@@ -857,7 +857,7 @@ private fun KpiDashboard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = if (week.block == BlockType.PEAK) "TAPER" else "DELOAD",
+                            text = if (week.block == BlockType.PEAK) "Taper" else "Deload",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = SelectionBlueOnTint,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)

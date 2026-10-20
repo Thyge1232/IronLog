@@ -175,7 +175,7 @@ class VolumeCockpitUiStateTest {
     @Test
     fun `zero rows collapse into one group line`() {
         setContent()
-        compose.onNodeWithText("ZERO VOLUME (9) ·", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Zero volume (9) ·", substring = true).assertIsDisplayed()
         compose.onAllNodesWithText("0 sets").assertCountEquals(0)
     }
 
@@ -246,7 +246,7 @@ class VolumeCockpitUiStateTest {
     fun `both secondary tap targets are at least 48dp tall`() {
         setContent(editorHost = RecordingEditorHost())
 
-        val zeroGroup = compose.onNodeWithText("ZERO VOLUME (9) ·", substring = true)
+        val zeroGroup = compose.onNodeWithText("Zero volume (9) ·", substring = true)
             .getUnclippedBoundsInRoot()
         assertTrue("ZERO VOLUME-linjen måler ${zeroGroup.height}", zeroGroup.height.value >= 48f)
 
