@@ -97,7 +97,7 @@ private fun BoxScope.RowDragZone(handle: Modifier) {
 }
 
 // ─── MENU SCRIM ───
-// Sort, eksplicit (ikke colorScheme.scrim: usat rolle). Se docs/program-list/owner_decisions.md FIX-P02-A.
+// Sort, eksplicit (ikke colorScheme.scrim: usat rolle). Se docs/arkiv/2026-08-09/ledgers/program-builder/implementation_log.md FIX-P02-A.
 internal val MenuScrimColor = Color.Black
 
 // Light kant/række: 0,40→3,12 (fejler AC1 <3:1), 0,45→2,90 (gulv), 0,50→2,64 · FAB/bg 2,54 · dark 2,00.
