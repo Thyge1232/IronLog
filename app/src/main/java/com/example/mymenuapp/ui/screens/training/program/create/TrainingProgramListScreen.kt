@@ -239,7 +239,7 @@ fun TrainingProgramListScreen(
         },
         topBar = {
             CompactIndustrialTopBar(
-                title = "MY PROGRAMS",
+                title = "My Programs",
                 onBack = onBack
                 // actions removed – CREATE now in FAB
             )

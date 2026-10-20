@@ -460,7 +460,7 @@ fun ProgramBuilderContent(
                 }
             }
             CompactIndustrialTopBar(
-                title = "PROGRAM BUILDER",
+                title = "Program Builder",
                 subtitle = topSubtitle,
                 subtitleColor = if (uiState.isDirty) {
                     signalPalette(SignalRole.WARNING).onTint

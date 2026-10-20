@@ -178,7 +178,7 @@ fun EditExerciseScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             CompactIndustrialTopBar(
-                title = if (exerciseId == -1L) "CREATE EXERCISE" else "EDIT EXERCISE",
+                title = if (exerciseId == -1L) "Create Exercise" else "Edit Exercise",
                 onBack = { if (uiState.isDirty) viewModel.requestDiscard() else onBack() }
             )
         },

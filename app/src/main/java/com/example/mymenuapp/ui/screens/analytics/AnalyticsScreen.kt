@@ -316,7 +316,7 @@ internal fun AnalyticsContent(
         topBar = {
             Column {
                 CompactIndustrialTopBar(
-                    title = "ANALYTICS",
+                    title = "Analytics",
                     // Compact date span readout corresponding to active period.
                     subtitle = dateRangeLabel,
                     actions = {
