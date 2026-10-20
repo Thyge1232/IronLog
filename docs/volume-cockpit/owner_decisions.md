@@ -5,5 +5,5 @@ Kun aktive ejerbeslutninger og fravalg fra nuværende arbejdsrunder (loft: **150
 ## Aktive beslutninger og åbne poster
 
 ### [2026-10-20] #VC-SORT — Ledger altid alfabetisk
-- **Beslutning:** Ledgeren sorteres altid efter `displayName()`; FOCUS/OVERBLIK-mode og `setViewMode` (0 kaldere, grep `(ViewMode|setViewMode|KEY_MODE)` i `app/src`) slettet. (`VolumeCockpitViewModel.kt:120-125`).
+- **Beslutning:** Ledgeren sorteres altid efter `displayName()`; FOCUS/OVERBLIK-mode og `setViewMode` (0 kaldere, grep `(ViewMode|setViewMode|KEY_MODE)` i `app/src`) slettet. (`VolumeCockpitViewModel.kt:125`).
 - **Status:** `[LUKKET 2026-10-20 — ejer besluttet, implementeret]`

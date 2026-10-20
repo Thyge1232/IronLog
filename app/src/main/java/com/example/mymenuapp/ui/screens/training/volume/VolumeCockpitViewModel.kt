@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
-import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.LedgerRow
@@ -14,6 +13,7 @@ import com.example.mymenuapp.domain.volume.PlannedVolumeCalculator
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
+import com.example.mymenuapp.ui.components.displayName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import javax.inject.Named

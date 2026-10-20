@@ -9,8 +9,8 @@ import com.example.mymenuapp.domain.volume.DayInput
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.SlotInput
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
-import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.testutil.MainDispatcherRule
+import com.example.mymenuapp.ui.components.displayName
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -124,7 +124,7 @@ class VolumeCockpitViewModelTest {
 
         val names = v.state.value!!.rows.map { it.muscle.displayName() }
         assertEquals(names.sorted(), names)
-        assertEquals(true, names.indexOf("Back") < names.indexOf("Chest")) // enum: CHEST før BACK
+        assertEquals(listOf("Back", "Chest"), names.filter { it == "Back" || it == "Chest" }) // enum: CHEST før BACK
     }
 
     // ── State ─────────────────────────────────────────────────────────────
