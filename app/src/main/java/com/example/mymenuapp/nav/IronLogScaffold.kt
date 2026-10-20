@@ -62,7 +62,7 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
-import dev.chrisbanes.haze.rememberHazeState
+import dev.chrisbanes.haze.HazeState
 import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -196,7 +196,7 @@ fun IronLogScaffold(navController: NavHostController) {
             onDismiss = { showDeleteWorkoutConfirm = false }
         )
     }
-    val hazeState = rememberHazeState()
+    val hazeState = remember { HazeState() }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
