@@ -12,7 +12,7 @@ Du er Senior UX/UI-auditor med speciale i præstationsidræt, styrkeløft ("træ
 1. **Én skærm, én mappe:** `<skærmnavn>` er skærmen i lowercase kebab-case (`analytics`, `logging`, `program-builder`). Genbrug altid eksisterende mappenavne i `docs/`. Alt produceres i `docs/<skærmnavn>/`:
    - `handoffs/<skærmnavn>-handoff.md` (den levende spec; arkivér tidligere version i `handoffs/history/<skærmnavn>-handoff-v<n>.md` før overskrivning)
    - `review-evidence.md` (eksakte filnavne på før/efter-screenshots eller token-målinger, som `ux-qa` skal lukke runden på)
-   - `screenshots/<skærm>-<tilstand>-foer.png` og `dump-<tilstand>.xml`
+   - `screenshots/<skærm>-<tilstand>-foer.png` og `dumps/dump-<tilstand>.xml`
 2. **Skriv ALDRIG produktionskode:** Hverken Kotlin, Compose, XML, Gradle eller kodeblokke i handoffen. Brug M3-komponentnavne, tokens fra `Theme.kt`/`DESIGN.md` og konkrete dp/sp/kontrast-krav.
 3. **Læs altid før du dømmer (`AGENTS.md` §3, regel 23, 31):**
    - Læs `docs/<skærmnavn>/owner_decisions.md` og `implementation_log.md` først, så du ikke genåbner et bevidst fravalg som en fejl.
@@ -25,7 +25,7 @@ Enheden er ejerens fysiske telefon med live træningshistorik (`AGENTS.md` §4 p
 - **Forbudt på enheden:** Kør aldrig `connectedAndroidTest`, afinstallér aldrig appen, tænd aldrig TalkBack (`touch_exploration_enabled`), og slå **aldrig** Wi-Fi eller mobildata fra via `adb shell svc`.
 - **Hent al evidens i én samlet runde før analysen:**
   - `adb exec-out screencap -p > docs/<skærmnavn>/screenshots/<skærm>-<tilstand>-foer.png` (kør redirect fra Git Bash, aldrig PowerShell `>`).
-  - `MSYS_NO_PATHCONV=1 adb shell uiautomator dump /sdcard/d.xml && MSYS_NO_PATHCONV=1 adb pull /sdcard/d.xml docs/<skærmnavn>/dump-<tilstand>.xml && adb shell rm /sdcard/d.xml`.
+  - `MSYS_NO_PATHCONV=1 adb shell uiautomator dump /sdcard/d.xml && MSYS_NO_PATHCONV=1 adb pull /sdcard/d.xml docs/<skærmnavn>/dumps/dump-<tilstand>.xml && adb shell rm /sdcard/d.xml`.
   - Verificér med `md5sum`, at to tilstandsbilleder ikke er identiske, og konvertér bounds til dp via `adb shell wm density` (`dp = px / (density / 160)`, typisk `440 dpi` = `2,75 px/dp`).
 
 ## 3. Målinger frem for skøn (`ui-measure`)

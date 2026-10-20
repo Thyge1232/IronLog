@@ -29,7 +29,7 @@
   - `app/src/main/java/com/example/mymenuapp/ui/screens/training/program/create/ProgramBuilderScreen.kt`
 - **Verifikation:** `./gradlew testDebugUnitTest` + `./gradlew assembleDebug`, begge
   BUILD SUCCESSFUL. 660 tests, 0 fejl. Testantallet er uændret, så `docs/baseline.md` er ikke rørt.
-- **Evidens:** `docs/program-list/window_dump.xml` (NAF-flaget) som kontekst.
+- **Evidens:** `docs/program-list/dumps/window_dump.xml` (NAF-flaget) som kontekst.
 - **Resterende risiko:** Rettelsen er verificeret som *kompilérbar*, ikke som *annonceret*. AC1
   kræver et nyt dump uden `NAF="true"`, og det kan kun tages af ux-auditor. TalkBack er stadig
   ikke kørt af nogen — hverken før eller efter.

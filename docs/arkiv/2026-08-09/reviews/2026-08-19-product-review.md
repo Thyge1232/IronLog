@@ -36,7 +36,7 @@ helhed; `BlockOutcome` + kaldsvejen til `AnalyticsScreen`; `MuscleGroupTargetSee
 `durationMinutes`' skrive- og læsesti; `ironlog-backup-2026-08-17.json` analyseret programmatisk.
 
 **Ikke undersøgt:** `AiReportEngine` (uændret siden 14. august, hverken læst eller søgt i denne
-gang). Migrationer. `ui/components` og `ui/theme`. Fase 2's afhængighedskort. `reach_sweep.py` er
+gang). Migrationer. `ui/components` og `ui/theme`. Fase 2's afhængighedskort. `tools/reach_sweep.py` er
 ikke kørt. Ingen fund er verificeret på enheden.
 
 ---

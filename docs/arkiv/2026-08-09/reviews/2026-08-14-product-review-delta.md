@@ -45,7 +45,7 @@ tre `USTØTTET` er beslutninger, appen tidligere havde delene til. Kategorien `U
 løst; den er konverteret.
 
 Og den fyldes allerede op igen fra et andet lag. Sidste kørsel fandt unået logik i `domain/`, ét
-fund ad gangen. En maskinel sweep (`reach_sweep.py`, i repoets rod) af 615 erklæringer viser, at
+fund ad gangen. En maskinel sweep (`tools/reach_sweep.py`, i repoets rod) af 615 erklæringer viser, at
 **datalaget systematisk kan mere, end skærmene spørger om**: 107 symboler når aldrig `ui/`, 51
 har ingen reference overhovedet. Fire af dem er produktrelevante og bliver til PR-11 og PR-12.
 

@@ -18,7 +18,7 @@
 | Enheds-konfidens | Høj |
 | ADB / Device Capture | Live capture fra tilsluttet enhed: `C:\Users\vvvvv\.gemini\antigravity\brain\4a73e429-831d-4074-a4c3-b4f87f8cf83e\screen_main.png` (1080×2400 px) |
 | Tidligere Goldens | `docs/ai-studio/screenshots/ai-studio-export-efter-lys.png`, `docs/ai-studio/screenshots/ai-studio-export-efter-moerk.png` |
-| UI-dump status | `docs/ai-studio/dump-trend-aktiv.xml` verificeret for tab bar og top-komponenter |
+| UI-dump status | `docs/ai-studio/dumps/dump-trend-aktiv.xml` verificeret for tab bar og top-komponenter |
 | Skærmstørrelse | 1080×2400 px (393×873 dp) |
 | Density | 2,75 px/dp (440 dpi) |
 | dynamicColor | Bekræftet `false` (Theme.kt) — alle hex-baserede beregninger er bindende |

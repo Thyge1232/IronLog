@@ -31,7 +31,7 @@ bare 8 dp lavere. Det udelukkede søskende som håndtag og pegede på loftet.
 - **A6 lukket.** Faktoren 0,6 → 0,65. Målt: **7 hele rækker**, ingen afskåret.
 - **A17 lukket.** Verificeret i `uiautomator`-dumpet, ikke ved at høre efter.
 - **A2 lukket**, fordi A18 var det eneste der blokerede den.
-- **A12 lukket.** Dumpet findes nu: `docs/ai-studio/dump-trend-aktiv.xml`.
+- **A12 lukket.** Dumpet findes nu: `docs/ai-studio/dumps/dump-trend-aktiv.xml`.
 
 ## Hvad v3 ændrede i forhold til v2
 
@@ -648,7 +648,7 @@ forskellen er hele grunden til at en runde ikke må lukkes på "det er bygget".
 | A9 | **LUKKET** | LOW | "En"/"Da" som rå enum-navne | "English" / "Dansk" aflæst på capture i begge temaer |
 | A10 | **LUKKET** | LOW | Kort forsvinder ved fravalg af metric | Kortet bliver stående, forklaringslinjen står, "Add exercise" er væk. Verificeret i begge temaer — og har affødt A14, A15 og A16 |
 | A11 | **LUKKET** | LOW | "click Add exercise" på en telefon | "tap" står i kilden (AiExportScreen.kt:635). Tilstanden kan ikke fotograferes uden at tømme ejerens valg; lukkes på kildelæsning |
-| A12 | **LUKKET** | INFO | Ingen UI-dump for skærmen | `docs/ai-studio/dump-trend-aktiv.xml`, hentet 2026-08-13 |
+| A12 | **LUKKET** | INFO | Ingen UI-dump for skærmen | `docs/ai-studio/dumps/dump-trend-aktiv.xml`, hentet 2026-08-13 |
 | A13 | ÅBEN | INFO | Captures er JPG; PNG kræves til præcis probing | Gælder efter-evidensen. Hentes med `adb exec-out screencap -p`, ikke konverteret |
 | A14 | **LUKKET** | MEDIUM | Deaktiveret chip-label 2,31:1 lyst / 3,03:1 mørkt | Probet i begge temaer: fyld `#F3F4F6`/`#262626`, kant `#6B7280`, label `#374151`/`#9CA3AF`. Label **9,37:1** / **5,96:1**, kant **4,39:1** / **3,13:1** |
 | A15 | **LUKKET** | LOW | Kryds bliver stående på chip der ikke kan trykkes | Bekræftet på capture i begge temaer: ingen kryds i deaktiveret tilstand, alle fire i aktiv |

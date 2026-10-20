@@ -2609,7 +2609,7 @@ Goldens optaget og **læst** i denne runde: `block-lifts-light.png`, `block-lift
    afhang af om løftet er i det aktive program, hvilket er en adfærdsændring uden et ID.
 3. **`BlockLift.status` har præcis én læser i dag** (`label`) og bærer en distinktion ingen flade
    viser. Det er med vilje — det er hele rollback-vejen i #BL-Q3 — men det er også nøjagtig den form
-   `reach_sweep.py` flagger. Skrevet her, så den næste ikke rydder det væk som dødt.
+   `tools/reach_sweep.py` flagger. Skrevet her, så den næste ikke rydder det væk som dødt.
 
 ### Opfølgning
 

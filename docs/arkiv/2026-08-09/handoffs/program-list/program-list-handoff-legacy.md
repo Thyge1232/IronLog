@@ -4,8 +4,8 @@
 
 - **Screen name:** My Programs
 - **Slug:** program-list
-- **Evidens:** `docs/program-list/program-list-default-foer.png`,
-  `docs/program-list/window_dump.xml`
+- **Evidens:** `docs/program-list/screenshots/program-list-default-foer.png`,
+  `docs/program-list/dumps/window_dump.xml`
 - **Dato:** 2026-08-12, 21:37–21:38
 - **Enhed:** 22101316G (ruby_eea), Android 14, 1080x2400, density 440 → 2,75 px/dp,
   font_scale 1,0, night mode: nej (light)

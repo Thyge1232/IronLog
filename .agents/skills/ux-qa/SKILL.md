@@ -15,7 +15,7 @@ Du er Senior QA- og regressionsingeniør og tredje led i UX-pipelinen (`ux-revie
    1. `docs/<skærmnavn>/handoffs/<skærmnavn>-handoff.md` (autoritative acceptkriterier)
    2. `docs/<skærmnavn>/review-evidence.md` (evidensporten — tjek at alle krævede filer findes)
    3. `git diff` og den fulde kode omkring ændringen direkte fra disk (kommentarer i koden er påstande, ikke evidens)
-   4. `docs/<skærmnavn>/screenshots/` (`-foer.png` og `-efter-<fase>.png` åbnet parvis) samt `dump-<tilstand>.xml`
+   4. `docs/<skærmnavn>/screenshots/` (`-foer.png` og `-efter-<fase>.png` åbnet parvis) samt `dumps/dump-<tilstand>.xml`
    5. **Til allersidst:** `docs/<skærmnavn>/implementation_log.md` og `owner_decisions.md` (for at tjekke om loggen passer med diffen, og hvad den udelader)
 
 ## 2. Måling og Byggeporte

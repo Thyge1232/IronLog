@@ -59,7 +59,7 @@ koden og alligevel aldrig fyrer.
 `2026-08-17-ejersvar.md`; hele diffen `150a99c..HEAD` i `app/src/main/java` (27 filer);
 `WellnessSignal`, `BlockOutcome`, `ReadinessAdvisor`, `ReadinessTrend`, `FormGapCalculator` i deres
 helhed; kaldsvejene for PR-03, PR-04 og PR-12 fra skærm og ned; `BackupRepository`,
-`BackupViewModel`, `BackupScreen`; `reach_sweep.py` kørt og de otte mest lovende hits efterprøvet i
+`BackupViewModel`, `BackupScreen`; `tools/reach_sweep.py` kørt og de otte mest lovende hits efterprøvet i
 kilden; backup-JSON'en analyseret programmatisk.
 
 **`ui/components` + `ui/theme` — og et tal, der skal rettes.** Antagelsen i opgaven var +270
