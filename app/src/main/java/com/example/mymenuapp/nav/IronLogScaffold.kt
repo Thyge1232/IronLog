@@ -67,7 +67,6 @@ import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import java.util.Locale
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -196,11 +195,11 @@ fun IronLogScaffold(navController: NavHostController) {
                 val periodization = scaffoldState.activeProgramPeriodization
 
                 val topTitle: String
-                val editingTag = if (scaffoldState.isEditingCompletedSession) " · EDITING" else ""
+                val editingTag = if (scaffoldState.isEditingCompletedSession) " · Editing" else ""
                 val blockLine = when {
                     periodization == null -> {
                         topTitle = "Workout"
-                        if (scaffoldState.isEditingCompletedSession) "EDITING" else null
+                        if (scaffoldState.isEditingCompletedSession) "Editing" else null
                     }
                     else -> {
                         topTitle = periodization.programName
@@ -211,12 +210,11 @@ fun IronLogScaffold(navController: NavHostController) {
                     }
                 }
 
-                // LX3/LX26: Dagens programnavn, dagtype og "TODAY"-markør vises i topbaren.
+                // LX3/LX26: Dagens programnavn, dagtype og "Today"-markør vises i topbaren.
                 val dateLine = scaffoldState.currentPageDate?.let { _ ->
-                    val todayPart = "TODAY".takeIf { scaffoldState.currentPageIsToday }
+                    val todayPart = "Today".takeIf { scaffoldState.currentPageIsToday }
                     val dayTypePart = scaffoldState.currentPageDayType
                         ?.takeIf { type -> type.isNotBlank() }
-                        ?.uppercase(Locale.ENGLISH)
                     listOfNotNull(todayPart, dayTypePart)
                         .takeIf { parts -> parts.isNotEmpty() }
                         ?.joinToString(" · ")

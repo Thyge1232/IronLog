@@ -283,8 +283,7 @@ fun TrainingProgramListScreen(
                         // Sticky, so they dim with the ground while labelColor stays untouched (FIX-P02-A).
                         IronLogGroupHeader(
                             modifier = Modifier.menuScrim(anyMenuOpen),
-                            uppercaseLabel = true,
-                            title = "ACTIVE",
+                            title = "Active",
                             labelColor = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -331,12 +330,11 @@ fun TrainingProgramListScreen(
                         Spacer(Modifier.height(16.dp))
                     }
                     stickyHeader(key = "inactive_header") {
-                        // P-05/P-04: neutral "INACTIVE" label, deliberately without count — the badge
-                        // would be blue static text. Paired with "ACTIVE" above; dimmed via FIX-P02-A.
+                        // P-05/P-04: neutral "Inactive" label, deliberately without count — the badge
+                        // would be blue static text. Paired with "Active" above; dimmed via FIX-P02-A.
                         IronLogGroupHeader(
                             modifier = Modifier.menuScrim(anyMenuOpen),
-                            uppercaseLabel = true,
-                            title = "INACTIVE",
+                            title = "Inactive",
                             labelColor = MaterialTheme.colorScheme.onSurface
                         )
                     }

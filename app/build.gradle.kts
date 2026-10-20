@@ -139,7 +139,9 @@ tasks.register("verifyDesign") {
 }
 
 // Parser JUnit XML i build/test-results uden dependsOn (tjek altid suites-tal og alder: "just now").
+// mustRunAfter: i samme kald som testDebugUnitTest læste den ellers forrige kørsels XML (2026-10-20).
 tasks.register("printTestCount") {
+    mustRunAfter("testDebugUnitTest")
     group = "verification"
     description = "Unit-test totals parsed from app/build/test-results — the number baseline.md wants."
     val resultsDir = layout.buildDirectory.dir("test-results/testDebugUnitTest")

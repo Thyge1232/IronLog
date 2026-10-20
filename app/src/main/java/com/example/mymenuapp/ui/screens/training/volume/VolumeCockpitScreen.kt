@@ -789,7 +789,7 @@ private fun SupplierSetEditorSheet(
 
             val haptic = LocalHapticFeedback.current
             IronLogPrimaryButton(
-                text = "DONE",
+                text = "Done",
                 onClick = {
                     haptic.perform(TouchRole.COMMIT)
                     onDismiss()

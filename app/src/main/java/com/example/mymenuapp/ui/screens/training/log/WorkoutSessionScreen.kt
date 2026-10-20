@@ -212,7 +212,7 @@ fun WorkoutSessionScreen(
                         .weight(1f)
                         .padding(bottom = if (activeInput != null) numpadReserve else 16.dp),
                     state = lazyListState,
-                    contentPadding = PaddingValues(top = 2.dp, start = ScreenPadding, end = ScreenPadding),
+                    contentPadding = PaddingValues(top = 8.dp, start = ScreenPadding, end = ScreenPadding),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(exercises, key = { it.clientId }) { item ->

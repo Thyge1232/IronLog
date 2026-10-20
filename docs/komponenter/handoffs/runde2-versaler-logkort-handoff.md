@@ -42,3 +42,9 @@ Fravalg: sæt-rækkerne (`WorkoutSetRowComponents.kt`, fase 2), DateStrip, muske
 1. `python tools/detect_antipatterns.py <ændrede filer>` → 0 fund (berørte filer saneres; kommentarblokke > 3 linjer i redigerede funktioner).
 2. Ingen `Color(0x…)`/rå `fontSize` uden for `ui/theme/`.
 3. Argon: `./gradlew testDebugUnitTest assembleDebug designRules printTestCount` grøn efter fletning; telefon begge temaer.
+
+## Kandidatfund (efter QA 2026-10-20)
+
+- [ÅBEN] Dialog-knapper i versaler via `IronLogConfirmDialog.kt:84` (TextButton): "DELETE", "DISCARD", "REPLACE", "CONTINUE", "KEEP EDITING", "STAY", "KEEP" — `EditExerciseScreen.kt:151/157/166`, `WorkoutSessionScreen.kt:195`, `WorkoutCalendarScreen.kt:386-402`.
+- [LUKKET 2026-10-20 — main kompilerede ikke efter 42f206d (forkert `rememberSaveable`-import); rettet i 3b9c977 via VS-01-merge ce926f7] Argon flettede LK-01 uden ny kompilering efter reviewerens rettelse.
+- Info: Active/Inactive-overskrifter er 16sp bodyLarge (default gendannet for ExerciseLibrary-kalderen, `IronLogRows.kt:388-390`).

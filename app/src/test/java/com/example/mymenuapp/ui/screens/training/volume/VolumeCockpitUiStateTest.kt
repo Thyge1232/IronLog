@@ -239,7 +239,7 @@ class VolumeCockpitUiStateTest {
         compose.mainClock.advanceTimeBy(1_000)                // ModalBottomSheet-animationen
         // Arket komponerer i sit eget vindue — eksistens er kravet, ikke pixel-placering.
         compose.onNodeWithText("Planned Sets").assertExists()
-        compose.onNodeWithText("DONE").performClick()
+        compose.onNodeWithText("Done").performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Planned Sets").assertDoesNotExist()
     }

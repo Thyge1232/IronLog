@@ -40,7 +40,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.TextBlue
-import java.util.Locale
 
 
 /** Filled primary action; [height] is a parameter so footer rows can match [IronLogSecondaryButton]. */
@@ -66,7 +65,7 @@ internal fun IronLogPrimaryButton(
     )
 }
 
-/** Owns the label; `Locale.ENGLISH` keeps Turkish devices from mapping "i" to "İ". */
+/** Owns the label; one line, shrinks rather than wraps. */
 @Composable
 internal fun IronLogPrimaryButton(
     text: String,
@@ -98,10 +97,9 @@ internal fun IronLogPrimaryButton(
         }
         // One line, shrink not wrap: a fixed height clips the descenders of long labels.
         Text(
-            text = text.uppercase(Locale.ENGLISH),
+            text = text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
@@ -138,7 +136,7 @@ internal fun IronLogTertiaryButton(
     )
 }
 
-/** Text overload: same uppercase-label convention as the primary. */
+/** Text overload: same label convention as the primary. */
 @Composable
 internal fun IronLogTertiaryButton(
     text: String,
@@ -162,10 +160,9 @@ internal fun IronLogTertiaryButton(
         contentPadding = contentPadding
     ) {
         Text(
-            text = text.uppercase(Locale.ENGLISH),
+            text = text,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
