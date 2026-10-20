@@ -371,7 +371,7 @@ fun VolumeCockpitScreen(
 
                             activeRows.forEachIndexed { index, row ->
                                 if (index > 0) {
-                                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                 }
                                 LedgerRowView(
                                     row = row,
@@ -430,7 +430,7 @@ fun VolumeCockpitScreen(
                                         Column(modifier = Modifier.padding(top = 4.dp)) {
                                             zeroRows.forEachIndexed { zIndex, row ->
                                                 if (zIndex > 0) {
-                                                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                                                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                                 }
                                                 LedgerRowView(
                                                     row = row,
@@ -902,7 +902,7 @@ private fun KpiDashboard(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "SETS",
+                            text = "sets",
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontFamily = DataFontFamily,
                                 fontWeight = FontWeight.SemiBold,
@@ -917,9 +917,9 @@ private fun KpiDashboard(
                     Spacer(Modifier.height(4.dp))
                     val diff = totalPlanned - totalTargets
                     val deltaLabel = when {
-                        diff == 0 -> "ON TARGET"
-                        diff > 0 -> "+$diff\u00A0SETS"
-                        else -> "−${-diff}\u00A0SETS"
+                        diff == 0 -> "On target"
+                        diff > 0 -> "+$diff\u00A0sets"
+                        else -> "−${-diff}\u00A0sets"
                     }
                     val role = if (diff in -1..1) SignalRole.SUCCESS else SignalRole.NEUTRAL
                     Surface(
