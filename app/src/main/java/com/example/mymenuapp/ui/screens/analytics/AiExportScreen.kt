@@ -1,4 +1,5 @@
 package com.example.mymenuapp.ui.screens.analytics
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -395,7 +396,7 @@ fun AiExportScreenContent(
         snackbarHost = {
             SnackbarHost(
                 snackbarHostState,
-                modifier = Modifier.padding(bottom = 80.dp)
+                modifier = Modifier.padding(bottom = 80.dp + LocalBottomBarPadding.current)
             )
         },
         topBar = {
@@ -458,7 +459,7 @@ fun AiExportScreenContent(
                     start = ScreenPadding,
                     top = ScreenPadding,
                     end = ScreenPadding,
-                    bottom = 32.dp
+                    bottom = 32.dp + LocalBottomBarPadding.current
                 ),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
@@ -481,7 +482,7 @@ fun AiExportScreenContent(
                     start = ScreenPadding,
                     top = ScreenPadding,
                     end = ScreenPadding,
-                    bottom = 32.dp
+                    bottom = 32.dp + LocalBottomBarPadding.current
                 ),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {

@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.settings
 
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,28 +55,7 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
-/**
- * The one place that answers "what can I actually change?" (AC4).
- *
- * Deliberately short. Two rows that were proposed for it were cut by the owner on the day it
- * was built, and both cuts were right:
- *
- *  - **Barbell weight** was a setting that did nothing. It threaded from DataStore through six
- *    files to `UnifiedSetRow`, which declared it as a parameter and never read it — the plate
- *    calculator it once fed was removed long ago. Gathering it here would have given a dead
- *    preference a prominent home. It is gone from the app entirely (AC9).
- *  - **Weekly muscle targets** belong to the log's volume header, where the numbers they govern
- *    are on screen. A target is edited while looking at how far through it you are.
- *
- * What is left is what has no better home: the rest timer's defaults, and the two data
- * exports. Backup in particular used to live in the log's overflow menu, beside "Edit Sets"
- * and "Delete Workout" — session actions — despite being the app's only global one.
- *
- * Both timer controls were unreachable before, not merely hard to find. The default rest
- * length was never persisted at all (it reset to 3:00 every process start, while the timer
- * bar's dropdown claimed to remember it), and the audio ducking was read by
- * `WorkoutTimerService` from a preference nothing could write. Neither is a new feature.
- */
+/** Det ene sted der svarer på "hvad kan jeg ændre?" (AC4). Fravalg: barbell weight, muscle targets (AC9). */
 @Composable
 fun SettingsScreen(
     onNavigateToBackup: () -> Unit,
@@ -88,17 +68,15 @@ fun SettingsScreen(
     val haptic = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Every other screen in the app announces itself with this bar; the first version of
-        // this one started straight at a card, so the only thing naming the screen was the tab
-        // label at the opposite end of the display. No back arrow: it is a tab root, and an
-        // arrow here would offer to pop a back stack that has nothing on it.
+        // Tab-rod: ingen tilbagepil, der er intet at pop'e.
         CompactIndustrialTopBar(title = "Settings")
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(ScreenPadding),
+                .padding(ScreenPadding)
+                .padding(bottom = LocalBottomBarPadding.current),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             IndustrialSectionCard(title = "Appearance") {
@@ -193,11 +171,7 @@ fun SettingsScreen(
                         onNavigateToBackup()
                     }
                 ) {
-                    // B2. The one thing this screen says that the lifter cannot work out for
-                    // themselves. There is no scheduled backup and no reminder, so before this
-                    // line the only record that a backup had ever happened was whether they
-                    // remembered taking one. On 2026-08-12 the entire training history came down
-                    // to a manual export from nine minutes earlier.
+                    // B2. Datoen for seneste backup er den eneste information skærmen giver, som løfteren ikke selv kan udlede.
                     Text(
                         text = formatLastBackup(state.lastBackupAt),
                         style = MaterialTheme.typography.bodyMedium.copy(
@@ -222,10 +196,7 @@ fun SettingsScreen(
                 ) { RowChevron(expanded = false) }
             }
 
-            // S4: var en håndrullet Row, så blev en række i et kort. Kortet gik 2026-08-21 på
-            // ejerens valg — hårlinje, titel og 12 dp polstring om én statisk linje, og "About"
-            // sagde ikke andet end rækken selv. 16 dp vandret, så ikonet står på samme
-            // venstrekant som rækkerne inde i kortene: det er kortenes egen indre polstring.
+            // S4: én statisk linje, derfor ingen kort. 16 dp vandret = kortenes indre polstring.
             IronLogSettingRow(
                 icon = Icons.Default.Info,
                 label = "IronLog",
@@ -242,17 +213,7 @@ fun SettingsScreen(
 }
 
 
-/**
- * A compact "pick one of a few" control for the trailing slot: the current value, a caret, and
- * a menu.
- *
- * A chip row was the first attempt and does not fit — six rest lengths beside a label overflow
- * the row and force the label to two lines. This is the same shape the rest timer's bar uses
- * for its presets (LX32), which is also where the lifter meets this setting mid-session.
- *
- * S3: [expanded] er hejst op til rækken. Pickeren viser og forankrer menuen; den ejer ikke
- * længere klikket, fordi 76 % af rækkens bredde var død når den gjorde.
- */
+/** Kompakt "vælg én"-kontrol til trailing slot (LX32); [expanded] ejes af rækken (S3). */
 @Composable
 private fun ValuePicker(
     current: Double,
@@ -317,11 +278,7 @@ private fun ValuePicker(
     }
 }
 
-/**
- * The same compact menu as [ValuePicker], over an enum instead of a number. Kept separate
- * rather than made generic: one shared function taking a label lambda and a list of `Any` would
- * be shorter to write and worse to read at both call sites.
- */
+/** Som [ValuePicker], over en enum; bevidst ikke generisk. */
 @Composable
 private fun ThemePicker(
     current: ThemeMode,
@@ -377,22 +334,11 @@ private val ThemeMode.label: String
         ThemeMode.DARK -> "Dark"
     }
 
-/**
- * `Locale.US` even here. `%d` on a value under an hour renders the same in Danish and English, so
- * this was latent rather than broken — but the bodyweight line in the AI export was the third time
- * an omitted locale reached a user in this repo, and "it happens to be safe today" is how the
- * previous two survived review. See CLAUDE.md rule 28.
- */
+/** Eksplicit `Locale.US` (regel 28). */
 private fun formatRest(seconds: Int): String =
     String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
 
-/**
- * When the last backup happened, as a date rather than "3 days ago".
- *
- * A relative phrase reads as reassurance — "recently" is what a lifter wants to hear and is not
- * what this row is for. A date makes them do the subtraction themselves, and that is the moment
- * the row is meant to create.
- */
+/** Dato frem for "3 days ago": en relativ frase læses som beroligelse. */
 private fun formatLastBackup(epochMillis: Long?): String {
     if (epochMillis == null) return "Never"
     val date = java.time.Instant.ofEpochMilli(epochMillis)

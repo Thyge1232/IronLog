@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -465,7 +466,7 @@ fun ProgramBuilderContent(
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = 80.dp)
+                modifier = Modifier.padding(bottom = 80.dp + LocalBottomBarPadding.current)
             ) { data ->
                 Snackbar(
                     snackbarData = data,
@@ -533,7 +534,8 @@ fun ProgramBuilderContent(
                     // BLD-03: follows the label rather than repeating it, so the saving state is
                     // announced too — the spinner that replaces the check mark is the only other
                     // signal, and it has no description of its own.
-                    contentDescription = if (uiState.isSaving) "Saving program" else "Save program"
+                    contentDescription = if (uiState.isSaving) "Saving program" else "Save program",
+                    modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
                 )
             }
         }
@@ -555,7 +557,7 @@ fun ProgramBuilderContent(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = bottomPadding)
+                contentPadding = PaddingValues(bottom = bottomPadding + LocalBottomBarPadding.current)
             ) {
                 // 1. PROGRAM NAVN
                 item(key = "program_name_input") {

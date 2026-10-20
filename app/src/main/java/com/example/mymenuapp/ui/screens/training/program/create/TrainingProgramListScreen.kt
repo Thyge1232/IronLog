@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -201,7 +202,7 @@ fun TrainingProgramListScreen(
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = 80.dp)
+                modifier = Modifier.padding(bottom = 80.dp + LocalBottomBarPadding.current)
             ) { data ->
                 Snackbar(
                     snackbarData = data,
@@ -242,6 +243,7 @@ fun TrainingProgramListScreen(
                 },
                 contentDescription = "Create Program",
                 modifier = Modifier
+                    .padding(bottom = LocalBottomBarPadding.current)
                     .menuScrim(anyMenuOpen, FloatingActionButtonDefaults.extendedFabShape)
             )
         }
@@ -276,7 +278,7 @@ fun TrainingProgramListScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(bottom = 96.dp)
+                contentPadding = PaddingValues(bottom = 96.dp + LocalBottomBarPadding.current)
             ) {
                 if (activePrograms.isNotEmpty()) {
                     stickyHeader(key = "active_header") {

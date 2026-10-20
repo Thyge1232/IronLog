@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -292,7 +293,7 @@ internal fun AnalyticsContent(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = LocalBottomBarPadding.current)) },
         topBar = {
             val onExerciseTab = pagerState.currentPage == AnalyticsTab.Exercise.ordinal
             AnalyticsHeader(
@@ -339,7 +340,7 @@ internal fun AnalyticsContent(
                     state = if (AnalyticsTab.entries[page] == AnalyticsTab.Exercise)
                         exerciseListState else bodyListState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = ScreenPadding, bottom = 16.dp),
+                    contentPadding = PaddingValues(top = ScreenPadding, bottom = 16.dp + LocalBottomBarPadding.current),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     when (AnalyticsTab.entries[page]) {

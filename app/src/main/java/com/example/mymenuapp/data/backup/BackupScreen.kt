@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.backup
 
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -41,10 +42,7 @@ import java.util.Locale
 // Rule 28: the pattern is numeric, but ofPattern defaults to the phone's locale for the chronology.
 private val BACKUP_FILE_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.US)
 
-/**
- * BK-03: the date alone repeats all day, so a second export lands on the first one's file. Picking
- * an existing file is still allowed — BK-01 is what makes that safe.
- */
+/** BK-03: datoen alene gentager sig hele dagen, så to eksporter ramte samme fil. */
 internal fun backupFileName(now: LocalDateTime): String =
     "ironlog-backup-${now.format(BACKUP_FILE_STAMP)}.json"
 
@@ -93,7 +91,7 @@ fun BackupScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = LocalBottomBarPadding.current)) },
         topBar = { CompactIndustrialTopBar(title = "Backup & Restore", onBack = onBack) }
     ) { padding ->
         Column(

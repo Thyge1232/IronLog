@@ -1,9 +1,11 @@
 package com.example.mymenuapp.nav
 
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +58,11 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.HazeState
 import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -69,7 +77,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
 fun IronLogScaffold(navController: NavHostController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -188,6 +196,7 @@ fun IronLogScaffold(navController: NavHostController) {
             onDismiss = { showDeleteWorkoutConfirm = false }
         )
     }
+    val hazeState = remember { HazeState() }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -362,7 +371,11 @@ fun IronLogScaffold(navController: NavHostController) {
                 }
                 if (showBottomBar) {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.hazeEffect(
+                            state = hazeState,
+                            style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
+                        ),
+                        containerColor = Color.Transparent,
                         tonalElevation = 0.dp
                     ) {
                         bottomNavItems.forEach { destination ->
@@ -440,9 +453,16 @@ fun IronLogScaffold(navController: NavHostController) {
         },
         floatingActionButton = { /* FAB fjernet */ }
     ) { innerPadding ->
-        TrainingProgramNavHost(
-            navController = navController,
-            modifier = Modifier.padding(innerPadding)
-        )
+        // Log (aktiv træning: footers, numpad) beholder fuld bundpadding; øvrige skærme tegner under baren.
+        val onLog = currentDestination?.hierarchy?.any { it.hasRoute(Screen.WorkoutUnified::class) } == true
+        val navPadding = if (onLog) innerPadding else PaddingValues(top = innerPadding.calculateTopPadding())
+        CompositionLocalProvider(
+            LocalBottomBarPadding provides if (onLog) 0.dp else innerPadding.calculateBottomPadding()
+        ) {
+            TrainingProgramNavHost(
+                navController = navController,
+                modifier = Modifier.hazeSource(hazeState).padding(navPadding)
+            )
+        }
     }
 }

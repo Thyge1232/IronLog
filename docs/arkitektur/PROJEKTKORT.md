@@ -257,7 +257,7 @@ Undtagelser: `TimerManager` (klasse med egen `CoroutineScope`, `@Inject`), `Time
 
 **`nav/`** — `Screen.kt` (typesikre `@Serializable` ruter), `BottomNavDestination.kt` (5 faner:
 ANALYTICS · LOG · PROGRAMS · LIBRARY · SETTINGS), `TrainingProgramNavHost.kt` (9 destinationer),
-`IronLogScaffold.kt` (452 l. — top-bar, bundlinje) + `ScaffoldBars.kt` (194 l. — `RestTimerBar`, `FinishWorkoutBar`).
+`IronLogScaffold.kt` (468 l. — top-bar, Haze-glasbundlinje; NavHost får kun top-padding undtagen på Log) + `ScaffoldBars.kt` (194 l. — `RestTimerBar`, `FinishWorkoutBar`).
 **`IronLogScaffold` henter `WorkoutSessionViewModel` fra log-ruten via
 `hiltViewModel<…>(it)` (linje 102–103)** — samme instans som skærmen, med vilje.
 
@@ -265,11 +265,11 @@ ANALYTICS · LOG · PROGRAMS · LIBRARY · SETTINGS), `TrainingProgramNavHost.kt
 og `UserPreferencesRepository`. Styres via `Intent`-actions fra `WorkoutSessionViewModel`.
 Eneste baggrundsarbejde i appen — **ingen WorkManager, ingen netværk.**
 
-**`ui/components/` (20 filer)** — designsystemet: `IronLogButtons`, `IronLogRows` (685 l.), `GroupedCardItem` (grupperet kort-række, Library + Programs),
+**`ui/components/` (21 filer)** — designsystemet: `IronLogButtons`, `IronLogRows` (685 l.), `GroupedCardItem` (grupperet kort-række, Library + Programs),
 `IronLogTextField`, `IronLogSettingRow`, `IronLogSheetHeader`, `IronLogConfirmDialog`,
 `IndustrialStepper`, `IndustrialSectionCard`, `CompactIndustrialTopBar`, `CustomNumpad` (387 l.),
 `ChipColors`, `FlowChipGroup`, `MetaBadges`, `Skeleton`, `EmptyStates`, `FadeEdges`,
-`MenuScrimOverlay`, `IncrementSelector`, `Formatters`.
+`MenuScrimOverlay`, `IncrementSelector`, `Formatters`, `LocalBottomBarPadding` (bundbarens højde; skærme under glasbaren lægger den til bund-contentPadding).
 
 **`ui/theme/Theme.kt` (917 l.)** — eneste sted farver og typeskala må defineres. Håndhævet
 maskinelt af `gradle/design-rules.gradle.kts` (regler `K13-fontsize`, `K-color-literal`, TouchRole, `checkDesignSync`),
