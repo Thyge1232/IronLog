@@ -6,6 +6,7 @@ import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Star
+import com.composables.icons.lucide.StarOff
 import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -209,7 +210,7 @@ fun ExerciseLibraryRow(
                             text = { Text(if (isFavorite) "Remove Favorite" else "Add Favorite") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Lucide.Star,
+                                    imageVector = if (isFavorite) Lucide.StarOff else Lucide.Star,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary
                                 )

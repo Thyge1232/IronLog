@@ -7,6 +7,7 @@ import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Star
+import com.composables.icons.lucide.StarOff
 import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -195,7 +196,7 @@ internal fun BrandPickerBottomSheet(
                                         text = { Text(if (isFav) "Remove Favorite" else "Add Favorite") },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Lucide.Star,
+                                                imageVector = if (isFav) Lucide.StarOff else Lucide.Star,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary
                                             )

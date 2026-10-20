@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.MenuBorder
 
-// Kant i mørkt (MenuBorder), M3-skygge i lyst. Se docs/komponenter/handoffs/menuer-handoff.md MN-01.
+// MenuBorder i begge temaer + M3-skygge. Se docs/komponenter/handoffs/menuer-handoff.md MN-01.
 @Composable
 internal fun IronLogOverflowMenu(
     expanded: Boolean,
