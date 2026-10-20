@@ -46,7 +46,7 @@ import com.example.mymenuapp.ui.theme.IronLogLabelMicro
 import com.example.mymenuapp.ui.theme.RestDayMarkerAlpha
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SignalGreen
+import com.example.mymenuapp.ui.theme.SignalGreenOnTint
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.time.LocalDate
@@ -248,7 +248,7 @@ private fun DateStripItem(
                         Box(
                             Modifier
                                 .size(4.dp)
-                                .background(SignalGreen, CircleShape)
+                                .background(SignalGreenOnTint, CircleShape)
                         )
                     }
                     Text(

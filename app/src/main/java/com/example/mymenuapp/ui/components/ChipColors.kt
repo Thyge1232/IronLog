@@ -45,8 +45,7 @@ internal fun ironLogChipColors(): SelectableChipColors =
     FilterChipDefaults.filterChipColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
         selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -62,8 +61,7 @@ internal fun ironLogSecondaryChipColors(): SelectableChipColors =
     FilterChipDefaults.filterChipColors(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        trailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
         selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
         selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
