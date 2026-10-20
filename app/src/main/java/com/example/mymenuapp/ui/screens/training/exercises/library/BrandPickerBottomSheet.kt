@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,7 +52,6 @@ import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,7 +86,7 @@ internal fun BrandPickerBottomSheet(
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = group.name.uppercase(Locale.ENGLISH),
+                    text = group.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -128,12 +126,7 @@ internal fun BrandPickerBottomSheet(
                         },
                         shape = MaterialTheme.shapes.medium,
                         color = if (isPicked) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isPicked) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant
-                        ),
+                        else MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(PrimaryActionHeight)

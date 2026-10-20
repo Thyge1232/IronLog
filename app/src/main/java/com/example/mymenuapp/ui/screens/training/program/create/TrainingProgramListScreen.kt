@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -75,6 +75,7 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.GroupedCardItem
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
@@ -287,39 +288,41 @@ fun TrainingProgramListScreen(
                             labelColor = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    items(
+                    itemsIndexed(
                         items = activePrograms,
                         key = { it.program.id }
-                    ) { summary ->
-                        ProgramRow(
-                            summary = summary,
-                            // FIX-P02-A: openness comes from the screen; the origin row is never dimmed.
-                            isMenuOpen = openMenuForId == summary.program.id,
-                            isDimmed = anyMenuOpen && openMenuForId != summary.program.id,
-                            onMenuOpen = { openMenuForId = summary.program.id },
-                            onMenuDismiss = { openMenuForId = null },
-                            onEdit = {
-                                viewModel.onEvent(
-                                    TrainingProgramListEvent.OnEditProgram(summary.program.id)
-                                )
-                            },
-                            onActivate = {
-                                viewModel.onEvent(
-                                    TrainingProgramListEvent.OnActivateProgram(summary.program.id)
-                                )
-                            },
-                            onRename = {
-                                viewModel.onEvent(
-                                    TrainingProgramListEvent.OnRequestRenameProgram(summary.program.id)
-                                )
-                            },
-                            onDelete = {
-                                viewModel.onEvent(
-                                    TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
-                                )
-                            },
-                            onStartWorkout = { programId -> onStartWorkout(programId) }
-                        )
+                    ) { index, summary ->
+                        GroupedCardItem(index = index, count = activePrograms.size) {
+                            ProgramRow(
+                                summary = summary,
+                                // FIX-P02-A: openness comes from the screen; the origin row is never dimmed.
+                                isMenuOpen = openMenuForId == summary.program.id,
+                                isDimmed = anyMenuOpen && openMenuForId != summary.program.id,
+                                onMenuOpen = { openMenuForId = summary.program.id },
+                                onMenuDismiss = { openMenuForId = null },
+                                onEdit = {
+                                    viewModel.onEvent(
+                                        TrainingProgramListEvent.OnEditProgram(summary.program.id)
+                                    )
+                                },
+                                onActivate = {
+                                    viewModel.onEvent(
+                                        TrainingProgramListEvent.OnActivateProgram(summary.program.id)
+                                    )
+                                },
+                                onRename = {
+                                    viewModel.onEvent(
+                                        TrainingProgramListEvent.OnRequestRenameProgram(summary.program.id)
+                                    )
+                                },
+                                onDelete = {
+                                    viewModel.onEvent(
+                                        TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
+                                    )
+                                },
+                                onStartWorkout = { programId -> onStartWorkout(programId) }
+                            )
+                        }
                     }
                 }
 
@@ -338,39 +341,41 @@ fun TrainingProgramListScreen(
                             labelColor = MaterialTheme.colorScheme.onSurface
                         )
                     }
-                    items(
+                    itemsIndexed(
                         items = inactivePrograms,
                         key = { it.program.id }
-                    ) { summary ->
-                        ProgramRow(
-                            summary = summary,
-                            // FIX-P02-A: openness comes from the screen; the origin row is never dimmed.
-                            isMenuOpen = openMenuForId == summary.program.id,
-                            isDimmed = anyMenuOpen && openMenuForId != summary.program.id,
-                            onMenuOpen = { openMenuForId = summary.program.id },
-                            onMenuDismiss = { openMenuForId = null },
-                            onEdit = {
-                                viewModel.onEvent(
-                                    TrainingProgramListEvent.OnEditProgram(summary.program.id)
-                                )
-                            },
-                            onActivate = {
-                                viewModel.onEvent(
-                                    TrainingProgramListEvent.OnActivateProgram(summary.program.id)
-                                )
-                            },
-                            onRename = {
-                                viewModel.onEvent(
-                                    TrainingProgramListEvent.OnRequestRenameProgram(summary.program.id)
-                                )
-                            },
-                            onDelete = {
-                                viewModel.onEvent(
-                                    TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
-                                )
-                            },
-                            onStartWorkout = { programId -> onStartWorkout(programId) }
-                        )
+                    ) { index, summary ->
+                        GroupedCardItem(index = index, count = inactivePrograms.size) {
+                            ProgramRow(
+                                summary = summary,
+                                // FIX-P02-A: openness comes from the screen; the origin row is never dimmed.
+                                isMenuOpen = openMenuForId == summary.program.id,
+                                isDimmed = anyMenuOpen && openMenuForId != summary.program.id,
+                                onMenuOpen = { openMenuForId = summary.program.id },
+                                onMenuDismiss = { openMenuForId = null },
+                                onEdit = {
+                                    viewModel.onEvent(
+                                        TrainingProgramListEvent.OnEditProgram(summary.program.id)
+                                    )
+                                },
+                                onActivate = {
+                                    viewModel.onEvent(
+                                        TrainingProgramListEvent.OnActivateProgram(summary.program.id)
+                                    )
+                                },
+                                onRename = {
+                                    viewModel.onEvent(
+                                        TrainingProgramListEvent.OnRequestRenameProgram(summary.program.id)
+                                    )
+                                },
+                                onDelete = {
+                                    viewModel.onEvent(
+                                        TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
+                                    )
+                                },
+                                onStartWorkout = { programId -> onStartWorkout(programId) }
+                            )
+                        }
                     }
                 }
             }
@@ -501,6 +506,7 @@ fun ProgramRow(
             .height(IntrinsicSize.Min)
             .menuScrim(isDimmed),
         accentBar = summary.program.isActive,
+        showDivider = false,
         minHeight = ProgramRowMinHeight,
         // P-01: the origin row carries RowEmphasis.Focused while its menu is open (FIX-P02-A: param).
         emphasis = if (isMenuOpen) RowEmphasis.Focused else RowEmphasis.Normal,

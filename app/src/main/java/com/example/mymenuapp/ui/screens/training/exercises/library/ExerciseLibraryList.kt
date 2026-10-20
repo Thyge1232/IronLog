@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.components.GroupedCardItem
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.RowCountBadge
 import com.example.mymenuapp.ui.components.RowStatus
@@ -75,7 +76,7 @@ internal fun LazyListScope.exerciseLibraryGroups(
                 totalCount = uiState.totalExerciseCountByMuscle[muscleGroup]
             )
         }
-        items(
+        itemsIndexed(
             items = rowItems,
             key = { item ->
                 when (item) {
@@ -83,44 +84,46 @@ internal fun LazyListScope.exerciseLibraryGroups(
                     is ExerciseListItem.VariantGroup -> "${muscleGroup.name}_${item.groupKey}"
                 }
             }
-        ) { item ->
-            when (item) {
-                is ExerciseListItem.Single -> {
-                    val meta = item.meta
-                    ExerciseLibraryRow(
-                        meta = meta,
-                        selectionMode = selectionMode,
-                        isSelected = selectedIds.contains(meta.exercise.id),
-                        isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
-                        onToggleFavorite = { viewModel.toggleFavorite(meta.exercise.id) },
-                        onEdit = { onEditExerciseClick?.invoke(meta.exercise.id) ?: onExerciseClick(meta.exercise.id) },
-                        onDelete = { viewModel.requestDelete(meta.exercise.id) },
-                        onLongClick = {
-                            if (!selectionMode && !isBatchAddMode) {
-                                viewModel.startSelectionWithItem(meta.exercise.id)
+        ) { index, item ->
+            GroupedCardItem(index = index, count = rowItems.size) {
+                when (item) {
+                    is ExerciseListItem.Single -> {
+                        val meta = item.meta
+                        ExerciseLibraryRow(
+                            meta = meta,
+                            selectionMode = selectionMode,
+                            isSelected = selectedIds.contains(meta.exercise.id),
+                            isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
+                            onToggleFavorite = { viewModel.toggleFavorite(meta.exercise.id) },
+                            onEdit = { onEditExerciseClick?.invoke(meta.exercise.id) ?: onExerciseClick(meta.exercise.id) },
+                            onDelete = { viewModel.requestDelete(meta.exercise.id) },
+                            onLongClick = {
+                                if (!selectionMode && !isBatchAddMode) {
+                                    viewModel.startSelectionWithItem(meta.exercise.id)
+                                }
+                            },
+                            onClick = {
+                                if (isBatchAddMode || selectionMode) {
+                                    viewModel.toggleExerciseSelection(meta.exercise.id)
+                                } else {
+                                    onExerciseClick(meta.exercise.id)
+                                }
                             }
-                        },
-                        onClick = {
-                            if (isBatchAddMode || selectionMode) {
-                                viewModel.toggleExerciseSelection(meta.exercise.id)
-                            } else {
-                                onExerciseClick(meta.exercise.id)
-                            }
-                        }
-                    )
-                }
-                is ExerciseListItem.VariantGroup -> {
-                    val groupIsFavorite = item.variants.any { uiState.favoriteIds.contains(it.exercise.id) }
-                    FlatVariantGroupRow(
-                        group = item,
-                        isFavorite = groupIsFavorite,
-                        selectedCount = item.variants.count {
-                            selectedIds.contains(it.exercise.id)
-                        },
-                        isSelecting = isBatchAddMode || selectionMode,
-                        isSingleSelect = false,
-                        onClick = { viewModel.openBrandPicker(item) }
-                    )
+                        )
+                    }
+                    is ExerciseListItem.VariantGroup -> {
+                        val groupIsFavorite = item.variants.any { uiState.favoriteIds.contains(it.exercise.id) }
+                        FlatVariantGroupRow(
+                            group = item,
+                            isFavorite = groupIsFavorite,
+                            selectedCount = item.variants.count {
+                                selectedIds.contains(it.exercise.id)
+                            },
+                            isSelecting = isBatchAddMode || selectionMode,
+                            isSingleSelect = false,
+                            onClick = { viewModel.openBrandPicker(item) }
+                        )
+                    }
                 }
             }
         }
@@ -171,6 +174,7 @@ fun ExerciseLibraryRow(
     IronLogRow(
         modifier = rowModifier,
         accentBar = false,
+        showDivider = false,
         startPadding = ScreenPadding,
         minHeight = SetRowHeight,
         onClick = onClick,
@@ -378,7 +382,7 @@ private fun FlatVariantGroupRow(
     IronLogRow(
         modifier = Modifier.fillMaxWidth(),
         accentBar = false,
-        showDivider = true,
+        showDivider = false,
         startPadding = ScreenPadding,
         minHeight = SetRowHeight,
         onClick = onClick,

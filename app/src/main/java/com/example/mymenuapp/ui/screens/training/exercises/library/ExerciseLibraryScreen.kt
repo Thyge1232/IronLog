@@ -199,7 +199,7 @@ fun ExerciseLibraryScreen(
                         .background(MaterialTheme.colorScheme.surface)
                         .padding(horizontal = ScreenPadding, vertical = 8.dp)
                 ) {
-                    // #11: søg = skærmens primære anker. ≥56dp + stærkere kant + fuld placeholder-kontrast.
+                    // #11: søg = skærmens primære anker, ≥56dp.
                     IronLogTextField(
                         value = searchQuery,
                         onValueChange = viewModel::onSearchQueryChanged,
@@ -451,7 +451,7 @@ fun ExerciseLibraryScreen(
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "SELECT MUSCLE GROUP",
+                        text = "Select Muscle Group",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,
