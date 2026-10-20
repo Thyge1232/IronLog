@@ -32,10 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * "Ingen volumen"-gruppen: 0-planlagte muskler kollapser i FOKUS til én linje (aldrig en
- * alarmvæg) og folder ud til enkeltrækker på tryk.
- */
+// 0-planlagte muskler kollapser til én linje og folder ud til enkeltrækker på tryk.
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

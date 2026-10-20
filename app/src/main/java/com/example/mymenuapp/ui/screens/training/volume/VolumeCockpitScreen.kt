@@ -918,8 +918,8 @@ private fun KpiDashboard(
                     val diff = totalPlanned - totalTargets
                     val deltaLabel = when {
                         diff == 0 -> "On target"
-                        diff > 0 -> "+$diff\u00A0SETS"
-                        else -> "−${-diff}\u00A0SETS"
+                        diff > 0 -> "+$diff\u00A0sets"
+                        else -> "−${-diff}\u00A0sets"
                     }
                     val role = if (diff in -1..1) SignalRole.SUCCESS else SignalRole.NEUTRAL
                     Surface(
