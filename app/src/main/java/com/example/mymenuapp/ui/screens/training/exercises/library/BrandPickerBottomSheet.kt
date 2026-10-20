@@ -1,6 +1,13 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.compositeOver
+import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Star
+import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,8 +30,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -126,7 +131,9 @@ internal fun BrandPickerBottomSheet(
                             onSelectVariant(variant.exercise.id)
                         },
                         shape = MaterialTheme.shapes.medium,
-                        color = if (isPicked) MaterialTheme.colorScheme.primaryContainer
+                        color = if (showBrandMenu) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
+                            .compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        else if (isPicked) MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -179,15 +186,16 @@ internal fun BrandPickerBottomSheet(
                                     icon = Icons.Default.MoreVert,
                                     contentDescription = "Brand options"
                                 )
-                                DropdownMenu(
+                                IronLogOverflowMenu(
                                     expanded = showBrandMenu,
-                                    onDismissRequest = { showBrandMenu = false }
+                                    onDismissRequest = { showBrandMenu = false },
+                                    header = brandName
                                 ) {
                                     DropdownMenuItem(
                                         text = { Text(if (isFav) "Remove Favorite" else "Add Favorite") },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = if (isFav) Icons.Default.Star else Icons.Default.StarBorder,
+                                                imageVector = Lucide.Star,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.primary
                                             )
@@ -202,7 +210,7 @@ internal fun BrandPickerBottomSheet(
                                         text = { Text("Edit Exercise") },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Default.Edit,
+                                                imageVector = Lucide.Pencil,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onSurface
                                             )
@@ -223,7 +231,7 @@ internal fun BrandPickerBottomSheet(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Default.Delete,
+                                                imageVector = Lucide.Trash2,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.error
                                             )

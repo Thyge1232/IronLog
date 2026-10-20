@@ -1,6 +1,11 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.animation.AnimatedVisibility
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.NotebookPen
+import com.composables.icons.lucide.SlidersHorizontal
+import com.composables.icons.lucide.Lucide
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -33,10 +38,8 @@ import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -103,7 +106,6 @@ import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
-import com.example.mymenuapp.ui.theme.MenuBorder
 import com.example.mymenuapp.ui.theme.RowPaddingCompact
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetFooterPadding
@@ -263,7 +265,7 @@ fun ExerciseGridRow(
     val cols = gridColumnWidths()
 
     IronLogRow(
-        emphasis = if (isFocused) RowEmphasis.Focused else RowEmphasis.Normal,
+        emphasis = if (isFocused || showRowMenu) RowEmphasis.Focused else RowEmphasis.Normal,
         startPadding = ScreenPadding,
         endPadding = RowPaddingCompact,
         onClick = null,
@@ -325,16 +327,16 @@ fun ExerciseGridRow(
                     contentDescription = "More options for ${slot.exerciseName}"
                 )
 
-                DropdownMenu(
+                IronLogOverflowMenu(
                     expanded = showRowMenu,
                     onDismissRequest = { showRowMenu = false },
-                    border = MenuBorder
+                    header = slot.exerciseName
                 ) {
                     DropdownMenuItem(
                         text = { Text("Progression Strategy…") },
                         leadingIcon = {
                             Icon(
-                                Icons.Default.Tune,
+                                Lucide.SlidersHorizontal,
                                 null,
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp)
@@ -350,7 +352,7 @@ fun ExerciseGridRow(
                         text = { Text(if (slot.notes.isNullOrBlank()) "Add Notes" else "Edit Notes") },
                         leadingIcon = {
                             Icon(
-                                imageVector = Icons.Default.EditNote,
+                                imageVector = Lucide.NotebookPen,
                                 contentDescription = null,
                                 tint = if (slot.notes.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
@@ -368,7 +370,7 @@ fun ExerciseGridRow(
                         text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
-                                Icons.Default.Delete,
+                                Lucide.Trash2,
                                 null,
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp)

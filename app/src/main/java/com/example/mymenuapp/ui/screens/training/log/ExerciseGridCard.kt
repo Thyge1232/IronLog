@@ -1,6 +1,13 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.graphics.compositeOver
+import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.ArrowLeftRight
+import com.composables.icons.lucide.NotebookPen
+import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +26,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.RemoveCircleOutline
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -181,6 +186,8 @@ fun ExerciseGridCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = if (isDragging) MaterialTheme.colorScheme.primaryContainer
+        else if (showRowMenu) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
+            .compositeOver(MaterialTheme.colorScheme.surfaceContainer)
         else MaterialTheme.colorScheme.surfaceContainer
     ) {
         Column {
@@ -213,14 +220,16 @@ fun ExerciseGridCard(
                             icon = Icons.Default.MoreVert,
                             contentDescription = "More options for ${item.template?.name ?: "Exercise"}"
                         )
-                        DropdownMenu(
+                        IronLogOverflowMenu(
                             expanded = showRowMenu,
-                            onDismissRequest = { showRowMenu = false }) {
+                            onDismissRequest = { showRowMenu = false },
+                            header = item.template?.name ?: "Exercise"
+                        ) {
                             DropdownMenuItem(
                                 text = { Text(if (item.exercise.notes.isNullOrBlank()) "Add Notes" else "Edit Notes") },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Default.EditNote,
+                                        imageVector = Lucide.NotebookPen,
                                         contentDescription = null,
                                         tint = if (item.exercise.notes.isNullOrBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
@@ -239,7 +248,7 @@ fun ExerciseGridCard(
                                     text = { Text("Swap Exercise") },
                                     leadingIcon = {
                                         Icon(
-                                            Icons.Default.SwapHoriz,
+                                            Lucide.ArrowLeftRight,
                                             null,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
@@ -257,7 +266,7 @@ fun ExerciseGridCard(
                                     },
                                     leadingIcon = {
                                         Icon(
-                                            Icons.Default.Delete,
+                                            Lucide.Trash2,
                                             null,
                                             tint = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.size(18.dp)

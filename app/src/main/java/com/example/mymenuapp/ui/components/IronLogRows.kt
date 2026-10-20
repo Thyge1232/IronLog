@@ -42,9 +42,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -94,36 +91,6 @@ private fun BoxScope.RowDragZone(handle: Modifier) {
         )
     }
 }
-
-// ─── MENU SCRIM ───
-// Sort, eksplicit (ikke colorScheme.scrim: usat rolle). Se docs/arkiv/2026-08-09/ledgers/program-builder/implementation_log.md FIX-P02-A.
-internal val MenuScrimColor = Color.Black
-
-// Light kant/række: 0,40→3,12 (fejler AC1 <3:1), 0,45→2,90 (gulv), 0,50→2,64 · FAB/bg 2,54 · dark 2,00.
-// Sænk ikke under 0,45; loft ≥0,55 giver modal vægt. Se FIX-P02-A.
-internal const val MenuScrimAlpha = 0.50f
-
-// BLD-10: dæmpningen løser fragmenterne, ikke menuens EGEN kant mod grunden — i mørkt tema
-// har en sort scrim på næsten sorte rækker ikke luminans nok at tage af. Den halvdel er
-// `MenuBorder` i Theme.kt.
-
-/** Ren draw-modifier (ingen layout-node: FIX-P01-A intrinsic måling må ikke rykke); pr. element, `shape` for FAB-hjørner. */
-internal fun Modifier.menuScrim(
-    dimmed: Boolean,
-    shape: Shape = RectangleShape
-): Modifier = if (!dimmed) {
-    this
-} else {
-    this.drawWithContent {
-        drawContent()
-        drawOutline(
-            outline = shape.createOutline(size, layoutDirection, this),
-            color = MenuScrimColor,
-            alpha = MenuScrimAlpha
-        )
-    }
-}
-
 
 val LocalRowEmphasis = staticCompositionLocalOf { RowEmphasis.Normal }
 

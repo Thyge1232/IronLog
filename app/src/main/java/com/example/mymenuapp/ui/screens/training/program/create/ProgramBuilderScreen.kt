@@ -100,7 +100,6 @@ import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.NumpadConfig
-import com.example.mymenuapp.ui.components.menuScrim
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
@@ -371,9 +370,7 @@ fun ProgramBuilderContent(
     }
 
     val haptic = LocalHapticFeedback.current
-    // BLD-07: Day menu state hoisted for dimming contrast; transient UI state.
     var openDayMenuId by remember { mutableStateOf<Long?>(null) }
-    val anyDayMenuOpen = openDayMenuId != null
     LaunchedEffect(uiState.activeInput) {
         uiState.activeInput?.let { target ->
             val headerIdx = dayHeaderIndex(
@@ -736,7 +733,6 @@ fun ProgramBuilderContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(MaterialTheme.colorScheme.background)
-                                .menuScrim(anyDayMenuOpen && openDayMenuId != day.id)
                         ) {
                             Column {
                                 ReorderableItem(reorderableState, key = "header_${day.id}") { isDragging ->
@@ -862,7 +858,6 @@ fun ProgramBuilderContent(
                                     // lands on when the expanded day is the one being menued.
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .menuScrim(anyDayMenuOpen)
                                         .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
                                         .semantics {
                                             customActions = listOfNotNull(

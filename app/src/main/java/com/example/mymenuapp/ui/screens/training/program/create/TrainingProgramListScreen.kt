@@ -1,6 +1,12 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.CaseSensitive
+import com.composables.icons.lucide.SlidersHorizontal
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -25,16 +31,13 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -81,8 +84,6 @@ import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.RowEmphasis
-import com.example.mymenuapp.ui.components.menuScrim
-import com.example.mymenuapp.ui.components.RowMenuHeader
 import com.example.mymenuapp.ui.components.RowStatus
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
@@ -120,10 +121,8 @@ fun TrainingProgramListScreen(
     val listState = rememberLazyListState()
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
-    // Menu openness is hoisted to the screen so siblings can dim, and stays out of the ViewModel:
-    // transient view state must die with this composition, not with the programs it controls.
+    // Transient view state: dies with this composition, not with the programs it controls.
     var openMenuForId by remember { mutableStateOf<Long?>(null) }
-    val anyMenuOpen = openMenuForId != null
 
     // An open row menu is anchored to the screen, not the row, so it closes on the first scroll.
     LaunchedEffect(listState.isScrollInProgress) {
@@ -242,9 +241,7 @@ fun TrainingProgramListScreen(
                     )
                 },
                 contentDescription = "Create Program",
-                modifier = Modifier
-                    .padding(bottom = LocalBottomBarPadding.current)
-                    .menuScrim(anyMenuOpen, FloatingActionButtonDefaults.extendedFabShape)
+                modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
             )
         }
     ) { innerPadding ->
@@ -283,9 +280,7 @@ fun TrainingProgramListScreen(
                 if (activePrograms.isNotEmpty()) {
                     stickyHeader(key = "active_header") {
                         // P-05: section headers are static text, so they use onSurface, not the action hue.
-                        // Sticky, so they dim with the ground while labelColor stays untouched (FIX-P02-A).
                         IronLogGroupHeader(
-                            modifier = Modifier.menuScrim(anyMenuOpen),
                             title = "Active",
                             labelColor = MaterialTheme.colorScheme.onSurface
                         )
@@ -297,9 +292,7 @@ fun TrainingProgramListScreen(
                         GroupedCardItem(index = index, count = activePrograms.size, modifier = Modifier.animateItem()) {
                             ProgramRow(
                                 summary = summary,
-                                // FIX-P02-A: openness comes from the screen; the origin row is never dimmed.
                                 isMenuOpen = openMenuForId == summary.program.id,
-                                isDimmed = anyMenuOpen && openMenuForId != summary.program.id,
                                 onMenuOpen = { openMenuForId = summary.program.id },
                                 onMenuDismiss = { openMenuForId = null },
                                 onEdit = {
@@ -331,14 +324,12 @@ fun TrainingProgramListScreen(
                 if (inactivePrograms.isNotEmpty()) {
                     item(key = "section_divider") {
                         // Was a divider duplicating IronLogRow's own hairline; only the 16dp air remains.
-                        // No menuScrim: an empty Spacer has nothing to dim (AC4).
                         Spacer(Modifier.height(16.dp))
                     }
                     stickyHeader(key = "inactive_header") {
                         // P-05/P-04: neutral "Inactive" label, deliberately without count — the badge
-                        // would be blue static text. Paired with "Active" above; dimmed via FIX-P02-A.
+                        // would be blue static text. Paired with "Active" above.
                         IronLogGroupHeader(
-                            modifier = Modifier.menuScrim(anyMenuOpen),
                             title = "Inactive",
                             labelColor = MaterialTheme.colorScheme.onSurface
                         )
@@ -350,9 +341,7 @@ fun TrainingProgramListScreen(
                         GroupedCardItem(index = index, count = inactivePrograms.size, modifier = Modifier.animateItem()) {
                             ProgramRow(
                                 summary = summary,
-                                // FIX-P02-A: openness comes from the screen; the origin row is never dimmed.
                                 isMenuOpen = openMenuForId == summary.program.id,
-                                isDimmed = anyMenuOpen && openMenuForId != summary.program.id,
                                 onMenuOpen = { openMenuForId = summary.program.id },
                                 onMenuDismiss = { openMenuForId = null },
                                 onEdit = {
@@ -488,9 +477,7 @@ private val ProgramRowMinHeight = 64.dp
 @Composable
 fun ProgramRow(
     summary: ProgramSummary,
-    // FIX-P02-A: menu state is hoisted; isMenuOpen (this row) and isDimmed (another) are never both true.
     isMenuOpen: Boolean,
-    isDimmed: Boolean,
     onMenuOpen: () -> Unit,
     onMenuDismiss: () -> Unit,
     onEdit: () -> Unit,
@@ -502,11 +489,8 @@ fun ProgramRow(
     val haptic = LocalHapticFeedback.current
 
     IronLogRow(
-        // FIX-P01-A: heightIn(min) plus IntrinsicSize.Min binds the row height and gives children a
-        // bounded maxHeight, so fillMaxHeight() on the ⋮ anchor measures the real row; menuScrim adds no layout.
-        modifier = Modifier
-            .height(IntrinsicSize.Min)
-            .menuScrim(isDimmed),
+        // FIX-P01-A: IntrinsicSize.Min binds the row height so fillMaxHeight() on the ⋮ anchor measures the real row.
+        modifier = Modifier.height(IntrinsicSize.Min),
         accentBar = summary.program.isActive,
         showDivider = false,
         minHeight = ProgramRowMinHeight,
@@ -542,21 +526,19 @@ fun ProgramRow(
                     icon = Icons.Default.MoreVert,
                     contentDescription = "More options for ${summary.program.name}"
                 )
-                DropdownMenu(
+                IronLogOverflowMenu(
                     expanded = isMenuOpen,
                     onDismissRequest = onMenuDismiss,
+                    header = summary.program.name,
                     offset = DpOffset(0.dp, 4.dp)
                 ) {
-                    // P-01: menuen navngiver sit program. Ikke-klikbar overskrift.
-                    RowMenuHeader(summary.program.name)
-                    HorizontalDivider()
                     if (!summary.program.isActive) {
                         DropdownMenuItem(
                             modifier = Modifier.heightIn(min = 48.dp),
                             text = { Text("Activate") },
                             leadingIcon = {
                                 Icon(
-                                    Icons.Default.Check,
+                                    Lucide.Check,
                                     null,
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(18.dp)
@@ -576,7 +558,7 @@ fun ProgramRow(
                         text = { Text("Edit Program") },
                         leadingIcon = {
                             Icon(
-                                Icons.Default.Tune,
+                                Lucide.SlidersHorizontal,
                                 null,
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp)
@@ -594,7 +576,7 @@ fun ProgramRow(
                         text = { Text("Rename") },
                         leadingIcon = {
                             Icon(
-                                Icons.Default.TextFields,
+                                Lucide.CaseSensitive,
                                 null,
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp)
@@ -615,7 +597,7 @@ fun ProgramRow(
                         text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
-                                Icons.Default.Delete,
+                                Lucide.Trash2,
                                 null,
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(18.dp)

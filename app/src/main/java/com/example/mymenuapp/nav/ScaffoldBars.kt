@@ -1,6 +1,9 @@
 package com.example.mymenuapp.nav
 
 import androidx.compose.foundation.BorderStroke
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -15,10 +18,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -123,7 +125,7 @@ internal fun RestTimerBar(
                         trailingCaret = true,
                         onClick = { presetMenuOpen = true }
                     )
-                    DropdownMenu(
+                    IronLogOverflowMenu(
                         expanded = presetMenuOpen,
                         onDismissRequest = { presetMenuOpen = false }
                     ) {
@@ -143,7 +145,7 @@ internal fun RestTimerBar(
                                 trailingIcon = if (selectedDuration == preset) {
                                     {
                                         Icon(
-                                            Icons.Default.Done,
+                                            Lucide.Check,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(18.dp)
