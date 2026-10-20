@@ -198,10 +198,10 @@ fun ExerciseNotesSheet(
         IronLogConfirmDialog(
             title = "Discard note?",
             body = "Your changes will be lost.",
-            confirmLabel = "DISCARD",
+            confirmLabel = "Discard",
             onConfirm = { showDiscardDialog = false; onDismiss() },
             onDismiss = { showDiscardDialog = false },
-            dismissLabel = "KEEP EDITING"
+            dismissLabel = "Keep Editing"
         )
     }
 
@@ -1414,10 +1414,10 @@ fun PostWorkoutSurveyDialog(
         IronLogConfirmDialog(
             title = "Discard survey?",
             body = "Workout will remain active.",
-            confirmLabel = "DISCARD",
+            confirmLabel = "Discard",
             onConfirm = { showCancelDialog = false; onDismiss() },
             onDismiss = { showCancelDialog = false },
-            dismissLabel = "KEEP EDITING"
+            dismissLabel = "Keep Editing"
         )
     }
     // P13: Veto placeres i confirmValueChange så scrim-tap fanges før lukning.

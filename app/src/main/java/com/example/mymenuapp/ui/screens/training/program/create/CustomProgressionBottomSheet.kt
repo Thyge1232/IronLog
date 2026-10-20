@@ -171,10 +171,10 @@ fun CustomProgressionBottomSheet(
         IronLogConfirmDialog(
             title = "Discard changes?",
             body = "Discard uncommitted custom progression settings?",
-            confirmLabel = "DISCARD",
+            confirmLabel = "Discard",
             onConfirm = { showDiscardDialog = false; onDismiss() },
             onDismiss = { showDiscardDialog = false },
-            dismissLabel = "KEEP EDITING"
+            dismissLabel = "Keep Editing"
         )
     }
         ModalBottomSheet(

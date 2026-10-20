@@ -119,7 +119,7 @@ fun MuscleTargetEditorSheet(
         IronLogConfirmDialog(
             title = "Discard volume changes?",
             body = "You have modified muscle targets. Discarding will revert to previous baselines.",
-            confirmLabel = "DISCARD",
+            confirmLabel = "Discard",
             onConfirm = {
                 showDiscardDialog = false
                 onDismiss()
@@ -131,7 +131,7 @@ fun MuscleTargetEditorSheet(
         IronLogConfirmDialog(
             title = "Reset to previous baselines?",
             body = "This will restore your targets to the values they had when opening this sheet.",
-            confirmLabel = "RESET",
+            confirmLabel = "Reset",
             onConfirm = {
                 targetsState.clear()
                 MuscleGroup.entries.forEach { muscle ->

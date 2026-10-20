@@ -152,7 +152,7 @@ fun TrainingProgramListScreen(
         IronLogConfirmDialog(
             title = "Delete Program?",
             body = "Permanently delete \"$deleteName\" and all associated training days?",
-            confirmLabel = "DELETE",
+            confirmLabel = "Delete",
             onConfirm = {
                 viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
             },
@@ -169,7 +169,7 @@ fun TrainingProgramListScreen(
         IronLogConfirmDialog(
             title = "Switch active program?",
             body = "Switch to \"$activateName\"? Calendar will update to new schedule.",
-            confirmLabel = "SWITCH",
+            confirmLabel = "Switch",
             onConfirm = {
                 viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
             },

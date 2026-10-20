@@ -166,7 +166,7 @@ fun IronLogScaffold(navController: NavHostController) {
         IronLogConfirmDialog(
             title = "Edit finished session?",
             body = "You can correct weights, reps and RPE, and un-log or delete sets. Volume and PR history update immediately. Next-session targets are NOT recalculated.",
-            confirmLabel = "EDIT",
+            confirmLabel = "Edit",
             // Unlocking a finished session for editing is forward-going, not destructive.
             destructive = false,
             onConfirm = {
@@ -180,7 +180,7 @@ fun IronLogScaffold(navController: NavHostController) {
         IronLogConfirmDialog(
             title = "Delete this workout?",
             body = "This will permanently delete all exercises and logged sets for this date. This action cannot be undone.",
-            confirmLabel = "DELETE",
+            confirmLabel = "Delete",
             onConfirm = {
                 showDeleteWorkoutConfirm = false
                 logViewModel?.let { vm -> vm.deleteWorkout(vm.uiMetaFlow.value.currentPageDate) }
@@ -376,11 +376,13 @@ fun IronLogScaffold(navController: NavHostController) {
                                 BottomNavDestination.Library -> currentDestination?.hierarchy?.any {
                                     it.hasRoute(Screen.ExerciseLibrary::class) || it.hasRoute(Screen.EditExercise::class)
                                 } == true
-                                // AC3/AC4: Backup og AI export hører under Settings-fanen.
+                                // AI Coach Studio åbnes fra Analytics-tandhjulet og skal lyse Analytics.
+                                BottomNavDestination.Analytics -> currentDestination?.hierarchy?.any {
+                                    it.hasRoute(Screen.Analytics::class) || it.hasRoute(Screen.AiExport::class)
+                                } == true
                                 BottomNavDestination.Settings -> currentDestination?.hierarchy?.any {
                                     it.hasRoute(Screen.Settings::class) ||
-                                            it.hasRoute(Screen.Backup::class) ||
-                                            it.hasRoute(Screen.AiExport::class)
+                                            it.hasRoute(Screen.Backup::class)
                                 } == true
                                 else -> currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
                             }

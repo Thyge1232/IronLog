@@ -147,13 +147,13 @@ fun EditExerciseScreen(
         IronLogConfirmDialog(
             title = "Discard Changes?",
             body = "You have unsaved changes. Are you sure you want to leave?",
-            confirmLabel = "DISCARD",
+            confirmLabel = "Discard",
             onConfirm = { viewModel.confirmDiscard(); onBack() },
             onDismiss = {
                 haptic.perform(TouchRole.TICK)
                 viewModel.cancelDiscard()
             },
-            dismissLabel = "KEEP EDITING",
+            dismissLabel = "Keep Editing",
             emphasiseDismiss = true
         )
     }
@@ -162,7 +162,7 @@ fun EditExerciseScreen(
         IronLogConfirmDialog(
             title = "Delete Exercise?",
             body = "Are you sure you want to delete '${uiState.name}'? This cannot be undone.",
-            confirmLabel = "DELETE",
+            confirmLabel = "Delete",
             onConfirm = { viewModel.confirmDelete() },
             onDismiss = {
                 haptic.perform(TouchRole.TICK)

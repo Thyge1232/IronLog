@@ -162,11 +162,8 @@ fun AiExportScreen(
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // A18: en ModalBottomSheet tegner i sit EGET vindue oven på Scaffold'en, så
-    // Scaffold'ens SnackbarHost er dækket mens arket er åbent. "Clear All" bor kun
-    // i arket, og dens fortrydelse blev derfor aldrig set — vist, men usynlig.
-    // Arket har sin egen host; enkelt-fjern beholder Scaffold'ens, fordi den sker
-    // på hovedskærmen hvor intet ark er åbent.
+    // A18: ModalBottomSheet tegner i sit eget vindue, så Scaffold'ens host er dækket.
+    // Arket har derfor sin egen host; enkelt-fjern bruger Scaffold'ens.
     val pickerSnackbarHostState = remember { SnackbarHostState() }
 
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
@@ -174,10 +171,7 @@ fun AiExportScreen(
     // UI2-#16: løftet hertil fra AdvancedOptionsContent, som ikke findes længere.
     var showMetricHelp by rememberSaveable { mutableStateOf(false) }
 
-    // A#2: undo- og info-snackbars fra ViewModel-events.
-    // Sekventiel collect = ingen stacked snackbars.
-    // Same gap as WorkoutCalendarScreen: the ViewModel set errorMessage on five paths — prompt
-    // generation, CSV export, no-app-available — and nothing collected it.
+    // A#2: sekventiel collect = ingen stacked snackbars; errorMessage blev aldrig collectet før.
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let {
             snackbarHostState.showSnackbar(message = it, duration = SnackbarDuration.Long)
@@ -360,7 +354,7 @@ fun AiExportScreen(
         IronLogConfirmDialog(
             title = "Export Prompt",
             body = "Copies training data to clipboard.",
-            confirmLabel = "CONTINUE",
+            confirmLabel = "Continue",
             onConfirm = { viewModel.acceptPrivacy() },
             onDismiss = { viewModel.dismissPrivacyDialog() },
             destructive = false
@@ -424,7 +418,7 @@ fun AiExportScreenContent(
                         },
                         text = {
                             Text(
-                                "PROMPT EXPORT",
+                                "Prompt Export",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (selectedStudioTab == 0) FontWeight.Bold else FontWeight.Normal
                             )
@@ -438,7 +432,7 @@ fun AiExportScreenContent(
                         },
                         text = {
                             Text(
-                                "IMPORT AI COACHING",
+                                "Import AI Coaching",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = if (selectedStudioTab == 1) FontWeight.Bold else FontWeight.Normal
                             )
@@ -909,7 +903,8 @@ private fun TrendExerciseSection(
                 leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 label = { Text("Add exercise", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) },
                 colors = ironLogAssistChipOutlineColors(),
-                border = BorderStroke(1.dp, ControlBorder),
+                // null, ikke udeladt: M3's default er en 1dp outline (CH-01: tonal uden kant).
+                border = null,
                 shape = RoundedCornerShape(50),
                 modifier = Modifier.heightIn(min = ChipMinHeight)
             )
