@@ -11,9 +11,8 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Alle faste regler og
 ## Åbent / Næste handling
 
 1. **Runde 6** forberedt, **kræver ejer-go:** `docs/komponenter/handoffs/runde6-sheets-lister-polish-handoff.md` (SH-01 sheets, LI-01 grupperede lister, AF-01 søgefelt/faner, VL-01 ledger). Ejer spurgt om LI-01 skal med.
-2. Ejer-review: `docs/logging/owner_decisions.md` DS-01 `[AUTO-BESLUTTET]` + K1/K2 `[ÅBEN]` (kontrast allerede rettet i `5a3ae8e` — luk posterne).
-3. Efter redesign: re-record alle Roborazzi-goldens (ejerbeslutning 2026-10-20) og opdatér `docs/baseline.md` §3.
-4. **Lagt på hylden (ejer 2026-10-20):** kode-refaktorering (mappe≠package, migrationsnavne, AiReportEngine → domain). Rør ikke uden nyt go.
+2. Efter redesign: re-record alle Roborazzi-goldens (ejerbeslutning 2026-10-20) og opdatér `docs/baseline.md` §3.
+3. **Lagt på hylden (ejer 2026-10-20):** kode-refaktorering (mappe≠package, migrationsnavne, AiReportEngine → domain). Rør ikke uden nyt go.
 
 ## Nye fælder
 
