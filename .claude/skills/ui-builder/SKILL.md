@@ -36,7 +36,7 @@ Ved en ny eller ændret fælles komponent (`ui/components/`): læs også `.agent
 
 1. **Nul AI-prosa, Kommentar-sanering (`0–3 linjer MAX`) & Megafil-slankning:**
    - **I kode:** Når du redigerer en fil, SKAL du samtidig slette eller omskrive eksisterende kommentarblokke `> 3 linjer` i den fil (`0–3 linjer MAX`: kun *hvorfor* + fravalg; slet kommentarer der gentager koden, gamle sprint-historier og ASCII-bannere).
-   - **Megafiler (`> 1.000 linjer`):** Rører du en megafil (fx `WorkoutSessionComponents.kt`, `AnalyticsScreen.kt`, `ProgramBuilderScreen.kt`), udtrækkes den nye eller ombyggede sektion/komponent i en selvstændig fil i samme pakke (og registreres i `docs/arkitektur/PROJEKTKORT.md` i samme commit).
+   - **Megafiler (`> 1.000 linjer`):** Ændrer du > ca. 30 linjer i en megafil (fx `WorkoutSessionComponents.kt`, `AnalyticsScreen.kt`, `AiExportScreen.kt`), udtrækkes den ombyggede sektion/komponent til en selvstændig fil i samme pakke. Commit 1: ren flytning (0 adfærdsændring, registreret i `docs/arkitektur/PROJEKTKORT.md`). Commit 2: UI-ændringen. Tekst-/tokenrettelser udløser ingen udtrækning.
    - **I hovedbøger og rapporter:** Brug udelukkende skabelonerne i `docs/arkitektur/SKABELONER.md` (§2, §4). Ingen indledende høflighed, ingen opsummeringsafsnit.
 2. **Teknisk tvetydighed vs. domæne-/ordlydsvalg:**
    - *Teknisk valg* (to måder at opfylde samme acceptkriterium): vælg den enkleste løsning (regel 26) og log i `docs/<skærmnavn>/owner_decisions.md` efter `SKABELONER.md` §4 (`[AUTO-BESLUTTET — kræver ejer-review]`).

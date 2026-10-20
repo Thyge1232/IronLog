@@ -18,7 +18,7 @@ Når `Flash` melder færdig på `agents/<slug>`, spawner hovedsessionen en ny Ag
    python tools/detect_antipatterns.py $(git diff --name-only main...agents/<slug> -- '*.kt')
    ```
    - Sammenlign de ændrede filer med `Mandat`-feltet i `Flash`-rapporten (`docs/arkitektur/SKABELONER.md` §2).
-   - Var en redigeret fil `> 1.000 linjer`, skal den ombyggede komponent være udtrukket til en selvstændig fil i samme pakke.
+   - Ændrede grenen > ca. 30 linjer i en fil `> 1.000 linjer`, skal den ombyggede komponent være udtrukket til en selvstændig fil i samme pakke, i en ren flyt-commit før UI-commitet (bevises med et kommentar-strippet diff).
 
 2. **Læs hele `git diff main...agents/<slug>` og de ændrede kildefiler direkte fra disk:**
    - Kontrollér alle 8 QA-områder (`ux-qa`):
