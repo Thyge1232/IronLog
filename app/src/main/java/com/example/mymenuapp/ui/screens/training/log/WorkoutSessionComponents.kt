@@ -1077,7 +1077,7 @@ fun PostSessionFlashScreen(
                 // rather than a TextButton. Deliberate — this one is forward-going, not
                 // destructive, and it is the action the lifter came to the screen for.
                 IronLogPrimaryButton(
-                    text = "ADVANCE",
+                    text = "Advance",
                     onClick = {
                         haptic.perform(TouchRole.COMMIT)
                         showAdvanceConfirm = false
@@ -1545,7 +1545,7 @@ fun PostSessionFlashScreen(
                             ) {
                                 Text(
                                     text = if (activePeriodization.isLastWeekInBlock) "START ${activePeriodization.nextBlockType.displayName.uppercase(Locale.US)}"
-                                    else "ADVANCE TO WEEK ${activePeriodization.nextWeekInBlock}",
+                                    else "Advance to Week ${activePeriodization.nextWeekInBlock}",
             // PSM-N3: 18sp bold sikrer overholdelse af WCAG kontrastkrav.
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
@@ -1942,7 +1942,7 @@ fun PostWorkoutSurveyDialog(
             )
             Spacer(Modifier.height(40.dp))
             IronLogPrimaryButton(
-                text = "SAVE & FINISH",
+                text = "Save & Finish",
                 onClick = {
                     haptic.perform(TouchRole.COMMIT)
                     onSubmit(sleep, stress, rpe, bodyweight.toDoubleOrNull()?.takeIf { it > 0.0 })
@@ -1954,7 +1954,7 @@ fun PostWorkoutSurveyDialog(
                 onClick = { showCancelDialog = true },
                 modifier = Modifier.fillMaxWidth(),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) { Text("CANCEL", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ) { Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

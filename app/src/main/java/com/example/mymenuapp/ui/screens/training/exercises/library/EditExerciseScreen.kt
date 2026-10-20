@@ -219,10 +219,9 @@ fun EditExerciseScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(8.dp))
-                            // Slot variant because of the spinner branch above; the label
-                            // matches the text overload's convention by hand.
+                            // Slot variant because of the spinner branch above.
                             Text(
-                                "SAVE EXERCISE",
+                                "Save Exercise",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.5.sp

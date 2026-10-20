@@ -323,7 +323,6 @@ internal fun RowStatus(text: String) {
 @Composable
 internal fun IronLogGroupHeader(
     modifier: Modifier = Modifier,
-    uppercaseLabel: Boolean = false,
     title: String = "",
     count: Int? = null,
     expanded: Boolean? = null,              // null = statisk (ingen chevron); ellers ekspanderbar
@@ -368,31 +367,9 @@ internal fun IronLogGroupHeader(
                             )
                         } else Modifier
                     )
-                    // BLD-01: the drag handle sits on the ROW, not on a [RowDragZone] overlay.
-                    //
-                    // The overlay was a transparent Box covering the left 33% — 129.6dp on a
-                    // 393dp day header, which is the whole title and all of "N Exercises". It was
-                    // drawn after the Row inside this same Box, and Compose's hit test short-
-                    // circuits on the topmost child that contains the pointer, so every tap in
-                    // that third went to the handle and died there. The handle does nothing with a
-                    // short tap, so the row simply did not respond. Measured on one row at one y:
-                    // x=200px did nothing, x=450px expanded. The accessibility tree was no help
-                    // and actively misleading — it reported clickable="true" across the dead zone
-                    // the whole time, because semantics do not model an overlay.
-                    //
-                    // On one node there is one hit target: the tap reaches `combinedClickable`,
-                    // and a long press reaches the handle. Order matters and this is the reason
-                    // the handle comes last: for the Main pass Compose dispatches pointer
-                    // modifiers in reverse chain order, so the handle sees the gesture first and
-                    // can claim a drag, while a short tap it never claims falls through to the
-                    // click above it.
-                    //
-                    // The price, accepted by the owner 2026-08-12: a long press ANYWHERE on the
-                    // header starts a reorder, not just in the old left third. Nothing new is
-                    // drawn, which is what made this the option that changes no pixels.
-                    //
-                    // [RowDragZone] is untouched and still used by [IronLogRow], where the same
-                    // overlay is harmless — those rows have no row-level click for it to swallow.
+                    // Drag handle last so it sees the gesture first and can claim a drag; a short
+                    // tap it never claims falls through to combinedClickable. The old RowDragZone
+                    // overlay swallowed every tap in the left third (BLD-01).
                     .then(dragHandleModifier ?: Modifier)
                     .padding(horizontal = horizontalPadding, vertical = verticalPadding),
                 verticalAlignment = Alignment.CenterVertically
@@ -407,13 +384,10 @@ internal fun IronLogGroupHeader(
                     }
                 } else {
                     Text(
-                        text = if (uppercaseLabel) title.uppercase(Locale.ENGLISH) else title,
-                        style = if (uppercaseLabel) MaterialTheme.typography.labelLarge
-                        else MaterialTheme.typography.bodyLarge,
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = labelColor
-                            ?: if (uppercaseLabel) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurface,
+                        color = labelColor ?: MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -425,11 +399,7 @@ internal fun IronLogGroupHeader(
                 }
                 trailing?.invoke(this)
                 if (expanded != null) {
-                    // PB5: 8dp, matching the gap the builder's day row now uses between its own
-                    // trailing controls. At 4dp the chevron crowded whatever the row put last —
-                    // on the day row that is the "⋮" menu, so the destructive control had 16dp
-                    // of clearance on one side and 4dp on the other, with the tighter side
-                    // facing the control tapped most often.
+                    // 8dp matches the builder's day row; 4dp crowded the "⋮" menu.
                     Spacer(Modifier.width(8.dp))
                     RowChevron(expanded, chevronTargetName)
                 }

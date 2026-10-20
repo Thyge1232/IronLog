@@ -282,18 +282,8 @@ private fun DateStripItem(
                 )
             }
             if (dayTypeLabel != null) {
-                // LX18: `take(5)` used to cut here, which made the `Ellipsis` below dead code —
-                // the string was already 5 characters by the time overflow could fire, and 5
-                // characters always fit. "FULLBODY" arrived as "FULLB" with nothing to say it had
-                // been cut, and the owner's own UPPER/LOWER hid it because both are exactly 5.
-                // maxLines + Ellipsis were always the right pair; they just never got the chance.
-                //
-                // The owner asked on 2026-08-13 for a hard cap of seven characters. That is a cap,
-                // not a return of `take(5)`: the seven are followed by a visible "…" when they cut
-                // something, so LX18's lesson survives. Seven happens to land well on this data —
-                // "UPPER 2 - VOLUME" becomes "UPPER 2…", which is the half that identifies the day.
-                // maxLines + Ellipsis stay for the narrower case where even eight glyphs will not
-                // fit the cell.
+                // Cap at 7 chars + visible "…"; maxLines/Ellipsis cover narrower cells.
+                // A bare `take(5)` cut "FULLBODY" to "FULLB" with nothing to say so (LX18).
                 Text(
                     text = capDayTypeLabel(dayTypeLabel.uppercase(Locale.ENGLISH)),
                     style = IronLogLabelMicro,
@@ -304,7 +294,7 @@ private fun DateStripItem(
                 )
             } else if (isToday) {
                 Text(
-                    text = "TODAY",
+                    text = "Today",
                     style = IronLogLabelMicro,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,

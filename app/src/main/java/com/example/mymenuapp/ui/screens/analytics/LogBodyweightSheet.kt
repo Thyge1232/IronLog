@@ -277,13 +277,13 @@ fun LogBodyweightSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 IronLogTertiaryButton(
-                    text = "CANCEL",
+                    text = "Cancel",
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                     height = SecondaryActionHeight
                 )
                 IronLogPrimaryButton(
-                    text = "SAVE",
+                    text = "Save",
                     onClick = {
                         haptic.perform(TouchRole.COMMIT)
                         onSave(weightKg, selectedDate)

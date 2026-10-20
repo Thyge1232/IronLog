@@ -376,9 +376,9 @@ fun QuickExercisePickerSheet(
             HorizontalDivider()
             IronLogPrimaryButton(
                 text = when {
-                    isSwapMode -> "SWAP EXERCISE"
-                    selectedIds.isEmpty() -> "SELECT EXERCISES"
-                    else -> "ADD ${selectedIds.size} ${if (selectedIds.size == 1) "EXERCISE" else "EXERCISES"}"
+                    isSwapMode -> "Swap Exercise"
+                    selectedIds.isEmpty() -> "Select Exercises"
+                    else -> "Add ${selectedIds.size} ${if (selectedIds.size == 1) "Exercise" else "Exercises"}"
                 },
                 onClick = {
                     haptic.perform(TouchRole.COMMIT)

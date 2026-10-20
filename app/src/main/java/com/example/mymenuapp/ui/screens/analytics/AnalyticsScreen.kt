@@ -825,7 +825,7 @@ internal fun RelativeStrengthCard(
                         shape = IronLogCompactShape
                     ) {
                         Text(
-                            text = "+ LOG",
+                            text = "+ Log",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.5.sp
@@ -1001,7 +1001,7 @@ internal fun RelativeStrengthCard(
                     shape = IronLogCompactShape
                 ) {
                     Text(
-                        text = "+ LOG",
+                        text = "+ Log",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.5.sp
