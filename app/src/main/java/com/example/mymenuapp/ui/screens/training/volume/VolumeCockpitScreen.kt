@@ -178,7 +178,6 @@ fun VolumeCockpitScreen(
             CompactIndustrialTopBar(
                 title = "Volume",
                 subtitle = topSubtitle,
-                subtitleColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 onBack = onBack,
                 actions = {
                     if (canUndo) {

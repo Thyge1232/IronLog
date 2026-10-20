@@ -199,7 +199,7 @@ fun IronLogScaffold(navController: NavHostController) {
                 val editingTag = if (scaffoldState.isEditingCompletedSession) " · EDITING" else ""
                 val blockLine = when {
                     periodization == null -> {
-                        topTitle = "WORKOUT"
+                        topTitle = "Workout"
                         if (scaffoldState.isEditingCompletedSession) "EDITING" else null
                     }
                     else -> {
