@@ -59,3 +59,4 @@ Kontrast (TextBlue på surfaceContainerHigh, beregnet fra `Theme.kt:128/160/359-
 
 - [ÅBEN] `IronLogScaffold.kt:219`: undertitlens dayType er stadig `.uppercase(Locale.ENGLISH)` + "TODAY"/"EDITING" i versaler (frisk Argon-review TB-01, 2026-10-20).
 - [ÅBEN] 51 kommentarblokke > 3 linjer i title-kaldstedsfilerne (TrainingProgramList 26, AiExport 9, Settings 9, ExerciseLibrary 8, Backup 1) — ikke saneret pga. parallel gren.
+- [LUKKET 2026-10-20 — ejer valgte primaryContainer] BT-01 fyld `surfaceContainerHigh` var 1,02:1 mod light background; nu `primaryContainer` (fyld/bg 1,03 light · 1,67 dark; TextBlue/fyld 7,15 · 6,38).

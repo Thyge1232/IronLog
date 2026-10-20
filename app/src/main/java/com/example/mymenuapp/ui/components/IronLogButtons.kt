@@ -185,7 +185,7 @@ internal fun IronLogSecondaryButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-    // Tonal fill, no border, so secondary reads as a filled row action below the solid primary.
+    // primaryContainer, not surfaceContainerHigh: the neutral fill was 1.02:1 on light background (invisible).
     contentColor: Color = TextBlue
 ) {
     Button(
@@ -194,7 +194,7 @@ internal fun IronLogSecondaryButton(
         modifier = modifier.height(SecondaryActionHeight),
         shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = contentColor
         )
     ) {
