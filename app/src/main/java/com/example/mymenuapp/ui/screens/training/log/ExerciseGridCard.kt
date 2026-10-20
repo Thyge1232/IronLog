@@ -158,7 +158,7 @@ fun ExerciseGridCard(
         IronLogConfirmDialog(
             title = "Delete exercise?",
             body = "All sets will be deleted.",
-            confirmLabel = "DELETE",
+            confirmLabel = "Delete",
             onConfirm = { onDeleteExercise(); showDeleteExerciseDialog = false },
             onDismiss = { showDeleteExerciseDialog = false }
         )

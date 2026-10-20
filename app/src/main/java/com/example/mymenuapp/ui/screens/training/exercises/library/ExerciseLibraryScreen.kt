@@ -341,7 +341,7 @@ fun ExerciseLibraryScreen(
                 IronLogConfirmDialog(
                     title = "Delete exercise from library?",
                     body = "Historical logs will be preserved.",
-                    confirmLabel = "DELETE",
+                    confirmLabel = "Delete",
                     onConfirm = { viewModel.confirmDelete() },
                     onDismiss = { viewModel.cancelDelete() }
                 )
@@ -426,7 +426,10 @@ fun ExerciseLibraryScreen(
                         }
                         stickyHeader(key = muscleGroup) {
                             MuscleGroupHeader(
-                                title = muscleGroup.name,
+                                title = muscleGroup.name
+                                    .replace("_", " ")
+                                    .lowercase(Locale.ENGLISH)
+                                    .replaceFirstChar { it.uppercase(Locale.ENGLISH) },
                                 filteredCount = totalCount,
                                 totalCount = uiState.totalExerciseCountByMuscle[muscleGroup]
                             )
@@ -615,11 +618,8 @@ fun ExerciseLibraryScreen(
         BrandPickerBottomSheet(
             group = group,
             favoriteIds = uiState.favoriteIds,
-            // A grouped exercise has to reach selection the same way a single one does. It used to
-            // call onExerciseClick unconditionally, which the program builder's navigation defines
-            // as a no-op while picking — so every exercise that had brand variants was impossible
-            // to add to a program: the sheet opened, a brand was tapped, the sheet closed, nothing
-            // happened. Only exercises without variants could be selected at all.
+            // Grupperede øvelser skal kunne vælges som enkeltøvelser; program builderens
+            // navigation gør onExerciseClick til en no-op under picking.
             isSelecting = isBatchAddMode || selectionMode,
             isSingleSelect = false,
             selectedIds = selectedIds,

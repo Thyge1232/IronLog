@@ -189,10 +189,10 @@ fun WorkoutSessionScreen(
         IronLogConfirmDialog(
             title = "Leave this session?",
             body = "You have unlogged sets. They are kept — jump to today and return to log them later.",
-            confirmLabel = "JUMP TO TODAY",
+            confirmLabel = "Jump to Today",
             onConfirm = { showJumpConfirm = false; onGoToToday() },
             onDismiss = { showJumpConfirm = false },
-            dismissLabel = "STAY",
+            dismissLabel = "Stay",
             destructive = false
         )
     }

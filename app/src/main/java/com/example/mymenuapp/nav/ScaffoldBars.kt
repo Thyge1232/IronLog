@@ -18,12 +18,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,11 +35,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
@@ -58,23 +56,14 @@ internal fun FinishWorkoutBar(
             .fillMaxWidth()
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
     ) {
-        // TextBlue sikrer tilstrækkelig kontrast mod surfaceVariant i begge temaer.
-        OutlinedButton(
+        IronLogSecondaryButton(
+            text = "Finish Workout",
             onClick = onFinish,
-            shape = RoundedCornerShape(8.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = TextBlue
-            ),
+            icon = Icons.Default.Done,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = ScreenPadding, vertical = 8.dp)
-                .height(SecondaryActionHeight)
-        ) {
-            Icon(Icons.Default.Done, null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text("Finish Workout", fontWeight = FontWeight.Bold)
-        }
+        )
     }
 }
 

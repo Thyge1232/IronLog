@@ -135,10 +135,7 @@ fun WorkoutCalendarScreen(
 
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    // TIMER = A: two independent signals. screenMounted = this screen (the only place
-    // the bar renders) is composed; activityVisible = activity not locked/minimized.
-    // Bar visible ⟺ both true → notification hides its number only then. Fixes the
-    // duplicate without regressing locked-screen countdown or the Analytics tab.
+    // TIMER = A: screenMounted + activityVisible styrer, om notificationen skjuler tallet.
     DisposableEffect(lifecycleOwner) {
         viewModel.timerManager.setScreenMounted(true)
         viewModel.timerManager.setActivityVisible(
@@ -200,10 +197,7 @@ fun WorkoutCalendarScreen(
         viewModel.notesSaved.collect { msg -> snackbarHostState.showSnackbar(msg) }
     }
 
-    // dbSyncError has been emitted since the write queue was built and collected by nobody. The
-    // queue carries set toggles — the most frequent write in the app — and on failure it rolls the
-    // page cache back, so a set the lifter had ticked silently un-ticked itself. Long duration:
-    // this says work was NOT saved, and it must outlast a glance.
+    // dbSyncError blev aldrig collectet; den bærer sæt-toggles og skal overleve et blik.
     LaunchedEffect(Unit) {
         viewModel.dbSyncError.collect { msg ->
             snackbarHostState.showSnackbar(message = msg, duration = SnackbarDuration.Long)
@@ -235,12 +229,8 @@ fun WorkoutCalendarScreen(
         viewModel.setBottomNavVisible(!anyExpandedOnSettled)
     }
 
-    // LX2: neither the numpad nor an expanded card had a back-out. Both hide the bottom
-    // navigation, so they present as modal, and BACK left the app instead — verified on the
-    // phone: numpad open, BACK, launcher.
-    //
-    // Mapped as a boolean rather than collecting activeInput itself: activeInput changes on
-    // every keypress, and this sits at screen level.
+    // LX2: numpad og ekspanderet kort skjuler bundnavigationen og skal kunne lukkes med BACK.
+    // Boolean i stedet for activeInput, som ændrer sig ved hvert tastetryk.
     val numpadOpen by remember(viewModel) {
         viewModel.activeInput.map { it != null }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
@@ -383,10 +373,10 @@ fun WorkoutCalendarScreen(
         IronLogConfirmDialog(
             title = "Replace workout?",
             body = "Replacing will delete all logged sets for this day.",
-            confirmLabel = "REPLACE",
+            confirmLabel = "Replace",
             onConfirm = { viewModel.confirmOverwriteWorkout() },
             onDismiss = { viewModel.cancelOverwriteWorkout() },
-            dismissLabel = "KEEP"
+            dismissLabel = "Keep"
         )
     }
     if (uiMeta.showCopyOverwriteDialog) {
@@ -396,10 +386,10 @@ fun WorkoutCalendarScreen(
         IronLogConfirmDialog(
             title = "Replace workout?",
             body = "Replacing will delete all logged sets on $copyLabel.",
-            confirmLabel = "REPLACE",
+            confirmLabel = "Replace",
             onConfirm = { viewModel.confirmCopyOverwrite() },
             onDismiss = { viewModel.cancelCopyOverwrite() },
-            dismissLabel = "KEEP"
+            dismissLabel = "Keep"
         )
     }
 

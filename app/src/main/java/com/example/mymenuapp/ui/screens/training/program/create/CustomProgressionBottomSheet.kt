@@ -148,10 +148,8 @@ fun CustomProgressionBottomSheet(
             .roundToInt()
         backoffScrollState.scrollTo(target)
     }
-    // P14: this editor used to be the only one of the three that discarded silently on a
-    // scrim tap. Same veto as MuscleTargetEditorSheet, and for the same reason it lives in
-    // confirmValueChange rather than onDismissRequest: M3 hides the sheet BEFORE calling
-    // onDismissRequest, so a dialog raised only from there guards a sheet that is already gone.
+    // P14: samme veto som MuscleTargetEditorSheet; M3 skjuler arket før onDismissRequest,
+    // så guarden skal ligge i confirmValueChange.
     val initialStrategy = remember(slot.id, initialJson) { strategy }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     val isDirtyNow by rememberUpdatedState(strategy != initialStrategy)
@@ -173,10 +171,10 @@ fun CustomProgressionBottomSheet(
         IronLogConfirmDialog(
             title = "Discard changes?",
             body = "Discard uncommitted custom progression settings?",
-            confirmLabel = "DISCARD",
+            confirmLabel = "Discard",
             onConfirm = { showDiscardDialog = false; onDismiss() },
             onDismiss = { showDiscardDialog = false },
-            dismissLabel = "KEEP EDITING"
+            dismissLabel = "Keep Editing"
         )
     }
         ModalBottomSheet(
@@ -185,11 +183,7 @@ fun CustomProgressionBottomSheet(
             containerColor = MaterialTheme.colorScheme.surface
         ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // ── HEADER ── outside the scrolling Column, so the sheet keeps its name and the
-            // exercise it is editing while you work down it. Both fit on this device at a normal
-            // type scale, which is exactly why this was easy to miss: the sheet only scrolls once
-            // the type grows or the screen shrinks, and that is when knowing which exercise you
-            // are rewriting matters most.
+            // Header uden for den scrollende Column, så navnet bliver synligt under redigering.
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 16.dp)) {
                 Text(
                     "PROGRESSION MODEL",

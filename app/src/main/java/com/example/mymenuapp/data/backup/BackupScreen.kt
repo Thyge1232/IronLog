@@ -81,7 +81,7 @@ fun BackupScreen(
         IronLogConfirmDialog(
             title = "Restore backup?",
             body = "Restore will overwrite current database with backup file. Current data replaced.",
-            confirmLabel = "RESTORE",
+            confirmLabel = "Restore",
             onConfirm = {
                 val uri = pendingRestoreUri
                 pendingRestoreUri = null
