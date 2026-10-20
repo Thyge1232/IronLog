@@ -69,7 +69,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | **Rute** | `Screen.WorkoutUnified` → `nav/TrainingProgramNavHost.kt:42` |
 | **Skærm** | `ui/screens/training/log/WorkoutCalendarScreen.kt` (924 l.) — sideholder + ark |
 | **Indhold** | `WorkoutSessionScreen.kt:61` (kaldes fra `WorkoutCalendarScreen.kt:713`, kun ved `"ACTIVE"`) |
-| **Komponenter** | `WorkoutSessionComponents.kt` (2.217 l. — `ExerciseGridCard`, `PostSessionFlashScreen`, `PostWorkoutSurveyDialog`), `WorkoutSetRowComponents.kt` (536 l. — `UnifiedSetRow`, `SwipeAdjustCell`, `SetActionPill`), `WorkoutCalendarComponents.kt`, `DateStrip.kt` |
+| **Komponenter** | `WorkoutSessionComponents.kt` (1.832 l. — `ExerciseNotesSheet`, `PostSessionFlashScreen`, `PostWorkoutSurveyDialog`), `ExerciseGridCard.kt` (437 l. — `ExerciseGridCard`, `ExerciseSetCounterBadge`), `WorkoutSetRowComponents.kt` (536 l. — `UnifiedSetRow`, `SwipeAdjustCell`, `SetActionPill`), `WorkoutCalendarComponents.kt`, `DateStrip.kt` |
 | **Ark** | `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `MuscleTargetEditorSheet` (hostes her — filen bor i volume-pakken siden FUS-1), `TemplatePickerBottomSheet` (i `WorkoutCalendarComponents.kt:243`) |
 | **ViewModel** | `WorkoutSessionViewModel.kt` (3.438 l., **15 injicerede afhængigheder**) |
 | **Sideindlæsning** | `WorkoutPageLoader.kt` — `interface` + `DefaultWorkoutPageLoader`, bundet i `di/PageLoaderModule.kt` |
