@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +46,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -318,73 +322,82 @@ internal fun CoachCornerCard(
     }
 }
 
-/**
- * Pinned scope controls: period selection on left, exercise picker on right.
- */
+/** Two-line pinned header: title + actions (56dp), then tab segments + period (48dp). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AnalyticsFilterBar(
+internal fun AnalyticsHeader(
+    title: String,
+    titleMuted: Boolean,
+    onTitleClick: (() -> Unit)?,
+    tabLabels: List<String>,
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
     selectedPeriod: ChartPeriod,
     onSelectPeriod: (ChartPeriod) -> Unit,
-    /** False on the Whole Body tab, where nothing reads the selection. */
-    showExercise: Boolean,
-    /** Null means nothing is selected yet — a different state from [showExercise] being false. */
-    exerciseName: String?,
-    onPickExercise: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {}
 ) {
-    val haptic = LocalHapticFeedback.current
     Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
         Column {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = SecondaryActionHeight)
-                    // 8dp start padding: PeriodPicker carries its own padding for tap target.
-                    .padding(start = 8.dp, end = ScreenPadding),
+                    .heightIn(min = 56.dp)
+                    .padding(start = 8.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                PeriodPicker(
-                    selectedPeriod = selectedPeriod,
-                    onSelectPeriod = onSelectPeriod
-                )
-                if (showExercise) {
-                    Spacer(Modifier.width(4.dp))
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = SecondaryActionHeight)
-                            .clip(RoundedCornerShape(50))
-                            .clickable {
-                                haptic.perform(TouchRole.TICK)
-                                onPickExercise()
-                            }
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        Text(
-                            text = exerciseName ?: "Select exercise",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (exerciseName == null)
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = SecondaryActionHeight)
+                        .clip(RoundedCornerShape(50))
+                        .then(if (onTitleClick != null) Modifier.clickable(onClick = onTitleClick) else Modifier)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (titleMuted) MaterialTheme.colorScheme.onSurfaceVariant
+                        else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (onTitleClick != null) {
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
                             contentDescription = "Change exercise",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 2.dp).size(18.dp)
+                            modifier = Modifier.padding(start = 2.dp).size(24.dp)
                         )
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically, content = actions)
             }
-            HorizontalDivider(
-                thickness = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SecondaryActionHeight)
+                    .padding(start = ScreenPadding, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1f)) {
+                    tabLabels.forEachIndexed { index, label ->
+                        SegmentedButton(
+                            selected = selectedTab == index,
+                            onClick = { onSelectTab(index) },
+                            shape = SegmentedButtonDefaults.itemShape(index, tabLabels.size)
+                        ) {
+                            Text(text = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                PeriodPicker(selectedPeriod = selectedPeriod, onSelectPeriod = onSelectPeriod)
+            }
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
