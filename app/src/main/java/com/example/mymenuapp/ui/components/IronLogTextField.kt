@@ -8,31 +8,28 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 
 /**
- * The one text field. Nine call sites reached for a bare OutlinedTextField instead, and got M3's
- * defaults: a transparent container against this app's grey one, and `outline` where the rest of
- * the app uses `outlineVariant`. Two search boxes in two sheets did not look like each other.
- *
- * Note what is deliberately NOT a parameter: `shape`. One sheet had opted into `shapes.large`
- * while two others kept the default, which is drift rather than intent — three search fields in
- * three sheets and only one different. An escape hatch here would let that happen again, so a
- * genuine exception should add the parameter and say why, rather than find it already open.
+ * The one text field. `shape` is deliberately not a parameter: ad-hoc shapes made three sheets differ.
  */
 @Composable
-private fun ironLogTextFieldColors(emphasizedBorder: Boolean): TextFieldColors =
-    OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        errorContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+private fun ironLogTextFieldColors(emphasizedBorder: Boolean): TextFieldColors {
+    val container = if (emphasizedBorder) MaterialTheme.colorScheme.surfaceContainerHigh
+    else MaterialTheme.colorScheme.surfaceVariant
+    return OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = container,
+        unfocusedContainerColor = container,
+        errorContainerColor = container,
+        disabledContainerColor = container,
         focusedBorderColor = MaterialTheme.colorScheme.primary,
-        unfocusedBorderColor = if (emphasizedBorder) MaterialTheme.colorScheme.outline
+        unfocusedBorderColor = if (emphasizedBorder) Color.Transparent
         else MaterialTheme.colorScheme.outlineVariant,
         errorBorderColor = MaterialTheme.colorScheme.error
     )
+}
 
 @Composable
 internal fun IronLogTextField(
@@ -53,7 +50,7 @@ internal fun IronLogTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
-    emphasizedBorder: Boolean = false,   // #11: søg = primært anker → stærkere kant end formularfelter
+    emphasizedBorder: Boolean = false,   // #11/AF-01: søg = tonalt felt uden hvilekant, primary-kant ved fokus
 ) {
     OutlinedTextField(
         value = value,
@@ -77,13 +74,7 @@ internal fun IronLogTextField(
     )
 }
 
-/**
- * TextFieldValue overload, for the one field that needs to control the selection — the rename
- * dialog pre-selects the whole name so a rename starts by typing over it.
- *
- * Shares [ironLogTextFieldColors] with the String version rather than repeating the palette,
- * because two copies of a colour set is the drift this file exists to end.
- */
+/** TextFieldValue overload for the rename dialog, which pre-selects the name. */
 @Composable
 internal fun IronLogTextField(
     value: TextFieldValue,

@@ -337,7 +337,8 @@ internal fun AnalyticsContent(
             PrimaryTabRow(
                 selectedTabIndex = pagerState.currentPage,
                 containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                divider = {}
             ) {
                 AnalyticsTab.entries.forEachIndexed { index, tab ->
                     Tab(

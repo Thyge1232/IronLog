@@ -205,7 +205,7 @@ internal fun CoachCornerCard(
     val stripIcon = if (highFatigue) Icons.Default.Speed else verdictIcon
     // Threshold interpolated from HIGH_GAP_PERCENT constant.
     val stripText = if (highFatigue) {
-        "HIGH FATIGUE (>${FormGapCalculator.HIGH_GAP_PERCENT.toInt()}%) — recover"
+        "High fatigue (>${FormGapCalculator.HIGH_GAP_PERCENT.toInt()}%) — recover"
     } else verdict.headline
     // One band for label arrow and value colour.
     val volumeBand = 5f
@@ -490,7 +490,7 @@ internal fun AnalyticsExercisePickerSheet(
                 closeContentDescription = "Close exercise picker"
             ) {
                 Text(
-                    "SELECT EXERCISE",
+                    "Select Exercise",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
