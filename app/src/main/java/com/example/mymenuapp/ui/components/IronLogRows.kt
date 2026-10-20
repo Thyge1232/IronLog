@@ -100,7 +100,8 @@ private fun BoxScope.RowDragZone(handle: Modifier) {
 // Sort, eksplicit (ikke colorScheme.scrim: usat rolle). Se docs/program-list/owner_decisions.md FIX-P02-A.
 internal val MenuScrimColor = Color.Black
 
-// alpha 0,50 med 0,45 som gulv (light kant/række 2,64 vs 2,90); sænk ikke. Loft: ≥0,55 giver modal vægt.
+// Light kant/række: 0,40→3,12 (fejler AC1 <3:1), 0,45→2,90 (gulv), 0,50→2,64 · FAB/bg 2,54 · dark 2,00.
+// Sænk ikke under 0,45; loft ≥0,55 giver modal vægt. Se FIX-P02-A.
 internal const val MenuScrimAlpha = 0.50f
 
 // BLD-10: dæmpningen løser fragmenterne, ikke menuens EGEN kant mod grunden — i mørkt tema
@@ -135,7 +136,7 @@ private fun titleColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
 
 @Composable
 private fun subColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    // Valgt rækkes undertitel bruger fuld onPrimaryContainer (ingen 0.7-dæmpning).
+    // #1 (SSOT v7.8, K18): valgt rækkes undertitel bruger fuld onPrimaryContainer (ingen 0.7-dæmpning).
     RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
@@ -180,7 +181,7 @@ internal fun IronLogRow(
         RowEmphasis.Focused -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
         RowEmphasis.Dragging -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
     }
-// Pressed-state + haptik (TICK) på klikbare rækker; LongPress er reserveret til drag-start.
+    // #4 (audit AC3): pressed-state + haptik (TICK) på klikbare rækker; LongPress er reserveret til drag-start (U27).
     val haptic = LocalHapticFeedback.current
     val rowInteractionSource = remember { MutableInteractionSource() }
     val wrappedOnClick = onClick?.let { cb ->
@@ -207,8 +208,7 @@ internal fun IronLogRow(
                         )
                     } else Modifier
                 )
-                .padding(start = startPadding, end = endPadding)
-                .padding(vertical = 8.dp),
+                .padding(start = startPadding, end = endPadding),
             verticalAlignment = Alignment.CenterVertically
         ) {
             leading?.invoke(this)
@@ -229,7 +229,7 @@ internal fun IronLogRow(
     }
 }
 
-// Recency/status er prosa → Inter, ikke mono (K13). 12sp Normal, farve onSurfaceVariant.
+// #2: recency/status er prosa → Inter, ikke mono (K13). 12sp Normal, onSurfaceVariant (≈8,8:1 på background).
 @Composable
 internal fun RowStatus(text: String) {
     Text(
@@ -436,7 +436,7 @@ internal fun RowChevron(expanded: Boolean, targetName: String? = null) {
         targetValue = if (expanded) 180f else 0f,
         label = "rowChevron"
     )
-    // Rækken er klik-målet, så beskrivelsen er eneste skelnen mellem sektioner; [targetName] er valgfri.
+    // BLD-04: rækken er klik-målet, så beskrivelsen er eneste skelnen mellem sektioner; [targetName] er valgfri.
     val verb = if (expanded) "Collapse" else "Expand"
     Icon(
         imageVector = Icons.Default.KeyboardArrowDown,
