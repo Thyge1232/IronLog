@@ -2,8 +2,6 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
@@ -120,7 +118,6 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
-import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
@@ -266,23 +263,6 @@ internal fun AnalyticsContent(
 ) {
     val selectedExerciseName =
         uiState.availableExercises.find { it.id == uiState.selectedExerciseId }?.name
-    // R5: surface the concrete date window the charts plot, so the lifter never has
-    // to count ISO weeks backwards from "today". Computed once per period (remembered);
-    // the per-chart startDate stays local to each card (unchanged, out of R5 scope).
-    val periodStart = remember(uiState.selectedPeriod, today) {
-        val base = today.minusWeeks(uiState.selectedPeriod.weeks.toLong())
-        if (uiState.selectedPeriod.weeks >= 52) base.withDayOfMonth(1)
-        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    }
-    // Dates-only subtitle: lifter-verifiable date span without redundant week count.
-    val dateRangeLabel = remember(periodStart, today, uiState.selectedPeriod) {
-        val crossesYear = periodStart.year != today.year
-        val fmt = if (uiState.selectedPeriod.weeks >= 52 || crossesYear)
-            DateTimeFormatter.ofPattern("MMM d, ''yy", Locale.ENGLISH)
-        else
-            DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
-        "${periodStart.format(fmt)}–${today.format(fmt)}"
-    }
     val snackbarHostState = remember { SnackbarHostState() }
     val pagerState = rememberPagerState(pageCount = { AnalyticsTab.entries.size })
     val scope = rememberCoroutineScope()
@@ -314,67 +294,40 @@ internal fun AnalyticsContent(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            Column {
-                CompactIndustrialTopBar(
-                    title = "Analytics",
-                    // Compact date span readout corresponding to active period.
-                    subtitle = dateRangeLabel,
-                    actions = {
-                        IconButton(onClick = onNavigateToAiExport) {
-                            Icon(
-                                imageVector = Icons.Default.Memory,
-                                contentDescription = "AI export",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+            val onExerciseTab = pagerState.currentPage == AnalyticsTab.Exercise.ordinal
+            AnalyticsHeader(
+                title = if (onExerciseTab) selectedExerciseName ?: "Select exercise" else "Analytics",
+                titleMuted = onExerciseTab && selectedExerciseName == null,
+                onTitleClick = if (onExerciseTab) {
+                    {
+                        haptic.perform(TouchRole.TICK)
+                        showExercisePicker = true
                     }
-                )
-            }
-        }
-    ) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            // Primary topic tab bar with surface container color matching cards.
-            PrimaryTabRow(
-                selectedTabIndex = pagerState.currentPage,
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                divider = {}
-            ) {
-                AnalyticsTab.entries.forEachIndexed { index, tab ->
-                    Tab(
-                        selected = pagerState.currentPage == index,
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            scope.launch { pagerState.animateScrollToPage(index) }
-                        },
-                        text = {
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    )
-                }
-            }
-            // Pinned filter bar: period selector and tab-specific exercise picker.
-            AnalyticsFilterBar(
+                } else null,
+                tabLabels = AnalyticsTab.entries.map { it.label },
+                selectedTab = pagerState.currentPage,
+                onSelectTab = { index ->
+                    haptic.perform(TouchRole.TICK)
+                    scope.launch { pagerState.animateScrollToPage(index) }
+                },
                 selectedPeriod = uiState.selectedPeriod,
                 onSelectPeriod = {
                     haptic.perform(TouchRole.TICK)
                     onSelectPeriod(it)
                 },
-                // currentPage, not targetPage: targetPage flips the moment a drag begins, so the
-                // exercise half would vanish on any stray horizontal touch. currentPage changes
-                // at the halfway point, where the tab underline moves too.
-                showExercise =
-                    AnalyticsTab.entries[pagerState.currentPage] == AnalyticsTab.Exercise,
-                exerciseName = selectedExerciseName,
-                onPickExercise = {
-                    haptic.perform(TouchRole.TICK)
-                    showExercisePicker = true
+                actions = {
+                    IconButton(onClick = onNavigateToAiExport) {
+                        Icon(
+                            imageVector = Icons.Default.Memory,
+                            contentDescription = "AI export",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             )
+        }
+    ) { innerPadding ->
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
             if (uiState.isLoading) {
                 LinearProgressIndicator(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding)
@@ -392,7 +345,7 @@ internal fun AnalyticsContent(
                     when (AnalyticsTab.entries[page]) {
                         // Exercise-specific cards downstream of selected exercise.
                         AnalyticsTab.Exercise -> {
-                            // Pinned in AnalyticsFilterBar rather than scrolling away.
+                            // Pinned in AnalyticsHeader rather than scrolling away.
                             item {
                                 CoachCornerCard(
                                     verdict = uiState.readinessVerdict,
