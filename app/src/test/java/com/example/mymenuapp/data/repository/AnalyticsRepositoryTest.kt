@@ -45,6 +45,24 @@ class AnalyticsRepositoryTest {
     private fun peak(e1rm: Double) =
         AnalyticsDao.PeakCandidate(reps = 3, rpe = null, maxWeight = weightFor(e1rm))
 
+    @Test
+    fun `day labels in one range keep planned and completed status`() = runTest {
+        val start = LocalDate.of(2026, 10, 20)
+        val end = LocalDate.of(2026, 10, 22)
+        val plannedDate = LocalDate.of(2026, 10, 21)
+        val completedDate = LocalDate.of(2026, 10, 20)
+        coEvery { workoutDao.getDayTypesInRange(start, end) } returns listOf(
+            WorkoutDao.DayTypeStatusEntry(plannedDate, "Upper 3 - Speed", isCompleted = false),
+            WorkoutDao.DayTypeStatusEntry(completedDate, "Lower 1", isCompleted = true)
+        )
+
+        val labels = repository.getDayLabelsInRange(start, end)
+
+        assertEquals("Upper 3 - Speed", labels.getValue(plannedDate).dayType)
+        assertFalse(labels.getValue(plannedDate).isCompleted)
+        assertTrue(labels.getValue(completedDate).isCompleted)
+    }
+
     /**
      * A daily top set whose recomputed e1RM is exactly [e1rm]. `estimated1RM` is left at zero on
      * purpose — if the repository ever reads the stored column again instead of recomputing,

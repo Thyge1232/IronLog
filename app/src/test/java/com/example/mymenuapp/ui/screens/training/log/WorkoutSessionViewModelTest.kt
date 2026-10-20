@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import android.content.Context
 import com.example.mymenuapp.data.local.ExerciseDao
+import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -113,6 +114,23 @@ class WorkoutSessionViewModelTest {
 
     private fun activateWeightInput(initialValue: String = "100") {
         viewModel.setActiveInput(1L, 10L, AdjustType.WEIGHT, initialValue)
+    }
+
+    @Test
+    fun `a planned future day and a completed day keep different label status`() {
+        val plannedDate = LocalDate.of(2026, 10, 21)
+        val completedDate = LocalDate.of(2026, 10, 20)
+        coEvery { analyticsRepository.getDayLabelsInRange(any(), any()) } returns mapOf(
+            plannedDate to DayLabel("Upper 3 - Speed", isCompleted = false),
+            completedDate to DayLabel("Lower 1", isCompleted = true)
+        )
+
+        viewModel.preloadDates(setOf(plannedDate, completedDate))
+        settle()
+
+        val labels = viewModel.state.value.dayLabels
+        assertEquals(DayLabel("Upper 3 - Speed", isCompleted = false), labels[plannedDate])
+        assertEquals(DayLabel("Lower 1", isCompleted = true), labels[completedDate])
     }
 
     // ── setting / clearing the active input ─────────────────────────

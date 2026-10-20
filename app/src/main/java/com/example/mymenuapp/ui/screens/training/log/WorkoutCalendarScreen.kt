@@ -68,6 +68,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -107,7 +108,7 @@ fun WorkoutCalendarScreen(
 ) {
     val pageCache by viewModel.pageCacheFlow.collectAsStateWithLifecycle()
     val uiMeta by viewModel.uiMetaFlow.collectAsStateWithLifecycle()
-    val completedDayTypes by viewModel.completedDayTypesFlow.collectAsStateWithLifecycle()
+    val dayLabels by viewModel.dayLabelsFlow.collectAsStateWithLifecycle()
     val recentSessions by viewModel.recentSessionsFlow.collectAsStateWithLifecycle()
 
     val scope = rememberCoroutineScope()
@@ -465,7 +466,7 @@ fun WorkoutCalendarScreen(
                     today = today,
                     pagerState = pagerState,
                     pageToDate = pageToDate,
-                    completedDayTypes = completedDayTypes,
+                    dayLabels = dayLabels,
                     pageCache = pageCache,
                     programName = uiMeta.activeProgramPeriodization?.programName,
                     nextDayTemplateId = uiMeta.nextDayTemplateId,
@@ -569,20 +570,14 @@ fun WorkoutCalendarScreen(
 }
 
 
-/**
- * The calendar's page holder: the date strip plus the swipeable per-day page below it.
- *
- * Extracted from [WorkoutCalendarScreen] so the calendar view can be rendered with fixed state in
- * screenshot tests (no `hiltViewModel`, no coroutines) and so the golden covers the real rendering
- * path. Every action is a parameter; the screen owns the ViewModel wiring, this only draws.
- */
+/** Page holder for the date strip and swipeable day pages; parameter-only so goldens can render it. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
 @Composable
 fun WorkoutCalendarContent(
     today: LocalDate,
     pagerState: PagerState,
     pageToDate: (Int) -> LocalDate,
-    completedDayTypes: Map<LocalDate, String>,
+    dayLabels: Map<LocalDate, DayLabel>,
     pageCache: Map<LocalDate, WorkoutPageState>,
     programName: String?,
     nextDayTemplateId: Long?,
@@ -622,7 +617,7 @@ fun WorkoutCalendarContent(
             DateStrip(
                 today = today,
                 selectedDate = pageToDate(pagerState.currentPage),
-                completedDayTypes = completedDayTypes,
+                dayLabels = dayLabels,
                 onDateSelected = onDateSelected,
                 onSelectedDateTapped = onSelectedDateTapped,
                 modifier = Modifier.fillMaxWidth()

@@ -10,6 +10,7 @@ import com.example.mymenuapp.data.local.PeriodSummaryStats
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.local.WorkoutAggregate
 import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
+import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
@@ -225,6 +226,15 @@ class AnalyticsRepository @Inject constructor(
         analyticsDao.getCompletedDayTypesInRange(start, end)
             .associate { it.scheduledDate to it.dayType }
     }
+
+    suspend fun getDayLabelsInRange(
+        start: LocalDate,
+        end: LocalDate
+    ): Map<LocalDate, DayLabel> = withContext(ioDispatcher) {
+        workoutDao.getDayTypesInRange(start, end)
+            .associate { it.scheduledDate to DayLabel(it.dayType, it.isCompleted) }
+    }
+
     fun getVolumeChartData(startDate: LocalDate, weeks: Int, exerciseId: Long?): Flow<List<AnalyticsChunk>> {
         val endDate = LocalDate.now()
         val importDateCutoff = IMPORT_CUTOFF

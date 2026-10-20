@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
+import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
@@ -197,23 +198,7 @@ data class ScaffoldUiState(
     // survives it, and it already had a subtitle line. isToday lets it stay quiet on today.
     val currentPageDate: LocalDate? = null,
     val currentPageIsToday: Boolean = true,
-    /**
-     * The day's TYPE — "LOWER 2 - HINGE", "UPPER 2 - VOLUME" — for the same reason the date is
-     * here, and it turned out to be the stronger case of the two.
-     *
-     * It exists on screen only inside the date strip, at 8sp, and the strip is one of the two
-     * things that disappear when a card is expanded. So the screen the lifter actually logs in
-     * named neither the date nor what they were training.
-     *
-     * The strip also truncated it to five characters until 2026-08-13, which rendered
-     * "LOWER 2 - HINGE" and "LOWER 3 - SQUAT" identically as "LOWER". Four distinct days in the
-     * owner's rotation were being shown as two, and the strip is where a lifter would look to
-     * tell them apart.
-     *
-     * Comes from the page's own `PlannedWorkout.dayType`, NOT from `completedDayTypes` — see the
-     * note at the assignment. Null on a day with no planned workout, and the line then reads
-     * exactly as it did before.
-     */
+    /** Day type for the top bar, read from the page's own workout, not [dayLabels]. */
     val currentPageDayType: String? = null,
     /**
      * PSM-12: the post-session report covers the whole page while this is true.
@@ -271,7 +256,7 @@ data class UiMetaSnapshot(
 data class WorkoutSessionState(
     val isDeletingWorkout: Boolean = false,
     val recentCompletedSessions: ImmutableList<PlannedWorkout> = persistentListOf(),
-    val completedDayTypes: ImmutableMap<LocalDate, String> = persistentMapOf(),
+    val dayLabels: ImmutableMap<LocalDate, DayLabel> = persistentMapOf(),
     val muscleGroupTargetBaselines: ImmutableMap<MuscleGroup, Int> = persistentMapOf(),
     val currentPageDate: LocalDate = LocalDate.now(),
     val surveySleep: Int = 5,
@@ -517,15 +502,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 isSessionFinished = finished,
                 currentPageDate = currentPageDate,
                 currentPageIsToday = currentPageDate == today,
-                // Read off the page's OWN workout, not `completedDayTypes`. The first attempt used
-                // that map and shipped a change that did nothing on the day it was written for:
-                // the map is filled by `getCompletedDayTypesInRange`, whose SQL ends in
-                // `AND isCompleted = 1`, because the date strip uses it to label days you have
-                // already DONE. Today's session is by definition not one of those, so the top bar
-                // stayed silent on the only day that matters. Caught on the device, not in review.
-                //
-                // `PlannedWorkout.dayType` is populated whether or not the day is finished, and
-                // the page already holds the row, so this needs no query and no new flow.
+                // Top bar reads the page's own dayType: today's session is not completed yet.
                 currentPageDayType = page?.workout?.dayType
             )
         }.distinctUntilChanged().stateIn(
@@ -541,8 +518,8 @@ class WorkoutSessionViewModel @Inject constructor(
     private val pendingBackoffDeletes = ConcurrentHashMap.newKeySet<BackoffKey>()
 
 
-    val completedDayTypesFlow: StateFlow<ImmutableMap<LocalDate, String>> =
-        _state.map { it.completedDayTypes }.distinctUntilChanged().stateIn(
+    val dayLabelsFlow: StateFlow<ImmutableMap<LocalDate, DayLabel>> =
+        _state.map { it.dayLabels }.distinctUntilChanged().stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = persistentMapOf()
@@ -1077,13 +1054,13 @@ class WorkoutSessionViewModel @Inject constructor(
 
     private fun preloadCompletedDayTypes() {
         viewModelScope.launch(ioDispatcher) {
-            val today = LocalDate.now()
+            val today = _reactiveToday.value
             val start = today.minusDays(45)
             val end = today.plusDays(45)
-            val newMap = analyticsRepository.getCompletedDayTypesInRange(start, end)
+            val newLabels = analyticsRepository.getDayLabelsInRange(start, end)
             _state.update { current ->
-                val persistentMap = current.completedDayTypes as PersistentMap<LocalDate, String>
-                current.copy(completedDayTypes = persistentMap.putAll(newMap))
+                val persistentLabels = current.dayLabels as PersistentMap<LocalDate, DayLabel>
+                current.copy(dayLabels = persistentLabels.putAll(newLabels))
             }
         }
     }
@@ -1612,17 +1589,17 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     fun preloadDates(visibleDates: Set<LocalDate>) {
-        val today = LocalDate.now()
+        val today = _reactiveToday.value
         val protectedDates = visibleDates + setOf(today, today.minusDays(1), today.plusDays(1))
         viewModelScope.launch(ioDispatcher) {
             val rangeStart = visibleDates.minOrNull() ?: return@launch
             val rangeEnd = visibleDates.maxOrNull() ?: return@launch
-            val delta = analyticsRepository.getCompletedDayTypesInRange(rangeStart, rangeEnd)
+            val delta = analyticsRepository.getDayLabelsInRange(rangeStart, rangeEnd)
             if (delta.isNotEmpty()) {
                 _state.update { current ->
-                    val persistentMap =
-                        current.completedDayTypes as PersistentMap<LocalDate, String>
-                    current.copy(completedDayTypes = persistentMap.putAll(delta))
+                    val persistentLabels =
+                        current.dayLabels as PersistentMap<LocalDate, DayLabel>
+                    current.copy(dayLabels = persistentLabels.putAll(delta))
                 }
             }
         }
@@ -2864,18 +2841,18 @@ class WorkoutSessionViewModel @Inject constructor(
     fun deleteWorkout(date: LocalDate) {
         viewModelScope.launch {
             _state.update { it.copy(isDeletingWorkout = true) }
-            userPrefsRepository.clearSessionStart()  // ✅ Direkte suspend-kald
+            userPrefsRepository.clearSessionStart()
             val workoutId = _state.value.pageCache[date]?.workout?.id ?: run {
                 _state.update { it.copy(isDeletingWorkout = false) }; return@launch
             }
             _state.update { current ->
                 val persistentCache =
                     current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
-                val persistentDayTypes =
-                    current.completedDayTypes as PersistentMap<LocalDate, String>
+                val persistentLabels =
+                    current.dayLabels as PersistentMap<LocalDate, DayLabel>
                 current.copy(
                     pageCache = persistentCache.put(date, WorkoutPageState.empty(date)),
-                    completedDayTypes = persistentDayTypes.remove(date), // ✅ Fjerner ghost-prik i kalenderen
+                    dayLabels = persistentLabels.remove(date),
                     sessionStartTime = 0L
                 )
             }
@@ -2884,10 +2861,8 @@ class WorkoutSessionViewModel @Inject constructor(
                 loggingRepository.deleteWorkoutCascade(workoutId)
             } catch (e: Exception) {
                 Log.e(TAG, "Delete workout failed", e)
-                // The largest destructive action in the app, and the reload puts an entire
-                // session back on screen with nothing to explain it. That reads as the app having
-                // resurrected a workout by itself, which is a far more alarming thing to see than
-                // "it did not delete".
+                // The reload can put the whole session back with no explanation, which reads as
+                // the app having resurrected it. Say it did not delete.
                 _dbSyncError.trySend("Session not deleted — try again")
                 invalidateCache(date)
             } finally {
@@ -3198,10 +3173,7 @@ class WorkoutSessionViewModel @Inject constructor(
                                     }
                                 } as? ProgressionStrategy.RpeAuto ?: return@forEach
 
-                        // Same resolution as the display path above, deliberately. This used to
-                        // fall back to BLOCK_DEFAULT when the column was empty while the screen
-                        // fell back to inference, so the target shown and the target judged could
-                        // be different numbers for the same slot.
+                        // Same resolution as the display path, so shown and judged targets cannot drift.
                         val preset = resolveProgressionPreset(
                             jsonParser = jsonParser,
                             storedPreset = exercise.progressionPreset,
@@ -3324,24 +3296,14 @@ class WorkoutSessionViewModel @Inject constructor(
 
                 _state.update { current ->
                     val p = current.pageCache[date] ?: return@update current
-                    val persistentDayTypes =
-                        current.completedDayTypes as PersistentMap<LocalDate, String>
+                    val persistentLabels =
+                        current.dayLabels as PersistentMap<LocalDate, DayLabel>
                     val dayType = p.workout?.dayType ?: "Custom"
                     p.workout?.let { w ->
                         val updatesById = targetUpdates.associateBy { it.plannedExerciseId }
                         val mergedExercises = p.exercises.map { exWithSets ->
-                            // `workout.isCompleted` flips to true a few lines below, and
-                            // targetDisplay has to move to the other side of the same either/or —
-                            // `WorkoutPageLoader` branches on exactly this and produces
-                            // completedSummary(). Writing buildTargetDisplay() here instead put
-                            // the next prescription on the emphasized line while the grey line
-                            // under it already said "Next: <the same thing>", until a restart let
-                            // the loader rebuild the page correctly.
-                            //
-                            // Applied BEFORE the update lookup on purpose: rows with no
-                            // progression update took the `?: return@map` exit and kept whatever
-                            // string they were loaded with, which was the open-session form too.
-                            // Both branches were wrong; only one of them was refreshed.
+                            // targetDisplay must flip before the update lookup; rows without an
+                            // update otherwise keep the open-session form.
                             val completed =
                                 exWithSets.copy(targetDisplay = completedSummary(exWithSets.sets))
                             val update =
@@ -3363,7 +3325,10 @@ class WorkoutSessionViewModel @Inject constructor(
                                     workout = w.copy(isCompleted = true),
                                     exercises = mergedExercises
                                 )
-                            ), completedDayTypes = persistentDayTypes.put(date, dayType)
+                            ),
+                            dayLabels = persistentLabels.put(
+                                date, DayLabel(dayType, isCompleted = true)
+                            )
                         )
                     } ?: current
                 }

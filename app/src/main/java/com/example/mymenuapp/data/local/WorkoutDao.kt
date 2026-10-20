@@ -243,6 +243,23 @@ AND pw.scheduledDate = (
         val dayType: String
     )
 
+    @Query("""
+    SELECT scheduledDate, dayType, isCompleted
+    FROM planned_workouts
+    WHERE dayType IS NOT NULL
+      AND scheduledDate BETWEEN :start AND :end
+""")
+    suspend fun getDayTypesInRange(
+        start: LocalDate,
+        end: LocalDate
+    ): List<DayTypeStatusEntry>
+
+    data class DayTypeStatusEntry(
+        val scheduledDate: LocalDate,
+        val dayType: String,
+        val isCompleted: Boolean
+    )
+
     @Query(
         """
         SELECT s.* FROM set_inputs s
