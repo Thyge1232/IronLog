@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 
@@ -45,7 +46,7 @@ internal fun IndustrialSectionCard(
         color = containerColor,
         shape = MaterialTheme.shapes.large,
         border = border,
-        shadowElevation = 0.dp,
+        shadowElevation = CardShadowElevation,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
