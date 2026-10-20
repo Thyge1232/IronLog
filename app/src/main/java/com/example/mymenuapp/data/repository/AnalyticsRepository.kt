@@ -219,19 +219,13 @@ class AnalyticsRepository @Inject constructor(
         }
     }
 
-    suspend fun getCompletedDayTypesInRange(
-        start: LocalDate,
-        end: LocalDate
-    ): Map<LocalDate, String> = withContext(ioDispatcher) {
-        analyticsDao.getCompletedDayTypesInRange(start, end)
-            .associate { it.scheduledDate to it.dayType }
-    }
-
     suspend fun getDayLabelsInRange(
         start: LocalDate,
         end: LocalDate
     ): Map<LocalDate, DayLabel> = withContext(ioDispatcher) {
+        // scheduledDate is not unique; sorting puts completed rows last so they win the date.
         workoutDao.getDayTypesInRange(start, end)
+            .sortedBy { it.isCompleted }
             .associate { it.scheduledDate to DayLabel(it.dayType, it.isCompleted) }
     }
 

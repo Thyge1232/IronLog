@@ -227,23 +227,6 @@ AND pw.scheduledDate = (
     suspend fun getLastCompletedWorkoutByDayId(dayId: Long): PlannedWorkout?
 
     @Query("""
-    SELECT scheduledDate, dayType 
-    FROM planned_workouts 
-    WHERE isCompleted = 1 
-      AND scheduledDate BETWEEN :start AND :end
-      AND dayType IS NOT NULL
-""")
-    suspend fun getCompletedDayTypesInRange(
-        start: LocalDate,
-        end: LocalDate
-    ): List<DayTypeEntry>
-
-    data class DayTypeEntry(
-        val scheduledDate: LocalDate,
-        val dayType: String
-    )
-
-    @Query("""
     SELECT scheduledDate, dayType, isCompleted
     FROM planned_workouts
     WHERE dayType IS NOT NULL

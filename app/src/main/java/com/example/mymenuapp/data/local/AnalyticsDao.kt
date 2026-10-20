@@ -33,25 +33,6 @@ AND pe.isDeleted = 0
     ): PeriodSummaryStats?
 
 
-    data class CompletedDayTypeEntry(
-        val scheduledDate: LocalDate,
-        val dayType: String
-    )
-
-    @Query(
-        """
-    SELECT scheduledDate, dayType
-    FROM planned_workouts
-    WHERE dayType IS NOT NULL
-    AND scheduledDate BETWEEN :start AND :end
-    AND isCompleted = 1
-    """
-    )
-    suspend fun getCompletedDayTypesInRange(
-        start: LocalDate,
-        end: LocalDate
-    ): List<CompletedDayTypeEntry>
-
     @Query(
         """
     SELECT SUM(s.volume) 

@@ -3,6 +3,7 @@ package com.example.mymenuapp.data.repository
 import com.example.mymenuapp.data.local.AnalyticsDao
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.local.DailyRawSet
+import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.data.local.PeriodSummaryStats
@@ -61,6 +62,19 @@ class AnalyticsRepositoryTest {
         assertEquals("Upper 3 - Speed", labels.getValue(plannedDate).dayType)
         assertFalse(labels.getValue(plannedDate).isCompleted)
         assertTrue(labels.getValue(completedDate).isCompleted)
+    }
+
+    @Test
+    fun `completed row wins when two planned workouts share a date`() = runTest {
+        val date = LocalDate.of(2026, 10, 21)
+        coEvery { workoutDao.getDayTypesInRange(date, date) } returns listOf(
+            WorkoutDao.DayTypeStatusEntry(date, "Lower 1", isCompleted = true),
+            WorkoutDao.DayTypeStatusEntry(date, "Upper 3 - Speed", isCompleted = false)
+        )
+
+        val labels = repository.getDayLabelsInRange(date, date)
+
+        assertEquals(DayLabel("Lower 1", isCompleted = true), labels.getValue(date))
     }
 
     /**
