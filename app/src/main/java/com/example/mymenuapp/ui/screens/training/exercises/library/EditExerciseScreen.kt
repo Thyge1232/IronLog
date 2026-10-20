@@ -92,7 +92,6 @@ import com.example.mymenuapp.ui.components.ironLogSecondaryChipColors
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
-import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -314,7 +313,7 @@ fun EditExerciseScreen(
                         val isError = uiState.showValidationErrors && uiState.primaryMuscle == null
                         IndustrialSectionCard(
                             title = "Target Muscles *",
-                            border = if (isError) BorderStroke(1.dp, MaterialTheme.colorScheme.error) else BorderStroke(1.dp, CardHairline),
+                            border = if (isError) BorderStroke(1.dp, MaterialTheme.colorScheme.error) else null,
                             trailing = {
                                 val totalSelected = (if (uiState.primaryMuscle != null) 1 else 0) + uiState.secondaryMuscles.size
                                 if (totalSelected > 0) {
