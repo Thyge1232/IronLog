@@ -29,6 +29,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -354,6 +355,11 @@ val CardHairlineDark = Graphite.copy(alpha = 0.55f)
 val CardHairline: Color
     @Composable
     get() = if (isDark) CardHairlineDark else CardHairlineLight
+
+
+/** Kortskygge: kun lyst tema; usynlig på #0F0F0F. Se DESIGN.md Elevation. */
+val CardShadowElevation: Dp
+    @Composable get() = if (isDark) 0.dp else 2.dp
 
 
 val TextBlueLight = Color(0xFF1E40AF)

@@ -123,6 +123,7 @@ Typografien følger projektets kompakte `K13`-standard i `Theme.kt` (så store t
 ## Elevation, Tonale Flader & Moderne Overlays (Slut med "Wireframe-rammer")
 IronLog undgår "CAD-wireframe"-udseendet (hvor hvert kort, hver tast og hver knap har en hård `1dp` grå streg-ramme):
 - **Tonale flader frem for `1dp`-kasserammer:** Kort, taster (`NumericKeypad`) og inputfelter adskilles primært via `surfaceContainerLow` → `surfaceContainer` → `surfaceContainerHigh`. Brug kun en synlig kant (`primary` / `ControlBorder`) på det **aktive/fokuserede** felt eller hvor to identiske flader mødes.
+- **Kortskygge (`CardShadowElevation`):** `IndustrialSectionCard` har `2.dp` skygge i lyst tema og `0.dp` i mørkt (skygger er usynlige på `#0F0F0F`). `GroupedCardItem` forbliver tonal (skygge pr. række giver sømme).
 - **Sticky Bars, Aktiv Hviletimer & Floating Overlays (`Haze`):** Anvender `dev.chrisbanes.haze:haze` (`1.5.4`) med subtil surface-tint og `1dp` top/bund-hairline, så indhold der scroller ind under top-bar, hviletimer eller bund-bar skaber dybde uden at stjæle ekstra vertikal skærmplads.
 - **Grafer (Data-først, ingen gitter-støj):** Fjern lodrette gitterlinjer; hold vandrette hjælpelinjer solide og afdæmpede (`alpha ≤ 0.14f`), så selve datakurven (`ChartBlue` + subtil vertikal gradient-fill) dominerer visuelt.
 
