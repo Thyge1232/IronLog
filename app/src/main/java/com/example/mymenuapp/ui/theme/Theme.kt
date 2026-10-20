@@ -336,7 +336,7 @@ const val PlaceholderAlpha = 0.65f
 
 /** Alfa til hviledags-dash i datostrippen (sikrer ≥4.5:1 kontrast). */
 val RestDayMarkerAlpha: Float
-    @Composable get() = if (isDark) 0.85f else 0.75f
+    @Composable get() = if (isDark) 0.85f else 0.77f
 
 
 val ScreenPadding = 16.dp

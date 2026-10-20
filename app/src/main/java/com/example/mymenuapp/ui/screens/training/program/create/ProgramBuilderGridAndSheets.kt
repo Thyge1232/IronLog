@@ -413,7 +413,7 @@ fun ExerciseGridRow(
         IronLogConfirmDialog(
             title = "Delete Exercise?",
             body = "Remove ${slot.exerciseName} from this day?",
-            confirmLabel = "DELETE",
+            confirmLabel = "Delete",
             onConfirm = {
                 showDeleteConfirm = false
                 onRemove()
@@ -803,7 +803,7 @@ internal fun ProgressionStrategySheet(
                 IronLogConfirmDialog(
                     title = "Overwrite custom strategy?",
                     body = "Replaces custom RPE, reps, and back-offs with preset values.",
-                    confirmLabel = "OVERWRITE",
+                    confirmLabel = "Overwrite",
                     onConfirm = {
                         val t = pendingOverwrite
                         pendingOverwrite = null
@@ -929,7 +929,7 @@ fun ProgramPeriodizationSheet(
                 maxLines = 1
             )
             Spacer(modifier = Modifier.height(24.dp))
-            IndustrialSectionCard {
+            IndustrialSectionCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Text(
                     "Block Type",
                     style = MaterialTheme.typography.labelSmall,

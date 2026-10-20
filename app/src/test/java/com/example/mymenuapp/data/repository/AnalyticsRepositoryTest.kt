@@ -3,6 +3,7 @@ package com.example.mymenuapp.data.repository
 import com.example.mymenuapp.data.local.AnalyticsDao
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.local.DailyRawSet
+import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.data.local.PeriodSummaryStats
@@ -44,6 +45,37 @@ class AnalyticsRepositoryTest {
     /** A peak candidate whose recomputed e1RM is exactly [e1rm]. */
     private fun peak(e1rm: Double) =
         AnalyticsDao.PeakCandidate(reps = 3, rpe = null, maxWeight = weightFor(e1rm))
+
+    @Test
+    fun `day labels in one range keep planned and completed status`() = runTest {
+        val start = LocalDate.of(2026, 10, 20)
+        val end = LocalDate.of(2026, 10, 22)
+        val plannedDate = LocalDate.of(2026, 10, 21)
+        val completedDate = LocalDate.of(2026, 10, 20)
+        coEvery { workoutDao.getDayTypesInRange(start, end) } returns listOf(
+            WorkoutDao.DayTypeStatusEntry(plannedDate, "Upper 3 - Speed", isCompleted = false),
+            WorkoutDao.DayTypeStatusEntry(completedDate, "Lower 1", isCompleted = true)
+        )
+
+        val labels = repository.getDayLabelsInRange(start, end)
+
+        assertEquals("Upper 3 - Speed", labels.getValue(plannedDate).dayType)
+        assertFalse(labels.getValue(plannedDate).isCompleted)
+        assertTrue(labels.getValue(completedDate).isCompleted)
+    }
+
+    @Test
+    fun `completed row wins when two planned workouts share a date`() = runTest {
+        val date = LocalDate.of(2026, 10, 21)
+        coEvery { workoutDao.getDayTypesInRange(date, date) } returns listOf(
+            WorkoutDao.DayTypeStatusEntry(date, "Lower 1", isCompleted = true),
+            WorkoutDao.DayTypeStatusEntry(date, "Upper 3 - Speed", isCompleted = false)
+        )
+
+        val labels = repository.getDayLabelsInRange(date, date)
+
+        assertEquals(DayLabel("Lower 1", isCompleted = true), labels.getValue(date))
+    }
 
     /**
      * A daily top set whose recomputed e1RM is exactly [e1rm]. `estimated1RM` is left at zero on
