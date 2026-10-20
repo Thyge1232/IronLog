@@ -55,6 +55,11 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.rememberHazeState
 import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -69,7 +74,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
 @Composable
 fun IronLogScaffold(navController: NavHostController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -188,6 +193,7 @@ fun IronLogScaffold(navController: NavHostController) {
             onDismiss = { showDeleteWorkoutConfirm = false }
         )
     }
+    val hazeState = rememberHazeState()
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -362,7 +368,11 @@ fun IronLogScaffold(navController: NavHostController) {
                 }
                 if (showBottomBar) {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.hazeEffect(
+                            state = hazeState,
+                            style = HazeMaterials.thin(MaterialTheme.colorScheme.surface)
+                        ),
+                        containerColor = Color.Transparent,
                         tonalElevation = 0.dp
                     ) {
                         bottomNavItems.forEach { destination ->
@@ -442,7 +452,9 @@ fun IronLogScaffold(navController: NavHostController) {
     ) { innerPadding ->
         TrainingProgramNavHost(
             navController = navController,
-            modifier = Modifier.padding(innerPadding)
+            modifier = Modifier
+                .hazeSource(hazeState)
+                .padding(innerPadding)
         )
     }
 }
