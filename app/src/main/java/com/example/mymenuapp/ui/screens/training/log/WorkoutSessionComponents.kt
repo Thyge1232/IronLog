@@ -1504,7 +1504,7 @@ fun PostWorkoutSurveyDialog(
             }
             Spacer(Modifier.height(24.dp))
             SegmentedGridRow(
-                label = "Sleep Quality",
+                label = "Sleep quality",
                 options = listOf(1, 2, 3, 4, 5),
                 selectedValue = sleep,
                 onValueChange = {
@@ -1516,7 +1516,7 @@ fun PostWorkoutSurveyDialog(
                 endLabel = "Good"
             )
             SegmentedGridRow(
-                label = "Life Stress",
+                label = "Life stress",
                 options = listOf(1, 2, 3, 4, 5),
                 selectedValue = stress,
                 onValueChange = {

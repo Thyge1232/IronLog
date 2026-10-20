@@ -16,7 +16,7 @@ val BlockType.stripCode: String
         BlockType.ACCUMULATION -> "ACC"
         BlockType.INTENSIFICATION -> "INT"
         BlockType.PEAK -> "PEAK"
-        BlockType.DELOAD -> "Deload"
+        BlockType.DELOAD -> "DEL"
     }
 
 /** Stripen er SKEMA-RUM, ikke programmets historik; uger før markøren er inspicerbare, ikke trænede. */

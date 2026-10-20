@@ -230,7 +230,7 @@ fun VolumeCockpitScreen(
                         Spacer(Modifier.height(8.dp))
                         val targetWeek = CyclePlan.cycle[selectedWeek]
                         Text(
-                            text = "SET ${targetWeek.block.stripCode} WK ${targetWeek.weekInBlock} AS CURRENT",
+                            text = "Set ${targetWeek.block.stripCode} · Wk ${targetWeek.weekInBlock} as current",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier

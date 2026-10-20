@@ -37,7 +37,7 @@ class SegmentedGridRowTest {
             var selected by remember { mutableStateOf<Int?>(null) }
             IronLogTheme {
                 SegmentedGridRow(
-                    label = "Sleep Quality",
+                    label = "Sleep quality",
                     options = listOf(1, 2, 3, 4, 5),
                     selectedValue = selected,
                     onValueChange = { reported += it; selected = it },
@@ -62,7 +62,7 @@ class SegmentedGridRowTest {
         compose.setContent {
             IronLogTheme {
                 SegmentedGridRow(
-                    label = "Sleep Quality",
+                    label = "Sleep quality",
                     options = listOf(1, 2, 3, 4, 5),
                     selectedValue = 3,
                     onValueChange = {},
@@ -79,7 +79,7 @@ class SegmentedGridRowTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
         // The scale label is a heading so a screen reader can jump between the three scales
         // instead of swiping through fourteen cells to reach the next one.
-        compose.onNodeWithText("Sleep Quality")
+        compose.onNodeWithText("Sleep quality")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 }
