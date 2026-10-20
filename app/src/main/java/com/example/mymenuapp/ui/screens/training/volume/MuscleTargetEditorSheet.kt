@@ -181,7 +181,7 @@ fun MuscleTargetEditorSheet(
                     modifier = Modifier.heightIn(min = SecondaryActionHeight)
                 ) {
                     Text(
-                        "Undo changes".uppercase(Locale.ENGLISH),
+                        "Undo Changes",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -209,15 +209,7 @@ fun MuscleTargetEditorSheet(
                     val baseline = targetsState[muscle] ?: getDefaultTarget(muscle)
                     val effective = computeEffectiveTarget(muscle, baseline, volumeMultiplier)
                     val isHidden = hiddenMuscles.contains(muscle)
-                    // HIDDEN-AA (SSOT, R3/K24): 0.4f composited onSurface over the white sheet measured
-                    // ≈2.5:1 → AA-fail on bodyLarge SemiBold (= normal text). Raise to the same 0.7f
-                    // receded-floor UnifiedSetRow uses for completed sets (≈6.6:1 on white). Whole-row
-                    // alpha kept on purpose so the hidden row reads as uniformly "receded" — the
-                    // VisibilityOff eye-icon tint below carries the explicit hidden affordance, and the
-                    // stepper staying dimmed-with-the-row reads as "backgrounded", not "disabled" (same
-                    // contract as a completed-but-still-editable set, R4). Alpha-free alternative
-                    // (onSurfaceVariant on name + baseline) is the escape hatch if the composite colour
-                    // ever must go.
+                    // HIDDEN-AA: alpha 0.7f giver ≈6.6:1 (0.4f gav ≈2.5:1); hele rækken dæmpes bevidst.
                     val rowAlpha = if (isHidden) 0.7f else 1f
                     Row(
                         modifier = Modifier
@@ -360,10 +352,7 @@ fun MuscleTargetEditorSheet(
                     }
                 }
             }
-            // ACTIONS — the app's fifth footer bar: Surface + shadowElevation 8dp, plus
-            // footerTopEdge() because in dark the shadow measures 1.10:1 and is not perceptible
-            // (Theme.kt:498). The 24dp Spacer that stood here went with it — a gap above an
-            // edged bar reads as a floating strip, and no sibling bar has one.
+            // Footer med footerTopEdge() (Theme.kt:498); i mørkt er skyggen 1.10:1 og ikke synlig.
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 8.dp,

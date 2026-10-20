@@ -581,7 +581,7 @@ fun EditExerciseScreen(
                 ) {
                     IronLogSheetHeader(onClose = { sheetExpanded = false }, closeContentDescription = "Close brand picker") {
                         Text(
-                            text = "BRAND",
+                            text = "Brand",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Black,
                             color = MaterialTheme.colorScheme.primary,

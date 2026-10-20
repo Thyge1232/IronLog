@@ -117,7 +117,7 @@ fun LogBodyweightSheet(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "LOG BODYWEIGHT",
+                        text = "Log Bodyweight",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
                         letterSpacing = 0.5.sp,
