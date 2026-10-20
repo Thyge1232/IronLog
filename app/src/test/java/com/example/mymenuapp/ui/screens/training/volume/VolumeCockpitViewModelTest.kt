@@ -9,6 +9,7 @@ import com.example.mymenuapp.domain.volume.DayInput
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.SlotInput
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
+import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.every
 import io.mockk.mockk
@@ -27,12 +28,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * T10 (view-state): VolumeCockpitViewModel's persisted tilstand bor i SavedStateHandle —
- * disse tests beviser at uge/mode/expansion overlever process-død (ny VM over samme handle).
- * Frysemaskinen (FOLD/SURFACE/FROZEN) og baseline-undo er slettet i FUS-9b — BaselinesFold
- * er erstattet af den hostede MuscleTargetEditorSheet (FUS-3), som ejer sin egen discard-guard.
- */
+/** T10: persisted view-state (uge, expansion) i SavedStateHandle overlever process-død (ny VM, samme handle). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class VolumeCockpitViewModelTest {
 
@@ -58,7 +54,7 @@ class VolumeCockpitViewModelTest {
         override val programInputs: Flow<ProgramVolumeInputs> = flow
     }
 
-    /** CHEST 12 planlagt (IN_BAND mod target 11), BACK 4 (UNDER) — FOCUS-sortering ≠ frossen. */
+    /** CHEST 12 planlagt (IN_BAND mod target 11), BACK 4 (UNDER) — enum-orden ≠ alfabetisk. */
     private fun sampleInputs() = ProgramVolumeInputs(
         days = listOf(DayInput(0, "Dag A", 0, false), DayInput(1, "Dag B", 1, false)),
         slots = listOf(
@@ -117,18 +113,18 @@ class VolumeCockpitViewModelTest {
         assertNull(v.expandedMuscle.value)
     }
 
-    // ── T10: view-mode ────────────────────────────────────────────────────
+    // ── VC-SORT ───────────────────────────────────────────────────────────
 
     @Test
-    fun `view mode survives a new viewmodel on the same handle`() = runTest(testDispatcher) {
-        val handle = SavedStateHandle()
-        val v = vm(handle)
-        assertEquals(VolumeCockpitViewModel.ViewMode.FOCUS, v.viewMode.value)
+    fun `ledger rows are always alphabetical by displayed muscle name`() = runTest(testDispatcher) {
+        val v = vm()
+        collect(v, backgroundScope)
+        v.bind(FakeHost(MutableStateFlow(sampleInputs())))
+        advanceUntilIdle()
 
-        v.setViewMode(VolumeCockpitViewModel.ViewMode.OVERBLIK)
-
-        val v2 = vm(handle)   // process-død: samme handle, ny VM
-        assertEquals(VolumeCockpitViewModel.ViewMode.OVERBLIK, v2.viewMode.value)
+        val names = v.state.value!!.rows.map { it.muscle.displayName() }
+        assertEquals(names.sorted(), names)
+        assertEquals(true, names.indexOf("Back") < names.indexOf("Chest")) // enum: CHEST før BACK
     }
 
     // ── State ─────────────────────────────────────────────────────────────

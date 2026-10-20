@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.LedgerRow
@@ -73,12 +74,6 @@ class VolumeCockpitViewModel @Inject constructor(
             if (expandedRaw.value == muscle.name) null else muscle.name)
     }
 
-    val viewMode: StateFlow<ViewMode> =
-        savedStateHandle.getStateFlow(KEY_MODE, ViewMode.FOCUS.name)
-            .map { runCatching { ViewMode.valueOf(it) }.getOrDefault(ViewMode.FOCUS) }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, ViewMode.FOCUS)
-    fun setViewMode(m: ViewMode) { savedStateHandle.set(KEY_MODE, m.name) }
-
     // #6: Fejlhåndtering på baselines-flow
     private val baselinesError = MutableStateFlow(false)
 
@@ -121,17 +116,13 @@ class VolumeCockpitViewModel @Inject constructor(
     }
 
     val state: StateFlow<CockpitState?> =
-        combine(inputs, rawBaselines, selectedWeekIndex, viewMode, baselinesError) {
-                inp, bases, weekIdx, mode, hasErr ->
+        combine(inputs, rawBaselines, selectedWeekIndex, baselinesError) {
+                inp, bases, weekIdx, hasErr ->
             if (inp == null) return@combine null
             withContext(defaultDispatcher) {
                 val wk = CyclePlan.cycle[weekIdx]
                 val unsorted = PlannedVolumeCalculator.computeLedger(inp, bases, wk)
-                val sorted = if (mode == ViewMode.FOCUS) unsorted.sortedWith(
-                    compareByDescending<LedgerRow> { it.status != VolumeRowStatus.IN_BAND }
-                        .thenByDescending { kotlin.math.abs(it.deltaPercent) }
-                )
-                else unsorted.sortedBy { it.muscle.ordinal }
+                val sorted = unsorted.sortedBy { it.muscle.displayName() } // VC-SORT: altid alfabetisk
                 val week1Rows = PlannedVolumeCalculator
                     .computeLedger(inp, bases, CyclePlan.cycle.first())
                 val delta = computeDeltaLine(unsorted, week1Rows, CyclePlan.cycle.first())
@@ -149,11 +140,8 @@ class VolumeCockpitViewModel @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    enum class ViewMode { FOCUS, OVERBLIK }
-
     companion object {
         private const val KEY_WEEK = "vc_week"
-        private const val KEY_MODE = "vc_mode"
         private const val KEY_EXPANDED = "vc_expanded"
     }
 }
