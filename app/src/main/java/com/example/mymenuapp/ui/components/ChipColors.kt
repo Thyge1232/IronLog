@@ -129,8 +129,8 @@ internal fun IronLogFilterChip(
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
         colors = colors,
-        // CH-01: tonal flade bærer uvalgt affordance; kun deaktiveret-valgt beholder kanten (A14).
-        border = if (selected && !enabled) BorderStroke(1.dp, SlateGray) else null
+        // CH-01: tonal flade bærer uvalgt affordance; deaktiveret beholder kanten (A14).
+        border = if (enabled) null else BorderStroke(1.dp, SlateGray)
     )
 }
 
