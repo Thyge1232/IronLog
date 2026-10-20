@@ -60,7 +60,7 @@ import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import androidx.compose.ui.semantics.contentDescription
 // LX20: delt scrollAwareFadeEdges fra ui/components/FadeEdges.kt; kaldet sætter absolut bredde.
-// Se docs/komponenter/owner_decisions.md LX20.
+// Se docs/arkiv/2026-08-09/ledgers/modelsheet-loggings/implementation_log.md (LX20).
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -116,7 +116,7 @@ fun NoWorkoutContent(
 
 
 /**
- * Hard sets per muscle over rotationen for dagen på skærmen (ikke kalenderugen).
+ * Hard sets per muscle over the rotation containing the day on screen (not its calendar week).
  */
 @Composable
 fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
