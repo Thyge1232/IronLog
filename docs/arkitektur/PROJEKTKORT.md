@@ -126,7 +126,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 
 ### LIBRARY (bundfane 4)
 
-`ExerciseLibraryScreen.kt` (1.160 l.) → `ExerciseLibraryViewModel` → `ExerciseRepository` → `ExerciseDao`.
+`ExerciseLibraryScreen.kt` (595 l.; utdraget: `ExerciseLibraryList.kt` liste + rækker, `BrandPickerBottomSheet.kt`) → `ExerciseLibraryViewModel` → `ExerciseRepository` → `ExerciseDao`.
 Redigering: `Screen.EditExercise(exerciseId)`, `-1L` = ny. `EditExerciseScreen` (702 l.) → `EditExerciseViewModel`.
 Udvælgelse tilbage til LOG går gennem `savedStateHandle["selected_exercises"]`, ikke gennem en delt VM.
 Tests: `ExerciseLibraryViewModelTest`, `ExerciseLibrarySemanticsTest`, `EditExerciseViewModelTest`, `ExerciseDisplayNameTest`, `RecencyBucketTest`, `LastPerformanceLabelTest`, `ExerciseLibraryScreenshotTest`, `EditExerciseScreenshotTest`.
