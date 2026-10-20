@@ -408,7 +408,7 @@ fun AiExportScreenContent(
                     selectedTabIndex = selectedStudioTab,
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.primary,
-                    divider = { HorizontalDivider(color = ControlBorder) }
+                    divider = {}
                 ) {
                     Tab(
                         selected = selectedStudioTab == 0,
@@ -950,11 +950,8 @@ private fun AiExportExercisePickerSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-      // A18: arkets egen SnackbarHost ligger OVENPÅ indholdet, ikke i kolonnen.
-      // Som child ville den koste 12dp af griddets højde, fordi spacedBy sætter
-      // mellemrum omkring hver child — også en tom en. En snackbar skal dække,
-      // ikke skubbe. Afstanden op fra bunden er Done-knappens egen højde plus
-      // kolonnens bundpadding, så den lander lige over knappen frem for på den.
+      // A18: snackbar ligger oven på indholdet; som child ville spacedBy koste 12dp højde.
+      // Afstand = Done-knappens højde + bundpadding.
       Box(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -966,7 +963,7 @@ private fun AiExportExercisePickerSheet(
         ) {
             IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close exercise filter") {
                 Text(
-                    text = "EXERCISE FILTER",
+                    text = "Exercise Filter",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -1018,10 +1015,7 @@ private fun AiExportExercisePickerSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Quick‑actions med dynamisk tilstand og antals-label
-            // A6: `padding(vertical = 4.dp)` lå oven på kolonnens spacedBy(12.dp) og
-            // gav 8dp dobbelt-afstand omkring netop denne række. De 8dp går nu til
-            // griddet, som er det eneste her der kan bruge dem.
+            // A6: ingen egen vertical-padding; kolonnens spacedBy(12.dp) giver afstanden, resten går til griddet.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1072,13 +1066,8 @@ private fun AiExportExercisePickerSheet(
                     )
                 }
             } else {
-                // A6: fast 400dp gav 4,5 af 13 rækker. fillMaxHeight kan ikke bruges
-                // (BUG-008: cirkulær constraint i et ark der wrapper indhold), så
-                // loftet er en andel af VINDUET — 0,65, da 787dp ≠ skærmens 873dp.
-                //
-                // Målt frem for regnet denne gang: rækkeafstanden er 197px = 71,6dp,
-                // ikke 72dp glat, og griddets loft er det eneste der binder — at fjerne
-                // 8dp padding fra søskende gjorde kun arket lavere.
+                // A6/BUG-008: loft = 0,65 af VINDUET (fillMaxHeight giver cirkulær constraint i arket).
+                // Målt: rækkeafstand 71,6dp; kun griddets loft binder.
                 val maxGridHeight = (LocalConfiguration.current.screenHeightDp * 0.65f).dp
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 148.dp),
@@ -1201,10 +1190,7 @@ private fun AiExportExercisePickerSheet(
 
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
-// UI2-#16: de tre sektioner er nu hvert sit kort, så sektionsnavnet bæres af
-// korttitlen ligesom på Create Exercise. De blå 11sp mono-labels er væk, og med
-// dem det ekstra `padding(horizontal = 4.dp)` der rykkede hele kortets indhold
-// 4dp længere ind end alle andre kort — inklusive dets egen titel.
+// UI2-#16: sektionsnavnet bæres af korttitlen; ingen ekstra horizontal-padding.
 
 @Composable
 private fun ResponseLanguageContent(
@@ -1494,13 +1480,8 @@ private fun PeriodPresetsRow(
     val today = remember { LocalDate.now() }
     val presets = remember(today) { periodPresets(today) }
     val isCustom = currentRange != null && presets.none { it.second == currentRange }
-    // UI2-#16: teksten lovede "per ISO week". Exporten blev lagt om til at skære
-    // på rotationer 2026-08-10, så skærmen fortalte noget andet end det dokument
-    // den laver. Den falder stadig tilbage til kalenderuger når en rotation ikke
-    // kan forankres, og det kan aflæses direkte: WeeklyVolumeData.label er kun
-    // sat når rotations-opdelingen faktisk blev brugt. Derfor udledes ordet af
-    // state i stedet for at være en fast streng, der uundgåeligt bliver forkert
-    // i den ene af de to tilstande.
+    // UI2-#16: ordet udledes af state: WeeklyVolumeData.label er kun sat når rotations-opdeling blev brugt,
+    // ellers falder exporten tilbage til kalenderuger.
     val bucket = if (isRotationBased) "rotation" else "calendar week"
     val helpText = remember(currentRange, presets, isCustom, today, bucket) {
         val shortFmt = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
@@ -1546,10 +1527,7 @@ private fun PeriodPresetsRow(
             )
         }
         if (helpText != null) {
-            // UI2-#16: var mono (DataFontFamily). Den anden hjælpetekst på skærmen
-            // — granularity-forklaringen — er proportional, og de to har samme
-            // rolle og sidder samme sted i forhold til deres chip-række. Der er
-            // ingen tabeldata i nogen af dem, så mono var den forkerte af de to.
+            // UI2-#16: proportional (ikke mono) som granularity-forklaringen; ingen tabeldata.
             Text(
                 text = helpText,
                 style = MaterialTheme.typography.bodyMedium,
@@ -1663,11 +1641,8 @@ private fun AiImportSection(
                     ) {
                         Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        // GOLD-03: "Paste" og ikke "Paste from clipboard". Med maxLines = 1 og
-                        // Compose's default TextOverflow.Clip klippede labelen til "Paste from"
-                        // uden ellipse, saa snart ANALYZE dukkede op i samme Row og tog sin
-                        // weight(0.6f). Ikonet er en clipboard og baerer resten. Ellipsis staar
-                        // som vagt, ikke som loesning.
+                        // GOLD-03: "Paste" frem for "Paste from clipboard"; Clip klippede labelen når ANALYZE tog weight(0.6f).
+                        // Ikonet bærer resten.
                         Text("Paste", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     }
 
