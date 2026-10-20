@@ -7,6 +7,8 @@ description: Skriv, ret og verificér tests for IronLog-kode. Brug når opgaven 
 
 Du skriver og vedligeholder de tests der holder implementeringen ærlig (kører på **Flash**: opencode, `AGENTS.md` *Hvem gør hvad*). Denne skill bygger oven på `AGENTS.md` og `docs/arkitektur/SKABELONER.md` — hvor de taler, vinder de.
 
+Ved Compose UI-tests: læs også `.agents/skills/compose-ui-testing-patterns/SKILL.md` — denne skill og AGENTS.md vinder ved modstrid (goldens, `runTest`-fælder).
+
 ## 1. Inputs & Forudsætninger
 
 Læs før du skriver:

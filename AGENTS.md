@@ -16,7 +16,7 @@
 | `docs/<skærm>/owner_decisions.md`, `implementation_log.md`, `qa-report.md` | ejerbeslutninger (inkl. fravalg), kandidatfund, QA-domme og handoffs | åbne poster lukkes i **samme commit** som rettelsen; afsluttede runder arkiveres til `docs/arkiv/` |
 | `docs/arkitektur/SKABELONER.md` & `REGLER-HISTORIK-OG-BAGGRUND.md` | faste skabeloner (briefs, aflevering, handoffs, logs, kommentarer) + historiske regler 1–31 | når en skabelon eller nummereret regel tilføjes |
 
-**Hvor tingene ligger:** `app/src/main/java/com/example/mymenuapp/` (`data/local/` Room DAOs/entities · `data/repository/` domæne-repositories · `domain/` ren forretningslogik · `ui/screens/<feature>/` Compose + `@HiltViewModel` · `ui/theme/` tokens · `di/` Hilt-moduler; package er `com.example.mymenuapp`, `applicationId` er `com.example.ironlog`) · `app/src/test/screenshots/` (Roborazzi-goldens) · `.agents/skills/` (SSOT for projektets 14 skills; spejles til `.claude/skills/` via `sync-agent-rules.sh`) · `tools/` (`open-items.sh`, `detect_antipatterns.py`, `new-worktree.sh`, `sync-agent-rules.sh`).
+**Hvor tingene ligger:** `app/src/main/java/com/example/mymenuapp/` (`data/local/` Room DAOs/entities · `data/repository/` domæne-repositories · `domain/` ren forretningslogik · `ui/screens/<feature>/` Compose + `@HiltViewModel` · `ui/theme/` tokens · `di/` Hilt-moduler; package er `com.example.mymenuapp`, `applicationId` er `com.example.ironlog`) · `app/src/test/screenshots/` (Roborazzi-goldens) · `.agents/skills/` (SSOT for projektets 17 skills; spejles til `.claude/skills/` via `sync-agent-rules.sh`) · `tools/` (`open-items.sh`, `detect_antipatterns.py`, `new-worktree.sh`, `sync-agent-rules.sh`).
 
 ## 2. Skillene
 
@@ -37,6 +37,7 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 | `run-ironlog` | appen skal **bygges, installeres og køres på den fysiske telefon** via ADB med screenshots og UI-dump |
 | `holistic-app-review` | **hele softwaresystemet** skal vurderes på tværs af 5 søjler (`docs/system-review/`; Argon) |
 | `training-product-review` | appen skal analyseres som **samlet træningssystem** (SFRA, periodisering, decision mapping; `docs/product-review/`; Argon) |
+| `compose-component-design` · `compose-state-and-effects` · `compose-ui-testing-patterns` | en **fælles Compose-komponent** designes (slots/modifier), **state/effects** flyttes, eller **små UI-tests** skrives; upstream `chrisbanes/skills@0bd44a0` (Apache-2.0, se `UPSTREAM.md`); underordnet `ui-builder`/`testing` og AGENTS.md |
 | `retro` | **sessionen, workflowet, skills, tokenforbrug eller `AGENTS.md`** skal evalueres og rettes i samme tur (Argon) |
 
 ## 3. Bindende regler
