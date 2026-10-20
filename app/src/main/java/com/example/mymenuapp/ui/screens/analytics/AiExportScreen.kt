@@ -903,7 +903,8 @@ private fun TrendExerciseSection(
                 leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 label = { Text("Add exercise", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) },
                 colors = ironLogAssistChipOutlineColors(),
-                border = BorderStroke(1.dp, ControlBorder),
+                // null, ikke udeladt: M3's default er en 1dp outline (CH-01: tonal uden kant).
+                border = null,
                 shape = RoundedCornerShape(50),
                 modifier = Modifier.heightIn(min = ChipMinHeight)
             )
