@@ -137,10 +137,7 @@ fun QuickExercisePickerSheet(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        // P17: imePadding, not just navigationBarsPadding. The search field and the confirm
-        // button live in this same column, so typing a query put the soft keyboard on top of
-        // "Add N Exercises" — the one control the sheet exists to reach. Same fix and same
-        // reason as the notes sheet's footer (#10) and EditExercise's SAVE bar (A#8).
+        // P17: imePadding too: the soft keyboard otherwise covers the "Add N Exercises" button.
         Column(modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
@@ -155,7 +152,7 @@ fun QuickExercisePickerSheet(
                     closeContentDescription = if (isSwapMode) "Close swap exercise" else "Close add exercises"
                 ) {
                     Text(
-                        text = if (isSwapMode) "SWAP EXERCISE" else "ADD EXERCISES",
+                        text = if (isSwapMode) "Swap Exercise" else "Add Exercises",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Black,
                         color = MaterialTheme.colorScheme.onSurface,
