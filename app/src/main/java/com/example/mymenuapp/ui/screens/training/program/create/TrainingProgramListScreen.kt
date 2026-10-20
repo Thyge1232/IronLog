@@ -290,7 +290,7 @@ fun TrainingProgramListScreen(
                     }
                     itemsIndexed(
                         items = activePrograms,
-                        key = { it.program.id }
+                        key = { _, summary -> summary.program.id }
                     ) { index, summary ->
                         GroupedCardItem(index = index, count = activePrograms.size) {
                             ProgramRow(
@@ -343,7 +343,7 @@ fun TrainingProgramListScreen(
                     }
                     itemsIndexed(
                         items = inactivePrograms,
-                        key = { it.program.id }
+                        key = { _, summary -> summary.program.id }
                     ) { index, summary ->
                         GroupedCardItem(index = index, count = inactivePrograms.size) {
                             ProgramRow(
