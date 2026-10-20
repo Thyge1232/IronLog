@@ -4,16 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,14 +14,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -37,15 +27,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,9 +42,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +55,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -79,7 +63,6 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -112,27 +95,19 @@ import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
-import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSettingRow
-import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.menuScrim
-import com.example.mymenuapp.ui.components.RowMenuHeader
-import com.example.mymenuapp.ui.components.RowSubtitle
-import com.example.mymenuapp.ui.components.RowTitle
-import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.MenuBorder
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -412,12 +387,12 @@ fun ProgramBuilderContent(
     }
 
     if (showActiveSaveConfirm) {
-        // destructive = false: this one already used a plain SAVE rather than an error-tinted
+        // destructive = false: this one already used a plain Save rather than an error-tinted
         // label, because saving a programme destroys nothing — the body says so outright.
         IronLogConfirmDialog(
             title = "Save changes to active program?",
             body = "Logged sets remain unchanged.",
-            confirmLabel = "SAVE",
+            confirmLabel = "Save",
             onConfirm = {
                 showActiveSaveConfirm = false
                 actions.onSaveProgramFinal()
@@ -435,7 +410,7 @@ fun ProgramBuilderContent(
         IronLogConfirmDialog(
             title = "Delete $deleteDayName?",
             body = "All exercises in this day will be removed.",
-            confirmLabel = "DELETE",
+            confirmLabel = "Delete",
             onConfirm = { actions.onConfirmDeleteDay() },
             onDismiss = { actions.onCancelDeleteDay() }
         )
@@ -749,7 +724,7 @@ fun ProgramBuilderContent(
                 uiState.days.forEachIndexed { index, day ->
                     if (index > 0) {
                         item(key = "day_spacer_${day.id}") {
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
                     }
 
@@ -758,7 +733,7 @@ fun ProgramBuilderContent(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .background(MaterialTheme.colorScheme.background)
                                 .menuScrim(anyDayMenuOpen && openDayMenuId != day.id)
                         ) {
                             Column {
@@ -770,42 +745,51 @@ fun ProgramBuilderContent(
                                         }
                                     }
                                     val dayIndex = uiState.days.indexOfFirst { it.id == day.id }
+                                    val dayShape = MaterialTheme.shapes.large
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                                            .semantics {
-                                                customActions = listOfNotNull(
-                                                    if (dayIndex > 0) {
-                                                        CustomAccessibilityAction("Move ${day.name} up") {
-                                                            actions.onReorderDay(day.id, uiState.days[dayIndex - 1].id)
-                                                            true
-                                                        }
-                                                    } else null,
-                                                    if (dayIndex in 0 until uiState.days.lastIndex) {
-                                                        CustomAccessibilityAction("Move ${day.name} down") {
-                                                            actions.onReorderDay(day.id, uiState.days[dayIndex + 1].id)
-                                                            true
-                                                        }
-                                                    } else null
-                                                )
-                                            }
+                                            .padding(horizontal = ScreenPadding)
+                                            .clip(dayShape)
+                                            .background(MaterialTheme.colorScheme.surfaceContainer)
                                     ) {
-                                        DayHeader(
-                                            day = day,
-                                            isExpanded = uiState.expandedDayId == day.id,
-                                            dragHandleModifier = Modifier.longPressDraggableHandle(),
-                                            isMenuOpen = openDayMenuId == day.id,
-                                            onMenuOpen = { openDayMenuId = day.id },
-                                            onMenuDismiss = { openDayMenuId = null },
-                                            onToggle = {
-                                                haptic.perform(TouchRole.TICK)
-                                                actions.onToggleDayExpanded(day.id)
-                                            },
-                                            onNameChange = { actions.onUpdateDayName(day.id, it) },
-                                            onAddExercise = { actions.onAddExercise(day.id) },
-                                            onRemoveDay = { actions.onRequestDeleteDay(day.id) }
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
+                                                .semantics {
+                                                    customActions = listOfNotNull(
+                                                        if (dayIndex > 0) {
+                                                            CustomAccessibilityAction("Move ${day.name} up") {
+                                                                actions.onReorderDay(day.id, uiState.days[dayIndex - 1].id)
+                                                                true
+                                                            }
+                                                        } else null,
+                                                        if (dayIndex in 0 until uiState.days.lastIndex) {
+                                                            CustomAccessibilityAction("Move ${day.name} down") {
+                                                                actions.onReorderDay(day.id, uiState.days[dayIndex + 1].id)
+                                                                true
+                                                            }
+                                                        } else null
+                                                    )
+                                                }
+                                        ) {
+                                            DayHeader(
+                                                day = day,
+                                                isExpanded = uiState.expandedDayId == day.id,
+                                                dragHandleModifier = Modifier.longPressDraggableHandle(),
+                                                isMenuOpen = openDayMenuId == day.id,
+                                                onMenuOpen = { openDayMenuId = day.id },
+                                                onMenuDismiss = { openDayMenuId = null },
+                                                onToggle = {
+                                                    haptic.perform(TouchRole.TICK)
+                                                    actions.onToggleDayExpanded(day.id)
+                                                },
+                                                onNameChange = { actions.onUpdateDayName(day.id, it) },
+                                                onAddExercise = { actions.onAddExercise(day.id) },
+                                                onRemoveDay = { actions.onRequestDeleteDay(day.id) }
+                                            )
+                                        }
                                     }
                                 }
                                 if (uiState.expandedDayId == day.id) {
@@ -1041,182 +1025,6 @@ private fun dayHeaderIndex(
     }
     return -1
 }
-
-@Composable
-fun DayHeader(
-    day: WorkoutDayDraft,
-    isExpanded: Boolean,
-    onToggle: () -> Unit,
-    onNameChange: (String) -> Unit,
-    onAddExercise: () -> Unit,
-    onRemoveDay: () -> Unit,
-    dragHandleModifier: Modifier? = null,
-    // BLD-07: Menu openness hoisted to identify origin row and avoid dimming it.
-    isMenuOpen: Boolean = false,
-    onMenuOpen: () -> Unit = {},
-    onMenuDismiss: () -> Unit = {}
-) {
-    var showRenameDialog by rememberSaveable { mutableStateOf(false) }
-    var renameText by remember(day.name) { mutableStateOf(day.name) }
-    val haptic = LocalHapticFeedback.current
-    IronLogGroupHeader(
-        expanded = isExpanded,
-        onClick = onToggle,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-        horizontalPadding = ScreenPadding,
-        dragHandleModifier = dragHandleModifier,
-        // BLD-04: chevronTargetName distinguishes collapsed days for screen readers.
-        chevronTargetName = day.name,
-        content = {
-            Column {
-                RowTitle(text = day.name)
-                val count = day.exercises.size
-                RowSubtitle(text = "$count ${if (count == 1) "Exercise" else "Exercises"}")
-            }
-        },
-        trailing = {
-            // PB5: 8dp spacing on both sides of menu icon for balanced clearance.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clickable {
-                            haptic.perform(TouchRole.TICK)
-                            onAddExercise()
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    // PB5: Secondary button recipe (tonal primaryContainer at 0.35 with outline border).
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        shape = RoundedCornerShape(4.dp),
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Default.Add,
-                                "Add exercise to ${day.name}",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-                Box {
-                    RowTrailingIconButton(
-                        onClick = onMenuOpen,
-                        icon = Icons.Default.MoreVert,
-                        contentDescription = "More options for ${day.name}"
-                    )
-                    DropdownMenu(
-                        expanded = isMenuOpen,
-                        onDismissRequest = onMenuDismiss,
-                        border = MenuBorder
-                    ) {
-                        // BLD-02: Header names the day for clear context before action.
-                        RowMenuHeader(day.name)
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text("Rename Day") },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                onMenuDismiss()
-                                renameText = day.name
-                                showRenameDialog = true
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Delete Day", color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            onClick = {
-                                haptic.perform(TouchRole.REJECT)
-                                onMenuDismiss()
-                                onRemoveDay()
-                            }
-                        )
-                    }
-                }
-            }
-        }
-    )
-    if (showRenameDialog) {
-        // P30: Auto-focus and keyboard confirm for single-handed rename flow.
-        val renameFocus = remember { FocusRequester() }
-        val commitRename = {
-            if (renameText.isNotBlank()) {
-                haptic.perform(TouchRole.COMMIT)
-                onNameChange(renameText.trim())
-            }
-            showRenameDialog = false
-        }
-        LaunchedEffect(Unit) { renameFocus.requestFocus() }
-        AlertDialog(
-            onDismissRequest = {
-                haptic.perform(TouchRole.TICK)
-                showRenameDialog = false
-            },
-            title = {
-                Text(
-                    text = "Rename Day",
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() }
-                )
-            },
-            text = {
-                IronLogTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    label = { Text("Day Name") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { commitRename() }),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .focusRequester(renameFocus)
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = commitRename,
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) {
-                    Text("SAVE", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        showRenameDialog = false
-                    },
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) {
-                    Text("CANCEL")
-                }
-            }
-        )
-    }
-}
-
 
 internal data class VolumeSummary(
     val rows: List<LedgerRow>,
