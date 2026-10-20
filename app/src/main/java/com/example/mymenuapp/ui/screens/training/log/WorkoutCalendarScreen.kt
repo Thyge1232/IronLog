@@ -273,6 +273,11 @@ fun WorkoutCalendarScreen(
             selectedIds = uiMeta.exercisePickerSelected,
             searchQuery = uiMeta.exercisePickerQuery,
             isSwapMode = swappingPlannedExerciseId != null,
+            today = today,
+            replacing = swappingPlannedExerciseId?.let { swapId ->
+                exercisePickerTargetDate?.let { pageCache[it] }?.exercises
+                    ?.firstOrNull { it.exercise.id == swapId }?.template
+            },
             onSearchChange = { viewModel.filterExercisePicker(it) },
             onToggle = { id ->
                 if (swappingPlannedExerciseId != null) {
@@ -797,23 +802,6 @@ private fun NumpadOverlay(
 
 /**
  * Jump to any date, in the app's own language.
- *
- * `DatePickerDialog` is a platform component, and it localises itself twice over: the month and
- * weekday names come from the CalendarModel's locale, and the "Select date" title comes from
- * Material's own string resources. Both resolve from the DEVICE, so on a Danish phone the sheet
- * read "Vælg dato" and "august 2026" above our own "Cancel" and "Choose" — one dialog, two
- * languages. Every other screen in this app is English on purpose.
- *
- * Overriding one of the two is not enough, and which one you would reach for first is the trap:
- * read from the 1.4.0 sources rather than guessed at.
- *
- *  - `defaultLocale()` — what the calendar grid is built from — is
- *    `LocalConfiguration.current.locales[0]`.
- *  - `getString(Strings.DatePickerTitle)` — the title — is `LocalContext.current.resources`.
- *
- * So both locals are provided. The state is created INSIDE the override because
- * `rememberDatePickerState` resolves the locale once, at construction, and a state built outside
- * would keep the Danish calendar however the strings were dressed.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -858,7 +846,6 @@ private fun JumpToDateDialog(
                             // UTC, not the system zone. DatePicker hands back UTC midnight for the
                             // chosen day; reading it in a zone behind UTC lands on the previous date.
                             // On a Danish phone (UTC+1/+2) it happens to agree, so this would have
-                            // shipped looking correct and been off by one for anyone west of London.
                             haptic.perform(TouchRole.COMMIT)
                             onPick(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
                         }
@@ -883,19 +870,6 @@ private fun JumpToDateDialog(
             // Provided a SECOND time, inside the dialog's content.
             //
             // Verified on the device, not assumed: with the override only on the outside, the
-            // calendar grid came out English ("August 2026", S M T W T F S, weeks starting
-            // Sunday) while the title still read "Vælg dato" and the headline "12. aug. 2026".
-            // Half a dialog in each language, which is worse than either.
-            //
-            // The split says exactly where the boundary is. DatePickerDialog opens its own
-            // window, and that window's composition re-provides LocalContext and
-            // LocalConfiguration from itself — so an override outside the dialog cannot reach
-            // anything the dialog draws. The grid was English because the STATE is built out
-            // here, and rememberDatePickerState resolves its locale once at construction. Title
-            // and headline are rendered inside, from resources and a formatter that both read
-            // the locals afresh.
-            //
-            // Hence both: outside for the state, inside for everything drawn.
             CompositionLocalProvider(
                 LocalConfiguration provides englishConfiguration,
                 LocalContext provides englishContext

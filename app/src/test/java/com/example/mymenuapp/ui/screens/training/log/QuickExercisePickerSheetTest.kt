@@ -16,27 +16,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
 /**
  * SWP-01 brought the last-performance line to the sheet where exercises are actually chosen.
- * E5 (2026-08-17) then dropped the mode gate: the line shows in both swap and add.
- *
- * The pair below is kept as a pair on purpose. It no longer contrasts "with" against "without" —
- * it asserts the same thing twice, once per mode, so a gate reintroduced by accident fails a test
- * instead of passing silently.
- *
- * PR-12 put the same line behind `ExerciseLibraryScreen`'s `isSwapMode`, a gate no writer could
- * ever set — six green unit tests on the string, and nothing that asked whether the branch could
- * be reached. This renders the real sheet in both modes instead.
- *
- * `lastPerformedAt = null` deliberately: the label is then "Last: 100×5" with no recency, so the
- * assertion cannot start failing because the calendar moved.
- *
- * Existence, not `assertIsDisplayed`: the sheet renders into its own dialog window and Robolectric
- * gives that window no laid-out bounds, so every node in it reads as not displayed — including the
- * exercise name. What the gate decides is whether the Text is emitted at all.
- *
- * MB-01's four tests share the file because they render the same row through the same sheet.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -80,10 +63,42 @@ class QuickExercisePickerSheetTest {
                     onToggle = {},
                     onConfirm = {},
                     onDismiss = {},
+                    today = LocalDate.of(2026, 1, 1),
                     isSwapMode = isSwapMode
                 )
             }
         }
+    }
+
+    @Test
+    fun `swap sheet names the replaced exercise and opens on its muscle tab`() {
+        val row = ExerciseDao.ExerciseWithMeta(
+            exercise = Exercise(id = 3L, name = "Barbell Row", primaryMuscles = listOf(MuscleGroup.BACK)),
+            lastWeight = null, lastReps = null, lastPerformedAt = null
+        )
+        compose.setContent {
+            IronLogTheme {
+                QuickExercisePickerSheet(
+                    exercises = persistentMapOf(
+                        MuscleGroup.BACK to persistentListOf(row),
+                        MuscleGroup.CHEST to persistentListOf(bench)
+                    ),
+                    selectedIds = persistentSetOf(),
+                    searchQuery = "",
+                    onSearchChange = {},
+                    onToggle = {},
+                    onConfirm = {},
+                    onDismiss = {},
+                    today = LocalDate.of(2026, 1, 1),
+                    isSwapMode = true,
+                    replacing = bench.exercise
+                )
+            }
+        }
+
+        compose.onNodeWithText("Replacing Bench Press").assertExists()
+        compose.onNodeWithText("Bench Press").assertExists()
+        compose.onNodeWithText("Barbell Row").assertDoesNotExist()
     }
 
     @Test
@@ -96,10 +111,6 @@ class QuickExercisePickerSheetTest {
 
     /**
      * E5 reversed E1: the line now appears in add mode too.
-     *
-     * The assertion is inverted rather than deleted, and that is the point — it used to prove the
-     * gate was there, and it now proves the gate is gone. A deleted test would have left nothing
-     * asserting either way, and the next round would not know the mode had ever mattered.
      */
     @Test
     fun `the add sheet carries it too`() {
@@ -111,12 +122,6 @@ class QuickExercisePickerSheetTest {
 
     /**
      * MB-01. The brand replaces "Machine" rather than stacking under it — three lines, not four, on
-     * the rows that were tallest.
-     *
-     * Matched as name-and-line on the merged row node rather than by the bare word: the equipment
-     * filter chip above the list spells "Machine" too, and `onNodeWithText` demands exactly one
-     * node. On the bare word the unbranded case below would have been satisfied by the chip alone —
-     * green precisely when the row renders nothing.
      */
     @Test
     fun `a branded machine names the brand instead of the word Machine`() {
@@ -136,7 +141,6 @@ class QuickExercisePickerSheetTest {
 
     /**
      * Blank is not a brand. The gate reads `isNullOrBlank`, and on `!= null` alone an empty column
-     * would remove the word and put nothing in its place — a row with no equipment line at all.
      */
     @Test
     fun `a machine with a blank brand still says Machine`() {
@@ -147,8 +151,6 @@ class QuickExercisePickerSheetTest {
 
     /**
      * The rule is MACHINE-only. A barbell's brand is a preference, not an identity, so "Barbell"
-     * still says something the brand does not — both lines stay. Without this, the change could
-     * silently generalise to every equipment type.
      */
     @Test
     fun `a branded barbell keeps both lines`() {
