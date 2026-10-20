@@ -88,7 +88,7 @@ components:
 ## Overview
 **Creative North Star: "The Heavy Forge Precision Console"**
 
-IronLog er et kompromisløst industrielt præcisionsværktøj bygget til at blive betjent under maksimal fysisk anstrengelse. Designet afviser trendy bløde pastelfarver, flydende animationer der forsinker brugeren, og unødvendig pynt. Hvert element har en klar mekanisk funktion, krystalklar kontrast og øjeblikkelig taktil respons — med **høj informationstæthed uden pladsspild**.
+IronLog er et kompromisløst industrielt præcisionsværktøj bygget til at blive betjent under maksimal fysisk anstrengelse. Designet afviser trendy bløde pastelfarver, bevægelse der får brugeren til at vente, og unødvendig pynt. Hvert element har en klar mekanisk funktion, krystalklar kontrast og øjeblikkelig taktil respons — med **høj informationstæthed uden pladsspild**.
 
 **Nøglekarakteristika:**
 - **Høj Kontrast & Læsbarhed:** Sort/grafit baggrunde med knivskarpe hvide og stål-blå accenter, der kan aflæses i kraftigt sollys eller med sved i øjnene.
@@ -98,7 +98,7 @@ IronLog er et kompromisløst industrielt præcisionsværktøj bygget til at bliv
 ## Colors
 Paletten er forankret i stål, grafit og kulfarver med strengt reserverede semantiske statusfarver (`signalPalette`).
 - **Primary / Brand:** `SteelBlue` (`#2563EB` / `#3B82F6` i dark mode) bruges til aktive tilstande, navigationsfokus og primære handlinger.
-- **Surface Ramp:** Tonal adskillelse fra `#0F0F0F` (baggrund) over `#1A1A1A` (overflade) til `#262626` (varianter/kort).
+- **Surface Ramp:** Mørkt: tonal adskillelse fra `#0F0F0F` (baggrund) over `#1A1A1A` (overflade) til `#262626` (varianter/kort). Lyst: `#E9ECF0` (baggrund) → `#FFFFFF` (overflade) → `#F3F4F6` (kort); trinene er 1,08–1,16:1 og bæres derfor af `CardShadowElevation`, ikke af tonen alene.
 - **Semantiske Signalfarver:** 
   - `SignalGreen` (`#16A34A`): Fuldførte sæt, PRs, optimal readiness.
   - `SignalAmber` / `SignalYellow` (`#F59E0B`): Moderate afvigelser, tæt på grænse.
@@ -122,7 +122,7 @@ Typografien følger projektets kompakte `K13`-standard i `Theme.kt` (så store t
 
 ## Elevation, Tonale Flader & Moderne Overlays (Slut med "Wireframe-rammer")
 IronLog undgår "CAD-wireframe"-udseendet (hvor hvert kort, hver tast og hver knap har en hård `1dp` grå streg-ramme):
-- **Tonale flader frem for `1dp`-kasserammer:** Kort, taster (`NumericKeypad`) og inputfelter adskilles primært via `surfaceContainerLow` → `surfaceContainer` → `surfaceContainerHigh`. Brug kun en synlig kant (`primary` / `ControlBorder`) på det **aktive/fokuserede** felt eller hvor to identiske flader mødes.
+- **Tonale flader frem for `1dp`-kasserammer:** Kort, taster (`NumericKeypad`) og inputfelter adskilles i mørkt tema via tonen, i lyst tema via tonen + `CardShadowElevation`: `surfaceContainerLow` → `surfaceContainer` → `surfaceContainerHigh`. Brug kun en synlig kant (`primary` / `ControlBorder`) på det **aktive/fokuserede** felt eller hvor to identiske flader mødes.
 - **Kortskygge (`CardShadowElevation`):** `IndustrialSectionCard` har `2.dp` skygge i lyst tema og `0.dp` i mørkt (skygger er usynlige på `#0F0F0F`). `GroupedCardItem` bruger samme token med skyggeomrids forlænget forbi indre kanter og klippet ved rækkegrænsen (ingen sømme mellem rækker).
 - **Sticky Bars, Aktiv Hviletimer & Floating Overlays (`Haze`):** Anvender `dev.chrisbanes.haze:haze` (`1.5.4`) med subtil surface-tint og `1dp` top/bund-hairline, så indhold der scroller ind under top-bar, hviletimer eller bund-bar skaber dybde uden at stjæle ekstra vertikal skærmplads.
 - **Grafer (Data-først, ingen gitter-støj):** Fjern lodrette gitterlinjer; hold vandrette hjælpelinjer solide og afdæmpede (`alpha ≤ 0.14f`), så selve datakurven (`ChartBlue` + subtil vertikal gradient-fill) dominerer visuelt.
@@ -144,11 +144,11 @@ IronLog undgår "CAD-wireframe"-udseendet (hvor hvert kort, hver tast og hver kn
 
 ## Impeccable Ergonomics & Interaction Discipline
 
-1. **Karakter & Markante Status-Badges:** Brug rå, kompromisløse status-badges (`PR`, `OVERLOADED`, `FATIGUE DROP`, `WARMUP`) med `signalPalette`-farver og `RoundedCornerShape(4.dp)`.
+1. **Status-Badges & Versaler:** Status-badges med `signalPalette`-farver og `RoundedCornerShape(4.dp)`. Versaler KUN til korte koder og forkortelser (`PR`, `RPE`, `OK`, `BB`/`DB`, `ACC`/`INT`/`DEL`, muskelkoder `CHE 8/11`, ugedage `MON`). Statusord, navne, knapper og overskrifter skrives i Sentence case (`On target`, `New block PR`, `Zero volume`) eller som brugeren skrev navnet.
 2. **Taktil Haptisk Respons:** Hver eneste afsluttede handling (sæt-afkrydsning, stepper-klik, keypad-tast, bottom sheet valg) SKAL afgive en præcis haptisk puls (`TouchRole.TICK`).
 3. **Zero Layout-Jank Invarianter:** Containere og rækker med dynamisk indhold skal have eksplicitte minimumshøjder og `DataFontFamily` med `tnum`, så kort, tabeller og grafer aldrig hopper under opdatering.
 4. **Anti-Nesting (Ingen Cards-Inside-Cards):** Maksimalt ét ydre kort-lag (`IndustrialSectionCard` / `AnalyticsCard`). Indvendig opdeling udføres med sektionsluft (8–16dp) eller `1dp` `DividerHairline`.
-5. **Mekanisk Motion & Zero Latency:** Hurtige alpha-fades eller mekaniske fjedre (`spring(stiffness = StiffnessMediumLow)`), der aldrig forsinker brugeren under træning.
+5. **Mekanisk Motion & Zero Latency:** Bevægelse er tilladt, når den forklarer en tilstandsændring (udfoldning `animateContentSize`, listeændring `animateItem`), og forbudt, når brugeren skal vente på den. Kun alpha-fades eller `spring(stiffness = StiffnessMediumLow)`, ≤ 200ms, aldrig blokerende input; ingen animation i rækker under aktiv sætlogning.
 
 ## Do's and Don'ts
 - **DO:** Brug `DataFontFamily` (`tnum`) til **tal, vægte, RPE og timere** — og `InterFontFamily` til **ord, undertitler og forklarende labels**.
