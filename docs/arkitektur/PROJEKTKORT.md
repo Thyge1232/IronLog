@@ -95,7 +95,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 
 | | |
 |---|---|
-| **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` (822 l.) → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
+| **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` (654 l.) → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
 | **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (1.090 l.) + `ProgramBuilderDayHeader.kt` (224 l. — `DayHeader`) + `ProgramBuilderGridAndSheets.kt` (1.200 l. — `ExerciseGridRow`, `GridCell`, `ProgressionStrategySheet`, `ProgramPeriodizationSheet`) → `ProgramBuilderViewModel.kt` (1.170 l.) |
 | **`programId = -1L`** | betyder "nyt program" — `NavHost` kalder `resetForNewProgram()`, ellers `loadProgram(id)` (`TrainingProgramNavHost.kt:88-93`) |
 | **Progression** | `ProgressionUtils.kt` — `resolveProgressionPreset`, `createBlockDefaultJsonForWeek`, `createHitStandardJson`, `createStraightSetsJson`. **Bruges også fra log-pakken** |
@@ -126,7 +126,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 
 ### LIBRARY (bundfane 4)
 
-`ExerciseLibraryScreen.kt` (1.160 l.) → `ExerciseLibraryViewModel` → `ExerciseRepository` → `ExerciseDao`.
+`ExerciseLibraryScreen.kt` (595 l.; utdraget: `ExerciseLibraryList.kt` liste + rækker, `BrandPickerBottomSheet.kt`) → `ExerciseLibraryViewModel` → `ExerciseRepository` → `ExerciseDao`.
 Redigering: `Screen.EditExercise(exerciseId)`, `-1L` = ny. `EditExerciseScreen` (702 l.) → `EditExerciseViewModel`.
 Udvælgelse tilbage til LOG går gennem `savedStateHandle["selected_exercises"]`, ikke gennem en delt VM.
 Tests: `ExerciseLibraryViewModelTest`, `ExerciseLibrarySemanticsTest`, `EditExerciseViewModelTest`, `ExerciseDisplayNameTest`, `RecencyBucketTest`, `LastPerformanceLabelTest`, `ExerciseLibraryScreenshotTest`, `EditExerciseScreenshotTest`.
@@ -265,7 +265,7 @@ ANALYTICS · LOG · PROGRAMS · LIBRARY · SETTINGS), `TrainingProgramNavHost.kt
 og `UserPreferencesRepository`. Styres via `Intent`-actions fra `WorkoutSessionViewModel`.
 Eneste baggrundsarbejde i appen — **ingen WorkManager, ingen netværk.**
 
-**`ui/components/` (19 filer)** — designsystemet: `IronLogButtons`, `IronLogRows` (685 l.),
+**`ui/components/` (20 filer)** — designsystemet: `IronLogButtons`, `IronLogRows` (685 l.), `GroupedCardItem` (grupperet kort-række, Library + Programs),
 `IronLogTextField`, `IronLogSettingRow`, `IronLogSheetHeader`, `IronLogConfirmDialog`,
 `IndustrialStepper`, `IndustrialSectionCard`, `CompactIndustrialTopBar`, `CustomNumpad` (387 l.),
 `ChipColors`, `FlowChipGroup`, `MetaBadges`, `Skeleton`, `EmptyStates`, `FadeEdges`,
