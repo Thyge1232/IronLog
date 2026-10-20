@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,7 +95,6 @@ import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.muscleShortCode
-import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -817,9 +815,8 @@ private fun KpiDashboard(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainer,
             shape = MaterialTheme.shapes.large,
-            border = BorderStroke(1.dp, CardHairline),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
@@ -855,9 +852,8 @@ private fun KpiDashboard(
                 if (week.block == BlockType.PEAK || week.block == BlockType.DELOAD) {
                     Spacer(Modifier.height(6.dp))
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, CardHairline)
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(50)
                     ) {
                         Text(
                             text = if (week.block == BlockType.PEAK) "TAPER" else "DELOAD",
@@ -871,9 +867,8 @@ private fun KpiDashboard(
         }
 
         Surface(
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainer,
             shape = MaterialTheme.shapes.large,
-            border = BorderStroke(1.dp, CardHairline),
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
@@ -928,9 +923,9 @@ private fun KpiDashboard(
                     }
                     val role = if (diff in -1..1) SignalRole.SUCCESS else SignalRole.NEUTRAL
                     Surface(
-                        color = signalPalette(role).tint,
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, CardHairline)
+                        // NEUTRAL-tint = surfaceVariant = kortets fyld i light (1,00:1).
+                        color = if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.surfaceContainerHigh else signalPalette(role).tint,
+                        shape = RoundedCornerShape(50)
                     ) {
                         Text(
                             text = deltaLabel,

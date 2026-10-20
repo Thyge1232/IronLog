@@ -84,6 +84,7 @@ import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.IronLogTextField
@@ -234,10 +235,7 @@ fun ExerciseLibraryScreen(
                             )
                     ) {
                         item {
-                            val muscleLabel = uiState.filterMuscle?.name
-                                ?.replace("_", " ")
-                                ?.lowercase()
-                                ?.replaceFirstChar { it.uppercase(Locale.ENGLISH) } ?: "All"
+                            val muscleLabel = uiState.filterMuscle?.displayName() ?: "All"
                             IronLogFilterChip(
                                 selected = uiState.filterMuscle != null,
                                 onClick = {
@@ -431,10 +429,7 @@ fun ExerciseLibraryScreen(
                         }
                         stickyHeader(key = muscleGroup) {
                             MuscleGroupHeader(
-                                title = muscleGroup.name
-                                    .replace("_", " ")
-                                    .lowercase(Locale.ENGLISH)
-                                    .replaceFirstChar { it.uppercase(Locale.ENGLISH) },
+                                title = muscleGroup.displayName(),
                                 filteredCount = totalCount,
                                 totalCount = uiState.totalExerciseCountByMuscle[muscleGroup]
                             )
@@ -974,10 +969,7 @@ fun ExerciseLibraryRow(
             if (isFavorite) {
                 Icon(
                     Icons.Default.Star,
-                    // LB2: not null. This star is the ONLY thing that distinguishes a
-                    // favourited exercise from any other in the list — it carries state, not
-                    // decoration, so a screen reader that skips it cannot tell the two apart
-                    // and cannot tell why the Favorites filter kept this row.
+                    // LB2: not null — stjernen bærer favorit-tilstand, ikke dekoration.
                     contentDescription = "Favourite",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(14.dp)
@@ -1007,11 +999,7 @@ fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null
     })
 }
 
-/**
- * @param isPartial some but not all of a group's brands are picked. Drawn as a dash rather than a
- *   tick, so a group row can sit in the same column as the exercise rows without claiming the whole
- *   group is selected. Ignored when [isSingleSelect].
- */
+/** @param isPartial nogle men ikke alle brands i gruppen er valgt (tegnes som streg). Ignoreres ved [isSingleSelect]. */
 @Composable
 private fun SelectionIndicator(
     isSelected: Boolean,
@@ -1093,11 +1081,7 @@ private fun SelectionIndicator(
 private fun FlatVariantGroupRow(
     group: ExerciseListItem.VariantGroup,
     isFavorite: Boolean,
-    /**
-     * How many of this group's brands are currently picked. The row is the only thing left on
-     * screen once the brand sheet closes, so without this a selection lands invisibly and the tap
-     * is indistinguishable from one that did nothing.
-     */
+    /** Antal valgte brands — rækken er eneste synlige spor af valget, når brand-sheetet lukker. */
     selectedCount: Int,
     /** Picking rather than browsing — the row then carries an indicator like every other row. */
     isSelecting: Boolean,
@@ -1118,10 +1102,7 @@ private fun FlatVariantGroupRow(
         onClick = onClick,
         leading = if (isSelecting) {
             {
-                // State, not a separate control: which brand to pick can only be answered in the
-                // sheet, so the whole row — indicator included — opens it. Leaving the slot empty
-                // instead put gaps in a column of checkboxes, which read as "this row cannot be
-                // selected" — the very thing that made the missing branch hard to spot.
+                // Tilstand, ikke separat kontrol: hele rækken åbner brand-sheetet; tom slot lignede "kan ikke vælges".
                 SelectionIndicator(
                     isSelected = selectedCount == group.variants.size,
                     isSingleSelect = isSingleSelect,

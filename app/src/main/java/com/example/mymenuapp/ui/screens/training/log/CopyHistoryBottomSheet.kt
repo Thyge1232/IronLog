@@ -86,7 +86,7 @@ fun CopyHistoryBottomSheet(
                 closeContentDescription = "Close copy history"
             ) {
                 Text(
-                    text = "COPY WORKOUT",
+                    text = "Copy Workout",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -117,12 +117,7 @@ fun CopyHistoryBottomSheet(
                     groupSessionsByRecency(sessions, today)
                 }
 
-                // S2: the 400 dp cap is gone — the owner chose the full-height model that
-                // Import from Templates already used, so the two sheets on this screen stop
-                // answering the same gesture differently. Deliberately NO `weight(1f)`: the list
-                // grows with its content up to the sheet's own bound, so two sessions give a short
-                // sheet and twenty give a tall one. Forcing the remaining space would open a
-                // half-empty sheet on a lifter with little history.
+                // S2: bevidst ingen weight(1f) — listen vokser med indholdet op til sheetets grænse.
                 val listState = rememberLazyListState()
                 LazyColumn(
                     state = listState,
@@ -135,12 +130,8 @@ fun CopyHistoryBottomSheet(
                 ) {
                     sectioned.forEach { (header, items) ->
                         stickyHeader(key = header) {
-                            // S6: `tonalElevation` was set here and did nothing. M3 applies its
-                            // tonal overlay only when the colour IS `surface`; with an explicit
-                            // `surfaceVariant` it is ignored. Measured before removal: the band
-                            // read #F3F4F6, which is SurfaceVariantLight unchanged.
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                color = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
@@ -172,14 +163,7 @@ fun CopyHistoryBottomSheet(
 
 
 
-/**
- * S5: this split used to live inside `remember(sessions)` with `LocalDate.now()` read in the
- * lambda, so it froze for the sheet's lifetime — open the sheet at 23:55 and use it at 00:05, and
- * yesterday's session still read "This Week". `today` is a parameter so the boundary can be
- * asserted in a test rather than by waiting for a calendar day to pass.
- *
- * Week starts Monday, matching the rest of the app's rotation maths.
- */
+/** S5: `today` er parameter, så ugegrænsen kan testes og ikke fryser i remember. Uge starter mandag. */
 internal fun groupSessionsByRecency(
     sessions: List<PlannedWorkout>,
     today: LocalDate
@@ -215,10 +199,7 @@ private fun SessionRow(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                // #5-rest: row-as-target. Root Surface(onClick={isExpanded=!isExpanded}) gør hele
-                // rækken tappable med ripple over fuld bredde; ≥56dp sikres her. Den indre COPY-knap
-                // sidder i AnimatedVisibility-området og fanger selv sit tap (indre clickable vinder),
-                // så den kollapser ikke rækken når man kopierer.
+                // #5-rest: hele rækken er target (≥56dp); indre COPY-knap fanger selv sit tap.
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
@@ -253,7 +234,7 @@ private fun SessionRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val tagLabel = session.dayType?.uppercase(Locale.ENGLISH) ?: "CUSTOM"
+                    val tagLabel = session.dayType ?: "Custom"
                     val tagBg = if (session.dayType != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                     val tagTextColor = if (session.dayType != null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
 
