@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -162,7 +163,7 @@ fun VolumeCockpitScreen(
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = 80.dp)
+                modifier = Modifier.padding(bottom = 80.dp + LocalBottomBarPadding.current)
             ) { data ->
                 Snackbar(
                     snackbarData = data,
@@ -210,7 +211,7 @@ fun VolumeCockpitScreen(
             modifier = Modifier
                 .padding(pad)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 32.dp),
+            contentPadding = PaddingValues(bottom = 32.dp + LocalBottomBarPadding.current),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // ── ZONE 1: CYCLE & BLOCK ──

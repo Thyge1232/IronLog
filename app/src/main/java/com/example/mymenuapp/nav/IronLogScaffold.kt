@@ -1,9 +1,11 @@
 package com.example.mymenuapp.nav
 
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +35,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -370,7 +373,7 @@ fun IronLogScaffold(navController: NavHostController) {
                     NavigationBar(
                         modifier = Modifier.hazeEffect(
                             state = hazeState,
-                            style = HazeMaterials.thin(MaterialTheme.colorScheme.surface)
+                            style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
                         ),
                         containerColor = Color.Transparent,
                         tonalElevation = 0.dp
@@ -450,11 +453,16 @@ fun IronLogScaffold(navController: NavHostController) {
         },
         floatingActionButton = { /* FAB fjernet */ }
     ) { innerPadding ->
-        TrainingProgramNavHost(
-            navController = navController,
-            modifier = Modifier
-                .hazeSource(hazeState)
-                .padding(innerPadding)
-        )
+        // Log (aktiv træning: footers, numpad) beholder fuld bundpadding; øvrige skærme tegner under baren.
+        val onLog = currentDestination?.hierarchy?.any { it.hasRoute(Screen.WorkoutUnified::class) } == true
+        val navPadding = if (onLog) innerPadding else PaddingValues(top = innerPadding.calculateTopPadding())
+        CompositionLocalProvider(
+            LocalBottomBarPadding provides if (onLog) 0.dp else innerPadding.calculateBottomPadding()
+        ) {
+            TrainingProgramNavHost(
+                navController = navController,
+                modifier = Modifier.hazeSource(hazeState).padding(navPadding)
+            )
+        }
     }
 }

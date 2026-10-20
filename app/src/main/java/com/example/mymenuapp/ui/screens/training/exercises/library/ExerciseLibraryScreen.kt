@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -136,7 +137,7 @@ fun ExerciseLibraryScreen(
             SnackbarHost(
                 hostState = snackbarHostState,
                 modifier = Modifier
-                    .padding(bottom = 16.dp)
+                    .padding(bottom = 16.dp + LocalBottomBarPadding.current)
                     .windowInsetsPadding(WindowInsets.navigationBars)
             )
         },
@@ -308,7 +309,8 @@ fun ExerciseLibraryScreen(
                             modifier = Modifier.size(20.dp)
                         )
                     },
-                    contentDescription = "Create Exercise"
+                    contentDescription = "Create Exercise",
+                    modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
                 )
             }
         }
@@ -396,7 +398,7 @@ fun ExerciseLibraryScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 108.dp) // #17: ≥88dp gulv
+                    contentPadding = PaddingValues(bottom = 108.dp + LocalBottomBarPadding.current) // #17: ≥88dp gulv
                 ) {
                     exerciseLibraryGroups(
                         uiState = uiState,
