@@ -923,7 +923,8 @@ private fun KpiDashboard(
                     }
                     val role = if (diff in -1..1) SignalRole.SUCCESS else SignalRole.NEUTRAL
                     Surface(
-                        color = signalPalette(role).tint,
+                        // NEUTRAL-tint = surfaceVariant = kortets fyld i light (1,00:1).
+                        color = if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.surfaceContainerHigh else signalPalette(role).tint,
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
