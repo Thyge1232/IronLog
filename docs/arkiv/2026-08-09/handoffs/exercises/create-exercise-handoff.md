@@ -12,11 +12,11 @@
   - `app/src/main/java/com/example/mymenuapp/ui/screens/training/exercises/library/EditExerciseViewModel.kt`
   - `DESIGN.md` (K13 typografi, Impeccable arkitektur)
 - **Live Evidens:**
-  - `docs/exercises/screenshots/create-exercise-01-top.png`
-  - `docs/exercises/screenshots/create-exercise-02-bottom.png`
-  - `docs/exercises/screenshots/create-exercise-03-advanced.png`
-  - `docs/exercises/screenshots/create-exercise-05-increment.png`
-  - `docs/exercises/screenshots/create-exercise-06-brand-sheet.png`
+  - `docs/exercise-library/screenshots/create-exercise-01-top.png`
+  - `docs/exercise-library/screenshots/create-exercise-02-bottom.png`
+  - `docs/exercise-library/screenshots/create-exercise-03-advanced.png`
+  - `docs/exercise-library/screenshots/create-exercise-05-increment.png`
+  - `docs/exercise-library/screenshots/create-exercise-06-brand-sheet.png`
 
 ---
 

@@ -317,7 +317,7 @@ og det er ejerens træ.
 | A2 | Undo i ét tryk efter "Clear All" | Følger af A18, verificeret i samme forløb | **PASS** |
 | A6 | ≥ 7 rækker uden scroll | **7 hele rækker** à 170 px, rækkeafstand 198 px, ingen afskåret | **PASS** |
 | A17 | TalkBack annoncerer ikke "selected" | `class=Button`, `selected=false`, `clickable=true`, `desc="Remove <øvelse>"` | **PASS** |
-| A12 | UI-dump findes | `docs/ai-studio/dump-trend-aktiv.xml` | **PASS** |
+| A12 | UI-dump findes | `docs/ai-studio/dumps/dump-trend-aktiv.xml` | **PASS** |
 
 ### To rettelser af mine egne påstande
 

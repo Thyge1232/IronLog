@@ -64,7 +64,7 @@ screen is worth roughly a thousand lines of code in tokens. Capture to answer a 
 question, not to look around. Prefer one capture after a batch of actions over one per
 action, and reason from the code between captures.
 
-Write them to the scratchpad. `docs/screenshots/` belongs to the UX pipeline's reviewer
+Write them to the scratchpad. `docs/<skærm>/screenshots/` belongs to the UX pipeline's reviewer
 agent (see CLAUDE.md, "UX pipeline") and is not a general dumping ground.
 
 ## Coordinates

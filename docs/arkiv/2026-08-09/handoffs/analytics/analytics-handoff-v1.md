@@ -15,10 +15,10 @@
 | `docs/analytics/screenshots/analytics-exercise-bund-foer.png` | Exercise-fanen, bund |
 | `docs/analytics/screenshots/analytics-body-top-foer.png` | Whole Body-fanen, top |
 | `docs/analytics/screenshots/analytics-body-bund-foer.png` | Whole Body-fanen, bund |
-| `docs/analytics/dump-exercise-top.xml` | UI-træ, Exercise top |
-| `docs/analytics/dump-exercise-bund.xml` | UI-træ, Exercise bund |
-| `docs/analytics/dump-body-top.xml` | UI-træ, Whole Body top |
-| `docs/analytics/dump-body-bund.xml` | UI-træ, Whole Body bund |
+| `docs/analytics/dumps/dump-exercise-top.xml` | UI-træ, Exercise top |
+| `docs/analytics/dumps/dump-exercise-bund.xml` | UI-træ, Exercise bund |
+| `docs/analytics/dumps/dump-body-top.xml` | UI-træ, Whole Body top |
+| `docs/analytics/dumps/dump-body-bund.xml` | UI-træ, Whole Body bund |
 
 ## 0. Input-status
 

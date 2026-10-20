@@ -9,10 +9,10 @@
 - **Screen name:** Program Builder
 - **Slug:** program-builder
 - **Evidens:**
-  - `docs/program-builder/program-builder-top-foer.png` + `window_dump-top.xml`
-  - `docs/program-builder/program-builder-bund-foer.png` + `window_dump-bund.xml`
-  - `docs/program-builder/program-builder-dag-udfoldet-foer.png` + `window_dump-dag-udfoldet.xml`
-  - `docs/program-builder/program-builder-dagmenu-foer.png`
+  - `docs/program-builder/screenshots/program-builder-top-foer.png` + `window_dump-top.xml`
+  - `docs/program-builder/screenshots/program-builder-bund-foer.png` + `window_dump-bund.xml`
+  - `docs/program-builder/screenshots/program-builder-dag-udfoldet-foer.png` + `window_dump-dag-udfoldet.xml`
+  - `docs/program-builder/screenshots/program-builder-dagmenu-foer.png`
 - **Dato:** 2026-08-12, 21:40–21:45
 - **Enhed:** 22101316G (ruby_eea), Android 14, 1080x2400, density 440 → 2,75 px/dp,
   font_scale 1,0, night mode: nej (light)

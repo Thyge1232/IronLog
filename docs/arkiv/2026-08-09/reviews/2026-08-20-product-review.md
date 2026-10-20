@@ -6,7 +6,7 @@ Baseline er `2026-08-17-product-review.md`, som står urørt.
 **Ingen enhed rørt. Ingen kode skrevet. Intet build kørt.**
 
 **Skill:** `.agents/skills/training-product-review/SKILL.md` er fulgt fra disk.
-Kilder og evidens: Alle 22 filer i `domain/`, DAOs og entiteter i `data/local/`, repositories i `data/repository/`, alle ti `owner_decisions.md` i `docs/`, `reach_sweep.py` output (644 deklarationer scannet) og `docs/baseline.md` (876 unit-tests / 69 test suites).
+Kilder og evidens: Alle 22 filer i `domain/`, DAOs og entiteter i `data/local/`, repositories i `data/repository/`, alle ti `owner_decisions.md` i `docs/`, `tools/reach_sweep.py` output (644 deklarationer scannet) og `docs/baseline.md` (876 unit-tests / 69 test suites).
 
 ---
 
@@ -46,7 +46,7 @@ Fase 4b's optælling er **10 `STØTTET` / 2 `DELVIST` / 0 `UNÅELIG` / 2 `USTØT
 - Repositories i `data/repository/` (`AnalyticsRepository`, `LoggingRepository`, `ProgramRepository`, `BackupRepository`, `UserPreferencesRepository`, `ExerciseRepository`, `TrainingProgramRepository`).
 - DAOs og entiteter i `data/local/` samt modeldefinitioner i `data/models/`.
 - UI-forbindelser i `ui/screens/analytics/`, `ui/screens/training/` og `ui/screens/settings/`.
-- Automatisk symbol- og rækkeviddesweep via `reach_sweep.py` over 644 deklarationer.
+- Automatisk symbol- og rækkeviddesweep via `tools/reach_sweep.py` over 644 deklarationer.
 - Samtlige ti `owner_decisions.md` i `docs/` samt `docs/baseline.md` (876 unit-tests / 69 test suites).
 
 **Ikke undersøgt:**

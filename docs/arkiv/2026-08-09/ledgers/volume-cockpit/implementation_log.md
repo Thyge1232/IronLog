@@ -146,7 +146,7 @@ Analysens fund er efterprøvet mod koden og implementeret:
 - **Fravalg (planens §8):** `COMPLETE/ON TRACK/BEHIND` (tids-progress) afvist — koden er planned-volume; "Vis alle"-knap afvist (intet loft); `Volume Ledger`-titel + strip-koder beholdt; reference-linje permanent (stærkere end ét-tap); DeltaPill NEUTRAL (vækst er planen, ikke en dom). #VC-12/#VC-13's bogstav forladt på ejerens plan (pill-tekst i view'et) — mekanismen bevaret.
 - **Commit-afvigelse:** planen bad om ét commit pr. WP; WP3–WP7 rører samme fil (`VolumeCockpitScreen.kt`), så skærm-WP'erne er committet samlet (`b815e0e`) — VM-felt (A2-6) og chevron (A2-7) hver for sig. Krydsreferencen er `A2-n`-taggene + responsdokumentet.
 - **Porte:** 1033/95, failures=0, `results just now`; assembleDebug grøn; verifyDesign grøn (8 goldens genoptaget — deliberate copy-ændring; loading-golden byte-identisk).
-- **Live-enhed (POCO F5, ejerens data):** debug-build installeret; cockpit verificeret live via UI-dump — "Week 1 of 4", "1.10× baseline", "0 muscles in band", "Showing 10 of 11 muscles · 1 hidden…", "BEHIND −5", "5 of 10 sets" (contentDescription). Dump: `docs/screenshots/volume-cockpit-r2/dump-app.xml`. Skærmbilleder (tema-matrix) afbrudt på brugerens anmodning — goldens dækker matrixen.
+- **Live-enhed (POCO F5, ejerens data):** debug-build installeret; cockpit verificeret live via UI-dump — "Week 1 of 4", "1.10× baseline", "0 muscles in band", "Showing 10 of 11 muscles · 1 hidden…", "BEHIND −5", "5 of 10 sets" (contentDescription). Dump: `docs/volume-cockpit/screenshots/r2/dump-app.xml`. Skærmbilleder (tema-matrix) afbrudt på brugerens anmodning — goldens dækker matrixen.
 
 ## [2026-08-27] — Raffinering af Topsektion (CycleStrip & Tile 3)
 
