@@ -376,10 +376,8 @@ val ControlBorder: Color
     get() = if (isDark) ControlBorderDark else ControlBorderLight
 
 
-// BLD-10: MenuBorder giver skarp afgrænsning af popup-menuer i mørkt tema.
-val MenuBorder: BorderStroke?
-    @Composable
-    get() = if (isDark) BorderStroke(1.dp, SlateGray) else null
+// Menuflade = kortflade i begge temaer (1,00:1); SlateGray ≥ 3:1 mod lys og mørk grund. Se menuer-handoff.md MN-01.
+val MenuBorder = BorderStroke(1.dp, SlateGray)
 
 /** Subtil 1dp overkant på sticky bund-bars i mørkt tema. */
 @Composable

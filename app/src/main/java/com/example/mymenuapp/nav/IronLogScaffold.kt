@@ -1,6 +1,12 @@
 package com.example.mymenuapp.nav
 
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.SlidersHorizontal
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
@@ -21,8 +27,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -248,7 +252,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                            DropdownMenu(
+                            IronLogOverflowMenu(
                                 expanded = showTopBarMenu,
                                 onDismissRequest = { showTopBarMenu = false }
                             ) {
@@ -263,7 +267,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                Icons.Default.Done,
+                                                Lucide.Check,
                                                 null,
                                                 tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp)
@@ -279,7 +283,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                     text = { Text("Edit Targets") },
                                     leadingIcon = {
                                         Icon(
-                                            Icons.Default.Tune,
+                                            Lucide.SlidersHorizontal,
                                             null,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -299,7 +303,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                if (scaffoldState.isEditingCompletedSession) Icons.Default.Done else Icons.Default.Edit,
+                                                if (scaffoldState.isEditingCompletedSession) Lucide.Check else Lucide.Pencil,
                                                 null,
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.size(18.dp)
@@ -326,7 +330,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                Icons.Default.Delete,
+                                                Lucide.Trash2,
                                                 null,
                                                 tint = MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.size(18.dp)

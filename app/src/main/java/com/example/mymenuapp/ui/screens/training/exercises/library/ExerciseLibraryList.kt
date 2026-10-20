@@ -1,6 +1,13 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import com.example.mymenuapp.ui.components.RowEmphasis
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Star
+import com.composables.icons.lucide.StarOff
+import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -19,8 +26,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -175,6 +180,7 @@ fun ExerciseLibraryRow(
 
     IronLogRow(
         modifier = rowModifier,
+        emphasis = if (showRowMenu) RowEmphasis.Focused else RowEmphasis.Normal,
         accentBar = false,
         showDivider = false,
         startPadding = ScreenPadding,
@@ -195,15 +201,16 @@ fun ExerciseLibraryRow(
                         icon = Icons.Default.MoreVert,
                         contentDescription = "More options for ${meta.exercise.name}"
                     )
-                    DropdownMenu(
+                    IronLogOverflowMenu(
                         expanded = showRowMenu,
-                        onDismissRequest = { showRowMenu = false }
+                        onDismissRequest = { showRowMenu = false },
+                        header = meta.exercise.name
                     ) {
                         DropdownMenuItem(
                             text = { Text(if (isFavorite) "Remove Favorite" else "Add Favorite") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                                    imageVector = if (isFavorite) Lucide.StarOff else Lucide.Star,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary
                                 )
@@ -218,7 +225,7 @@ fun ExerciseLibraryRow(
                             text = { Text("Edit Exercise") },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.Edit,
+                                    imageVector = Lucide.Pencil,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurface
                                 )
@@ -238,7 +245,7 @@ fun ExerciseLibraryRow(
                             },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.Delete,
+                                    imageVector = Lucide.Trash2,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.error
                                 )

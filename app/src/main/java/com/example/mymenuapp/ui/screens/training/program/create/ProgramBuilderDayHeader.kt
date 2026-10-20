@@ -1,6 +1,10 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.foundation.background
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +18,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,11 +45,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogTextField
-import com.example.mymenuapp.ui.components.RowMenuHeader
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
-import com.example.mymenuapp.ui.theme.MenuBorder
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
@@ -118,19 +117,16 @@ fun DayHeader(
                         icon = Icons.Default.MoreVert,
                         contentDescription = "More options for ${day.name}"
                     )
-                    DropdownMenu(
+                    IronLogOverflowMenu(
                         expanded = isMenuOpen,
                         onDismissRequest = onMenuDismiss,
-                        border = MenuBorder
+                        header = day.name
                     ) {
-                        // BLD-02: Header names the day for clear context before action.
-                        RowMenuHeader(day.name)
-                        HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text("Rename Day") },
                             leadingIcon = {
                                 Icon(
-                                    Icons.Default.Edit,
+                                    Lucide.Pencil,
                                     null,
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(18.dp)
@@ -147,7 +143,7 @@ fun DayHeader(
                             text = { Text("Delete Day", color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
                                 Icon(
-                                    Icons.Default.Delete,
+                                    Lucide.Trash2,
                                     null,
                                     tint = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.size(18.dp)

@@ -693,8 +693,3 @@ fun EditExerciseScreen(
             }
         }
     }
-
-
-    // A local copy of MenuScrimOverlay stood here, nested inside this composable, and it
-    // SHADOWED the import at the top of the file — so the call above resolved to this one and
-    // the shared component had no real user at all. Deleted; the import now does its job.
