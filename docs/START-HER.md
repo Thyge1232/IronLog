@@ -4,7 +4,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Alle faste regler og
 
 ## 0. Status ved sessionsskifte, 2026-10-20
 
-- **Stand & Worktrees:** `main` @ `4bf56ad` (+ denne commit), **84 commits foran `origin/main` (ikke pushet)**. Ingen aktive agent-worktrees. Rest-mappe `E:/ironlog-datestrip` (ikke længere worktree; for lange stier — slet manuelt).
+- **Stand & Worktrees:** `main` @ `01ebc9e`, **89 commits foran `origin/main` (ikke pushet)**. Ingen aktive agent-worktrees. Rest-mappe `E:/ironlog-datestrip` (ikke længere worktree; for lange stier — slet manuelt).
 - **Testtal & Porte:** `tests=1054 suites=105 failures=0` (`printTestCount`, results just now, efter runde 5). `testDebugUnitTest` · `assembleDebug` · `designRules` **GRØNNE**. `verifyRoborazziDebug` **RØD** (registreret redesign-afvigelse, `docs/baseline.md` §3; re-record samlet efter redesign).
 - **Udført (UI-redesign, alle på telefonen begge temaer):** R1 top-bar + tonal sekundærknap (`0add952`, `786c0cf`) · R2 Title Case + Log-kort/badges (`ce926f7`, `2acc0e2`) · R3 tonal FAB + Activate i ⋮ (`e349534`) · DS-01 planlagte dage i datostrip (`5a3ae8e`) · R4 kort/chips/Builder-dage/småting (`0cf35a9`, `5d5be5c`, `efb5c7b`, PB-01 merge) · Library header-zone (`b450a28`) · R5 Volume-kort/Copy-sheet/`displayName` Locale (`a391be3`; telefon begge temaer OK) · byggestige (regel 26, fra ponytail) i `ui-builder`/`domain-builder` (`4bf56ad`) · `printTestCount mustRunAfter` (`65f8d1d`) · docs-mappestruktur (`8537785`) · 3 Compose-skills fra chrisbanes (`57a7d33`).
 
