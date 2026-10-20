@@ -186,7 +186,7 @@ fun CustomProgressionBottomSheet(
             // ── HEADER ── uden for den scrollende Column, så navn og øvelse står fast ved stor tekst.
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 16.dp)) {
                 Text(
-                    "PROGRESSION MODEL",
+                    "Progression Model",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,

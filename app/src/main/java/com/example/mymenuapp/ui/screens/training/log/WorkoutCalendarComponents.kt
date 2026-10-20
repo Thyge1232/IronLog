@@ -59,13 +59,8 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import androidx.compose.ui.semantics.contentDescription
-// LX20: var `...ui.screens.training.program.create.scrollAwareFadeEdges`. Der findes TO
-// implementationer af denne modifier — en screen-lokal i ProgramBuilderScreen.kt (default 0.08)
-// og den i ui/components/FadeEdges.kt (default 0.14), hvis egen kommentar siger at den blev
-// "promoveret hertil ... så builder + library deler én implementation". Den promovering blev
-// aldrig gjort færdig: den gamle kopi blev ikke slettet, og fire kaldsteder peger stadig på den.
-// Denne skærm flyttes til den delte. Adfærden er uændret, fordi kaldet nedenfor sætter en
-// absolut bredde og dermed ikke rører nogen af de to fraktioner.
+// LX20: delt scrollAwareFadeEdges fra ui/components/FadeEdges.kt; kaldet sætter absolut bredde.
+// Se docs/komponenter/owner_decisions.md LX20.
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -98,13 +93,7 @@ fun NoWorkoutContent(
     onGoToToday: () -> Unit
 ) {
     val formatter = remember(date) { DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH) }
-    // LX27 (Q2): one noun. This read "No workout planned" on today and "No session planned" on
-    // any other day — a deliberate branch, but the two words mean the same thing in this app, so
-    // the difference signalled something it did not carry. "Workout" is the word everything else
-    // uses: Finish Workout, Delete Workout, Start Next Workout, Plan Workout.
-    //
-    // The today/past branch itself stays, because it drives a genuinely different primary action
-    // and a different subtitle. Only the noun is unified.
+    // LX27 (Q2): ét navneord — "Workout" overalt (ikke "session").
     val title = "Rest Day"
     val formattedDate = date.format(formatter)
     val subtitle = if (!programName.isNullOrBlank()) "$programName · $formattedDate"
@@ -127,10 +116,7 @@ fun NoWorkoutContent(
 
 
 /**
- * Hard sets per muscle over the ROTATION containing the day on screen — not its calendar week.
- * Renamed from WeeklyVolumeBar: a Monday–Sunday window resets at a boundary an 8-day program
- * does not have, and the bar swung ±20% on identical training as the cycle drifted against the
- * week. Targets are scaled onto the rotation, so these numbers match the analytics heatmap.
+ * Hard sets per muscle over rotationen for dagen på skærmen (ikke kalenderugen).
  */
 @Composable
 fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
@@ -148,15 +134,7 @@ fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
         val spacing = 8.dp
         val innerPadding = ScreenPadding
         val available = maxWidth - (innerPadding * 2)
-        // LX16: the label is "CODE done/target" and the item was a flat 64.dp, so the label
-        // grew with the type scale while its box did not. At font_scale 1.30 the strip read
-        // "BCK 9…  QUA 4…" — the target, which is half of what the strip is for, ellipsised
-        // away first.
-        //
-        // 72.dp, not the old 64: "BCK 9/14" measures 59.3dp at 1.0x, leaving under 5dp of
-        // slack, and the day back volume reaches double digits "BCK 12/14" is a character
-        // wider (≈66.7dp) and clips with no font change at all. ×fontScale then carries it
-        // up the type scale. Same remedy as AX21 on the analytics screen.
+        // LX16: 72.dp item (ikke 64) så "BCK 12/14" ikke klippes ved stor skrift; ×fontScale.
         val minItemWidth = 72.dp * LocalDensity.current.fontScale
 
         val fitsWithoutScroll = count > 0 &&
@@ -166,23 +144,7 @@ fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
         } else {
             minItemWidth
         }
-        // #8-fade: fade styres af FAKTISK scroll-state, ikke af fitsWithoutScroll-estimatet.
-        // Estimatet (minItemWidth=64dp) kan undervurdere den renderede label-bredde, så en
-        // række der reelt overflows tidligere fik fitsWithoutScroll=true → hverken scroll
-        // eller fade → hårdt klippet "QU|". Ved at koble fade til canScrollForward/Backward
-        // får vi både scrollbarhed og en synlig fade-kant ved overflow, og INGEN falsk fade
-        // over et fuldt synligt item når der ikke er overflow (canScroll*=false slukker den).
-        //
-        // LX20: kant-bredden angives nu ABSOLUT. Regnestykket ovenfor var rigtigt om fraktionen
-        // (0.08·393dp ≈ 31dp) og forkert om konklusionen. "≥ én item-bredde fra kanten" gælder
-        // ikke det YDERSTE item, og det er også data: labelen er "CODE done/target", den står
-        // venstrestillet i sine 72dp, og de sidste 31dp af den er netop tallene. Målt på enheden
-        // faldt "4/7" fra 3,00:1 til 1,47:1 i lyst tema og 4,28:1 til 1,71:1 i mørkt.
-        //
-        // 12dp er den bredeste kant der ikke kan nå ind i en label: "BCK 11/14" måler ca. 55dp
-        // i et item på mindst 72dp, så der er ~17dp tom plads i højre side selv når itemet
-        // ligger flush mod kanten. Det er stadig en synlig blødgøring — den eneste markering af
-        // at striben kan scrolles — men den dækker ikke længere tal.
+        // #8-fade styres af faktisk scroll-state. LX20: absolut 12dp kant, så den ikke dækker tal.
         val canScrollLeft = scrollState.canScrollBackward
         val canScrollRight = scrollState.canScrollForward
         Row(
@@ -252,12 +214,7 @@ fun TemplatePickerBottomSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        // S1: header and destination date sit OUTSIDE the scrolling list, and the programme name
-        // is a sticky header. They were all inside one `verticalScroll`, so scrolling to the
-        // fourth programme left "Day B"/"Day C" on screen with nothing saying which programme they
-        // belonged to — and day names are not unique across programmes ("Push" and "Legs" each
-        // appear under three). Picking wrong writes a whole training day onto a date.
-        // CopyHistoryBottomSheet already solved this with stickyHeader; this matches it.
+        // S1: header og dato uden for scroll, programnavn som stickyHeader (dagnavne er ikke unikke).
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -269,7 +226,7 @@ fun TemplatePickerBottomSheet(
                 closeContentDescription = "Close template picker"
             ) {
                 Text(
-                    text = "IMPORT TEMPLATE",
+                    text = "Import Template",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
