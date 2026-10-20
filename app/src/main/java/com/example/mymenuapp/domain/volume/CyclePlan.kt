@@ -10,24 +10,16 @@ data class CycleWeek(
     val baseRpe: Float
 )
 
-/**
- * Strip-koder følger builderens blockShortCode-konvention — ikke take(3)
- * (som gav "PEA"/"DEL"). Exhaustive when: ny BlockType = compile-error,
- * tvinger kurateret kode (samme mønster som muscleShortCode).
- */
+/** Strip-koder følger blockShortCode-konvention (ikke take(3)); exhaustive when tvinger kurateret kode. */
 val BlockType.stripCode: String
     get() = when (this) {
         BlockType.ACCUMULATION -> "ACC"
         BlockType.INTENSIFICATION -> "INT"
         BlockType.PEAK -> "PEAK"
-        BlockType.DELOAD -> "DELOAD"
+        BlockType.DELOAD -> "Deload"
     }
 
-/**
- * Stripen er SKEMA-RUM, ikke programmets historik. Aktuel-uge-markør udledes
- * af (blockType, weekInBlock) uden antagelse om startpunkt; uger før markøren
- * er inspicerbare, ikke trænede.
- */
+/** Stripen er SKEMA-RUM, ikke programmets historik; uger før markøren er inspicerbare, ikke trænede. */
 object CyclePlan {
 
     /** Afledt af nextBlock (ADV-01 SSOT) — ingen privat dubletliste. Terminerer:

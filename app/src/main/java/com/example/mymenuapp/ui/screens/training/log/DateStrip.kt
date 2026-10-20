@@ -252,7 +252,7 @@ private fun DateStripItem(
                         )
                     }
                     Text(
-                        text = capDayTypeLabel(dayLabel.dayType.uppercase(Locale.ENGLISH)),
+                        text = capDayTypeLabel(dayLabel.dayType),
                         style = IronLogLabelMicro,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
                             alpha = if (dayLabel.isCompleted) 1f else RestDayMarkerAlpha

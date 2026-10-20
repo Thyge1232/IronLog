@@ -29,7 +29,7 @@ internal fun MetaBadges(
             MetaBadge(label = equipmentShortCode(equipment))
         }
         if (!brand.isNullOrEmpty()) {
-            MetaBadge(label = brand.uppercase(Locale.ENGLISH))
+            MetaBadge(label = brand)
         }
     }
 }

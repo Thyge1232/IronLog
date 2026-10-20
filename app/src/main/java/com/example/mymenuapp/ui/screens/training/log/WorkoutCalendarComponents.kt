@@ -267,7 +267,7 @@ fun TemplatePickerBottomSheet(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = program.name.uppercase(Locale.ENGLISH),
+                                text = program.name,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextBlue,
                                 fontWeight = FontWeight.Bold,

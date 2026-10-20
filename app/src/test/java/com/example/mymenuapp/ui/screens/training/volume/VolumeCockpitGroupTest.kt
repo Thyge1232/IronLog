@@ -89,7 +89,7 @@ class VolumeCockpitGroupTest {
         setContent()
 
         // 9 muskler har planned == 0 → én gruppe-linje, ingen enkeltrækker endnu.
-        compose.onNodeWithText("ZERO VOLUME (9) ·", substring = true)
+        compose.onNodeWithText("Zero volume (9) ·", substring = true)
             .assertIsDisplayed()
         compose.onAllNodesWithText("0 sets").assertCountEquals(0)
     }
@@ -98,7 +98,7 @@ class VolumeCockpitGroupTest {
     fun `tapping the group expands the individual rows`() {
         setContent()
 
-        compose.onNodeWithText("ZERO VOLUME (9) ·", substring = true).performClick()
+        compose.onNodeWithText("Zero volume (9) ·", substring = true).performClick()
         // LazyColumn-kortet virtualiserer ikke her (Column), men viewporten kan — mindst én
         // enkeltrække skal vise "0/9"-brøken og "0 sets"-pillen.
         compose.onAllNodesWithText("0 sets")[0].assertIsDisplayed()

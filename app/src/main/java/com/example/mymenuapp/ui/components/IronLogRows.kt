@@ -483,7 +483,7 @@ internal fun RowProgressionTag(icon: ImageVector, label: String) {
             )
             Spacer(Modifier.width(4.dp))
             Text(
-                text = label.uppercase(Locale.ENGLISH),
+                text = label,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,

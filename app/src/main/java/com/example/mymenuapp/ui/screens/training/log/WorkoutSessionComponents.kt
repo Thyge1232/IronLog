@@ -974,9 +974,9 @@ fun PostSessionFlashScreen(
                         // formatSignedKg (P22) — the sign rule, including "no sign at zero",
                         // now lives beside its RPE sibling instead of in three copies here.
                         val selectionReason = when {
-                            delta > 0.0 && isNonTestingPhase -> "NEW BLOCK PR"
-                            delta > 0.0 -> "TOP GAIN"
-                            else -> "TOP LIFT"
+                            delta > 0.0 && isNonTestingPhase -> "New block PR"
+                            delta > 0.0 -> "Top gain"
+                            else -> "Top lift"
                         }
 
                         val deltaText = formatSignedKg(delta)
@@ -1598,7 +1598,7 @@ fun <T> SegmentedGridRow(
             .selectableGroup()
     ) {
         Text(
-            text = label.uppercase(Locale.ENGLISH),
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             // PSM-08: TextBlue, not primary. The report screen replaced exactly this colour
