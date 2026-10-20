@@ -84,6 +84,7 @@ import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.IronLogTextField
@@ -234,10 +235,7 @@ fun ExerciseLibraryScreen(
                             )
                     ) {
                         item {
-                            val muscleLabel = uiState.filterMuscle?.name
-                                ?.replace("_", " ")
-                                ?.lowercase()
-                                ?.replaceFirstChar { it.uppercase(Locale.ENGLISH) } ?: "All"
+                            val muscleLabel = uiState.filterMuscle?.displayName() ?: "All"
                             IronLogFilterChip(
                                 selected = uiState.filterMuscle != null,
                                 onClick = {
@@ -431,10 +429,7 @@ fun ExerciseLibraryScreen(
                         }
                         stickyHeader(key = muscleGroup) {
                             MuscleGroupHeader(
-                                title = muscleGroup.name
-                                    .replace("_", " ")
-                                    .lowercase(Locale.ENGLISH)
-                                    .replaceFirstChar { it.uppercase(Locale.ENGLISH) },
+                                title = muscleGroup.displayName(),
                                 filteredCount = totalCount,
                                 totalCount = uiState.totalExerciseCountByMuscle[muscleGroup]
                             )

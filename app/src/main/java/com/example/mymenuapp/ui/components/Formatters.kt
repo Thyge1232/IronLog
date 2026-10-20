@@ -101,4 +101,4 @@ internal fun muscleShortCode(muscle: MuscleGroup): String = when (muscle) {
 
 /** "CHEST" → "Chest" — display-label. Regel 28: eksplicit Locale. */
 internal fun MuscleGroup.displayName(): String =
-    name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+    name.lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }

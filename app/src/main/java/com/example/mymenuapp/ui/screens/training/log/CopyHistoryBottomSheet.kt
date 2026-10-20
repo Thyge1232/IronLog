@@ -86,7 +86,7 @@ fun CopyHistoryBottomSheet(
                 closeContentDescription = "Close copy history"
             ) {
                 Text(
-                    text = "COPY WORKOUT",
+                    text = "Copy Workout",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Black,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -135,12 +135,8 @@ fun CopyHistoryBottomSheet(
                 ) {
                     sectioned.forEach { (header, items) ->
                         stickyHeader(key = header) {
-                            // S6: `tonalElevation` was set here and did nothing. M3 applies its
-                            // tonal overlay only when the colour IS `surface`; with an explicit
-                            // `surfaceVariant` it is ignored. Measured before removal: the band
-                            // read #F3F4F6, which is SurfaceVariantLight unchanged.
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                color = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
@@ -253,7 +249,7 @@ private fun SessionRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val tagLabel = session.dayType?.uppercase(Locale.ENGLISH) ?: "CUSTOM"
+                    val tagLabel = session.dayType ?: "Custom"
                     val tagBg = if (session.dayType != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                     val tagTextColor = if (session.dayType != null) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
 
