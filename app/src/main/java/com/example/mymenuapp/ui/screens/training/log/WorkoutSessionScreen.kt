@@ -15,8 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -129,11 +127,7 @@ fun WorkoutSessionScreen(
         }
     }
 
-    // LX6: was a hand-written 280.dp that had to equal what CustomNumpad renders. It did —
-    // by 16dp of luck, since the pad measures 264dp — but the two numbers lived in different
-    // files with nothing linking them, so a fifth key row would have shortened the list
-    // silently. NumpadHeight is now derived where the pad is built; the clearance is the
-    // only number left here, and it is explicitly a clearance.
+    // LX6: NumpadHeight is derived where the pad is built; this is only the clearance.
     val numpadClearance = 16.dp
     // LX25: the pad now carries an echo strip naming the field and showing the value as typed,
     // so the room reserved for it grows by exactly that strip. Same contract as NumpadHeight —
@@ -189,11 +183,7 @@ fun WorkoutSessionScreen(
         }
     }
 
-    // #10 fix: AlertDialog is a composable — it MUST live in the composable tree,
-    // NOT inside LazyListScope (a `LazyColumn { }` block is a list-builder scope, not
-    // a @Composable context; placing it there is the "@Composable invocations only
-    // from @Composable" error). Hoisted to function top-level, same pattern as
-    // showDeleteExerciseDialog in ExerciseGridCard.
+    // #10: AlertDialog needs a @Composable scope, not LazyListScope — hoisted like the card dialogs.
     if (showJumpConfirm) {
         // destructive = false: nothing is lost by jumping to today, and the body says so.
         IronLogConfirmDialog(
@@ -222,8 +212,8 @@ fun WorkoutSessionScreen(
                         .weight(1f)
                         .padding(bottom = if (activeInput != null) numpadReserve else 16.dp),
                     state = lazyListState,
-                    contentPadding = PaddingValues(top = 2.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    contentPadding = PaddingValues(top = 2.dp, start = ScreenPadding, end = ScreenPadding),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(exercises, key = { it.clientId }) { item ->
                         val currentItem = exerciseLookup[item.clientId] ?: item
@@ -297,7 +287,7 @@ fun WorkoutSessionScreen(
                                 onClick = onAddExercise,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                                    .padding(vertical = 8.dp)
                             )
                         }
                     }
@@ -311,7 +301,7 @@ fun WorkoutSessionScreen(
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                                    .padding(vertical = 8.dp)
                             )
                         }
                     }
