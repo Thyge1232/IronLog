@@ -92,7 +92,7 @@ fun SettingsScreen(
         // this one started straight at a card, so the only thing naming the screen was the tab
         // label at the opposite end of the display. No back arrow: it is a tab root, and an
         // arrow here would offer to pop a back stack that has nothing on it.
-        CompactIndustrialTopBar(title = "SETTINGS")
+        CompactIndustrialTopBar(title = "Settings")
 
         Column(
             modifier = Modifier

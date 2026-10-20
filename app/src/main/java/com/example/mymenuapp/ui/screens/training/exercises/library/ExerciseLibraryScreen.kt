@@ -165,7 +165,7 @@ fun ExerciseLibraryScreen(
             Column {
                 if (selectionMode) {
                     CompactIndustrialTopBar(
-                        title = "${selectedIds.size} SELECTED",
+                        title = "${selectedIds.size} selected",
                         onBack = {
                             if (isBatchAddMode) onBack()
                             else viewModel.toggleSelectionMode(false)
@@ -187,7 +187,7 @@ fun ExerciseLibraryScreen(
                     )
                 } else {
                     CompactIndustrialTopBar(
-                        title = "EXERCISE LIBRARY",
+                        title = "Exercise Library",
                         onBack = onBack
                     )
                 }

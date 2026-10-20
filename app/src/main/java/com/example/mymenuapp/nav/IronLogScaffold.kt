@@ -62,7 +62,6 @@ import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
-import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -224,13 +223,11 @@ fun IronLogScaffold(navController: NavHostController) {
                 }
                 val topSubtitle = listOfNotNull(blockLine, dateLine)
                     .takeIf { it.isNotEmpty() }
-                    ?.joinToString("\n")
+                    ?.joinToString(" · ")
 
                 CompactIndustrialTopBar(
                     title = topTitle,
                     subtitle = topSubtitle,
-                    subtitleColor = TextBlue,   // H2-#4: TextBlueLight #1E40AF ≈7,4:1 på surface (lys),
-                    // TextBlueDark #93C5FD i mørk theme – theme-aware token.
                     actions = {
                         Box {
                             IconButton(

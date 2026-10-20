@@ -94,7 +94,7 @@ fun BackupScreen(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = { CompactIndustrialTopBar(title = "BACKUP & RESTORE", onBack = onBack) }
+        topBar = { CompactIndustrialTopBar(title = "Backup & Restore", onBack = onBack) }
     ) { padding ->
         Column(
             modifier = Modifier

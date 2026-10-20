@@ -407,7 +407,7 @@ fun AiExportScreenContent(
         topBar = {
             Column {
                 CompactIndustrialTopBar(
-                    title = "AI COACH STUDIO",
+                    title = "AI Coach Studio",
                     onBack = onBack
                 )
                 TabRow(
