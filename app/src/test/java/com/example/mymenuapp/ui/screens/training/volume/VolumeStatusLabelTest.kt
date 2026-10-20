@@ -9,7 +9,7 @@ import org.junit.Test
 
 class VolumeStatusLabelTest {
     @Test fun `IN_BAND på target er ON TARGET`() =
-        assertEquals("ON TARGET", volumeStatusLabel(VolumeRowStatus.IN_BAND, 16, 16))
+        assertEquals("On target", volumeStatusLabel(VolumeRowStatus.IN_BAND, 16, 16))
 
     @Test fun `IN_BAND under target bærer sæt-difference`() =
         assertEquals("OK −4", volumeStatusLabel(VolumeRowStatus.IN_BAND, 12, 16))
@@ -18,10 +18,10 @@ class VolumeStatusLabelTest {
         assertEquals("OK +3", volumeStatusLabel(VolumeRowStatus.IN_BAND, 19, 16))
 
     @Test fun `OVER viser overskud i sæt`() =
-        assertEquals("OVER +9", volumeStatusLabel(VolumeRowStatus.OVER, 25, 16))
+        assertEquals("Over +9", volumeStatusLabel(VolumeRowStatus.OVER, 25, 16))
 
     @Test fun `UNDER viser BEHIND med underskud`() =
-        assertEquals("BEHIND −8", volumeStatusLabel(VolumeRowStatus.UNDER, 8, 16))
+        assertEquals("Behind −8", volumeStatusLabel(VolumeRowStatus.UNDER, 8, 16))
 
     @Test fun `negationsegenskab - OK findes kun i bandet`() {
         for (t in 2..36) for (p in 0..60) {

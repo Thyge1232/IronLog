@@ -152,13 +152,13 @@ class VolumeCockpitUiStateTest {
         // ellers falder pillen (yderst til højre) uden for viewporten.
         compose.onNodeWithText("Chest").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("16/16").assertIsDisplayed()
-        compose.onAllNodesWithText("ON TARGET").onFirst().assertIsDisplayed()   // rækken merger pillen
+        compose.onAllNodesWithText("On target").onFirst().assertIsDisplayed()   // rækken merger pillen
         compose.onNodeWithText("Quads").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("8/16").assertIsDisplayed()
         // Kortet er højere end viewporten — række og pille kan ikke altid være synlige
         // samtidig; eksistens er kravet her, visning hører til goldens. Minus-tegn-agnostisk.
         // Assert pillen FØR videre scroll: LazyColumn'en disposer rækker uden for vinduet.
-        compose.onAllNodesWithText("BEHIND", substring = true, useUnmergedTree = true)
+        compose.onAllNodesWithText("Behind", substring = true, useUnmergedTree = true)
             .onFirst().assertExists()
         compose.onNodeWithText("1 muscle in band").performScrollTo().assertIsDisplayed()
     }
@@ -181,7 +181,7 @@ class VolumeCockpitUiStateTest {
     fun `zero rows collapse into one group line`() {
         setContent()
         compose.onNodeWithText("ZERO VOLUME (9) ·", substring = true).assertIsDisplayed()
-        compose.onAllNodesWithText("0 SETS").assertCountEquals(0)
+        compose.onAllNodesWithText("0 sets").assertCountEquals(0)
     }
 
     // ── Empty state ──────────────────────────────────────────────────────

@@ -93,7 +93,7 @@ class VolumeCockpitGroupTest {
         // 9 muskler har planned == 0 → én gruppe-linje, ingen enkeltrækker endnu.
         compose.onNodeWithText("ZERO VOLUME (9) ·", substring = true)
             .assertIsDisplayed()
-        compose.onAllNodesWithText("0 SETS").assertCountEquals(0)
+        compose.onAllNodesWithText("0 sets").assertCountEquals(0)
     }
 
     @Test
@@ -102,8 +102,8 @@ class VolumeCockpitGroupTest {
 
         compose.onNodeWithText("ZERO VOLUME (9) ·", substring = true).performClick()
         // LazyColumn-kortet virtualiserer ikke her (Column), men viewporten kan — mindst én
-        // enkeltrække skal vise "0/9"-brøken og "0 SETS"-pillen.
-        compose.onAllNodesWithText("0 SETS")[0].assertIsDisplayed()
+        // enkeltrække skal vise "0/9"-brøken og "0 sets"-pillen.
+        compose.onAllNodesWithText("0 sets")[0].assertIsDisplayed()
         compose.onAllNodesWithText("0/9", substring = true, useUnmergedTree = true)[0].assertIsDisplayed()
     }
 }

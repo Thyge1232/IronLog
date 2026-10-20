@@ -46,7 +46,6 @@ import com.example.mymenuapp.domain.volume.VolumeChain
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.ui.components.displayName
-import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -72,10 +71,10 @@ internal fun volumeStatusLabel(status: VolumeRowStatus, planned: Int, target: In
     val diff = planned - target
     return when (status) {
         VolumeRowStatus.IN_BAND ->
-            if (diff == 0) "ON TARGET"
+            if (diff == 0) "On target"
             else "OK ${if (diff > 0) "+" else "−"}${abs(diff)}"
-        VolumeRowStatus.OVER -> "OVER +$diff"
-        VolumeRowStatus.UNDER -> "BEHIND −${abs(diff)}"
+        VolumeRowStatus.OVER -> "Over +$diff"
+        VolumeRowStatus.UNDER -> "Behind −${abs(diff)}"
     }
 }
 
@@ -87,10 +86,7 @@ internal fun volumeStatusRole(status: VolumeRowStatus): SignalRole = when (statu
 
 private const val ZoneAlpha = 0.60f
 
-/**
- * #9: VolumeBar skaleres mod target (hvor planned == target er 100% fyldt bar).
- * OVER (uden for båndet) viser rampens over-farve.
- */
+// VolumeBar skaleres mod target (planned == target = 100%); OVER bruger rampens over-farve.
 @Composable
 fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val band = VolumeTolerance.band(row.chain.target)
@@ -135,9 +131,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * #8: StatusPill med fast 72dp minimumsbredde for at låse kolonne-alignment.
- */
+// Fast 72dp minimumsbredde låser kolonne-alignment.
 @Composable
 private fun StatusPill(
     status: VolumeRowStatus,
@@ -147,9 +141,8 @@ private fun StatusPill(
 ) {
     if (planned == 0) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             shape = RoundedCornerShape(4.dp),
-            border = BorderStroke(1.dp, CardHairline),
             modifier = modifier
         ) {
             Box(
@@ -157,7 +150,7 @@ private fun StatusPill(
                 modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 24.dp).padding(horizontal = 4.dp)
             ) {
                 Text(
-                    text = "0 SETS",
+                    text = "0 sets",
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontFamily = DataFontFamily,
                         fontWeight = FontWeight.Bold,
@@ -178,7 +171,6 @@ private fun StatusPill(
     Surface(
         color = palette.tint,
         shape = RoundedCornerShape(4.dp),
-        border = palette.border?.let { BorderStroke(1.dp, it) },
         modifier = modifier
     ) {
         Box(
@@ -278,7 +270,7 @@ fun LedgerRowView(
 
         if (expanded) {
             Spacer(Modifier.height(8.dp))
-            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
             Spacer(Modifier.height(4.dp))
 
             if (row.suppliers.isNotEmpty()) {
@@ -314,7 +306,7 @@ fun LedgerRowView(
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "${s.dayName} · ${s.countedSets}\u00A0${if (s.countedSets == 1) "SET" else "SETS"}",
+                                text = "${s.dayName} · ${s.countedSets}\u00A0${if (s.countedSets == 1) "set" else "sets"}",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontFamily = DataFontFamily,
                                     fontFeatureSettings = "tnum"
