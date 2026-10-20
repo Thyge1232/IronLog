@@ -929,7 +929,7 @@ fun ProgramPeriodizationSheet(
                 maxLines = 1
             )
             Spacer(modifier = Modifier.height(24.dp))
-            IndustrialSectionCard {
+            IndustrialSectionCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Text(
                     "Block Type",
                     style = MaterialTheme.typography.labelSmall,

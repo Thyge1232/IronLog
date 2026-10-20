@@ -148,10 +148,8 @@ fun CustomProgressionBottomSheet(
             .roundToInt()
         backoffScrollState.scrollTo(target)
     }
-    // P14: this editor used to be the only one of the three that discarded silently on a
-    // scrim tap. Same veto as MuscleTargetEditorSheet, and for the same reason it lives in
-    // confirmValueChange rather than onDismissRequest: M3 hides the sheet BEFORE calling
-    // onDismissRequest, so a dialog raised only from there guards a sheet that is already gone.
+    // P14: veto i confirmValueChange, ikke onDismissRequest — M3 skjuler arket før
+    // onDismissRequest kaldes (samme som MuscleTargetEditorSheet).
     val initialStrategy = remember(slot.id, initialJson) { strategy }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     val isDirtyNow by rememberUpdatedState(strategy != initialStrategy)
@@ -185,11 +183,7 @@ fun CustomProgressionBottomSheet(
             containerColor = MaterialTheme.colorScheme.surface
         ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // ── HEADER ── outside the scrolling Column, so the sheet keeps its name and the
-            // exercise it is editing while you work down it. Both fit on this device at a normal
-            // type scale, which is exactly why this was easy to miss: the sheet only scrolls once
-            // the type grows or the screen shrinks, and that is when knowing which exercise you
-            // are rewriting matters most.
+            // ── HEADER ── uden for den scrollende Column, så navn og øvelse står fast ved stor tekst.
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 16.dp)) {
                 Text(
                     "PROGRESSION MODEL",
@@ -222,7 +216,7 @@ fun CustomProgressionBottomSheet(
                     .padding(horizontal = SheetPadding)
                     .padding(bottom = 16.dp)
             ) {
-                IndustrialSectionCard {
+                IndustrialSectionCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Text(
                         "Target RPE",
                         style = MaterialTheme.typography.labelSmall,
@@ -292,7 +286,7 @@ fun CustomProgressionBottomSheet(
                 // ── BACKOFF INTENSITY ──
                 if (strategy.backoffSetCount > 0) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    IndustrialSectionCard {
+                    IndustrialSectionCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                         Text(
                             "Backoff Intensity",
                             style = MaterialTheme.typography.labelSmall,
@@ -315,10 +309,7 @@ fun CustomProgressionBottomSheet(
                                 IronLogFilterChip(
                                     selected = strategy.backoffPercentage == pct,
                                     onClick = { strategy = strategy.copy(backoffPercentage = pct) },
-                                    // #5i: record each chip's content-x so the LaunchedEffect
-                                    // above can center the selected one. positionInParent() is
-                                    // layout-space (scroll-independent), which is what scrollTo
-                                    // expects as an offset.
+                                    // #5i: positionInParent() er layout-space (scroll-uafhængig), som scrollTo forventer.
                                     modifier = Modifier.onGloballyPositioned { coords ->
                                         val left = coords.positionInParent().x
                                         backoffChipBounds[pct] = left to (left + coords.size.width)
@@ -364,13 +355,8 @@ fun CustomProgressionBottomSheet(
                                 modifier = Modifier.padding(vertical = 8.dp),
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
                             )
-                            // The percentage lives on the selected Backoff Intensity chip a few
-                            // rows up, so repeating it here spent the one slot that could carry
-                            // something the sheet does not already say. The kilos come from
-                            // ProgressionEngine, the same call BackoffSetsInfoDialog uses, so the
-                            // number previewed here cannot drift from the one the session builds.
-                            // Falls back to the percentage when no top weight is set yet, because
-                            // then the engine has nothing to scale from.
+                            // Kilo fra ProgressionEngine (samme som BackoffSetsInfoDialog), så preview = sessionens tal.
+                            // Fallback til procent når der ikke er topvægt at skalere fra.
                             val backoffDetail = remember(slot.weight, strategy) {
                                 val top = slot.weight.toDoubleOrNull()
                                 val previewed = if (top != null && top > 0.0) {
