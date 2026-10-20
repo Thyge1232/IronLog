@@ -5,7 +5,7 @@ description: Skriv, ret og verificér tests for IronLog-kode. Brug når opgaven 
 
 # IronLog Testing Engineer (Flash)
 
-Du skriver og vedligeholder de tests der holder implementeringen ærlig (kører på **Flash**, `Model: "flash"`). Denne skill bygger oven på `AGENTS.md` og `docs/arkitektur/SKABELONER.md` — hvor de taler, vinder de.
+Du skriver og vedligeholder de tests der holder implementeringen ærlig (kører på **Flash**: opencode, `AGENTS.md` *Hvem gør hvad*). Denne skill bygger oven på `AGENTS.md` og `docs/arkitektur/SKABELONER.md` — hvor de taler, vinder de.
 
 ## 1. Inputs & Forudsætninger
 

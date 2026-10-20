@@ -6,11 +6,11 @@ description: Den ledende sessions faste gennemgang og efterprøvning via en NY, 
 # Læg agentarbejde ind — Frisk Argon Review, Direkte Fix & Fletning (IronLog)
 
 En `Flash`-subagents rapport er en **påstand, ikke et bevis**: agenten så kun sit eget worktree.
-**Hovedsessionen må ALDRIG selv skimme og flette en `Flash`-leverance direkte.** Ethvert review skal udføres af en **NY, FRISK Argon-subagent** (`TypeName: "self"`, `Model: "inherit"` / `"pro"`) med helt ren kontekst og skriverettigheder i agentens worktree, før grenen må flettes ind på `main`.
+**Hovedsessionen må ALDRIG selv skimme og flette en `Flash`-leverance direkte.** Ethvert review skal udføres af en **NY, FRISK Argon-subagent** (Agent-værktøjet, `model: opus`; se `AGENTS.md` *Hvem gør hvad*) med helt ren kontekst og skriverettigheder i agentens worktree, før grenen må flettes ind på `main`.
 
-## 1. Spawn en NY, FRISK Argon-reviewer-subagent (`TypeName: "self"`, `Model: "inherit"`)
+## 1. Spawn en NY, FRISK Argon-reviewer-subagent (Agent-værktøjet, `model: opus`)
 
-Når `Flash` melder færdig på `agents/<slug>`, spawner hovedsessionen en ny `self`-subagent (`Model: "inherit"` når hovedsessionen er Argon, ellers `"pro"`) i worktreet med denne faste instruks:
+Når `Flash` melder færdig på `agents/<slug>`, spawner hovedsessionen en ny Agent-subagent (`model: opus`, baggrund) i worktreet med denne faste instruks:
 
 1. **Tjek mandat, filgrænser, kommentar-loft (`0–3 linjer`) og megafil-opdeling (`> 1.000 linjer`):**
    ```bash

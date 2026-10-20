@@ -10,7 +10,7 @@ FØR                                           EFTER
 │ [IL] ▌ UPPER/LOWER BENCH          ⋮ │      │ Upper/Lower Bench                 ⋮ │
 │      ▌ Intensification · Wk 1        │      │ Intensification · Wk 1 · Lower 2 …   │
 │        LOWER 2 - HINGE               │      └──────────────────────────────────────┘
-├──────────────────────────────────────┤        (ingen divider; titel 22sp SemiBold)
+├──────────────────────────────────────┤        (ingen divider; titel titleLarge SemiBold)
 ```
 
 | # | Ændring | Linjer |
@@ -54,3 +54,8 @@ Kontrast (TextBlue på surfaceContainerHigh, beregnet fra `Theme.kt:128/160/359-
 1. `python tools/detect_antipatterns.py <ændrede filer>` → 0 fund (kommentarblokke > 3 linjer i `IronLogButtons.kt` og `CompactIndustrialTopBar.kt` saneres i samme commit).
 2. `./gradlew assembleDebug designRules` grøn; `testDebugUnitTest` grøn (Roborazzi-pixeldiff ekskluderet, se ovenfor).
 3. Telefon: Log, Programs, Settings i begge temaer — én titellinje + én undertitellinje, ingen IL-felt, sekundærknapper uden kant.
+
+## Kandidatfund (ikke bygget)
+
+- [ÅBEN] `IronLogScaffold.kt:219`: undertitlens dayType er stadig `.uppercase(Locale.ENGLISH)` + "TODAY"/"EDITING" i versaler (frisk Argon-review TB-01, 2026-10-20).
+- [ÅBEN] 51 kommentarblokke > 3 linjer i title-kaldstedsfilerne (TrainingProgramList 26, AiExport 9, Settings 9, ExerciseLibrary 8, Backup 1) — ikke saneret pga. parallel gren.

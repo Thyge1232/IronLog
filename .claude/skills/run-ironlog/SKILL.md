@@ -11,11 +11,11 @@ once.
 
 ## Before anything else
 
-`adb` may not be on PATH. From the Bash tool:
+`adb` is on PATH on this machine (verified 2026-10-20; the SDK path under
+`AppData/Local/Android/Sdk` does not exist here). From the Bash tool:
 
 ```bash
-ADB="/c/Users/${USERNAME:-vvvvv}/AppData/Local/Android/Sdk/platform-tools/adb.exe"
-"$ADB" devices
+adb devices
 ```
 
 If no device is listed, ask the user to plug the phone in and stop — do not install

@@ -6,7 +6,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Alle faste regler og
 
 - **`main` er ren og synkroniseret** (`git worktree list`: kun hovedtræet `E:/Ironlog`).
 - **Testtal (`docs/baseline.md`):** **1051 tests / 105 suites** (`./gradlew printTestCount`, `failures=0 errors=0 skipped=0`).
-- **Byggeporte:** `testDebugUnitTest` **GRØN** · `assembleDebug` **GRØN** · `designRules`, `checkAgentRulesSync`, `checkDesignSync` **GRØNNE**.
+- **Byggeporte:** `testDebugUnitTest` **GRØN** · `assembleDebug` **GRØN** · `designRules`, `checkAgentRulesSync`, `checkDesignSync` **GRØNNE**. · `verifyRoborazziDebug` **RØD 60/66** (målt 2026-10-20, registreret redesign-afvigelse i `docs/baseline.md` §3).
 - **Model- og værktøjsopsætning:**
   - **Argon** er orkestrator med ansvar, planlægger (`planlaegning`), reviewer (`ux-review`, `ux-qa`, `holistic-app-review`, `training-product-review`) og efterprøver/lander (`laeg-agentarbejde-ind`).
   - **Flash** foretager al implementering, testskrivning og research (`ui-builder`, `domain-builder`, `testing`, `research`).

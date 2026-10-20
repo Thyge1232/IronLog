@@ -51,7 +51,7 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
   - **Kodekommentarer (inkl. KDoc) må være 0–3 linjer max:** kun ikke-indlysende *hvorfor* (invariant/grænse) + evt. pointer til hovedbog (`Se docs/<skærm>/owner_decisions.md #ID`). Ingen historiske essays eller dagbogsnoter i koden.
   - **Løbende kommentar-oprydning og megafil-slankning ved filredigering:** Hver gang en subagent (`Flash`) redigerer en fil, **skal** den i samme commit slette eller skære eksisterende gamle kommentarblokke > 3 linjer i den berørte fil ned til 0–3 linjer (verificeres med `python tools/detect_antipatterns.py <ændrede-filer>`). Redigeres en UI-/kodefil `> 1.000 linjer`, udtrækkes den ombyggede sektion/komponent samtidig til en selvstændig fil i samme pakke (og opdateres i `PROJEKTKORT.md`).
 - **Udfordr præmissen med målinger og `fil:linje` (regel 23, 31):** en opgaveseddel eller et tidligere review er en påstand, ikke evidens. Tjek altid `docs/<område>/owner_decisions.md` og koden før du planlægger eller bygger.
-- **Radiotavshed ved subagent-start:** når en subagent affyres via `invoke_subagent`, sendes ingen mellemliggende statusbeskeder til brugeren; svaret gives først, når subagenten er 100 % færdig og efterprøvet.
+- **Én statuslinje pr. faseskift:** når subagenter kører, sendes kun én linje pr. faseskift (startet / afleveret / reviewet / landet); spørger brugeren undervejs, svares med worktree, gren og fremdrift. Ingen tekst mellem rutinekald.
 
 ### Grene, subagent-kommunikation og fletning
 
@@ -59,16 +59,22 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 - **Stram kommunikation via `docs/arkitektur/SKABELONER.md`:**
   - **Brief (`Argon → Flash`, §1):** Maks. **25 linjer**. Giv kun eksakte filstier og linjeintervaller (`Fil.kt:120-160`), aldrig rå kodeblokke eller lange forklaringer i prompten.
   - **Aflevering (`Flash → Argon`, §2 / `levering-og-efterproevning`):** Maks. **30 linjer**. Kun de 4 faste felter (`Løsning` inkl. kommentar-sanering og fravalg, `Konfidens` med kommando og kontrafaktisk linje, `Usikkerheder` / `[UMÅLT]`, `Mandat`).
-- **Efterprøvning og review kræver ALTID en NY, FRISK Argon-subagent, der SELV retter småfejl (`laeg-agentarbejde-ind`, `ux-qa`):** Hovedsessionen må **aldrig** flette en `Flash`-leverance (`agents/<slug>`) ind på `main` uden først at spawne en **ny, frisk Argon-reviewer-subagent** (`TypeName: "self"`, `Model: "inherit"` / `"pro"`) med helt ren kontekst i worktreet. Den friske Argon-reviewer inspicerer hele `git diff`, kildefilerne, WCAG-kontrast (`ui-measure`), plads/tekstbredde og `0–3 linjer` kommentar-loft. **Finder den friske Argon-reviewer konkrete fejl (imports, kontrast-tokens, padding/touch-targets, død kode eller kommentarblokke > 3 linjer), retter, verificerer og committer den dem SELV direkte på `agents/<slug>` i samme tur** (frem for at spilde tid og tokens på ping-pong tilbage til `Flash`). Kun ved fundamentalt forfejlet arkitektur afvises grenen.
+- **Efterprøvning og review kræver ALTID en NY, FRISK Argon-subagent, der SELV retter småfejl (`laeg-agentarbejde-ind`, `ux-qa`):** Hovedsessionen må **aldrig** flette en `Flash`-leverance (`agents/<slug>`) ind på `main` uden først at spawne en **ny, frisk Argon-reviewer-subagent** (Agent-værktøjet, se *Hvem gør hvad*) med helt ren kontekst i worktreet. Den friske Argon-reviewer inspicerer hele `git diff`, kildefilerne, WCAG-kontrast (`ui-measure`), plads/tekstbredde og `0–3 linjer` kommentar-loft. **Finder den friske Argon-reviewer konkrete fejl (imports, kontrast-tokens, padding/touch-targets, død kode eller kommentarblokke > 3 linjer), retter, verificerer og committer den dem SELV direkte på `agents/<slug>` i samme tur** (frem for at spilde tid og tokens på ping-pong tilbage til `Flash`). Kun ved fundamentalt forfejlet arkitektur afvises grenen.
 - **Eksplicitte filstier ved commit (regel 18, 25):** brug aldrig `git add -u`, `git add -A` eller `/commit`-plugins. Kør altid `git diff --cached --name-status` før `git commit`. Ved afvist push: kør `git reflog` før nyt forsøg (regel 19b).
 
 ### Subagenter og modeller
 
-- **Model-routing og 3-leddet pipeline (eksplicit brugerkrav — Argon Plan → Flash Build → Frisk Argon Review & Fix):**
-  - **Argon Orkestrator (hovedsessionen):** Planlægger (`planlaegning`), skriver kompakte briefs (`≤ 25 linjer`), styrer worktrees, kører de sekventielle Gradle-porte i hovedtræet og fletter kun ind på `main` efter godkendt review.
-  - **Flash Builder (`Model: "flash"`, `TypeName: "self"`):** Foretager det tunge **implementeringsarbejde**, kodning, kommentar-sanering, testskrivning og megafil-opdeling (`ui-builder`, `domain-builder`, `testing`) i isoleret worktree (`agents/<slug>`).
-  - **Frisk Argon Reviewer & Fixer (`Model: "inherit"` når hovedsessionen er Argon, ellers `Model: "pro"`, `TypeName: "self"`):** En **ny, separat subagent med frisk kontekst og skriverettigheder**, der uafhængigt efterprøver og QA-reviewer (`laeg-agentarbejde-ind`, `ux-qa`) enhver `Flash`-leverance — og **selv retter og committer konkrete QA-/kodefejl direkte i worktreet**, så grenen afleveres `PASS`-klar til hovedsessionen i én tur.
-- **Ingen samtidige fulde Gradle-kørsler (regel 9):** to parallelle `./gradlew` på samme maskine kolliderer på `build/kspCaches` og Kotlin-daemonen. Parallelle subagenter kører `python tools/detect_antipatterns.py <ændrede-filer>` eller isolerede `--tests`; den fulde verifikation køres sekventielt af hovedsessionen. Ved låst daemon: `./gradlew --stop`.
+- **3-leddet pipeline (Argon Plan → Flash Build → Frisk Argon Review & Fix).** Regler og briefs nævner rollen; modellen står kun i tabellen:
+
+  | Rolle | Model i dag | Startes med | Ansvar |
+  |---|---|---|---|
+  | **Argon** (hovedsessionen) | Claude Opus (Claude Code) | brugeren | plan, briefs (`≤ 25 linjer`), worktrees, Gradle-porte i hovedtræet, fletning til `main` |
+  | **Flash** (builder) | `opencode/deepseek-v4.1-flash-free#max`; rammes gratisgrænsen, bygger en Agent-subagent (Sonnet) i stedet | opencode v2 (kommando nedenfor) | al implementering, kommentar-sanering, tests, megafil-opdeling (`ui-builder`, `domain-builder`, `testing`) i eget worktree |
+  | **Frisk Argon** (reviewer & fixer) | Claude Opus | Agent-værktøjet (`model: opus`, baggrund) | uafhængig QA (`laeg-agentarbejde-ind`, `ux-qa`); retter og committer konkrete fejl selv på `agents/<slug>` |
+
+- **Opencode-kommandoen (Git Bash, fra worktreet):** `PWD="$(pwd -W)" "$APPDATA/npm/node_modules/@opencode-ai/cli/bin/opencode2.exe" run --standalone --auto -m "<model i dag>" --title <slug> --format json "$(cat <brief.md>)" > <scratch>/oc-<slug>.jsonl` med `run_in_background`. Exe'en kaldes direkte (`.cmd`-wrapperen taber linjeskift); opfølgning med `-s <sessionID>` fra jsonl'en; `--auto` kun i eget worktree. Afleveringen er den sidste `"type":"text"`-del i jsonl'en.
+- **Parallelle agenter er udgangspunktet:** ingen grænse på antal samtidige agenter; kun én skriver pr. funktion, hver skrivende agent har eget worktree og egen scratch-fil. Opgaver deles efter filer, så grenene kan flettes uden konflikt. Hver agent skal kunne aflevere under ca. 100k tokens (ét formål, højst ca. 5 trin eller én commit).
+- **Ingen samtidige Gradle-kørsler (regel 9):** to parallelle `./gradlew` kolliderer på `build/kspCaches` og Kotlin-daemonen. Parallelle builders og reviewers kører **aldrig** Gradle — kun `python tools/detect_antipatterns.py <ændrede-filer>`; Argon kører porten én gang på det flettede resultat. Ved låst daemon: `./gradlew --stop`.
 
 ### Byg, porte og telefonen (2-trins model mod spildtid)
 
@@ -84,6 +90,8 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
     - `testDebugUnitTest` alene sammenligner 0 pixler (`captureRoboImage` er en no-op uden `verifyRoborazziDebug`).
     - `printTestCount` er eneste gyldige kilde til totalt testtal (`tests`, `suites` ≥ 100, `just now`). En `--tests`-filtreret kørsel må aldrig citeres som total i `docs/baseline.md`.
 - **Roborazzi-goldens er en port, ikke en fil man bare opdaterer:** en ændret golden i `app/src/test/screenshots/` tæller **aldrig** med i et spors grønne og kræver altid selvstændig ejerbeslutning.
+- **Under et besluttet redesign** må `verifyRoborazziDebug` være rød, men kun når afvigelsen står i `docs/baseline.md` §3 (antal røde goldens, målt dato, re-record-betingelse). Alle andre dele af porten skal være grønne; nye røde goldens ud over det registrerede antal blokerer.
+- **En kontrol skal måle det, den påstår:** en port citeres kun som grøn, hvis netop den task er kørt i dette build (`START-HER.md` nævner hver port for sig, også `verifyRoborazziDebug`). Før hver kørsel: hvad gør jeg anderledes, hvis den er rød? Er svaret "intet", springes den over.
 - **Telefonen er ejerens live træningsdatabase (regel 3, 3b, 20, 21, 30; detaljerne i `run-ironlog`):** kør aldrig `connectedAndroidTest`/`connectedDebugAndroidTest`, afinstallér aldrig appen ved signeringsfejl, tænd aldrig TalkBack, og brug `input swipe X Y X Y 120` + screenshot-verifikation ved Compose-steppere.
 
 ### Domæne, arkitektur og præmisser
@@ -112,7 +120,7 @@ Hver linje er en beslutning; detaljerne står i `docs/arkitektur/REGLER-HISTORIK
 2. **Vi afinstallerer aldrig appen fra telefonen for at løse en signeringsfejl** — vi bruger den matchende `debug.keystore` (regel 3, `run-ironlog`).
 3. **Vi tænder aldrig TalkBack eller `touch_exploration_enabled` på brugerens telefon** (regel 30, `ux-review`).
 4. **Vi overskriver aldrig Roborazzi-goldens for at få `verifyDesign` grøn** — ændrede goldens kræver separat ejerbeslutning (`testing`, `levering-og-efterproevning`).
-5. **Vi kalder aldrig UI-arbejde færdigt på `testDebugUnitTest` alene** — den sammenligner 0 pixler; `assembleDebug` og `verifyDesign` skal være grønne (`levering-og-efterproevning`).
+5. **Vi kalder aldrig UI-arbejde færdigt på `testDebugUnitTest` alene** — den sammenligner 0 pixler; `assembleDebug` og `verifyDesign` skal være grønne, undtagen registrerede redesign-afvigelser i `docs/baseline.md` §3 (`levering-og-efterproevning`).
 6. **Vi kører aldrig to fulde `./gradlew`-builds samtidig på samme maskine** (regel 9).
 7. **Vi hardcoder aldrig `Dispatchers.IO`/`Default`/`Main` eller `System.currentTimeMillis()`** — de injiceres altid (regel 1, 11, `domain-builder`).
 8. **Vi formaterer aldrig tal eller datoer uden eksplicit `Locale.US`/`Locale.ENGLISH`** — og sender aldrig en beregnet `Float` gennem `formatWeight` (regel 28, 29).

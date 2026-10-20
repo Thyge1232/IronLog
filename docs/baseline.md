@@ -13,3 +13,9 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 ## 2. Room-skema (`AppDatabase.kt`)
 
 - **Aktuel version:** **`version = 41`** (`exportSchema = true`, skema-JSON i `app/schemas/`). Ingen `fallbackToDestructiveMigration`.
+
+## 3. Kendte golden-afvigelser (redesign)
+
+| Målt | Røde goldens | Kommando | Årsag | Re-record når |
+|---|---|---|---|---|
+| 2026-10-20 | **60 / 66** | `./gradlew verifyRoborazziDebug` (`1051 tests, 60 failed`) | UI-fase 1–4 (2026-10-17) ændrede tokens/flader uden re-record; diffs tilsigtede (stikprøve `tokens-light`, `workout-session-active-dark`) | redesign-runderne er landet (ejerbeslutning 2026-10-20) |
