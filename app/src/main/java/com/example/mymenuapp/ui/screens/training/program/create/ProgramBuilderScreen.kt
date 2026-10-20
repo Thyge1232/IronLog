@@ -55,6 +55,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -723,7 +724,7 @@ fun ProgramBuilderContent(
                 uiState.days.forEachIndexed { index, day ->
                     if (index > 0) {
                         item(key = "day_spacer_${day.id}") {
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                         }
                     }
 
@@ -732,7 +733,7 @@ fun ProgramBuilderContent(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .background(MaterialTheme.colorScheme.background)
                                 .menuScrim(anyDayMenuOpen && openDayMenuId != day.id)
                         ) {
                             Column {
@@ -744,42 +745,51 @@ fun ProgramBuilderContent(
                                         }
                                     }
                                     val dayIndex = uiState.days.indexOfFirst { it.id == day.id }
+                                    val dayShape = MaterialTheme.shapes.large
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                                            .semantics {
-                                                customActions = listOfNotNull(
-                                                    if (dayIndex > 0) {
-                                                        CustomAccessibilityAction("Move ${day.name} up") {
-                                                            actions.onReorderDay(day.id, uiState.days[dayIndex - 1].id)
-                                                            true
-                                                        }
-                                                    } else null,
-                                                    if (dayIndex in 0 until uiState.days.lastIndex) {
-                                                        CustomAccessibilityAction("Move ${day.name} down") {
-                                                            actions.onReorderDay(day.id, uiState.days[dayIndex + 1].id)
-                                                            true
-                                                        }
-                                                    } else null
-                                                )
-                                            }
+                                            .padding(horizontal = ScreenPadding)
+                                            .clip(dayShape)
+                                            .background(MaterialTheme.colorScheme.surfaceContainer)
                                     ) {
-                                        DayHeader(
-                                            day = day,
-                                            isExpanded = uiState.expandedDayId == day.id,
-                                            dragHandleModifier = Modifier.longPressDraggableHandle(),
-                                            isMenuOpen = openDayMenuId == day.id,
-                                            onMenuOpen = { openDayMenuId = day.id },
-                                            onMenuDismiss = { openDayMenuId = null },
-                                            onToggle = {
-                                                haptic.perform(TouchRole.TICK)
-                                                actions.onToggleDayExpanded(day.id)
-                                            },
-                                            onNameChange = { actions.onUpdateDayName(day.id, it) },
-                                            onAddExercise = { actions.onAddExercise(day.id) },
-                                            onRemoveDay = { actions.onRequestDeleteDay(day.id) }
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
+                                                .semantics {
+                                                    customActions = listOfNotNull(
+                                                        if (dayIndex > 0) {
+                                                            CustomAccessibilityAction("Move ${day.name} up") {
+                                                                actions.onReorderDay(day.id, uiState.days[dayIndex - 1].id)
+                                                                true
+                                                            }
+                                                        } else null,
+                                                        if (dayIndex in 0 until uiState.days.lastIndex) {
+                                                            CustomAccessibilityAction("Move ${day.name} down") {
+                                                                actions.onReorderDay(day.id, uiState.days[dayIndex + 1].id)
+                                                                true
+                                                            }
+                                                        } else null
+                                                    )
+                                                }
+                                        ) {
+                                            DayHeader(
+                                                day = day,
+                                                isExpanded = uiState.expandedDayId == day.id,
+                                                dragHandleModifier = Modifier.longPressDraggableHandle(),
+                                                isMenuOpen = openDayMenuId == day.id,
+                                                onMenuOpen = { openDayMenuId = day.id },
+                                                onMenuDismiss = { openDayMenuId = null },
+                                                onToggle = {
+                                                    haptic.perform(TouchRole.TICK)
+                                                    actions.onToggleDayExpanded(day.id)
+                                                },
+                                                onNameChange = { actions.onUpdateDayName(day.id, it) },
+                                                onAddExercise = { actions.onAddExercise(day.id) },
+                                                onRemoveDay = { actions.onRequestDeleteDay(day.id) }
+                                            )
+                                        }
                                     }
                                 }
                                 if (uiState.expandedDayId == day.id) {

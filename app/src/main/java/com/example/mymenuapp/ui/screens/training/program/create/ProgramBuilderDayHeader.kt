@@ -1,6 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -23,7 +22,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -52,6 +51,7 @@ import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.theme.MenuBorder
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
@@ -75,7 +75,7 @@ fun DayHeader(
     IronLogGroupHeader(
         expanded = isExpanded,
         onClick = onToggle,
-        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         horizontalPadding = ScreenPadding,
         dragHandleModifier = dragHandleModifier,
         // BLD-04: chevronTargetName distinguishes collapsed days for screen readers.
@@ -96,28 +96,21 @@ fun DayHeader(
                 Box(
                     modifier = Modifier
                         .size(48.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.primaryContainer)
                         .clickable {
                             haptic.perform(TouchRole.TICK)
                             onAddExercise()
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    // PB5: Secondary button recipe (tonal primaryContainer at 0.35 with outline border).
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        shape = RoundedCornerShape(4.dp),
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Default.Add,
-                                "Add exercise to ${day.name}",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
+                    // PB-01: tonal 48dp target; SelectionBlueOnTint reads on primaryContainer.
+                    Icon(
+                        Icons.Default.Add,
+                        "Add exercise to ${day.name}",
+                        tint = SelectionBlueOnTint,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
                 Box {
                     RowTrailingIconButton(
