@@ -683,7 +683,7 @@ private fun CustomDateRangeSheet(
                 IronLogTertiaryButton(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f)
-                ) { Text("CANCEL") }
+                ) { Text("Cancel") }
                 IronLogPrimaryButton(
                     text = if (rangeValid) "Apply · $dayCount days" else "Apply",
                     onClick = {

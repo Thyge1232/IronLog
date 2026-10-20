@@ -22,19 +22,14 @@ sealed class BottomNavDestination(
     val unselectedIcon: ImageVector,
     val label: String
 ) {
-    /**
-     * AC3: this slot held AI, which is an *exit* — it assembles a prompt, copies it to the
-     * clipboard and sends the lifter to another app. A tab is for somewhere you return to.
-     * The export now lives under Settings > Data and in Analytics' own menu, both of which
-     * are where someone already is when they want it.
-     */
+    // AC3: AI was an exit, not a tab; export lives under Settings > Data and in Analytics' menu.
     data object Settings : BottomNavDestination(
         route = Screen.Settings,
         graphClass = Screen.Settings::class,
         rootDestination = Screen.Settings::class,
         selectedIcon = Icons.Filled.Settings,
         unselectedIcon = Icons.Outlined.Settings,
-        label = "SETTINGS"
+        label = "Settings"
     )
 
     data object Analytics : BottomNavDestination(
@@ -43,7 +38,7 @@ sealed class BottomNavDestination(
         rootDestination = Screen.Analytics::class,
         selectedIcon = Icons.Filled.Insights,
         unselectedIcon = Icons.Outlined.Insights,
-        label = "ANALYTICS"
+        label = "Analytics"
     )
 
     data object Log : BottomNavDestination(
@@ -52,7 +47,7 @@ sealed class BottomNavDestination(
         rootDestination = Screen.WorkoutUnified::class,
         selectedIcon = Icons.Filled.EditCalendar,
         unselectedIcon = Icons.Outlined.EditCalendar,
-        label = "LOG"
+        label = "Log"
     )
 
     data object Programs : BottomNavDestination(
@@ -61,7 +56,7 @@ sealed class BottomNavDestination(
         rootDestination = Screen.ProgramList::class,
         selectedIcon = Icons.Filled.CalendarViewWeek,
         unselectedIcon = Icons.Outlined.CalendarViewWeek,
-        label = "PROGRAMS"
+        label = "Programs"
     )
 
     data object Library : BottomNavDestination(
@@ -70,7 +65,7 @@ sealed class BottomNavDestination(
         rootDestination = Screen.ExerciseLibrary::class,
         selectedIcon = Icons.Filled.Layers,
         unselectedIcon = Icons.Outlined.Layers,
-        label = "LIBRARY"
+        label = "Library"
     )
 }
 

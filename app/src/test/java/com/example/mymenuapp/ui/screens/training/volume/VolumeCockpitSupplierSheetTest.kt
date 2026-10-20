@@ -121,7 +121,7 @@ class VolumeCockpitSupplierSheetTest {
         openSheet("Chest", "Bænkpres")
         compose.onNodeWithText("16").assertExists()
 
-        compose.onNodeWithText("DONE").performClick()
+        compose.onNodeWithText("Done").performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Planned Sets").assertDoesNotExist()
     }
@@ -134,7 +134,7 @@ class VolumeCockpitSupplierSheetTest {
         openSheet("Quads", "Squat")
         compose.onAllNodesWithText("8").onFirst().assertExists()
 
-        compose.onNodeWithText("DONE").performClick()
+        compose.onNodeWithText("Done").performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("Planned Sets").assertDoesNotExist()
 

@@ -119,7 +119,7 @@ fun BackupScreen(
                 enabled = !uiState.isWorking,
                 modifier = Modifier.fillMaxWidth(),
                 height = SecondaryActionHeight
-            ) { Text("RESTORE FROM FILE", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp) }
+            ) { Text("Restore from File", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp) }
             if (uiState.isWorking) {
                 LoadingArea(modifier = Modifier.fillMaxWidth(), label = "Working")
             }
