@@ -99,7 +99,7 @@ class TemplatePickerBottomSheetTest {
     fun `two programmes with one name both keep their sticky header`() {
         show(firstName = "Full Body", secondName = "Full Body")
 
-        compose.onAllNodesWithText("FULL BODY").assertCountEquals(2)
+        compose.onAllNodesWithText("Full Body").assertCountEquals(2)
         compose.onNodeWithText("Day A").assertExists()
         compose.onNodeWithText("Day B").assertExists()
     }
@@ -109,8 +109,8 @@ class TemplatePickerBottomSheetTest {
     fun `two programmes with two names both keep their sticky header`() {
         show(firstName = "Full Body", secondName = "Upper Lower")
 
-        compose.onNodeWithText("FULL BODY").assertExists()
-        compose.onNodeWithText("UPPER LOWER").assertExists()
+        compose.onNodeWithText("Full Body").assertExists()
+        compose.onNodeWithText("Upper Lower").assertExists()
         compose.onNodeWithText("Day A").assertExists()
         compose.onNodeWithText("Day B").assertExists()
     }
