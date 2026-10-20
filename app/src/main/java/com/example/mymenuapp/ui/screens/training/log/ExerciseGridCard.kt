@@ -395,20 +395,16 @@ fun ExerciseGridCard(
 }
 
 @Composable
-private fun ExerciseSetCounterBadge(done: Int, total: Int) {
-    val palette = when {
-        done >= total -> signalPalette(SignalRole.SUCCESS)
-        done > 0 -> signalPalette(SignalRole.WARNING)
-        else -> null
+private fun ExerciseSetCounterBadge(done: Int, total: Int, modifier: Modifier = Modifier) {
+    val (palette, icon) = when {
+        done >= total -> signalPalette(SignalRole.SUCCESS) to Icons.Default.CheckCircle
+        done > 0 -> signalPalette(SignalRole.WARNING) to Icons.Default.Circle
+        else -> null to null
     }
     val contentColor = palette?.onTint ?: MaterialTheme.colorScheme.onSurfaceVariant
-    val icon = when {
-        done >= total -> Icons.Default.CheckCircle
-        done > 0 -> Icons.Default.Circle
-        else -> null
-    }
 
     Surface(
+        modifier = modifier,
         color = palette?.tint ?: MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.small
     ) {
