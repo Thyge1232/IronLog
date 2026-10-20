@@ -179,7 +179,7 @@ fun ExerciseLibraryScreen(
                                 enabled = selectedIds.isNotEmpty()
                             ) {
                                 Text(
-                                    "ADD (${selectedIds.size})",
+                                    "Add (${selectedIds.size})",
                                     fontWeight = FontWeight.ExtraBold
                                 )
                             }
@@ -192,7 +192,12 @@ fun ExerciseLibraryScreen(
                     )
                 }
 
-                Column(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surface)
+                        .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                ) {
                     // #11: søg = skærmens primære anker. ≥56dp + stærkere kant + fuld placeholder-kontrast.
                     IronLogTextField(
                         value = searchQuery,
@@ -223,7 +228,7 @@ fun ExerciseLibraryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .scrollAwareFadeEdges(
-                                MaterialTheme.colorScheme.background,
+                                MaterialTheme.colorScheme.surface,
                                 canScrollLeft,
                                 canScrollRight
                             )
