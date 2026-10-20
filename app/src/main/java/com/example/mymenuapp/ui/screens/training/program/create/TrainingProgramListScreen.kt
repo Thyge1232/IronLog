@@ -629,6 +629,8 @@ fun ProgramRow(
             }
         }
     ) {
+        // 6dp + spacedBy(2dp) = 8dp luft over/under teksten; kun her, så Library/builder-rækker ikke vokser.
+        Spacer(Modifier.height(6.dp))
         RowTitle(
             text = summary.program.name,
             maxLines = 2,
@@ -650,5 +652,6 @@ fun ProgramRow(
         if (recency != null) {
             RowStatus(recency)   // #2: prose i Inter, ikke mono (K13). structure-linjen forbliver RowSubtitle (allerede Inter).
         }
+        Spacer(Modifier.height(6.dp))
     }
 }
