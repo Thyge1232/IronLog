@@ -158,7 +158,7 @@ fun EditExerciseScreen(
 
     if (uiState.showDeleteDialog) {
         IronLogConfirmDialog(
-            title = "Delete Exercise?",
+            title = "Delete exercise?",
             body = "Are you sure you want to delete '${uiState.name}'? This cannot be undone.",
             confirmLabel = "Delete",
             icon = Lucide.Trash2,
@@ -569,14 +569,7 @@ fun EditExerciseScreen(
                         icon = Lucide.Tag,
                         closeContentDescription = "Close brand picker"
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "Brand")
-                            Text(
-                                text = selectedBrand.ifBlank { "Standard / custom" },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(text = "Brand", modifier = Modifier.weight(1f))
                     }
                 }
             ) {
@@ -613,7 +606,7 @@ fun EditExerciseScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Standard / Custom",
+                                    text = "Standard / custom",
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isNonePicked) MaterialTheme.colorScheme.onPrimaryContainer
@@ -673,7 +666,7 @@ fun EditExerciseScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp).navigationBarsPadding())
+                Spacer(Modifier.navigationBarsPadding().height(8.dp))
             }
         }
     }

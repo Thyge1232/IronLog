@@ -152,7 +152,7 @@ fun MuscleTargetEditorSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Weekly set targets")
                     Text(
-                        "Baseline per muscle. The → is this block's target across your rotation.",
+                        "Weekly baseline. The → is this block's target across your rotation.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -210,6 +210,7 @@ fun MuscleTargetEditorSheet(
                     val baseline = targetsState[muscle] ?: getDefaultTarget(muscle)
                     val effective = computeEffectiveTarget(muscle, baseline, volumeMultiplier)
                     val isHidden = hiddenMuscles.contains(muscle)
+                    // HIDDEN-AA: 0.7f keeps ≈6.6:1 (0.4f gave ≈2.5:1).
                     val rowAlpha = if (isHidden) 0.7f else 1f
                     Row(
                         modifier = Modifier

@@ -121,9 +121,9 @@ internal fun BrandPickerBottomSheet(
                         },
                         shape = SheetSectionShape,
                         color = when {
-                            isPicked -> MaterialTheme.colorScheme.primaryContainer
                             showBrandMenu -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
                                 .compositeOver(SheetSectionContainer)
+                            isPicked -> MaterialTheme.colorScheme.primaryContainer
                             else -> Color.Transparent
                         },
                         modifier = Modifier
@@ -238,6 +238,6 @@ internal fun BrandPickerBottomSheet(
                 }
             }
         }
-        Spacer(Modifier.height(8.dp).navigationBarsPadding())
+        Spacer(Modifier.navigationBarsPadding().height(8.dp))
     }
 }

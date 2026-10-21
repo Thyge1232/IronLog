@@ -428,9 +428,7 @@ fun ExerciseLibraryScreen(
                     icon = Lucide.Filter,
                     closeContentDescription = "Close muscle filter"
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(text = "Select muscle group")
-                    }
+                    Text(text = "Select muscle group", modifier = Modifier.weight(1f))
                 }
             }
         ) {
@@ -523,7 +521,7 @@ fun ExerciseLibraryScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(8.dp).navigationBarsPadding())
+            Spacer(Modifier.navigationBarsPadding().height(8.dp))
         }
     }
 
