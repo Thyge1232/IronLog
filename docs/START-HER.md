@@ -2,25 +2,24 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via opencode. Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-21
+## 0. Status ved sessionsskifte, 2026-10-21 (aften)
 
-- **Stand & Worktrees:** `main` @ `d1a167b` (+ denne commit), **144 commits foran `origin/main` (ikke pushet)**. Ingen aktive agent-worktrees. Rest-mappe `E:/ironlog-datestrip` (slet manuelt).
-- **Testtal & Porte:** `tests=1055 suites=105 failures=0` (`printTestCount`, results just now). `testDebugUnitTest` · `assembleDebug` · `designRules` **GRØNNE**; app installeret. `verifyRoborazziDebug` **RØD, antal [UMÅLT]** (registreret 60/66 i `docs/baseline.md` §3; runde 6–8/MN har flere pixel-ændringer).
-- **Udført 2026-10-20:** byggestige fra ponytail i builder-skills (`4bf56ad`) · R5 telefon-verificeret · runde 6 SH/LI/AF/VL (`b75beed`, `e5bf116`, `821c1fe`, `7ca175d`) · ProgramRow-luft (`3bdda23`) · VC-SORT ledger alfabetisk (`bd2db24`) · AN-HDR Analytics-header 160→105dp (`44f01df`) · runde 7 DL-01 skygge lyst / DL-02 Haze bundbar / DL-03 motion · r8 versaler kun til koder · `DESIGN.md` 3 regler (`fe79ba3`) · MN-01..04 fælles `IronLogOverflowMenu`, ingen dæmpning, Lucide · SW-01..03 Swap-sheet (`b6d9e82`, `d1a167b`).
+- **Stand & Worktrees:** `main` @ `9ba6435` (+ denne commit), 37 commits foran `origin/main` (ikke pushet). Ingen aktive worktrees. Rester at slette manuelt: `E:/ironlog-sl-shell` (Filename too long), `E:/ironlog-datestrip`, `E:/sl-misc-review-tmp.txt`.
+- **Testtal & Porte:** `compileDebugKotlin` **GRØN** efter hver fletning; målrettede log-/misc-tests grønne; build installeret på telefon. `printTestCount` · `testDebugUnitTest` (fuld) · `assembleDebug` · `verifyDesign` **[UMÅLT]** — +4 tests (`IronLogSheetScreenshotTest`) ikke i `docs/baseline.md`. Mange goldens forventes røde (SL-løft; ejer har besluttet re-record ved slut).
+- **Udført 2026-10-21:** opencode/DeepSeek-regler (`01bc798`) · `tools/oc-watch.py` (`d1d24b7`) · ⋮-menuer + Haze-bundbar ejer-verificeret (`3b193a0`) · skills ux-review/ui-builder/ux-qa/ui-measure: målbillede, opgavegennemgang, builder ser sit render, QA "blev det bedre?" (`84660d3`, `a54b8ed`) · SL ux-review 22 captures + målbillede ejergodkendt (`c11ce39`, https://claude.ai/artifact/BXJLoS5e1JsHyqaSp4QTHx) · SL fase A+A2 fælles sheet-/dialogskal (`88e7b76`) · fase B log (`b923e30`), misc (`d62adf9`), program (`e9ed16e`), analytics (`0ea4b43`) · runde 2-grundlag 11 captures (`9ba6435`). Flyttet træning (21.→22.) og cockpit 79/92 = ejerens egne ændringer.
 
 ## Åbent / Næste handling
 
-1. Swap-sheet på telefon `[UMÅLT]` — kun via aktiv træning (åbn ikke fremtidig dag — kan oprette session); luk SW-rækken i `docs/komponenter/review-evidence.md`. ⋮-menuer + Haze-bundbar ejer-verificeret 2026-10-21.
-2. Versal-rester efter ny `DESIGN.md`-regel: knapper ("CANCEL", "SAVE PROGRAM", "DELETE EXERCISE", "RETRY") og overskrifter ("WORKOUT COMPLETE", "WEEKLY SET TARGETS", "PROGRESSION STRATEGY", "PRIMARY") — én builder-runde; `PEAK` i `CyclePlan.kt` stripCode = kode (behold).
-3. Haze-kontrast: valgt fane-label 4,41:1 (lyst) / 4,38:1 (mørkt) i værste tilfælde under `ultraThick` — ejerbeslutning; top-bar-Haze (12 skærme) ikke startet.
-4. Kandidatfund: `WorkoutSessionViewModel.kt:433` `LocalDate.now()` (regel 11); indre Scaffolds tæller system-nav-inset dobbelt (Library/Programs/Builder FAB); valgt muskelchip i Swap scrolles ikke i syne.
-5. Re-record alle Roborazzi-goldens når redesign er slut (ejerbeslutning) → `docs/baseline.md` §3.
-6. **På hylden (ejer):** kode-refaktorering (mappe≠package, migrationsnavne, AiReportEngine → domain).
+1. Fuld port i ét kald: `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount`; ret røde unit-tests; opdatér `docs/baseline.md` (testtal + antal røde goldens §3).
+2. **SL runde 2** (`docs/modalsheets/implementation_log.md` "SL runde 2 — grundlag"): SL-08 `IronLogSelectableRow`, SL-09 søgefelt/chips, `subtitle`-param, mono på ord, dobbelt 12dp + nav-inset på footer-løse sheets, Title Case-rester. Én worktree pr. filgruppe som runde 1; kaldere skal have `@OptIn(ExperimentalMaterial3Api::class)`.
+3. Slut-QA på telefon begge temaer (Argon tager efter-billeder; Notes/Swap/Targets kræver en dag med session) → `ux-qa` kontrol 9 → re-record goldens.
+4. Kandidatfund: Targets-sheet Cancel uden ændring viser "Discard volume changes?" (`MuscleTargetEditorSheet.kt`); `WorkoutSessionViewModel.kt:433` `LocalDate.now()`; Haze-kontrast fane-label 4,41/4,38:1 (ejer).
+5. **På hylden (ejer):** kode-refaktorering (mappe≠package, migrationsnavne, AiReportEngine → domain).
 
 ## Nye fælder
 
-- **Flash = DeepSeek via opencode** (`AGENTS.md` *Subagenter og modeller*; Sonnet ved kvote/fejl). Builders/reviewers uden Gradle → Argon kompilerer efter HVER fletning (to ukompilerbare fletninger i dag).
-- `printTestCount` i samme kald som `testDebugUnitTest` læste gammel XML før `65f8d1d`.
-- Reviewer-subagenter fanger reelle fejl hver runde (rememberHazeState findes ikke i 1.5.4; LI-01/AF-imports; SW-01 async-tabs). Flet aldrig uden compileDebugKotlin.
-- Telefon: luk sheets med X, aldrig tilbage-tasten — tilbage lukkede ikke Copy-sheetet, og næste tryk landede inde i det.
-- TalkBack/semantics er ikke et krav (ejer).
+- **DeepSeek free-tier giver `403 provider.auth`** midt i kørsler (3 af 5 i dag) → Sonnet-fallback via Agent-værktøjet i samme worktree; genoptag aldrig en opencode-session > ~130k (gik i stå i 5 min).
+- `IronLogBottomSheet` har `SheetState` i signaturen → hver kalder skal have `@OptIn(ExperimentalMaterial3Api::class)`; fejlede compile på 4 af 5 grene.
+- Opus-subagenter rammer ugegrænsen (nulstilles kl. 22) → genoptag med SendMessage, start ikke nye.
+- Parallelle fase B-grene skriver alle i `docs/modalsheets/*.md` → union-løs konflikterne ved fletning.
+- Telefon: luk sheets med X, aldrig tilbage-tasten. TalkBack/semantics er ikke et krav (ejer).
