@@ -9,12 +9,12 @@
 Giv **stier og linjenumre**, aldrig kodeuddrag eller lange forklaringer i prompten:
 
 ```markdown
-- **Rolle & Skill:** Læs `.agents/skills/<ui-builder|domain-builder|testing>/SKILL.md` og `docs/arkitektur/SKABELONER.md` §2 & §6.
+- **Rolle & Skill:** Læs `.agents/skills/<ui-builder|domain-builder|testing>/SKILL.md` og `docs/arkitektur/SKABELONER.md:29-46` (§2) & `:98-107` (§6).
 - **Arbejdstræ & Startcommit:** `<sti-til-worktree>` på grenen `agents/<slug>` (udgår fra `main` @ `<hash>`).
 - **Mål (1 sætning):** <Hvad der skal ændres og hvorfor>.
-- **Læs kun disse filer/linjer:**
+- **Læs kun disse filer/linjer** (altid `fil:start-slut`, også for `docs/` — aldrig hele hovedbøger/handoffs; ~4k tokens pr. agent, målt 2026-10-21):
   - `<sti/Fil.kt:start-slut>` (<hvad der ligger her>)
-  - `docs/<skærm>/owner_decisions.md` & `docs/<skærm>/handoffs/<skærm>-handoff.md` (#<ID>)
+  - `docs/<skærm>/owner_decisions.md:<a-b>` & `docs/<skærm>/handoffs/<skærm>-handoff.md:<a-b>` (#<ID>)
 - **Krav (præcis specifikation):**
   1. <Konkret ændring 1 med token/metode/type>
   2. <Konkret ændring 2>
