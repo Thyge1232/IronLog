@@ -8,17 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,13 +27,6 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import com.example.mymenuapp.domain.ProgressionEngine
-import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.example.mymenuapp.ui.components.horizontalFadeEdges
-import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import com.example.mymenuapp.ui.components.formatWeight
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -47,20 +36,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.SlidersHorizontal
+import com.composables.icons.lucide.Trash2
+import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
-import com.example.mymenuapp.ui.components.IronLogTertiaryButton
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogFilterChip
-import com.example.mymenuapp.ui.theme.footerTopEdge
+import com.example.mymenuapp.ui.components.IronLogSheetFooter
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.IronLogSheetSection
+import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.horizontalFadeEdges
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetFooterPadding
-import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SheetContainer
+import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.persistentListOf
@@ -174,56 +172,68 @@ fun CustomProgressionBottomSheet(
             confirmLabel = "Discard",
             onConfirm = { showDiscardDialog = false; onDismiss() },
             onDismiss = { showDiscardDialog = false },
-            dismissLabel = "Keep Editing"
+            dismissLabel = "Keep editing",
+            icon = Lucide.Trash2
         )
     }
-        ModalBottomSheet(
-            onDismissRequest = requestDismiss,
-            sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            // ── HEADER ── uden for den scrollende Column, så navn og øvelse står fast ved stor tekst.
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 16.dp)) {
-                Text(
-                    "Progression Model",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    slot.exerciseName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-            val scrollState = rememberScrollState()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .verticalScroll(scrollState)
-                    .scrollAwareFadeEdgesVertical(
-                        color = MaterialTheme.colorScheme.surface,
-                        canScrollUp = scrollState.canScrollBackward,
-                        canScrollDown = scrollState.canScrollForward
-                    )
-                    .padding(horizontal = SheetPadding)
-                    .padding(bottom = 16.dp)
+    IronLogBottomSheet(
+        onDismissRequest = requestDismiss,
+        sheetState = sheetState,
+        header = {
+            IronLogSheetHeader(
+                onClose = {
+                    haptic.perform(TouchRole.TICK)
+                    requestDismiss()
+                },
+                icon = Lucide.SlidersHorizontal,
+                closeContentDescription = "Close custom progression"
             ) {
-                IndustrialSectionCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Target RPE",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
+                        "Progression model",
+                        modifier = Modifier.semantics { heading() }
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        slot.exerciseName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+        },
+        footer = {
+            IronLogSheetFooter(
+                primaryText = "Apply strategy",
+                onPrimaryClick = {
+                    haptic.perform(TouchRole.COMMIT)
+                    val jsonString = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
+                    val rpeStr = "%.1f".format(Locale.US, strategy.targetRpe)
+                    val repsStr = strategy.targetReps.toString()
+                    onSave(jsonString, rpeStr, repsStr, strategy.smallestIncrementKg)
+                },
+                secondaryText = "Cancel",
+                onSecondaryClick = requestDismiss
+            )
+        }
+    ) {
+        val scrollState = rememberScrollState()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(scrollState)
+                .scrollAwareFadeEdgesVertical(
+                    color = SheetContainer,
+                    canScrollUp = scrollState.canScrollBackward,
+                    canScrollDown = scrollState.canScrollForward
+                )
+                .padding(top = 8.dp)
+        ) {
+            IronLogSheetSection(title = "Target RPE") {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         RPE_PRESETS.chunked(3).forEach { rowItems ->
                             Row(
@@ -255,53 +265,44 @@ fun CustomProgressionBottomSheet(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
-                // ── TARGET REPS & BACKOFF SETS (STEPPERS) ──
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    IndustrialStepperCard(
-                        label = "Reps",
-                        value = strategy.targetReps.toString(),
-                        onDecrease = { strategy = strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1)) },
-                        onIncrease = { strategy = strategy.copy(targetReps = strategy.targetReps + 1) },
-                        modifier = Modifier.weight(1f),
-                        decreaseEnabled = strategy.targetReps > 1
-                    )
-                    IndustrialStepperCard(
-                        label = "Backoffs",
-                        onIncrease = {
-                            strategy = sanitizeBackoffInvariant(
-                                strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5))
-                            )
-                        },
-                        value = strategy.backoffSetCount.toString(),
-                        onDecrease = { strategy = strategy.copy(backoffSetCount = (strategy.backoffSetCount - 1).coerceAtLeast(1)) },
-                        modifier = Modifier.weight(1f),
-                        decreaseEnabled = strategy.backoffSetCount > 1,
-                        increaseEnabled = strategy.backoffSetCount < 5
-                    )
-                }
-                // ── BACKOFF INTENSITY ──
-                if (strategy.backoffSetCount > 0) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    IndustrialSectionCard(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Text(
-                            "Backoff Intensity",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                IndustrialStepperCard(
+                    label = "Reps",
+                    value = strategy.targetReps.toString(),
+                    onDecrease = { strategy = strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1)) },
+                    onIncrease = { strategy = strategy.copy(targetReps = strategy.targetReps + 1) },
+                    modifier = Modifier.weight(1f),
+                    decreaseEnabled = strategy.targetReps > 1
+                )
+                IndustrialStepperCard(
+                    label = "Backoffs",
+                    onIncrease = {
+                        strategy = sanitizeBackoffInvariant(
+                            strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5))
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                    },
+                    value = strategy.backoffSetCount.toString(),
+                    onDecrease = { strategy = strategy.copy(backoffSetCount = (strategy.backoffSetCount - 1).coerceAtLeast(1)) },
+                    modifier = Modifier.weight(1f),
+                    decreaseEnabled = strategy.backoffSetCount > 1,
+                    increaseEnabled = strategy.backoffSetCount < 5
+                )
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+            if (strategy.backoffSetCount > 0) {
+                IronLogSheetSection(title = "Backoff intensity") {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .onGloballyPositioned { backoffRowWidthPx = it.size.width.toFloat() }
                                 .horizontalScroll(backoffScrollState)
-                                // X1: 0.08 pinned — was this file's default via the now-deleted copy.
                                 .horizontalFadeEdges(
-                                    MaterialTheme.colorScheme.surfaceVariant, 0.08f
+                                    SheetSectionContainer, 0.08f
                                 ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -309,7 +310,6 @@ fun CustomProgressionBottomSheet(
                                 IronLogFilterChip(
                                     selected = strategy.backoffPercentage == pct,
                                     onClick = { strategy = strategy.copy(backoffPercentage = pct) },
-                                    // #5i: positionInParent() er layout-space (scroll-uafhængig), som scrollTo forventer.
                                     modifier = Modifier.onGloballyPositioned { coords ->
                                         val left = coords.positionInParent().x
                                         backoffChipBounds[pct] = left to (left + coords.size.width)
@@ -329,93 +329,39 @@ fun CustomProgressionBottomSheet(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(24.dp))
-                // ── LIVE PREVIEW ──
-                Surface(
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                    shape = MaterialTheme.shapes.large,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            "Strategy Preview",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        PreviewRow(
-                            label = "Top Set",
-                            volume = "1 × ${strategy.targetReps}",
-                            detail = "RPE ${"%.1f".format(Locale.US, strategy.targetRpe)}",
-                            isPrimary = true
-                        )
-                        if (strategy.backoffSetCount > 0) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                            )
-                            // Kilo fra ProgressionEngine (samme som BackoffSetsInfoDialog), så preview = sessionens tal.
-                            // Fallback til procent når der ikke er topvægt at skalere fra.
-                            val backoffDetail = remember(slot.weight, strategy) {
-                                val top = slot.weight.toDoubleOrNull()
-                                val previewed = if (top != null && top > 0.0) {
-                                    ProgressionEngine.calculatePreviewBackoffs(
-                                        topWeight = top,
-                                        topRpe = strategy.targetRpe,
-                                        strategy = strategy
-                                    ).firstOrNull()
-                                } else null
-                                previewed?.let { "≈ ${formatWeight(it.weight)} kg (−${((1 - strategy.backoffPercentage) * 100).roundToInt()}%)" }
-                                    ?: "−${((1 - strategy.backoffPercentage) * 100).roundToInt()}% (${(strategy.backoffPercentage * 100).roundToInt()}% load)"
-                            }
-                            PreviewRow(
-                                label = "Backoffs",
-                                volume = "${strategy.backoffSetCount} × ${strategy.targetReps}",
-                                detail = backoffDetail,
-                                isPrimary = false
-                            )
-                        }
-                    }
-                }
             }
-            // ── STICKY FOOTER ──
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth().footerTopEdge()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(SheetFooterPadding),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    IronLogTertiaryButton(
-                        // Through the same guard as the scrim, so the two ways out agree.
-                        // MS-03: through the text overload, so this footer cannot spell its
-                        // own label differently from Apply Strategy beside it.
-                        text = "Cancel",
-                        onClick = requestDismiss,
-                        modifier = Modifier.weight(1f),
-                        shape = MaterialTheme.shapes.large
+            IronLogSheetSection(title = "Strategy preview") {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    PreviewRow(
+                        label = "Top set",
+                        volume = "1 × ${strategy.targetReps}",
+                        detail = "RPE ${"%.1f".format(Locale.US, strategy.targetRpe)}",
+                        isPrimary = true
                     )
-                    IronLogPrimaryButton(
-                        text = "Apply Strategy",
-                        onClick = {
-                            haptic.perform(TouchRole.COMMIT)
-                            val jsonString = jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
-                            val rpeStr = "%.1f".format(Locale.US, strategy.targetRpe)
-                            val repsStr = strategy.targetReps.toString()
-                            onSave(jsonString, rpeStr, repsStr, strategy.smallestIncrementKg)
-                        },
-                        modifier = Modifier.weight(1f),
-                        height = SecondaryActionHeight,
-                        // shapes.large (12dp), not the 8dp default — kept as it was. Both
-                        // sheet APPLY buttons use it; whether that is intended is P4's question.
-                        shape = MaterialTheme.shapes.large
-                    )
+                    if (strategy.backoffSetCount > 0) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        val backoffDetail = remember(slot.weight, strategy) {
+                            val top = slot.weight.toDoubleOrNull()
+                            val previewed = if (top != null && top > 0.0) {
+                                ProgressionEngine.calculatePreviewBackoffs(
+                                    topWeight = top,
+                                    topRpe = strategy.targetRpe,
+                                    strategy = strategy
+                                ).firstOrNull()
+                            } else null
+                            previewed?.let { "≈ ${formatWeight(it.weight)} kg (−${((1 - strategy.backoffPercentage) * 100).roundToInt()}%)" }
+                                ?: "−${((1 - strategy.backoffPercentage) * 100).roundToInt()}% (${(strategy.backoffPercentage * 100).roundToInt()}% load)"
+                        }
+                        PreviewRow(
+                            label = "Backoffs",
+                            volume = "${strategy.backoffSetCount} × ${strategy.targetReps}",
+                            detail = backoffDetail,
+                            isPrimary = false
+                        )
+                    }
                 }
             }
         }

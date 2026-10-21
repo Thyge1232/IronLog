@@ -11,3 +11,4 @@ Kun aktive ejerbeslutninger og fravalg fra nuværende arbejdsrunder (loft: **150
 - **SL målbillede (2026-10-21, ejer):** godkendt — https://claude.ai/artifact/BXJLoS5e1JsHyqaSp4QTHx; mørkt sheet `#1F1F1F` frem for `#1A1A1A`.
 - [ÅBEN] SL fase A + A2 (`agents/sl-shell`) · fase B (`sl-log`, `sl-program`, `sl-analytics`, `sl-misc`).
 - [AUTO-BESLUTTET — kræver ejer-review] SL-B1: sheet-undertekst sendes i `IronLogSheetHeader`'s title-slot (Column + `bodySmall`) fordi `subtitle`-parameteren (SL-03b) ikke findes i fase A-grenen; valgrækker er ikke migreret til SL-08/09.
+- [AUTO-BESLUTTET — kræver ejer-review] SL-B-program: `StrategyRow` er kun token-løftet (`SelectionBlueOnTint` på `primaryContainer`, 16dp `SheetSectionShape`), fordi SL-08 bygges parallelt; intro-linjen i strategy-sheetet beholdes som muted tekst (målbillede).

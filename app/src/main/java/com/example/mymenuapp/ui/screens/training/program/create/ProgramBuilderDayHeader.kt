@@ -44,12 +44,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.theme.DialogShape
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -176,9 +180,11 @@ fun DayHeader(
                 haptic.perform(TouchRole.TICK)
                 showRenameDialog = false
             },
+            shape = DialogShape,
+            containerColor = SheetContainer,
             title = {
                 Text(
-                    text = "Rename Day",
+                    text = "Rename day",
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.semantics { heading() }
                 )
@@ -187,7 +193,7 @@ fun DayHeader(
                 IronLogTextField(
                     value = renameText,
                     onValueChange = { renameText = it },
-                    label = { Text("Day Name") },
+                    label = { Text("Day name") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { commitRename() }),
@@ -197,12 +203,12 @@ fun DayHeader(
                 )
             },
             confirmButton = {
-                TextButton(
+                IronLogPrimaryButton(
+                    text = "Save",
                     onClick = commitRename,
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) {
-                    Text("SAVE", fontWeight = FontWeight.Bold)
-                }
+                    height = SecondaryActionHeight,
+                    shape = PillShape
+                )
             },
             dismissButton = {
                 TextButton(
@@ -210,9 +216,10 @@ fun DayHeader(
                         haptic.perform(TouchRole.TICK)
                         showRenameDialog = false
                     },
+                    shape = PillShape,
                     modifier = Modifier.heightIn(min = SecondaryActionHeight)
                 ) {
-                    Text("CANCEL")
+                    Text("Cancel")
                 }
             }
         )
