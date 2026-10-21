@@ -1,6 +1,6 @@
 # Status ved sessionsskifte (`overlevering`)
 
-Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Alle faste regler og stier står i `AGENTS.md`.
+Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via opencode. Alle faste regler og stier står i `AGENTS.md`.
 
 ## 0. Status ved sessionsskifte, 2026-10-21
 

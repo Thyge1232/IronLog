@@ -4,7 +4,7 @@
 
 ---
 
-## 1. Subagent-Brief (`Argon → Flash` via `invoke_subagent`, maks. 25 linjer)
+## 1. Subagent-Brief (`Argon → Flash` via opencode eller Agent-værktøjet, maks. 25 linjer)
 
 Giv **stier og linjenumre**, aldrig kodeuddrag eller lange forklaringer i prompten:
 

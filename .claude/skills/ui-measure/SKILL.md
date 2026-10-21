@@ -5,7 +5,7 @@ description: Measure a UI claim instead of estimating it — WCAG contrast on re
 
 # Measuring a UI claim
 
-`CLAUDE.md`'s UX pipeline requires it: *"En påstand om kontrast, afstand eller størrelse er kun
+`AGENTS.md` and `ux-review` require it: *"En påstand om kontrast, afstand eller størrelse er kun
 gyldig hvis den er MÅLT — mod design-tokens i koden eller i pixels på et
 screenshot."* This skill is the tooling half. The judgement half is yours.
 
@@ -86,8 +86,8 @@ Get a capture with the `run-ironlog` skill first. The scale on this device is
 
 ### The two traps that produced wrong answers here
 
-**`left-edge` must skip the card border.** `IndustrialSectionCard` draws a 1dp
-`CardHairline`. Scanning from x=0 finds the border, reports an identical x for
+**`left-edge` must skip any border.** Bordered components (`IndustrialStepper`
+draws a 1dp `CardHairline`) put an edge before the content. Scanning from x=0 finds the border, reports an identical x for
 every card, and a real 4dp indent reads as 0.0dp — "nothing to fix". The default
 `--skip 60` clears it; raise it if the layout is inset further.
 
@@ -107,8 +107,8 @@ code you just read is really what reached the screen.
 
 ## Write the numbers down
 
-Findings go in `docs/ui-audit-*.md`, with the measured value beside the
+Findings go in `docs/<skærm>/review-evidence.md` (or `qa-report.md` for a QA verdict), with the measured value beside the
 threshold, and with a `[UMÅLT]` marker on anything asserted without a
-measurement (CLAUDE.md, "Målinger"). A number in chat is gone by the next session; the
+measurement (`AGENTS.md` §4.15). A number in chat is gone by the next session; the
 whole reason `docs/baseline.md` exists is that this already happened with the
 test count.
