@@ -21,3 +21,11 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 ## Kandidatfund (SL ux-review 2026-10-21, uden for scope)
 
 - [ÅBEN] `MuscleTargetEditorSheet.kt:121` "Discard volume changes?" vises ved Cancel uden ændring (ejerens telefon, 2026-10-21) — dirty-flag sættes ved åbning.
+
+## 2026-10-21 — SL fase B (sl-misc)
+- Sheets: brand picker, brand-vælger, muskel-filter, weekly targets og supplier sets → `IronLogBottomSheet` + `IronLogSheetHeader` med Lucide-ikon; grupper i `IronLogSheetSection`; footers via `IronLogSheetFooter`.
+- Dialogs: backup, edit/delete workout, delete exercise og volume-help på `DialogShape`/`SheetContainer`; `CLOSE`/`RETRY`/`UNDO`/`EDIT MUSCLES` → sentence case.
+- Undertekst sendes i headerens title-slot, da SL-03b-parameteren ikke findes i fase A-grenen. Valgrækker er bevaret; kun container-tokens ændret (SL-08/09 afventer).
+- [UMÅLT] Ingen Gradle-kørsel; `detect_antipatterns.py` 0 fund.
+- Review-fix (frisk Argon): `Spacer(height.navigationBarsPadding)` → `navigationBarsPadding().height` (inset tabtes ellers; 3 sheets); brand-menu-highlight før valgt-fyld (base-præcedens); "Standard / custom"-undertekst fjernet (ny tekst); targets-undertekst tilbage til base-ordlyd; "Delete exercise?".
+- [ÅBEN] `ExerciseLibraryList.kt:210-241` overflow-menu "Add Favorite"/"Edit Exercise"/"Delete Exercise" i Title Case mod brand-pickerens sentence case (uden for sl-misc-fillisten).

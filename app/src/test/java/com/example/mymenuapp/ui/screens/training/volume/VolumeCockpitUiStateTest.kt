@@ -192,9 +192,9 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("Unhide muscles to see your volume ledger").assertIsDisplayed()
         // KPI-kortet viser ingen uforklarlige tal — kun forklaringen.
         compose.onNodeWithText("No volume targets until muscles are added").assertIsDisplayed()
-        compose.onNodeWithText("EDIT MUSCLES").performClick()
+        compose.onNodeWithText("Edit muscles").performClick()
 
-        compose.onNodeWithText("WEEKLY SET TARGETS").assertIsDisplayed()
+        compose.onNodeWithText("Weekly set targets").assertIsDisplayed()
     }
 
     // ── Synlighedslinjen, A2-3 ─────────────────────────────────────────────
@@ -233,10 +233,10 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("Bænkpres").performClick()     // åbn leverandør-arket
         compose.mainClock.advanceTimeBy(1_000)                // ModalBottomSheet-animationen
         // Arket komponerer i sit eget vindue — eksistens er kravet, ikke pixel-placering.
-        compose.onNodeWithText("Planned Sets").assertExists()
+        compose.onNodeWithText("Planned sets").assertExists()
         compose.onNodeWithText("Done").performClick()
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onNodeWithText("Planned Sets").assertDoesNotExist()
+        compose.onNodeWithText("Planned sets").assertDoesNotExist()
     }
 
     // ── Touch targets, #VC-14 ─────────────────────────────────────────────

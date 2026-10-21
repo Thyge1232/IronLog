@@ -31,27 +31,21 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,12 +56,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -86,18 +80,22 @@ import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.ironLogChipColors
 import com.example.mymenuapp.ui.components.ironLogSecondaryChipColors
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Tag
+import com.composables.icons.lucide.Trash2
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -160,9 +158,10 @@ fun EditExerciseScreen(
 
     if (uiState.showDeleteDialog) {
         IronLogConfirmDialog(
-            title = "Delete Exercise?",
+            title = "Delete exercise?",
             body = "Are you sure you want to delete '${uiState.name}'? This cannot be undone.",
             confirmLabel = "Delete",
+            icon = Lucide.Trash2,
             onConfirm = { viewModel.confirmDelete() },
             onDismiss = {
                 haptic.perform(TouchRole.TICK)
@@ -245,7 +244,7 @@ fun EditExerciseScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "DELETE EXERCISE",
+                                "Delete exercise",
                                 color = MaterialTheme.colorScheme.error,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
@@ -370,11 +369,9 @@ fun EditExerciseScreen(
                                                         shape = RoundedCornerShape(4.dp)
                                                     ) {
                                                         Text(
-                                                            text = "PRIMARY",
+                                                            text = "Primary",
                                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontFamily = DataFontFamily,
-                                                                fontWeight = FontWeight.Bold,
-                                                                fontFeatureSettings = "tnum"
+                                                                fontWeight = FontWeight.Bold
                                                             ),
                                                             color = MaterialTheme.colorScheme.onPrimary,
                                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
@@ -386,11 +383,9 @@ fun EditExerciseScreen(
                                                         shape = RoundedCornerShape(4.dp)
                                                     ) {
                                                         Text(
-                                                            text = "SEC",
+                                                            text = "Secondary",
                                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontFamily = DataFontFamily,
-                                                                fontWeight = FontWeight.Bold,
-                                                                fontFeatureSettings = "tnum"
+                                                                fontWeight = FontWeight.Bold
                                                             ),
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
@@ -566,36 +561,27 @@ fun EditExerciseScreen(
         }
 
         if (sheetExpanded) {
-            ModalBottomSheet(
+            IronLogBottomSheet(
                 onDismissRequest = { sheetExpanded = false },
-                containerColor = MaterialTheme.colorScheme.surface,
-                sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = SheetPadding)
-                        .padding(bottom = 24.dp)
-                        .navigationBarsPadding(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    IronLogSheetHeader(onClose = { sheetExpanded = false }, closeContentDescription = "Close brand picker") {
-                        Text(
-                            text = "Brand",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f).semantics { heading() }
-                        )
+                header = {
+                    IronLogSheetHeader(
+                        onClose = { sheetExpanded = false },
+                        icon = Lucide.Tag,
+                        closeContentDescription = "Close brand picker"
+                    ) {
+                        Text(text = "Brand", modifier = Modifier.weight(1f))
                     }
-
-                    IronLogTextField(
-                        value = selectedBrand,
-                        onValueChange = onPick,
-                        placeholder = { Text("Custom brand name...") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
+                }
+            ) {
+                Spacer(Modifier.height(12.dp))
+                IronLogTextField(
+                    value = selectedBrand,
+                    onValueChange = onPick,
+                    placeholder = { Text("Custom brand name...") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                IronLogSheetSection(title = null) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val isNonePicked = selectedBrand.isBlank()
                         Surface(
@@ -604,14 +590,9 @@ fun EditExerciseScreen(
                                 onPick("")
                                 sheetExpanded = false
                             },
-                            shape = MaterialTheme.shapes.medium,
+                            shape = SheetSectionShape,
                             color = if (isNonePicked) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isNonePicked) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.outlineVariant
-                            ),
+                            else Color.Transparent,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(PrimaryActionHeight)
@@ -620,12 +601,12 @@ fun EditExerciseScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(start = 16.dp, end = 16.dp),
+                                    .padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "Standard / Custom",
+                                    text = "Standard / custom",
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isNonePicked) MaterialTheme.colorScheme.onPrimaryContainer
@@ -650,14 +631,9 @@ fun EditExerciseScreen(
                                     onPick(brand)
                                     sheetExpanded = false
                                 },
-                                shape = MaterialTheme.shapes.medium,
+                                shape = SheetSectionShape,
                                 color = if (isPicked) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isPicked) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant
-                                ),
+                                else Color.Transparent,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(PrimaryActionHeight)
@@ -666,7 +642,7 @@ fun EditExerciseScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(start = 16.dp, end = 16.dp),
+                                        .padding(horizontal = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -690,6 +666,7 @@ fun EditExerciseScreen(
                         }
                     }
                 }
+                Spacer(Modifier.navigationBarsPadding().height(8.dp))
             }
         }
     }

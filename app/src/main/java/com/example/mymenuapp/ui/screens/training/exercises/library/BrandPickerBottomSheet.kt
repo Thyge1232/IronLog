@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
@@ -8,6 +9,7 @@ import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Star
 import com.composables.icons.lucide.StarOff
+import com.composables.icons.lucide.Tag
 import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,21 +27,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,19 +42,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SheetSectionContainer
+import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrandPickerBottomSheet(
     group: ExerciseListItem.VariantGroup,
@@ -78,36 +74,28 @@ internal fun BrandPickerBottomSheet(
 ) {
     val haptic = LocalHapticFeedback.current
 
-    ModalBottomSheet(
+    IronLogBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .padding(bottom = 16.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = group.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f).semantics { heading() }
-                )
-                IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        Icons.Default.Close,
-                        contentDescription = "Close brand picker",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+        header = {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                icon = Lucide.Tag,
+                closeContentDescription = "Close brand picker"
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Choose brand")
+                    Text(
+                        text = group.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            val listState = rememberLazyListState()
+        }
+    ) {
+        Spacer(Modifier.height(12.dp))
+        val listState = rememberLazyListState()
+        IronLogSheetSection(title = null) {
             LazyColumn(
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -115,7 +103,7 @@ internal fun BrandPickerBottomSheet(
                     .fillMaxWidth()
                     .heightIn(max = 420.dp)
                     .scrollAwareFadeEdgesVertical(
-                        color = MaterialTheme.colorScheme.surface,
+                        color = SheetSectionContainer,
                         canScrollUp = listState.canScrollBackward,
                         canScrollDown = listState.canScrollForward
                     )
@@ -131,11 +119,13 @@ internal fun BrandPickerBottomSheet(
                             haptic.perform(TouchRole.TICK)
                             onSelectVariant(variant.exercise.id)
                         },
-                        shape = MaterialTheme.shapes.medium,
-                        color = if (showBrandMenu) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
-                            .compositeOver(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        else if (isPicked) MaterialTheme.colorScheme.primaryContainer
-                        else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = SheetSectionShape,
+                        color = when {
+                            showBrandMenu -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
+                                .compositeOver(SheetSectionContainer)
+                            isPicked -> MaterialTheme.colorScheme.primaryContainer
+                            else -> Color.Transparent
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(PrimaryActionHeight)
@@ -155,8 +145,6 @@ internal fun BrandPickerBottomSheet(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 if (isSelecting) {
-                                    // The same indicator the muscle-filter sheet and the exercise
-                                    // rows use, rather than a third way of drawing a tick.
                                     SelectionIndicator(
                                         isSelected = isPicked,
                                         isSingleSelect = isSingleSelect
@@ -193,7 +181,7 @@ internal fun BrandPickerBottomSheet(
                                     header = brandName
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text(if (isFav) "Remove Favorite" else "Add Favorite") },
+                                        text = { Text(if (isFav) "Remove favorite" else "Add favorite") },
                                         leadingIcon = {
                                             Icon(
                                                 imageVector = if (isFav) Lucide.StarOff else Lucide.Star,
@@ -208,7 +196,7 @@ internal fun BrandPickerBottomSheet(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Edit Exercise") },
+                                        text = { Text("Edit exercise") },
                                         leadingIcon = {
                                             Icon(
                                                 imageVector = Lucide.Pencil,
@@ -225,7 +213,7 @@ internal fun BrandPickerBottomSheet(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                "Delete Exercise",
+                                                "Delete exercise",
                                                 color = MaterialTheme.colorScheme.error,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -250,5 +238,6 @@ internal fun BrandPickerBottomSheet(
                 }
             }
         }
+        Spacer(Modifier.navigationBarsPadding().height(8.dp))
     }
 }

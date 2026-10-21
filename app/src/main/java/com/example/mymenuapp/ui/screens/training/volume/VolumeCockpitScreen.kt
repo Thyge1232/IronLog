@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -44,7 +43,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -54,7 +52,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -92,21 +89,26 @@ import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSettingRow
+import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
-import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
+import com.composables.icons.lucide.CircleHelp
+import com.composables.icons.lucide.Dumbbell
+import com.composables.icons.lucide.Lucide
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -140,8 +142,8 @@ fun VolumeCockpitScreen(
             val result = snackbarHostState.showSnackbar(
                 message = event.message,
                 actionLabel = when {
-                    event.retry != null -> "RETRY"
-                    event.withUndo -> "UNDO"
+                    event.retry != null -> "Retry"
+                    event.withUndo -> "Undo"
                     else -> null
                 },
                 duration = if (event.withUndo || event.retry != null) SnackbarDuration.Long
@@ -363,7 +365,7 @@ fun VolumeCockpitScreen(
                                 title = "No muscles visible",
                                 subtitle = "Unhide muscles to see your volume ledger",
                                 icon = Icons.Default.FitnessCenter,
-                                actionLabel = if (editorHost != null) "EDIT MUSCLES" else null,
+                                actionLabel = if (editorHost != null) "Edit muscles" else null,
                                 onAction = { showTargetEditor = true },
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
                             )
@@ -660,6 +662,8 @@ private fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = DialogShape,
+        containerColor = SheetContainer,
         confirmButton = {
             TextButton(
                 onClick = {
@@ -668,12 +672,28 @@ private fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                 },
                 modifier = Modifier.heightIn(min = SecondaryActionHeight)
             ) {
-                Text("CLOSE", fontWeight = FontWeight.Bold)
+                Text("Close", fontWeight = FontWeight.Bold)
+            }
+        },
+        icon = {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Lucide.CircleHelp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         },
         title = {
             Text(
-                text = "Volume Target Calculation",
+                text = "Volume target calculation",
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() }
             )
@@ -687,11 +707,7 @@ private fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                 )
                 Text(
                     text = "Target = Baseline × Block\u00A0Multiplier × Rotation\u00A0Factor",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.primary
                 )
                 Column(
@@ -700,8 +716,8 @@ private fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                 ) {
                     val bullets = listOf(
                         "Baseline" to "Configured per muscle under Baselines.",
-                        "Block Multiplier" to "Progression intensity based on current cycle week.",
-                        "Rotation Factor" to "Accounts for training vs. rest days in your split.",
+                        "Block multiplier" to "Progression intensity based on current cycle week.",
+                        "Rotation factor" to "Accounts for training vs. rest days in your split.",
                         "Band" to "Acceptable volume tolerance around the target load."
                     )
                     bullets.forEach { (label, desc) ->
@@ -731,7 +747,6 @@ private fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SupplierSetEditorSheet(
     supplier: Supplier,
@@ -739,27 +754,19 @@ private fun SupplierSetEditorSheet(
     onDismiss: () -> Unit
 ) {
     var currentSets by remember(supplier) { mutableIntStateOf(supplier.countedSets) }
+    val haptic = LocalHapticFeedback.current
 
-    ModalBottomSheet(
+    IronLogBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .padding(bottom = 16.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close set editor") {
+        header = {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                icon = Lucide.Dumbbell,
+                closeContentDescription = "Close set editor"
+            ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = supplier.exerciseName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -770,33 +777,33 @@ private fun SupplierSetEditorSheet(
                     )
                 }
             }
-
-            IndustrialStepperCard(
-                label = "Planned Sets",
-                value = currentSets.toString(),
-                onDecrease = {
-                    if (currentSets > 1) {
-                        currentSets--
-                        onUpdateSets(currentSets)
-                    }
-                },
-                onIncrease = {
-                    currentSets++
-                    onUpdateSets(currentSets)
-                },
-                decreaseEnabled = currentSets > 1
-            )
-
-            val haptic = LocalHapticFeedback.current
-            IronLogPrimaryButton(
-                text = "Done",
-                onClick = {
+        },
+        footer = {
+            IronLogSheetFooter(
+                primaryText = "Done",
+                onPrimaryClick = {
                     haptic.perform(TouchRole.COMMIT)
                     onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth()
+                }
             )
         }
+    ) {
+        Spacer(Modifier.height(16.dp))
+        IndustrialStepperCard(
+            label = "Planned sets",
+            value = currentSets.toString(),
+            onDecrease = {
+                if (currentSets > 1) {
+                    currentSets--
+                    onUpdateSets(currentSets)
+                }
+            },
+            onIncrease = {
+                currentSets++
+                onUpdateSets(currentSets)
+            },
+            decreaseEnabled = currentSets > 1
+        )
     }
 }
 

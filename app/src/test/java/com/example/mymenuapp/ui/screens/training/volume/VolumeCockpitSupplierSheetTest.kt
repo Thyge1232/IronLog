@@ -32,21 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Supplier-arkets kontrakt i det der kan køres under Robolectric: arket starter på
- * leverandørens optalte sæt, og DONE lukker UDEN at skrive — skrivning sker kun på
- * stepper-tryk, ikke på DONE.
- *
- * Stepper-trykkene (RepeatablePressBox) kan ikke drives her, og det er målt, ikke antaget:
- * `performTouchInput`-split (down → frame → up) kører callback'en i `MuscleTargetEditorSheet`
- * (contentDescription på Icon-childet → injektionen rammer ikonet, parent-boksen modtager),
- * men ALDRIG i `IndustrialStepperCard` — der sidder description på selve boksen (P24:
- * description hører på den klikbare, ikke på childet), og injektion mod boksen med
- * pointerInput leverer intet trin (verificeret i roden, uden popup, med begge
- * frame-sekvenser; `steps.value` forblev 0). Skrivevejen `updateSlotSets` er dermed
- * `[UMÅLT]`-dækket i JVM-tests — strukturen er en bevidst TalkBack-beslutning og ændres
- * ikke for testens skyld.
- */
+/** Supplier sheet starts on counted sets; Done closes without writing. Stepper injection is [UMÅLT] under Robolectric. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -111,7 +97,7 @@ class VolumeCockpitSupplierSheetTest {
         compose.onNodeWithText(muscle).performClick()
         compose.onNodeWithText(exercise).performClick()
         compose.mainClock.advanceTimeBy(1_000)   // ModalBottomSheet-vinduet
-        compose.onNodeWithText("Planned Sets").assertExists()
+        compose.onNodeWithText("Planned sets").assertExists()
     }
 
     @Test
@@ -123,7 +109,7 @@ class VolumeCockpitSupplierSheetTest {
 
         compose.onNodeWithText("Done").performClick()
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onNodeWithText("Planned Sets").assertDoesNotExist()
+        compose.onNodeWithText("Planned sets").assertDoesNotExist()
     }
 
     @Test
@@ -136,7 +122,7 @@ class VolumeCockpitSupplierSheetTest {
 
         compose.onNodeWithText("Done").performClick()
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onNodeWithText("Planned Sets").assertDoesNotExist()
+        compose.onNodeWithText("Planned sets").assertDoesNotExist()
 
         // Skrivning sker kun på stepper-tryk, aldrig på DONE (jf. klassedokumentationen).
         assertEquals(0, host.setUpdates.size)
