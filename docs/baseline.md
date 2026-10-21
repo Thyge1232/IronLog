@@ -8,6 +8,7 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-10-21 | **1059** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Argon efter SL fase A+B (+4 `IronLogSheetScreenshotTest`; `failures=66` = kun goldens §3, 0 unit-fejl, `results just now`). |
 | 2026-10-20 | **1055** | 105 | `./gradlew testDebugUnitTest assembleDebug designRules installDebug` + `printTestCount` | Argon efter runde 6–8, AN-HDR, VC-SORT, MN/SW (+1 SW-01-test; `failures=0`, `results just now`). |
 | 2026-10-20 | **1054** | 105 | `./gradlew testDebugUnitTest assembleDebug designRules printTestCount` | Argon efter runde 1–4 + DS-01 (+3 DS-01-tests; `failures=0`, `results just now`). |
 | 2026-10-17 | **1051** | 105 | `./gradlew testDebugUnitTest printTestCount` | Frisk baseline ved opstart af Argon/Flash-workflow (`failures=0 errors=0 skipped=0`). Historiske rækker arkiveret i `docs/arkiv/2026-08-09/baseline-historik.md`. |
@@ -20,4 +21,5 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Målt | Røde goldens | Kommando | Årsag | Re-record når |
 |---|---|---|---|---|
+| 2026-10-21 | **66 / 70** | `verifyDesign` via `testDebugUnitTest` (`1059 tests, 66 failed`; `sl-sheet-*` grønne) | UI-fase 1–4 + SL-løft fase A/B (sheet-/dialogskal på tværs af skærme) | slut-QA SL runde 2 (ejerbeslutning 2026-10-20/21) |
 | 2026-10-20 | **60 / 66** | `./gradlew verifyRoborazziDebug` (`1051 tests, 60 failed`) | UI-fase 1–4 (2026-10-17) ændrede tokens/flader uden re-record; diffs tilsigtede (stikprøve `tokens-light`, `workout-session-active-dark`) | redesign-runderne er landet (ejerbeslutning 2026-10-20) |
