@@ -6,3 +6,8 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 
 - Alle tidligere handoff-ID'er og 5D-poleringsbølger er implementeret, verificeret og landet på `main`.
 - Ingen åbne blokkere eller afventende implementationer i denne skærmmappe.
+
+## 2026-10-21 — SL fase A (fælles skal)
+- SL-01..07 bygget på `agents/sl-shell`: tokens i `Theme.kt`, ny `IronLogBottomSheet` + `IronLogSheetSection`, løftet header/dialog/footer.
+- Eksisterende kaldere er uændrede; nye parametre har defaults. Fravalg: Haze (eget vindue), app-brede `Shapes`.
+- Kontrast [UMÅLT] — Argon måler med `ui-measure`. Kandidatfund: intet.

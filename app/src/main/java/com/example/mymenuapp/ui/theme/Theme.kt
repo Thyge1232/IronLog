@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -320,6 +321,24 @@ private val IronLogShapes = androidx.compose.material3.Shapes(
     medium = RoundedCornerShape(8.dp),
     large = RoundedCornerShape(12.dp)
 )
+
+val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+val DialogShape = RoundedCornerShape(28.dp)
+val PillShape = CircleShape
+val SheetSectionShape = RoundedCornerShape(16.dp)
+val SheetGutter = 20.dp
+
+/** Sheetflade: lys = lowest, mørk = low. */
+val SheetContainer: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest
+
+/** Sektionsflade: lys = low + skygge, mørk = container. */
+val SheetSectionContainer: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow
+
+/** Scrim: 0,40 lyst / 0,60 mørkt. */
+val SheetScrim: Color
+    @Composable get() = Color.Black.copy(alpha = if (isDark) 0.60f else 0.40f)
 
 val PrimaryActionHeight = 56.dp
 val SecondaryActionHeight = 48.dp
