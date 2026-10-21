@@ -36,14 +36,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -54,8 +52,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -71,7 +69,10 @@ import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.filled.FitnessCenter
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogTextField
@@ -81,9 +82,12 @@ import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SheetSectionContainer
+import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import com.composables.icons.lucide.Filter
+import com.composables.icons.lucide.Lucide
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -416,39 +420,23 @@ fun ExerciseLibraryScreen(
 
     // #13/#15: muskel-sheet med eksplicit X + cirkel-radio (U3) på ALLE rækker.
     if (showMuscleFilterSheet) {
-        ModalBottomSheet(
+        IronLogBottomSheet(
             onDismissRequest = { showMuscleFilterSheet = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SheetPadding)
-                    .padding(bottom = 16.dp)
-                    .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Select Muscle Group",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f).semantics { heading() }
-                    )
-                    IconButton(
-                        onClick = { showMuscleFilterSheet = false },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Close,
-                            contentDescription = "Close muscle filter",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            header = {
+                IronLogSheetHeader(
+                    onClose = { showMuscleFilterSheet = false },
+                    icon = Lucide.Filter,
+                    closeContentDescription = "Close muscle filter"
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "Select muscle group")
                     }
                 }
-                val listState = rememberLazyListState()
+            }
+        ) {
+            Spacer(Modifier.height(12.dp))
+            val listState = rememberLazyListState()
+            IronLogSheetSection(title = null) {
                 LazyColumn(
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -456,7 +444,7 @@ fun ExerciseLibraryScreen(
                         .fillMaxWidth()
                         .heightIn(max = 380.dp)
                         .scrollAwareFadeEdgesVertical(
-                            color = MaterialTheme.colorScheme.surface,
+                            color = SheetSectionContainer,
                             canScrollUp = listState.canScrollBackward,
                             canScrollDown = listState.canScrollForward
                         )
@@ -469,9 +457,9 @@ fun ExerciseLibraryScreen(
                                 viewModel.setMuscleFilter(null)
                                 showMuscleFilterSheet = false
                             },
-                            shape = MaterialTheme.shapes.medium,
+                            shape = SheetSectionShape,
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant,
+                            else Color.Transparent,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(PrimaryActionHeight)
@@ -486,7 +474,7 @@ fun ExerciseLibraryScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "All Muscle Groups",
+                                    text = "All muscle groups",
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     modifier = Modifier.weight(1f)
@@ -507,9 +495,9 @@ fun ExerciseLibraryScreen(
                                 viewModel.setMuscleFilter(muscle)
                                 showMuscleFilterSheet = false
                             },
-                            shape = MaterialTheme.shapes.medium,
+                            shape = SheetSectionShape,
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant,
+                            else Color.Transparent,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(PrimaryActionHeight)
@@ -535,6 +523,7 @@ fun ExerciseLibraryScreen(
                     }
                 }
             }
+            Spacer(Modifier.height(8.dp).navigationBarsPadding())
         }
     }
 

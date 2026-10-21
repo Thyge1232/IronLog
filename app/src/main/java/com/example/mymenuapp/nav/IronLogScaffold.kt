@@ -177,8 +177,9 @@ fun IronLogScaffold(navController: NavHostController) {
     if (showEditConfirm) {
         IronLogConfirmDialog(
             title = "Edit finished session?",
-            body = "You can correct weights, reps and RPE, and un-log or delete sets. Volume and PR history update immediately. Next-session targets are NOT recalculated.",
+            body = "You can correct weights, reps and RPE, and un-log or delete sets. Volume and PR history update immediately. Next-session targets are not recalculated.",
             confirmLabel = "Edit",
+            icon = Lucide.Pencil,
             // Unlocking a finished session for editing is forward-going, not destructive.
             destructive = false,
             onConfirm = {
@@ -193,6 +194,7 @@ fun IronLogScaffold(navController: NavHostController) {
             title = "Delete this workout?",
             body = "This will permanently delete all exercises and logged sets for this date. This action cannot be undone.",
             confirmLabel = "Delete",
+            icon = Lucide.Trash2,
             onConfirm = {
                 showDeleteWorkoutConfirm = false
                 logViewModel?.let { vm -> vm.deleteWorkout(vm.uiMetaFlow.value.currentPageDate) }

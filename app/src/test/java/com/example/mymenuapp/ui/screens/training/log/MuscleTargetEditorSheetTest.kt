@@ -17,19 +17,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/**
- * AC3b. The row reads `Baseline 8 → 12`; the left number followed the stepper and the right one
- * did not, because it came from a map derived from the *saved* baselines — so it only moved after
- * SAVE ALL had written to the database.
- *
- * Driven through the real sheet rather than a helper: what was wrong was where the number came
- * from, and only the composable holds the local stepper state that had to become its source.
- *
- * CHEST is `MuscleGroup.entries[0]`, so it is the first row and the first stepper pair. Its
- * baseline is 12 rather than its default 8 on purpose: four muscles default to 8, `onNodeWithText`
- * demands exactly one node, and on 8 the assertion matched three rows at once — including rows the
- * stepper never touched.
- */
+/** AC3b: the effective number must follow the sheet's local stepper, not the saved baseline map. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class MuscleTargetEditorSheetTest {
@@ -84,10 +72,7 @@ class MuscleTargetEditorSheetTest {
         compose.onNodeWithText("Baseline 12 → 18 in Accumulation").assertDoesNotExist()
     }
 
-    /**
-     * The log opens the same sheet with no active program. `computeEffectiveTarget` leaves the
-     * baseline unscaled on a null multiplier, so the row keeps the plain line it had before.
-     */
+    /** A null multiplier leaves the baseline unscaled, so the row keeps its plain line. */
     @Test
     fun `with no active program the row shows the baseline alone`() {
         show(block = null, multiplier = null)
@@ -95,21 +80,14 @@ class MuscleTargetEditorSheetTest {
         compose.onNodeWithText("Baseline 12\u00A0sets/week").assertExists()
     }
 
-    /**
-     * The label names the number, so it has to sit over the number. `Alignment.End` aligned it
-     * with the stepper's right edge instead — that is the `+` button, and on the device the two
-     * centres measured 933 px against 816 px on a 1080-wide screen.
-     *
-     * Asserted as a relation between the two nodes rather than as a coordinate: the row's absolute
-     * position moves with every layout change around it, and only the relation is the rule.
-     */
+    /** The label names the number, so its centre must match the number's centre, not the stepper edge. */
     @Test
-    fun `the WEEKLY label is centred over the number it names`() {
+    fun `the Weekly label is centred over the number it names`() {
         show()
 
         // CHEST is the first row. Its baseline is 12, which no default uses, so the stepper's
         // own number is unambiguous — same reason the fixture picked 12 in the first place.
-        val label = compose.onAllNodesWithText("WEEKLY")[0].getUnclippedBoundsInRoot()
+        val label = compose.onAllNodesWithText("Weekly")[0].getUnclippedBoundsInRoot()
         val value = compose.onNodeWithText("12").getUnclippedBoundsInRoot()
 
         val labelCentre = ((label.left + label.right) / 2f).value

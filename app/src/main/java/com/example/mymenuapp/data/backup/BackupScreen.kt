@@ -35,6 +35,8 @@ import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.composables.icons.lucide.Database
+import com.composables.icons.lucide.Lucide
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -80,6 +82,7 @@ fun BackupScreen(
             title = "Restore backup?",
             body = "Restore will overwrite current database with backup file. Current data replaced.",
             confirmLabel = "Restore",
+            icon = Lucide.Database,
             onConfirm = {
                 val uri = pendingRestoreUri
                 pendingRestoreUri = null
