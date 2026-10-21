@@ -19,7 +19,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Alle faste regler og
 
 ## Nye fælder
 
-- **Flash = Sonnet** (opencode free-endpoint utilgængeligt). Builders/reviewers uden Gradle → Argon kompilerer efter HVER fletning (to ukompilerbare fletninger i dag).
+- **Flash = DeepSeek via opencode** (`AGENTS.md` *Subagenter og modeller*; Sonnet ved kvote/fejl). Builders/reviewers uden Gradle → Argon kompilerer efter HVER fletning (to ukompilerbare fletninger i dag).
 - `printTestCount` i samme kald som `testDebugUnitTest` læste gammel XML før `65f8d1d`.
 - Reviewer-subagenter fanger reelle fejl hver runde (rememberHazeState findes ikke i 1.5.4; LI-01/AF-imports; SW-01 async-tabs). Flet aldrig uden compileDebugKotlin.
 - Telefon: luk sheets med X, aldrig tilbage-tasten — tilbage lukkede ikke Copy-sheetet, og næste tryk landede inde i det.
