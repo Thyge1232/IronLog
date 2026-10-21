@@ -7,15 +7,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,14 +34,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Search
 import com.example.mymenuapp.ui.theme.CardShadowElevation
+import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetGutter
 import com.example.mymenuapp.ui.theme.SheetScrim
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.SheetShape
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 
 /** Fælles sheet-skal: header og sticky footer uden for det scrollbare indhold. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -46,7 +70,7 @@ internal fun IronLogBottomSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier,
+        modifier = modifier.shadow(CardShadowElevation, SheetShape, clip = false),
         sheetState = sheetState,
         shape = SheetShape,
         containerColor = SheetContainer,
@@ -122,6 +146,165 @@ internal fun IronLogSheetSection(
             shadowElevation = CardShadowElevation
         ) {
             Column(modifier = Modifier.fillMaxWidth(), content = content)
+        }
+    }
+}
+
+/** Ét udvalgsidiom til single- og multiselect; [role] sætter RadioButton eller Checkbox. */
+@Composable
+internal fun IronLogSelectableRow(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    supportingText: String? = null,
+    role: Role = Role.RadioButton,
+    leading: (@Composable () -> Unit)? = null,
+    title: @Composable () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val colors = MaterialTheme.colorScheme
+    val contentColor = if (selected) SelectionBlueOnTint else colors.onSurface
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(SheetSectionShape)
+            .background(if (selected) colors.primaryContainer else Color.Transparent)
+            .selectable(
+                selected = selected,
+                role = role,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onClick()
+                }
+            )
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(12.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            ProvideTextStyle(MaterialTheme.typography.titleMedium.copy(color = contentColor)) {
+                title()
+            }
+            if (supportingText != null) {
+                Text(
+                    text = supportingText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (selected) SelectionBlueOnTint else colors.onSurfaceVariant
+                )
+            }
+        }
+        if (selected) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Lucide.Check,
+                contentDescription = null,
+                tint = SelectionBlueOnTint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+/** Søgefelt i sheet: 48dp pill på sektionsfyld, uden kant. */
+@Composable
+internal fun IronLogSheetSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "Search"
+) {
+    val colors = MaterialTheme.colorScheme
+    val fieldColor = SheetSectionContainer
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth().height(48.dp),
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
+        singleLine = true,
+        cursorBrush = SolidColor(colors.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        decorationBox = { innerTextField ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(PillShape)
+                    .background(fieldColor)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Lucide.Search,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant
+                        )
+                    }
+                    innerTextField()
+                }
+            }
+        }
+    )
+}
+
+/** Filterchip i sheet: 36dp pill, valgt = tint + flueben, ingen kant. */
+@Composable
+internal fun IronLogSheetFilterChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    val colors = MaterialTheme.colorScheme
+    val contentColor = if (selected) SelectionBlueOnTint else colors.onSurfaceVariant
+    Box(
+        modifier = modifier
+            .heightIn(min = SecondaryActionHeight)
+            .clip(PillShape)
+            .selectable(
+                selected = selected,
+                role = Role.Checkbox,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onClick()
+                }
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier
+                .height(36.dp)
+                .clip(PillShape)
+                .background(if (selected) colors.primaryContainer else SheetSectionContainer)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (selected) {
+                Icon(
+                    imageVector = Lucide.Check,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = contentColor
+            )
         }
     }
 }

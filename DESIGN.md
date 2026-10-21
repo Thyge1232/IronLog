@@ -108,7 +108,7 @@ Paletten er forankret i stål, grafit og kulfarver med strengt reserverede seman
 ## Typography (Ingen "DOS-terminal" på almindelig tekst)
 Typografien følger projektets kompakte `K13`-standard i `Theme.kt` (så store tal aldrig sprænger rækkebredden på telefonen):
 - **`InterFontFamily` til ALLE ord, labels, undertitler og knapper:**
-  - Overskrifter (`titleLarge = 18sp`, `titleMedium = 16sp`), brødtekst (`bodyMedium = 14sp`, `bodySmall = 12sp`) samt almindelige UI-labels/undertitler (`vs prev 4w`, `Form Gap`, filter-dropdowns). `Inter` er ~18 % smallere end monospace og fjerner "DOS-terminal"-udseendet på tekst.
+  - Overskrifter (`titleLarge = 18sp`, `titleMedium = 16sp`), brødtekst (`bodyMedium = 14sp`, `bodySmall = 12sp`), sheet-undertitler (`IronLogSheetSubtitle = 13sp`) samt almindelige UI-labels/undertitler (`vs prev 4w`, `Form Gap`, filter-dropdowns). `Inter` er ~18 % smallere end monospace og fjerner "DOS-terminal"-udseendet på tekst.
 - **`DataFontFamily` (`JetBrains Mono`, `tnum`) KUN til reelle tal, tabeller, koder og timere:**
   - `IronLogHeroValue` (`24sp`, `lineHeight = 26sp`): Kun til **1 primært fokustal** i en top-bar/KPI (fx aktiv hviletimer eller Total Targets).
   - `IronLogCellValue` (`18sp`, `lineHeight = 24sp`): Sæt-cellernes tal (`KG`, `REPS`, `RPE`) — større end `bodyLarge` (`16sp`), men kompakt nok til aldrig at klemme øvelsesnavnet.
@@ -137,10 +137,12 @@ IronLog undgår "CAD-wireframe"-udseendet (hvor hvert kort, hver tast og hver kn
 ## Sheets & Dialoger
 - **Former:** `SheetShape` = 28dp top; `DialogShape` = 28dp; `PillShape` = `CircleShape`; `SheetSectionShape` = 16dp. App-brede `Shapes` er urørt.
 - **Rum:** `SheetGutter` = 20dp vandret. `IronLogBottomSheet`: 36×4dp drag-handle (8dp top / 8dp bund), header fast, sticky footer med 12dp mellemrum + `navigationBarsPadding()`, `imePadding()` på indholdet.
-- **Flader:** `SheetContainer` = `surfaceContainerLowest` (lyst) / `surfaceContainerLow` (mørkt). `IronLogSheetSection` = `surfaceContainer` (mørkt) / `surfaceContainerLow` + `CardShadowElevation` (lyst); 16dp mellem sektioner. `SheetScrim` = sort 0,40 (lyst) / 0,60 (mørkt).
-- **`IronLogSheetHeader`:** `titleLarge` SemiBold `onSurface` (ikke `primary`), sentence case; valgfrit Lucide-ikon i 36dp `primaryContainer`-cirkel med `primary`-tint; luk = Lucide `X` 20dp i 40dp `surfaceContainerHigh`-cirkel (48dp touch).
+- **Flader:** `SheetContainer` = `surfaceContainerLowest` (lyst) / `surfaceContainer` `#1F1F1F` (mørkt). `IronLogSheetSection` = `surfaceContainer` + `CardShadowElevation` (lyst) / `surfaceContainerHigh` `#262626` (mørkt); 16dp mellem sektioner. `DialogContainer` = `surfaceContainerLowest` (lyst) / `surfaceContainerHigh` (mørkt). Lyst sheet har `CardShadowElevation`-skygge. `SheetScrim` = sort 0,40 (lyst) / 0,60 (mørkt).
+- **`IronLogSheetHeader`:** `titleLarge` SemiBold `onSurface` (ikke `primary`), sentence case; valgfri `subtitle` i 13sp `onSurfaceVariant`; valgfrit Lucide-ikon i 36dp `primaryContainer`-cirkel med `primary`-tint; luk = Lucide `X` 20dp i 40dp `surfaceContainerHigh`-cirkel (48dp touch).
+- **`IronLogSelectableRow`:** 16dp-hjørner, min. 56dp; valgt = `primaryContainer` + `SelectionBlueOnTint`-tekst + Lucide `Check` 20dp; ikke valgt = transparent; slots `title`, `supportingText` og `leading`; `role` vælger RadioButton/Checkbox.
+- **`IronLogSheetSearchField` / `IronLogSheetFilterChip`:** søgefelt 48dp pill på sektionsfyld med Lucide `Search`; chips 36dp pill, valgt = `primaryContainer`/`SelectionBlueOnTint` + check, ellers sektionsfyld, ingen kant.
 - **`IronLogSheetFooter`:** primær = fyldt `PillShape`; sekundær/annullér = `IronLogTertiaryButton` i `PillShape`, uden kant, med `surfaceContainerHigh`-fyld.
-- **`IronLogConfirmDialog`:** `DialogShape` + `SheetContainer`; valgfrit ikon i 40dp cirkel (`errorContainer`/`onErrorContainer` ved `destructive`, ellers `primaryContainer`/`onPrimaryContainer`); confirm = fyldt pill (`error`/`primary`); dismiss = tekstknap.
+- **`IronLogConfirmDialog`:** `DialogShape` + `DialogContainer`; valgfrit ikon i 40dp cirkel (`errorContainer`/`onErrorContainer` ved `destructive`, ellers `primaryContainer`/`onPrimaryContainer`); confirm = fyldt pill (`error`/`primary`); dismiss = tekstknap.
 
 ## Components & Normalisering
 - **Komponent-Normalisering:** Gentages et UI-mønster 2+ steder, *skal* det anvende vores standardkomponenter i stedet for ad-hoc implementation:

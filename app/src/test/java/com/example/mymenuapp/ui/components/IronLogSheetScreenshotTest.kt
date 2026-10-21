@@ -1,0 +1,119 @@
+package com.example.mymenuapp.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.composables.icons.lucide.ArrowLeftRight
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Trash2
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Fase A2-fladerne i begge temaer; sheet og dialog ligger i egne vinduer. */
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class IronLogSheetScreenshotTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun capture(name: String, dark: Boolean, content: @Composable () -> Unit) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) { content() }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Test
+    fun `sheet light`() = capture("sl-sheet-light", dark = false) { SheetSample() }
+
+    @Test
+    fun `sheet dark`() = capture("sl-sheet-dark", dark = true) { SheetSample() }
+
+    @Test
+    fun `confirm dialog light`() = capture("sl-confirm-dialog-light", dark = false) { DialogSample() }
+
+    @Test
+    fun `confirm dialog dark`() = capture("sl-confirm-dialog-dark", dark = true) { DialogSample() }
+
+    @Composable
+    private fun SheetSample() {
+        IronLogBottomSheet(
+            onDismissRequest = {},
+            header = {
+                IronLogSheetHeader(
+                    onClose = {},
+                    icon = Lucide.ArrowLeftRight,
+                    subtitle = "Bench Press",
+                    closeContentDescription = "Close replace exercise"
+                ) { Text("Replace exercise") }
+            },
+            footer = {
+                IronLogSheetFooter(
+                    primaryText = "Replace",
+                    onPrimaryClick = {},
+                    secondaryText = "Cancel",
+                    onSecondaryClick = {}
+                )
+            }
+        ) {
+            IronLogSheetSearchField(value = "bench", onValueChange = {})
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IronLogSheetFilterChip(selected = true, onClick = {}, label = "Chest")
+                IronLogSheetFilterChip(selected = false, onClick = {}, label = "Barbell")
+            }
+            Spacer(Modifier.height(16.dp))
+            IronLogSheetSection(title = "Replace with") {
+                IronLogSelectableRow(
+                    selected = true,
+                    onClick = {},
+                    supportingText = "Chest · Barbell",
+                    leading = {
+                        Icon(
+                            imageVector = Lucide.ArrowLeftRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                ) { Text("Bench Press") }
+                Spacer(Modifier.height(2.dp))
+                IronLogSelectableRow(
+                    selected = false,
+                    onClick = {},
+                    supportingText = "Chest · Barbell"
+                ) { Text("Incline Bench Press") }
+            }
+        }
+    }
+
+    @Composable
+    private fun DialogSample() {
+        IronLogConfirmDialog(
+            title = "Delete workout?",
+            body = "This removes the workout and its sets. It cannot be undone.",
+            confirmLabel = "Delete",
+            onConfirm = {},
+            onDismiss = {},
+            icon = Lucide.Trash2
+        )
+    }
+}

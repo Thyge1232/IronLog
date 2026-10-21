@@ -283,6 +283,14 @@ val IronLogLabelMicro = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
+/** 13sp undertitel i sheet-header; mellem bodySmall og bodyMedium. */
+val IronLogSheetSubtitle = TextStyle(
+    fontFamily = InterFontFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 13.sp,
+    lineHeight = 18.sp
+)
+
 // 12sp DataFontFamily til graf-akser mod genskin.
 val IronLogAxisLabel = TextStyle(
     fontFamily = DataFontFamily,
@@ -328,13 +336,17 @@ val PillShape = CircleShape
 val SheetSectionShape = RoundedCornerShape(16.dp)
 val SheetGutter = 20.dp
 
-/** Sheetflade: lys = lowest, mørk = low. */
+/** Sheetflade: lys = lowest, mørk = container (#1F1F1F). */
 val SheetContainer: Color
-    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceContainerLowest
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest
 
-/** Sektionsflade: lys = low + skygge, mørk = container. */
+/** Sektionsflade: lys = container + skygge, mørk = high (#262626). */
 val SheetSectionContainer: Color
-    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
+
+/** Dialogflade: lys = lowest, mørk = high (#262626). */
+val DialogContainer: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
 
 /** Scrim: 0,40 lyst / 0,60 mørkt. */
 val SheetScrim: Color
