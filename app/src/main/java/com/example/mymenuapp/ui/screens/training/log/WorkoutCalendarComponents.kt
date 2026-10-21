@@ -1,22 +1,18 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,14 +20,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Today
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,33 +31,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.Color
+import com.composables.icons.lucide.CalendarPlus
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetSection
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import androidx.compose.ui.semantics.contentDescription
 // LX20: delt scrollAwareFadeEdges fra ui/components/FadeEdges.kt; kaldet sætter absolut bredde.
 // Se docs/arkiv/2026-08-09/ledgers/modelsheet-loggings/implementation_log.md (LX20).
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SetRowHeight
-import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.volumeRampColor
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
@@ -200,7 +190,6 @@ fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun TemplatePickerBottomSheet(
     programsWithDays: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>>,
@@ -209,120 +198,82 @@ fun TemplatePickerBottomSheet(
     targetDate: LocalDate? = null
 ) {
     val haptic = LocalHapticFeedback.current
-    ModalBottomSheet(
+    IronLogBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        // S1: header og dato uden for scroll, programnavn som stickyHeader (dagnavne er ikke unikke).
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .navigationBarsPadding()
-        ) {
+        header = {
             IronLogSheetHeader(
                 onClose = onDismiss,
+                icon = Lucide.CalendarPlus,
                 closeContentDescription = "Close template picker"
             ) {
-                Text(
-                    text = "Import Template",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .weight(1f)
-                        .semantics { heading() }
-                )
-            }
-            if (targetDate != null) {
-                Text(
-                    text = targetDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
-                )
-            } else {
-                Spacer(Modifier.height(16.dp))
-            }
-            val listState = rememberLazyListState()
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .padding(bottom = 16.dp)
-                    .scrollAwareFadeEdgesVertical(
-                        color = MaterialTheme.colorScheme.surface,
-                        canScrollUp = listState.canScrollBackward,
-                        canScrollDown = listState.canScrollForward
-                    )
-            ) {
-                programsWithDays.forEach { (program, days) ->
-                    if (days.isEmpty()) return@forEach
-                    stickyHeader(key = "program-${program.id}") {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = program.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = TextBlue,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .padding(vertical = 8.dp, horizontal = 4.dp)
-                                    .semantics { heading() }
-                            )
-                        }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Import template")
+                    if (targetDate != null) {
+                        Text(
+                            text = targetDate.format(
+                                DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    items(days, key = { "day-${it.id}" }) { day ->
-                        Surface(
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                onSelect(day)
-                                onDismiss()
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .padding(vertical = 3.dp)
-                                .semantics { contentDescription = "Import ${day.name} from ${program.name}" },
-                            shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                        ) {
-                            Row(
+                }
+            }
+        }
+    ) {
+        val listState = rememberLazyListState()
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .scrollAwareFadeEdgesVertical(
+                    color = SheetContainer,
+                    canScrollUp = listState.canScrollBackward,
+                    canScrollDown = listState.canScrollForward
+                )
+        ) {
+            programsWithDays.forEach { (program, days) ->
+                if (days.isEmpty()) return@forEach
+                item(key = "program-${program.id}") {
+                    IronLogSheetSection(title = program.name) {
+                        days.forEach { day ->
+                            Surface(
+                                onClick = {
+                                    haptic.perform(TouchRole.TICK)
+                                    onSelect(day)
+                                    onDismiss()
+                                },
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .padding(vertical = 2.dp)
+                                    .semantics { contentDescription = "Import ${day.name} from ${program.name}" },
+                                shape = MaterialTheme.shapes.medium,
+                                color = Color.Transparent
                             ) {
-                                Text(
-                                    text = day.name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = day.name,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.PlaylistAdd,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
                             }
                         }
-                    }
-                    item {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(vertical = 8.dp),
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
                     }
                 }
             }

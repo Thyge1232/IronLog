@@ -11,9 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,14 +25,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,7 +47,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -62,15 +56,17 @@ import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.composables.icons.lucide.Dumbbell
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetFooter
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.lastPerformanceLabel
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.PrimaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.ImmutableList
@@ -109,7 +105,7 @@ fun QuickExercisePickerSheet(
     val haptic = LocalHapticFeedback.current
     val tabs = remember(exercises) { exercises.keys.sortedBy { it.name } }
     val pagerState = rememberPagerState(pageCount = { tabs.size })
-    // SW-01: results load async, so tabs can be empty on the first frame; land once they exist.
+    // SW-01: resultater kommer asynkront; land på den erstattede øvelses fane, når de findes.
     var landedOnReplacing by remember { mutableStateOf(!isSwapMode || replacing == null) }
     val coroutineScope = rememberCoroutineScope()
     var selectedEquipment by remember { mutableStateOf<EquipmentType?>(null) }
@@ -130,41 +126,51 @@ fun QuickExercisePickerSheet(
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(
+    IronLogBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface
+        header = {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                icon = Lucide.Dumbbell,
+                closeContentDescription = if (isSwapMode) "Close swap exercise" else "Close add exercises"
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(if (isSwapMode) "Swap exercise" else "Add exercises")
+                    if (isSwapMode && replacing != null) {
+                        Text(
+                            text = "Replacing ${replacing.name}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        },
+        footer = {
+            IronLogSheetFooter(
+                primaryText = when {
+                    isSwapMode -> "Swap exercise"
+                    selectedIds.isEmpty() -> "Select exercises"
+                    else -> "Add ${selectedIds.size} ${if (selectedIds.size == 1) "exercise" else "exercises"}"
+                },
+                onPrimaryClick = {
+                    haptic.perform(TouchRole.COMMIT)
+                    onConfirm()
+                },
+                primaryEnabled = selectedIds.isNotEmpty()
+            )
+        }
     ) {
-        // P17: imePadding too: the soft keyboard otherwise covers the "Add N Exercises" button.
-        Column(modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .imePadding()) {
+        Column(modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = SheetPadding, vertical = 8.dp)
+                    .padding(top = 8.dp, bottom = 8.dp)
             ) {
-                IronLogSheetHeader(
-                    onClose = onDismiss,
-                    closeContentDescription = if (isSwapMode) "Close swap exercise" else "Close add exercises"
-                ) {
-                    Text(
-                        text = if (isSwapMode) "Swap Exercise" else "Add Exercises",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f).semantics { heading() }
-                    )
-                }
-                if (isSwapMode && replacing != null) {
-                    Text(
-                        text = "Replacing ${replacing.name}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
                 IronLogTextField(
                     value = localQuery,
                     onValueChange = { newQuery ->
@@ -184,9 +190,7 @@ fun QuickExercisePickerSheet(
                         }
                     },
                     singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp)
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
             if (tabs.isNotEmpty()) {
@@ -194,18 +198,12 @@ fun QuickExercisePickerSheet(
                 val muscleCanLeft by remember { derivedStateOf { muscleScrollState.canScrollBackward } }
                 val muscleCanRight by remember { derivedStateOf { muscleScrollState.canScrollForward } }
                 Surface(
-                    // S6: `tonalElevation` was here and did nothing — M3 only tints when the colour
-                    // IS `surface`. Measured before removal: this band read #F3F4F6, which is
-                    // SurfaceVariantLight unchanged.
                     color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // S4: fades only toward a scrollable side, in this band's own colour
-                            // (surfaceVariant), so the selected chip at position 0 is not washed out.
-                            // X1: 0.08 here and below; the shared default is 0.14.
                             .scrollAwareFadeEdges(
                                 MaterialTheme.colorScheme.surfaceVariant,
                                 muscleCanLeft,
@@ -218,14 +216,19 @@ fun QuickExercisePickerSheet(
                     ) {
                         tabs.forEachIndexed { index, muscleGroup ->
                             val isSelected = pagerState.currentPage == index
-                            val label = muscleGroup.name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+                            val label = muscleGroup.name.replace("_", " ").lowercase()
+                                .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                             IronLogFilterChip(
                                 selected = isSelected,
                                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
                                 label = {
-                                    Text(label, style = MaterialTheme.typography.labelLarge,
+                                    Text(
+                                        label,
+                                        style = MaterialTheme.typography.labelLarge,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             )
                         }
@@ -248,19 +251,20 @@ fun QuickExercisePickerSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .scrollAwareFadeEdges(
-                                MaterialTheme.colorScheme.surface,
+                                SheetContainer,
                                 equipCanLeft,
                                 equipCanRight,
-                                fadeFraction = 0.08f   // X1: see the note above
+                                fadeFraction = 0.08f
                             )
                             .horizontalScroll(equipScrollState)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         IronLogFilterChip(
                             selected = selectedEquipment == null,
                             onClick = { selectedEquipment = null },
-                            label = { Text("All", style = MaterialTheme.typography.labelMedium) })
+                            label = { Text("All", style = MaterialTheme.typography.labelMedium) }
+                        )
                         availableEquipment.forEach { equip ->
                             val label = equip.displayLabel()
                             IronLogFilterChip(
@@ -298,10 +302,9 @@ fun QuickExercisePickerSheet(
             } else {
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.weight(1f)
                 ) { page ->
-                    val muscleGroup =
-                        tabs.getOrNull(page) ?: return@HorizontalPager // ✅ Safe bounds-access
+                    val muscleGroup = tabs.getOrNull(page) ?: return@HorizontalPager
                     val allExercises = exercises[muscleGroup] ?: emptyList<ExerciseDao.ExerciseWithMeta>()
                     val filteredExercises = remember(allExercises, selectedEquipment) {
                         val equipFilter = selectedEquipment
@@ -316,17 +319,11 @@ fun QuickExercisePickerSheet(
                             Text(
                                 text = when {
                                     searchQuery.isNotBlank() -> "No matches in ${
-                                        muscleGroup.name.replace(
-                                            "_",
-                                            " "
-                                        )
+                                        muscleGroup.name.replace("_", " ")
                                     }"
 
                                     selectedEquipment != null -> "No ${
-                                        selectedEquipment?.name?.replace(
-                                            "_",
-                                            " "
-                                        )?.lowercase()
+                                        selectedEquipment?.name?.replace("_", " ")?.lowercase()
                                     } exercises in this group"
 
                                     else -> "No exercises in this group"
@@ -342,7 +339,7 @@ fun QuickExercisePickerSheet(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .scrollAwareFadeEdgesVertical(
-                                    color = MaterialTheme.colorScheme.surface,
+                                    color = SheetContainer,
                                     canScrollUp = listState.canScrollBackward,
                                     canScrollDown = listState.canScrollForward
                                 ),
@@ -354,7 +351,6 @@ fun QuickExercisePickerSheet(
                                     exercise = meta.exercise,
                                     isSelected = id in selectedIds,
                                     isSingleSelect = isSwapMode,
-                                    // E5: linjen vises i både swap og add — begge er et valg af øvelse.
                                     lastPerformanceLabel = lastPerformanceLabel(meta, today),
                                     onClick = {
                                         haptic.perform(TouchRole.TICK)
@@ -365,20 +361,6 @@ fun QuickExercisePickerSheet(
                     }
                 }
             }
-            HorizontalDivider()
-            IronLogPrimaryButton(
-                text = when {
-                    isSwapMode -> "Swap Exercise"
-                    selectedIds.isEmpty() -> "Select Exercises"
-                    else -> "Add ${selectedIds.size} ${if (selectedIds.size == 1) "Exercise" else "Exercises"}"
-                },
-                onClick = {
-                    haptic.perform(TouchRole.COMMIT)
-                    onConfirm()
-                },
-                enabled = selectedIds.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = SheetPadding, vertical = 12.dp)
-            )
         }
     }
 }

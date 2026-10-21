@@ -1,36 +1,25 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,18 +31,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
+import com.composables.icons.lucide.History
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetSection
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
-import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.time.DayOfWeek
@@ -61,7 +52,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun CopyHistoryBottomSheet(
     sessions: List<PlannedWorkout>,
@@ -70,89 +60,59 @@ fun CopyHistoryBottomSheet(
     modifier: Modifier = Modifier,
     targetDate: LocalDate? = null
 ) {
-    ModalBottomSheet(
+    IronLogBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .navigationBarsPadding()
-        ) {
+        header = {
             IronLogSheetHeader(
                 onClose = onDismiss,
+                icon = Lucide.History,
                 closeContentDescription = "Close copy history"
             ) {
-                Text(
-                    text = "Copy Workout",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f).semantics { heading() }
+                Text("Copy workout", modifier = Modifier.weight(1f))
+            }
+        }
+    ) {
+        if (sessions.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(120.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                EmptyStateCompact(
+                    title = "No completed workouts",
+                    subtitle = "Finish a session first, then it can be copied here.",
+                    icon = Icons.Default.History
                 )
             }
-            // S3: "Copy from" stood here and restated the title it sat under. The sibling sheet's
-            // subtitle names the destination date, which is worth a line; this one named nothing.
-            // The spacing it carried is kept, so nothing else moves.
-            Spacer(Modifier.height(20.dp))
-
-            if (sessions.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    EmptyStateCompact(
-                        title = "No completed workouts",
-                        subtitle = "Finish a session first, then it can be copied here.",
-                        icon = Icons.Default.History
-                    )
-                }
-            } else {
-                val today = LocalDate.now()
-                val sectioned = remember(sessions, today) {
-                    groupSessionsByRecency(sessions, today)
-                }
-
-                // S2: bevidst ingen weight(1f) — listen vokser med indholdet op til sheetets grænse.
-                val listState = rememberLazyListState()
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.scrollAwareFadeEdgesVertical(
-                        color = MaterialTheme.colorScheme.surface,
+        } else {
+            val today = LocalDate.now()
+            val sectioned = remember(sessions, today) {
+                groupSessionsByRecency(sessions, today)
+            }
+            val listState = rememberLazyListState()
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .scrollAwareFadeEdgesVertical(
+                        color = SheetContainer,
                         canScrollUp = listState.canScrollBackward,
                         canScrollDown = listState.canScrollForward
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    sectioned.forEach { (header, items) ->
-                        stickyHeader(key = header) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = header,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(
-                                        horizontal = 12.dp,
-                                        vertical = 8.dp
-                                    )
+                    )
+            ) {
+                sectioned.forEach { (header, groupSessions) ->
+                    item(key = header) {
+                        IronLogSheetSection(title = header) {
+                            groupSessions.forEach { session ->
+                                SessionRow(
+                                    session = session,
+                                    onClick = { onSelect(session.scheduledDate) },
+                                    targetDate = targetDate
                                 )
                             }
-                        }
-
-                        items(items, key = { it.id }) { session ->
-                            SessionRow(
-                                session = session,
-                                onClick = { onSelect(session.scheduledDate) },
-                                targetDate = targetDate
-                            )
                         }
                     }
                 }
@@ -172,8 +132,8 @@ internal fun groupSessionsByRecency(
     val lastWeekStart = thisWeekStart.minusWeeks(1)
     return sessions.groupBy { session ->
         when {
-            session.scheduledDate >= thisWeekStart -> "This Week"
-            session.scheduledDate >= lastWeekStart -> "Last Week"
+            session.scheduledDate >= thisWeekStart -> "This week"
+            session.scheduledDate >= lastWeekStart -> "Last week"
             else -> "Older"
         }
     }.entries.map { it.key to it.value }
@@ -272,7 +232,7 @@ private fun SessionRow(
                     IronLogPrimaryButton(
                         text = targetDate?.let {
                             "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
-                        } ?: "Copy This Workout",
+                        } ?: "Copy this workout",
                         onClick = onClick,
                         icon = Icons.Default.ContentCopy,
                         modifier = Modifier.fillMaxWidth()

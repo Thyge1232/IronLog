@@ -20,14 +20,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,8 +32,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
@@ -62,7 +55,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
@@ -70,6 +62,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.components.LoadingArea
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Color
+import com.composables.icons.lucide.CalendarX2
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.theme.DialogShape
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -77,7 +78,6 @@ import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.screens.analytics.ExportEvent
 import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -85,7 +85,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -382,7 +381,8 @@ fun WorkoutCalendarScreen(
             confirmLabel = "Replace",
             onConfirm = { viewModel.confirmOverwriteWorkout() },
             onDismiss = { viewModel.cancelOverwriteWorkout() },
-            dismissLabel = "Keep"
+            dismissLabel = "Keep",
+            icon = Lucide.CalendarX2
         )
     }
     if (uiMeta.showCopyOverwriteDialog) {
@@ -395,7 +395,8 @@ fun WorkoutCalendarScreen(
             confirmLabel = "Replace",
             onConfirm = { viewModel.confirmCopyOverwrite() },
             onDismiss = { viewModel.cancelCopyOverwrite() },
-            dismissLabel = "Keep"
+            dismissLabel = "Keep",
+            icon = Lucide.CalendarX2
         )
     }
 
@@ -834,35 +835,40 @@ private fun JumpToDateDialog(
                 haptic.perform(TouchRole.TICK)
                 onDismiss()
             },
+            shape = DialogShape,
             confirmButton = {
-                TextButton(
+                IronLogPrimaryButton(
+                    text = "Jump",
                     onClick = {
                         val millis = state.selectedDateMillis
                         if (millis == null) {
                             haptic.perform(TouchRole.TICK)
                             onDismiss()
                         } else {
-                            // UTC, not the system zone: DatePicker returns UTC midnight, and reading it
-                            // in a zone west of UTC would land on the previous date.
+                            // UTC, ikke systemzonen: DatePicker returnerer UTC-midnat.
                             haptic.perform(TouchRole.COMMIT)
                             onPick(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
                         }
                     },
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) {
-                    Text("JUMP", fontWeight = FontWeight.Bold)
-                }
+                    height = SecondaryActionHeight,
+                    shape = PillShape
+                )
             },
             dismissButton = {
-                TextButton(
+                IronLogTertiaryButton(
+                    text = "Cancel",
                     onClick = {
                         haptic.perform(TouchRole.TICK)
                         onDismiss()
                     },
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) {
-                    Text("CANCEL")
-                }
+                    height = SecondaryActionHeight,
+                    shape = PillShape,
+                    border = BorderStroke(0.dp, Color.Transparent),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                )
             }
         ) {
             // Provided again inside: the dialog's own window re-provides both locals, so the outer

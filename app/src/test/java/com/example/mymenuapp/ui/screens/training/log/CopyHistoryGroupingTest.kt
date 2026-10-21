@@ -33,15 +33,15 @@ class CopyHistoryGroupingTest {
         // 9 Aug is the Sunday that belongs to the week before.
         val result = group(LocalDate.of(2026, 8, 10), LocalDate.of(2026, 8, 9))
 
-        assertEquals(listOf(LocalDate.of(2026, 8, 10)), result["This Week"]?.map { it.scheduledDate })
-        assertEquals(listOf(LocalDate.of(2026, 8, 9)), result["Last Week"]?.map { it.scheduledDate })
+        assertEquals(listOf(LocalDate.of(2026, 8, 10)), result["This week"]?.map { it.scheduledDate })
+        assertEquals(listOf(LocalDate.of(2026, 8, 9)), result["Last week"]?.map { it.scheduledDate })
     }
 
     @Test
     fun `the monday before last is Older, the sunday after it is Last Week`() {
         val result = group(LocalDate.of(2026, 8, 3), LocalDate.of(2026, 8, 2))
 
-        assertEquals(listOf(LocalDate.of(2026, 8, 3)), result["Last Week"]?.map { it.scheduledDate })
+        assertEquals(listOf(LocalDate.of(2026, 8, 3)), result["Last week"]?.map { it.scheduledDate })
         assertEquals(listOf(LocalDate.of(2026, 8, 2)), result["Older"]?.map { it.scheduledDate })
     }
 
@@ -54,9 +54,9 @@ class CopyHistoryGroupingTest {
         val onWednesday = groupSessionsByRecency(listOf(monday), today).toMap()
         val nextWeek = groupSessionsByRecency(listOf(monday), LocalDate.of(2026, 8, 17)).toMap()
 
-        assertEquals(1, onWednesday["This Week"]?.size)
-        assertEquals(1, nextWeek["Last Week"]?.size)
-        assertEquals(null, nextWeek["This Week"])
+        assertEquals(1, onWednesday["This week"]?.size)
+        assertEquals(1, nextWeek["Last week"]?.size)
+        assertEquals(null, nextWeek["This week"])
     }
 
     @Test
@@ -72,7 +72,7 @@ class CopyHistoryGroupingTest {
             today
         )
 
-        assertEquals(listOf("This Week", "Last Week"), result.map { it.first })
+        assertEquals(listOf("This week", "Last week"), result.map { it.first })
         assertEquals(2, result.first().second.size)
     }
 

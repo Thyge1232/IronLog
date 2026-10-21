@@ -67,10 +67,10 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Rute** | `Screen.WorkoutUnified` → `nav/TrainingProgramNavHost.kt:42` |
-| **Skærm** | `ui/screens/training/log/WorkoutCalendarScreen.kt` (924 l.) — sideholder + ark |
+| **Skærm** | `ui/screens/training/log/WorkoutCalendarScreen.kt` (886 l.) — sideholder + ark |
 | **Indhold** | `WorkoutSessionScreen.kt:61` (kaldes fra `WorkoutCalendarScreen.kt:713`, kun ved `"ACTIVE"`) |
-| **Komponenter** | `WorkoutSessionComponents.kt` (1.832 l. — `ExerciseNotesSheet`, `PostSessionFlashScreen`, `PostWorkoutSurveyDialog`), `ExerciseGridCard.kt` (437 l. — `ExerciseGridCard`, `ExerciseSetCounterBadge`), `WorkoutSetRowComponents.kt` (536 l. — `UnifiedSetRow`, `SwipeAdjustCell`, `SetActionPill`), `WorkoutCalendarComponents.kt`, `DateStrip.kt` |
-| **Ark** | `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `MuscleTargetEditorSheet` (hostes her — filen bor i volume-pakken siden FUS-1), `TemplatePickerBottomSheet` (i `WorkoutCalendarComponents.kt:243`) |
+| **Komponenter** | `WorkoutSessionComponents.kt` (202 l. — `EmptyStateLayout`, `BackupAgeLine`), `PostSessionFlashScreen.kt` (914 l. — `PostSessionFlashScreen`), `ExerciseNotesSheet.kt` (337 l. — `ExerciseNotesSheet`), `PostWorkoutSurveySheet.kt` (390 l. — `PostWorkoutSurveyDialog`), `ExerciseGridCard.kt` (447 l. — `ExerciseGridCard`, `ExerciseSetCounterBadge`), `WorkoutSetRowComponents.kt` (536 l. — `UnifiedSetRow`, `SwipeAdjustCell`, `SetActionPill`), `WorkoutCalendarComponents.kt`, `DateStrip.kt` |
+| **Ark** | `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `MuscleTargetEditorSheet` (hostes her — filen bor i volume-pakken siden FUS-1), `TemplatePickerBottomSheet` (i `WorkoutCalendarComponents.kt:194`) |
 | **ViewModel** | `WorkoutSessionViewModel.kt` (3.438 l., **15 injicerede afhængigheder**) |
 | **Sideindlæsning** | `WorkoutPageLoader.kt` — `interface` + `DefaultWorkoutPageLoader`, bundet i `di/PageLoaderModule.kt` |
 | **Byggere / caches** | `WorkoutPageBuilders.kt`, `PageSupportCaches.kt` (5 caches, delt mellem loader og VM) |
