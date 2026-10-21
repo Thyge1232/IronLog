@@ -96,10 +96,10 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` (654 l.) → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
-| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (1.090 l.) + `ProgramBuilderDayHeader.kt` (224 l. — `DayHeader`) + `ProgramBuilderGridAndSheets.kt` (1.200 l. — `ExerciseGridRow`, `GridCell`, `ProgressionStrategySheet`, `ProgramPeriodizationSheet`) → `ProgramBuilderViewModel.kt` (1.170 l.) |
+| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (1.087 l.) + `ProgramBuilderDayHeader.kt` (220 l. — `DayHeader`) + `ProgramBuilderGridAndSheets.kt` (714 l. — `ExerciseGridRow`, `GridCell`, `BackoffSetsInfoDialog`) + `ProgramBuilderSheets.kt` (544 l. — `ProgressionStrategySheet`, `ProgramPeriodizationSheet`) → `ProgramBuilderViewModel.kt` (1.169 l.) |
 | **`programId = -1L`** | betyder "nyt program" — `NavHost` kalder `resetForNewProgram()`, ellers `loadProgram(id)` (`TrainingProgramNavHost.kt:88-93`) |
 | **Progression** | `ProgressionUtils.kt` — `resolveProgressionPreset`, `createBlockDefaultJsonForWeek`, `createHitStandardJson`, `createStraightSetsJson`. **Bruges også fra log-pakken** |
-| **Ark** | `CustomProgressionBottomSheet.kt` (486 l.), `ProgramPeriodizationSheet` (i `ProgramBuilderGridAndSheets.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
+| **Ark** | `CustomProgressionBottomSheet.kt` (472 l.), `ProgramPeriodizationSheet` (i `ProgramBuilderSheets.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
 | **Tests** | `ProgramBuilderViewModelTest`, `ProgramBuilderSemanticsTest`, `TrainingProgramListViewModelTest`, `VolumeSummaryTest`, `VolumeLedgerGoldennessTest`, `ProgressionPresetResolutionTest`, `ProgramRepositoryTest`, `ProgramBuilderScreenshotTest`, `ProgramListScreenshotTest` |
 
 ### ANALYTICS (bundfane 1)
