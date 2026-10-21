@@ -106,7 +106,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 
 | | |
 |---|---|
-| **Skærm** | `AnalyticsScreen.kt` (2.612 l.) + `AnalyticsHeaderAndKpiComponents.kt` + `LogBodyweightSheet.kt` |
+| **Skærm** | `AnalyticsScreen.kt` (2.372 l.) + `AnalyticsHeaderAndKpiComponents.kt` + `LogBodyweightSheet.kt` + `KeyLiftPickerSheet.kt` |
 | **ViewModel** | `AnalyticsViewModel.kt` (1.243 l., 8 afhængigheder) — dækket af `AnalyticsViewModelTest` (`BlockOutcomeLoader` fjernet i `f8dfec5`) |
 | **Domain** | `AnalyticsCalculator`, `PrCalculator`, `OneRmTrendCalculator`, `StrengthTrend`, `ReadinessAdvisor`, `ReadinessTrend`, `WellnessSignal`, `FormGapCalculator`, `RelativeStrength`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`, `SessionDurationCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `BlockOutcome` (kun `NBSP`), `AxisScale`, `HardSetConstants` |
 | **Data** | `AnalyticsRepository` (920 l.) → `AnalyticsDao` (780 l., næsten kun `@Query` med projektioner) |
@@ -118,7 +118,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Rute** | `Screen.AiExport(programId)` — kaldes altid med `-1L` fra begge kaldssteder |
-| **Skærm/VM** | `AiExportScreen.kt` (1.916 l.) → `AiExportViewModel.kt` (1.024 l., **11 afhængigheder**) |
+| **Skærm/VM** | `AiExportScreen.kt` (1.209 l.) + `FullPromptSheet.kt` + `CustomDateRangeSheet.kt` + `AiExportExercisePickerSheet.kt` + `MetricHelpSheet.kt` → `AiExportViewModel.kt` (1.024 l., **11 afhængigheder**) |
 | **Prompt** | `AiReportEngine.kt` (988 l.) + `ExportConfig.kt` |
 | **Retur-vej** | Modellens svar indsættes som tekst → `domain/ai/AiPatchParser` → `AiPatchValidator` → `ValidatedAiPatch` |
 | **Udgang** | Clipboard + `Intent` (`ExportEvent.CopyAndOpenChatGpt` / `…Gemini` / `SharePrompt`) — **appen kalder ingen AI-API** |

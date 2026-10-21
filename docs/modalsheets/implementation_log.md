@@ -25,6 +25,12 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - Fravalg: SL-08/09 (valgrækker/søg/chips) kun token-rørt.
 - QA-fix: `@OptIn(ExperimentalMaterial3Api)` genindsat på begge program-sheets; intro-linjen "Target RPE, back-off sets…" gendannet som muted tekst (målbillede); backoff-chips fade = `SheetSectionContainer`.
 - Kontrast [UMÅLT] — Argon måler med `ui-measure`. Kandidatfund: ingen nye.
+## 2026-10-21 — SL fase B (analytics)
+- [LUKKET 2026-10-21 — analytics-sheets løftet] `FullPromptSheet.kt`, `CustomDateRangeSheet.kt`, `AiExportExercisePickerSheet.kt`, `MetricHelpSheet.kt`, `KeyLiftPickerSheet.kt`, `AnalyticsHeaderAndKpiComponents.kt:470`, `LogBodyweightSheet.kt` → `IronLogBottomSheet` + header/section/footer; titler i sentence case; mono kun på tal.
+- Flyt først: `178ec57` (fem nye filer, 0 adfærd). Løft: denne commit.
+- Fravalg: SL-08/09 (valgrækker, søg, chips) urørt jf. brief; M3 `DatePickerDialog` beholdt med `DialogShape`; `FullPromptSheet` uden footer (ingen footerhandlinger).
+- Verifikation: `python tools/detect_antipatterns.py <9 filer>` → 0 fund. Gradle [UMÅLT] — Argon kører porten.
+- QA-fix (frisk Argon): `@OptIn(ExperimentalMaterial3Api::class)` på alle 7 `IronLogBottomSheet`-kaldere (`SheetState` i signaturen); `FullPromptSheet` tager `onCopy` så snackbar-coroutinen bruger skærmens scope som før flytningen (`AiExportScreen.kt:219-227`); dobbelt gutter + ubrugt `ExperimentalLayoutApi` fjernet i `AiExportExercisePickerSheet.kt`.
 
 ## Kandidatfund (SL ux-review 2026-10-21, uden for scope)
 

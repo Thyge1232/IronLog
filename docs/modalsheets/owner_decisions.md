@@ -12,3 +12,5 @@ Kun aktive ejerbeslutninger og fravalg fra nuværende arbejdsrunder (loft: **150
 - [ÅBEN] SL fase A + A2 (`agents/sl-shell`) · fase B (`sl-log`, `sl-program`, `sl-analytics`, `sl-misc`).
 - [AUTO-BESLUTTET — kræver ejer-review] SL-B1: sheet-undertekst sendes i `IronLogSheetHeader`'s title-slot (Column + `bodySmall`) fordi `subtitle`-parameteren (SL-03b) ikke findes i fase A-grenen; valgrækker er ikke migreret til SL-08/09.
 - [AUTO-BESLUTTET — kræver ejer-review] SL-B-program: `StrategyRow` er kun token-løftet (`SelectionBlueOnTint` på `primaryContainer`, 16dp `SheetSectionShape`), fordi SL-08 bygges parallelt; intro-linjen i strategy-sheetet beholdes som muted tekst (målbillede).
+- [AUTO-BESLUTTET — kræver ejer-review] SL-B-AN: analytics-sheets beholder M3 `DatePickerDialog` (med `DialogShape` + sentence case "Cancel") fordi den ikke er en bekræftelsesdialog; valgrækker/søgefelt/chips venter på SL-08/09; `FullPromptSheet` har ingen footer. (`CustomDateRangeSheet.kt:99-126`, `FullPromptSheet.kt:52-91`).
+- [ÅBEN] SL fase A + A2 (`agents/sl-shell`) · fase B: sl-analytics løftet i denne gren (afventer review/fletning); sl-log, sl-program, sl-misc resterer.
