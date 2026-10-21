@@ -54,3 +54,24 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - [ÅBEN] Title Case-rester: menupunkter (Add Notes, Swap Exercise, Rename Day, ExerciseLibraryList-menu), "Rest Day", strategi-navne, "Week in Block".
 - `[UMÅLT PÅ SKÆRM]` Notes, Swap, Targets: i dag er hviledag (ingen session).
 - [ÅBEN] `IronLogBottomSheet.kt`: skjul `SheetState` (fx `skipPartiallyExpanded: Boolean`) så kaldere ikke behøver `@OptIn` — 4 compile-fejl i SL runde 1.
+
+## SL runde 2 — plan (Argon, `planlaegning`, 2026-10-21, `main` @ `ec0f051`)
+
+| Område | Status | fil:linje | Kilde |
+|---|---|---|---|
+| SL-08/09/03b-komponenter | findes | `ui/components/IronLogBottomSheet.kt:153,212,261` · `IronLogSheetHeader.kt:37` | grep |
+| Kaldere uden SL-08/09 | gammelt idiom | `KeyLiftPickerSheet.kt:187` Checkbox · `AnalyticsHeaderAndKpiComponents.kt:603` border · `QuickExercisePickerSheet.kt:221-270,442,483` · `ExerciseLibraryScreen.kt:222-280,426` · `AiExportExercisePickerSheet.kt:100-170` · `BrandPickerBottomSheet.kt:82` | grep |
+| Mono på ord | `DataFontFamily` på dato/ord | `CopyHistoryBottomSheet.kt:178,187` · `CustomDateRangeSheet.kt:298` · `ProgramBuilderSheets.kt:478` · `CycleStrip.kt:193` | grep |
+| Dobbelt 12dp | skal (`IronLogBottomSheet.kt:81`) + kalder | `CustomDateRangeSheet.kt:128` · `FullPromptSheet.kt:78` · `MetricHelpSheet.kt:54` | grep |
+| Nav-inset footer-løs | kun i footer-rækken | `IronLogBottomSheet.kt:99` | læst |
+| Title Case | rester | `ExerciseGridCard.kt:230,249,264` · `ExerciseLibraryList.kt:210-241` · `ProgramBuilderDayHeader.kt:130` · `ProgramBuilderGridAndSheets.kt:326,344` · `WorkoutCalendarComponents.kt:88` · `ProgramBuilderSheets.kt:149-181,369` · `EditExerciseScreen.kt:179` | grep |
+| Porte | 1059/106, 0 unit-fejl, 66/70 goldens røde | `docs/baseline.md` §1/§3 | `printTestCount` 2026-10-21 |
+
+Ét spor pr. filgruppe (parallelt, ingen fælles kildefiler; hovedbogen union-løses):
+- **R2-AN** `agents/sl2-analytics` — Artefakt: `IronLogBottomSheet.kt` (nav-inset når `footer == null`) + 7 analytics-sheets. Accept: 0 `Checkbox`/`border(` i `KeyLiftPickerSheet`/`AnalyticsHeaderAndKpiComponents`-picker, 0 `Spacer(height(12.dp))` direkte under header, `subtitle =` i stedet for Column i title-slot; `detect_antipatterns` 0. Risiko: ændret skal flytter alle footer-løse sheets (log/program) — tilsigtet.
+- **R2-LIB** `agents/sl2-library` — Artefakt: `BrandPickerBottomSheet.kt`, `ExerciseLibraryScreen.kt` (muskelfilter), `ExerciseLibraryList.kt`, `EditExerciseScreen.kt`. Accept: valgrækker = `IronLogSelectableRow`, `subtitle =`, sentence case på menupunkter. Risiko: favorit-/slet-callbacks byttes.
+- **R2-LOG** `agents/sl2-log` — Artefakt: `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `ExerciseGridCard.kt`, `WorkoutCalendarComponents.kt`, `ExerciseNotesSheet.kt`, `PostWorkoutSurveySheet.kt`. Accept: søg/chips = SL-09, mono kun på tal, sentence case. Risiko: swap-filter-state mistes.
+- **R2-PV** `agents/sl2-program-volume` — Artefakt: `ProgramBuilderSheets.kt`, `CustomProgressionBottomSheet.kt`, `ProgramBuilderDayHeader.kt`, `ProgramBuilderGridAndSheets.kt`, `MuscleTargetEditorSheet.kt`, `VolumeCockpitScreen.kt:763`, `CycleStrip.kt:193`. Accept: `StrategyRow` = `IronLogSelectableRow`, mono kun på tal, sentence case (koder `RPE`/`HIT` bevares). Risiko: discard-guard i `CustomProgressionBottomSheet`.
+- Efter hver fletning: `./gradlew compileDebugKotlin`; slut: fuld port én gang, røde goldens ≤ 70.
+
+Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt:119`, `PostWorkoutSurveySheet.kt:112`, `QuickExercisePickerSheet.kt:131`, `CustomProgressionBottomSheet.kt:181`, `MuscleTargetEditorSheet.kt:145`) · Targets "Discard"-fund (egen fejlrettelse) · `LocalDate.now()` · enum-`displayName` (bruges i `AiReportEngine.kt:280`) · re-record af goldens.
