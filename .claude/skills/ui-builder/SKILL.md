@@ -23,7 +23,7 @@ Ved en ny eller ændret fælles komponent (`ui/components/`): læs også `.agent
 
 - **Tokens og typografi (`designRules`):**
   - Ingen rå hex-farver (`Color(0x...)`), rå `fontSize = N.sp` eller rå `HapticFeedbackType` uden for `ui/theme/`.
-  - Brug altid tokens fra `MaterialTheme.colorScheme` / `Theme.kt` og K13-typografien (`11/12/14/18/22/28sp`). Tilføjes eller ændres et token i `Theme.kt`, opdateres `DESIGN.md` i samme commit (`./gradlew checkDesignSync`).
+  - Brug altid tokens fra `MaterialTheme.colorScheme` / `Theme.kt` og typografi-skalaen i `Theme.kt` (`DESIGN.md` *Typography*). Tilføjes eller ændres et token i `Theme.kt`, opdateres `DESIGN.md` i samme commit (`./gradlew checkDesignSync`).
   - Formater altid tal og datoer med eksplicit `Locale.US`/`Locale.ENGLISH` (`Formatters.kt`; send aldrig en beregnet `Float` gennem `formatWeight`).
 - **Byggestige (regel 26), efter at de berørte linjer er læst — stop ved første trin der opfylder acceptkriteriet:** (1) kræver handoffen det? → (2) findes komponenten i `ui/components/` eller skærmens pakke? → (3) dækker M3/Compose det? → (4) dækker et importeret bibliotek det (nedenfor)? → (5) mindste nye kode. Kontrast, touch targets og fejltilstande skæres aldrig. Skriv trinnet i afleveringens `Løsning`.
 - **Brug projektets importerede biblioteker frem for hjemmestrikkede løsninger (regel 26):**
@@ -31,6 +31,7 @@ Ved en ny eller ændret fælles komponent (`ui/components/`): læs også `.agent
   - **Former & morphing:** `androidx.graphics:graphics-shapes` (`1.0.1`) til afrundede polygoner og M3 Expressive badges/indikatorer.
   - **Ikoner:** `com.composables:icons-lucide` (`1.1.0`) sammen med `material-icons-extended`.
 - **Supplerende Google Compose-skills:** Læs og følg efter behov de globale skills `jetpack-compose-performance` (recomposition/stabilitet), `edge-to-edge` (insets/IME), `adaptive` (window size) og `styles`.
+- **Målbillede vinder over minimalisme:** linker handoffen et godkendt målbillede, er det acceptkriteriet; byggestigens "mindste ændring" gælder koden, ikke det visuelle resultat — et løft der ser ud som før, er ikke leveret.
 - **Ergonomi & tilgængelighed:** Touch targets ≥ `48dp` (`TouchRole`), farve aldrig eneste statusbærer, og engelsk `contentDescription`/`stateDescription` på interaktive elementer.
 
 ## 3. Ejerbeslutninger, Hovedbøger og Kommentar-sanering (`docs/arkitektur/SKABELONER.md`)
@@ -52,5 +53,6 @@ Ved en ny eller ændret fælles komponent (`ui/components/`): læs også `.agent
    - Som parallel subagent: kør målrettede `./gradlew testDebugUnitTest --tests "..."` (aldrig to fulde `./gradlew` samtidig; regel 9).
    - Som eneste bygger: kør `./gradlew testDebugUnitTest`, `assembleDebug`, `verifyDesign` og `printTestCount` sekventielt.
    - Opdatér aldrig eksisterende Roborazzi-goldens uden eksplicit ejerbeslutning.
+   - **Se dit eget arbejde:** UI uden et renderet billede er ikke afleveret. Tilføj/udvid en Roborazzi-test af hver ændret komponent eller flade i lyst og mørkt tema (eksisterende `*ScreenshotTest`-mønster). Må du køre Gradle, render med `./gradlew verifyRoborazziDebug --tests "<Test>"` og åbn `app/build/outputs/roborazzi/*_actual.png` (goldens røres ikke); ellers skriv testnavnene i afleveringen, så Argon renderer og sender billederne tilbage. Sammenlign med målbilledet og ret, før du afleverer.
 2. **Commit-hygiejne (regel 18, 25):** Stage kun egne filer med eksplicitte filstier, tjek `git diff --cached --name-status` før `git commit`.
 3. **Afleveringsrapport (maks. 30 linjer, jf. `SKABELONER.md` §2):** Aflevér præcis de 4 felter: **Løsning** (inkl. fravalg + antal sanerede kommentarblokke), **Konfidens** (`HØJ | MIDDEL | LAV` med kommando og kontrafaktisk linje), **Usikkerheder** (`[UMÅLT]`) og **Mandat**.

@@ -49,11 +49,19 @@ En påstand om kontrast, afstand eller størrelse er kun gyldig, når den er **m
    - *Ligner skærmen en generisk AI-flade?* (Undgå "ét stort tal pr. kort på stribe" med ens vægt og ramme).
    - *Viser to kort det samme eller et afledt tal?* Regn efter i koden — udledte dubletter samles eller skæres væk.
    - *Hvilken konkret træningsbeslutning understøtter hvert kort?* Kort med samme beslutning samles til ét kort med rækker; handlingsrettede data leder øverst.
+   - **Opgavegennemgang:** gå fladens 1–2 primære opgaver igennem som en træt bruger midt i et sæt: antal tryk (tæl i koden), hvor øjet lander først (største/mørkeste element i dump), og om den primære handling er det mest fremtrædende og ligger i tommelfingerzonen. Hvert brud er et fund.
 3. **Ordlyd (copy-audit):**
    - Fjern gentagelser (samme ord i titel, undertitel og badge), forklarende fyld (undertitler kun når rækkens navn ikke forklarer adfærden; regel 26), kryptiske forkortelser og selvretfærdiggørende tekst.
    - Alle tekstforslag markeres **`[FORSLAG — ejerens ordlyd]`**.
 
-## 5. Leverance (`handoffs/<skærmnavn>-handoff.md` + `review-evidence.md`)
+## 5. Målbillede (før handoffen)
+
+Defekt-tabellen alene giver forsigtige token-justeringer. Før handoffen skrives, lægges en retning:
+1. 3–5 linjers designintention pr. flade (hvad skal være primært, hvad skal trædes tilbage, hvilken karakter) ud fra opgavegennemgangen.
+2. **Visuelt målbillede:** HTML-mockup (Artifact) af de 2–3 mest repræsentative flader, før/efter side om side, begge temaer, med appens rigtige tokens og rigtige data fra screenshots/dumps. Informationstætheden er den samme som før.
+3. Ejeren godkender eller retter målbilledet; først da skrives handoffen. Målbilledet er acceptkriteriet for `ui-builder` og `ux-qa` på linje med action-tabellen og linkes i handoffens header.
+
+## 6. Leverance (`handoffs/<skærmnavn>-handoff.md` + `review-evidence.md`)
 
 Følg skabelonen i **`docs/arkitektur/SKABELONER.md` §3** strengt (maks. **80 linjer**, nul AI-prosa, ingen kodeblokke):
 1. **Header & Kontekst (3 linjer):** Score (`1.0–5.0`, maks. `2.0` ved ≥ 2 HIGH-blokkere), temaer målt, læste `owner_decisions.md`-poster og ADB/token-kilder.
