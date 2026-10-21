@@ -2,6 +2,8 @@
 
 Ejer 2026-10-21: frie tøjler ud over `DESIGN.md`, ikke komplet redesign, **informationstætheden bevares** (samme rækker, tal og handlinger; ingen ny forklarende tekst). Retning: blødere/moderne former, mindre versaler/støj, mere farve/karakter, mere luft og hierarki. Byg direkte.
 
+**Målbillede (ejergodkendt 2026-10-21):** https://claude.ai/artifact/BXJLoS5e1JsHyqaSp4QTHx — acceptkriterium sammen med tabellerne. Evidens: `../review-evidence.md`.
+
 ## Fase A — fælles skal (én builder, `agents/sl-shell`)
 
 | ID | Artefakt | Spec |
@@ -16,13 +18,22 @@ Ejer 2026-10-21: frie tøjler ud over `DESIGN.md`, ikke komplet redesign, **info
 
 Kontrast (måles med `ui-measure`, ≥ 4,5:1 tekst / ≥ 3:1 ikoner/kontroller) i begge temaer for: sektionstitel på sheet, handle, luk-ikon på cirkel, pill-labels, dialog-ikon på cirkel.
 
+## Fase A2 — tilpasning til målbilledet (samme gren)
+
+| ID | Artefakt | Spec |
+|---|---|---|
+| SL-01b | `Theme.kt` | `SheetContainer` mørkt = `surfaceContainer` (#1F1F1F), lyst = `surfaceContainerLowest`; `SheetSectionContainer` mørkt = `surfaceContainerHigh` (#262626), lyst = `surfaceContainer`; dialog-container mørkt = `surfaceContainerHigh`. Lyst sheet: skygge op (`CardShadowElevation`-niveau). |
+| SL-03b | `IronLogSheetHeader.kt` | Ny valgfri `subtitle: String?` (13sp `bodySmall`-niveau, `onSurfaceVariant`) under titlen, fx "Bench Press", "Replacing Bench Press". |
+| SL-08 | ny `IronLogSelectableRow` (i `IronLogBottomSheet.kt`) | Ét udvalgsidiom: række 16dp-hjørner, valgt = `primaryContainer`-fyld + `SelectionBlueOnTint`-tekst + Lucide `Check` 20dp til højre; ikke valgt = transparent (i sektion) eller sektionsfyld; ingen radio/checkbox/ramme. Slots: `title`, `supportingText` (String?), `leading` (valgfri). Min. højde 56dp. Bruges til single- og multiselect. |
+| SL-09 | `IronLogBottomSheet.kt` | Søgefelt-mønster: `IronLogSheetSearchField` 48dp pill, sektionsfyld, Lucide `Search`. Filterchips: valgt = `primaryContainer`/`SelectionBlueOnTint` + check, ellers sektionsfyld, ingen kant, 36dp pill. |
+
 ## Fase B — migrering (4 parallelle builders efter A er flettet)
 
-Pr. sheet/dialog: `ModalBottomSheet` → `IronLogBottomSheet`; titelrække → `IronLogSheetHeader` (med passende Lucide-ikon); grupperede rækker → `IronLogSheetSection`; footer-knapper → `IronLogSheetFooter`; `AlertDialog` → `IronLogConfirmDialog` hvor indholdet passer, ellers `DialogShape` + samme knapmønster. Alle versaler → sentence case, undtagen koder (`RPE`, `KG`, `PR`, `CSV`, `YTD`, muskel-/udstyrskoder, kolonne-/enhedsetiketter `SET`/`REPS`/`MIN`/`SEC`). Ingen række, værdi eller handling fjernes.
+Pr. sheet/dialog (match målbilledet): titel + `subtitle` i stedet for egen kontekstlinje; alle valg → `IronLogSelectableRow`; søg/chips → SL-09; mono (`DataFontFamily`) kun på tal; `ModalBottomSheet` → `IronLogBottomSheet`; titelrække → `IronLogSheetHeader` (med passende Lucide-ikon); grupperede rækker → `IronLogSheetSection`; footer-knapper → `IronLogSheetFooter`; `AlertDialog` → `IronLogConfirmDialog` hvor indholdet passer, ellers `DialogShape` + samme knapmønster. Alle versaler → sentence case, undtagen koder (`RPE`, `KG`, `PR`, `CSV`, `YTD`, muskel-/udstyrskoder, kolonne-/enhedsetiketter `SET`/`REPS`/`MIN`/`SEC`). Ingen række, værdi eller handling fjernes.
 
 | Gren | Filer |
 |---|---|
-| `agents/sl-log` | `training/log/`: `WorkoutSessionComponents.kt`, `WorkoutCalendarComponents.kt`, `CopyHistoryBottomSheet.kt`, `QuickExercisePickerSheet.kt`, `WorkoutCalendarScreen.kt` (dialoger), `ExerciseGridCard.kt` (dialog), `WorkoutSessionScreen.kt` (dialog) |
+| `agents/sl-log` | **HIGH først:** `ExerciseNotesSheet` footer 20dp under nav-bar (`review-evidence.md`) → `IronLogBottomSheet`-footer. `training/log/`: `WorkoutSessionComponents.kt`, `WorkoutCalendarComponents.kt`, `CopyHistoryBottomSheet.kt`, `QuickExercisePickerSheet.kt`, `WorkoutCalendarScreen.kt` (dialoger), `ExerciseGridCard.kt` (dialog), `WorkoutSessionScreen.kt` (dialog) |
 | `agents/sl-program` | `training/program/create/`: `ProgramBuilderGridAndSheets.kt`, `CustomProgressionBottomSheet.kt`, `ProgramBuilderDayHeader.kt`, `ProgramBuilderScreen.kt` (dialoger, "SAVE PROGRAM", snackbar "RETRY"/"UNDO"), `TrainingProgramListScreen.kt` |
 | `agents/sl-analytics` | `analytics/`: `AiExportScreen.kt`, `AnalyticsHeaderAndKpiComponents.kt`, `AnalyticsScreen.kt` (sheet + "HIGH"), `LogBodyweightSheet.kt` |
 | `agents/sl-misc` | `exercises/library/`: `BrandPickerBottomSheet.kt`, `EditExerciseScreen.kt`, `ExerciseLibraryScreen.kt`; `volume/`: `MuscleTargetEditorSheet.kt`, `VolumeCockpitScreen.kt` (sheet, "RETRY"/"UNDO"/"EDIT MUSCLES"/"CLOSE"); `data/backup/BackupScreen.kt`; `nav/IronLogScaffold.kt` (dialog) |

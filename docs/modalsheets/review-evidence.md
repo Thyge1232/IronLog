@@ -1,6 +1,6 @@
 # Review-evidens: modalsheets (SL, 2026-10-21)
 
-Målbillede: https://claude.ai/artifact/BXJLoS5e1JsHyqaSp4QTHx (Strategy, Swap, Delete-dialog; før mørk · efter mørk · efter lys). Status: `[ÅBEN]` — afventer ejergodkendelse.
+Målbillede: https://claude.ai/artifact/BXJLoS5e1JsHyqaSp4QTHx (Strategy, Swap, Delete-dialog; før mørk · efter mørk · efter lys). Status: ejergodkendt 2026-10-21.
 
 ## Captures (ADB, 1080×2400, 440 dpi = 2,75 px/dp)
 

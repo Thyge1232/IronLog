@@ -5,4 +5,5 @@ Kun aktive ejerbeslutninger og fravalg fra nuværende arbejdsrunder (loft: **150
 ## Aktive beslutninger og åbne poster
 
 - **SL (2026-10-21, ejer):** løft af alle modal sheets + dialoger; frie tøjler ud over `DESIGN.md`, ikke komplet redesign, informationstæthed bevares; byg direkte. Berørte goldens må være røde til samlet re-record ved rundens slut. Spec: `handoffs/sl-sheet-loeft-handoff.md`.
-- [ÅBEN] SL fase A (`agents/sl-shell`) · fase B (`sl-log`, `sl-program`, `sl-analytics`, `sl-misc`).
+- **SL målbillede (2026-10-21, ejer):** godkendt — https://claude.ai/artifact/BXJLoS5e1JsHyqaSp4QTHx; mørkt sheet `#1F1F1F` frem for `#1A1A1A`.
+- [ÅBEN] SL fase A + A2 (`agents/sl-shell`) · fase B (`sl-log`, `sl-program`, `sl-analytics`, `sl-misc`).
