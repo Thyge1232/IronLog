@@ -87,6 +87,7 @@ internal fun IronLogBottomSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .padding(horizontal = SheetGutter)
+                    .then(if (footer == null) Modifier.navigationBarsPadding().padding(bottom = 16.dp) else Modifier)
             ) {
                 content()
             }

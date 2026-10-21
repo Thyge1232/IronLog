@@ -2,9 +2,7 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -51,7 +49,6 @@ internal fun MetricHelpSheet(onDismiss: () -> Unit) {
             )
         }
     ) {
-        Spacer(Modifier.height(12.dp))
         val scrollState = rememberScrollState()
         Column(
             modifier = Modifier
