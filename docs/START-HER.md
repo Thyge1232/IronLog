@@ -10,7 +10,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Alle faste regler og
 
 ## Åbent / Næste handling
 
-1. Telefon begge temaer `[UMÅLT]`: ⋮-menuer (kant, overskrift, ankertint, StarOff) og Haze-bundbar; Swap-sheet kun via aktiv træning (åbn ikke fremtidig dag — kan oprette session). Evidens i `docs/komponenter/review-evidence.md`; luk MN/SW-rækkerne der.
+1. Swap-sheet på telefon `[UMÅLT]` — kun via aktiv træning (åbn ikke fremtidig dag — kan oprette session); luk SW-rækken i `docs/komponenter/review-evidence.md`. ⋮-menuer + Haze-bundbar ejer-verificeret 2026-10-21.
 2. Versal-rester efter ny `DESIGN.md`-regel: knapper ("CANCEL", "SAVE PROGRAM", "DELETE EXERCISE", "RETRY") og overskrifter ("WORKOUT COMPLETE", "WEEKLY SET TARGETS", "PROGRESSION STRATEGY", "PRIMARY") — én builder-runde; `PEAK` i `CyclePlan.kt` stripCode = kode (behold).
 3. Haze-kontrast: valgt fane-label 4,41:1 (lyst) / 4,38:1 (mørkt) i værste tilfælde under `ultraThick` — ejerbeslutning; top-bar-Haze (12 skærme) ikke startet.
 4. Kandidatfund: `WorkoutSessionViewModel.kt:433` `LocalDate.now()` (regel 11); indre Scaffolds tæller system-nav-inset dobbelt (Library/Programs/Builder FAB); valgt muskelchip i Swap scrolles ikke i syne.
