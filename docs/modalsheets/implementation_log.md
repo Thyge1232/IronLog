@@ -53,3 +53,4 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - [ÅBEN] Subtitle i title-slot → `subtitle`-parameter (BrandPicker, MuscleTargetEditor, analytics-sheets).
 - [ÅBEN] Title Case-rester: menupunkter (Add Notes, Swap Exercise, Rename Day, ExerciseLibraryList-menu), "Rest Day", strategi-navne, "Week in Block".
 - `[UMÅLT PÅ SKÆRM]` Notes, Swap, Targets: i dag er hviledag (ingen session).
+- [ÅBEN] `IronLogBottomSheet.kt`: skjul `SheetState` (fx `skipPartiallyExpanded: Boolean`) så kaldere ikke behøver `@OptIn` — 4 compile-fejl i SL runde 1.

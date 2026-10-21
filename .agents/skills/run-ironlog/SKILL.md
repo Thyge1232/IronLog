@@ -65,7 +65,7 @@ question, not to look around. Prefer one capture after a batch of actions over o
 action, and reason from the code between captures.
 
 Write them to the scratchpad. `docs/<skærm>/screenshots/` belongs to the UX pipeline's reviewer
-agent (see CLAUDE.md, "UX pipeline") and is not a general dumping ground.
+agent (`ux-review`) and is not a general dumping ground.
 
 ## Coordinates
 
@@ -155,11 +155,11 @@ Prefer not to. Three routes exist and they are not interchangeable:
 - **The UI** is usually theirs to drive — ten seconds for them, thirty-four presses over
   adb for us.
 
-Say which route applies before touching anything. CLAUDE.md rules 20 and 21.
+Say which route applies before touching anything. `AGENTS.md` rules 20 and 21.
 
 ## What the app looks like
 
-Bottom navigation, left to right: `AI`, `ANALYTICS`, `LOG`, `PROGRAMS`, `LIBRARY`.
+Bottom navigation, left to right: `Analytics`, `Log`, `Programs`, `Library`, `Settings`; AI Coach Studio is the `AI export` icon top-right on Analytics. A rest day shows `Copy from History` / `Import Template` (sheets open without writing; close with X).
 
 To reach the program builder: `PROGRAMS` tab → tap the active program's name (not the
 `Continue` button). The front-page card there holds Rotation length, Weekly targets and
