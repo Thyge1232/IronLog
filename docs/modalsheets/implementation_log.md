@@ -43,3 +43,13 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - [UMÅLT] Ingen Gradle-kørsel; `detect_antipatterns.py` 0 fund.
 - Review-fix (frisk Argon): `Spacer(height.navigationBarsPadding)` → `navigationBarsPadding().height` (inset tabtes ellers; 3 sheets); brand-menu-highlight før valgt-fyld (base-præcedens); "Standard / custom"-undertekst fjernet (ny tekst); targets-undertekst tilbage til base-ordlyd; "Delete exercise?".
 - [ÅBEN] `ExerciseLibraryList.kt:210-241` overflow-menu "Add Favorite"/"Edit Exercise"/"Delete Exercise" i Title Case mod brand-pickerens sentence case (uden for sl-misc-fillisten).
+
+## SL runde 2 — grundlag (captures `screenshots/r1-*-dark.png`, 2026-10-21 22:05–22:08, build `0ea4b43`)
+
+- [ÅBEN] SL-08 udvalgsidiom ikke taget i brug: AI-filter (ramme-fliser), Analytics-picker (radio i flise), Key lifts (checkbox + ramme), Muskelfilter (radio-rækker), Brand-picker.
+- [ÅBEN] SL-09 søgefelt/chips ikke taget i brug: AI-filter, Analytics-picker, Key lifts (gammelt outlined søgefelt); "Select logged"/"Clear all" kantede knapper.
+- [ÅBEN] Mono på ord: Copy workout-datoer, Custom date range-datoer, Periodization "2 backoffs @ -15% (85% load)", Cockpit "Intensification · Week 1 of 3".
+- [ÅBEN] Dobbelt 12dp under header i analytics-sheets (QA sl-analytics); footer-løse sheets uden nav-bar-inset (FullPrompt, AnalyticsExercisePicker, Strategy).
+- [ÅBEN] Subtitle i title-slot → `subtitle`-parameter (BrandPicker, MuscleTargetEditor, analytics-sheets).
+- [ÅBEN] Title Case-rester: menupunkter (Add Notes, Swap Exercise, Rename Day, ExerciseLibraryList-menu), "Rest Day", strategi-navne, "Week in Block".
+- `[UMÅLT PÅ SKÆRM]` Notes, Swap, Targets: i dag er hviledag (ingen session).
