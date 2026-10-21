@@ -14,7 +14,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Alle faste regler og
 2. Versal-rester efter ny `DESIGN.md`-regel: knapper ("CANCEL", "SAVE PROGRAM", "DELETE EXERCISE", "RETRY") og overskrifter ("WORKOUT COMPLETE", "WEEKLY SET TARGETS", "PROGRESSION STRATEGY", "PRIMARY") — én builder-runde; `PEAK` i `CyclePlan.kt` stripCode = kode (behold).
 3. Haze-kontrast: valgt fane-label 4,41:1 (lyst) / 4,38:1 (mørkt) i værste tilfælde under `ultraThick` — ejerbeslutning; top-bar-Haze (12 skærme) ikke startet.
 4. Kandidatfund: `WorkoutSessionViewModel.kt:433` `LocalDate.now()` (regel 11); indre Scaffolds tæller system-nav-inset dobbelt (Library/Programs/Builder FAB); valgt muskelchip i Swap scrolles ikke i syne.
-5. Re-record alle Roborazzi-goldens når redesign er slut (ejerbeslutning) → `docs/baseline.md` §3. Arkivér runde 5–7-handoffs i `docs/komponenter/handoffs/` til `docs/arkiv/`.
+5. Re-record alle Roborazzi-goldens når redesign er slut (ejerbeslutning) → `docs/baseline.md` §3.
 6. **På hylden (ejer):** kode-refaktorering (mappe≠package, migrationsnavne, AiReportEngine → domain).
 
 ## Nye fælder
