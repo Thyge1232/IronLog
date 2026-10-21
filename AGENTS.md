@@ -78,6 +78,7 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 - **Opencode-kommandoen (Git Bash, fra worktreet):** `PWD="$(pwd -W)" "$APPDATA/npm/node_modules/@opencode-ai/cli/bin/opencode2.exe" run --standalone --auto -m "<model i dag>" --title <slug> --format json "$(cat <besked.md>)" > <scratch>/oc-<slug>.jsonl` med `run_in_background`.
   - **Beskeden** (`<scratch>/besked-<slug>.md`) er skillens `SKILL.md` uden frontmatter + briefet (opencode ser ikke samtalen eller `.claude/skills/`).
   - **opencode v2 (`opencode2 v0.0.0-beta-17823`):** `--attach`, `--variant` og `--dir` findes ikke; varianten skrives i modelnavnet (`#max`). Uden `PWD="$(pwd -W)"` fejler skiftet til worktreet. Exe'en kaldes direkte (`.cmd`-wrapperen taber linjeskift).
+  - **Følg live:** `python tools/oc-watch.py <scratch>/oc-<slug>.jsonl` (værktøjskald + tekst; Ctrl+C stopper).
   - **`--auto` kun til en skrivende Flash i eget worktree**; aldrig i hovedtræet. Opfølgning med `-s <sessionID>` fra jsonl'en (samme agent, mens konteksten er < 150k).
   - **Afleveringen** er den sidste `"type":"text"`-del i jsonl'en. Ingen text-del, eller et svar uden de 4 felter = ikke afleveret; et rate-limit-/kvotesvar udløser Sonnet-fallback med samme brief i samme worktree.
   - **DeepSeek-output er en påstand:** samme friske Argon-review og `compileDebugKotlin` efter fletning som enhver Flash-leverance.
