@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -88,6 +87,7 @@ fun ExerciseNotesSheet(
     // Scrim-tap fanges, så uslettede ændringer ikke tabes uden bekræftelse.
     val isDirtyNow by rememberUpdatedState(isDirty)
     val notesSheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
         confirmValueChange = { value ->
             if (value == SheetValue.Hidden && isDirtyNow) {
                 showDiscardDialog = true
@@ -137,29 +137,28 @@ fun ExerciseNotesSheet(
         },
         footer = {
             if (selectedTab == 0) {
-                IronLogSheetFooter(
-                    primaryText = if (isClearMode) "Clear note" else "Save note",
-                    onPrimaryClick = {
-                        if (isClearMode) {
-                            onSaveNotes(null)
-                        } else {
-                            onSaveNotes(notesText.takeIf { it.isNotBlank() })
-                        }
-                        onDismiss()
-                    },
-                    secondaryText = "Cancel",
-                    onSecondaryClick = requestDismiss,
-                    primaryEnabled = if (isClearMode) true else saveEnabled,
-                    primaryIcon = if (isClearMode) Lucide.Trash2 else null,
-                    primaryColors = if (isClearMode) {
-                        ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        )
-                    } else {
-                        ButtonDefaults.buttonColors()
-                    }
-                )
+                // Rydning af noten: footerens primærknap i error-tone (destruktiv handling).
+                val scheme = MaterialTheme.colorScheme
+                val footerScheme = if (isClearMode) {
+                    scheme.copy(primary = scheme.error, onPrimary = scheme.onError)
+                } else scheme
+                MaterialTheme(colorScheme = footerScheme) {
+                    IronLogSheetFooter(
+                        primaryText = if (isClearMode) "Clear note" else "Save note",
+                        onPrimaryClick = {
+                            if (isClearMode) {
+                                onSaveNotes(null)
+                            } else {
+                                onSaveNotes(notesText.takeIf { it.isNotBlank() })
+                            }
+                            onDismiss()
+                        },
+                        secondaryText = "Cancel",
+                        onSecondaryClick = requestDismiss,
+                        primaryEnabled = if (isClearMode) true else saveEnabled,
+                        primaryIcon = if (isClearMode) Lucide.Trash2 else null
+                    )
+                }
             } else {
                 IronLogSheetFooter(
                     primaryText = "Close",
@@ -262,8 +261,8 @@ fun ExerciseNotesSheet(
                                         val thisWeekStart = today.with(DayOfWeek.MONDAY)
                                         val lastWeekStart = thisWeekStart.minusWeeks(1)
                                         when {
-                                            d >= thisWeekStart -> "This Week"
-                                            d >= lastWeekStart -> "Last Week"
+                                            d >= thisWeekStart -> "This week"
+                                            d >= lastWeekStart -> "Last week"
                                             else -> null
                                         }
                                     }
