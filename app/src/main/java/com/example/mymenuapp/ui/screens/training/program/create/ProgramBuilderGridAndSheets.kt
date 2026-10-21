@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
@@ -42,7 +41,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,7 +63,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -74,8 +71,6 @@ import androidx.compose.ui.unit.times
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
-import com.example.mymenuapp.ui.components.IndustrialSectionCard
-import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.RowEmphasis
@@ -84,12 +79,14 @@ import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.DialogShape
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.RowPaddingCompact
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -461,15 +458,18 @@ internal fun BackoffSetsInfoDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = DialogShape,
+        containerColor = SheetContainer,
         confirmButton = {
             TextButton(
                 onClick = {
                     haptic.perform(TouchRole.TICK)
                     onDismiss()
                 },
+                shape = PillShape,
                 modifier = Modifier.heightIn(min = SecondaryActionHeight)
             ) {
-                Text("CLOSE", fontWeight = FontWeight.Bold)
+                Text("Close", fontWeight = FontWeight.Bold)
             }
         },
         title = {
@@ -654,7 +654,7 @@ internal fun AutoSyncStatusPill(on: Boolean) {
     else MaterialTheme.colorScheme.onSurfaceVariant
     Surface(color = bg, shape = StatusChipShape) {
         Text(
-            text = if (on) "ON" else "OFF",
+            text = if (on) "On" else "Off",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = fg,

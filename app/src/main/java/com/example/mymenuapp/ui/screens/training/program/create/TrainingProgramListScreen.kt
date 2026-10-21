@@ -90,7 +90,10 @@ import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatRecencyBucket
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
+import com.example.mymenuapp.ui.theme.DialogShape
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.collectLatest
@@ -404,9 +407,11 @@ private fun RenameProgramDialog(
             haptic.perform(TouchRole.TICK)
             onDismiss()
         },
+        shape = DialogShape,
+        containerColor = SheetContainer,
         title = {
             Text(
-                text = "Rename Program",
+                text = "Rename program",
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.semantics { heading() }
             )
@@ -435,27 +440,16 @@ private fun RenameProgramDialog(
             )
         },
         confirmButton = {
-            TextButton(
+            IronLogPrimaryButton(
+                text = "Rename",
                 onClick = {
                     haptic.perform(TouchRole.COMMIT)
                     onConfirm(fieldValue.text)
                 },
                 enabled = canConfirm,
-                modifier = Modifier.heightIn(min = SecondaryActionHeight)
-            ) {
-                Text(
-                    "RENAME",
-                    // Farven følger enabled-tilstanden manuelt, fordi den er sat
-                    // eksplicit på Text'en (samme mønster som DELETE/ACTIVATE
-                    // ovenfor) og derfor ikke arver TextButton's disabled-farve.
-                    color = if (canConfirm) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                    },
-                    fontWeight = FontWeight.Bold
-                )
-            }
+                height = SecondaryActionHeight,
+                shape = PillShape
+            )
         },
         dismissButton = {
             TextButton(
@@ -463,9 +457,10 @@ private fun RenameProgramDialog(
                     haptic.perform(TouchRole.TICK)
                     onDismiss()
                 },
+                shape = PillShape,
                 modifier = Modifier.heightIn(min = SecondaryActionHeight)
             ) {
-                Text("CANCEL")
+                Text("Cancel")
             }
         }
     )

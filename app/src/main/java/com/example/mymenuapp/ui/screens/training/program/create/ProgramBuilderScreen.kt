@@ -1,6 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Save
+import com.composables.icons.lucide.Trash2
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
@@ -225,8 +228,8 @@ fun ProgramBuilderScreen(
             val result = snackbarHostState.showSnackbar(
                 message = event.message,
                 actionLabel = when {
-                    event.retry != null -> "RETRY"
-                    event.withUndo -> "UNDO"
+                    event.retry != null -> "Retry"
+                    event.withUndo -> "Undo"
                     else -> null
                 },
                 duration = if (event.withUndo || event.retry != null) SnackbarDuration.Long
@@ -396,7 +399,8 @@ fun ProgramBuilderContent(
                 actions.onSaveProgramFinal()
             },
             onDismiss = { showActiveSaveConfirm = false },
-            destructive = false
+            destructive = false,
+            icon = Lucide.Save
         )
     }
 
@@ -410,7 +414,8 @@ fun ProgramBuilderContent(
             body = "All exercises in this day will be removed.",
             confirmLabel = "Delete",
             onConfirm = { actions.onConfirmDeleteDay() },
-            onDismiss = { actions.onCancelDeleteDay() }
+            onDismiss = { actions.onCancelDeleteDay() },
+            icon = Lucide.Trash2
         )
     }
 
@@ -508,7 +513,7 @@ fun ProgramBuilderContent(
                     },
                     text = {
                         Text(
-                            if (uiState.isSaving) "SAVING…" else "SAVE PROGRAM",
+                            if (uiState.isSaving) "Saving…" else "Save program",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.ExtraBold
                         )
