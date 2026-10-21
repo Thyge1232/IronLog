@@ -34,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -70,16 +69,16 @@ internal fun IronLogBottomSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = modifier.shadow(CardShadowElevation, SheetShape, clip = false),
+        modifier = modifier,
         sheetState = sheetState,
         shape = SheetShape,
         containerColor = SheetContainer,
         scrimColor = SheetScrim,
         dragHandle = { SheetDragHandle() }
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().imePadding()) {
             if (header != null) {
-                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetGutter)) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetGutter).padding(bottom = 12.dp)) {
                     header()
                 }
             }
@@ -87,7 +86,6 @@ internal fun IronLogBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .imePadding()
                     .padding(horizontal = SheetGutter)
             ) {
                 content()

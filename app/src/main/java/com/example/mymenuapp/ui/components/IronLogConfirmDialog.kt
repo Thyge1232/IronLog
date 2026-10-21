@@ -11,7 +11,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,12 +84,16 @@ internal fun IronLogConfirmDialog(
                     modifier = Modifier.heightIn(min = SecondaryActionHeight)
                 ) { Text(dismissLabel) }
             } else {
-                TextButton(
+                FilledTonalButton(
                     onClick = {
                         haptic.perform(TouchRole.TICK)
                         onDismiss()
                     },
                     shape = PillShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
                     modifier = Modifier.heightIn(min = SecondaryActionHeight)
                 ) { Text(dismissLabel) }
             }
