@@ -58,6 +58,7 @@ import com.example.mymenuapp.ui.components.horizontalFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.SheetContainer
+import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.persistentListOf
@@ -301,7 +302,7 @@ fun CustomProgressionBottomSheet(
                                 .onGloballyPositioned { backoffRowWidthPx = it.size.width.toFloat() }
                                 .horizontalScroll(backoffScrollState)
                                 .horizontalFadeEdges(
-                                    MaterialTheme.colorScheme.surfaceVariant, 0.08f
+                                    SheetSectionContainer, 0.08f
                                 ),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {

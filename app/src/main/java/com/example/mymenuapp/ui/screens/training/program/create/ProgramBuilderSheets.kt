@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -76,6 +77,7 @@ import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ProgressionStrategySheet(
     currentPreset: ProgressionPreset,
@@ -134,6 +136,12 @@ internal fun ProgressionStrategySheet(
                 )
                 .padding(top = 8.dp)
         ) {
+            Text(
+                "Target RPE, back-off sets, and automated weight progression.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 16.dp)
+            )
             IronLogSheetSection(title = "Follows block") {
                 Column(modifier = Modifier.padding(12.dp)) {
                     StrategyRow(
@@ -252,6 +260,7 @@ internal fun StrategyRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProgramPeriodizationSheet(
     current: ProgramPeriodization,

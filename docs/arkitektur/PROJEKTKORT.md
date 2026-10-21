@@ -95,11 +95,11 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 
 | | |
 |---|---|
-| **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` (636 l.) → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
-| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (1.092 l.) + `ProgramBuilderDayHeader.kt` (227 l. — `DayHeader`) + `ProgramBuilderGridAndSheets.kt` (714 l. — `ExerciseGridRow`, `GridCell`, `BackoffSetsInfoDialog`) + `ProgramBuilderSheets.kt` (476 l. — `ProgressionStrategySheet`, `ProgramPeriodizationSheet`) → `ProgramBuilderViewModel.kt` (1.169 l.) |
+| **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` (629 l.) → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
+| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (1.092 l.) + `ProgramBuilderDayHeader.kt` (227 l. — `DayHeader`) + `ProgramBuilderGridAndSheets.kt` (714 l. — `ExerciseGridRow`, `GridCell`, `BackoffSetsInfoDialog`) + `ProgramBuilderSheets.kt` (487 l. — `ProgressionStrategySheet`, `ProgramPeriodizationSheet`) → `ProgramBuilderViewModel.kt` (1.169 l.) |
 | **`programId = -1L`** | betyder "nyt program" — `NavHost` kalder `resetForNewProgram()`, ellers `loadProgram(id)` (`TrainingProgramNavHost.kt:88-93`) |
 | **Progression** | `ProgressionUtils.kt` — `resolveProgressionPreset`, `createBlockDefaultJsonForWeek`, `createHitStandardJson`, `createStraightSetsJson`. **Bruges også fra log-pakken** |
-| **Ark** | `CustomProgressionBottomSheet.kt` (416 l.), `ProgramPeriodizationSheet` (i `ProgramBuilderSheets.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
+| **Ark** | `CustomProgressionBottomSheet.kt` (418 l.), `ProgramPeriodizationSheet` (i `ProgramBuilderSheets.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
 | **Tests** | `ProgramBuilderViewModelTest`, `ProgramBuilderSemanticsTest`, `TrainingProgramListViewModelTest`, `VolumeSummaryTest`, `VolumeLedgerGoldennessTest`, `ProgressionPresetResolutionTest`, `ProgramRepositoryTest`, `ProgramBuilderScreenshotTest`, `ProgramListScreenshotTest` |
 
 ### ANALYTICS (bundfane 1)

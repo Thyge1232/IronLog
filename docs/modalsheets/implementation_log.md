@@ -17,7 +17,8 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - `CustomProgressionBottomSheet.kt`: header + øvelses-subtitle; sektioner Target RPE/Backoff intensity/Strategy preview; footer "Apply strategy"/"Cancel"; discard-guard (`confirmValueChange`) uændret.
 - `ProgramBuilderDayHeader.kt` + `TrainingProgramListScreen.kt`: rename-dialoger → `DialogShape`/`PillShape`, SAVE/CANCEL → Save/Cancel.
 - `ProgramBuilderScreen.kt`: SAVE PROGRAM/RETRY/UNDO/SAVING → sentence case; ikoner `Save`/`Trash2` på confirm-dialoger.
-- Fravalg: SL-08/09 (valgrækker/søg/chips) kun token-rørt; intro-linjen "Target RPE, back-off sets…" fjernet som støj (ingen række/tal/handling).
+- Fravalg: SL-08/09 (valgrækker/søg/chips) kun token-rørt.
+- QA-fix: `@OptIn(ExperimentalMaterial3Api)` genindsat på begge program-sheets; intro-linjen "Target RPE, back-off sets…" gendannet som muted tekst (målbillede); backoff-chips fade = `SheetSectionContainer`.
 - Kontrast [UMÅLT] — Argon måler med `ui-measure`. Kandidatfund: ingen nye.
 
 ## Kandidatfund (SL ux-review 2026-10-21, uden for scope)
