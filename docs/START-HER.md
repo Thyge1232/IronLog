@@ -2,21 +2,25 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-20
+## 0. Status ved sessionsskifte, 2026-10-21
 
-- **Stand & Worktrees:** `main` @ `01ebc9e`, **89 commits foran `origin/main` (ikke pushet)**. Ingen aktive agent-worktrees. Rest-mappe `E:/ironlog-datestrip` (ikke længere worktree; for lange stier — slet manuelt).
-- **Testtal & Porte:** `tests=1054 suites=105 failures=0` (`printTestCount`, results just now, efter runde 5). `testDebugUnitTest` · `assembleDebug` · `designRules` **GRØNNE**. `verifyRoborazziDebug` **RØD** (registreret redesign-afvigelse, `docs/baseline.md` §3; re-record samlet efter redesign).
-- **Udført (UI-redesign, alle på telefonen begge temaer):** R1 top-bar + tonal sekundærknap (`0add952`, `786c0cf`) · R2 Title Case + Log-kort/badges (`ce926f7`, `2acc0e2`) · R3 tonal FAB + Activate i ⋮ (`e349534`) · DS-01 planlagte dage i datostrip (`5a3ae8e`) · R4 kort/chips/Builder-dage/småting (`0cf35a9`, `5d5be5c`, `efb5c7b`, PB-01 merge) · Library header-zone (`b450a28`) · R5 Volume-kort/Copy-sheet/`displayName` Locale (`a391be3`; telefon begge temaer OK) · byggestige (regel 26, fra ponytail) i `ui-builder`/`domain-builder` (`4bf56ad`) · `printTestCount mustRunAfter` (`65f8d1d`) · docs-mappestruktur (`8537785`) · 3 Compose-skills fra chrisbanes (`57a7d33`).
+- **Stand & Worktrees:** `main` @ `d1a167b` (+ denne commit), **144 commits foran `origin/main` (ikke pushet)**. Ingen aktive agent-worktrees. Rest-mappe `E:/ironlog-datestrip` (slet manuelt).
+- **Testtal & Porte:** `tests=1055 suites=105 failures=0` (`printTestCount`, results just now). `testDebugUnitTest` · `assembleDebug` · `designRules` **GRØNNE**; app installeret. `verifyRoborazziDebug` **RØD, antal [UMÅLT]** (registreret 60/66 i `docs/baseline.md` §3; runde 6–8/MN har flere pixel-ændringer).
+- **Udført 2026-10-20:** byggestige fra ponytail i builder-skills (`4bf56ad`) · R5 telefon-verificeret · runde 6 SH/LI/AF/VL (`b75beed`, `e5bf116`, `821c1fe`, `7ca175d`) · ProgramRow-luft (`3bdda23`) · VC-SORT ledger alfabetisk (`bd2db24`) · AN-HDR Analytics-header 160→105dp (`44f01df`) · runde 7 DL-01 skygge lyst / DL-02 Haze bundbar / DL-03 motion · r8 versaler kun til koder · `DESIGN.md` 3 regler (`fe79ba3`) · MN-01..04 fælles `IronLogOverflowMenu`, ingen dæmpning, Lucide · SW-01..03 Swap-sheet (`b6d9e82`, `d1a167b`).
 
 ## Åbent / Næste handling
 
-1. **Runde 6** forberedt, **kræver ejer-go:** `docs/komponenter/handoffs/runde6-sheets-lister-polish-handoff.md` (SH-01 sheets, LI-01 grupperede lister, AF-01 søgefelt/faner, VL-01 ledger). Ejer spurgt om LI-01 skal med.
-2. Efter redesign: re-record alle Roborazzi-goldens (ejerbeslutning 2026-10-20) og opdatér `docs/baseline.md` §3.
-3. **Lagt på hylden (ejer 2026-10-20):** kode-refaktorering (mappe≠package, migrationsnavne, AiReportEngine → domain). Rør ikke uden nyt go.
+1. Telefon begge temaer `[UMÅLT]`: ⋮-menuer (kant, overskrift, ankertint, StarOff) og Haze-bundbar; Swap-sheet kun via aktiv træning (åbn ikke fremtidig dag — kan oprette session). Evidens i `docs/komponenter/review-evidence.md`; luk MN/SW-rækkerne der.
+2. Versal-rester efter ny `DESIGN.md`-regel: knapper ("CANCEL", "SAVE PROGRAM", "DELETE EXERCISE", "RETRY") og overskrifter ("WORKOUT COMPLETE", "WEEKLY SET TARGETS", "PROGRESSION STRATEGY", "PRIMARY") — én builder-runde; `PEAK` i `CyclePlan.kt` stripCode = kode (behold).
+3. Haze-kontrast: valgt fane-label 4,41:1 (lyst) / 4,38:1 (mørkt) i værste tilfælde under `ultraThick` — ejerbeslutning; top-bar-Haze (12 skærme) ikke startet.
+4. Kandidatfund: `WorkoutSessionViewModel.kt:433` `LocalDate.now()` (regel 11); indre Scaffolds tæller system-nav-inset dobbelt (Library/Programs/Builder FAB); valgt muskelchip i Swap scrolles ikke i syne.
+5. Re-record alle Roborazzi-goldens når redesign er slut (ejerbeslutning) → `docs/baseline.md` §3. Arkivér runde 5–7-handoffs i `docs/komponenter/handoffs/` til `docs/arkiv/`.
+6. **På hylden (ejer):** kode-refaktorering (mappe≠package, migrationsnavne, AiReportEngine → domain).
 
 ## Nye fælder
 
 - **Flash = Sonnet** (opencode free-endpoint utilgængeligt). Builders/reviewers uden Gradle → Argon kompilerer efter HVER fletning (to ukompilerbare fletninger i dag).
 - `printTestCount` i samme kald som `testDebugUnitTest` læste gammel XML før `65f8d1d`.
+- Reviewer-subagenter fanger reelle fejl hver runde (rememberHazeState findes ikke i 1.5.4; LI-01/AF-imports; SW-01 async-tabs). Flet aldrig uden compileDebugKotlin.
 - Telefon: luk sheets med X, aldrig tilbage-tasten — tilbage lukkede ikke Copy-sheetet, og næste tryk landede inde i det.
 - TalkBack/semantics er ikke et krav (ejer).
