@@ -75,3 +75,9 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - Efter hver fletning: `./gradlew compileDebugKotlin`; slut: fuld port én gang, røde goldens ≤ 70.
 
 Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt:119`, `PostWorkoutSurveySheet.kt:112`, `QuickExercisePickerSheet.kt:131`, `CustomProgressionBottomSheet.kt:181`, `MuscleTargetEditorSheet.kt:145`) · Targets "Discard"-fund (egen fejlrettelse) · `LocalDate.now()` · enum-`displayName` (bruges i `AiReportEngine.kt:280`) · re-record af goldens.
+
+### SL runde 2 (sl2-log)
+- Quick picker: søg → `IronLogSheetSearchField`, chips → `IronLogSheetFilterChip` (label String; fed-/labelStyle falder), rækker → `IronLogSelectableRow` (Role Checkbox/RadioButton; brand/udstyr/sidst-udført som linjeskiftet supportingText). Filter-/søgestate uændret.
+- `CopyHistoryBottomSheet`: `DataFontFamily` fjernet fra dato/år. Sentence case: `ExerciseGridCard` (4 menupunkter), `WorkoutCalendarComponents` "Rest day".
+- `subtitle =` i stedet for Column i title-slot: Template picker, `ExerciseNotesSheet`, `PostWorkoutSurveySheet`.
+- Fravalg: "Replacing X"-undertekst i picker (ikke i brief) · multiselect-firkant fjernet (valgt = flueben i række). Kommentarblokke >3 linjer: 0 tilbage. [UMÅLT] kompilering/render.

@@ -227,7 +227,7 @@ fun ExerciseGridCard(
                             header = item.template?.name ?: "Exercise"
                         ) {
                             DropdownMenuItem(
-                                text = { Text(if (item.exercise.notes.isNullOrBlank()) "Add Notes" else "Edit Notes") },
+                                text = { Text(if (item.exercise.notes.isNullOrBlank()) "Add notes" else "Edit notes") },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Lucide.NotebookPen,
@@ -246,7 +246,7 @@ fun ExerciseGridCard(
                             if (!setReadOnly) {
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 DropdownMenuItem(
-                                    text = { Text("Swap Exercise") },
+                                    text = { Text("Swap exercise") },
                                     leadingIcon = {
                                         Icon(
                                             Lucide.ArrowLeftRight,
@@ -261,7 +261,7 @@ fun ExerciseGridCard(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
-                                            "Delete Exercise",
+                                            "Delete exercise",
                                             color = MaterialTheme.colorScheme.error
                                         )
                                     },
