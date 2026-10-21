@@ -118,7 +118,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Rute** | `Screen.AiExport(programId)` — kaldes altid med `-1L` fra begge kaldssteder |
-| **Skærm/VM** | `AiExportScreen.kt` (1.206 l.) + `FullPromptSheet.kt` + `CustomDateRangeSheet.kt` + `AiExportExercisePickerSheet.kt` + `MetricHelpSheet.kt` → `AiExportViewModel.kt` (1.024 l., **11 afhængigheder**) |
+| **Skærm/VM** | `AiExportScreen.kt` (1.205 l.) + `FullPromptSheet.kt` + `CustomDateRangeSheet.kt` + `AiExportExercisePickerSheet.kt` + `MetricHelpSheet.kt` → `AiExportViewModel.kt` (1.024 l., **11 afhængigheder**) |
 | **Prompt** | `AiReportEngine.kt` (988 l.) + `ExportConfig.kt` |
 | **Retur-vej** | Modellens svar indsættes som tekst → `domain/ai/AiPatchParser` → `AiPatchValidator` → `ValidatedAiPatch` |
 | **Udgang** | Clipboard + `Intent` (`ExportEvent.CopyAndOpenChatGpt` / `…Gemini` / `SharePrompt`) — **appen kalder ingen AI-API** |

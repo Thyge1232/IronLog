@@ -12,6 +12,12 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - Eksisterende kaldere er uændrede; nye parametre har defaults. Fravalg: Haze (eget vindue), app-brede `Shapes`.
 - Kontrast [UMÅLT] — Argon måler med `ui-measure`. Kandidatfund: intet.
 
+## 2026-10-21 — SL fase B (analytics)
+- [LUKKET 2026-10-21 — analytics-sheets løftet] `FullPromptSheet.kt`, `CustomDateRangeSheet.kt`, `AiExportExercisePickerSheet.kt`, `MetricHelpSheet.kt`, `KeyLiftPickerSheet.kt`, `AnalyticsHeaderAndKpiComponents.kt:470`, `LogBodyweightSheet.kt` → `IronLogBottomSheet` + header/section/footer; titler i sentence case; mono kun på tal.
+- Flyt først: `178ec57` (fem nye filer, 0 adfærd). Løft: denne commit.
+- Fravalg: SL-08/09 (valgrækker, søg, chips) urørt jf. brief; M3 `DatePickerDialog` beholdt med `DialogShape`; `FullPromptSheet` uden footer (ingen footerhandlinger).
+- Verifikation: `python tools/detect_antipatterns.py <9 filer>` → 0 fund. Gradle [UMÅLT] — Argon kører porten.
+
 ## Kandidatfund (SL ux-review 2026-10-21, uden for scope)
 
 - [ÅBEN] `MuscleTargetEditorSheet.kt:121` "Discard volume changes?" vises ved Cancel uden ændring (ejerens telefon, 2026-10-21) — dirty-flag sættes ved åbning.

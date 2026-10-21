@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,13 +43,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,7 +77,6 @@ import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -89,6 +84,12 @@ import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.signalRoleForDelta
 import com.example.mymenuapp.ui.theme.toSignalRole
 import java.util.Locale
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import com.composables.icons.lucide.Dumbbell
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
 
 /**
  * Delta figure under the verdict; modifier allocates column width.
@@ -466,7 +467,6 @@ internal fun PeriodPicker(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AnalyticsExercisePickerSheet(
     exercises: List<ExerciseOption>,
@@ -481,45 +481,48 @@ internal fun AnalyticsExercisePickerSheet(
         else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
         base.sortedWith(compareByDescending<ExerciseOption> { it.sessionCount > 0 }.thenBy { it.name })
     }
+    val summary = remember(exercises) {
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontFamily = DataFontFamily, fontFeatureSettings = "tnum")) {
+                append("${exercises.count { it.sessionCount > 0 }}")
+            }
+            append("/")
+            withStyle(SpanStyle(fontFamily = DataFontFamily, fontFeatureSettings = "tnum")) {
+                append("${exercises.size}")
+            }
+            append(" with data")
+        }
+    }
 
-    ModalBottomSheet(
+    IronLogBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
+        header = {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                icon = Lucide.Dumbbell,
+                closeContentDescription = "Close exercise picker"
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Select exercise",
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .padding(bottom = 16.dp)
-                .navigationBarsPadding()
-                // imePadding ensures keyboard does not obscure search results.
-                .imePadding(),
+                .weight(1f)
+                .padding(top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Standard IronLogSheetHeader with close button.
-            IronLogSheetHeader(
-                onClose = onDismiss,
-                closeContentDescription = "Close exercise picker"
-            ) {
-                Text(
-                    "Select Exercise",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f).semantics { heading() }
-                )
-                Text(
-                    // Trained-in-period out of total exercise count.
-                    "${exercises.count { it.sessionCount > 0 }}/${exercises.size} with data",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
             IronLogTextField(
                 value = searchQuery, onValueChange = { searchQuery = it },
                 placeholder = { Text("Search exercises...") }, singleLine = true,
@@ -541,11 +544,10 @@ internal fun AnalyticsExercisePickerSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(80.dp),
+                        .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        // Distinguishes empty library from no search matches.
                         text = if (searchQuery.isBlank()) "No exercises in your library yet" else "No match for \"$searchQuery\"",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -556,7 +558,6 @@ internal fun AnalyticsExercisePickerSheet(
                     columns = GridCells.Adaptive(minSize = 148.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    // Grid fills remaining sheet height without arbitrary dp caps.
                     modifier = Modifier.weight(1f)
                 ) {
                     items(filtered, key = { it.id }) { ex ->
@@ -595,7 +596,6 @@ internal fun AnalyticsExercisePickerSheet(
                                         modifier = Modifier.weight(1f)
                                     )
                                     Spacer(Modifier.width(4.dp))
-                                    // Single-select indicator dot.
                                     Box(
                                         modifier = Modifier
                                             .size(20.dp)
@@ -649,7 +649,6 @@ internal fun AnalyticsExercisePickerSheet(
                                             )
                                         }
                                     } else {
-                                        // Exercises without data remain searchable with "no data" badge.
                                         Text(
                                             text = "no data",
                                             style = MaterialTheme.typography.labelSmall,

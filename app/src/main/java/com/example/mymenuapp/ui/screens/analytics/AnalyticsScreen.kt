@@ -1613,7 +1613,7 @@ private fun MuscleHeatmapSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "LOW",
+                    "Low",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1635,7 +1635,7 @@ private fun MuscleHeatmapSection(
                 }
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "HIGH",
+                    "High",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

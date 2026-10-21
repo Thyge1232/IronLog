@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,13 +20,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,20 +36,25 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Star
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
-import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun KeyLiftPickerSheet(
     exercises: List<ExerciseOption>,
@@ -68,41 +68,49 @@ internal fun KeyLiftPickerSheet(
         if (searchQuery.isBlank()) exercises
         else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
     }
+    val selectedSummary = remember(pinnedIds.size) {
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontFamily = DataFontFamily, fontFeatureSettings = "tnum")) {
+                append("${pinnedIds.size}")
+            }
+            append(" selected")
+        }
+    }
 
-    ModalBottomSheet(
+    IronLogBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
+        header = {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                icon = Lucide.Star,
+                closeContentDescription = "Close key lifts"
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Key lifts",
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = selectedSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        footer = {
+            IronLogSheetFooter(
+                primaryText = "Done",
+                onPrimaryClick = onDismiss
+            )
+        }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .padding(bottom = 16.dp)
-                .navigationBarsPadding()
-                .imePadding(),
+                .padding(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            IronLogSheetHeader(
-                onClose = onDismiss,
-                closeContentDescription = "Close key lifts"
-            ) {
-                Text(
-                    text = "Key Lifts",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f).semantics { heading() }
-                )
-                Text(
-                    text = "${pinnedIds.size} selected",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
             IronLogTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
@@ -140,7 +148,7 @@ internal fun KeyLiftPickerSheet(
                         .fillMaxWidth()
                         .weight(1f)
                         .scrollAwareFadeEdgesVertical(
-                            color = MaterialTheme.colorScheme.surface,
+                            color = SheetContainer,
                             canScrollUp = listState.canScrollBackward,
                             canScrollDown = listState.canScrollForward
                         ),
@@ -204,12 +212,6 @@ internal fun KeyLiftPickerSheet(
                     }
                 }
             }
-
-            IronLogPrimaryButton(
-                text = "Done",
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
     }
 }

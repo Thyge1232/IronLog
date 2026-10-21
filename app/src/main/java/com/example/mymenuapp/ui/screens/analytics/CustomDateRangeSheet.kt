@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,12 +19,10 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -34,17 +32,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.composables.icons.lucide.CalendarRange
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -92,68 +96,64 @@ internal fun CustomDateRangeSheet(
     val dayCount = if (fromLocal != null && toLocal != null && fromLocal.isBefore(toLocal))
         ChronoUnit.DAYS.between(fromLocal, toLocal).toInt() + 1 else 0
 
-    ModalBottomSheet(
+    IronLogBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .padding(bottom = 16.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close date range") {
-                Text(
-                    "Custom Date Range",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            DateFieldRow("From", fromLocal, dateFmt) { showFromPicker = true }
-            if (fromFuture) Text(
-                "Start date cannot be in the future",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.error
-            )
-            DateFieldRow("To", toLocal, dateFmt) { showToPicker = true }
-            when {
-                toFuture -> Text(
-                    "End date cannot be in the future",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-
-                orderInvalid -> Text(
-                    "End date must be after start date",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+        header = {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                icon = Lucide.CalendarRange,
+                closeContentDescription = "Close date range"
             ) {
-                IronLogTertiaryButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
-                ) { Text("Cancel") }
-                IronLogPrimaryButton(
-                    text = if (rangeValid) "Apply · $dayCount days" else "Apply",
-                    onClick = {
-                        if (rangeValid && fromLocal != null && toLocal != null) onConfirm(
-                            fromLocal,
-                            toLocal
-                        )
-                    },
-                    enabled = rangeValid,
-                    modifier = Modifier.weight(1f),
-                    height = SecondaryActionHeight
+                Text(
+                    text = "Custom date range",
+                    modifier = Modifier.weight(1f).semantics { heading() }
                 )
+            }
+        },
+        footer = {
+            IronLogSheetFooter(
+                primaryText = if (rangeValid) "Apply · $dayCount days" else "Apply",
+                onPrimaryClick = {
+                    if (rangeValid && fromLocal != null && toLocal != null) {
+                        onConfirm(fromLocal, toLocal)
+                    }
+                },
+                primaryEnabled = rangeValid,
+                secondaryText = "Cancel",
+                onSecondaryClick = onDismiss
+            )
+        }
+    ) {
+        Spacer(Modifier.height(12.dp))
+        IronLogSheetSection(title = null) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                DateFieldRow("From", fromLocal, dateFmt) { showFromPicker = true }
+                if (fromFuture) Text(
+                    "Start date cannot be in the future",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                DateFieldRow("To", toLocal, dateFmt) { showToPicker = true }
+                when {
+                    toFuture -> Text(
+                        "End date cannot be in the future",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+
+                    orderInvalid -> Text(
+                        "End date must be after start date",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
             }
         }
     }
@@ -197,9 +197,10 @@ internal fun CustomDateRangeSheet(
                         },
                         modifier = Modifier.heightIn(min = SecondaryActionHeight)
                     ) {
-                        Text("CANCEL")
+                        Text("Cancel")
                     }
-                }
+                },
+                shape = DialogShape
             ) {
                 CompositionLocalProvider(
                     LocalConfiguration provides englishConfiguration,
@@ -239,9 +240,10 @@ internal fun CustomDateRangeSheet(
                         },
                         modifier = Modifier.heightIn(min = SecondaryActionHeight)
                     ) {
-                        Text("CANCEL")
+                        Text("Cancel")
                     }
-                }
+                },
+                shape = DialogShape
             ) {
                 CompositionLocalProvider(
                     LocalConfiguration provides englishConfiguration,
@@ -267,14 +269,13 @@ private fun DateFieldRow(
             haptic.perform(TouchRole.TICK)
             onClick()
         },
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = Color.Transparent,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(

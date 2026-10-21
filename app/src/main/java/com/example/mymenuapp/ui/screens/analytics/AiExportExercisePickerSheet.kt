@@ -10,17 +10,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -32,12 +28,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -46,19 +39,23 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ListFilter
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.MetaBadges
 import com.example.mymenuapp.ui.components.ironLogAssistChipColors
-import com.example.mymenuapp.ui.components.ironLogAssistChipOutlineColors
-import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
-import com.example.mymenuapp.ui.theme.PrimaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SheetGutter
 import com.example.mymenuapp.ui.theme.SlateGray
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -75,6 +72,7 @@ internal fun AiExportExercisePickerSheet(
     snackbarHostState: SnackbarHostState
 ) {
     val haptic = LocalHapticFeedback.current
+    val selectedCount = uiState.config.strengthTrendExerciseIds.size
     val activeLoggedCount = remember(uiState.workouts) {
         uiState.workouts
             .flatMap { it.exercises }
@@ -83,61 +81,56 @@ internal fun AiExportExercisePickerSheet(
             .distinct()
             .size
     }
+    val summary = remember(selectedCount, uiState.availableExercises.size) {
+        buildAnnotatedString {
+            if (selectedCount > 0) {
+                withStyle(SpanStyle(fontFamily = DataFontFamily, fontFeatureSettings = "tnum")) {
+                    append("$selectedCount")
+                }
+                append(" selected · ")
+            }
+            withStyle(SpanStyle(fontFamily = DataFontFamily, fontFeatureSettings = "tnum")) {
+                append("${uiState.availableExercises.size}")
+            }
+            append(" available")
+        }
+    }
 
-    ModalBottomSheet(
+    IronLogBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
+        header = {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                icon = Lucide.ListFilter,
+                closeContentDescription = "Close exercise filter"
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Exercise filter",
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        footer = {
+            IronLogSheetFooter(
+                primaryText = if (selectedCount > 0) "Done · $selectedCount" else "Done",
+                onPrimaryClick = onDismiss
+            )
+        }
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = SheetPadding)
-                    .padding(bottom = 16.dp)
-                    .navigationBarsPadding(),
+                    .padding(top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                IronLogSheetHeader(
-                    onClose = onDismiss,
-                    closeContentDescription = "Close exercise filter"
-                ) {
-                    Text(
-                        text = "Exercise Filter",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f).semantics { heading() }
-                    )
-                    val selectedCount = uiState.config.strengthTrendExerciseIds.size
-                    if (selectedCount > 0) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = MaterialTheme.shapes.small
-                        ) {
-                            Text(
-                                text = "$selectedCount selected",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontFamily = DataFontFamily,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                    }
-                    Text(
-                        text = "${uiState.availableExercises.size} available",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = DataFontFamily,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
                 IronLogTextField(
                     value = uiState.exerciseSearchQuery,
                     onValueChange = onSearch,
@@ -166,7 +159,7 @@ internal fun AiExportExercisePickerSheet(
                         },
                         enabled = activeLoggedCount > 0,
                         label = {
-                            Text(if (activeLoggedCount > 0) "Select Logged ($activeLoggedCount)" else "Select Logged (0)")
+                            Text(if (activeLoggedCount > 0) "Select logged ($activeLoggedCount)" else "Select logged (0)")
                         },
                         colors = ironLogAssistChipColors()
                     )
@@ -175,8 +168,8 @@ internal fun AiExportExercisePickerSheet(
                             haptic.perform(TouchRole.TICK)
                             onClearAll()
                         },
-                        enabled = uiState.config.strengthTrendExerciseIds.isNotEmpty(),
-                        label = { Text("Clear All") },
+                        enabled = selectedCount > 0,
+                        label = { Text("Clear all") },
                         colors = ironLogAssistChipColors()
                     )
                 }
@@ -293,28 +286,14 @@ internal fun AiExportExercisePickerSheet(
                         }
                     }
                 }
-
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .imePadding()
-                ) {
-                    val doneCount = uiState.config.strengthTrendExerciseIds.size
-                    IronLogPrimaryButton(
-                        text = if (doneCount > 0) "Done · $doneCount" else "Done",
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
             }
 
             SnackbarHost(
                 snackbarHostState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = SheetPadding)
-                    .padding(bottom = PrimaryActionHeight + 16.dp)
+                    .padding(horizontal = SheetGutter)
+                    .padding(bottom = 8.dp)
             )
         }
     }
