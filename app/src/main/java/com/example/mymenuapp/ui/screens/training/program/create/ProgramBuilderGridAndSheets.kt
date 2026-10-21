@@ -323,7 +323,7 @@ fun ExerciseGridRow(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text(if (slot.notes.isNullOrBlank()) "Add Notes" else "Edit Notes") },
+                        text = { Text(if (slot.notes.isNullOrBlank()) "Add notes" else "Edit notes") },
                         leadingIcon = {
                             Icon(
                                 imageVector = Lucide.NotebookPen,
@@ -341,7 +341,7 @@ fun ExerciseGridRow(
                     )
                     HorizontalDivider()
                     DropdownMenuItem(
-                        text = { Text("Delete Exercise", color = MaterialTheme.colorScheme.error) },
+                        text = { Text("Delete exercise", color = MaterialTheme.colorScheme.error) },
                         leadingIcon = {
                             Icon(
                                 Lucide.Trash2,
