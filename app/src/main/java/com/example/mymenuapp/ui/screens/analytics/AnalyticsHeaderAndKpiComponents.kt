@@ -467,6 +467,7 @@ internal fun PeriodPicker(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AnalyticsExercisePickerSheet(
     exercises: List<ExerciseOption>,

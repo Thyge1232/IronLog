@@ -17,6 +17,7 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - Flyt først: `178ec57` (fem nye filer, 0 adfærd). Løft: denne commit.
 - Fravalg: SL-08/09 (valgrækker, søg, chips) urørt jf. brief; M3 `DatePickerDialog` beholdt med `DialogShape`; `FullPromptSheet` uden footer (ingen footerhandlinger).
 - Verifikation: `python tools/detect_antipatterns.py <9 filer>` → 0 fund. Gradle [UMÅLT] — Argon kører porten.
+- QA-fix (frisk Argon): `@OptIn(ExperimentalMaterial3Api::class)` på alle 7 `IronLogBottomSheet`-kaldere (`SheetState` i signaturen); `FullPromptSheet` tager `onCopy` så snackbar-coroutinen bruger skærmens scope som før flytningen (`AiExportScreen.kt:219-227`); dobbelt gutter + ubrugt `ExperimentalLayoutApi` fjernet i `AiExportExercisePickerSheet.kt`.
 
 ## Kandidatfund (SL ux-review 2026-10-21, uden for scope)
 

@@ -219,7 +219,11 @@ fun AiExportScreen(
         FullPromptSheet(
             prompt = uiState.generatedPrompt,
             onDismiss = { showFullPrompt = false },
-            snackbarHostState = snackbarHostState
+            onCopy = {
+                haptic.perform(TouchRole.COMMIT)
+                copyPromptToClipboard(context, uiState.generatedPrompt)
+                scope.launch { snackbarHostState.showSnackbar("Prompt copied to clipboard") }
+            }
         )
     }
     // FIX: Custom date sheet blev aldrig renderet.

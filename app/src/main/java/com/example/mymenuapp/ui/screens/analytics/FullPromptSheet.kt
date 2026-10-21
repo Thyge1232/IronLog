@@ -13,18 +13,15 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -35,19 +32,14 @@ import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
-import com.example.mymenuapp.ui.theme.TouchRole
-import com.example.mymenuapp.ui.theme.perform
-import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FullPromptSheet(
     prompt: String,
     onDismiss: () -> Unit,
-    snackbarHostState: SnackbarHostState
+    onCopy: () -> Unit
 ) {
-    val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -62,13 +54,7 @@ internal fun FullPromptSheet(
                     modifier = Modifier.weight(1f).semantics { heading() }
                 )
                 IconButton(
-                    onClick = {
-                        haptic.perform(TouchRole.COMMIT)
-                        copyPromptToClipboard(context, prompt)
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Prompt copied to clipboard")
-                        }
-                    },
+                    onClick = onCopy,
                     modifier = Modifier.size(48.dp)
                 ) {
                     Box(
