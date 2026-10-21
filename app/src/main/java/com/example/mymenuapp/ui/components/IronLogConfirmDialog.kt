@@ -1,18 +1,29 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.DialogContainer
+import com.example.mymenuapp.ui.theme.DialogShape
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -26,13 +37,19 @@ internal fun IronLogConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     dismissLabel: String = "Cancel",
-    /** Rødfarver confirm ved irreversible handlinger; false ved almindelige bekræftelser. */
     destructive: Boolean = true,
-    emphasiseDismiss: Boolean = false
+    emphasiseDismiss: Boolean = false,
+    icon: ImageVector? = null
 ) {
     val haptic = LocalHapticFeedback.current
+
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = DialogShape,
+        containerColor = DialogContainer,
+        icon = if (icon != null) {
+            { DialogIcon(imageVector = icon, destructive = destructive) }
+        } else null,
         title = {
             Text(
                 text = title,
@@ -42,20 +59,19 @@ internal fun IronLogConfirmDialog(
         },
         text = { Text(body) },
         confirmButton = {
-            // Haptik her i stedet for 15 kaldsteder; kun denne komponent betyder altid "irreversibelt".
-            TextButton(
+            IronLogPrimaryButton(
+                text = confirmLabel,
                 onClick = {
                     haptic.perform(TouchRole.COMMIT)
                     onConfirm()
                 },
-                modifier = Modifier.heightIn(min = SecondaryActionHeight)
-            ) {
-                Text(
-                    text = confirmLabel,
-                    color = if (destructive) MaterialTheme.colorScheme.error else Color.Unspecified,
-                    fontWeight = FontWeight.Bold
+                height = SecondaryActionHeight,
+                shape = PillShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                    contentColor = if (destructive) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
                 )
-            }
+            )
         },
         dismissButton = {
             if (emphasiseDismiss) {
@@ -64,17 +80,44 @@ internal fun IronLogConfirmDialog(
                         haptic.perform(TouchRole.TICK)
                         onDismiss()
                     },
+                    shape = PillShape,
                     modifier = Modifier.heightIn(min = SecondaryActionHeight)
                 ) { Text(dismissLabel) }
             } else {
-                TextButton(
+                FilledTonalButton(
                     onClick = {
                         haptic.perform(TouchRole.TICK)
                         onDismiss()
                     },
+                    shape = PillShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
                     modifier = Modifier.heightIn(min = SecondaryActionHeight)
                 ) { Text(dismissLabel) }
             }
         }
     )
+}
+
+@Composable
+private fun DialogIcon(imageVector: ImageVector, destructive: Boolean) {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(
+                if (destructive) MaterialTheme.colorScheme.errorContainer
+                else MaterialTheme.colorScheme.primaryContainer
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = imageVector,
+            contentDescription = null,
+            tint = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(20.dp)
+        )
+    }
 }

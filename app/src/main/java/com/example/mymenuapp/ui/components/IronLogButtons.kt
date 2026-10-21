@@ -1,9 +1,12 @@
 package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,6 +19,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
@@ -32,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -170,6 +175,49 @@ internal fun IronLogTertiaryButton(
                 minFontSize = 11.sp,
                 maxFontSize = MaterialTheme.typography.labelLarge.fontSize
             )
+        )
+    }
+}
+
+/** To-handlings footer til sheets; begge knapper deler bredden. */
+@Composable
+internal fun IronLogSheetFooter(
+    primaryText: String,
+    onPrimaryClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    secondaryText: String? = null,
+    onSecondaryClick: (() -> Unit)? = null,
+    primaryEnabled: Boolean = true,
+    secondaryEnabled: Boolean = true,
+    primaryIcon: ImageVector? = null
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (secondaryText != null && onSecondaryClick != null) {
+            IronLogTertiaryButton(
+                text = secondaryText,
+                onClick = onSecondaryClick,
+                enabled = secondaryEnabled,
+                shape = PillShape,
+                border = BorderStroke(0.dp, Color.Transparent),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    contentColor = MaterialTheme.colorScheme.onSurface
+                ),
+                modifier = Modifier.weight(1f)
+            )
+        }
+        IronLogPrimaryButton(
+            text = primaryText,
+            onClick = onPrimaryClick,
+            icon = primaryIcon,
+            enabled = primaryEnabled,
+            height = SecondaryActionHeight,
+            shape = PillShape,
+            modifier = Modifier.weight(1f)
         )
     }
 }

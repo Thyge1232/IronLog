@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -282,6 +283,14 @@ val IronLogLabelMicro = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
+/** 13sp undertitel i sheet-header; mellem bodySmall og bodyMedium. */
+val IronLogSheetSubtitle = TextStyle(
+    fontFamily = InterFontFamily,
+    fontWeight = FontWeight.Normal,
+    fontSize = 13.sp,
+    lineHeight = 18.sp
+)
+
 // 12sp DataFontFamily til graf-akser mod genskin.
 val IronLogAxisLabel = TextStyle(
     fontFamily = DataFontFamily,
@@ -320,6 +329,28 @@ private val IronLogShapes = androidx.compose.material3.Shapes(
     medium = RoundedCornerShape(8.dp),
     large = RoundedCornerShape(12.dp)
 )
+
+val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+val DialogShape = RoundedCornerShape(28.dp)
+val PillShape = CircleShape
+val SheetSectionShape = RoundedCornerShape(16.dp)
+val SheetGutter = 20.dp
+
+/** Sheetflade: lys = lowest, mørk = container (#1F1F1F). */
+val SheetContainer: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest
+
+/** Sektionsflade: lys = container + skygge, mørk = high (#262626). */
+val SheetSectionContainer: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
+
+/** Dialogflade: lys = lowest, mørk = high (#262626). */
+val DialogContainer: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
+
+/** Scrim: 0,40 lyst / 0,60 mørkt. */
+val SheetScrim: Color
+    @Composable get() = Color.Black.copy(alpha = if (isDark) 0.60f else 0.40f)
 
 val PrimaryActionHeight = 56.dp
 val SecondaryActionHeight = 48.dp
