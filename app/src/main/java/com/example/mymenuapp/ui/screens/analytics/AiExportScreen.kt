@@ -4,9 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
-import androidx.compose.runtime.CompositionLocalProvider
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -15,10 +13,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -29,45 +24,27 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TrendingUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -75,7 +52,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -85,11 +61,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
-import com.example.mymenuapp.domain.ai.ValidatedAiPatch
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -102,7 +74,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.SpanStyle
@@ -111,12 +82,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.mymenuapp.domain.HardSetConstants
-import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
@@ -125,32 +92,24 @@ import com.example.mymenuapp.ui.components.FlowChipGroup
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogRemovableChip
-import com.example.mymenuapp.ui.components.MetaBadges
-import com.example.mymenuapp.ui.components.ironLogAssistChipColors
 import com.example.mymenuapp.ui.components.ironLogAssistChipOutlineColors
 import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.ControlBorder
 import com.example.mymenuapp.ui.theme.TextBlue
-import com.example.mymenuapp.ui.theme.SlateGray
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.toImmutableList
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 
 private val GRANULARITIES = Granularity.entries
-private val METRIC_TYPES = MetricType.entries
+internal val METRIC_TYPES = MetricType.entries
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -258,65 +217,11 @@ fun AiExportScreen(
     )
 
     if (showFullPrompt) {
-        ModalBottomSheet(
-            onDismissRequest = { showFullPrompt = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            // P16: the one sheet of twenty without this. NOT redundant: M3's sheet default
-            // is surfaceContainerLow, which is #FAFAFB in light — surface is #FFFFFF, so
-            // this sheet alone rendered a shade off beside its siblings.
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SheetPadding, vertical = 16.dp)
-                    .padding(bottom = 16.dp)
-                    .navigationBarsPadding()
-            ) {
-                IronLogSheetHeader(onClose = { showFullPrompt = false }, closeContentDescription = "Close full prompt") {
-                    Text(
-                        text = "Full AI Prompt",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f).semantics { heading() }
-                    )
-                    IconButton(
-                        onClick = {
-                            haptic.perform(TouchRole.COMMIT)
-                            copyPromptToClipboard(context, uiState.generatedPrompt)
-                            scope.launch {
-                                snackbarHostState.showSnackbar("Prompt copied to clipboard")
-                            }
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ContentPaste,
-                            contentDescription = "Copy prompt",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                SelectionContainer {
-                    val promptScrollState = rememberScrollState()
-                    Text(
-                        text = uiState.generatedPrompt,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(promptScrollState)
-                            .scrollAwareFadeEdgesVertical(
-                                color = MaterialTheme.colorScheme.surface,
-                                canScrollUp = promptScrollState.canScrollBackward,
-                                canScrollDown = promptScrollState.canScrollForward
-                            ),
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = DataFontFamily,
-                            fontFeatureSettings = "tnum"
-                        )
-                    )
-                }
-            }
-        }
+        FullPromptSheet(
+            prompt = uiState.generatedPrompt,
+            onDismiss = { showFullPrompt = false },
+            snackbarHostState = snackbarHostState
+        )
     }
     // FIX: Custom date sheet blev aldrig renderet.
     if (showCustomRange) {
@@ -592,261 +497,6 @@ fun AiExportScreenContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CustomDateRangeSheet(
-    initialRange: Pair<LocalDate, LocalDate>?,
-    isPresetRange: Boolean,
-    onConfirm: (LocalDate, LocalDate) -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val today = remember { LocalDate.now() }
-    val zone = remember { ZoneId.systemDefault() }
-    val dateFmt = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH) }
-    val (initFrom, initTo) = remember(initialRange, isPresetRange, today) {
-        if (!isPresetRange && initialRange != null) initialRange else (today.minusWeeks(4) to today)
-    }
-    val initFromMs =
-        remember(initFrom, zone) { initFrom.atStartOfDay(zone).toInstant().toEpochMilli() }
-    val initToMs = remember(initTo, zone) { initTo.atStartOfDay(zone).toInstant().toEpochMilli() }
-    val fromState = rememberDatePickerState(initialSelectedDateMillis = initFromMs)
-    val toState = rememberDatePickerState(initialSelectedDateMillis = initToMs)
-    var showFromPicker by rememberSaveable { mutableStateOf(false) }
-    var showToPicker by rememberSaveable { mutableStateOf(false) }
-
-    val fromLocal = remember(fromState.selectedDateMillis, zone) {
-        fromState.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-    }
-    val toLocal = remember(toState.selectedDateMillis, zone) {
-        toState.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-    }
-    val fromFuture = fromLocal != null && fromLocal.isAfter(today)
-    val toFuture = toLocal != null && toLocal.isAfter(today)
-    val orderInvalid = fromLocal != null && toLocal != null && !fromLocal.isBefore(toLocal)
-    val rangeValid =
-        fromLocal != null && toLocal != null && fromLocal.isBefore(toLocal) && !fromFuture && !toFuture
-    val dayCount = if (fromLocal != null && toLocal != null && fromLocal.isBefore(toLocal))
-        ChronoUnit.DAYS.between(fromLocal, toLocal).toInt() + 1 else 0
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .padding(bottom = 16.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close date range") {
-                Text(
-                    "Custom Date Range",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            DateFieldRow("From", fromLocal, dateFmt) { showFromPicker = true }
-            if (fromFuture) Text(
-                "Start date cannot be in the future",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.error
-            )
-            DateFieldRow("To", toLocal, dateFmt) { showToPicker = true }
-            when {
-                toFuture -> Text(
-                    "End date cannot be in the future",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-
-                orderInvalid -> Text(
-                    "End date must be after start date",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                IronLogTertiaryButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f)
-                ) { Text("Cancel") }
-                IronLogPrimaryButton(
-                    text = if (rangeValid) "Apply · $dayCount days" else "Apply",
-                    onClick = {
-                        if (rangeValid && fromLocal != null && toLocal != null) onConfirm(
-                            fromLocal,
-                            toLocal
-                        )
-                    },
-                    enabled = rangeValid,
-                    modifier = Modifier.weight(1f),
-                    height = SecondaryActionHeight
-                )
-            }
-        }
-    }
-
-    val context = LocalContext.current
-    val configuration = LocalConfiguration.current
-    val haptic = LocalHapticFeedback.current
-    val englishConfiguration = remember(configuration) {
-        Configuration(configuration).apply { setLocale(Locale.ENGLISH) }
-    }
-    val englishContext = remember(context, englishConfiguration) {
-        context.createConfigurationContext(englishConfiguration)
-    }
-
-    if (showFromPicker) {
-        CompositionLocalProvider(
-            LocalConfiguration provides englishConfiguration,
-            LocalContext provides englishContext
-        ) {
-            DatePickerDialog(
-                onDismissRequest = {
-                    haptic.perform(TouchRole.TICK)
-                    showFromPicker = false
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            haptic.perform(TouchRole.COMMIT)
-                            showFromPicker = false
-                        },
-                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                    ) {
-                        Text("OK", fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            showFromPicker = false
-                        },
-                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                    ) {
-                        Text("CANCEL")
-                    }
-                }
-            ) {
-                CompositionLocalProvider(
-                    LocalConfiguration provides englishConfiguration,
-                    LocalContext provides englishContext
-                ) {
-                    DatePicker(state = fromState)
-                }
-            }
-        }
-    }
-    if (showToPicker) {
-        CompositionLocalProvider(
-            LocalConfiguration provides englishConfiguration,
-            LocalContext provides englishContext
-        ) {
-            DatePickerDialog(
-                onDismissRequest = {
-                    haptic.perform(TouchRole.TICK)
-                    showToPicker = false
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            haptic.perform(TouchRole.COMMIT)
-                            showToPicker = false
-                        },
-                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                    ) {
-                        Text("OK", fontWeight = FontWeight.Bold)
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            showToPicker = false
-                        },
-                        modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                    ) {
-                        Text("CANCEL")
-                    }
-                }
-            ) {
-                CompositionLocalProvider(
-                    LocalConfiguration provides englishConfiguration,
-                    LocalContext provides englishContext
-                ) {
-                    DatePicker(state = toState)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DateFieldRow(
-    label: String,
-    date: LocalDate?,
-    formatter: DateTimeFormatter,
-    onClick: () -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    Surface(
-        onClick = {
-            haptic.perform(TouchRole.TICK)
-            onClick()
-        },
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Default.CalendarMonth,
-                null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelSmall,
-                    // P15: TextBlue is the kicker/section-label colour (H2-#4); primary was drift.
-                    color = TextBlue,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    date?.format(formatter) ?: "Select date",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = if (date != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Icon(
-                Icons.Default.Edit,
-                null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
 
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -924,270 +574,6 @@ private fun TrendExerciseSection(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AiExportExercisePickerSheet(
-    uiState: AiExportUiState,
-    onSearch: (String) -> Unit,
-    onToggle: (Long, Boolean) -> Unit,
-    onSelectActive: () -> Unit,
-    onClearAll: () -> Unit,
-    onDismiss: () -> Unit,
-    snackbarHostState: SnackbarHostState
-) {
-    val haptic = LocalHapticFeedback.current
-    // 1. Udregn unikt antal gennemførte øvelser fra indlæste træningspas
-    val activeLoggedCount = remember(uiState.workouts) {
-        uiState.workouts
-            .flatMap { it.exercises }
-            .filter { ex -> ex.sets.any { s -> s.isCompleted } }
-            .map { it.exercise.exerciseId }
-            .distinct()
-            .size
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-      // A18: snackbar ligger oven på indholdet; som child ville spacedBy koste 12dp højde.
-      // Afstand = Done-knappens højde + bundpadding.
-      Box(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .padding(bottom = 16.dp)
-                .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close exercise filter") {
-                Text(
-                    text = "Exercise Filter",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f).semantics { heading() }
-                )
-                val selectedCount = uiState.config.strengthTrendExerciseIds.size
-                if (selectedCount > 0) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Text(
-                            text = "$selectedCount selected",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
-                            ),
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(8.dp))
-                }
-                Text(
-                    text = "${uiState.availableExercises.size} available",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            // Search field
-            IronLogTextField(
-                value = uiState.exerciseSearchQuery,
-                onValueChange = onSearch,
-                placeholder = { Text("Search exercises...") },
-                singleLine = true,
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = {
-                    if (uiState.exerciseSearchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearch("") }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear search")
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // A6: ingen egen vertical-padding; kolonnens spacedBy(12.dp) giver afstanden, resten går til griddet.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AssistChip(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onSelectActive()
-                    },
-                    enabled = activeLoggedCount > 0,
-                    label = {
-                        Text(if (activeLoggedCount > 0) "Select Logged ($activeLoggedCount)" else "Select Logged (0)")
-                    },
-                    colors = ironLogAssistChipColors()
-                )
-                AssistChip(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onClearAll()
-                    },
-                    enabled = uiState.config.strengthTrendExerciseIds.isNotEmpty(),
-                    label = { Text("Clear All") },
-                    colors = ironLogAssistChipColors()
-                )
-            }
-
-            // Filtered list med fleksibel højde
-            val filtered = remember(uiState.availableExercises, uiState.exerciseSearchQuery) {
-                uiState.availableExercises.filter {
-                    it.name.contains(uiState.exerciseSearchQuery, ignoreCase = true)
-                }
-            }
-
-            if (filtered.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .heightIn(min = 120.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (uiState.exerciseSearchQuery.isBlank()) "No exercises in this period"
-                        else "No match for \"${uiState.exerciseSearchQuery}\"",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                // A6/BUG-008: loft = 0,65 af VINDUET (fillMaxHeight giver cirkulær constraint i arket).
-                // Målt: rækkeafstand 71,6dp; kun griddets loft binder.
-                val maxGridHeight = (LocalConfiguration.current.screenHeightDp * 0.65f).dp
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 148.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .heightIn(max = maxGridHeight)
-                ) {
-                    items(filtered, key = { it.id }) { ex ->
-                        val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
-                        Card(
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                onToggle(ex.id, !isSelected)
-                            },
-                            shape = IronLogCompactShape,
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected)
-                                    MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.surfaceVariant
-                            ),
-                            // A5: outlineVariant målte 2,53:1 lyst / 2,26:1 mørkt mod
-                            // WCAG 1.4.11's 3:1, og kanten er hele affordancen her.
-                            // SlateGray, som chipsene allerede fik: 4,39:1 / 3,13:1.
-                            border = BorderStroke(
-                                width = if (isSelected) 2.dp else 1.dp,
-                                color = if (isSelected)
-                                    MaterialTheme.colorScheme.primary
-                                else SlateGray
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(64.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.Top) {
-                                    Text(
-                                        text = ex.name,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    if (isSelected) {
-                                        Spacer(Modifier.width(4.dp))
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.weight(1f))
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    MetaBadges(equipment = ex.equipment, brand = ex.brand)
-                                    if (ex.sessionCount > 0) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.CalendarMonth,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(12.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Text(
-                                                text = "${ex.sessionCount}",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = DataFontFamily,
-                                                    fontFeatureSettings = "tnum"
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .imePadding()
-            ) {
-                val doneCount = uiState.config.strengthTrendExerciseIds.size
-                IronLogPrimaryButton(
-                    text = if (doneCount > 0) "Done · $doneCount" else "Done",
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-
-        SnackbarHost(
-            snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(horizontal = SheetPadding)
-                .padding(bottom = PrimaryActionHeight + 16.dp)
-        )
-      }
-    }
-}
 
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -1273,73 +659,6 @@ private fun IncludeMetricsContent(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun MetricHelpSheet(onDismiss: () -> Unit) {
-    // #ID 6: Metric Descriptions konverteret til M3 ModalBottomSheet med 56dp knap i tommelfingerzonen
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-            val scrollState = rememberScrollState()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SheetPadding)
-                    .padding(bottom = 16.dp)
-                    .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                IronLogSheetHeader(onClose = onDismiss, closeContentDescription = "Close metric descriptions") {
-                    Text(
-                        text = "Metric Descriptions",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(scrollState)
-                        .scrollAwareFadeEdgesVertical(
-                            color = MaterialTheme.colorScheme.surface,
-                            canScrollUp = scrollState.canScrollBackward,
-                            canScrollDown = scrollState.canScrollForward
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    METRIC_TYPES.forEach { metric ->
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = metricLabel(metric),
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = metricHelp(metric),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
-                    Text(
-                        text = "• Hard set = RPE ≥ ${HardSetConstants.RPE_THRESHOLD} (fixed threshold)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IronLogPrimaryButton(
-                    text = "Close",
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-    }
-}
 
 @Composable
 private fun PromptPreviewWithExportSection(
@@ -1447,12 +766,12 @@ private fun PromptPreviewWithExportSection(
 }
 
 
-private fun metricLabel(metric: MetricType): String = when (metric) {
+internal fun metricLabel(metric: MetricType): String = when (metric) {
     MetricType.Program_CTX -> "Program Context"
     else -> metric.name.replace("_", " ")
 }
 
-private fun metricHelp(metric: MetricType): String = when (metric) {
+internal fun metricHelp(metric: MetricType): String = when (metric) {
     MetricType.Volume -> "Volume: weekly hard-set counts per muscle vs targets"
     MetricType.Strength_Trend -> "Strength Trend: max e1RM lines for the selected exercises"
     MetricType.Recovery -> "Recovery: sleep, stress & session RPE per workout"
@@ -1580,7 +899,7 @@ private fun ExportButton(
     }
 }
 
-private fun copyPromptToClipboard(context: Context, text: String) {
+internal fun copyPromptToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText("IronLog AI Prompt", text))
 }
