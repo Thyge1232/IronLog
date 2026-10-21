@@ -207,7 +207,7 @@ fun ExerciseLibraryRow(
                         header = meta.exercise.name
                     ) {
                         DropdownMenuItem(
-                            text = { Text(if (isFavorite) "Remove Favorite" else "Add Favorite") },
+                            text = { Text(if (isFavorite) "Remove favorite" else "Add favorite") },
                             leadingIcon = {
                                 Icon(
                                     imageVector = if (isFavorite) Lucide.StarOff else Lucide.Star,
@@ -222,7 +222,7 @@ fun ExerciseLibraryRow(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Edit Exercise") },
+                            text = { Text("Edit exercise") },
                             leadingIcon = {
                                 Icon(
                                     imageVector = Lucide.Pencil,
@@ -238,7 +238,7 @@ fun ExerciseLibraryRow(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    "Delete Exercise",
+                                    "Delete exercise",
                                     color = MaterialTheme.colorScheme.error,
                                     fontWeight = FontWeight.Bold
                                 )

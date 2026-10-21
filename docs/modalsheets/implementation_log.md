@@ -75,3 +75,10 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - Efter hver fletning: `./gradlew compileDebugKotlin`; slut: fuld port én gang, røde goldens ≤ 70.
 
 Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt:119`, `PostWorkoutSurveySheet.kt:112`, `QuickExercisePickerSheet.kt:131`, `CustomProgressionBottomSheet.kt:181`, `MuscleTargetEditorSheet.kt:145`) · Targets "Discard"-fund (egen fejlrettelse) · `LocalDate.now()` · enum-`displayName` (bruges i `AiReportEngine.kt:280`) · re-record af goldens.
+
+### SL runde 2 (sl2-library) — 2026-10-21
+- `BrandPickerBottomSheet.kt`: valgrækker = `IronLogSelectableRow` (leading = `SelectionIndicator`, overflow-menu som søskende-`Box`); `subtitle = group.name`.
+- `ExerciseLibraryScreen.kt`: muskelfilter-rækker = `IronLogSelectableRow`; sheetet har ingen chips (`IronLogSheetFilterChip` ikke brugt); empty-state-tekst :369 "Add favorite".
+- `EditExerciseScreen.kt`: brand-sheet-rækker = `IronLogSelectableRow`; "Create/Edit/Save exercise" sentence case; ingen undertekst i title-slot.
+- `ExerciseLibraryList.kt`: menupunkter sentence case. Menu-highlight på brand-række (`showBrandMenu`) udgår.
+- [UMÅLT] kompilering/rendering (ingen Gradle). `detect_antipatterns`: 0 fund.
