@@ -3,6 +3,8 @@ package com.example.mymenuapp.ui.screens.training.log
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.TextBlue
+import com.composables.icons.lucide.CalendarArrowUp
+import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -176,50 +178,23 @@ fun PostSessionFlashScreen(
         val nextWeek = activePeriodization?.nextWeekInBlock ?: 1
         val nextBlockName = activePeriodization?.nextBlockType?.displayName
         val currentBlockName = activePeriodization?.blockType?.displayName
-        AlertDialog(
-            onDismissRequest = {
-                haptic.perform(TouchRole.TICK)
+        IronLogConfirmDialog(
+            title = if (rollsOver && nextBlockName != null) "Start $nextBlockName?"
+            else "Advance to Week $nextWeek?",
+            body = if (rollsOver && nextBlockName != null && currentBlockName != null) {
+                "Completes $currentBlockName and begins $nextBlockName (Week 1)."
+            } else {
+                "Advances active program to Week $nextWeek."
+            },
+            confirmLabel = "Advance",
+            onConfirm = {
                 showAdvanceConfirm = false
+                onAdvanceWeek()
             },
-            title = {
-                Text(
-                    text = if (rollsOver && nextBlockName != null) "Start $nextBlockName?"
-                    else "Advance to Week $nextWeek?",
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.semantics { heading() }
-                )
-            },
-            text = {
-                Text(
-                    if (rollsOver && nextBlockName != null && currentBlockName != null) {
-                        "Completes $currentBlockName and begins $nextBlockName (Week 1)."
-                    } else {
-                        "Advances active program to Week $nextWeek."
-                    }
-                )
-            },
-            confirmButton = {
-                // P4-note: the only AlertDialog in the app whose confirm is a filled button
-                // rather than a TextButton. Deliberate — this one is forward-going, not
-                // destructive, and it is the action the lifter came to the screen for.
-                IronLogPrimaryButton(
-                    text = "Advance",
-                    onClick = {
-                        haptic.perform(TouchRole.COMMIT)
-                        showAdvanceConfirm = false
-                        onAdvanceWeek()
-                    }
-                )
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        showAdvanceConfirm = false
-                    },
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) { Text("CANCEL") }
-            }
+            onDismiss = { showAdvanceConfirm = false },
+            dismissLabel = "Cancel",
+            destructive = false,
+            icon = Lucide.CalendarArrowUp
         )
     }
     Scaffold(

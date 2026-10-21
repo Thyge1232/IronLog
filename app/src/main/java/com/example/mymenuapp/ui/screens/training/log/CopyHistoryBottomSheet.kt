@@ -47,6 +47,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
+import com.composables.icons.lucide.History
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetSection
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.EmptyStateCompact
@@ -61,7 +66,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun CopyHistoryBottomSheet(
     sessions: List<PlannedWorkout>,
@@ -70,89 +74,59 @@ fun CopyHistoryBottomSheet(
     modifier: Modifier = Modifier,
     targetDate: LocalDate? = null
 ) {
-    ModalBottomSheet(
+    IronLogBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SheetPadding)
-                .navigationBarsPadding()
-        ) {
+        header = {
             IronLogSheetHeader(
                 onClose = onDismiss,
+                icon = Lucide.History,
                 closeContentDescription = "Close copy history"
             ) {
-                Text(
-                    text = "Copy Workout",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Black,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f).semantics { heading() }
+                Text("Copy workout", modifier = Modifier.weight(1f))
+            }
+        }
+    ) {
+        if (sessions.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(120.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                EmptyStateCompact(
+                    title = "No completed workouts",
+                    subtitle = "Finish a session first, then it can be copied here.",
+                    icon = Icons.Default.History
                 )
             }
-            // S3: "Copy from" stood here and restated the title it sat under. The sibling sheet's
-            // subtitle names the destination date, which is worth a line; this one named nothing.
-            // The spacing it carried is kept, so nothing else moves.
-            Spacer(Modifier.height(20.dp))
-
-            if (sessions.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    EmptyStateCompact(
-                        title = "No completed workouts",
-                        subtitle = "Finish a session first, then it can be copied here.",
-                        icon = Icons.Default.History
-                    )
-                }
-            } else {
-                val today = LocalDate.now()
-                val sectioned = remember(sessions, today) {
-                    groupSessionsByRecency(sessions, today)
-                }
-
-                // S2: bevidst ingen weight(1f) — listen vokser med indholdet op til sheetets grænse.
-                val listState = rememberLazyListState()
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.scrollAwareFadeEdgesVertical(
-                        color = MaterialTheme.colorScheme.surface,
+        } else {
+            val today = LocalDate.now()
+            val sectioned = remember(sessions, today) {
+                groupSessionsByRecency(sessions, today)
+            }
+            val listState = rememberLazyListState()
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .scrollAwareFadeEdgesVertical(
+                        color = SheetContainer,
                         canScrollUp = listState.canScrollBackward,
                         canScrollDown = listState.canScrollForward
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    sectioned.forEach { (header, items) ->
-                        stickyHeader(key = header) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(
-                                    text = header,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(
-                                        horizontal = 12.dp,
-                                        vertical = 8.dp
-                                    )
+                    )
+            ) {
+                sectioned.forEach { (header, groupSessions) ->
+                    item(key = header) {
+                        IronLogSheetSection(title = header) {
+                            groupSessions.forEach { session ->
+                                SessionRow(
+                                    session = session,
+                                    onClick = { onSelect(session.scheduledDate) },
+                                    targetDate = targetDate
                                 )
                             }
-                        }
-
-                        items(items, key = { it.id }) { session ->
-                            SessionRow(
-                                session = session,
-                                onClick = { onSelect(session.scheduledDate) },
-                                targetDate = targetDate
-                            )
                         }
                     }
                 }

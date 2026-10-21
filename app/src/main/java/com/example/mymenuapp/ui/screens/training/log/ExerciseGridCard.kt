@@ -165,7 +165,8 @@ fun ExerciseGridCard(
             body = "All sets will be deleted.",
             confirmLabel = "Delete",
             onConfirm = { onDeleteExercise(); showDeleteExerciseDialog = false },
-            onDismiss = { showDeleteExerciseDialog = false }
+            onDismiss = { showDeleteExerciseDialog = false },
+            icon = Lucide.Trash2
         )
     }
     if (showNotesDialog) {

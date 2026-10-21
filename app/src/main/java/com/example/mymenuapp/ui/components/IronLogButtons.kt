@@ -189,7 +189,8 @@ internal fun IronLogSheetFooter(
     onSecondaryClick: (() -> Unit)? = null,
     primaryEnabled: Boolean = true,
     secondaryEnabled: Boolean = true,
-    primaryIcon: ImageVector? = null
+    primaryIcon: ImageVector? = null,
+    primaryColors: ButtonColors = ButtonDefaults.buttonColors()
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -217,6 +218,7 @@ internal fun IronLogSheetFooter(
             enabled = primaryEnabled,
             height = SecondaryActionHeight,
             shape = PillShape,
+            colors = primaryColors,
             modifier = Modifier.weight(1f)
         )
     }

@@ -70,6 +70,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.components.LoadingArea
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Color
+import com.composables.icons.lucide.CalendarX2
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.theme.DialogShape
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -382,7 +391,8 @@ fun WorkoutCalendarScreen(
             confirmLabel = "Replace",
             onConfirm = { viewModel.confirmOverwriteWorkout() },
             onDismiss = { viewModel.cancelOverwriteWorkout() },
-            dismissLabel = "Keep"
+            dismissLabel = "Keep",
+            icon = Lucide.CalendarX2
         )
     }
     if (uiMeta.showCopyOverwriteDialog) {
@@ -395,7 +405,8 @@ fun WorkoutCalendarScreen(
             confirmLabel = "Replace",
             onConfirm = { viewModel.confirmCopyOverwrite() },
             onDismiss = { viewModel.cancelCopyOverwrite() },
-            dismissLabel = "Keep"
+            dismissLabel = "Keep",
+            icon = Lucide.CalendarX2
         )
     }
 
@@ -834,35 +845,40 @@ private fun JumpToDateDialog(
                 haptic.perform(TouchRole.TICK)
                 onDismiss()
             },
+            shape = DialogShape,
             confirmButton = {
-                TextButton(
+                IronLogPrimaryButton(
+                    text = "Jump",
                     onClick = {
                         val millis = state.selectedDateMillis
                         if (millis == null) {
                             haptic.perform(TouchRole.TICK)
                             onDismiss()
                         } else {
-                            // UTC, not the system zone: DatePicker returns UTC midnight, and reading it
-                            // in a zone west of UTC would land on the previous date.
+                            // UTC, ikke systemzonen: DatePicker returnerer UTC-midnat.
                             haptic.perform(TouchRole.COMMIT)
                             onPick(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
                         }
                     },
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) {
-                    Text("JUMP", fontWeight = FontWeight.Bold)
-                }
+                    height = SecondaryActionHeight,
+                    shape = PillShape
+                )
             },
             dismissButton = {
-                TextButton(
+                IronLogTertiaryButton(
+                    text = "Cancel",
                     onClick = {
                         haptic.perform(TouchRole.TICK)
                         onDismiss()
                     },
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) {
-                    Text("CANCEL")
-                }
+                    height = SecondaryActionHeight,
+                    shape = PillShape,
+                    border = BorderStroke(0.dp, Color.Transparent),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    )
+                )
             }
         ) {
             // Provided again inside: the dialog's own window re-provides both locals, so the outer

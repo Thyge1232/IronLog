@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.composables.icons.lucide.CalendarArrowUp
+import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.NumpadHeight
@@ -189,11 +191,12 @@ fun WorkoutSessionScreen(
         IronLogConfirmDialog(
             title = "Leave this session?",
             body = "You have unlogged sets. They are kept — jump to today and return to log them later.",
-            confirmLabel = "Jump to Today",
+            confirmLabel = "Jump to today",
             onConfirm = { showJumpConfirm = false; onGoToToday() },
             onDismiss = { showJumpConfirm = false },
             dismissLabel = "Stay",
-            destructive = false
+            destructive = false,
+            icon = Lucide.CalendarArrowUp
         )
     }
 
