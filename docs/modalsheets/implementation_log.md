@@ -52,7 +52,8 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - [ÅBEN] Dobbelt 12dp under header i analytics-sheets (QA sl-analytics); footer-løse sheets uden nav-bar-inset (FullPrompt, AnalyticsExercisePicker, Strategy).
 - [ÅBEN] Subtitle i title-slot → `subtitle`-parameter (BrandPicker, MuscleTargetEditor, analytics-sheets).
 - [ÅBEN] Title Case-rester: menupunkter (Add Notes, Swap Exercise, Rename Day, ExerciseLibraryList-menu), "Rest Day", strategi-navne, "Week in Block".
-- `[UMÅLT PÅ SKÆRM]` Notes, Swap, Targets: i dag er hviledag (ingen session).
+- [LUKKET 2026-10-21 — taget 22:24–22:25 under aktiv session, build `0ea4b43`] Notes, Swap, Targets: `r1-{menu,notes,swap,logmenu,targets,targets-discard}-dark.png`. Fund: Swap = radio-rækker + outlined søgefelt + muskel-faner (R2-LOG dækker); Targets-header: titel brydes i 2 linjer, undertekst 4 linjer, "Undo changes" + "Discard volume changes?" uden ændring (dirty-flag-fundet).
+- [ÅBEN] `nav/IronLogScaffold.kt:285` Log-topmenu "Finish Workout"/"Edit Targets"/"Delete Workout" i Title Case (uden for R2-filgrupperne).
 - [ÅBEN] `IronLogBottomSheet.kt`: skjul `SheetState` (fx `skipPartiallyExpanded: Boolean`) så kaldere ikke behøver `@OptIn` — 4 compile-fejl i SL runde 1.
 
 ## SL runde 2 — plan (Argon, `planlaegning`, 2026-10-21, `main` @ `ec0f051`)
