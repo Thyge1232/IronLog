@@ -54,6 +54,9 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - [ÅBEN] Title Case-rester: menupunkter (Add Notes, Swap Exercise, Rename Day, ExerciseLibraryList-menu), "Rest Day", strategi-navne, "Week in Block".
 - [LUKKET 2026-10-21 — taget 22:24–22:25 under aktiv session, build `0ea4b43`] Notes, Swap, Targets: `r1-{menu,notes,swap,logmenu,targets,targets-discard}-dark.png`. Fund: Swap = radio-rækker + outlined søgefelt + muskel-faner (R2-LOG dækker); Targets-header: titel brydes i 2 linjer, undertekst 4 linjer, "Undo changes" + "Discard volume changes?" uden ændring (dirty-flag-fundet).
 - [ÅBEN] `nav/IronLogScaffold.kt:285` Log-topmenu "Finish Workout"/"Edit Targets"/"Delete Workout" i Title Case (uden for R2-filgrupperne).
+- Før-billeder 22:27–22:30 (build `0ea4b43`): `r1-{librarymenu,programmenu,daymenu,renameday,buildergrid,gridmenu,cockpit}-dark.png`.
+- [ÅBEN] Title Case uden for R2-briefs: "Delete Day" (dag-menu), "Progression Strategy…" (grid-menu), grid-chips "Straight Sets"/"Block Sync" (enum-`displayName`?), "6 Exercises", "Program Builder"/"Editing Active Program", "Exercise Library", "Create Exercise" (`ExerciseLibraryScreen.kt:300,312`).
+- [ÅBEN] Mono på ord i cockpit: "Block Status", "Baseline W1:", "-13 sets" (`VolumeCockpitScreen.kt:536-600`).
 - [ÅBEN] `IronLogBottomSheet.kt`: skjul `SheetState` (fx `skipPartiallyExpanded: Boolean`) så kaldere ikke behøver `@OptIn` — 4 compile-fejl i SL runde 1.
 
 ## SL runde 2 — plan (Argon, `planlaegning`, 2026-10-21, `main` @ `ec0f051`)
