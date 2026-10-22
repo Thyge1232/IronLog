@@ -34,7 +34,7 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 
 ## Kandidatfund (SL ux-review 2026-10-21, uden for scope)
 
-- [ÅBEN] `MuscleTargetEditorSheet.kt:121` "Discard volume changes?" vises ved Cancel uden ændring (ejerens telefon, 2026-10-21) — dirty-flag sættes ved åbning.
+- [LUKKET 2026-10-22 — dirty måles nu mod værdierne ved åbning, så urørt ark lukker uden dialog] `MuscleTargetEditorSheet.kt:121` "Discard volume changes?" vistes ved Cancel uden ændring (ejerens telefon, 2026-10-21) — dirty-flaget blev sat ved åbning.
 
 ## 2026-10-21 — SL fase B (sl-misc)
 - Sheets: brand picker, brand-vælger, muskel-filter, weekly targets og supplier sets → `IronLogBottomSheet` + `IronLogSheetHeader` med Lucide-ikon; grupper i `IronLogSheetSection`; footers via `IronLogSheetFooter`.
@@ -80,8 +80,7 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - **R2-PV2** (ejer 2026-10-21, efter R2-PV på samme gren) — `MuscleTargetEditorSheet.kt`: titel på 1 linje + kort `subtitle`; dirty-flag sat ved åbning → "Undo changes"/discard kun ved reel ændring. Accept: åbn + X uden ændring = ingen dialog (VM-/UI-test).
 - Efter hver fletning: `./gradlew compileDebugKotlin`; slut: fuld port én gang, røde goldens ≤ 70.
 
-Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt:119`, `PostWorkoutSurveySheet.kt:112`, `QuickExercisePickerSheet.kt:131`, `CustomProgressionBottomSheet.kt:181`, `MuscleTargetEditorSheet.kt:145`) · `LocalDate.now()` · enum-`displayName` (bruges i `AiReportEngine.kt:280`) · re-record af goldens.
-Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt:119`, `PostWorkoutSurveySheet.kt:112`, `QuickExercisePickerSheet.kt:131`, `CustomProgressionBottomSheet.kt:181`, `MuscleTargetEditorSheet.kt:145`) · Targets "Discard"-fund (egen fejlrettelse) · `LocalDate.now()` · enum-`displayName` (bruges i `AiReportEngine.kt:280`) · re-record af goldens.
+Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt:119`, `PostWorkoutSurveySheet.kt:112`, `QuickExercisePickerSheet.kt:131`, `CustomProgressionBottomSheet.kt:181`, `MuscleTargetEditorSheet.kt:145`) · Targets "Discard"-fund (flyttet til R2-PV2 nedenfor) · `LocalDate.now()` · enum-`displayName` (bruges i `AiReportEngine.kt:280`) · re-record af goldens.
 
 ### SL runde 2 (sl2-analytics) — 2026-10-21
 - Byggestige: trin 2 (`IronLogSelectableRow`/`SearchField`/`FilterChip`/`subtitle` findes). Ingen nye komponenter.
@@ -118,3 +117,9 @@ Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt
 - Kommentar-sanering: 0 blokke > 3 linjer i begge filer (målt før commit).
 - Tests: grep i `app/src/test` gav kun prosa-referencer (`PostSessionFlashScreenshotTest.kt:124`, `WorkoutSessionViewModelTest.kt:578-637`), ingen streng-assertion.
 - [UMÅLT] Ingen Gradle; `detect_antipatterns.py` 0 fund.
+
+## 2026-10-22 — R2-PV2 (targets-sheet, opfølgning)
+- `MuscleTargetEditorSheet.kt:96-99`: `isDirty` = `targetsState.toMap() != openingTargets` (åbningsværdierne, ikke et flag ved init). "Undo changes" og discard-dialogen vises kun ved reel ændring.
+- `MuscleTargetEditorSheet.kt:149-208`: titlen er én linje (`maxLines = 1`), `subtitle = "Block: …"` / "Weekly baseline"; →-forklaringen er flyttet ud af headeren til én `bodySmall`-linje over listen.
+- `MuscleTargetEditorSheetTest`: +2 — urørt ark lukker uden "Undo changes"/dialog; ét step viser "Undo changes" og lukke-guarden.
+- Verifikation: `python tools/detect_antipatterns.py <3 filer>` → 0 fund. Gradle [UMÅLT] — Argon kører porten.

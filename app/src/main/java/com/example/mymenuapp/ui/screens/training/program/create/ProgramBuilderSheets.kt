@@ -3,8 +3,6 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,15 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Link
@@ -40,14 +35,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.CalendarRange
 import com.composables.icons.lucide.Lucide
@@ -58,17 +49,16 @@ import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
-import com.example.mymenuapp.ui.theme.DataFontFamily
+import com.example.mymenuapp.ui.components.monoDigits
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
-import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.SheetContainer
-import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -104,22 +94,13 @@ internal fun ProgressionStrategySheet(
                     onDismiss()
                 },
                 icon = Lucide.TrendingUp,
+                subtitle = exerciseName,
                 closeContentDescription = "Close progression strategy"
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "Progression strategy",
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        exerciseName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
+                Text(
+                    "Progression strategy",
+                    modifier = Modifier.semantics { heading() }
+                )
             }
         }
     ) {
@@ -144,44 +125,44 @@ internal fun ProgressionStrategySheet(
             )
             IronLogSheetSection(title = "Follows block") {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    StrategyRow(
-                        icon = Icons.Default.Link,
-                        title = "Block Sync",
-                        description = "Match block RPE ➔ Adjust back-offs by week ➔ Auto-update weights",
-                        isSelected = currentPreset == ProgressionPreset.BLOCK_DEFAULT,
-                        onClick = { selectOrConfirm(ProgressionPreset.BLOCK_DEFAULT) }
+                    IronLogSelectableRow(
+                        selected = currentPreset == ProgressionPreset.BLOCK_DEFAULT,
+                        onClick = { selectOrConfirm(ProgressionPreset.BLOCK_DEFAULT) },
+                        supportingText = "Match block RPE ➔ Adjust back-offs by week ➔ Auto-update weights",
+                        leading = { Icon(Icons.Default.Link, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) },
+                        title = { Text("Block sync") }
                     )
                 }
             }
             IronLogSheetSection(title = "Fixed scheme") {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    StrategyRow(
-                        icon = Icons.Default.FlashOn,
-                        title = "HIT (RPE 9 + Backoffs)",
-                        description = "Top set @ RPE 9 ➔ 2 back-offs @ −15% ➔ Add weight on target",
-                        isSelected = currentPreset == ProgressionPreset.HIT_STANDARD,
-                        onClick = { selectOrConfirm(ProgressionPreset.HIT_STANDARD) }
+                    IronLogSelectableRow(
+                        selected = currentPreset == ProgressionPreset.HIT_STANDARD,
+                        onClick = { selectOrConfirm(ProgressionPreset.HIT_STANDARD) },
+                        supportingText = "Top set @ RPE 9 ➔ 2 back-offs @ −15% ➔ Add weight on target",
+                        leading = { Icon(Icons.Default.FlashOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) },
+                        title = { Text("HIT (RPE 9 + backoffs)") }
                     )
-                    StrategyRow(
-                        icon = Icons.AutoMirrored.Filled.TrendingFlat,
-                        title = "Straight Sets",
-                        description = "Sets @ target RPE ➔ No back-offs ➔ Add weight on target",
-                        isSelected = currentPreset == ProgressionPreset.STRAIGHT_SETS,
-                        onClick = { selectOrConfirm(ProgressionPreset.STRAIGHT_SETS) }
+                    IronLogSelectableRow(
+                        selected = currentPreset == ProgressionPreset.STRAIGHT_SETS,
+                        onClick = { selectOrConfirm(ProgressionPreset.STRAIGHT_SETS) },
+                        supportingText = "Sets @ target RPE ➔ No back-offs ➔ Add weight on target",
+                        leading = { Icon(Icons.AutoMirrored.Filled.TrendingFlat, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) },
+                        title = { Text("Straight sets") }
                     )
-                    StrategyRow(
-                        icon = Icons.Default.Edit,
-                        title = "None (Manual)",
-                        description = "Fixed weight & reps ➔ Manual entry ➔ No auto-updates",
-                        isSelected = currentPreset == ProgressionPreset.NONE,
-                        onClick = { selectOrConfirm(ProgressionPreset.NONE) }
+                    IronLogSelectableRow(
+                        selected = currentPreset == ProgressionPreset.NONE,
+                        onClick = { selectOrConfirm(ProgressionPreset.NONE) },
+                        supportingText = "Fixed weight & reps ➔ Manual entry ➔ No auto-updates",
+                        leading = { Icon(Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) },
+                        title = { Text("None (manual)") }
                     )
-                    StrategyRow(
-                        icon = Icons.Default.Settings,
-                        title = "Custom…",
-                        description = "Custom RPE, reps & back-offs ➔ Independent of block",
-                        isSelected = currentPreset == ProgressionPreset.CUSTOM,
-                        onClick = onOpenCustom
+                    IronLogSelectableRow(
+                        selected = currentPreset == ProgressionPreset.CUSTOM,
+                        onClick = onOpenCustom,
+                        supportingText = "Custom RPE, reps & back-offs ➔ Independent of block",
+                        leading = { Icon(Icons.Default.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)) },
+                        title = { Text("Custom…") }
                     )
                 }
             }
@@ -196,64 +177,6 @@ internal fun ProgressionStrategySheet(
                         if (t != null) onSelectPreset(t)
                     },
                     onDismiss = { pendingOverwrite = null }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-internal fun StrategyRow(
-    icon: ImageVector, title: String, description: String,
-    isSelected: Boolean, onClick: () -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    val bg = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-    val titleColor = if (isSelected) SelectionBlueOnTint else MaterialTheme.colorScheme.onSurface
-    val descColor = if (isSelected) SelectionBlueOnTint else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable {
-                haptic.perform(TouchRole.TICK)
-                onClick()
-            }
-            .semantics { stateDescription = if (isSelected) "Selected" else "Not selected" }
-            .background(bg, SheetSectionShape)
-            .padding(horizontal = 12.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            icon,
-            null,
-            tint = if (isSelected) SelectionBlueOnTint else MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                color = titleColor
-            )
-            Text(
-                description,
-                style = MaterialTheme.typography.bodySmall,
-                color = descColor,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-
-        Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-            if (isSelected) {
-                Icon(
-                    Icons.Default.Check,
-                    contentDescription = "Current",
-                    tint = SelectionBlueOnTint,
-                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -288,22 +211,13 @@ fun ProgramPeriodizationSheet(
                     onDismiss()
                 },
                 icon = Lucide.CalendarRange,
+                subtitle = "Macro cycle week ${current.currentWeek} · Block week $week/${selectedBlockType.maxWeeks}",
                 closeContentDescription = "Close training block"
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "Edit training block",
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        "Macro Cycle Week ${current.currentWeek} · Block Week $week/${selectedBlockType.maxWeeks}",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
+                Text(
+                    "Edit training block",
+                    modifier = Modifier.semantics { heading() }
+                )
             }
         },
         footer = {
@@ -366,7 +280,7 @@ fun ProgramPeriodizationSheet(
                 }
             }
             IndustrialStepperCard(
-                label = "Week in Block",
+                label = "Week in block",
                 value = week.toString(),
                 onDecrease = {
                     week = (week - 1).coerceAtLeast(1)
@@ -473,9 +387,8 @@ internal fun PreviewRow(
             shape = IronLogCompactShape
         ) {
             Text(
-                value,
+                monoDigits(value),
                 style = MaterialTheme.typography.titleMedium.copy(
-                    fontFamily = DataFontFamily,
                     fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold
                 ),

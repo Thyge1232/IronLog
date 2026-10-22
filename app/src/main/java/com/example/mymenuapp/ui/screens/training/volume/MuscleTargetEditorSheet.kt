@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.computeEffectiveTarget
@@ -92,9 +93,10 @@ fun MuscleTargetEditorSheet(
             }
         }
     }
-    val isDirty = remember(targetsState.toMap(), currentBaselines) {
-        targetsState != currentBaselines
+    val openingTargets = remember(currentBaselines) {
+        MuscleGroup.entries.associateWith { currentBaselines[it] ?: getDefaultTarget(it) }
     }
+    val isDirty = targetsState.toMap() != openingTargets
     val requestDismiss = {
         if (isDirty) {
             showDiscardDialog = true
@@ -147,34 +149,14 @@ fun MuscleTargetEditorSheet(
             IronLogSheetHeader(
                 onClose = requestDismiss,
                 icon = Lucide.Target,
+                subtitle = activeBlock?.let { "Block: ${it.displayName}" } ?: "Weekly baseline",
                 closeContentDescription = "Close weekly set targets"
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Weekly set targets")
-                    Text(
-                        "Weekly baseline. The → is this block's target across your rotation.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    if (activeBlock != null) {
-                        Text(
-                            "Block: ${activeBlock.displayName}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                TextButton(
-                    onClick = { showResetDialog = true },
-                    enabled = isDirty,
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) {
-                    Text(
-                        "Undo changes",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                Text(
+                    "Weekly set targets",
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         },
         footer = {
@@ -193,6 +175,37 @@ fun MuscleTargetEditorSheet(
         Spacer(Modifier.height(16.dp))
         val listState = rememberLazyListState()
         IronLogSheetSection(title = null) {
+            if (activeBlock != null || isDirty) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, top = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (activeBlock != null) {
+                        Text(
+                            "The → is this block's target across your rotation.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    if (isDirty) {
+                        TextButton(
+                            onClick = { showResetDialog = true },
+                            modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                        ) {
+                            Text(
+                                "Undo changes",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxWidth()

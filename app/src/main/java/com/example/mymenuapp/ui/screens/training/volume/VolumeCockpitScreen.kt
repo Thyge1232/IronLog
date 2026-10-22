@@ -763,20 +763,14 @@ private fun SupplierSetEditorSheet(
             IronLogSheetHeader(
                 onClose = onDismiss,
                 icon = Lucide.Dumbbell,
+                subtitle = supplier.dayName,
                 closeContentDescription = "Close set editor"
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = supplier.exerciseName,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = supplier.dayName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = supplier.exerciseName,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         },
         footer = {

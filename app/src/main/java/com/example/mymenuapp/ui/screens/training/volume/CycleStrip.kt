@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.components.monoDigits
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -190,10 +191,9 @@ fun CycleStrip(
                 border = BorderStroke(1.dp, CardHairline)
             ) {
                 Text(
-                    text = "${selected.block.displayName} · Week\u00A0${selected.weekInBlock}\u00A0of\u00A0${selected.block.maxWeeks}",
+                    text = monoDigits("${selected.block.displayName} · Week\u00A0${selected.weekInBlock}\u00A0of\u00A0${selected.block.maxWeeks}"),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
-                        fontFamily = DataFontFamily,
                         fontFeatureSettings = "tnum"
                     ),
                     color = MaterialTheme.colorScheme.onSurface,

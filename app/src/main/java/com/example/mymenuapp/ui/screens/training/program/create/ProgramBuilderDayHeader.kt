@@ -127,7 +127,7 @@ fun DayHeader(
                         header = day.name
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Rename Day") },
+                            text = { Text("Rename day") },
                             leadingIcon = {
                                 Icon(
                                     Lucide.Pencil,

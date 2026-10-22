@@ -186,22 +186,13 @@ fun CustomProgressionBottomSheet(
                     requestDismiss()
                 },
                 icon = Lucide.SlidersHorizontal,
+                subtitle = slot.exerciseName,
                 closeContentDescription = "Close custom progression"
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "Progression model",
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        slot.exerciseName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
+                Text(
+                    "Progression model",
+                    modifier = Modifier.semantics { heading() }
+                )
             }
         },
         footer = {
