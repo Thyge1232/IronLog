@@ -414,7 +414,7 @@ fun ProgramBuilderContent(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             val modeLabel = when {
-                uiState.isEditMode && uiState.originalIsActive -> "Editing Active Program"
+                uiState.isEditMode && uiState.originalIsActive -> "Editing active program"
                 uiState.isEditMode -> "Editing"
                 else -> "New program"
             }

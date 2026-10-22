@@ -229,9 +229,9 @@ fun ExerciseGridRow(
     }
 
     val progressionLabel = when (preset) {
-        ProgressionPreset.BLOCK_DEFAULT -> "Block Sync"
+        ProgressionPreset.BLOCK_DEFAULT -> "Block sync"
         ProgressionPreset.HIT_STANDARD -> "HIT Standard"
-        ProgressionPreset.STRAIGHT_SETS -> "Straight Sets"
+        ProgressionPreset.STRAIGHT_SETS -> "Straight sets"
         ProgressionPreset.NONE -> "Manual"
         ProgressionPreset.CUSTOM -> "Custom"
     }
@@ -307,7 +307,7 @@ fun ExerciseGridRow(
                     header = slot.exerciseName
                 ) {
                     DropdownMenuItem(
-                        text = { Text("Progression Strategy…") },
+                        text = { Text("Progression strategy…") },
                         leadingIcon = {
                             Icon(
                                 Lucide.SlidersHorizontal,
@@ -387,7 +387,7 @@ fun ExerciseGridRow(
 
     if (showDeleteConfirm) {
         IronLogConfirmDialog(
-            title = "Delete Exercise?",
+            title = "Delete exercise?",
             body = "Remove ${slot.exerciseName} from this day?",
             confirmLabel = "Delete",
             onConfirm = {

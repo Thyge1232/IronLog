@@ -147,7 +147,7 @@ fun TrainingProgramListScreen(
             .find { it.program.id == uiState.showDeleteConfirmForId }
             ?.program?.name ?: "this program"
         IronLogConfirmDialog(
-            title = "Delete Program?",
+            title = "Delete program?",
             body = "Permanently delete \"$deleteName\" and all associated training days?",
             confirmLabel = "Delete",
             onConfirm = {
@@ -541,7 +541,7 @@ fun ProgramRow(
                     // Tune, not Edit: the pencil is Rename below; this adjusts the program itself.
                     DropdownMenuItem(
                         modifier = Modifier.heightIn(min = 48.dp),
-                        text = { Text("Edit Program") },
+                        text = { Text("Edit program") },
                         leadingIcon = {
                             Icon(
                                 Lucide.SlidersHorizontal,
