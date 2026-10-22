@@ -9,6 +9,10 @@ import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.ai.AiReportEngine
+import com.example.mymenuapp.domain.ai.Granularity
+import com.example.mymenuapp.domain.ai.MetricType
+import com.example.mymenuapp.domain.ai.PromptLocale
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify

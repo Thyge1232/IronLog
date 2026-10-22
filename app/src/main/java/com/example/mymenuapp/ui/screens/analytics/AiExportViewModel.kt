@@ -8,9 +8,6 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
 import com.example.mymenuapp.data.models.MuscleGroup
-import com.example.mymenuapp.data.models.PlannedExercise
-import com.example.mymenuapp.data.models.PlannedWorkout
-import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
@@ -31,8 +28,16 @@ import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.domain.ai.AiPatchParser
 import com.example.mymenuapp.domain.ai.AiPatchValidator
+import com.example.mymenuapp.domain.ai.AiReportEngine
+import com.example.mymenuapp.domain.ai.ExerciseWithSetsManual
+import com.example.mymenuapp.domain.ai.ExportConfig
+import com.example.mymenuapp.domain.ai.Granularity
+import com.example.mymenuapp.domain.ai.MetricType
+import com.example.mymenuapp.domain.ai.PromptLocale
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.domain.ai.ValidatedAiPatch
+import com.example.mymenuapp.domain.ai.WeeklyVolumeData
+import com.example.mymenuapp.domain.ai.WorkoutWithExercisesAndSetsManual
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -58,48 +63,6 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
-
-data class WorkoutWithExercisesAndSetsManual(
-    val workout: PlannedWorkout,
-    val exercises: List<ExerciseWithSetsManual>
-)
-data class WeeklyVolumeData(
-    /**
-     * Hard sets where the muscle is a PRIMARY mover — the same count the analytics heatmap
-     * shows, and the count the weekly targets were calibrated against.
-     */
-    val muscleVolumes: Map<MuscleGroup, Double>,
-    /**
-     * Secondary involvement at 0.5 sets each. Kept apart from [muscleVolumes] because the two
-     * used to be summed and then compared against a primary-only target: a muscle that is often
-     * secondary (triceps, biceps, hamstrings) read as far over target in the AI prompt while the
-     * app's own heatmap showed it under. Same question, same target, two answers.
-     */
-    val secondaryVolumes: Map<MuscleGroup, Double> = emptyMap(),
-    val avgRpe: Float?,
-    /**
-     * What this row covers, in words. Null falls back to the ISO-week key.
-     *
-     * The app measures whole-body balance per rotation, not per calendar week — the logging
-     * screen and the analytics heatmap were both moved over. The export was not, so an 8-day
-     * rotation was being chopped into 7-day buckets: one calendar week caught two upper days and
-     * the next caught one, and the prompt reported chest at 138% and then 50% of target as though
-     * training had changed.
-     */
-    val label: String? = null,
-    /**
-     * Days this window spans. Weekly targets are scaled to it, so a rotation is compared against
-     * a rotation's worth of work rather than a week's.
-     */
-    val windowDays: Int = 7,
-)
-data class ExerciseWithSetsManual(
-    val exercise: PlannedExercise,
-    val exerciseName: String = "",
-    val sets: List<SetInput>
-)
-
-
 
 sealed class ExportEvent {
     data class SharePrompt(val prompt: String) : ExportEvent()

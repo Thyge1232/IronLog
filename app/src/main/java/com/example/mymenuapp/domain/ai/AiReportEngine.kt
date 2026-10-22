@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.analytics
+package com.example.mymenuapp.domain.ai
 
 import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.domain.BlockType

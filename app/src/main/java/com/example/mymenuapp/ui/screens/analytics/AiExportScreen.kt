@@ -60,6 +60,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import com.example.mymenuapp.domain.ai.ExportConfig
+import com.example.mymenuapp.domain.ai.Granularity
+import com.example.mymenuapp.domain.ai.MetricType
+import com.example.mymenuapp.domain.ai.PromptLocale
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
