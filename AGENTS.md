@@ -84,21 +84,11 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
   - **Afleveringen** er den sidste `"type":"text"`-del i jsonl'en. Ingen text-del, eller et svar uden de 4 felter = ikke afleveret; et rate-limit-/kvotesvar udløser Sonnet-fallback med samme brief i samme worktree.
   - **DeepSeek-output er en påstand:** samme friske Argon-review og `compileDebugKotlin` efter fletning som enhver Flash-leverance.
 - **Parallelle agenter er udgangspunktet:** ingen grænse på antal samtidige agenter; kun én skriver pr. funktion, hver skrivende agent har eget worktree og egen scratch-fil. Opgaver deles efter filer, så grenene kan flettes uden konflikt. Hver agent skal kunne aflevere under ca. 150k tokens (ét formål, højst ca. 5 trin eller én commit); går en over, halveres den næste lignende opgave.
-- **Ingen samtidige Gradle-kørsler (regel 9):** to parallelle `./gradlew` kolliderer på `build/kspCaches` og Kotlin-daemonen. Parallelle builders og reviewers kører **aldrig** Gradle — kun `python tools/detect_antipatterns.py <ændrede-filer>`; Argon kører porten én gang på det flettede resultat. **Efter HVER fletning til `main` kører Argon `./gradlew compileDebugKotlin` før næste fletning** — en gren reviewet uden Gradle er ikke kompileret (2026-10-20: to ukompilerbare fletninger, `42f206d` og CH-01). Ved låst daemon: `./gradlew --stop`.
+- **Ingen samtidige Gradle-kørsler (regel 9):** to parallelle `./gradlew` kolliderer på `build/kspCaches` og Kotlin-daemonen. Builders og reviewers kører **aldrig** Gradle — kun `python tools/detect_antipatterns.py <ændrede-filer>`. **Før en reviewer spawnes, kører Argon `./gradlew compileDebugKotlin` i grenens worktree** (én gren ad gangen; ~1 min), så revieweren ikke jagter kompileringsfejl. **Efter HVER fletning til `main` kører Argon `compileDebugKotlin` igen før næste fletning.** Ved låst daemon: `./gradlew --stop`.
 
 ### Byg, porte og telefonen (2-trins model mod spildtid)
 
-- **2-trins verifikation (`levering-og-efterproevning`, `laeg-agentarbejde-ind`, `testing`):**
-  - **Trin 1 — Fast Loop (~5–12 sek., køres ved hvert subagent-trin og del-fletning):**
-    1. `python tools/detect_antipatterns.py <ændrede-filer>` (0 antipatterns, 0 kommentarblokke `> 3 linjer`).
-    2. `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.<BerørtTest>"` (kun de berørte testklasser; aldrig hele suiten på 105 klasser midt i en runde).
-    3. *(Ved UI-ændring på én skærm)*: `./gradlew designRules` + evt. `./gradlew verifyRoborazziDebug --tests "<BerørtScreenshotTest>"`.
-  - **Trin 2 — Fuld Port (køres KUN ÉN GANG i hovedtræet ved afslutning af en samlet runde/fase, i ét samlet Gradle-kald):**
-    ```bash
-    ./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount
-    ```
-    - `testDebugUnitTest` alene sammenligner 0 pixler (`captureRoboImage` er en no-op uden `verifyRoborazziDebug`).
-    - `printTestCount` er eneste gyldige kilde til totalt testtal (`tests`, `suites` ≥ 100, `just now`). En `--tests`-filtreret kørsel må aldrig citeres som total i `docs/baseline.md`.
+- **2-trins verifikation (detaljer i `levering-og-efterproevning`):** Fast Loop pr. trin = `detect_antipatterns.py` + `testDebugUnitTest --tests "<BerørtTest>"` (+ `designRules` ved UI). Fuld port **én gang** pr. runde i hovedtræet: `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount`. `testDebugUnitTest` alene sammenligner 0 pixler; kun `printTestCount` er kilde til testtal.
 - **Roborazzi-goldens er en port, ikke en fil man bare opdaterer:** en ændret golden i `app/src/test/screenshots/` tæller **aldrig** med i et spors grønne og kræver altid selvstændig ejerbeslutning.
 - **Under et besluttet redesign** må `verifyRoborazziDebug` være rød, men kun når afvigelsen står i `docs/baseline.md` §3 (antal røde goldens, målt dato, re-record-betingelse). Alle andre dele af porten skal være grønne; nye røde goldens ud over det registrerede antal blokerer.
 - **En kontrol skal måle det, den påstår:** en port citeres kun som grøn, hvis netop den task er kørt i dette build (`START-HER.md` nævner hver port for sig, også `verifyRoborazziDebug`). Før hver kørsel: hvad gør jeg anderledes, hvis den er rød? Er svaret "intet", springes den over.
@@ -131,21 +121,8 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 
 ## 4. Det gør vi ikke
 
-Hver linje er en beslutning; detaljerne står i `docs/arkitektur/REGLER-HISTORIK-OG-BAGGRUND.md` og den nævnte skill.
+Forbuddene om telefonen, goldens, Gradle, dispatchers/tid, `Locale`, `WorkoutSessionViewModel`-tests, `git add -u/-A`, testtal og hovedbøger står i §3. Derudover:
 
-1. **Vi kører aldrig `connectedAndroidTest` / `connectedDebugAndroidTest` mod brugerens telefon** — det afinstallerer appen og sletter træningsdatabasen (regel 3b, `testing`).
-2. **Vi afinstallerer aldrig appen fra telefonen for at løse en signeringsfejl** — vi bruger den matchende `debug.keystore` (regel 3, `run-ironlog`).
-3. **Vi tænder aldrig TalkBack eller `touch_exploration_enabled` på brugerens telefon** (regel 30, `ux-review`).
-4. **Vi overskriver aldrig Roborazzi-goldens for at få `verifyDesign` grøn** — ændrede goldens kræver separat ejerbeslutning (`testing`, `levering-og-efterproevning`).
-5. **Vi kalder aldrig UI-arbejde færdigt på `testDebugUnitTest` alene** — den sammenligner 0 pixler; `assembleDebug` og `verifyDesign` skal være grønne, undtagen registrerede redesign-afvigelser i `docs/baseline.md` §3 (`levering-og-efterproevning`).
-6. **Vi kører aldrig to fulde `./gradlew`-builds samtidig på samme maskine** (regel 9).
-7. **Vi hardcoder aldrig `Dispatchers.IO`/`Default`/`Main` eller `System.currentTimeMillis()`** — de injiceres altid (regel 1, 11, `domain-builder`).
-8. **Vi formaterer aldrig tal eller datoer uden eksplicit `Locale.US`/`Locale.ENGLISH`** — og sender aldrig en beregnet `Float` gennem `formatWeight` (regel 28, 29).
-9. **Vi bruger aldrig `runTest` eller `advanceUntilIdle()` på `WorkoutSessionViewModel`** (regel 27, `testing`).
-10. **Vi committer aldrig med `git add -u`, `git add -A` eller `/commit`-plugins** — kun eksplicitte filstier efter `git diff --cached --name-status` (regel 18, 25).
-11. **Vi skriver aldrig hex-farver (`Color(0x...)`), rå `fontSize = N.sp` eller rå `HapticFeedbackType` uden for `ui/theme/`** (`designRules`, `DESIGN.md`).
-12. **Vi skriver aldrig et skærm-review frihånds fra screenshots uden at læse koden og følge `ux-review` i begge temaer** (`ux-review`, `ui-measure`).
-13. **Vi lader aldrig en `ui-builder`-agent redigere `review-evidence.md` eller merge/slette sit eget worktree** (`ui-builder`, `laeg-agentarbejde-ind`).
-14. **Vi citerer aldrig et testtal fra konsoloutput, hukommelse eller en ældre rapport** — kun friskt `./gradlew printTestCount` (`results just now`) og `docs/baseline.md` (`testing`).
-15. **Vi påstår aldrig grønne porte eller testtal i en rapport, hvor intet build er kørt** — uverificerede flader mærkes `[UMÅLT]` (`holistic-app-review`).
-16. **Vi lukker aldrig et spørgsmål eller et QA-ID i koden uden at opdatere hovedbogen (`[LUKKET ...]`) og arkitekturkortet i samme commit** (`levering-og-efterproevning`).
+1. **Vi skriver aldrig hex-farver (`Color(0x...)`), rå `fontSize = N.sp` eller rå `HapticFeedbackType` uden for `ui/theme/`** (`designRules`, `DESIGN.md`).
+2. **Vi skriver aldrig et skærm-review frihånds fra screenshots uden at læse koden og følge `ux-review` i begge temaer** (`ux-review`, `ui-measure`).
+3. **Vi lader aldrig en `ui-builder`-agent redigere `review-evidence.md` eller merge/slette sit eget worktree** (`ui-builder`, `laeg-agentarbejde-ind`).
