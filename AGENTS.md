@@ -22,7 +22,7 @@
 
 ## 2. Skillene
 
-Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill du valgte og hvilke du fravalgte (regel 31). Fejler et `Skill`-kald med `Unknown skill`, læses `.agents/skills/<navn>/SKILL.md` direkte fra disk, og det nævnes i rapporten. Supplerende globale Google Android-skills (`jetpack-compose-performance`, `edge-to-edge`, `adaptive`, `styles` samt `android-cli`) bruges ved UI-modernisering og performance-arbejde.
+Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill du valgte og hvilke du fravalgte (regel 31). **Skill-kaldet er ufravigeligt (ejer 2026-10-22):** Argon kalder skillen med `Skill`-værktøjet ved hvert faseskift — før en fletning (`laeg-agentarbejde-ind`), før en brief eller ejerbeslutning omsættes til arbejde (`planlaegning`), før fuld port (`levering-og-efterproevning`), før kontrastpåstande (`ui-measure`), ved overlevering (`overlevering`). At følge en skill "fra hukommelsen" tæller ikke. Hvert svar, der afslutter et faseskift, slutter med linjen `Skills: <valgt> · fravalgt: <navn (grund)>`. Fejler et `Skill`-kald med `Unknown skill`, læses `.agents/skills/<navn>/SKILL.md` direkte fra disk, og det nævnes i rapporten. Supplerende globale Google Android-skills (`jetpack-compose-performance`, `edge-to-edge`, `adaptive`, `styles` samt `android-cli`) bruges ved UI-modernisering og performance-arbejde.
 
 | Skill | Udløses når |
 |---|---|
