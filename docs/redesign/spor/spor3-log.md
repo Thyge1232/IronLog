@@ -110,3 +110,104 @@
 - **Fjern `.alpha(0.7f)` på loggede sæt-rækker (`WorkoutSetRowComponents.kt:133, 209, 391`):** Bevar den grønne række-tint og det grønne flueben, men lad selve træningstallene beholde fuld kontrast (`> 7,0:1`).
 - **Fjern `Cancel`-knappen i bunden af `ExerciseNotesSheet` (`ExerciseNotesSheet.kt:264-271`)** og **fjern discard-advarselsdialogen på uændret `PostWorkoutSurveyDialog` (`PostWorkoutSurveySheet.kt:88-107`)** `[KRÆVER EJERBESLUTNING]`.
 - **Fjern `"Weekly"`-kategorioverskriften over hver eneste række i `MuscleTargetEditorSheet` (`MuscleTargetEditorSheet.kt:287`).**
+
+
+---
+
+## Tillæg: aktiv træning (log-active)
+
+- **Grundlag:** 9 tilstande × lyst/mørkt i `$SCR/screens/log-active/` (i dag Thu 22 `Upper 1 - Strength`, 0/13 sæt logget; Fri 23 samme dagtype planlagt). Dumps omregnet med 2,75 px/dp, pixel-kontrast (PIL) + `uimeasure.py contrast` mod `Theme.kt:101-164`. md5: 18 unikke billeder.
+- **`[UMÅLT PÅ SKÆRM]`:** numpad (åben), rest-timer (kørende), logget sæt-række, delete-mode, Back-tast under numpad. Vurderet fra kode + tokens.
+- **Udfordrede ejerbeslutninger:** `[UDFORDRER docs/arkiv/2026-08-09/ledgers/logging/owner_decisions.md:12]` (#L1-a: vedvarende Finish-bar under tommelen, LA-02/LA-03) · `[UDFORDRER docs/arkiv/2026-08-09/ledgers/logging/owner_decisions.md:293]` (#LOG-AUTOSCROLL scroller kortet, ikke rækken, LA-04) · `[UDFORDRER docs/arkiv/2026-08-09/ledgers/logging/owner_decisions.md:301-303]` ("Eksisterende/forudindlæst RPE … overlever" fastlåser mål-RPE som logget RPE, LA-01).
+
+### Designintention (aktiv sætlogning)
+- **Primært:** det fokuserede sæt som én læselig linje (`TOP · 130 kg × 4 · RPE ?`) og ét `Log`-target på ≥ 56dp i nederste tredjedel. RPE er det eneste tal, løfteren aktivt skal give efter sættet.
+- **Sekundært:** hviletimeren i samme bunddock som log-handlingen. Plan og back-off vises som etiketter (`TOP`, `B1 · 85 %`), ikke som formel (`1×85%×4`).
+- **Tilbage:** `Finish workout`, `Add/Remove Sets` og muskelbaren er tilgængelige, men står aldrig direkte under en hyppig tommelfingerhandling.
+- **Karakter:** én accentflade (fokus-sættet); en fremtidig dag ligner en plan, ikke en igangværende træning.
+
+### Målt: tryk pr. sæt (kode) og targets (dump)
+
+| Opgave | Tryk | Kilde |
+|---|---|---|
+| Første sæt i sessionen, uændret | 2 (kortheader 360,7×72dp + ✓ 56×48dp) | seed `reveal=false` `WorkoutSessionViewModel.kt:158-170,1188-1194` |
+| Følgende sæt, uændret | 1 (næste kort foldes ud og scrolles automatisk) | `WorkoutSessionScreen.kt:148-168`, `WorkoutSessionViewModel.kt:1236-1259` |
+| Ret reps eller RPE, log | 4 (celle → ciffer/± → `DONE` → ✓) | `CustomNumpad.kt:185-190`, `WorkoutSessionViewModel.kt:1146-1177` |
+| Ret vægt 130 → 127,5, log | 4 via `-2.5` · 8 via cifrene `1 2 7 . 5` | `CustomNumpad.kt:164-176`, `WorkoutSessionViewModel.kt:1123-1141` |
+| Ret KG + REPS + RPE, log | 10–14 (`NEXT` ×2, `DONE`, ✓) | `WorkoutSessionViewModel.kt:1277-1357` |
+
+| Target | Målt | Krav (`ux-review` §3) |
+|---|---|---|
+| KG-/REPS-/RPE-celle | 91,6 / 68,0 / 65,5 × 48dp, 8dp lodret mellemrum | ≥ 48dp ✓ |
+| ✓ `Log set` | 56 × 48dp (`SetRowHeight` 56dp − 2×4dp padding, `WorkoutSetRowComponents.kt:190,202`) | 56–64dp til kritisk handling ✗ (højden) |
+| Numpad-cifre / højre kolonne | ≈ 86,8 × 56dp / ≈ 92 × 56dp, mellemrum 8dp (`CustomNumpad.kt:124-162`) | ✓ |
+| Rest-timer `−30` `+30` `Skip` | ≥ 48 × 48dp, mellemrum 6dp (`ScaffoldBars.kt:105,246`) | mellemrum ≥ 8dp ✗ |
+| `Add Set` / `Remove Sets` | 144 × 48 / 148 × 48dp, 12dp mellemrum | ✓ (men se LA-12) |
+
+### Målt: kontrast på træningstal (pixel = token, begge temaer)
+
+| Element | Lys | Mørk | Krav |
+|---|---|---|---|
+| kg/reps/RPE, ulogget (forudfyldt) | 15,26:1 | 13,75:1 | ≥ 7 ✓ |
+| back-off-række `110 · 4 · 7` | 15,26:1 | 13,75:1 | identisk med topsættet (LA-05) |
+| logget række, `onSurface`@0,7 over `SignalGreen`@0,08 (token) | 6,07:1 | 7,35:1 | ≥ 7 ✗ lyst |
+| ægte placeholder, `PlaceholderAlpha` 0,65 (token) | 5,18:1 | 6,66:1 | ≥ 7 ✗ |
+| rest-timer 24sp (`IronLogHeroValue`, token) | 16,12:1 | 13,75:1 | ✓ |
+| numpad `+2.5`/`−2.5` (STEP) / `DONE` (token) | 8,33 / 5,17:1 | 5,35 / 4,82:1 | STEP < 7 i mørkt |
+| `Plan:` / `Last:` | 7,93 / 9,37:1 | 9,14 / 6,49:1 | AA ✓ |
+| `Finish workout` | 7,15:1 | 6,38:1 | AA ✓ |
+
+### Nye fund
+
+| ID | Sev | Fil:Linje | Målt problem | Retning |
+|---|---|---|---|---|
+| **LA-01** | **HIGH** | `LoggingRepository.kt:433,441,449`<br>`WorkoutSetRowComponents.kt:442,529-532`<br>`WorkoutSessionViewModel.kt:2461-2470` | **1-tryks-✓ logger mål-RPE som faktisk RPE.** Sæt oprettes med `rpe = slot.targetRpe`. Cellen viser `8.5` fed i `onSurface` (15,26:1 / 13,75:1) og er pixel-identisk med en indtastet værdi. ✓ beregner e1RM med denne RPE, og `RpeAuto`-progressionen læser den. Back-off-RPE `7` er også afledt (`ProgressionEngine.kt:259`). Uden aktiv rettelse siger loggen altid "ramte målet". | RPE-cellen starter tom/ghost på RPE-styrede sæt. ✓ på et sæt uden RPE åbner én række RPE-chips (7–10 i trin på 0,5, ≥ 48dp) i bunden = 2 tryk i alt. Vægt og reps forbliver forudfyldt. `[KRÆVER EJERBESLUTNING]` |
+| **LA-02** | **HIGH** | `WorkoutSetRowComponents.kt:190,202,288-292`<br>`IronLogScaffold.kt:163,372-376`<br>`ScaffoldBars.kt:50-70` | **Tommelfingerzonen er vendt om.** ✓ på første øvelse ligger på y 575–707px (24–29 % af højden, `expanded-bench`). `Finish workout` (1 tryk pr. session) ligger permanent på y 2116–2248px (88–94 %) i en bar på 64dp. ✓ er 48dp høj, under kravet på 56dp til kritisk sætlogning. | Bunddock over navigationen med det fokuserede sæt (`Set 1 · 130 × 4 · RPE ?`) og en `Log`-knap på ≥ 56dp; dock'en bærer også rest-timeren. `Finish workout` flyttes til dock'en efter sidste sæt og til topmenuen (findes, `IronLogScaffold.kt:280`). Med L-01 løst kan fokuskortet folde sig ud ved indgang → første sæt på 1 tryk. `[KRÆVER EJERBESLUTNING]` |
+| **LA-03** | **MED** | `CustomNumpad.kt:124`<br>`ScaffoldBars.kt:65-67,99-103`<br>`IronLogScaffold.kt:359-376` | **`[UMÅLT PÅ SKÆRM]` 8dp mellem tre højrestillede tommelfingermål.** Under hvile står `Skip` (48×48dp, højre) 8dp over `Finish workout` (fuld bredde). Med numpad åben står `DONE` (nederst til højre) 8dp over `Skip`. Ét for lavt tryk på `DONE` stopper hviletimeren; ét for lavt tryk på `Skip` åbner afslutnings-surveyen. Begge barer har samme flade (`surfaceVariant`) og læses som én blok. | Timer og log i samme dock (LA-02). ≥ 16–24dp + tonalt skel mellem timeren og enhver afslutningshandling. `Finish workout` står ikke i stakken, mens en hvile kører. |
+| **LA-04** | **MED** | `WorkoutSessionScreen.kt:132-142,170-186` | **`[UMÅLT PÅ SKÆRM]` Numpad-autoscroll rammer kortet, ikke rækken.** `animateScrollToItem(index)` lægger kortets top øverst. Synlig liste over numpad'en = 671dp − 316dp reserve = 355dp (307dp med kørende timer). Sæt-rækkerne starter 119dp under korttoppen og er 56dp høje → sæt ≥ 5 (≥ 4 med timer) ligger under numpad'en. | Scroll til den aktive række (bring-into-view på cellen), eller lad echo-strippen vise hele sættet (`KG 130 · REPS 4 · RPE 8.5`), så rækken ikke behøver at være synlig. |
+| **LA-05** | **MED** | `ExerciseGridCard.kt:344-369`<br>`WorkoutPageBuilders.kt:118-127,156`<br>`WorkoutSessionViewModel.kt:2437-2456` | **Back-off-rækker kan ikke skelnes fra topsættet.** Række 2 `110 · 4 · 7` måler 15,26:1 / 13,75:1 som række 1 og har ingen etiket; KDoc'en lover "greyed-out back-off rows" (`:156`). Planlinjen siger `1×85%×4` (procent, ingen RPE), rækken siger 110 kg @ 7. Logges topsættet med en anden vægt, genberegnes back-off'en uden at det vises. | Etiketter i SET-kolonnen (`TOP`, `B1`), en `85 %`-chip på back-off-rækken og planlinjen i rækkernes enhed (`Top 130×4 @8.5 · Back-off 110×4 @7` `[FORSLAG — ejerens ordlyd]`). Kort fremhævning, når back-off-vægten genberegnes. |
+| **LA-06** | **HIGH** | `WorkoutSessionViewModel.kt:1363-1373`<br>`UserPreferencesRepository.kt:184`<br>`LoggingRepository.kt:407-428` | **Rotationspegeren flytter sig aldrig.** `nextWorkoutIndex` skrives kun ved backup-import (`:184` er eneste skriver i `grep -rn nextWorkoutIndex`) → `nextDayTemplateId = days[0]` altid → `Start Workout` på en hviledag starter altid programmets første dag. Målt: Thu 22 (startet fra hviledag) og Fri 23 (planlagt) er begge `Upper 1 - Strength` med identisk plan `130×4 @8.5 + 1×85%×4` og samme `Last:` (`top` vs `tomorrow-top`). DateStrip viser `Upper 1…` to dage i træk uden markering. `[UMÅLT PÅ SKÆRM]`: Fri's `targetWeight` blev frosset ved oprettelsen og afspejler ikke dagens resultat. | Næste dag udledes af den sidst gennemførte dagtype i rotationen og står på knappen (jf. L-11). En dublet-dagtype i samme rotation markeres i DateStrip. Fremtidige planlagte pas genberegner mål ved indlæsning. |
+| **LA-07** | **MED** | `WorkoutSessionViewModel.kt:826-864,870-926`<br>`WorkoutCalendarComponents.kt:110-189` | **Muskelbaren svarer ikke på dagens beslutning.** I dag før første sæt: `CHE 11/10` med fuld grøn bar; dagens plan tilføjer Bench 2 + Incline 3 brystsæt (→ 16/10). Dagen efter, i samme `Wk 2`: `CHE 6/10` uden ny logning. Rotationsvinduet skifter, men vises ingen steder. | Totonet bar: udført (fyldt) + dagens planlagte (skraveret) med slutværdi. Vinduets datoer (`Rotation Tue 20 – …`) vises i target-editoren. |
+| **LA-08** | **MED** | `ExerciseGridCard.kt:209-217,229-243`<br>`ExerciseNotesSheet.kt` | **Øvelsesnoter er usynlige under logning.** En note markeres kun med et 18dp `EditNote`-ikon, der ikke kan trykkes. Indholdet kræver ⋮ → `Edit notes` (2 tryk), sidste pas' note kræver også `History` (3 tryk). Feltets egen placeholder (`seat height 4, pause at bottom`) er netop den info, der skal ses ved maskinen. | Første linje af noten (eller sidste pas' note, når den aktuelle er tom) under planlinjen i det udfoldede kort; tryk åbner arket. |
+| **LA-09** | **MED** | `WorkoutSessionViewModel.kt:765,2668`<br>`ScaffoldBars.kt:89` | **Én global hvileperiode** (`prefs.restTimerSeconds`, standard 180 s) for både topsæt @8.5 på bænk og lateral raises; skemaet har ingen hvile pr. øvelse/slot. Presets på 60–240 s skal vælges manuelt ved hvert skift. | Hvile pr. slot (eller pr. øvelsesklasse: sammensat 3–5 min / isolation 60–90 s); preset-chippen bevares som undtagelse. `[KRÆVER EJERBESLUTNING]` |
+| **LA-10** | **MED** | `ExerciseGridCard.kt:308`<br>`WorkoutPageBuilders.kt:94,113,127` | **`Next:` betyder to ting, og en plan har to præfikser.** Under session: `Next: 110×4` = resterende back-off i dag. På afsluttet session: `Next: 135×4 @8` = næste pas' mål. Samme recept vises som `Plan: 130×4 @8.5` eller `→ 130×4 @8.5` afhængigt af datakilden. | `Back-off:` i session, `Next session:` bagefter; ét præfiks for recepten `[FORSLAG — ejerens ordlyd]`. |
+| **LA-11** | **MED** | `Formatters.kt:18-19`<br>`WorkoutPageBuilders.kt:140-152`<br>`PostSessionFlashScreen.kt:127,582-589` | **Periodiseringen er et mærkat uden synlig konsekvens.** Topbaren viser `Intensification · Wk 2` uden bloklængde. Ugen ændrer back-off'ens RPE, antal og procent uden at det vises (`adjustStrategyForBlock`). Ugen rykkes kun frem via én knap på post-session-skærmen; springes den over, bliver programmet i `Wk 2`. | `Wk 2/4` + en delta-chip på planlinjen, når ugens konfiguration ændrer recepten (`RPE 8 → 8.5`). Fremryknings-prompt også fra Log ved første pas i en ny uge. `[KRÆVER EJERBESLUTNING]` (auto-fremrykning) |
+| **LA-12** | **LOW** | `ExerciseGridCard.kt:374-398`<br>`WorkoutSetRowComponents.kt:304-307,326-332` | **Delete-mode genbruger log-targettet.** `Remove Sets` har samme vægt som `Add Set` (12dp fra hinanden). I mode'n bliver ✓-kolonnen (samme x/y som log) til øjeblikkelig sletning (undo-snackbar findes). Exit-labelen `Done` står i rødt. | Slet pr. række via swipe/overflow; ✓-kolonnen er aldrig destruktiv; mode-toggle fjernes. |
+| **LA-13** | **LOW** | `DateStrip.kt:241-272` | **"Today" forsvinder fra striben**, så snart dagen har et pas: `dayLabel` vinder over `"Today"`. Samme celle viser `Today` i `top-light` (22:46) og `Upper 1…` i `top-dark` (22:50). Valgt + i dag = kun fyldt cirkel; intet skelner "i dag" fra "valgt". | I dag-markør uafhængig af etiketten (prik/understregning), eller `Today` vinder. |
+| **LA-14** | **MED** | `WorkoutSessionScreen.kt:94-96`<br>`WorkoutCalendarScreen.kt:238,625` | **`[UMÅLT PÅ SKÆRM]` Back kan ramme den forkerte handler.** Hver ACTIVE-side registrerer `BackHandler(enabled = true)`. Pager'en komponerer ±2 sider → op til 5 altid aktive handlere, registreret efter numpad-/udfold-handleren (`:238`). Hvis LIFO-rækkefølgen holder, giver Back med numpad åben dialogen "Leave this session? … Jump to today" — også når man står på i dag. | Verificér på enheden; én handler på skærmniveau med prioriteten numpad → udfoldet kort → forlad. |
+| **LA-15** | **LOW** | `CustomNumpad.kt:210-214`<br>`WorkoutSessionViewModel.kt:1384-1386`<br>`ProgressionEngine.kt:254` | STEP-tasterne (`onSurfaceVariant` på `surfaceContainerHighest`) = 5,35:1 i mørkt (tal-label < 7:1). To kilder til vægttrin: planen afrundes med `strategy.smallestIncrementKg` (JSON fra slot-oprettelsen), numpad-trinnene bruger `template.preferredIncrementKg` → `Plan: 111.25×8` på en Matrix-stak kan være uopnåelig `[UMÅLT]`. | STEP i `onSurface`; ét vægttrin pr. øvelse (skabelonens). |
+
+### Rettelser til tidligere ID'er (målt på log-active)
+
+| ID | Dom | Måling |
+|---|---|---|
+| L-01 | Bekræftet, nuanceret | Kollapset målt igen: listetop 481 → 248px (84,7dp). I dag beholder undertitlen `Today` (`expanded-bench`); andre dage mister datoen (`tomorrow-expanded`). |
+| L-02 | Bekræftet + skærpet | Pixel-diff `expanded-bench` vs `tomorrow-expanded`: eneste afvigelse er undertitlen, bbox [394,188][792,220], 4.448 px (lyst) / 4.376 px (mørkt). Blå fokus-✓ og `Finish workout` er identiske i morgen. |
+| L-03 | Delvist afkræftet | (1) Gælder ikke skabelon-forudfyldte sæt: værdierne er ægte og fede = 15,26:1 / 13,75:1 (`LoggingRepository.kt:436-449`). Ægte placeholder kun ved værdien 0 (`WorkoutSetRowComponents.kt:442`), token 5,18 / 6,66:1 (ikke 5,42 / 6,30). (2) Token-genberegnet: 6,07:1 lyst ✗ / 7,35:1 mørkt ✓ (ikke 6,64 / 6,76). (3) Afkræftet: et logget sætnummer bruger `onSurface` (`:222`) → 6,07 / 7,35:1, ikke 3,91 / 4,16. |
+| L-04 | Bekræftet (i dag: 2 knapper) | `Add Exercise` [44,1896][1036,2028] og `Finish workout` [44,2116][1036,2248], samme komponent, 32dp imellem (`scroll-1`). Den tredje knap kommer kun, når `!isToday` (`WorkoutSessionScreen.kt:297`). |
+| L-05 | Bekræftet, pkt. 3 rettet | (1) `:1146-1177` og (2) `:1320-1353` bekræftet. (3) Mellemrummet mellem NEXT og DONE er 8dp (`CustomNumpad.kt:162`), ikke 6dp. Tillæg: efter `NEXT` viser echo `"—"` (`currentValue = ""`, `:1314-1318`), mens cellen viser den gamle værdi `[UMÅLT PÅ SKÆRM]`. |
+| L-06 | Bekræftet | `SwipeToDismissBox` `WorkoutSetRowComponents.kt:138-186`, pager `WorkoutCalendarScreen.kt:622-626`. |
+| L-07 | Tal rettet, sev → LOW | Ringen = 3,21:1 lyst / 3,22:1 mørkt (token og pixel), ikke 3,11 / 3,77. Touch-targettet er hele kolonnen på 56×48dp (dump [838,729][992,861]); problemet er kun visuelt og ≥ 3:1. |
+| L-08 | Bekræftet + tillæg | `Last: … 125 …` klippes stadig ved x 673px. Tillæg: `Plan:` udelader antal sæt (`Plan: 46×8 @8` for 3 sæt; `WorkoutPageBuilders.kt:121-125`). |
+| L-09 | (1) bekræftet · (2)+(3) afkræftet | (2) I dag-ringen er fuld `primary` 1,5dp (`DateStrip.kt:217-220`) over `background` = 4,36:1 / 5,21:1 (pixel `#2563EB`/`#3B82F6`). (3) "—" bruger `RestDayMarkerAlpha` 0,77 / 0,85 (`Theme.kt:369-371`) = 4,74 / 5,74:1. |
+| L-10 | Bekræftet | Dump: baren er kun `scrollable` [0,270][1080,327], ikke klikbar. |
+| L-11 | Udvidet | Se LA-06: `nextDayTemplateId` er altid `days[0]`. |
+| L-13 | Pkt. 3 rettet | `Advance` vises kun, når `isLastSessionInWeek` (`PostSessionFlashScreen.kt:127,582`), og ligger bag en bekræftelsesdialog (`:128-149`). Restrisiko: grenen `weekSessionsTotal == 0` (`:127`), og at fremrykning kun kan ske dér (LA-11). |
+| L-16 | Udvidet | Fanen `History` (tom: `No previous notes`) har en fuldbredde fyldt `Close` [55,2094][1025,2226] (352,7×48dp) + header-X [893,1258][1025,1390]. |
+| L-17 | Afgrænset | Pkt. 1 gælder kun afsluttede kort; i en aktiv session har ⋮ 3 punkter (`Add notes`/`Swap exercise`/`Delete exercise`, 160×48dp). |
+| Bevar: `RestTimerBar` | Rettet | Knapperne er `−30`/`+30`/`Skip` (`ScaffoldBars.kt:165-183`), ikke ±15 s; mellemrum 6dp (`:105`). |
+
+### Bevar / fjern (aktiv session)
+
+**Bevar**
+- 1-tryks-log af et uændret sæt + automatisk fokus og udfoldning af næste øvelse (`WorkoutSessionScreen.kt:148-168`, `WorkoutSessionViewModel.kt:1236-1259`).
+- Forudfyldt vægt og reps fra planen (`LoggingRepository.kt:436-449`) — ikke RPE (LA-01).
+- Echo-strippen i numpad'en med felt + `Øvelse · Set n` (`CustomNumpad.kt:83-119`, `WorkoutCalendarScreen.kt:765-774`).
+- Back-off genberegnet fra det faktiske topsæt (`WorkoutSessionViewModel.kt:2437-2456`).
+- `Plan:` + `Last:` synlige i det udfoldede korthoved under logning (`ExerciseGridCard.kt:301-305`); live-celler ≥ 13,75:1.
+
+**Fjern / forenkl** `[KRÆVER EJERBESLUTNING]`
+- `Finish workout` som permanent bundbar under hele sessionen (`IronLogScaffold.kt:163,372-376`); behold topmenuens punkt + en dock-handling efter sidste sæt.
+- Forudfyldt RPE (`LoggingRepository.kt:441,449`).
+- `Remove Sets`-mode (`ExerciseGridCard.kt:390-398`) → sletning pr. række.
+- `Finish workout`-duplikatet i topmenuen, hvis dock-løsningen vælges (`IronLogScaffold.kt:280`).

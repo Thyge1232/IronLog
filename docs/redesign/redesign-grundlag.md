@@ -136,3 +136,14 @@
 | Kræver ejer før ændring: RPE-chip på topsæt (2a), auto-sync altid til (2b), assistance i deload (3) | `[KRÆVER EJERBESLUTNING]` |
 | Redesign gør synligt: blok/uge altid i Log, vurdering med begrundelse efter træning, hvilke slots der følger blokken | UI-runde, samme ViewModel-state |
 | Forfinelser kun med ja: dobbelt progression som ny `ProgressionStrategy`-variant (RpeAuto uændret), forslag om ugeskift | `[KRÆVER EJERBESLUTNING]` |
+
+### 5.7 Tillæg aktiv træning (`spor/spor3-log.md` §Tillæg, 15 fund LA-01…LA-15)
+
+| ID | Argon-dom |
+|---|---|
+| LA-01 (RPE-prefill logges ved ✓) | Dækket af ejerbeslutning 2a (ejer justerer hvert sæt) — ingen ændring; valgfri senere nedtoning af ikke-rørt RPE |
+| LA-06 (Start Workout på hviledag = dag 1) | Samme rod som PR-04 → Fase 0 spor C |
+| LA-02, LA-03, LA-04 (tommelfingerzone, 8dp mellem DONE/Skip/Finish, numpad skjuler rækker) | Redesign Log-runde (beslutning 4); bevar swipe-justering på celler |
+| LA-05, LA-10, LA-11 (back-off-række uden etiket, "Next:" dobbeltbetydning, periodisering kun som mærkat) | Redesign Log-runde; understøtter RD-R2-synlighed (blok/uge, vurdering) |
+| LA-07, LA-08, LA-09 (muskelbar uden dagens plan, noter skjult, én global hviletid) | Kandidater til målbillede; pause pr. øvelse kræver ejerbeslutning |
+
