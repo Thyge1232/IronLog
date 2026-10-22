@@ -265,11 +265,11 @@ ANALYTICS · LOG · PROGRAMS · LIBRARY · SETTINGS), `TrainingProgramNavHost.kt
 og `UserPreferencesRepository`. Styres via `Intent`-actions fra `WorkoutSessionViewModel`.
 Eneste baggrundsarbejde i appen — **ingen WorkManager, ingen netværk.**
 
-**`ui/components/` (21 filer)** — designsystemet: `IronLogButtons`, `IronLogRows` (462 l.), `GroupedCardItem` (grupperet kort-række, Library + Programs),
+**`ui/components/` (23 filer)** — designsystemet: `IronLogButtons`, `IronLogRows` (462 l.), `GroupedCardItem` (grupperet kort-række, Library + Programs),
 `IronLogTextField`, `IronLogSettingRow`, `IronLogSheetHeader`, `IronLogConfirmDialog`,
 `IndustrialStepper`, `IndustrialSectionCard`, `CompactIndustrialTopBar`, `CustomNumpad` (387 l.),
 `ChipColors`, `FlowChipGroup`, `MetaBadges`, `Skeleton`, `EmptyStates`, `FadeEdges`,
-`IronLogOverflowMenu` (⋮-menu: 16dp, løftet flade i mørkt, MenuBorder i lyst, målnavn-overskrift), `IncrementSelector`, `Formatters`, `LocalBottomBarPadding` (bundbarens højde; skærme under glasbaren lægger den til bund-contentPadding).
+`IronLogOverflowMenu` (⋮-menu: 16dp, løftet flade i mørkt, MenuBorder i lyst, målnavn-overskrift), `IronLogBottomSheet` (321 l.; sheet-skal, header/footer, `IronLogSelectableRow`/søg/chips), `MonoDigits` (mono kun på cifre; Program + Volume), `IncrementSelector`, `Formatters`, `LocalBottomBarPadding` (bundbarens højde; skærme under glasbaren lægger den til bund-contentPadding).
 
 **`ui/theme/Theme.kt` (917 l.)** — eneste sted farver og typeskala må defineres. Håndhævet
 maskinelt af `gradle/design-rules.gradle.kts` (regler `K13-fontsize`, `K-color-literal`, TouchRole, `checkDesignSync`),
