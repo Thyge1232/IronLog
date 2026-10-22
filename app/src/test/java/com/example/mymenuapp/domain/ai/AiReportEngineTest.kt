@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.analytics
+package com.example.mymenuapp.domain.ai
 
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
