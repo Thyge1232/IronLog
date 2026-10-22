@@ -114,6 +114,13 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 ### Test og tokenøkonomi
 
 - **ViewModel- og Room-testfælder (regel 4, 5, 6, 10, 27; detaljerne i `testing`):** del én `UnconfinedTestDispatcher`, stub hver `Flow` i `init{}`, brug aldrig `runTest`/`advanceUntilIdle()` på `WorkoutSessionViewModel` (brug `scheduler.runCurrent()`), og mock `db.withTransaction` via `mockkStatic` + `secondArg`.
+- **Token-disciplin i hovedsessionen (ejer 2026-10-22, målt spild samme dag):**
+  - En skill indlæses én gang pr. session; ved senere faseskift i samme session henvises til den uden nyt `Skill`-kald.
+  - Screenshots: beskær til det relevante udsnit (`ui-measure`/PIL) før `Read`; aldrig et helt 1080×2400-billede for at se én komponent.
+  - Flettekonflikter: vis kun markørlinjer og ±3 linjer (`grep -n -C3 '^<<<<<<<\|^=======$\|^>>>>>>>'`), aldrig hele blokke; union-løs med script.
+  - Ingen vente-loops eller polling, når en task-notifikation, `notify_when_idle` eller en peer-besked dækker samme hændelse.
+  - Mål grenens tilstand (`git log main..`) lige før en reviewer spawnes, så scope ikke skal rettes undervejs.
+  - Svar til ejeren: status som tabel eller ≤ 6 linjer; ingen gentagelse af tidligere svar.
 - **Tokenøkonomi og linjeloft (Argons ansvar):** grep først (`PROJEKTKORT.md` som indeks), læs kun relevante linjeudsnit, og kør `overlevering` ved kontekst ≥ 150k. Aktive filer i `docs/` må aldrig vokse uendeligt — **Argon** har pligt til løbende ved `laeg-agentarbejde-ind` og `overlevering` at flytte lukkede runder, gamle handoffs og ældre testrækker til `docs/arkiv/` (kontrolleres af `bash tools/open-items.sh`):
   - `docs/START-HER.md` ≤ **40 linjer** · `docs/baseline.md` ≤ **50 linjer** (kun de 5 nyeste rækker) · aktive `docs/<skærm>/{owner_decisions,implementation_log,qa-report}.md` ≤ **150 linjer** (kun faste beslutninger + de 2 nyeste runder).
 
