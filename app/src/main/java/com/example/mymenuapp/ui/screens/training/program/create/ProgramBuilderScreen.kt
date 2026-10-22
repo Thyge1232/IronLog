@@ -924,9 +924,6 @@ fun ProgramBuilderContent(
                     }
                 )
             }
-            // FUS-7 (fusionsplan §4): target-editoren hostes ikke længere her — den bor i
-            // cockpittet (WP3). FUS-9c: flag og openTargetEditor/closeTargetEditor slettet.
-
             AnimatedVisibility(
                 visible = uiState.activeInput != null,
                 enter = slideInVertically { it },
@@ -990,6 +987,8 @@ private fun dayHeaderIndex(
     expandedDayId: Long?,
     targetDayId: Long
 ): Int {
+    // Must mirror the item() order in ProgramBuilderContent: program_name_input,
+    // program_config, then per day day_spacer_* (i > 0), header_*, expanded exercise rows.
     var index = 0
     index++
     index++
