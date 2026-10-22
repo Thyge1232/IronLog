@@ -30,7 +30,7 @@ Før du rører en linje kode, skal du kun læse de linjeudsnit, din brief udpege
 3. **Coroutines & Flows:** Injicér altid `@Named("io_dispatcher")`, `@Named("default_dispatcher")`, `@Named("main_dispatcher")` og `TimeSource`. Beskyt kritiske loops med `Mutex` eller `Channel`.
 4. **Rapporter & AI-data:** Eksplicit `Locale.US` på al formatering (regel 28); valider eksterne patches med `AiPatchValidator`; brug `RpeAdherenceCalculator` og `OneRMCalculator`.
 5. **Kommentar-sanering (`0–3 linjer MAX`) & Nul AI-prosa:**
-   - I enhver fil du redigerer, SKAL du samtidig slette eller omskrive eksisterende kommentarblokke `> 3 linjer` (`0–3 linjer MAX`: kun *hvorfor* + fravalg; slet kommentarer der gentager koden eller historiske essays).
+   - I enhver fil du redigerer, gælder: udgangspunktet er 0 kommentarer; slet i hver redigeret fil alle kommentarer, der ikke er en ikke-indlysende invariant eller en pointer til en ejerbeslutning (kun til agenter, ejeren læser dem aldrig; højst 3 linjer; `AGENTS.md` §3 "Nul AI-prosa").
    - Log beslutninger og fravalg i `docs/<område>/owner_decisions.md` og `implementation_log.md` på maks. 8 linjer pr. post efter `docs/arkitektur/SKABELONER.md` §4 (`[AUTO-BESLUTTET — kræver ejer-review]`).
 6. **Skriv dækkende tests:** Domain med plain JUnit4; Repository med MockK (`mockkStatic("androidx.room.RoomDatabaseKt")`); ViewModel med delt `UnconfinedTestDispatcher` og `Turbine`. Falsificér testen mod grænseværdier.
 

@@ -18,7 +18,7 @@ En leverance er først færdig, når en læser uden samtalens kontekst kan efter
      ```bash
      python tools/detect_antipatterns.py <ændrede-filer>
      ```
-     Enhver eksisterende eller ny kommentarblok `> 3 linjer` (`PROSE_COMMENT_BLOCK`) i de rørte filer SKAL slettes eller forkortes til `0–3 linjer` før commit.
+     I de rørte filer udgangspunktet er 0 kommentarer; slet i hver redigeret fil alle kommentarer, der ikke er en ikke-indlysende invariant eller en pointer til en ejerbeslutning (kun til agenter, ejeren læser dem aldrig; højst 3 linjer; `AGENTS.md` §3 "Nul AI-prosa"); `PROSE_COMMENT_BLOCK` skal give 0 hits før commit.
    - **Fast Loop (subagent i worktree / del-leverance — ~5–12 sek.):**
      - Kør målrettet test: `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.<TestKlasse>"`
      - Ved UI-ændring på én skærm: `./gradlew designRules` + evt. `./gradlew verifyRoborazziDebug --tests "<BerørtScreenshotTest>"`

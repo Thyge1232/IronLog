@@ -16,14 +16,14 @@ Læs før du skriver:
 1. **Produktionskoden der testes.** Test adfærden, ikke linjerne. En test der ikke kan fejle, er ikke en test.
 2. **Eksisterende tests i samme lag.** Mønstrene står i `references/test-patterns.md` med konkrete referenceklasser.
 3. **`docs/baseline.md`.** Ejer testantallet. Et tal citeres herfra, aldrig fra en rapport.
-4. **`AGENTS.md` regler 4–6, 9–10, 27–28 & Kommentar-sanering (`0–3 linjer MAX`).** I enhver testfil eller produktionsfil du redigerer, sletter eller forkorter du eksisterende kommentarblokke `> 3 linjer` (`python tools/detect_antipatterns.py <ændrede-filer>` skal give `0` hits).
+4. **`AGENTS.md` regler 4–6, 9–10, 27–28 & Kommentar-sanering (`0–3 linjer MAX`).** I enhver testfil eller produktionsfil du redigerer, gælder: udgangspunktet er 0 kommentarer; slet i hver redigeret fil alle kommentarer, der ikke er en ikke-indlysende invariant eller en pointer til en ejerbeslutning (kun til agenter, ejeren læser dem aldrig; højst 3 linjer; `AGENTS.md` §3 "Nul AI-prosa") (`python tools/detect_antipatterns.py <ændrede-filer>` skal give `0` hits).
 
 ## 2. Arbejdsgang
 
 1. **Vælg lag.** Domain → plain JUnit4. Repository/UseCase → MockK. ViewModel → `MainDispatcherRule` + injiceret dispatcher + CashApp `Turbine` (`flow.test { awaitItem() }`) til `StateFlow`/`SharedFlow`. UI → Compose-test + Robolectric. Pixler → Roborazzi-`captureRoboImage`.
 2. **Del ÉN dispatcher.** `MainDispatcherRule`, konstruktørens injicerede io/default-dispatchers og `runTest` skal alle bruge præcis samme `UnconfinedTestDispatcher`-instans (regel 5). Uden det hænger `.debounce`/`.combine`-pipeliner på hver sin virtuelle klokke og assertionerne læser stale state.
 3. **Stub alt `init{}` rører.** Hver Flow en ViewModel kollekterer ved konstruktion stubbes med `flowOf(...)`. En manglende stub fejler en **anden** testklasse, ikke din egen (regel 10). Kør den fejlende klasse isoleret: passer den alene, er synderen en tidligere fil.
-4. **Skriv testen så den fejler ved forkert logik.** Assert det faktiske tal. Kommentar i testen må højst være `0–3 linjer` (kun *hvorfor* en grænse pinnes; ingen AI-prosa).
+4. **Skriv testen så den fejler ved forkert logik.** Assert det faktiske tal. Ingen kommentar, medmindre en agent ellers ville bryde testen (højst 3 linjer).
 5. **Ændrer runden produktionsadfærd, opdateres dens tests i samme runde.** Ellers er suite-grøn en løgn indtil næste kørsel.
 6. **Kør målrettet først:** `./gradlew testDebugUnitTest --tests "com.example.mymenuapp.<klasse>"`. Aldrig to gradle-kørsler samtidig (regel 9).
 7. **Kør fuld suite** `./gradlew testDebugUnitTest` og tæl med `./gradlew printTestCount` — tallet læses af parseren, aldrig af konsoloutput. Tjek `suites`: et tal langt under projektets normal betyder at sidste kørsel var filtreret.
