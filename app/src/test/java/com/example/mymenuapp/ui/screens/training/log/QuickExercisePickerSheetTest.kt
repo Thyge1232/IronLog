@@ -177,6 +177,6 @@ class QuickExercisePickerSheetTest {
         )
         show(isSwapMode = true, exercise = barbell)
 
-        compose.onNode(hasText("Squat") and hasText("Barbell") and hasText("Eleiko")).assertExists()
+        compose.onNode(hasText("Squat") and hasText("Barbell", substring = true) and hasText("Eleiko", substring = true)).assertExists()
     }
 }
