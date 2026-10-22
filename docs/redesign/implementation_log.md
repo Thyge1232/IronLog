@@ -15,4 +15,6 @@ Rækkefølge: 0.1 → 0.2 → spor A–F. Spor A, B, D, E kan køre parallelt (e
 | E | SYS-02 Cockpit-back lukker kun cockpit + flusher gem; S3-03 editor bruger `rotationDays` + valgt uges multiplier | `ProgramBuilderScreen.kt:181-199`, `VolumeCockpitScreen.kt:116`, `MuscleTargetEditorSheet.kt:224` | test: 8-dages rotation → editor = Cockpit-tal | — |
 | F | SYS-07 automatisk kopi før gendannelse; 6 manglende DataStore-nøgler i backup (`pinned_key_lift_ids`, `rest_timer_seconds`, `ai_selected_exercises`, `timer_beep_enabled`, `theme_mode`, `volume_cockpit_enabled`) | `BackupRepository.kt:114-129`, `BackupPayload.kt`, `UserPreferencesRepository.kt` | test: rund-tur backup→restore bevarer alle nøgler; gammelt backup-format kan stadig læses | efter C (`nextWorkoutIndex`) |
 
+Trin 0.1 [LUKKET 2026-10-22 — stikprøve 10 regler (opencode DeepSeek) 7/10; de 3 fejl (back-off-RPE-test, preview ikke grå, Cockpit-plan) efterprøvet i koden og rettet i `logik-inventar.md` v2; 14 `[UTESTET]` → trin 0.2]
+
 Fravalg i Fase 0: S3-08 (grid erstattes af kort, beslutning 5), AN-02/AN-04 (redesign, beslutning 7), L-05 (numpad, beslutning 4), S3-12 (lukket, beslutning 10).
