@@ -44,5 +44,6 @@ Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagen
    - Nævn `main`-hash, testtal og eventuelle åbne worktrees.
    - **Ufravigelig regel:** Slut ALTID beskeden med startlinjen alene i en kodeblok, klar til at kopiere ind i næste session:
      ```text
-     Læs docs/START-HER.md §0 og AGENTS.md. Genoptag ved punkt 1 under Åbent / Næste handling.
+     Læs docs/START-HER.md §0 og AGENTS.md. Skriv til de andre sessioner i projektet (ListAgents → SendMessage) før du rører worktrees, main eller Gradle. Genoptag ved punkt 1 under Åbent / Næste handling.
      ```
+   - Den nye session sender, før første skrivende handling, én besked til hver anden session i `ListAgents`: målt stand, plan (worktrees/gren/Gradle) og spørgsmålet "hvad rører du?" med `notify_when_idle: true`. Overlap → vent på svar.
