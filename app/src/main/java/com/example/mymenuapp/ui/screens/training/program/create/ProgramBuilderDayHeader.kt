@@ -87,7 +87,7 @@ fun DayHeader(
             Column {
                 RowTitle(text = day.name)
                 val count = day.exercises.size
-                RowSubtitle(text = "$count ${if (count == 1) "Exercise" else "Exercises"}")
+                RowSubtitle(text = "$count ${if (count == 1) "exercise" else "exercises"}")
             }
         },
         trailing = {
@@ -144,7 +144,7 @@ fun DayHeader(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Delete Day", color = MaterialTheme.colorScheme.error) },
+                            text = { Text("Delete day", color = MaterialTheme.colorScheme.error) },
                             leadingIcon = {
                                 Icon(
                                     Lucide.Trash2,

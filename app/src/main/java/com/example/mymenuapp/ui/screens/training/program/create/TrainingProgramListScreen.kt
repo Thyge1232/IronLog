@@ -147,7 +147,7 @@ fun TrainingProgramListScreen(
             .find { it.program.id == uiState.showDeleteConfirmForId }
             ?.program?.name ?: "this program"
         IronLogConfirmDialog(
-            title = "Delete Program?",
+            title = "Delete program?",
             body = "Permanently delete \"$deleteName\" and all associated training days?",
             confirmLabel = "Delete",
             onConfirm = {
@@ -212,7 +212,6 @@ fun TrainingProgramListScreen(
             CompactIndustrialTopBar(
                 title = "My Programs",
                 onBack = onBack
-                // actions removed – CREATE now in FAB
             )
         },
         floatingActionButton = {
@@ -319,7 +318,6 @@ fun TrainingProgramListScreen(
 
                 if (inactivePrograms.isNotEmpty()) {
                     item(key = "section_divider") {
-                        // Was a divider duplicating IronLogRow's own hairline; only the 16dp air remains.
                         Spacer(Modifier.height(16.dp))
                     }
                     stickyHeader(key = "inactive_header") {
@@ -543,7 +541,7 @@ fun ProgramRow(
                     // Tune, not Edit: the pencil is Rename below; this adjusts the program itself.
                     DropdownMenuItem(
                         modifier = Modifier.heightIn(min = 48.dp),
-                        text = { Text("Edit Program") },
+                        text = { Text("Edit program") },
                         leadingIcon = {
                             Icon(
                                 Lucide.SlidersHorizontal,

@@ -123,8 +123,6 @@ import java.util.Locale
 
 enum class SlotField { WEIGHT, SETS, REPS, RPE }
 
-// X1: Fade edges modifiers moved to ui/components/FadeEdges.kt.
-
 @Immutable
 data class ActiveInputTarget(
     val dayId: Long,
@@ -180,8 +178,6 @@ fun ProgramBuilderScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // FUS-6: cockpitEnabled-flagets eneste brug (række 5's ark/cockpit-valg) døde med WP6 —
-    // cockpittet åbnes altid nu. Selve flaget i VM slettes i WP9a.
     if (uiState.showVolumeCockpit) {
         VolumeCockpitScreen(
             onBack = { viewModel.closeVolumeCockpit() },
@@ -196,8 +192,7 @@ fun ProgramBuilderScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
 
-    // Back no longer needs intercepting to protect unsaved work — there is none. It only has to
-    // land an edit made inside the debounce window before the screen goes away.
+    // Land an edit made inside the debounce window before the screen goes away.
     BackHandler(enabled = uiState.isDirty) {
         viewModel.flushPendingSave()
         onBack()
@@ -222,9 +217,6 @@ fun ProgramBuilderScreen(
 
     LaunchedEffect(Unit) {
         viewModel.snackbarEvent.collect { event ->
-            // withRetry was set on both save-failure paths and read by nobody, so the message
-            // said "Check storage and retry" beside no way to retry — leaving the lifter to
-            // find the save button again with unsaved edits still in the builder.
             val result = snackbarHostState.showSnackbar(
                 message = event.message,
                 actionLabel = when {
@@ -343,8 +335,6 @@ fun ProgramBuilderContent(
 
     // Arkene lukkes ved første scroll, da brugeren scroller for at navigere i listen.
     LaunchedEffect(listState.isScrollInProgress) {
-        // FUS-9a: closePlannedVolumeSheet-kaldet døde med arket (WP9a); periodization-sheetet
-        // er builderens aktive redigeringsflade (B1) og lukkes stadig ved scroll.
         if (listState.isScrollInProgress) {
             actions.onPeriodizationDismiss()
         }
@@ -424,7 +414,7 @@ fun ProgramBuilderContent(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             val modeLabel = when {
-                uiState.isEditMode && uiState.originalIsActive -> "Editing Active Program"
+                uiState.isEditMode && uiState.originalIsActive -> "Editing active program"
                 uiState.isEditMode -> "Editing"
                 else -> "New program"
             }
@@ -480,7 +470,6 @@ fun ProgramBuilderContent(
             }
         },
         floatingActionButton = {
-            // FAB hidden when day is expanded or clean; shown when draft or dirty.
             val savePending =
                 uiState.originalProgramId == null || uiState.isDirty || uiState.isSaving
             if (uiState.activeInput == null && uiState.expandedDayId == null && savePending) {
@@ -497,7 +486,6 @@ fun ProgramBuilderContent(
                                     actions.onSaveProgramFinal()
                                 }
                             }
-                            // Explains why save was rejected if required fields are missing.
                             else -> {
                                 haptic.perform(TouchRole.REJECT)
                                 scope.launch {
@@ -561,7 +549,6 @@ fun ProgramBuilderContent(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomPadding + LocalBottomBarPadding.current)
             ) {
-                // 1. PROGRAM NAVN
                 item(key = "program_name_input") {
                     val isNameError = uiState.programName.isBlank() && uiState.isDirty
 
@@ -615,7 +602,6 @@ fun ProgramBuilderContent(
                     }
                 }
 
-                // 2. COMMAND CENTER (Konsolideret til én Surface)
                 item(key = "program_config") {
                     val weekConfig = uiState.blockType.weekConfig(uiState.weekInBlock)
                     IndustrialSectionCard(
@@ -666,9 +652,7 @@ fun ProgramBuilderContent(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        // MS-06: the row toggles directly. The sheet it used to open held one
-                        // switch duplicating this pill, under a title and a sentence that both
-                        // restated the label. Owner's call, 2026-08-13.
+                        // MS-06: the row toggles directly; the old sheet duplicated this pill (owner 2026-08-13).
                         IronLogSettingRow(
                             icon = Icons.Default.Sync,
                             label = "Auto-update weights",
@@ -684,9 +668,6 @@ fun ProgramBuilderContent(
                             AutoSyncStatusPill(on = uiState.autoSyncTargets)
                         }
 
-                        // 1dp, not 0.5dp: a half-dp line is sub-pixel on this device and
-                        // antialiases into the background, so it renders fainter than the token
-                        // says. See DividerHairline in Theme.kt.
                         HorizontalDivider(
                             thickness = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant
@@ -724,7 +705,6 @@ fun ProgramBuilderContent(
                     }
                 }
 
-                // Active program banner removed; top bar mode label conveys this info.
                 uiState.days.forEachIndexed { index, day ->
                     if (index > 0) {
                         item(key = "day_spacer_${day.id}") {
@@ -928,7 +908,6 @@ fun ProgramBuilderContent(
                 }
             }
 
-            // 5. PERIODIZATION SHEET
             if (uiState.showPeriodizationSheet) {
                 ProgramPeriodizationSheet(
                     current = ProgramPeriodization(
@@ -945,10 +924,6 @@ fun ProgramBuilderContent(
                     }
                 )
             }
-            // FUS-7 (fusionsplan §4): target-editoren hostes ikke længere her — den bor i
-            // cockpittet (WP3). FUS-9c: flag og openTargetEditor/closeTargetEditor slettet.
-
-            // 6. NUMPAD
             AnimatedVisibility(
                 visible = uiState.activeInput != null,
                 enter = slideInVertically { it },
@@ -1006,21 +981,21 @@ fun ProgramBuilderContent(
     }
 }
 
-// ─── Underkomponenter ───────────────────────────────────────────────────────
-
 /** Index of a day's sticky header in the LazyColumn for keypad auto-scroll. */
 private fun dayHeaderIndex(
     days: List<WorkoutDayDraft>,
     expandedDayId: Long?,
     targetDayId: Long
 ): Int {
+    // Must mirror the item() order in ProgramBuilderContent: program_name_input,
+    // program_config, then per day day_spacer_* (i > 0), header_*, expanded exercise rows.
     var index = 0
-    index++ // program_name_input
-    index++ // program_config
+    index++
+    index++
     days.forEachIndexed { i, day ->
-        if (i > 0) index++ // day_spacer_${day.id}
+        if (i > 0) index++
         if (day.id == targetDayId) return index
-        index++ // header_${day.id} — carries the column labels too when expanded
+        index++
         if (expandedDayId == day.id) {
             index += day.exercises.size
         }
