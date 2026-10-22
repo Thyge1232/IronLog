@@ -51,10 +51,9 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - [ÅBEN] Mono på ord: Copy workout-datoer, Custom date range-datoer, Periodization "2 backoffs @ -15% (85% load)", Cockpit "Intensification · Week 1 of 3".
 - [ÅBEN] Dobbelt 12dp under header i analytics-sheets (QA sl-analytics); footer-løse sheets uden nav-bar-inset (FullPrompt, AnalyticsExercisePicker, Strategy).
 - [ÅBEN] Subtitle i title-slot → `subtitle`-parameter (BrandPicker, MuscleTargetEditor, analytics-sheets).
-- [ÅBEN] Title Case-rester: menupunkter (Add Notes, Swap Exercise, Rename Day, ExerciseLibraryList-menu), "Rest Day", strategi-navne, "Week in Block".
+- [LUKKET 2026-10-22 — sentence case i menuer/dialoger/chips/undertekster (`50b7631`, `a8d98ee`); skærm-/korttitler, knapper og contentDescription beholder Title Case (ejer 2026-10-22)] Title Case-rester i menuer, dialoger, chips og undertekster.
 - [LUKKET 2026-10-21 — taget 22:24–22:25 under aktiv session, build `0ea4b43`] Notes, Swap, Targets: `r1-{menu,notes,swap,logmenu,targets,targets-discard}-dark.png`. Fund: Swap = radio-rækker + outlined søgefelt + muskel-faner (R2-LOG dækker); Targets-header: titel brydes i 2 linjer, undertekst 4 linjer, "Undo changes" + "Discard volume changes?" uden ændring (dirty-flag-fundet).
 - Før-billeder 22:27–22:30 (build `0ea4b43`): `r1-{librarymenu,programmenu,daymenu,renameday,buildergrid,gridmenu,cockpit}-dark.png`.
-- [ÅBEN] Title Case uden for R2-briefs: "Delete Day" (dag-menu), "Progression Strategy…" (grid-menu), grid-chips "Straight Sets"/"Block Sync" (enum-`displayName`?), "6 Exercises", "Program Builder"/"Editing Active Program", "Exercise Library", "Create Exercise" (`ExerciseLibraryScreen.kt:300,312`).
 - [ÅBEN] Mono på ord i cockpit: "Block Status", "Baseline W1:", "-13 sets" (`VolumeCockpitScreen.kt:536-600`).
 - [LUKKET 2026-10-22 — sentence case i Log-topmenu og bundknap (sl2-scaffold)] `nav/IronLogScaffold.kt:265,285,303,329` "Finish Workout"/"Edit Targets"/"Edit Sets"/"Done Editing"/"Delete Workout" → "Finish workout"/"Edit targets"/"Edit sets"/"Done editing"/"Delete workout"; `nav/ScaffoldBars.kt:62` "Finish workout".
 - [ÅBEN] `IronLogBottomSheet.kt`: skjul `SheetState` (fx `skipPartiallyExpanded: Boolean`) så kaldere ikke behøver `@OptIn` — 4 compile-fejl i SL runde 1.
@@ -68,7 +67,6 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 | Mono på ord | `DataFontFamily` på dato/ord | `CopyHistoryBottomSheet.kt:178,187` · `CustomDateRangeSheet.kt:298` · `ProgramBuilderSheets.kt:478` · `CycleStrip.kt:193` | grep |
 | Dobbelt 12dp | skal (`IronLogBottomSheet.kt:81`) + kalder | `CustomDateRangeSheet.kt:128` · `FullPromptSheet.kt:78` · `MetricHelpSheet.kt:54` | grep |
 | Nav-inset footer-løs | kun i footer-rækken | `IronLogBottomSheet.kt:99` | læst |
-| Title Case | rester | `ExerciseGridCard.kt:230,249,264` · `ExerciseLibraryList.kt:210-241` · `ProgramBuilderDayHeader.kt:130` · `ProgramBuilderGridAndSheets.kt:326,344` · `WorkoutCalendarComponents.kt:88` · `ProgramBuilderSheets.kt:149-181,369` · `EditExerciseScreen.kt:179` | grep |
 | Porte | 1059/106, 0 unit-fejl, 66/70 goldens røde | `docs/baseline.md` §1/§3 | `printTestCount` 2026-10-21 |
 
 Ét spor pr. filgruppe (parallelt, ingen fælles kildefiler; hovedbogen union-løses):
