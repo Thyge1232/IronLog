@@ -212,7 +212,6 @@ fun TrainingProgramListScreen(
             CompactIndustrialTopBar(
                 title = "My Programs",
                 onBack = onBack
-                // actions removed – CREATE now in FAB
             )
         },
         floatingActionButton = {
@@ -319,7 +318,6 @@ fun TrainingProgramListScreen(
 
                 if (inactivePrograms.isNotEmpty()) {
                     item(key = "section_divider") {
-                        // Was a divider duplicating IronLogRow's own hairline; only the 16dp air remains.
                         Spacer(Modifier.height(16.dp))
                     }
                     stickyHeader(key = "inactive_header") {

@@ -434,7 +434,6 @@ fun ExerciseGridRow(
     }
 }
 
-/** Explains derived Sets cell using [ProgressionEngine.calculatePreviewBackoffs]. */
 @Composable
 internal fun BackoffSetsInfoDialog(
     strategy: ProgressionStrategy.RpeAuto,
@@ -645,7 +644,6 @@ fun GridCell(
 }
 
 
-/** PB8: Auto-sync status indicator pill. */
 @Composable
 internal fun AutoSyncStatusPill(on: Boolean) {
     val bg = if (on) MaterialTheme.colorScheme.primaryContainer
