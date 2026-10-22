@@ -118,6 +118,7 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 ### Dokumentationsflow
 
 - **Luk hovedbogen i SAMME commit som rettelsen (`levering-og-efterproevning`):** enhver åben post i `docs/` opdateres i samme commit med et af de tre faste præfikser (så `bash tools/open-items.sh` kan parse dem): `[ÅBEN]`, `[AUTO-BESLUTTET — kræver ejer-review]` eller `[LUKKET <dato> — <hvorfor>]`. Når en runde eller handoff er lukket, arkiverer Argon den til `docs/arkiv/`.
+- **Én kilde pr. fakta, kun det der bruges (ejer 2026-10-22):** et faktum skrives ét sted i `docs/`; andre steder henviser med `fil:linje`. En eksisterende post lukkes eller rettes frem for at skrive en ny. Fravalg dokumenteres kun, hvis en agent ellers ville bygge det. Intet dokumenteres, som ingen agent eller ejer læser.
 - **Rundens scope udvides ikke undervejs:** nye fund under bygning skrives som kandidatfund i `docs/<område>/implementation_log.md` og bygges ikke uden ejerbeslutning.
 
 ## 4. Det gør vi ikke
