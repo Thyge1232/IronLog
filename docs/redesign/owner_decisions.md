@@ -10,6 +10,7 @@ Grundlag: `docs/redesign/redesign-grundlag.md` (§5 = Argon-review). Delrapporte
 | RD-R2 | Progression og periodisering bevares (ejer bruger dem aktivt). Frosset under redesign: `domain/ProgressionEngine.kt`, `domain/BlockType.kt`, `domain/ProgressionStrategy.kt`, `adjustStrategyForBlock` (`WorkoutPageBuilders.kt:140`), `WorkoutSessionViewModel.finishWorkout` (`:3062`), `LoggingRepository.completeWorkoutAndProgressTargets`. Ændring kræver egen ejerbeslutning. |
 | RD-R3 | Logik-inventar (`docs/redesign/logik-inventar.md`) skrives før alt andet; regler uden test får karakteriseringstest i Fase 0. |
 | RD-R5 | Redesignet bygges som separat app på den langlivede gren `redesign` (worktree `E:/ironlog-redesign`) med `applicationId` `com.example.ironlog.redesign` og navnet "IronLog Redesign" — egen database; data kopieres ind via backup fra den gamle app → gendan i den nye. Den gamle app (`com.example.ironlog`, `main`) bevares urørt; der installeres intet over den uden ejerens ord (ejer bruger den 2026-10-23). `applicationId`-ændringen rulles tilbage, når redesignet en dag erstatter den gamle. |
+| RD-R6 | Fase 0-fejlrettelser lander på `main` (den gamle app) og hentes ind på `redesign`. Installation på telefonen kun når ejeren beder om det. |
 | RD-R4 | Husregler (`DESIGN.md`, `PRODUCT.md`, tidligere `owner_decisions`) må udfordres i redesignet; telefon-/datasikkerhed gælder fuldt. |
 
 ## Beslutninger 1–10 (ejer 2026-10-22)
