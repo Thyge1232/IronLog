@@ -127,10 +127,9 @@ fun AiExportScreen(
 
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
-    // UI2-#16: løftet hertil fra AdvancedOptionsContent, som ikke findes længere.
     var showMetricHelp by rememberSaveable { mutableStateOf(false) }
 
-    // A#2: sekventiel collect = ingen stacked snackbars; errorMessage blev aldrig collectet før.
+    // Sequential collect: avoids stacked snackbars.
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let {
             snackbarHostState.showSnackbar(message = it, duration = SnackbarDuration.Long)
@@ -153,9 +152,7 @@ fun AiExportScreen(
                     }
                 }
                 is ExportEvent.ShowUndoAll -> {
-                    // Uden forgrening på om arket er åbent: `clearAllExercises()` har
-                    // præcis ét kaldssted, og det ligger i arket. To hosts der begge
-                    // kunne vise den, ville dele ét event uden replay mellem sig.
+                    // Two hosts would share the event without replay; clearAll only has one caller.
                     val result = pickerSnackbarHostState.showSnackbar(
                         message = event.message,
                         actionLabel = "Undo",
@@ -226,7 +223,6 @@ fun AiExportScreen(
             }
         )
     }
-    // FIX: Custom date sheet blev aldrig renderet.
     if (showCustomRange) {
         val today = LocalDate.now()
         val presets = periodPresets(today)
@@ -245,7 +241,6 @@ fun AiExportScreen(
         MetricHelpSheet(onDismiss = { showMetricHelp = false })
     }
 
-    // FIX: Exercise picker blev aldrig renderet.
     if (uiState.isExercisePickerVisible) {
         AiExportExercisePickerSheet(
             uiState = uiState,
@@ -258,7 +253,6 @@ fun AiExportScreen(
         )
     }
 
-    // FIX: Privacy-gate uden UI gav døde knapper på first run.
     if (uiState.showPrivacyDialog) {
         IronLogConfirmDialog(
             title = "Export Prompt",
@@ -529,7 +523,6 @@ private fun TrendExerciseSection(
     ) {
         if (selectedIds.isEmpty()) {
             Text(
-                // A11: "click" på en telefon.
                 "No exercises selected — tap Add exercise to pick",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
@@ -580,8 +573,6 @@ private fun TrendExerciseSection(
 
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
-// UI2-#16: sektionsnavnet bæres af korttitlen; ingen ekstra horizontal-padding.
-
 @Composable
 private fun ResponseLanguageContent(
     config: ExportConfig,
@@ -602,8 +593,6 @@ private fun ResponseLanguageContent(
     }
 }
 
-// A9: chippen viste enum-navnet råt ("En"/"Da"). Alle andre chips er ord, og dette
-// var det eneste sted der krævede at afkode en forkortelse.
 private fun localeLabel(locale: PromptLocale): String = when (locale) {
     PromptLocale.En -> "English"
     PromptLocale.Da -> "Dansk"
@@ -720,8 +709,6 @@ private fun PromptPreviewWithExportSection(
             Text(
                 text = annotatedPreview,
                 modifier = Modifier.padding(12.dp),
-                // P-småfund: was bodySmall.copy(13sp/18sp) — a private tier between
-                // bodySmall and bodyMedium that nothing else uses (K13).
                 style = MaterialTheme.typography.bodySmall,
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis
@@ -730,10 +717,7 @@ private fun PromptPreviewWithExportSection(
 
         HorizontalDivider(thickness = 1.dp, color = outlineVariantColor)
 
-        // 3. M3-farveintegrerede eksportknapper
         val primaryKey = lastUsedDestination ?: "gemini"
-        // A8: linjen gentog knappen under sig, i mono. Slettet (regel 26); samme
-        // mono-drift blev rettet i PeriodPresetsRow ved UI2-#16.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -803,8 +787,6 @@ private fun PeriodPresetsRow(
     val today = remember { LocalDate.now() }
     val presets = remember(today) { periodPresets(today) }
     val isCustom = currentRange != null && presets.none { it.second == currentRange }
-    // UI2-#16: ordet udledes af state: WeeklyVolumeData.label er kun sat når rotations-opdeling blev brugt,
-    // ellers falder exporten tilbage til kalenderuger.
     val bucket = if (isRotationBased) "rotation" else "calendar week"
     val helpText = remember(currentRange, presets, isCustom, today, bucket) {
         val shortFmt = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
@@ -850,7 +832,6 @@ private fun PeriodPresetsRow(
             )
         }
         if (helpText != null) {
-            // UI2-#16: proportional (ikke mono) som granularity-forklaringen; ingen tabeldata.
             Text(
                 text = helpText,
                 style = MaterialTheme.typography.bodyMedium,
@@ -964,8 +945,7 @@ private fun AiImportSection(
                     ) {
                         Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        // GOLD-03: "Paste" frem for "Paste from clipboard"; Clip klippede labelen når ANALYZE tog weight(0.6f).
-                        // Ikonet bærer resten.
+                        // "Paste" keeps the label from clipping when ANALYZE takes weight(0.6f).
                         Text("Paste", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     }
 
