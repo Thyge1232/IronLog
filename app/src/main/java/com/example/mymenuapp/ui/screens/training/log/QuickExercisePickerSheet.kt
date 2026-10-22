@@ -17,8 +17,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -28,10 +26,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -122,20 +122,10 @@ fun QuickExercisePickerSheet(
             IronLogSheetHeader(
                 onClose = onDismiss,
                 icon = Lucide.Dumbbell,
-                closeContentDescription = if (isSwapMode) "Close swap exercise" else "Close add exercises"
+                closeContentDescription = if (isSwapMode) "Close swap exercise" else "Close add exercises",
+                subtitle = if (isSwapMode && replacing != null) "Replacing ${replacing.name}" else null
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(if (isSwapMode) "Swap exercise" else "Add exercises")
-                    if (isSwapMode && replacing != null) {
-                        Text(
-                            text = "Replacing ${replacing.name}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                Text(if (isSwapMode) "Swap exercise" else "Add exercises")
             }
         },
         footer = {
@@ -312,10 +302,7 @@ fun QuickExercisePickerSheet(
                                     isSelected = id in selectedIds,
                                     isSingleSelect = isSwapMode,
                                     lastPerformanceLabel = lastPerformanceLabel(meta, today),
-                                    onClick = {
-                                        haptic.perform(TouchRole.TICK)
-                                        onToggle(id)
-                                    })
+                                    onClick = { onToggle(id) })
                             }
                         }
                     }
@@ -341,8 +328,7 @@ private fun ExercisePickerRow(
         shownEquipment?.displayLabel(),
         exercise.brand?.takeIf { it.isNotBlank() },
         lastPerformanceLabel
-    ).joinToString("
-").ifEmpty { null }
+    ).joinToString("\n").ifEmpty { null }
     IronLogSelectableRow(
         selected = isSelected,
         onClick = onClick,

@@ -80,4 +80,5 @@ Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt
 - Quick picker: søg → `IronLogSheetSearchField`, chips → `IronLogSheetFilterChip` (label String; fed-/labelStyle falder), rækker → `IronLogSelectableRow` (Role Checkbox/RadioButton; brand/udstyr/sidst-udført som linjeskiftet supportingText). Filter-/søgestate uændret.
 - `CopyHistoryBottomSheet`: `DataFontFamily` fjernet fra dato/år. Sentence case: `ExerciseGridCard` (4 menupunkter), `WorkoutCalendarComponents` "Rest day".
 - `subtitle =` i stedet for Column i title-slot: Template picker, `ExerciseNotesSheet`, `PostWorkoutSurveySheet`.
-- Fravalg: "Replacing X"-undertekst i picker (ikke i brief) · multiselect-firkant fjernet (valgt = flueben i række). Kommentarblokke >3 linjer: 0 tilbage. [UMÅLT] kompilering/render.
+- Fravalg: multiselect-firkant fjernet (valgt = flueben i række). Kommentarblokke >3 linjer: 0 tilbage. [UMÅLT] kompilering/render.
+- Review 2026-10-22: rå linjeskift i `joinToString` (kompilerede ikke) → `"\n"`; `getValue`/`setValue` genindsat (`by`-delegater); dobbelt haptik ved rækketryk fjernet; swap-header `subtitle = "Replacing …"` (SL-03b). Ryd-søgning afhænger af `agents/sl2-analytics` (`IronLogSheetSearchField`-ryd-knap).
