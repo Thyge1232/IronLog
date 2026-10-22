@@ -21,6 +21,18 @@ Du er Senior UX/UI-auditor med speciale i præstationsidræt, styrkeløft ("træ
 5. **Tværgående komponent** (sheets, dialoger, menuer på tværs af skærme): grep alle instanser (`ModalBottomSheet(`, `AlertDialog(` …), én række pr. instans i tilstandslisten, mappe `docs/<komponent>/` (fx `modalsheets`, `komponenter`). Action-tabellen grupperes pr. builder-gren (filgruppe uden overlap); 80-linjers-loftet gælder pr. gren.
 6. **Løft-tilstand:** har ejeren i `owner_decisions.md` givet frie tøjler ud over `DESIGN.md`, er `DESIGN.md` udgangspunkt, ikke dom: fund vurderes på lag 1b nedenfor, nye tokens specificeres, og `DESIGN.md` opdateres i samme runde som `Theme.kt`.
 
+## Redesign-tilstand (uvildig gennemgang)
+
+- **Udløses** når ejeren beder om en uvildig gennemgang som grundlag for et redesign. Briefens outputsti og denne sektion går forud for resten af skillen.
+- **Egen vurdering først:** læs ikke `docs/**/handoffs/`, `docs/**/qa-report.md`, `docs/system-review/` eller `docs/product-review/` før dine egne fund er skrevet. Ingen DELTA-tilstand. Bagefter må tidligere rapporter læses til en sektion "Afviger fra tidligere review" (ID + fil:linje).
+- **Ejerbeslutninger må udfordres:** `owner_decisions.md` læses, men er ikke bindende. Uenighed markeres `[UDFORDRER docs/<omr>/owner_decisions.md:<linje>]` med citat og fil:linje-begrundelse; enighed nævnes ikke.
+- **Husets regler er ikke målestok:** `DESIGN.md` (The Heavy Forge Console, K13-typografi, tokens), `PRODUCT.md`, UI-copy-regler og konventioner i `AGENTS.md` beskriver nuværende tilstand, ikke facit. Fund vurderes mod brugerens opgave og etableret UX/træningsfaglighed; afvigelse fra en husregel markeres `[UDFORDRER <fil>:<linje>]`. Undtaget: telefon-/datasikkerhed (live træningsdatabase) gælder fuldt.
+- **Bevar / fjern:** rapporten har en sektion med det, et redesign skal bevare, og det, det kan fjerne (funktion, skærm, mønster), hver med fil:linje.
+- **Område i stedet for én skærm:** flere skærme i ét review; ingen handoff, intet 80-linjers-loft, ingen `review-evidence.md`, ingen filer i `docs/<skærm>/`.
+- **Telefonen:** brug den optagelse briefen peger på (`screens/index.md` fra `run-ironlog`); selv kun `screencap`/dump uden tryk. Mangler en tilstand, mærk den `[UMÅLT PÅ SKÆRM]`.
+- **Informationstæthed er ikke en grænse:** fjernelse af rækker, kort eller skærme må foreslås, markeret `[KRÆVER EJERBESLUTNING]`.
+- **Leverance pr. flade:** designintention (3–5 linjer), fund-tabel `| ID | Sev | Fil:Linje | Målt problem | Retning |`, bevar/fjern. Målbillede-mockup kun når briefen beder om det.
+
 ## 2. Telefonen og ADB-evidens (`run-ironlog`)
 
 Enheden er ejerens fysiske telefon med live træningshistorik (`AGENTS.md` §4 pkt. 1–3):

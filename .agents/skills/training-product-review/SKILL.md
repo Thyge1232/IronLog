@@ -15,6 +15,15 @@ Systemisk analyse af IronLog som ét samlet træningssystem for erfarne styrkel�
 4. **Du starter uden samtalens kontekst.** Alt der kun er sagt mundtligt findes ikke.
 5. **Progressive Disclosure:** Detaljerede specifikationer, matricer og skabeloner findes i `references/` og `scripts/`. Læs dem ved behov.
 
+## Redesign-tilstand (uvildig gennemgang)
+
+- **Udløses** når ejeren beder om en uvildig gennemgang som grundlag for et redesign. Briefens outputsti og denne sektion går forud for resten af skillen.
+- **Egen vurdering først:** læs ikke `docs/**/handoffs/`, `docs/**/qa-report.md`, `docs/system-review/` eller `docs/product-review/` før dine egne fund er skrevet. Ingen DELTA-tilstand. Bagefter må tidligere rapporter læses til en sektion "Afviger fra tidligere review" (ID + fil:linje).
+- **Ejerbeslutninger må udfordres:** `owner_decisions.md` læses, men er ikke bindende. Uenighed markeres `[UDFORDRER docs/<omr>/owner_decisions.md:<linje>]` med citat og fil:linje-begrundelse; enighed nævnes ikke.
+- **Husets regler er ikke målestok:** `DESIGN.md` (The Heavy Forge Console, K13-typografi, tokens), `PRODUCT.md`, UI-copy-regler og konventioner i `AGENTS.md` beskriver nuværende tilstand, ikke facit. Fund vurderes mod brugerens opgave og etableret UX/træningsfaglighed; afvigelse fra en husregel markeres `[UDFORDRER <fil>:<linje>]`. Undtaget: telefon-/datasikkerhed (live træningsdatabase) gælder fuldt.
+- **Bevar / fjern:** rapporten har en sektion med det, et redesign skal bevare, og det, det kan fjerne (funktion, skærm, mønster), hver med fil:linje.
+- Fund-loftet hæves fra 8 til 15. Sektion 5 "Do Not Build" bliver "Do Not Build — enig/udfordret".
+
 ---
 
 ## Det 6-Fasede Workflow
