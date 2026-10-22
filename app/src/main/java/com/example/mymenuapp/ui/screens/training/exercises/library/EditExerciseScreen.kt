@@ -538,7 +538,6 @@ fun EditExerciseScreen(
                 modifier = Modifier
                     .fillMaxWidth()
             )
-            // Gennemsigtig overlay for at fange klik over hele feltet
             Box(
                 modifier = Modifier
                     .matchParentSize()
