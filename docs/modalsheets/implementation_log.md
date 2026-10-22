@@ -81,3 +81,16 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - Efter hver fletning: `./gradlew compileDebugKotlin`; slut: fuld port én gang, røde goldens ≤ 70.
 
 Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt:119`, `PostWorkoutSurveySheet.kt:112`, `QuickExercisePickerSheet.kt:131`, `CustomProgressionBottomSheet.kt:181`, `MuscleTargetEditorSheet.kt:145`) · `LocalDate.now()` · enum-`displayName` (bruges i `AiReportEngine.kt:280`) · re-record af goldens.
+Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt:119`, `PostWorkoutSurveySheet.kt:112`, `QuickExercisePickerSheet.kt:131`, `CustomProgressionBottomSheet.kt:181`, `MuscleTargetEditorSheet.kt:145`) · Targets "Discard"-fund (egen fejlrettelse) · `LocalDate.now()` · enum-`displayName` (bruges i `AiReportEngine.kt:280`) · re-record af goldens.
+
+### SL runde 2 (sl2-analytics) — 2026-10-21
+- Byggestige: trin 2 (`IronLogSelectableRow`/`SearchField`/`FilterChip`/`subtitle` findes). Ingen nye komponenter.
+- `IronLogBottomSheet.kt`: indholdskolonne får `navigationBarsPadding()` + 16dp bund når `footer == null`.
+- `KeyLiftPickerSheet`, `AnalyticsExercisePickerSheet`, `AiExportExercisePickerSheet`: Card/Checkbox/ramme/grid → `IronLogSelectableRow` i `LazyColumn` (Checkbox-rolle ved flervalg); søgefelt → `IronLogSheetSearchField` (uden clear-knap); "Select logged"/"Clear all" → `IronLogSheetFilterChip` (alpha 0.4 + guard når inaktiv).
+- Picker-rækker: udstyr, brand og sessionsantal samlet i `supportingText` (`MetaBadges`/kalenderikon udgår i sheets); mono på tal i undertekst udgår (subtitle er String).
+- Dobbelt 12dp fjernet: `CustomDateRangeSheet`, `FullPromptSheet`, `MetricHelpSheet`, `LogBodyweightSheet`, picker-kolonner. Dato uden `DataFontFamily`.
+- `subtitle =` i 6 sheets (KeyLift, AnalyticsExercisePicker, AiExportExercisePicker, LogBodyweight; øvrige havde ingen undertekst).
+- [ÅBEN] Ikke kompileret/renderet (ingen Gradle); Argon kører `compileDebugKotlin` + Roborazzi.
+- Review-rettelser: `IronLogSheetSearchField` fik ryd-knap (Lucide `X`, 48dp) igen; udstyr vises som kode (`equipmentShortCode`, ikke `BARBELL`); "1 session" ental; dobbelt 16dp bund i `AnalyticsExercisePickerSheet` fjernet; ubrugte imports.
+- Kandidatfund (R2-LIB): `BrandPickerBottomSheet.kt:243`, `EditExerciseScreen.kt:669`, `ExerciseLibraryScreen.kt:524` har egen `Spacer(navigationBarsPadding().height(8.dp))` i footer-løst sheet — inset forbruges af skallen, men 8dp lægges oven i skallens 16dp; fjernes i R2-LIB.
+- Kandidatfund: "Select logged"/"Clear all" er handlinger i `IronLogSheetFilterChip` (Checkbox-rolle, selected=false, alpha 0.4 uden disabled-semantik).

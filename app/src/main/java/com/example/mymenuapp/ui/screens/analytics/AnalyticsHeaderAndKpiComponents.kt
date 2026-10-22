@@ -1,8 +1,5 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,30 +15,22 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -70,11 +59,11 @@ import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.domain.FormGapCalculator
 import com.example.mymenuapp.domain.ReadinessIcon
 import com.example.mymenuapp.domain.ReadinessVerdict
+import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.IronLogTextField
-import com.example.mymenuapp.ui.components.MetaBadges
+import com.example.mymenuapp.ui.components.IronLogSheetSearchField
+import com.example.mymenuapp.ui.components.equipmentShortCode
 import com.example.mymenuapp.ui.theme.DataFontFamily
-import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -84,9 +73,6 @@ import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.signalRoleForDelta
 import com.example.mymenuapp.ui.theme.toSignalRole
 import java.util.Locale
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import com.composables.icons.lucide.Dumbbell
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
@@ -475,25 +461,13 @@ internal fun AnalyticsExercisePickerSheet(
     onSelect: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
     var searchQuery by remember { mutableStateOf("") }
     val filtered = remember(exercises, searchQuery) {
         val base = if (searchQuery.isBlank()) exercises
         else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
         base.sortedWith(compareByDescending<ExerciseOption> { it.sessionCount > 0 }.thenBy { it.name })
     }
-    val summary = remember(exercises) {
-        buildAnnotatedString {
-            withStyle(SpanStyle(fontFamily = DataFontFamily, fontFeatureSettings = "tnum")) {
-                append("${exercises.count { it.sessionCount > 0 }}")
-            }
-            append("/")
-            withStyle(SpanStyle(fontFamily = DataFontFamily, fontFeatureSettings = "tnum")) {
-                append("${exercises.size}")
-            }
-            append(" with data")
-        }
-    }
+    val withData = remember(exercises) { exercises.count { it.sessionCount > 0 } }
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -501,44 +475,26 @@ internal fun AnalyticsExercisePickerSheet(
             IronLogSheetHeader(
                 onClose = onDismiss,
                 icon = Lucide.Dumbbell,
+                subtitle = "$withData/${exercises.size} with data",
                 closeContentDescription = "Close exercise picker"
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Select exercise",
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    Text(
-                        text = summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = "Select exercise",
+                    modifier = Modifier.semantics { heading() }
+                )
             }
         }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .padding(top = 12.dp, bottom = 16.dp),
+                .weight(1f),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            IronLogTextField(
-                value = searchQuery, onValueChange = { searchQuery = it },
-                placeholder = { Text("Search exercises...") }, singleLine = true,
-                leadingIcon = { Icon(Icons.Default.Search, null) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(
-                                Icons.Default.Close,
-                                contentDescription = "Clear search"
-                            )
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
+            IronLogSheetSearchField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = "Search exercises"
             )
 
             if (filtered.isEmpty()) {
@@ -555,110 +511,22 @@ internal fun AnalyticsExercisePickerSheet(
                     )
                 }
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 148.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f)
                 ) {
                     items(filtered, key = { it.id }) { ex ->
                         val isSelected = ex.id == selectedId
-                        Card(
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                onSelect(ex.id)
-                            },
-                            shape = IronLogCompactShape,
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
-                            ),
-                            border = if (isSelected) BorderStroke(
-                                2.dp,
-                                MaterialTheme.colorScheme.primary
-                            ) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 64.dp)
-                                .semantics {
-                                    stateDescription = if (isSelected) "Selected" else "Not selected"
-                                }
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(
-                                    horizontal = 12.dp,
-                                    vertical = 8.dp
-                                )
-                            ) {
-                                Row(verticalAlignment = Alignment.Top) {
-                                    Text(
-                                        text = ex.name, style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .border(
-                                                width = 2.dp,
-                                                color = if (isSelected) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                shape = CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (isSelected) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(10.dp)
-                                                    .background(
-                                                        MaterialTheme.colorScheme.primary,
-                                                        CircleShape
-                                                    )
-                                            )
-                                        }
-                                    }
-                                }
-                                Spacer(Modifier.weight(1f))
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    MetaBadges(equipment = ex.equipment, brand = ex.brand)
-                                    if (ex.sessionCount > 0) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.CalendarMonth,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(12.dp),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                            Text(
-                                                text = "${ex.sessionCount}",
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontFamily = DataFontFamily,
-                                                    fontFeatureSettings = "tnum"
-                                                ),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    } else {
-                                        Text(
-                                            text = "no data",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
+                        val usage = when (ex.sessionCount) { 0 -> "no data"; 1 -> "1 session"; else -> "${ex.sessionCount} sessions" }
+                        IronLogSelectableRow(
+                            selected = isSelected,
+                            onClick = { onSelect(ex.id) },
+                            supportingText = listOfNotNull(ex.equipment?.let(::equipmentShortCode), ex.brand, usage).joinToString(" · "),
+                            modifier = Modifier.semantics {
+                                stateDescription = if (isSelected) "Selected" else "Not selected"
                             }
+                        ) {
+                            Text(text = ex.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

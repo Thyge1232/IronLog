@@ -30,11 +30,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Scale
@@ -73,17 +70,9 @@ fun LogBodyweightSheet(
             }
         )
     }
-    val latestSummary = remember(latestBodyweight) {
-        if (latestBodyweight != null && latestBodyweight > 0f) {
-            buildAnnotatedString {
-                append("Latest: ")
-                withStyle(SpanStyle(fontFamily = DataFontFamily, fontFeatureSettings = "tnum")) {
-                    append(String.format(Locale.US, "%.1f", latestBodyweight))
-                }
-                append("\u00A0kg")
-            }
-        } else null
-    }
+    val latestSummary = if (latestBodyweight != null && latestBodyweight > 0f) {
+        "Latest: ${String.format(Locale.US, "%.1f", latestBodyweight)} kg"
+    } else null
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -92,21 +81,13 @@ fun LogBodyweightSheet(
             IronLogSheetHeader(
                 onClose = onDismiss,
                 icon = Lucide.Scale,
+                subtitle = latestSummary,
                 closeContentDescription = "Close bodyweight"
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Log bodyweight",
-                        modifier = Modifier.semantics { heading() }
-                    )
-                    if (latestSummary != null) {
-                        Text(
-                            text = latestSummary,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                Text(
+                    text = "Log bodyweight",
+                    modifier = Modifier.semantics { heading() }
+                )
             }
         },
         footer = {
@@ -123,7 +104,7 @@ fun LogBodyweightSheet(
         }
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             val dateLabel = remember(selectedDate) {
