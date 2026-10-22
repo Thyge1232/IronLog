@@ -2,28 +2,25 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via opencode v1 `--attach` (`AGENTS.md`). Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-22 (aften)
+## 0. Status ved sessionsskifte, 2026-10-22 (nat)
 
-- **Stand & Worktrees:** `main` @ `c25957f` (+ denne commit), 80 commits foran `origin/main` (ikke pushet). `git worktree list`: kun `E:/Ironlog`. Mapperester at slette manuelt: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`, `E:/sl-misc-review-tmp.txt`.
-- **Testtal & Porte:** fuld port 2026-10-22 på `76a0d87`: **1061 tests / 106 suites**, `assembleDebug` + `designRules` + `checkDesignSync` grønne, **68 / 70 goldens røde** (`docs/baseline.md` §3, re-record ikke planlagt). 1 unit-fejl (`QuickExercisePickerSheetTest`) rettet i `dbee42e`; kun klassen genkørt — hele suiten efter rettelsen **[UMÅLT]**.
+- **Stand & Worktrees:** `main` @ `98de2b9` (+ denne commit), 95 commits foran `origin/main` (ikke pushet). `git worktree list`: kun `E:/Ironlog`. Mapperester at slette manuelt: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`, `E:/sl-misc-review-tmp.txt`.
+- **Testtal & Porte:** fuld port 2026-10-22 på `98de2b9`: **1061 tests / 106 suites, 0 unit-fejl**, `assembleDebug` + `designRules` + `checkDesignSync` grønne, **68 / 70 goldens røde** (`docs/baseline.md` §3, re-record ikke planlagt).
 - **Udført:**
-  - SL runde 2 flettet: analytics `0120807`, library `6b85e4c`, log `b815f1a`, scaffold `675a3db`, program-volume + R2-PV2 `5b855aa`.
-  - MN-05 løftet ⋮-menuflade (16dp, `#2E2E2E` mørkt uden kant): `9c48ccb` (ejer) → `76a0d87`.
-  - Forældede SL runde 1-poster lukket `9c31ba2`; runde 2-QA/re-record droppet (ejer) `7930b84`.
-  - Regler: skill-kald ved hvert faseskift `6005763`; token-disciplin `5816502`; kommentarer kun til agenter (0 som udgangspunkt) `386aca9`; compile i worktree før review + AGENTS.md 151 → 128 linjer `c2de59e`; løbende refaktorering `df58b53`; `merge=union` på `implementation_log.md` `59098bd`; overlevering skriver til andre sessioner `4b0e841`.
+  - Title Case → sentence case i menuer/dialoger/chips/undertekster: `50b7631` (library), `a8d98ee` (program). Skærm-/korttitler, knapper og contentDescription beholder Title Case (ejer).
+  - SL-A, SL-A2, SL-B-AN ejer-review lukket (behold som bygget) `dacd4d5`.
+  - `AiReportEngine` + `ExportConfig` + `AiReportInputs` → `domain/ai/` `98de2b9`.
+  - Kontrastfund målt på telefon, ingen brud: strategi-ikon `primary`/`primaryContainer` mørkt 3,13:1 (ikon, krav 3:1); nav-label valgt 4,73:1 mørkt / ~5,1:1 lyst.
+  - Regler: én kilde pr. fakta `7b6bb3d`; skills' kommentar-regel → `AGENTS.md` `de957d8`.
 
 ## Åbent / Næste handling
 
-1. **Title Case-tekstrunde (ejer: næste session)** — `planlaegning`, én Flash-gren pr. filgruppe:
-   - Program builder: "Delete Day", "Progression Strategy…", chips "Straight Sets"/"Block Sync" (`ProgramBuilderGridAndSheets.kt:232,234`, enum-`displayName`? bruges i `AiReportEngine.kt:280`), "Delete Exercise?" (`:390`), "6 Exercises", "Program Builder"/"Editing Active Program".
-   - Log-kort: "Add Notes"/"Edit Notes"/"Delete Exercise" (`ExerciseGridCard.kt:230,264`).
-   - Library: "Keep Editing" (`EditExerciseScreen.kt:152`), "Choose Brand" (`:543`), "Exercise Library"/"Create Exercise" (`ExerciseLibraryScreen.kt:169,299,311`).
-2. **Ejer-review venter** (`docs/modalsheets/owner_decisions.md:8,9,15`): SL-A footer-API, SL-A2 `BasicTextField`-søgefelt, SL-B-AN `DatePickerDialog`.
-3. **Struktur (ét punkt pr. runde, kun uden åbne `agents/`-grene, AGENTS.md "Løbende refaktorering"):** `AiReportEngine` → `domain/` · migrationsnavne · mappe≠package (liste [UMÅLT]).
-4. Kandidatfund (`docs/modalsheets/implementation_log.md` [ÅBEN]): mono på ord i cockpit (`VolumeCockpitScreen.kt:536-600`), `SheetState` i signatur, `WorkoutSessionViewModel.kt:433` `LocalDate.now()`, Haze-kontrast 4,41:1, `Spacer(navigationBarsPadding().height(8.dp))` oven i skallens 16dp (`BrandPickerBottomSheet.kt:243`, `EditExerciseScreen.kt:669`, `ExerciseLibraryScreen.kt:524`), valgt ikon primary/primaryContainer mørkt 3,13:1.
+1. **`LocalDate.now()` → injiceret tid (kræver ejer-"Go" + `planlaegning`):** 19 filer, 10 steder i `WorkoutSessionViewModel.kt` (`:261,433,577,782,816,1542,1643,1665,1691,2283`); `TimeSource` (`domain/TimeSource.kt:13`) har ingen `today()`. WSVM-testfælder: regel 4–6.
+2. **Struktur (ét punkt pr. runde, kun uden åbne `agents/`-grene):** migrationsnavne · mappe≠package (liste [UMÅLT]).
+3. Kandidatfund (`docs/modalsheets/implementation_log.md` [ÅBEN]): mono på ord (`:51`, cockpit `:57`), `SheetState` i signatur (`:59`), 4 kommentarblokke > 3 linjer i `domain/ai/AiReportInputs.kt` (saneres ved næste redigering).
 
 ## Nye fælder
 
-- Sonnet-fallback-leverancer kompilerede ikke 3/3 (runde 2, 22:29–22:30, samtidig med 429-grænsen) → kompilér i worktree før review (`laeg-agentarbejde-ind` §0, ~1 min).
+- Test-JVM kan crashe (`EXCEPTION_ACCESS_VIOLATION`, `app/hs_err_pid*.log`) → `printTestCount` viser færre suites (898/89). Kør porten igen; tæl kun en kørsel med 106 suites.
 - `merge=union` kan efterlade `[ÅBEN]` + `[LUKKET]` om samme post og dublerede linjer → grep efter dubletter efter hver fletning.
 - `hasText()` matcher hele teksten; rækker med samlet `supportingText` ("Barbell\nEleiko") kræver `substring = true`.

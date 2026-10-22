@@ -46,11 +46,11 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 
 ## SL runde 2 — grundlag (captures `screenshots/r1-*-dark.png`, 2026-10-21 22:05–22:08, build `0ea4b43`)
 
-- [ÅBEN] SL-08 udvalgsidiom ikke taget i brug: AI-filter (ramme-fliser), Analytics-picker (radio i flise), Key lifts (checkbox + ramme), Muskelfilter (radio-rækker), Brand-picker.
-- [ÅBEN] SL-09 søgefelt/chips ikke taget i brug: AI-filter, Analytics-picker, Key lifts (gammelt outlined søgefelt); "Select logged"/"Clear all" kantede knapper.
+- [LUKKET 2026-10-22 — SL-08 i alle 3 pickere (grep `IronLogSelectableRow`)] SL-08 udvalgsidiom ikke taget i brug: AI-filter (ramme-fliser), Analytics-picker (radio i flise), Key lifts (checkbox + ramme), Muskelfilter (radio-rækker), Brand-picker.
+- [LUKKET 2026-10-22 — SL-09 i alle 3 pickere (grep `IronLogSheetSearchField`)] SL-09 søgefelt/chips ikke taget i brug: AI-filter, Analytics-picker, Key lifts (gammelt outlined søgefelt); "Select logged"/"Clear all" kantede knapper.
 - [ÅBEN] Mono på ord: Copy workout-datoer, Custom date range-datoer, Periodization "2 backoffs @ -15% (85% load)", Cockpit "Intensification · Week 1 of 3".
-- [ÅBEN] Dobbelt 12dp under header i analytics-sheets (QA sl-analytics); footer-løse sheets uden nav-bar-inset (FullPrompt, AnalyticsExercisePicker, Strategy).
-- [ÅBEN] Subtitle i title-slot → `subtitle`-parameter (BrandPicker, MuscleTargetEditor, analytics-sheets).
+- [LUKKET 2026-10-22 — rettet i R2-analytics `0120807` (:85,:88)] Dobbelt 12dp under header i analytics-sheets (QA sl-analytics); footer-løse sheets uden nav-bar-inset (FullPrompt, AnalyticsExercisePicker, Strategy).
+- [LUKKET 2026-10-22 — `subtitle =` i alle nævnte sheets (grep)] Subtitle i title-slot → `subtitle`-parameter (BrandPicker, MuscleTargetEditor, analytics-sheets).
 - [LUKKET 2026-10-22 — sentence case i menuer/dialoger/chips/undertekster (`50b7631`, `a8d98ee`); skærm-/korttitler, knapper og contentDescription beholder Title Case (ejer 2026-10-22)] Title Case-rester i menuer, dialoger, chips og undertekster.
 - [LUKKET 2026-10-21 — taget 22:24–22:25 under aktiv session, build `0ea4b43`] Notes, Swap, Targets: `r1-{menu,notes,swap,logmenu,targets,targets-discard}-dark.png`. Fund: Swap = radio-rækker + outlined søgefelt + muskel-faner (R2-LOG dækker); Targets-header: titel brydes i 2 linjer, undertekst 4 linjer, "Undo changes" + "Discard volume changes?" uden ændring (dirty-flag-fundet).
 - Før-billeder 22:27–22:30 (build `0ea4b43`): `r1-{librarymenu,programmenu,daymenu,renameday,buildergrid,gridmenu,cockpit}-dark.png`.
@@ -87,7 +87,7 @@ Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt
 - Picker-rækker: udstyr, brand og sessionsantal samlet i `supportingText` (`MetaBadges`/kalenderikon udgår i sheets); mono på tal i undertekst udgår (subtitle er String).
 - Dobbelt 12dp fjernet: `CustomDateRangeSheet`, `FullPromptSheet`, `MetricHelpSheet`, `LogBodyweightSheet`, picker-kolonner. Dato uden `DataFontFamily`.
 - `subtitle =` i 6 sheets (KeyLift, AnalyticsExercisePicker, AiExportExercisePicker, LogBodyweight; øvrige havde ingen undertekst).
-- [ÅBEN] Ikke kompileret/renderet (ingen Gradle); Argon kører `compileDebugKotlin` + Roborazzi.
+- [LUKKET 2026-10-22 — fuld port 2026-10-22: 1061 tests, 0 unit-fejl] Ikke kompileret/renderet (ingen Gradle); Argon kører `compileDebugKotlin` + Roborazzi.
 - Review-rettelser: `IronLogSheetSearchField` fik ryd-knap (Lucide `X`, 48dp) igen; udstyr vises som kode (`equipmentShortCode`, ikke `BARBELL`); "1 session" ental; dobbelt 16dp bund i `AnalyticsExercisePickerSheet` fjernet; ubrugte imports.
 - Kandidatfund (R2-LIB): `BrandPickerBottomSheet.kt:243`, `EditExerciseScreen.kt:669`, `ExerciseLibraryScreen.kt:524` har egen `Spacer(navigationBarsPadding().height(8.dp))` i footer-løst sheet — inset forbruges af skallen, men 8dp lægges oven i skallens 16dp; fjernes i R2-LIB.
 - Kandidatfund: "Select logged"/"Clear all" er handlinger i `IronLogSheetFilterChip` (Checkbox-rolle, selected=false, alpha 0.4 uden disabled-semantik).
@@ -99,7 +99,7 @@ Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt
 - `ExerciseLibraryList.kt`: menupunkter sentence case. Menu-highlight (`showBrandMenu`) bevaret på ydre `Row`.
 - [UMÅLT] kompilering/rendering (ingen Gradle). `detect_antipatterns`: 0 fund.
 - Review 2026-10-22: brand-række ét valgidiom (`SelectionIndicator` fjernet fra `leading`), overskydende `}` fjernet, 6 ubrugte imports fjernet.
-- [ÅBEN] Title Case-rester i samme pakke: `EditExerciseScreen.kt:152` "Keep Editing", `:543` "Choose Brand"; `ExerciseLibraryScreen.kt:169,299,311` "Exercise Library"/"Create Exercise".
+- [LUKKET 2026-10-22 — "Keep editing" `50b7631`; contentDescription og skærmtitler beholder Title Case (ejer 2026-10-22)] Title Case-rester i samme pakke: `EditExerciseScreen.kt:152` "Keep Editing", `:543` "Choose Brand"; `ExerciseLibraryScreen.kt:169,299,311` "Exercise Library"/"Create Exercise".
 
 ### SL runde 2 (sl2-log)
 - Quick picker: søg → `IronLogSheetSearchField`, chips → `IronLogSheetFilterChip` (label String; fed-/labelStyle falder), rækker → `IronLogSelectableRow` (Role Checkbox/RadioButton; brand/udstyr/sidst-udført som linjeskiftet supportingText). Filter-/søgestate uændret.
