@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Activity
 import com.composables.icons.lucide.ClipboardX
@@ -114,20 +113,10 @@ fun PostWorkoutSurveyDialog(
             IronLogSheetHeader(
                 onClose = { showCancelDialog = true },
                 icon = Lucide.Activity,
-                closeContentDescription = "Close session metrics"
+                closeContentDescription = "Close session metrics",
+                subtitle = programName?.takeIf { it.isNotBlank() }
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Session metrics")
-                    if (!programName.isNullOrBlank()) {
-                        Text(
-                            text = programName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                Text("Session metrics")
             }
         },
         footer = {

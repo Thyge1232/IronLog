@@ -1,8 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,15 +17,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
@@ -45,11 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.local.ExerciseDao
@@ -60,10 +47,11 @@ import com.composables.icons.lucide.Dumbbell
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
+import com.example.mymenuapp.ui.components.IronLogSelectableRow
+import com.example.mymenuapp.ui.components.IronLogSheetFilterChip
+import com.example.mymenuapp.ui.components.IronLogSheetSearchField
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.IronLogTextField
-import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.lastPerformanceLabel
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
@@ -134,20 +122,10 @@ fun QuickExercisePickerSheet(
             IronLogSheetHeader(
                 onClose = onDismiss,
                 icon = Lucide.Dumbbell,
-                closeContentDescription = if (isSwapMode) "Close swap exercise" else "Close add exercises"
+                closeContentDescription = if (isSwapMode) "Close swap exercise" else "Close add exercises",
+                subtitle = if (isSwapMode && replacing != null) "Replacing ${replacing.name}" else null
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(if (isSwapMode) "Swap exercise" else "Add exercises")
-                    if (isSwapMode && replacing != null) {
-                        Text(
-                            text = "Replacing ${replacing.name}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                Text(if (isSwapMode) "Swap exercise" else "Add exercises")
             }
         },
         footer = {
@@ -171,26 +149,13 @@ fun QuickExercisePickerSheet(
                     .fillMaxWidth()
                     .padding(top = 8.dp, bottom = 8.dp)
             ) {
-                IronLogTextField(
+                IronLogSheetSearchField(
                     value = localQuery,
                     onValueChange = { newQuery ->
                         localQuery = newQuery
                         onSearchChange(newQuery)
                     },
-                    placeholder = { Text("Search exercises...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (localQuery.isNotEmpty()) {
-                            IconButton(onClick = {
-                                localQuery = ""
-                                onSearchChange("")
-                            }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear search")
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "Search exercises"
                 )
             }
             if (tabs.isNotEmpty()) {
@@ -218,18 +183,10 @@ fun QuickExercisePickerSheet(
                             val isSelected = pagerState.currentPage == index
                             val label = muscleGroup.name.replace("_", " ").lowercase()
                                 .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-                            IronLogFilterChip(
+                            IronLogSheetFilterChip(
                                 selected = isSelected,
                                 onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
-                                label = {
-                                    Text(
-                                        label,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                label = label
                             )
                         }
                     }
@@ -260,26 +217,19 @@ fun QuickExercisePickerSheet(
                             .padding(horizontal = 4.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        IronLogFilterChip(
+                        IronLogSheetFilterChip(
                             selected = selectedEquipment == null,
                             onClick = { selectedEquipment = null },
-                            label = { Text("All", style = MaterialTheme.typography.labelMedium) }
+                            label = "All"
                         )
                         availableEquipment.forEach { equip ->
-                            val label = equip.displayLabel()
-                            IronLogFilterChip(
+                            IronLogSheetFilterChip(
                                 selected = selectedEquipment == equip,
                                 onClick = {
                                     selectedEquipment =
                                         if (selectedEquipment == equip) null else equip
                                 },
-                                label = {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1
-                                    )
-                                }
+                                label = equip.displayLabel()
                             )
                         }
                     }
@@ -352,10 +302,7 @@ fun QuickExercisePickerSheet(
                                     isSelected = id in selectedIds,
                                     isSingleSelect = isSwapMode,
                                     lastPerformanceLabel = lastPerformanceLabel(meta, today),
-                                    onClick = {
-                                        haptic.perform(TouchRole.TICK)
-                                        onToggle(id)
-                                    })
+                                    onClick = { onToggle(id) })
                             }
                         }
                     }
@@ -370,124 +317,24 @@ private fun ExercisePickerRow(
     exercise: Exercise,
     isSelected: Boolean,
     isSingleSelect: Boolean = false,
-    // Færdig tekst, ikke en mode: rækken skal ikke vide hvornår den vises, kun hvad der står.
     lastPerformanceLabel: String? = null,
     onClick: () -> Unit
 ) {
-    Surface(
+    // MB-01: brand erstatter "Machine" kun på MACHINE; et stangmærke er en præference, ikke identitet.
+    val shownEquipment = exercise.equipment?.takeUnless { equip ->
+        equip == EquipmentType.MACHINE && !exercise.brand.isNullOrBlank()
+    }
+    val supporting = listOfNotNull(
+        shownEquipment?.displayLabel(),
+        exercise.brand?.takeIf { it.isNotBlank() },
+        lastPerformanceLabel
+    ).joinToString("\n").ifEmpty { null }
+    IronLogSelectableRow(
+        selected = isSelected,
         onClick = onClick,
-        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-        modifier = Modifier.fillMaxWidth().semantics { stateDescription = if (isSelected) "Selected" else "Not selected" }
+        supportingText = supporting,
+        role = if (isSingleSelect) Role.RadioButton else Role.Checkbox
     ) {
-        Row(
-            // #5-rest: hele rækken er target via root Surface(onClick), min. 56dp. Indikatoren til
-            // højre har ingen egen clickable, så ét tap giver præcis ét toggle.
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = exercise.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                    // P32: user-created names are unbounded; cap at two lines like the other pickers.
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                // MB-01: on a MACHINE the brand identifies the station and "Machine" adds nothing the
-                // name doesn't, so it replaces the word rather than stacking above it — four text
-                // lines down to three. MACHINE only: a barbell's brand is a preference, not an identity.
-                val shownEquipment = exercise.equipment?.takeUnless { equip ->
-                    equip == EquipmentType.MACHINE && !exercise.brand.isNullOrBlank()
-                }
-                shownEquipment?.let { equip ->
-                    Text(
-                        // Was `equip.name.replace("_", " ")`, which printed the enum constant as
-                        // typed — "MACHINE", "BARBELL" — while the filter chip for the same value
-                        // three rows above read "Machine". Same word, two cases, on one screen.
-                        text = equip.displayLabel(),
-                        style = MaterialTheme.typography.labelSmall,
-                        // K18/#1: full-alpha tokens only; the old 0.7f tint measured ≈3.3:1 and failed AA.
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                exercise.brand?.takeIf { it.isNotBlank() }?.let { brand ->
-                    Text(
-                        text = brand,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (lastPerformanceLabel != null) {
-                    Text(
-                        text = lastPerformanceLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            if (isSingleSelect) {
-                // U3 Single-Select Indikator: Cirkel + Dot
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .border(
-                            width = 2.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isSelected) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .background(MaterialTheme.colorScheme.primary, CircleShape)
-                        )
-                    }
-                }
-            } else {
-                // U24 Multi-Select Indikator: Firkant + Check
-                if (isSelected) {
-                    // LX19: primary, not primaryContainer — the latter is the selected row's own fill
-                    // (1.00:1). Primary measures 4.24:1 light / 3.13:1 dark against it.
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .background(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.shapes.small
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "Selected",
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .border(
-                                2.dp,
-                                MaterialTheme.colorScheme.onSurfaceVariant,
-                                MaterialTheme.shapes.small
-                            )
-                    )
-                }
-            }
-        }
+        Text(text = exercise.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

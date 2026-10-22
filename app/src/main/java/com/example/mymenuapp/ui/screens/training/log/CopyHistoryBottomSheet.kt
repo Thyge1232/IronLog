@@ -44,7 +44,6 @@ import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -174,19 +173,13 @@ private fun SessionRow(
                         text = session.scheduledDate.format(
                             DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
                         ),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontFamily = DataFontFamily,
-                            fontFeatureSettings = "tnum"
-                        ),
+                        style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium
                     )
                     if (session.scheduledDate.year != LocalDate.now().year) {
                         Text(
                             text = session.scheduledDate.year.toString(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
-                            ),
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

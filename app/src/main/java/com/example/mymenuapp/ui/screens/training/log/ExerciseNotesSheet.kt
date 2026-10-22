@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
@@ -121,18 +120,10 @@ fun ExerciseNotesSheet(
             IronLogSheetHeader(
                 onClose = requestDismiss,
                 icon = Lucide.NotebookPen,
-                closeContentDescription = "Close exercise notes"
+                closeContentDescription = "Close exercise notes",
+                subtitle = exerciseName
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Exercise notes")
-                    Text(
-                        text = exerciseName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text("Exercise notes")
             }
         },
         footer = {

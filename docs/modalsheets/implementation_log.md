@@ -103,3 +103,10 @@ Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt
 - [UMÅLT] kompilering/rendering (ingen Gradle). `detect_antipatterns`: 0 fund.
 - Review 2026-10-22: brand-række ét valgidiom (`SelectionIndicator` fjernet fra `leading`), overskydende `}` fjernet, 6 ubrugte imports fjernet.
 - [ÅBEN] Title Case-rester i samme pakke: `EditExerciseScreen.kt:152` "Keep Editing", `:543` "Choose Brand"; `ExerciseLibraryScreen.kt:169,299,311` "Exercise Library"/"Create Exercise".
+
+### SL runde 2 (sl2-log)
+- Quick picker: søg → `IronLogSheetSearchField`, chips → `IronLogSheetFilterChip` (label String; fed-/labelStyle falder), rækker → `IronLogSelectableRow` (Role Checkbox/RadioButton; brand/udstyr/sidst-udført som linjeskiftet supportingText). Filter-/søgestate uændret.
+- `CopyHistoryBottomSheet`: `DataFontFamily` fjernet fra dato/år. Sentence case: `ExerciseGridCard` (4 menupunkter), `WorkoutCalendarComponents` "Rest day".
+- `subtitle =` i stedet for Column i title-slot: Template picker, `ExerciseNotesSheet`, `PostWorkoutSurveySheet`.
+- Fravalg: multiselect-firkant fjernet (valgt = flueben i række). Kommentarblokke >3 linjer: 0 tilbage. [UMÅLT] kompilering/render.
+- Review 2026-10-22: rå linjeskift i `joinToString` (kompilerede ikke) → `"\n"`; `getValue`/`setValue` genindsat (`by`-delegater); dobbelt haptik ved rækketryk fjernet; swap-header `subtitle = "Replacing …"` (SL-03b). Ryd-søgning afhænger af `agents/sl2-analytics` (`IronLogSheetSearchField`-ryd-knap).

@@ -85,7 +85,7 @@ fun NoWorkoutContent(
 ) {
     val formatter = remember(date) { DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH) }
     // LX27 (Q2): ét navneord — "Workout" overalt (ikke "session").
-    val title = "Rest Day"
+    val title = "Rest day"
     val formattedDate = date.format(formatter)
     val subtitle = if (!programName.isNullOrBlank()) "$programName · $formattedDate"
     else formattedDate
@@ -206,20 +206,10 @@ fun TemplatePickerBottomSheet(
             IronLogSheetHeader(
                 onClose = onDismiss,
                 icon = Lucide.CalendarPlus,
-                closeContentDescription = "Close template picker"
+                closeContentDescription = "Close template picker",
+                subtitle = targetDate?.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Import template")
-                    if (targetDate != null) {
-                        Text(
-                            text = targetDate.format(
-                                DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
+                Text("Import template")
             }
         }
     ) {
