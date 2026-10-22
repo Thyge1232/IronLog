@@ -137,11 +137,9 @@ fun EditExerciseScreen(
     BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
 
     if (uiState.showDiscardDialog) {
-        // emphasiseDismiss: the safe option keeps its filled tonal button, so the stronger
-        // affordance stays on "keep editing" rather than on the destructive choice. The only
-        // dialog in the app that does this — preserved rather than flattened. See P4.
+        // emphasiseDismiss: the only dialog in the app that keeps the stronger affordance on the safe choice.
         IronLogConfirmDialog(
-            title = "Discard Changes?",
+            title = "Discard changes?",
             body = "You have unsaved changes. Are you sure you want to leave?",
             confirmLabel = "Discard",
             onConfirm = { viewModel.confirmDiscard(); onBack() },
@@ -149,7 +147,7 @@ fun EditExerciseScreen(
                 haptic.perform(TouchRole.TICK)
                 viewModel.cancelDiscard()
             },
-            dismissLabel = "Keep Editing",
+            dismissLabel = "Keep editing",
             emphasiseDismiss = true
         )
     }
@@ -188,7 +186,7 @@ fun EditExerciseScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding() // A#8: Safe insets
+                        .navigationBarsPadding()
                         .padding(BottomBarPadding)
                 ) {
                     IronLogPrimaryButton(
@@ -215,7 +213,6 @@ fun EditExerciseScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(Modifier.width(8.dp))
-                            // Slot variant because of the spinner branch above.
                             Text(
                                 "Save exercise",
                                 style = MaterialTheme.typography.labelLarge,
@@ -278,9 +275,8 @@ fun EditExerciseScreen(
                         end = ScreenPadding,
                         bottom = 32.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy(24.dp) // #ID 8: Konsekvent 24dp vertikal luft mellem sektioner
+                    verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    // 1. NAME (Obligatorisk)
                     item(key = "name") {
                         val isError = uiState.showValidationErrors && uiState.name.isBlank()
                         IndustrialSectionCard(
@@ -305,7 +301,6 @@ fun EditExerciseScreen(
                         }
                     }
 
-                    // 2. TARGET MUSCLES (Primær obligatorisk + op til 2 sekundære valgfrie)
                     item(key = "muscles") {
                         val isError = uiState.showValidationErrors && uiState.primaryMuscle == null
                         IndustrialSectionCard(
@@ -406,7 +401,6 @@ fun EditExerciseScreen(
                         }
                     }
 
-                    // 4. EQUIPMENT (Valgfri)
                     item(key = "equipment") {
                         IndustrialSectionCard(
                             title = "Equipment (optional)",
@@ -433,7 +427,6 @@ fun EditExerciseScreen(
                         }
                     }
 
-                    // 5. ADVANCED DETAILS: BRAND & INCREMENT (#ID 10: Korrekt menu-forankring under feltet uden overlap)
                     if (uiState.equipment != null && uiState.equipment != EquipmentType.BODYWEIGHT) {
                         item(key = "advanced_details") {
                             IndustrialSectionCard(
@@ -445,7 +438,6 @@ fun EditExerciseScreen(
                                 },
                                 trailing = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        // B#3: Header summary
                                         val summary = buildString {
                                             if (uiState.brand.isNotBlank()) append(uiState.brand)
                                             if (uiState.brand.isNotBlank() && uiState.preferredIncrementKg != 2.5f) append(
@@ -490,7 +482,6 @@ fun EditExerciseScreen(
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         )
-                                        // ---- INCREMENT ----
                                         Column {
                                             Text(
                                                 "Preferred Increment (kg)",
@@ -547,7 +538,6 @@ fun EditExerciseScreen(
                 modifier = Modifier
                     .fillMaxWidth()
             )
-            // Gennemsigtig overlay for at fange klik over hele feltet
             Box(
                 modifier = Modifier
                     .matchParentSize()
