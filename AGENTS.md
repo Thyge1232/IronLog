@@ -85,6 +85,7 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
   - **Afleveringen** er den sidste `"type":"text"`-del i jsonl'en. Ingen text-del, eller et svar uden de 4 felter = ikke afleveret; et rate-limit-/kvotesvar udløser Sonnet-fallback med samme brief i samme worktree.
   - **DeepSeek-output er en påstand:** samme friske Argon-review og `compileDebugKotlin` efter fletning som enhver Flash-leverance.
 - **Parallelle agenter er udgangspunktet:** ingen grænse på antal samtidige agenter; kun én skriver pr. funktion, hver skrivende agent har eget worktree og egen scratch-fil. Opgaver deles efter filer, så grenene kan flettes uden konflikt. Hver agent skal kunne aflevere under ca. 150k tokens (ét formål, højst ca. 5 trin eller én commit); går en over, halveres den næste lignende opgave.
+- **Billedtunge reviewere (screenshots):** højst 2 Opus samtidig; flere køres i serie eller på Sonnet (4 parallelle Opus-reviewere ramte sessionsgrænsen og stoppede alle).
 - **Ingen samtidige Gradle-kørsler (regel 9):** to parallelle `./gradlew` kolliderer på `build/kspCaches` og Kotlin-daemonen. Builders og reviewers kører **aldrig** Gradle — kun `python tools/detect_antipatterns.py <ændrede-filer>`. **Før en reviewer spawnes, kører Argon `./gradlew compileDebugKotlin` i grenens worktree** (én gren ad gangen; ~1 min), så revieweren ikke jagter kompileringsfejl. **Efter HVER fletning til `main` kører Argon `compileDebugKotlin` igen før næste fletning.** Ved låst daemon: `./gradlew --stop`.
 
 ### Byg, porte og telefonen (2-trins model mod spildtid)

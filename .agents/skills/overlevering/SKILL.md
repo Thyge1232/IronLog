@@ -20,6 +20,7 @@ Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagen
 
 2. **Tjek at hovedbøger, kort og token-lofter er synkrone før du lukker:**
    - Kør `bash tools/open-items.sh` — kontrollér både åbne poster og at **0 aktive filer er over linjeloftet** (`START-HER.md` ≤ 40, `baseline.md` ≤ 50, `docs/<skærm>/*.md` ≤ 150). Er en fil over loftet, arkiverer **Argon** lukkede runder/handoffs til `docs/arkiv/` i samme tur.
+   - **Samtalens forklaringer og beslutninger:** grep hver nøgleterm (regel, beslutning, forklaret logik) i `docs/`; mangler den, skrives den ned før svaret siger "alt er dokumenteret".
    - Er testtal eller skema ændret? → `docs/baseline.md` skal være opdateret (maks. 5 nyeste rækker).
    - Er ViewModels, DAOs, repositories, DI eller hotspots (>1.000 linjer) ændret? → `docs/arkitektur/PROJEKTKORT.md` og `DATAFLOW-OG-RISICI.md` skal være opdateret.
    - Er åbne poster løst? → Lukket med `[LUKKET <dato> — <hvorfor>]` i skærmens hovedbog.
