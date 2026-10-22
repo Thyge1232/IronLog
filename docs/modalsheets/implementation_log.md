@@ -42,7 +42,7 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - Undertekst sendes i headerens title-slot, da SL-03b-parameteren ikke findes i fase A-grenen. Valgrækker er bevaret; kun container-tokens ændret (SL-08/09 afventer).
 - [UMÅLT] Ingen Gradle-kørsel; `detect_antipatterns.py` 0 fund.
 - Review-fix (frisk Argon): `Spacer(height.navigationBarsPadding)` → `navigationBarsPadding().height` (inset tabtes ellers; 3 sheets); brand-menu-highlight før valgt-fyld (base-præcedens); "Standard / custom"-undertekst fjernet (ny tekst); targets-undertekst tilbage til base-ordlyd; "Delete exercise?".
-- [ÅBEN] `ExerciseLibraryList.kt:210-241` overflow-menu "Add Favorite"/"Edit Exercise"/"Delete Exercise" i Title Case mod brand-pickerens sentence case (uden for sl-misc-fillisten).
+- [LUKKET 2026-10-22 — sentence case på `agents/sl2-library`] `ExerciseLibraryList.kt:210-241` overflow-menu "Add Favorite"/"Edit Exercise"/"Delete Exercise" i Title Case mod brand-pickerens sentence case (uden for sl-misc-fillisten).
 
 ## SL runde 2 — grundlag (captures `screenshots/r1-*-dark.png`, 2026-10-21 22:05–22:08, build `0ea4b43`)
 
@@ -80,5 +80,7 @@ Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt
 - `BrandPickerBottomSheet.kt`: valgrækker = `IronLogSelectableRow` (leading = `SelectionIndicator`, overflow-menu som søskende-`Box`); `subtitle = group.name`.
 - `ExerciseLibraryScreen.kt`: muskelfilter-rækker = `IronLogSelectableRow`; sheetet har ingen chips (`IronLogSheetFilterChip` ikke brugt); empty-state-tekst :369 "Add favorite".
 - `EditExerciseScreen.kt`: brand-sheet-rækker = `IronLogSelectableRow`; "Create/Edit/Save exercise" sentence case; ingen undertekst i title-slot.
-- `ExerciseLibraryList.kt`: menupunkter sentence case. Menu-highlight på brand-række (`showBrandMenu`) udgår.
+- `ExerciseLibraryList.kt`: menupunkter sentence case. Menu-highlight (`showBrandMenu`) bevaret på ydre `Row`.
 - [UMÅLT] kompilering/rendering (ingen Gradle). `detect_antipatterns`: 0 fund.
+- Review 2026-10-22: brand-række ét valgidiom (`SelectionIndicator` fjernet fra `leading`), overskydende `}` fjernet, 6 ubrugte imports fjernet.
+- [ÅBEN] Title Case-rester i samme pakke: `EditExerciseScreen.kt:152` "Keep Editing", `:543` "Choose Brand"; `ExerciseLibraryScreen.kt:169,299,311` "Exercise Library"/"Create Exercise".
