@@ -59,7 +59,7 @@ internal fun FinishWorkoutBar(
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
     ) {
         IronLogSecondaryButton(
-            text = "Finish Workout",
+            text = "Finish workout",
             onClick = onFinish,
             icon = Icons.Default.Done,
             modifier = Modifier

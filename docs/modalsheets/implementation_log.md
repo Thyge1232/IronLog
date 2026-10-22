@@ -53,7 +53,7 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - [ÅBEN] Subtitle i title-slot → `subtitle`-parameter (BrandPicker, MuscleTargetEditor, analytics-sheets).
 - [ÅBEN] Title Case-rester: menupunkter (Add Notes, Swap Exercise, Rename Day, ExerciseLibraryList-menu), "Rest Day", strategi-navne, "Week in Block".
 - [LUKKET 2026-10-21 — taget 22:24–22:25 under aktiv session, build `0ea4b43`] Notes, Swap, Targets: `r1-{menu,notes,swap,logmenu,targets,targets-discard}-dark.png`. Fund: Swap = radio-rækker + outlined søgefelt + muskel-faner (R2-LOG dækker); Targets-header: titel brydes i 2 linjer, undertekst 4 linjer, "Undo changes" + "Discard volume changes?" uden ændring (dirty-flag-fundet).
-- [ÅBEN] `nav/IronLogScaffold.kt:285` Log-topmenu "Finish Workout"/"Edit Targets"/"Delete Workout" i Title Case (uden for R2-filgrupperne).
+- [LUKKET 2026-10-22 — sentence case i Log-topmenu og bundknap (sl2-scaffold)] `nav/IronLogScaffold.kt:265,285,303,329` "Finish Workout"/"Edit Targets"/"Edit Sets"/"Done Editing"/"Delete Workout" → "Finish workout"/"Edit targets"/"Edit sets"/"Done editing"/"Delete workout"; `nav/ScaffoldBars.kt:62` "Finish workout".
 - [ÅBEN] `IronLogBottomSheet.kt`: skjul `SheetState` (fx `skipPartiallyExpanded: Boolean`) så kaldere ikke behøver `@OptIn` — 4 compile-fejl i SL runde 1.
 
 ## SL runde 2 — plan (Argon, `planlaegning`, 2026-10-21, `main` @ `ec0f051`)
@@ -76,3 +76,11 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - Efter hver fletning: `./gradlew compileDebugKotlin`; slut: fuld port én gang, røde goldens ≤ 70.
 
 Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt:119`, `PostWorkoutSurveySheet.kt:112`, `QuickExercisePickerSheet.kt:131`, `CustomProgressionBottomSheet.kt:181`, `MuscleTargetEditorSheet.kt:145`) · Targets "Discard"-fund (egen fejlrettelse) · `LocalDate.now()` · enum-`displayName` (bruges i `AiReportEngine.kt:280`) · re-record af goldens.
+
+## SL runde 2 (sl2-scaffold)
+
+- `nav/IronLogScaffold.kt:265,285,303,329`: Log-topmenu → "Finish workout", "Edit targets", "Edit sets"/"Done editing", "Delete workout"; kommentarer :162,298,324 fulgt med.
+- `nav/ScaffoldBars.kt:62`: bundknap "Finish workout".
+- Kommentar-sanering: 0 blokke > 3 linjer i begge filer (målt før commit).
+- Tests: grep i `app/src/test` gav kun prosa-referencer (`PostSessionFlashScreenshotTest.kt:124`, `WorkoutSessionViewModelTest.kt:578-637`), ingen streng-assertion.
+- [UMÅLT] Ingen Gradle; `detect_antipatterns.py` 0 fund.
