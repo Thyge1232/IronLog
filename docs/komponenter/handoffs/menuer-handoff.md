@@ -29,7 +29,7 @@ FIX-P02-A (arkiv) valgte sort dæmpning 0,50 pr. element, fordi menufladen i lys
 - Menuernes indhold og rækkefølge af punkter (ingen nye handlinger).
 - Swap-sheetets filterrækker (søg + muskel + udstyr) beholdes.
 
-## Ejerbeslutning MN-05 — `[ÅBEN]` løftet menuflade (ejer 2026-10-22)
+## Ejerbeslutning MN-05 — `[LUKKET 2026-10-22 — implementeret i agents/menu-lift]` løftet menuflade (ejer 2026-10-22)
 
 Ejer valgte "løftet flade" frem for "afrundet + kant" og "pille-rækker". Ophæver MN-01's kantkrav (≥ 3:1) i mørkt.
 - `IronLogOverflowMenu`: 16dp hjørner (`SheetSectionShape`); mørkt: flade `surfaceContainerHighest` `#2E2E2E`, ingen kant, M3-skygge; lyst: flade, `MenuBorder` og skygge uændret.
