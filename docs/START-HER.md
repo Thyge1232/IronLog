@@ -15,7 +15,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## Åbent / Næste handling
 
-1. **Struktur (ét punkt pr. runde, kun uden åbne `agents/`-grene):** migrationsnavne · mappe≠package (liste [UMÅLT]).
+1. **Struktur (ét punkt pr. runde, kun uden åbne `agents/`-grene):** (målt 2026-10-22) **a)** mappe≠package, 4 filer: `data/backup/BackupScreen.kt` + `BackupViewModel.kt` → `ui/screens/backup/`, `data/models/MuscleGroupTargetRepository.kt` → `data/repository/`, `MyMenuApp/MyMenuApp.kt` → pakkeroden · **b)** 14 migrationsfiler med mellemrum/`MIgration` (`data/local/migrations/`, fx `Migration 7 8.kt`) → `Migration_X_Y.kt`; 4 hedder `MIGRATION_30_31`…`33_34`.
 2. Kandidatfund (`docs/modalsheets/implementation_log.md` [ÅBEN]): mono på ord (`:51`, cockpit `:57`), `SheetState` i signatur (`:59`), 4 kommentarblokke > 3 linjer i `domain/ai/AiReportInputs.kt` (saneres ved næste redigering).
 3. **Nedprioriteret (ejer 2026-10-22): `LocalDate.now()` → injiceret tid** — ingen adfærdsændring (`today()` = `ZoneId.systemDefault()`), kun testbarhed; tages kun pr. VM, når en konkret test kræver låst dato. 19 filer, WSVM `:261,433,577,782,816,1032,1542,1643,1665,1691,2283`; `TimeSource` (`domain/TimeSource.kt:13`) har ingen `today()`.
 
