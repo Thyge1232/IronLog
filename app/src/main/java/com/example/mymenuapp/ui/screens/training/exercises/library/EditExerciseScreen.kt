@@ -56,7 +56,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
@@ -73,6 +72,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -88,9 +88,7 @@ import com.example.mymenuapp.ui.components.ironLogSecondaryChipColors
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
-import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.composables.icons.lucide.Lucide
@@ -176,7 +174,7 @@ fun EditExerciseScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             CompactIndustrialTopBar(
-                title = if (exerciseId == -1L) "Create Exercise" else "Edit Exercise",
+                title = if (exerciseId == -1L) "Create exercise" else "Edit exercise",
                 onBack = { if (uiState.isDirty) viewModel.requestDiscard() else onBack() }
             )
         },
@@ -219,7 +217,7 @@ fun EditExerciseScreen(
                             Spacer(Modifier.width(8.dp))
                             // Slot variant because of the spinner branch above.
                             Text(
-                                "Save Exercise",
+                                "Save exercise",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.5.sp
@@ -584,85 +582,23 @@ fun EditExerciseScreen(
                 IronLogSheetSection(title = null) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val isNonePicked = selectedBrand.isBlank()
-                        Surface(
+                        IronLogSelectableRow(
+                            selected = isNonePicked,
                             onClick = {
-                                haptic.perform(TouchRole.TICK)
                                 onPick("")
                                 sheetExpanded = false
-                            },
-                            shape = SheetSectionShape,
-                            color = if (isNonePicked) MaterialTheme.colorScheme.primaryContainer
-                            else Color.Transparent,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(PrimaryActionHeight)
-                                .semantics { stateDescription = if (isNonePicked) "Selected" else "Not selected" }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Standard / custom",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isNonePicked) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurface
-                                )
-                                if (isNonePicked) {
-                                    Icon(
-                                        Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
                             }
-                        }
+                        ) { Text(text = "Standard / custom") }
 
                         brandPresets.forEach { brand ->
                             val isPicked = brand.equals(selectedBrand, ignoreCase = true)
-                            Surface(
+                            IronLogSelectableRow(
+                                selected = isPicked,
                                 onClick = {
-                                    haptic.perform(TouchRole.TICK)
                                     onPick(brand)
                                     sheetExpanded = false
-                                },
-                                shape = SheetSectionShape,
-                                color = if (isPicked) MaterialTheme.colorScheme.primaryContainer
-                                else Color.Transparent,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(PrimaryActionHeight)
-                                    .semantics { stateDescription = if (isPicked) "Selected" else "Not selected" }
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(horizontal = 16.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = brand,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isPicked) MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurface
-                                    )
-                                    if (isPicked) {
-                                        Icon(
-                                            Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
                                 }
-                            }
+                            ) { Text(text = brand) }
                         }
                     }
                 }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,10 +50,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -71,6 +66,7 @@ import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.displayName
@@ -83,7 +79,6 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
-import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.composables.icons.lucide.Filter
@@ -370,7 +365,7 @@ fun ExerciseLibraryScreen(
                 if (favouritesUnstarted) {
                     EmptyStateCompact(
                         title = "No favourites yet",
-                        subtitle = "Open any exercise's ⋮ menu and choose Add Favorite.",
+                        subtitle = "Open any exercise's ⋮ menu and choose Add favorite.",
                         icon = Icons.Default.StarBorder,
                         actionLabel = "Show all exercises",
                         onAction = { viewModel.setFavoritesOnlyFilter(false) },
@@ -449,37 +444,13 @@ fun ExerciseLibraryScreen(
                 ) {
                     item {
                         val isSelected = uiState.filterMuscle == null
-                        Surface(
+                        IronLogSelectableRow(
+                            selected = isSelected,
                             onClick = {
-                                haptic.perform(TouchRole.TICK)
                                 viewModel.setMuscleFilter(null)
                                 showMuscleFilterSheet = false
-                            },
-                            shape = SheetSectionShape,
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                            else Color.Transparent,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(PrimaryActionHeight)
-                                .semantics {
-                                    stateDescription = if (isSelected) "Selected" else "Not selected"
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "All muscle groups",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                SelectionIndicator(isSelected = isSelected, isSingleSelect = true)
                             }
-                        }
+                        ) { Text(text = "All muscle groups") }
                     }
                     items(MuscleGroup.entries.toList(), key = { it.name }) { muscle ->
                         val isSelected = uiState.filterMuscle == muscle
@@ -487,37 +458,13 @@ fun ExerciseLibraryScreen(
                             .replace("_", " ")
                             .lowercase()
                             .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-                        Surface(
+                        IronLogSelectableRow(
+                            selected = isSelected,
                             onClick = {
-                                haptic.perform(TouchRole.TICK)
                                 viewModel.setMuscleFilter(muscle)
                                 showMuscleFilterSheet = false
-                            },
-                            shape = SheetSectionShape,
-                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                            else Color.Transparent,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(PrimaryActionHeight)
-                                .semantics {
-                                    stateDescription = if (isSelected) "Selected" else "Not selected"
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                SelectionIndicator(isSelected = isSelected, isSingleSelect = true)
                             }
-                        }
+                        ) { Text(text = label) }
                     }
                 }
             }
