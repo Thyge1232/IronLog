@@ -15,9 +15,9 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## Åbent / Næste handling
 
-1. **`LocalDate.now()` → injiceret tid (kræver ejer-"Go" + `planlaegning`):** 19 filer, 10 steder i `WorkoutSessionViewModel.kt` (`:261,433,577,782,816,1542,1643,1665,1691,2283`); `TimeSource` (`domain/TimeSource.kt:13`) har ingen `today()`. WSVM-testfælder: regel 4–6.
-2. **Struktur (ét punkt pr. runde, kun uden åbne `agents/`-grene):** migrationsnavne · mappe≠package (liste [UMÅLT]).
-3. Kandidatfund (`docs/modalsheets/implementation_log.md` [ÅBEN]): mono på ord (`:51`, cockpit `:57`), `SheetState` i signatur (`:59`), 4 kommentarblokke > 3 linjer i `domain/ai/AiReportInputs.kt` (saneres ved næste redigering).
+1. **Struktur (ét punkt pr. runde, kun uden åbne `agents/`-grene):** migrationsnavne · mappe≠package (liste [UMÅLT]).
+2. Kandidatfund (`docs/modalsheets/implementation_log.md` [ÅBEN]): mono på ord (`:51`, cockpit `:57`), `SheetState` i signatur (`:59`), 4 kommentarblokke > 3 linjer i `domain/ai/AiReportInputs.kt` (saneres ved næste redigering).
+3. **Nedprioriteret (ejer 2026-10-22): `LocalDate.now()` → injiceret tid** — ingen adfærdsændring (`today()` = `ZoneId.systemDefault()`), kun testbarhed; tages kun pr. VM, når en konkret test kræver låst dato. 19 filer, WSVM `:261,433,577,782,816,1032,1542,1643,1665,1691,2283`; `TimeSource` (`domain/TimeSource.kt:13`) har ingen `today()`.
 
 ## Nye fælder
 
