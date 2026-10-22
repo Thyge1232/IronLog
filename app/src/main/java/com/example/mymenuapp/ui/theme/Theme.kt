@@ -407,7 +407,7 @@ val ControlBorder: Color
     get() = if (isDark) ControlBorderDark else ControlBorderLight
 
 
-// Menuflade = kortflade i begge temaer (1,00:1); SlateGray ≥ 3:1 mod lys og mørk grund. Se menuer-handoff.md MN-01.
+// MenuBorder kun i lyst tema; mørkt bæres af løftet flade + skygge. Se menuer-handoff.md MN-05.
 val MenuBorder = BorderStroke(1.dp, SlateGray)
 
 /** Subtil 1dp overkant på sticky bund-bars i mørkt tema. */
