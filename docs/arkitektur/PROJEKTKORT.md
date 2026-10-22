@@ -269,7 +269,7 @@ Eneste baggrundsarbejde i appen — **ingen WorkManager, ingen netværk.**
 `IronLogTextField`, `IronLogSettingRow`, `IronLogSheetHeader`, `IronLogConfirmDialog`,
 `IndustrialStepper`, `IndustrialSectionCard`, `CompactIndustrialTopBar`, `CustomNumpad` (387 l.),
 `ChipColors`, `FlowChipGroup`, `MetaBadges`, `Skeleton`, `EmptyStates`, `FadeEdges`,
-`IronLogOverflowMenu` (⋮-menu: MenuBorder i mørkt, målnavn-overskrift), `IncrementSelector`, `Formatters`, `LocalBottomBarPadding` (bundbarens højde; skærme under glasbaren lægger den til bund-contentPadding).
+`IronLogOverflowMenu` (⋮-menu: 16dp, løftet flade i mørkt, MenuBorder i lyst, målnavn-overskrift), `IncrementSelector`, `Formatters`, `LocalBottomBarPadding` (bundbarens højde; skærme under glasbaren lægger den til bund-contentPadding).
 
 **`ui/theme/Theme.kt` (917 l.)** — eneste sted farver og typeskala må defineres. Håndhævet
 maskinelt af `gradle/design-rules.gradle.kts` (regler `K13-fontsize`, `K-color-literal`, TouchRole, `checkDesignSync`),
