@@ -1,0 +1,18 @@
+# Redesign — implementation_log
+
+## Runde Fase 0 — arbejdsordre (Argon 2026-10-22, ejer "Go Fase 0")
+
+Rækkefølge: 0.1 → 0.2 → spor A–F. Spor A, B, D, E kan køre parallelt (egne worktrees, ingen fælles filer); C efter B; F efter C. Builders kører ingen Gradle; Argon kører `compileDebugKotlin` før review og efter hver fletning. Frosne filer (RD-R2) røres kun i de navngivne trin.
+
+| Trin | Indhold | Artefakt | Accept (kommando → forventet) | Risiko |
+|---|---|---|---|---|
+| 0.1 | Logik-inventar: hver regel i progression, periodisering, volumen/rotation, Finish-flow, back-off-generering, auto-sync med `fil:linje` + dækkende test eller `[UTESTET]` | `docs/redesign/logik-inventar.md` | frisk reviewer stikprøver 10 regler mod kode → 10/10 korrekte | regel overset; kaldsvej uden skriver |
+| 0.2 | Karakteriseringstests for `[UTESTET]`-regler (ingen produktionsændring) | `app/src/test/...` | `testDebugUnitTest --tests <nye>` grøn; mutation af reglen giver ≥ 1 rød | WSVM-testfælder regel 4–6 |
+| A | S3-01 FAB-modifier | `ui/components/IronLogButtons.kt:281-289` | goldens: kun library/programs/builder-billeder ændres; FAB synlig i dump | ændrer alle `IronLogExtendedFab` |
+| B | SYS-01 BackHandler kun når side ≠ i dag; L-02 fremtidig dag uden aktiv-session (`hasActiveWorkout` + dato); SYS-06 Log-cache invalideres ved ON_RESUME | `WorkoutSessionScreen.kt:94`, `WorkoutSessionViewModel.kt:498,2282` | test: fremtidig dato → `hasActiveWorkout=false`; test: ON_RESUME genindlæser side | WSVM 3.402 l.; `runCurrent()` ikke `advanceUntilIdle` |
+| C | PR-02 ny `PlannedExercise` arver `consecutiveFailures` fra seneste session; PR-04 én kilde til næste dag (`getNextScheduledDayId` sorteret, uden hviledage; `nextWorkoutIndex` udfases) | `LoggingRepository.kt:418-429,530-544`, `ProgramDao.kt:187`, `WorkoutSessionViewModel.kt:774-791,1363-1373` | test: 2 fejlede sessioner i træk → vægt −1 spring (uden rettelse: uændret); test: hviledag springes over | rører frosset flow kun via input; efter B (WSVM) |
+| D | AN-01 uge-snap mandag + indeværende uge med; PR-05 AI-patch kun aktivt programs slot/dag + fremtidige åbne pas, i `withTransaction`, med fortryd | `AnalyticsDao.kt:57`, `AnalyticsViewModel.kt:788`, `WorkoutDao.kt:685`, `ProgramDao.kt:274`, `AiExportViewModel.kt:936-965` | test: mandagspas i egen uge; test: patch rører 0 afsluttede `planned_exercises` | `ProgramDao` også i C (andre funktioner) |
+| E | SYS-02 Cockpit-back lukker kun cockpit + flusher gem; S3-03 editor bruger `rotationDays` + valgt uges multiplier | `ProgramBuilderScreen.kt:181-199`, `VolumeCockpitScreen.kt:116`, `MuscleTargetEditorSheet.kt:224` | test: 8-dages rotation → editor = Cockpit-tal | — |
+| F | SYS-07 automatisk kopi før gendannelse; 6 manglende DataStore-nøgler i backup (`pinned_key_lift_ids`, `rest_timer_seconds`, `ai_selected_exercises`, `timer_beep_enabled`, `theme_mode`, `volume_cockpit_enabled`) | `BackupRepository.kt:114-129`, `BackupPayload.kt`, `UserPreferencesRepository.kt` | test: rund-tur backup→restore bevarer alle nøgler; gammelt backup-format kan stadig læses | efter C (`nextWorkoutIndex`) |
+
+Fravalg i Fase 0: S3-08 (grid erstattes af kort, beslutning 5), AN-02/AN-04 (redesign, beslutning 7), L-05 (numpad, beslutning 4), S3-12 (lukket, beslutning 10).

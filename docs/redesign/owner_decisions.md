@@ -1,0 +1,29 @@
+# Redesign — ejerbeslutninger
+
+Grundlag: `docs/redesign/redesign-grundlag.md` (§5 = Argon-review). Delrapporter: `docs/redesign/spor/`. Skærmoptagelser (41 MB, ikke i repo): `E:/ironlog-redesign-evidence/screens/index.md`.
+
+## Faste rammer (ejer 2026-10-22)
+
+| ID | Beslutning |
+|---|---|
+| RD-R1 | Al træningsdata og alle programmer bevares. Ingen migration eller fjernet flade må slette data; fjernelse af en flade er kun UI. |
+| RD-R2 | Progression og periodisering bevares (ejer bruger dem aktivt). Frosset under redesign: `domain/ProgressionEngine.kt`, `domain/BlockType.kt`, `domain/ProgressionStrategy.kt`, `adjustStrategyForBlock` (`WorkoutPageBuilders.kt:140`), `WorkoutSessionViewModel.finishWorkout` (`:3062`), `LoggingRepository.completeWorkoutAndProgressTargets`. Ændring kræver egen ejerbeslutning. |
+| RD-R3 | Logik-inventar (`docs/redesign/logik-inventar.md`) skrives før alt andet; regler uden test får karakteriseringstest i Fase 0. |
+| RD-R5 | Redesignet bygges som separat app på den langlivede gren `redesign` (worktree `E:/ironlog-redesign`) med `applicationId` `com.example.ironlog.redesign` og navnet "IronLog Redesign" — egen database; data kopieres ind via backup fra den gamle app → gendan i den nye. Den gamle app (`com.example.ironlog`, `main`) bevares urørt; der installeres intet over den uden ejerens ord (ejer bruger den 2026-10-23). `applicationId`-ændringen rulles tilbage, når redesignet en dag erstatter den gamle. |
+| RD-R4 | Husregler (`DESIGN.md`, `PRODUCT.md`, tidligere `owner_decisions`) må udfordres i redesignet; telefon-/datasikkerhed gælder fuldt. |
+
+## Beslutninger 1–10 (ejer 2026-10-22)
+
+| # | Beslutning |
+|---|---|
+| 1 | 4 bundfaner: Today · Program · Exercises · Progress. Exercises = bibliotek + øvelseshistorik/PR. Settings + Backup bag tandhjul i topbar. AI under Progress. |
+| 2a | RPE-prefill beholdes (blokkens `baseRpe` for synkede slots, ellers 8); ejeren justerer hvert sæt. Ingen ændring af logning. PR-01 = Lav. |
+| 2b | Auto-sync altid til; toggle fjernes (nye programmer har i dag `false`, `ProgramDomain.kt:24`). |
+| 3 | Assistance-øvelser følger ikke deload (sætantal skaleres ikke, som i dag). |
+| 4 | Log: header, DateStrip og bundnav bliver ved kort-udfoldning; fremtidig dag = preview (ingen Finish/✓); swipe-for-log på sæt-rækker fjernes. **Swipe-justering på celler (kg/reps/RPE) bevares.** Numpad bruges sjældent — ingen LOG SET-knap. |
+| 5 | Program Builder: kort pr. øvelse (`3 × 8 @ 8 · 100 kg` + preset-tag), tryk åbner redigeringsark; auto-save, ingen Save-knap. |
+| 6 | Volume Cockpit bliver egen skærm og viser pr. muskel mål · plan · faktisk sidste rotation. Analytics' Balance udgår. 7-dages-fejlen (S3-03) rettes. |
+| 7 | Progress: ét tidsvindue pr. skærm; én PR-definition; dublet-tal i Coach's Corner fjernes, kropsvægt til Whole Body; AI arver periode og key lifts. |
+| 8 | Inter (ligebrede tal) til tekst; monospace kun på sæt-celler, timer, numpad. |
+| 9 | Nye funktioner i scope: skiveberegner, dobbelt progression (ny strategi ved siden af RpeAuto), blokdom. Ikke: opvarmningssæt. |
+| 10 | Brand kun på Machine/Cable (vægtstænger og håndvægte har ikke brand). Nuværende adfærd (`EditExerciseViewModel.kt:156`) beholdes; S3-12 lukket. |
