@@ -139,7 +139,7 @@ fun EditExerciseScreen(
     if (uiState.showDiscardDialog) {
         // emphasiseDismiss: the only dialog in the app that keeps the stronger affordance on the safe choice.
         IronLogConfirmDialog(
-            title = "Discard Changes?",
+            title = "Discard changes?",
             body = "You have unsaved changes. Are you sure you want to leave?",
             confirmLabel = "Discard",
             onConfirm = { viewModel.confirmDiscard(); onBack() },
@@ -147,7 +147,7 @@ fun EditExerciseScreen(
                 haptic.perform(TouchRole.TICK)
                 viewModel.cancelDiscard()
             },
-            dismissLabel = "Keep Editing",
+            dismissLabel = "Keep editing",
             emphasiseDismiss = true
         )
     }

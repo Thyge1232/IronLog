@@ -255,7 +255,7 @@ fun AiExportScreen(
 
     if (uiState.showPrivacyDialog) {
         IronLogConfirmDialog(
-            title = "Export Prompt",
+            title = "Export prompt",
             body = "Copies training data to clipboard.",
             confirmLabel = "Continue",
             onConfirm = { viewModel.acceptPrivacy() },
