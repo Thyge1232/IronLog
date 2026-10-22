@@ -159,7 +159,7 @@ fun IronLogScaffold(navController: NavHostController) {
         }
     }
 
-    // LX22: Finish Workout i bund-bar (finishBarVisible) og bevaret i top-menuen.
+    // LX22: Finish workout i bund-bar (finishBarVisible) og bevaret i top-menuen.
     val finishBarVisible = logViewModel != null && scaffoldState.hasActiveWorkout
     // P23: Dialoger overlever rotation (rememberSaveable), flygtige menuer gør ikke (remember).
     var showTopBarMenu by remember { mutableStateOf(false) }
@@ -262,7 +262,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                "Finish Workout",
+                                                "Finish workout",
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
@@ -282,7 +282,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                     )
                                 }
                                 DropdownMenuItem(
-                                    text = { Text("Edit Targets") },
+                                    text = { Text("Edit targets") },
                                     leadingIcon = {
                                         Icon(
                                             Lucide.SlidersHorizontal,
@@ -295,12 +295,12 @@ fun IronLogScaffold(navController: NavHostController) {
                                         logViewModel.openTargetEditor()
                                     }
                                 )
-                                // R4/PSM-12: Edit Sets vises når sessionen kan redigeres.
+                                // R4/PSM-12: Edit sets vises når sessionen kan redigeres.
                                 if (scaffoldState.canEditSets) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                if (scaffoldState.isEditingCompletedSession) "Done Editing" else "Edit Sets"
+                                                if (scaffoldState.isEditingCompletedSession) "Done editing" else "Edit sets"
                                             )
                                         },
                                         leadingIcon = {
@@ -321,12 +321,12 @@ fun IronLogScaffold(navController: NavHostController) {
                                         }
                                     )
                                 }
-                                // canDeleteWorkout kræver deliberate unlock via Edit Sets for at undgå fejlsletning.
+                                // canDeleteWorkout kræver deliberate unlock via Edit sets for at undgå fejlsletning.
                                 if (scaffoldState.canDeleteWorkout) {
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                "Delete Workout",
+                                                "Delete workout",
                                                 color = MaterialTheme.colorScheme.error
                                             )
                                         },

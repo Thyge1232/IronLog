@@ -57,6 +57,8 @@ Kun de **2 nyeste runder** og åbne kandidatfund opbevares her (loft: **150 linj
 - Før-billeder 22:27–22:30 (build `0ea4b43`): `r1-{librarymenu,programmenu,daymenu,renameday,buildergrid,gridmenu,cockpit}-dark.png`.
 - [ÅBEN] Title Case uden for R2-briefs: "Delete Day" (dag-menu), "Progression Strategy…" (grid-menu), grid-chips "Straight Sets"/"Block Sync" (enum-`displayName`?), "6 Exercises", "Program Builder"/"Editing Active Program", "Exercise Library", "Create Exercise" (`ExerciseLibraryScreen.kt:300,312`).
 - [ÅBEN] Mono på ord i cockpit: "Block Status", "Baseline W1:", "-13 sets" (`VolumeCockpitScreen.kt:536-600`).
+
+- [LUKKET 2026-10-22 — sentence case i Log-topmenu og bundknap (sl2-scaffold)] `nav/IronLogScaffold.kt:265,285,303,329` "Finish Workout"/"Edit Targets"/"Edit Sets"/"Done Editing"/"Delete Workout" → "Finish workout"/"Edit targets"/"Edit sets"/"Done editing"/"Delete workout"; `nav/ScaffoldBars.kt:62` "Finish workout".
 - [ÅBEN] `IronLogBottomSheet.kt`: skjul `SheetState` (fx `skipPartiallyExpanded: Boolean`) så kaldere ikke behøver `@OptIn` — 4 compile-fejl i SL runde 1.
 
 ## SL runde 2 — plan (Argon, `planlaegning`, 2026-10-21, `main` @ `ec0f051`)
@@ -110,3 +112,11 @@ Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt
 - `subtitle =` i stedet for Column i title-slot: Template picker, `ExerciseNotesSheet`, `PostWorkoutSurveySheet`.
 - Fravalg: multiselect-firkant fjernet (valgt = flueben i række). Kommentarblokke >3 linjer: 0 tilbage. [UMÅLT] kompilering/render.
 - Review 2026-10-22: rå linjeskift i `joinToString` (kompilerede ikke) → `"\n"`; `getValue`/`setValue` genindsat (`by`-delegater); dobbelt haptik ved rækketryk fjernet; swap-header `subtitle = "Replacing …"` (SL-03b). Ryd-søgning afhænger af `agents/sl2-analytics` (`IronLogSheetSearchField`-ryd-knap).
+
+## SL runde 2 (sl2-scaffold)
+
+- `nav/IronLogScaffold.kt:265,285,303,329`: Log-topmenu → "Finish workout", "Edit targets", "Edit sets"/"Done editing", "Delete workout"; kommentarer :162,298,324 fulgt med.
+- `nav/ScaffoldBars.kt:62`: bundknap "Finish workout".
+- Kommentar-sanering: 0 blokke > 3 linjer i begge filer (målt før commit).
+- Tests: grep i `app/src/test` gav kun prosa-referencer (`PostSessionFlashScreenshotTest.kt:124`, `WorkoutSessionViewModelTest.kt:578-637`), ingen streng-assertion.
+- [UMÅLT] Ingen Gradle; `detect_antipatterns.py` 0 fund.
