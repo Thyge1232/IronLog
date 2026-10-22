@@ -84,3 +84,6 @@ Fravalg: `SheetState` skjules ikke (5 kaldere bruger den: `ExerciseNotesSheet.kt
 - Dobbelt 12dp fjernet: `CustomDateRangeSheet`, `FullPromptSheet`, `MetricHelpSheet`, `LogBodyweightSheet`, picker-kolonner. Dato uden `DataFontFamily`.
 - `subtitle =` i 6 sheets (KeyLift, AnalyticsExercisePicker, AiExportExercisePicker, LogBodyweight; øvrige havde ingen undertekst).
 - [ÅBEN] Ikke kompileret/renderet (ingen Gradle); Argon kører `compileDebugKotlin` + Roborazzi.
+- Review-rettelser: `IronLogSheetSearchField` fik ryd-knap (Lucide `X`, 48dp) igen; udstyr vises som kode (`equipmentShortCode`, ikke `BARBELL`); "1 session" ental; dobbelt 16dp bund i `AnalyticsExercisePickerSheet` fjernet; ubrugte imports.
+- Kandidatfund (R2-LIB): `BrandPickerBottomSheet.kt:243`, `EditExerciseScreen.kt:669`, `ExerciseLibraryScreen.kt:524` har egen `Spacer(navigationBarsPadding().height(8.dp))` i footer-løst sheet — inset forbruges af skallen, men 8dp lægges oven i skallens 16dp; fjernes i R2-LIB.
+- Kandidatfund: "Select logged"/"Clear all" er handlinger i `IronLogSheetFilterChip` (Checkbox-rolle, selected=false, alpha 0.4 uden disabled-semantik).

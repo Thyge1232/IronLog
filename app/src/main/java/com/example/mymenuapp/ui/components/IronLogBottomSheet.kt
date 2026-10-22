@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ProvideTextStyle
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.X
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -208,7 +210,7 @@ internal fun IronLogSelectableRow(
     }
 }
 
-/** Søgefelt i sheet: 48dp pill på sektionsfyld, uden kant. */
+/** Søgefelt i sheet: 48dp pill på sektionsfyld, uden kant; ryd-knap når feltet har tekst. */
 @Composable
 internal fun IronLogSheetSearchField(
     value: String,
@@ -232,7 +234,7 @@ internal fun IronLogSheetSearchField(
                     .fillMaxSize()
                     .clip(PillShape)
                     .background(fieldColor)
-                    .padding(horizontal = 16.dp),
+                    .padding(start = 16.dp, end = if (value.isEmpty()) 16.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
@@ -251,6 +253,16 @@ internal fun IronLogSheetSearchField(
                         )
                     }
                     innerTextField()
+                }
+                if (value.isNotEmpty()) {
+                    IconButton(onClick = { onValueChange("") }, modifier = Modifier.size(48.dp)) {
+                        Icon(
+                            imageVector = Lucide.X,
+                            contentDescription = "Clear search",
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }

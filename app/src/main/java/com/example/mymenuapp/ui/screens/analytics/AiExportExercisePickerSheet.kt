@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -36,6 +33,7 @@ import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetFilterChip
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
+import com.example.mymenuapp.ui.components.equipmentShortCode
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,12 +141,12 @@ internal fun AiExportExercisePickerSheet(
                     ) {
                         items(filtered, key = { it.id }) { ex ->
                             val isSelected = ex.id in uiState.config.strengthTrendExerciseIds
-                            val usage = if (ex.sessionCount > 0) "${ex.sessionCount} sessions" else null
+                            val usage = when (ex.sessionCount) { 0 -> null; 1 -> "1 session"; else -> "${ex.sessionCount} sessions" }
                             IronLogSelectableRow(
                                 selected = isSelected,
                                 onClick = { onToggle(ex.id, !isSelected) },
                                 role = Role.Checkbox,
-                                supportingText = listOfNotNull(ex.equipment, ex.brand, usage)
+                                supportingText = listOfNotNull(ex.equipment?.let(::equipmentShortCode), ex.brand, usage)
                                     .joinToString(" · ").ifEmpty { null }
                             ) {
                                 Text(text = ex.name, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -24,11 +24,8 @@ import androidx.compose.material.icons.automirrored.filled.TrendingFlat
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,6 +62,7 @@ import com.example.mymenuapp.domain.ReadinessVerdict
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
+import com.example.mymenuapp.ui.components.equipmentShortCode
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -490,8 +488,7 @@ internal fun AnalyticsExercisePickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
-                .padding(bottom = 16.dp),
+                .weight(1f),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             IronLogSheetSearchField(
@@ -520,11 +517,11 @@ internal fun AnalyticsExercisePickerSheet(
                 ) {
                     items(filtered, key = { it.id }) { ex ->
                         val isSelected = ex.id == selectedId
-                        val usage = if (ex.sessionCount > 0) "${ex.sessionCount} sessions" else "no data"
+                        val usage = when (ex.sessionCount) { 0 -> "no data"; 1 -> "1 session"; else -> "${ex.sessionCount} sessions" }
                         IronLogSelectableRow(
                             selected = isSelected,
                             onClick = { onSelect(ex.id) },
-                            supportingText = listOfNotNull(ex.equipment, ex.brand, usage).joinToString(" · "),
+                            supportingText = listOfNotNull(ex.equipment?.let(::equipmentShortCode), ex.brand, usage).joinToString(" · "),
                             modifier = Modifier.semantics {
                                 stateDescription = if (isSelected) "Selected" else "Not selected"
                             }
