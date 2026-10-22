@@ -4,7 +4,9 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -12,6 +14,8 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,7 +30,11 @@ class MuscleTargetEditorSheetTest {
     val compose = createComposeRule()
 
     /** Accumulation week 4, ×1.50 by default — the multiplier furthest from 1.0 on the way up. */
-    private fun show(block: BlockType? = BlockType.ACCUMULATION, multiplier: Float? = 1.5f) {
+    private fun show(
+        block: BlockType? = BlockType.ACCUMULATION,
+        multiplier: Float? = 1.5f,
+        onDismiss: () -> Unit = {}
+    ) {
         compose.setContent {
             IronLogTheme {
                 MuscleTargetEditorSheet(
@@ -34,7 +42,7 @@ class MuscleTargetEditorSheetTest {
                     hiddenMuscles = emptySet(),
                     activeBlock = block,
                     volumeMultiplier = multiplier,
-                    onDismiss = {},
+                    onDismiss = onDismiss,
                     onSaveTargets = {},
                     onToggleVisibility = {}
                 )
@@ -94,5 +102,41 @@ class MuscleTargetEditorSheetTest {
         val valueCentre = ((value.left + value.right) / 2f).value
 
         assertEquals(valueCentre, labelCentre, 1f)
+    }
+
+    /** Baselines hold only CHEST; the other muscles open at their defaults, which is not a change. */
+    @Test
+    fun `closing an untouched sheet dismisses without the discard dialog`() {
+        var dismissed = false
+        show(onDismiss = { dismissed = true })
+
+        compose.onNodeWithText("Weekly set targets").assertExists()
+        compose.onNodeWithText("Undo changes").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Close weekly set targets").performClick()
+
+        assertTrue(dismissed)
+        compose.onNodeWithText("Discard volume changes?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `editing a target reveals Undo changes and guards the close`() {
+        var dismissed = false
+        compose.mainClock.autoAdvance = false
+        show(onDismiss = { dismissed = true })
+        compose.mainClock.advanceTimeByFrame()
+
+        val increase = compose.onAllNodesWithContentDescription("Increase Chest")[0]
+        increase.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeByFrame()
+        increase.performTouchInput { up() }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText("Undo changes").assertExists()
+        compose.onNodeWithContentDescription("Close weekly set targets").performClick()
+
+        assertFalse(dismissed)
+        compose.onNodeWithText("Discard volume changes?").assertExists()
     }
 }
