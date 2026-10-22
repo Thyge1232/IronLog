@@ -17,7 +17,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 1. **Ejer bruger den gamle app 2026-10-23:** intet installeres på telefonen uden ejerens ord (RD-R5).
 2. Tillæg "aktiv træning" landet i `docs/redesign/spor/spor3-log.md` + domme i `redesign-grundlag.md` §5.7.
-3. **Fase 0 (ejer "Go", lander på `main` + hentes til `redesign`, RD-R6):** trin 0.1 logik-inventar → 0.2 karakteriseringstests → spor A–F (`docs/redesign/implementation_log.md`). Frosne filer: RD-R2.
+3. **Fase 0 (ejer "Go", lander på `main` + hentes til `redesign`, RD-R6):** trin 0.1: verificér og fuldend `docs/redesign/logik-inventar.md` (v1 skrevet af Argon; linjeintervaller i §7 og `[UMÅLT]`-testdækning skal efterprøves) → 0.2 karakteriseringstests → spor A–F (`docs/redesign/implementation_log.md`). Frosne filer: RD-R2.
 4. **Gren `redesign`** + worktree `E:/ironlog-redesign`: `applicationId` `com.example.ironlog.redesign`, `app_name` "IronLog Redesign" (`app/build.gradle.kts:24`, `strings.xml:3`; FileProvider bruger `${applicationId}`) (RD-R5).
 5. **Målbillede** (HTML-mockups Log, Builder, Progress, begge temaer) før første redesign-runde.
 6. Udskudt: struktur (4 mappe≠package, 14 migrationsnavne), kandidatfund `docs/modalsheets/implementation_log.md`, `LocalDate.now()` → injiceret tid.
