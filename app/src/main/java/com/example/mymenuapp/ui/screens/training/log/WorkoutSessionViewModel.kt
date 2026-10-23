@@ -495,7 +495,9 @@ class WorkoutSessionViewModel @Inject constructor(
         ) { currentPageDate, (cache, periodization), (editing, finished), today ->
             val page = cache[currentPageDate]
             ScaffoldUiState(
-                hasActiveWorkout = page != null && page.workout != null && !page.workout.isCompleted && page.exercises.isNotEmpty(),
+                hasActiveWorkout = page != null && page.workout != null &&
+                    !page.workout.isCompleted && page.exercises.isNotEmpty() &&
+                    !currentPageDate.isAfter(today),
                 activeProgramPeriodization = periodization,
                 isCurrentPageCompleted = page?.workout?.isCompleted == true,
                 isEditingCompletedSession = editing,
@@ -2283,6 +2285,22 @@ class WorkoutSessionViewModel @Inject constructor(
         val realToday = LocalDate.now()
         if (_reactiveToday.value != realToday) {
             _reactiveToday.value = realToday
+        }
+    }
+
+    fun onResume() {
+        refreshToday()
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                drainToggleDbChannel()
+            } catch (e: Exception) {
+                Log.e(TAG, "onResume drain failed; cached pages left untouched", e)
+                return@launch
+            }
+            val visibleDates = getCurrentVisibleDates()
+            visibleDates.forEach { date ->
+                if (_state.value.pageCache.containsKey(date)) invalidateCache(date, visibleDates)
+            }
         }
     }
 
