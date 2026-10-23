@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,12 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * Uses a real in-memory DataStore rather than a mock, so these exercise the actual
- * read/write round-trip (key names, defaults, serialization of sets) instead of just
- * asserting that a mock was called. Possible only because the repository now takes a
- * DataStore directly instead of deriving one from a Context.
- */
+/** Exercises the real key names through an in-memory DataStore rather than a mock. */
 class UserPreferencesRepositoryTest {
 
     private class FakeDataStore : DataStore<Preferences> {
@@ -72,11 +68,7 @@ class UserPreferencesRepositoryTest {
         assertEquals(240, repository.userPreferencesFlow.first().restTimerSeconds)
     }
 
-    /**
-     * AC3/AC4: the setter clamps rather than trusts. The settings screen offers a fixed list,
-     * but a value arriving from a restored backup or an older build is outside its control, and
-     * a zero-second rest is not a setting anyone chose.
-     */
+    /** AC3/AC4: a restored or older value can be out of range; the setter clamps. */
     @Test
     fun `an out-of-range rest length is clamped at both ends`() = runTest {
         repository.setRestTimerSeconds(5)
@@ -227,5 +219,62 @@ class UserPreferencesRepositoryTest {
         repository.savePinnedKeyLiftIds(setOf(1L, 5L, 12L))
 
         assertEquals(setOf(1L, 5L, 12L), repository.getPinnedKeyLiftIds().first())
+    }
+
+    @Test
+    fun `export then import restores the six keys it used to drop`() = runTest {
+        repository.savePinnedKeyLiftIds(setOf(1L, 5L))
+        repository.setRestTimerSeconds(240)
+        repository.saveAiSelectedExercises(setOf(2L, 9L))
+        repository.setTimerBeepEnabled(true)
+        repository.setThemeMode(ThemeMode.DARK)
+        repository.setVolumeCockpitEnabled(false)
+        val exported = repository.exportSnapshot()
+
+        val fresh = UserPreferencesRepository(FakeDataStore())
+        fresh.importSnapshot(exported)
+
+        val restored = fresh.exportSnapshot()
+        assertEquals(setOf(1L, 5L), restored.pinnedKeyLiftIds?.toSet())
+        assertEquals(240, restored.restTimerSeconds)
+        assertEquals(setOf(2L, 9L), restored.aiSelectedExercises?.toSet())
+        assertEquals(true, restored.timerBeepEnabled)
+        assertEquals("DARK", restored.themeMode)
+        assertEquals(false, restored.volumeCockpitEnabled)
+        assertEquals(setOf(1L, 5L), fresh.getPinnedKeyLiftIds().first())
+        assertEquals(setOf(2L, 9L), fresh.getAiSelectedExercises().first())
+        assertEquals(ThemeMode.DARK, fresh.userPreferencesFlow.first().themeMode)
+        assertEquals(false, fresh.volumeCockpitEnabled.first())
+    }
+
+    @Test
+    fun `an old-format snapshot leaves the six current values standing`() = runTest {
+        repository.savePinnedKeyLiftIds(setOf(3L))
+        repository.setRestTimerSeconds(240)
+        repository.saveAiSelectedExercises(setOf(9L))
+        repository.setTimerBeepEnabled(true)
+        repository.setThemeMode(ThemeMode.DARK)
+        repository.setVolumeCockpitEnabled(false)
+        val old = Json.decodeFromString(
+            PreferencesSnapshot.serializer(),
+            """
+            {
+              "hiddenMuscleGroups": [],
+              "favoriteExerciseIds": [],
+              "timerSoundEnabled": true,
+              "hasSeenAiDisclaimer": false,
+              "nextWorkoutIndex": 0
+            }
+            """.trimIndent()
+        )
+
+        repository.importSnapshot(old)
+
+        assertEquals(setOf(3L), repository.getPinnedKeyLiftIds().first())
+        assertEquals(240, repository.userPreferencesFlow.first().restTimerSeconds)
+        assertEquals(setOf(9L), repository.getAiSelectedExercises().first())
+        assertTrue(repository.userPreferencesFlow.first().isTimerBeepEnabled)
+        assertEquals(ThemeMode.DARK, repository.userPreferencesFlow.first().themeMode)
+        assertEquals(false, repository.volumeCockpitEnabled.first())
     }
 }

@@ -27,14 +27,7 @@ import javax.inject.Singleton
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
 
-/**
- * AC10: what the app should follow when choosing light or dark.
- *
- * SYSTEM is the default and stays it. The override exists because a gym is not a room with one
- * light level — a phone that has decided it is daytime is hard to read under a rack, and
- * Android's own per-app theme setting is buried three levels into Settings and absent before
- * API 33.
- */
+// AC10: SYSTEM is the default; the override exists for gym lighting.
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 data class UserPreferences(
@@ -42,29 +35,10 @@ data class UserPreferences(
     val nextWorkoutIndex: Int,
     val hasSeenAiDisclaimer: Boolean,
     val isTimerSoundEnabled: Boolean = true,
-    /**
-     * Seconds the rest timer counts down by default.
-     *
-     * AC3/AC4: this used to live only in `WorkoutSessionState`, set when a timer started and
-     * reset to 180 on every app start — so the preset picked in the timer bar's dropdown was
-     * forgotten the moment the process died. It is a setting, so it belongs here.
-     */
     val restTimerSeconds: Int = 180,
-    /**
-     * Whether the rest timer beeps when it ends. Off by default, unlike the ducking beside it:
-     * a gym phone that starts making noise on its own after an update is a change nobody asked
-     * for, and the lifter may well be on a bench with headphones in.
-     */
     val isTimerBeepEnabled: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(), // 👈 Tilføjet
-    /**
-     * Mirrors [UserPreferencesRepository.lastBackupAt], which stays as its own Flow for Settings.
-     *
-     * Carried here so the log screen gets it from the collector it already has. A second
-     * `init{}` collector would be a Flow every WorkoutSessionViewModel test has to stub, and an
-     * unstubbed one throws inside `viewModelScope` and fails a DIFFERENT test file — rule 10.
-     */
+    val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(),
     val lastBackupAt: Long? = null
 )
 
@@ -91,12 +65,7 @@ class UserPreferencesRepository @Inject constructor(
     private val FAVORITE_EXERCISES_KEY = stringSetPreferencesKey("favorite_exercises")
     private val VOLUME_COCKPIT_ENABLED_KEY = booleanPreferencesKey("volume_cockpit_enabled")
 
-    /**
-     * Every read goes through here. A DataStore read IOException otherwise reaches whoever
-     * collects: a crash in composition for the theme, a permanently dead `stateIn` for Settings.
-     * Falling back to defaults is right for reads — [exportSnapshot] deliberately does NOT use
-     * this, because a backup written from empty preferences is worse than one that fails.
-     */
+    // IOException falls back to defaults for reads; exportSnapshot must not use this.
     private val prefsData: Flow<Preferences> = dataStore.data.catch { e ->
         if (e is IOException) emit(emptyPreferences()) else throw e
     }
@@ -116,22 +85,7 @@ class UserPreferencesRepository @Inject constructor(
 
     private val lastBackupAtKey = longPreferencesKey("last_backup_at")
 
-    /**
-     * When a full JSON backup last succeeded, as wall-clock millis. Null means never.
-     *
-     * B2. The app has no scheduled backup, no reminder and, until this key, no memory that one
-     * ever happened — so the only signal a lifter had about the safety of two years of training
-     * was whether they happened to remember. On 2026-08-12 an instrumented test run wiped the
-     * database and the sole reason 7,799 sets survived was a manual export taken nine minutes
-     * earlier, on the owner's own initiative. Nothing in the app suggested it.
-     *
-     * Deliberately NOT the AI export. That is a text report and cannot restore anything; counting
-     * it here would let the Data card reassure someone who has no backup at all.
-     *
-     * Wall-clock rather than elapsed-realtime, for the reason the rest timer documents: this has
-     * to survive a reboot and be rendered as a date. Being wrong by however much the user moves
-     * their clock is acceptable for "roughly when"; counting from boot is not.
-     */
+    // B2: wall-clock millis of the last successful JSON backup; null means never.
     val lastBackupAt: Flow<Long?> = prefsData.map { prefs -> prefs[lastBackupAtKey] }
 
     suspend fun setLastBackupAt(epochMillis: Long) {
@@ -171,7 +125,13 @@ class UserPreferencesRepository @Inject constructor(
                 timerSoundEnabled = p[TIMER_SOUND_ENABLED_KEY] ?: true,
                 hasSeenAiDisclaimer = p[HAS_SEEN_AI_DISCLAIMER_KEY] ?: false,
                 nextWorkoutIndex = p[NEXT_WORKOUT_INDEX_KEY] ?: 0,
-                startDate = p[START_DATE_KEY]
+                startDate = p[START_DATE_KEY],
+                pinnedKeyLiftIds = (p[PINNED_KEY_LIFT_IDS] ?: emptySet()).mapNotNull { it.toLongOrNull() },
+                restTimerSeconds = p[REST_TIMER_SECONDS_KEY],
+                aiSelectedExercises = (p[AI_SELECTED_EXERCISES] ?: emptySet()).mapNotNull { it.toLongOrNull() },
+                timerBeepEnabled = p[TIMER_BEEP_ENABLED_KEY],
+                themeMode = p[THEME_MODE_KEY],
+                volumeCockpitEnabled = p[VOLUME_COCKPIT_ENABLED_KEY]
             )
         }
 
@@ -183,6 +143,12 @@ class UserPreferencesRepository @Inject constructor(
             p[HAS_SEEN_AI_DISCLAIMER_KEY] = s.hasSeenAiDisclaimer
             p[NEXT_WORKOUT_INDEX_KEY] = s.nextWorkoutIndex
             if (s.startDate != null) p[START_DATE_KEY] = s.startDate else p.remove(START_DATE_KEY)
+            s.pinnedKeyLiftIds?.let { p[PINNED_KEY_LIFT_IDS] = it.map { id -> id.toString() }.toSet() }
+            s.restTimerSeconds?.let { p[REST_TIMER_SECONDS_KEY] = it.coerceIn(30, 600) }
+            s.aiSelectedExercises?.let { p[AI_SELECTED_EXERCISES] = it.map { id -> id.toString() }.toSet() }
+            s.timerBeepEnabled?.let { p[TIMER_BEEP_ENABLED_KEY] = it }
+            s.themeMode?.let { p[THEME_MODE_KEY] = it }
+            s.volumeCockpitEnabled?.let { p[VOLUME_COCKPIT_ENABLED_KEY] = it }
         }
     }
 
@@ -272,22 +238,11 @@ class UserPreferencesRepository @Inject constructor(
 
 
 
-    /**
-     * The rest timer's default length. Clamped rather than trusted: the settings screen offers
-     * a fixed list, but a value read back from a restored backup or an older build is outside
-     * this function's control, and a zero-second rest timer is not a setting anyone chose.
-     */
+    // AC3/AC4: clamped because a restored backup or an older build can be out of range.
     suspend fun setRestTimerSeconds(seconds: Int) {
         dataStore.edit { prefs -> prefs[REST_TIMER_SECONDS_KEY] = seconds.coerceIn(30, 600) }
     }
 
-    /**
-     * Whether the rest timer ducks music when it finishes.
-     *
-     * The preference was already read — `WorkoutTimerService` collects it and uses it to decide
-     * whether to take audio focus — but nothing could write it, so it was permanently true.
-     * This is the missing half, not a new feature.
-     */
     suspend fun setThemeMode(mode: ThemeMode) {
         dataStore.edit { prefs -> prefs[THEME_MODE_KEY] = mode.name }
     }
@@ -310,11 +265,7 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    /**
-     * Volume Cockpit feature-flag (planens Fase 2 (4)): default ON — de gamle ark ligger bag
-     * flagget én release (N+1-teardown som dateret beslutning), så et problem i cockpittet kan
-     * rulles tilbage uden en app-opdatering.
-     */
+    // Fase 2 (4): default ON so a cockpit problem can be rolled back one release.
     val volumeCockpitEnabled: Flow<Boolean> = prefsData.map { prefs ->
         prefs[VOLUME_COCKPIT_ENABLED_KEY] ?: true
     }

@@ -6,6 +6,7 @@ import com.example.mymenuapp.data.backup.BackupPayload
 import com.example.mymenuapp.data.backup.PreferencesSnapshot
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.BackupDao
+import com.example.mymenuapp.domain.TimeSource
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -19,11 +20,7 @@ import org.junit.Test
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 
-/**
- * A SAF document with the mode semantics the real one has: `"w"` overwrites in place and leaves
- * whatever a longer previous file had past the new end, `"wt"` truncates first. That difference is
- * PR-15's F1, and it cannot be reproduced against a relaxed stream mock.
- */
+/** A SAF document whose "w" overwrites in place and leaves the old tail; "wt" truncates (PR-15 F1). */
 internal class FakeSafFile {
     var bytes: ByteArray = ByteArray(0)
 
@@ -50,6 +47,10 @@ class BackupExportIntegrityTest {
     private val userPrefs = mockk<UserPreferencesRepository>()
     private val file = FakeSafFile()
     private val uri = mockk<Uri>()
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long = 0L
+    }
     private lateinit var repository: BackupRepository
 
     private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
@@ -60,7 +61,7 @@ class BackupExportIntegrityTest {
         every { context.contentResolver.openOutputStream(any()) } answers { file.open("w") }
         every { context.contentResolver.openOutputStream(any(), any()) } answers { file.open(secondArg()) }
         every { context.contentResolver.openInputStream(any()) } answers { file.bytes.inputStream() }
-        repository = BackupRepository(context, db, userPrefs, UnconfinedTestDispatcher())
+        repository = BackupRepository(context, db, userPrefs, timeSource, UnconfinedTestDispatcher())
     }
 
     /** AC1. The owner's 2026-08-13 file: a valid document followed by 11,161 bytes of an older one. */
@@ -83,10 +84,7 @@ class BackupExportIntegrityTest {
         assertEquals(emptyList<String>(), decoded.preferences.hiddenMuscleGroups)
     }
 
-    /**
-     * AC1, the half the mode string cannot promise: a DocumentsProvider that accepts `"wt"` and
-     * writes in place anyway. The export must be reported as failed rather than as complete.
-     */
+    /** AC1: a provider that accepts "wt" and writes in place anyway must not report success. */
     @Test
     fun `an export whose provider ignores the truncate mode is reported as unverified`() = runTest {
         every { context.contentResolver.openOutputStream(any(), any()) } answers { file.open("w") }
