@@ -645,7 +645,7 @@ fun VolumeCockpitScreen(
         MuscleTargetEditorSheet(
             currentBaselines = editorHost.currentBaselines(),
             hiddenMuscles = editorHost.hiddenMuscles(),
-            activeBlock = editorHost.activeBlock(),
+            activeBlock = state?.week?.block ?: editorHost.activeBlock(),
             volumeMultiplier = state?.week?.multiplier,
             rotationDays = state?.rotationDays ?: RotationCalculator.DEFAULT_LENGTH_DAYS,
             onDismiss = { showTargetEditor = false },
