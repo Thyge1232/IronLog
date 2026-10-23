@@ -43,37 +43,8 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * AC5's payoff: page loading, set logging and finishing a workout.
- *
- * CLAUDE.md listed all three as "not yet covered — needs either a fake page-cache seam or an
- * in-memory Room DB". This is the fake seam. Every test here starts by handing
- * [FakeWorkoutPageLoader] a finished page; before the extraction the same setup meant stubbing
- * six repository calls in the right order, and getting one wrong produced an empty page with no
- * explanation of why.
- *
- * An in-memory Room database was the alternative and is not available: it needs instrumented
- * tests, and those cannot run on this phone (CLAUDE.md rule 3b).
- *
- * ## Why there is no `runTest` here
- *
- * `WorkoutSessionViewModel.init` starts a date-rollover guard: `while (isActive) { delay(until
- * midnight); refreshToday() }`. It is correct in production — it closes the "app in the
- * foreground across midnight" hole — but it never completes, and it reschedules itself in
- * *virtual* time. `runTest` drains the scheduler when the body ends, so it advances the clock
- * into that loop forever: the run hangs with no failure, no output and no stack, and the Gradle
- * worker eventually dies. `advanceUntilIdle()` does the same thing inside the body. Two hours
- * went into this; the symptom is indistinguishable from a deadlock in the code under test.
- *
- * So: no `runTest`, no `advanceUntilIdle`. `UnconfinedTestDispatcher` is installed as Main and as
- * all three injected dispatchers, which makes every coroutine here run eagerly to its first real
- * suspension — synchronously, on the test thread. [settle] drains what is queued at the current
- * virtual instant without ever moving the clock, so the midnight loop stays parked where it is.
- * `WorkoutSessionViewModelTest` in this package is built the same way, for the same reason.
- *
- * One shared [UnconfinedTestDispatcher] across the rule, the constructor and the collectors —
- * CLAUDE.md rule 5.
- */
+// No runTest/advanceUntilIdle: init's midnight-rollover loop reschedules in virtual time and
+// hangs the run. One shared UnconfinedTestDispatcher everywhere; [settle] never moves the clock.
 class WorkoutSessionPageTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -145,16 +116,10 @@ class WorkoutSessionPageTest {
         collectors.cancel()
     }
 
-    /**
-     * Runs whatever is queued at the current virtual instant. Never advances the clock — see the
-     * class comment for what happens if it does.
-     */
+    // Never advances the clock (see class comment).
     private fun settle() = testDispatcher.scheduler.runCurrent()
 
-    /**
-     * `pageCacheFlow` and `uiMetaFlow` are `stateIn(WhileSubscribed)`, so nothing upstream runs
-     * until something collects — see `ExerciseLibraryViewModelTest` for the same pattern.
-     */
+    // pageCacheFlow/uiMetaFlow are stateIn(WhileSubscribed): nothing upstream runs until collected.
     private fun observePages() {
         collectors.launch { viewModel.pageCacheFlow.collect {} }
         collectors.launch { viewModel.uiMetaFlow.collect {} }
@@ -375,17 +340,8 @@ class WorkoutSessionPageTest {
             coVerify { userPrefsRepository.clearSessionStart() }
         }
 
-    /**
-     * The bug AC5's extraction was written to find, and the first thing it found.
-     *
-     * The guard read `pageCache[date] ?: return@withLock`, which leaves the *lock lambda* and not
-     * the coroutine — so the database write below it ran while the page update, the rest timer
-     * and the session clock were all skipped. The last of those is the damaging one: session
-     * duration is measured from `sessionStartTime`, so a first set logged this way dated the
-     * session from the second set instead.
-     *
-     * Now `return@launch`. A toggle is all of it or none of it.
-     */
+    // The guard must return@launch, not return@withLock, or the DB write runs while the page,
+    // rest timer and session clock updates are skipped.
     @Test
     fun `toggling a set on a date with no page is dropped whole, not applied by halves`() {
         observePages()
@@ -670,18 +626,8 @@ class WorkoutSessionPageTest {
         assertTrue(page()!!.workout!!.isCompleted)
     }
 
-    /**
-     * Reported from the phone: after finishing, both lines under an exercise said the same thing —
-     * the next session's weight — and a restart fixed it.
-     *
-     * `finishWorkout` set `isCompleted = true` and `targetDisplay = buildTargetDisplay(...)` in the
-     * same update, but those are the two sides of one either/or: `WorkoutPageLoader` branches on
-     * `isCompleted` and produces `completedSummary()`. Only the loader knew, so the state survived
-     * exactly until the page was rebuilt from the database.
-     *
-     * The assertion is on the "✓" rather than the whole string on purpose — the bug is which
-     * BRANCH ran, and pinning the formatting here would duplicate `WorkoutPageBuildersTest`.
-     */
+    // isCompleted and targetDisplay must flip together; asserts the BRANCH ("✓"), not the format
+    // (that is WorkoutPageBuildersTest).
     @Test
     fun `finishing swaps the headline line from the next target to what was lifted`() {
         observePages()
@@ -704,18 +650,8 @@ class WorkoutSessionPageTest {
         )
     }
 
-    /**
-     * The other half of the same bug, which the single-exercise test above cannot see.
-     *
-     * `finishWorkout` merges progression updates by id and took `?: return@map` for any exercise
-     * without one — so those rows kept whatever string they were loaded with, which was the
-     * open-session form too. Both branches were wrong; only one of them was being refreshed, and a
-     * page with one exercise cannot tell them apart.
-     *
-     * Both rows are given a non-null loaded `targetDisplay` on purpose. Without it the unlogged
-     * row would arrive null, pass `assertNull` for the wrong reason, and go green against the very
-     * code that produced the bug.
-     */
+    // Rows without a progression update must also be rewritten. Both rows get a non-null loaded
+    // targetDisplay, or the unlogged row would pass assertNull for the wrong reason.
     @Test
     fun `finishing rewrites rows that got no progression update too`() {
         pageLoader.givePage(
@@ -810,11 +746,7 @@ class WorkoutSessionPageTest {
         }
     }
 
-    /**
-     * AC6 — the bodyweight field added to the post-session survey. It is optional, and the
-     * distinction between "not given" and "zero" has to survive all the way to the column: a
-     * stored 0.0 would make every relative-strength figure infinite.
-     */
+    // Optional bodyweight: "not given" must reach the column as null, never 0.0.
     @Test
     fun `a bodyweight entered in the survey is stored`() {
         observePages()
