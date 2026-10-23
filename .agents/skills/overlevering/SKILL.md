@@ -5,7 +5,7 @@ description: Skriv en skarp session-overlevering i docs/START-HER.md §0 (og opd
 
 # Overlevering (IronLog)
 
-Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagens arbejde, åbne worktrees eller fælder. Overleveringen bor i `docs/START-HER.md` §0 (holdes under ~25 linjer; historiske detaljer bor i commit-loggen og skærmenes `implementation_log.md`).
+Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagens arbejde, åbne worktrees eller fælder. Overleveringen bor i `docs/START-HER.md` §0 (loft: `AGENTS.md` §3 *Tokenøkonomi og linjeloft*; historik bor i commit-loggen og `implementation_log.md`).
 
 ## Gør dette
 
@@ -19,7 +19,7 @@ Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagen
    - Har sessionen ændret produktionskode eller tests uden at køre portene endnu, enten kør `./gradlew testDebugUnitTest printTestCount` eller markér portstatus eksplicit som `[UMÅLT]`.
 
 2. **Tjek at hovedbøger, kort og token-lofter er synkrone før du lukker:**
-   - Kør `bash tools/open-items.sh` — kontrollér både åbne poster og at **0 aktive filer er over linjeloftet** (`START-HER.md` ≤ 40, `baseline.md` ≤ 50, `docs/<skærm>/*.md` ≤ 150). Er en fil over loftet, arkiverer **Argon** lukkede runder/handoffs til `docs/arkiv/` i samme tur.
+   - Kør `bash tools/open-items.sh` — åbne poster og **0 aktive filer over linjeloftet**; over loftet → arkivér lukkede runder/handoffs til `docs/arkiv/` i samme tur.
    - **Samtalens forklaringer og beslutninger:** grep hver nøgleterm (regel, beslutning, forklaret logik) i `docs/`; mangler den, skrives den ned før svaret siger "alt er dokumenteret".
    - Er testtal eller skema ændret? → `docs/baseline.md` skal være opdateret (maks. 5 nyeste rækker).
    - Er ViewModels, DAOs, repositories, DI eller hotspots (>1.000 linjer) ændret? → `docs/arkitektur/PROJEKTKORT.md` og `DATAFLOW-OG-RISICI.md` skal være opdateret.
@@ -27,7 +27,7 @@ Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagen
    - Er `AGENTS.md` eller `.agents/skills/` ændret? → Kør `bash tools/sync-agent-rules.sh --check`.
 
 3. **Opdatér `docs/START-HER.md` §0 (`## 0. Status ved sessionsskifte, <ÅÅÅÅ-MM-DD>`):**
-   Hold afsnit 0 stramt (maks. ~25 linjer) med præcis disse fem punkter:
+   Præcis disse fem punkter:
    - **Stand & Worktrees:** `main`-commit-hash, synk-status mod `origin/main` og output fra `git worktree list` (aktive agent-worktrees og hvad de mangler).
    - **Testtal & Porte:** seneste målte tal fra `./gradlew printTestCount` (`tests=X suites=Y`) + status på de 3 porte (`testDebugUnitTest`, `assembleDebug`, `verifyDesign`).
    - **Udført i sessionen:** 1 linje pr. landet leverance med commit-hash.
