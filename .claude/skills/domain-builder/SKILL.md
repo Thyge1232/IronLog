@@ -20,7 +20,7 @@ Efter at de berørte linjer er læst: stop ved første trin, der opfylder accept
 ## 3. Commits i rækkefølge
 
 1. `refactor(<område>): ...` — kun oprydning i de filer, du rører: kommentarer saneret i HELE filen (`python tools/detect_antipatterns.py <absolut sti>` → 0 hits), død kode, ubrugte imports, hardcodede dispatchers. Ingen adfærdsændring.
-2. `fix|feat(<område>): ...` — selve ændringen + tests.
+2. `fix|feat(<område>): ...` — selve ændringen + tests. Ved fejlrettelse: `test(<område>):` med den test, der genskaber fejlen (rød), som egen commit før `fix:`.
 
 ## 4. Projektets fælder
 

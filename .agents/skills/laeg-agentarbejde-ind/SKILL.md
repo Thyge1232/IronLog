@@ -12,7 +12,8 @@ En builders aflevering er en påstand. Reglerne (frisk reviewer, reviewer-fordel
 1. **Aflevering:** sidste `"type":"text"` i `oc-<slug>.jsonl`. Mangler den (fx `ECONNRESET` efter commit), mål grenen alligevel: `git log main..`, `git status --short`.
 2. **Kompilér + berørte tests i worktreet:** `./gradlew testDebugUnitTest --tests "<BerørtTest>" -q`, og læs resultatet fra `app/build/test-results/testDebugUnitTest/TEST-*.xml` (tests/failures pr. klasse).
 3. **Mutation:** vend reglen i produktionskoden (`sed` på én linje), kør samme tests, forvent ≥ 1 rød, `git checkout -- <fil>`. En mutation, der ikke giver rødt, er et fund: enten er testen tom, eller også var mutationen for svag. Prøv en mutation, der genskaber den gamle fejl.
-4. Små testfejl (kompilering, en test der ikke sætter den tilstand, reglen læser) retter Argon selv som egen commit på grenen (`AGENTS.md` §3 *Roller*: én lille rettelse).
+4. **Svækkede tests:** `git diff main..agents/<slug> -- '*Test.kt' | grep -nE '^-.*(assert|verify|expect)|^\+.*@(Ignore|Disabled)|^deleted file'`. Et hit uden begrundelse i afleveringen = afvis grenen.
+5. Små testfejl (kompilering, en test der ikke sætter den tilstand, reglen læser) retter Argon selv som egen commit på grenen (`AGENTS.md` §3 *Roller*: én lille rettelse).
 
 ## 2. Frisk reviewer
 
