@@ -28,3 +28,4 @@ Grundlag: `docs/redesign/redesign-grundlag.md` (§5 = Argon-review). Delrapporte
 | 8 | Inter (ligebrede tal) til tekst; monospace kun på sæt-celler, timer, numpad. |
 | 9 | Nye funktioner i scope: skiveberegner, dobbelt progression (ny strategi ved siden af RpeAuto), blokdom. Ikke: opvarmningssæt. |
 | 10 | Brand kun på Machine/Cable (vægtstænger og håndvægte har ikke brand). Nuværende adfærd (`EditExerciseViewModel.kt:156`) beholdes; S3-12 lukket. |
+| 10b | Udstyr (Barbell, Dumbbell, Machine, Cable …) vises på hvert øvelseskort i Log og Builder, med brand for Machine/Cable (fx "Machine · Hammer Strength"); samme øvelsesnavn kan findes med flere udstyr (ejer 2026-10-23, målbillede v1). |
