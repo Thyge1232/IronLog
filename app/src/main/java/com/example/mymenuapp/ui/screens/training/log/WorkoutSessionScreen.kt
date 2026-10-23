@@ -91,7 +91,7 @@ fun WorkoutSessionScreen(
 
     var showJumpConfirm by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = true) {
+    BackHandler(enabled = !isToday) {
         if (hasIncompleteSets) showJumpConfirm = true else onGoToToday()
     }
     val exercises = remember(pageState.date) {

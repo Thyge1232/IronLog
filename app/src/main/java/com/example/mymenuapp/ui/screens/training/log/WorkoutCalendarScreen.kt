@@ -143,7 +143,7 @@ fun WorkoutCalendarScreen(
         )
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> viewModel.refreshToday()
+                Lifecycle.Event.ON_RESUME -> viewModel.onResume()
                 Lifecycle.Event.ON_START -> viewModel.timerManager.setActivityVisible(true)
                 Lifecycle.Event.ON_STOP -> viewModel.timerManager.setActivityVisible(false)
                 else -> Unit

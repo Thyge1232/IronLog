@@ -1018,4 +1018,65 @@ class WorkoutSessionPageTest {
             assertNotNull("the lifter must be told", meta.errorMessage)
             assertFalse(page()!!.workout!!.isCompleted)
         }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // Active workout: today vs. future, and reload on resume
+    // ═══════════════════════════════════════════════════════════════════════
+
+    private fun observeScaffold() {
+        collectors.launch { viewModel.scaffoldUiState.collect {} }
+    }
+
+    @Test
+    fun `an open workout on a future date is not an active workout`() {
+        observePages()
+        observeScaffold()
+        val future = LocalDate.now().plusDays(1)
+        pageLoader.givePage(testPage(future))
+
+        viewModel.setCurrentPageDate(future)
+        viewModel.preloadDates(setOf(future))
+        settle()
+
+        assertTrue("the page itself must have loaded", page(future)!!.hasWorkout)
+        assertFalse(
+            "a future day must not raise the Finish bar over the app",
+            viewModel.scaffoldUiState.value.hasActiveWorkout
+        )
+    }
+
+    @Test
+    fun `an open workout on today is an active workout`() {
+        observePages()
+        observeScaffold()
+        val today = LocalDate.now()
+        pageLoader.givePage(testPage(today))
+
+        // Today is already cached empty by init, so resume is the only reload path.
+        viewModel.onResume()
+        settle()
+
+        assertTrue("the page itself must have loaded", page(today)!!.hasWorkout)
+        assertTrue(viewModel.scaffoldUiState.value.hasActiveWorkout)
+    }
+
+    @Test
+    fun `resuming reloads a cached date and shows what changed elsewhere`() {
+        observePages()
+        pageLoader.givePage(testPage(day))
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        assertEquals("Bench Press", page()!!.exercises.single().template!!.name)
+        pageLoader.forgetLoads()
+
+        pageLoader.givePage(
+            testPage(day, exercises = listOf(testExercise(name = "Incline Press")))
+        )
+        viewModel.onResume()
+        settle()
+
+        assertEquals("one reload of the cached date", 1, pageLoader.loadedDates.count { it == day })
+        assertEquals("Incline Press", page()!!.exercises.single().template!!.name)
+    }
 }
