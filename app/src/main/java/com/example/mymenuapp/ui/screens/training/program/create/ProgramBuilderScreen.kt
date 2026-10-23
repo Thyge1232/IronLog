@@ -179,8 +179,13 @@ fun ProgramBuilderScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     if (uiState.showVolumeCockpit) {
+        val closeCockpit = {
+            viewModel.flushPendingSave()
+            viewModel.closeVolumeCockpit()
+        }
+        BackHandler(onBack = closeCockpit)
         VolumeCockpitScreen(
-            onBack = { viewModel.closeVolumeCockpit() },
+            onBack = closeCockpit,
             host = viewModel,
             editorHost = viewModel
         )

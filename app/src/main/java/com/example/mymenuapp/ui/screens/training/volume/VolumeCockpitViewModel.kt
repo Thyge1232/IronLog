@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.LedgerRow
@@ -108,6 +109,7 @@ class VolumeCockpitViewModel @Inject constructor(
         val inBandCount: Int,
         val restDaysPerRotation: Int,
         val trainingDaysPerRotation: Int,
+        val rotationDays: Int,
         val isAuto: Boolean,
         val delta: DeltaLine?,
         val hasError: Boolean = false
@@ -133,6 +135,11 @@ class VolumeCockpitViewModel @Inject constructor(
                     inBandCount = unsorted.count { it.status == VolumeRowStatus.IN_BAND },
                     restDaysPerRotation = inp.restDaysPerRotation,
                     trainingDaysPerRotation = inp.trainingDaysPerRotation,
+                    rotationDays = RotationCalculator.rotationLength(
+                        trainingDays = inp.trainingDaysPerRotation,
+                        restDaysInList = inp.restDaysInList,
+                        restDaysPerRotation = inp.restDaysPerRotation
+                    ),
                     isAuto = inp.restDaysPerRotation < 0,
                     delta = delta,
                     hasError = hasErr

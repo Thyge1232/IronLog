@@ -10,7 +10,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
@@ -33,6 +35,7 @@ class MuscleTargetEditorSheetTest {
     private fun show(
         block: BlockType? = BlockType.ACCUMULATION,
         multiplier: Float? = 1.5f,
+        rotationDays: Int = RotationCalculator.DEFAULT_LENGTH_DAYS,
         onDismiss: () -> Unit = {}
     ) {
         compose.setContent {
@@ -42,6 +45,7 @@ class MuscleTargetEditorSheetTest {
                     hiddenMuscles = emptySet(),
                     activeBlock = block,
                     volumeMultiplier = multiplier,
+                    rotationDays = rotationDays,
                     onDismiss = onDismiss,
                     onSaveTargets = {},
                     onToggleVisibility = {}
@@ -55,6 +59,16 @@ class MuscleTargetEditorSheetTest {
         show()
 
         compose.onNodeWithText("Baseline 12 → 18 in Accumulation").assertExists()
+    }
+
+    /** S3-03: an eight-day rotation must land on the same number the cockpit's ledger shows. */
+    @Test
+    fun `an eight-day rotation scales the effective number like the cockpit`() {
+        show(rotationDays = 8)
+
+        val cockpit = computeEffectiveTarget(MuscleGroup.CHEST, 12, 1.5f, rotationDays = 8)
+        assertEquals(21, cockpit)
+        compose.onNodeWithText("Baseline 12 → $cockpit in Accumulation").assertExists()
     }
 
     @Test

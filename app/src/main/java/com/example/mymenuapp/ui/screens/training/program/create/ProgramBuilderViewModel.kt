@@ -66,12 +66,7 @@ private val tempIdCounter = AtomicLong(-1L)
 fun generateTempId(): Long = tempIdCounter.getAndDecrement()
 private const val UNDO_LIMIT = 25
 
-/**
- * How long the builder waits after the last edit before writing.
- *
- * Long enough that a stepper held down or a name typed out is one write rather than a dozen, short
- * enough that leaving the screen straight after an edit still lands it.
- */
+/** Long enough that a held stepper is one write; short enough that leaving right after an edit lands it. */
 private const val AUTOSAVE_DEBOUNCE_MS = 1_500L
 private data class ProgramSnapshot(
     val days: ImmutableList<WorkoutDayDraft>,
@@ -93,13 +88,7 @@ data class BuilderSnackbar(
     val retry: RetryAction? = null
 )
 
-/**
- * BLD-06: the in-flight autosave label, shared with the screen rather than written out twice.
- *
- * The top bar has to recognise this exact state to give it precedence over "Unsaved" — and a
- * literal repeated in two files is a rename away from a subtitle that silently stops appearing,
- * with nothing failing to say so.
- */
+/** BLD-06: shared with the top bar, whose "Saving…" precedence must not drift from this constant. */
 internal const val SavingLabel = "Saving…"
 
 // ─── UI STATE ───────────────────────────────────────────────────────────────
@@ -254,8 +243,6 @@ class ProgramBuilderViewModel @Inject constructor(
     override fun currentBaselines(): Map<MuscleGroup, Int> = _uiState.value.muscleGroupTargetBaselines
     override fun hiddenMuscles(): Set<MuscleGroup> = _uiState.value.hiddenMuscleGroups
     override fun activeBlock(): BlockType? = _uiState.value.blockType
-    override fun volumeMultiplier(): Float? =
-        _uiState.value.blockType.weekConfig(_uiState.value.weekInBlock).volumeMultiplier
     override fun saveMuscleTargets(targets: Map<MuscleGroup, Int>) = saveMuscleGroupTargets(targets)
     override fun toggleMuscleVisibility(muscle: MuscleGroup) {
         viewModelScope.launch { userPrefsRepository.toggleMuscleVisibility(muscle) }
