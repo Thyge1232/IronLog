@@ -38,7 +38,7 @@ Når `Flash` melder færdig på `agents/<slug>`, spawner hovedsessionen en ny Ag
    - Finder den friske Argon-reviewer konkrete fejl — fx manglende/forkerte imports, kontrast-tokens under `4.5:1`, forkert modifier-rækkefølge på touch-targets, ubrugte konstanter eller en overset kommentarblok `> 3 linjer` — **retter, måler (`uimeasure.py` + `detect_antipatterns.py`) og committer den friske Argon-reviewer SELV rettelsen direkte på `agents/<slug>` i samme tur!**
    - Kun hvis selve opgaven eller arkitekturen er fundamentalt forfejlet (`FAIL`), afvises grenen.
 
-4. **Aflevér Argon QA-dom efter `docs/arkitektur/SKABELONER.md` §5 (maks. 40 linjer, nul AI-prosa):**
+4. **Aflevér Argon QA-dom efter `docs/arkitektur/SKABELONER.md` §8:**
    - Dom: `PASS` (inkl. hvilke fejl Argon selv rettede og committede i worktreet) eller `FAIL` + målte kontrasttal (Light/Dark) + `fil:linje`.
 
 ## 2. Fletning, Porte og Oprydning i Hovedtræet (`main`)

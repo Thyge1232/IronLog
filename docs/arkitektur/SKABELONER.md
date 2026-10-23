@@ -9,7 +9,7 @@
 Giv **stier og linjenumre**, aldrig kodeuddrag eller lange forklaringer i prompten:
 
 ```markdown
-- **Rolle & Skill:** Læs `.agents/skills/<ui-builder|domain-builder|testing>/SKILL.md` og `docs/arkitektur/SKABELONER.md:29-46` (§2) & `:98-107` (§6).
+- **Rolle & Skill:** Flash, `<ui-builder|domain-builder|testing>` (skill-teksten står over briefen; afleveringsformat §2, kommentarstandard §6).
 - **Arbejdstræ & Startcommit:** `<sti-til-worktree>` på grenen `agents/<slug>` (udgår fra `main` @ `<hash>`).
 - **Mål (1 sætning):** <Hvad der skal ændres og hvorfor>.
 - **Læs kun disse filer/linjer** (altid `fil:start-slut`, også for `docs/` — aldrig hele hovedbøger/handoffs; ~4k tokens pr. agent, målt 2026-10-21):
@@ -22,6 +22,16 @@ Giv **stier og linjenumre**, aldrig kodeuddrag eller lange forklaringer i prompt
 - **Fravalg (rør IKKE):** <Filer/logik uden for scope>.
 - **Verifikation:** Kør `<eksakt kommando, fx ./gradlew testDebugUnitTest --tests "..." og python tools/detect_antipatterns.py <fil>>`.
 - **Aflevering:** Commit med eksplicitte filstier og svar præcis i 4-felts skabelonen (`SKABELONER.md` §2, ≤ 30 linjer).
+```
+
+Samling og token-standarder: skill `skriv-brief`. Rækkefølge i beskeden: skill-tekst → brief → §1b (fast præfiks først for prompt-cache).
+
+### 1b. Fællesblok (ordret ens for alle parallelle agenter i en runde; kun henvisninger, udfyld `<hash>`)
+
+```markdown
+- **Startcommit:** `main` @ `<hash>`. Arbejd kun i dette worktree; `docs/` røres ikke.
+- **Regler (læs i `AGENTS.md` §3, gentages ikke her):** *Nul AI-prosa & Kommentar-sanering*, *Eksplicitte filstier ved commit*, *Ingen samtidige Gradle-kørsler* (kun `python tools/detect_antipatterns.py <absolutte stier>`), *ViewModel- og Room-testfælder*; frosne filer: `docs/redesign/owner_decisions.md` RD-R2.
+- **Aflevering:** `docs/arkitektur/SKABELONER.md` §2.
 ```
 
 ---
@@ -105,3 +115,89 @@ Kun tabeller og målte tal (`ui-measure`). Ingen kodeblokke, ingen essays:
   // TILLADT (1–2 linjer):
   // Pinner dato så uge-labels på x-aksen er deterministiske i Roborazzi-goldens (regel 12).
   ```
+
+---
+
+## 7. Reviewer-Brief (`Argon → frisk Argon` via Agent-værktøjet, `model: opus`, maks. 25 linjer)
+
+```markdown
+Rolle: frisk Argon-reviewer & fixer. Læs `.agents/skills/laeg-agentarbejde-ind/SKILL.md` §1 og `AGENTS.md` §3 *Ingen samtidige Gradle-kørsler*.
+Grene (<kun test | UI | domæne>; formål: <1 sætning + ID'er>):
+- `<worktree>` / `agents/<slug>`: `<filer>` (<+N tests / ændring>).
+Målt af Argon: compile grøn; `<TestKlasse>` <N> grønne; mutation af <regel> gav <N> røde.
+Tjek pr. gren (`git diff main...agents/<slug>`):
+1. Kun tildelte filer (sammenlign med Mandat).
+2. <Specifik risiko 1, fx test asserter reglen og ikke `any()`>.
+3. <Specifik risiko 2, fx kontrast i begge temaer med `uimeasure.py`>.
+4. `python tools/detect_antipatterns.py <absolutte stier>` → 0 hits; kendte hits: `<fil:linje>`.
+Ret konkrete fejl SELV på grenen (`git add <fil>`, commit med `Co-Authored-By`). Ændret kode → skriv `KRÆVER GRADLE: <TestKlasse>`.
+Aflevering: §8-formatet, ≤ 40 linjer.
+```
+
+---
+
+## 8. Review-Dom (`frisk Argon → Argon`, maks. 40 linjer)
+
+```markdown
+| Gren | Dom | Rettelse (commit) | KRÆVER GRADLE |
+|---|---|---|---|
+| `agents/<slug>` | `PASS | FAIL` | `<hash>: <1 linje> | ingen` | `<TestKlasse> | nej` |
+
+Tjek <n>: `<fil:linje>` — <målt fund, 1 linje>.
+detect_antipatterns: `<fil>`: `OK 0 | <N> hits`.
+FAIL-grund (kun ved FAIL): <fundamental fejl + fil:linje>.
+Skills: <valgt> · fravalgt: <navn (grund)>
+```
+
+---
+
+## 9. Stikprøve-/Verifikations-Brief (læse-opgave, maks. 15 linjer)
+
+```markdown
+Rolle: uafhængig reviewer. Worktree `<sti>` @ `<hash>`. FORBUDT: redigere, committe, ./gradlew, adb.
+Opgave: stikprøv <N> <regler/påstande> i `<dokument>` mod koden.
+Udvælgelse: <dækningskrav, fx ≥ 1 pr. sektion, ≥ 4 markeret [UTESTET]>.
+Pr. punkt: (a) kode på angivet `fil:linje` ±3, (b) beskrivelse korrekt, (c) testkolonne korrekt.
+Aflevering ≤ 30 linjer: tabel `# | Punkt | Kode OK | Beskrivelse OK | Test OK | evidens` · `Resultat: N/<N>` · `række → ny tekst` pr. fejl · `Overset:` højst 3.
+```
+
+---
+
+## 10. Status til ejeren (Argon → ejer; ≤ 6 linjer eller én tabel)
+
+```markdown
+| Spor/gren | Status | Målt |
+|---|---|---|
+| `<slug>` | startet · afleveret · reviewet · landet | `<tests>/<suites>`, `<commit>` |
+
+Næste: <én handling>. Kræver ejer: <spørgsmål | intet>.
+Skills: <valgt> · fravalgt: <navn (grund)>
+```
+
+---
+
+## 11. Peer-besked (session → session via SendMessage, 1–3 linjer)
+
+```markdown
+<session-navn> (<rolle>) <handling> på <gren/worktree/main/Gradle> nu. Rører du <samme ressource>? Svar med gren/worktree, ellers antager jeg fri bane.
+```
+
+---
+
+## 12. Commit-besked
+
+```text
+<type>(<område>): <hvad, ≤ 72 tegn> — <målt resultat, fx 1078/106 0 fejl>
+
+Co-Authored-By: <model> <noreply@anthropic.com>
+```
+`type` ∈ `feat | fix | test | refactor | docs | chore`. Ren flyt-commit: `refactor(<område>): flyt <X> til <fil> (ingen adfærdsændring)`.
+
+---
+
+## 13. Enkeltlinjer (hovedbøger)
+
+- **Kandidatfund** (`docs/<område>/implementation_log.md`): `- [ÅBEN] <ID|KANDIDAT> <ÅÅÅÅ-MM-DD>: <fund> (`<fil:linje>`) — fundet under <runde>; bygges ikke uden ejerbeslutning.`
+- **Trin lukket:** `Trin <n> [LUKKET <ÅÅÅÅ-MM-DD> — <målt resultat>; <commits>; tilbage: <rest | intet>]`
+- **Baseline-række:** kolonnerne i `docs/baseline.md` §1.
+- **Overlevering:** `docs/START-HER.md` §0 efter skill `overlevering`.
