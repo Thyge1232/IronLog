@@ -19,7 +19,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 2. Tillæg "aktiv træning" landet i `docs/redesign/spor/spor3-log.md` + domme i `redesign-grundlag.md` §5.7.
 3. **Fase 0 lukket** (`docs/redesign/implementation_log.md`); 3 kandidatfund `[ÅBEN]` dér. Næste: gren `redesign` (pkt. 4) henter `main`.
 4. **Gren `redesign`** oprettet `0a96b0b` (worktree `E:/ironlog-redesign`, fra `main` @ `37365b9`): `applicationId` `com.example.ironlog.redesign`, `app_name` "IronLog Redesign"; `assembleDebug` grøn. Fremtidige `main`-rettelser hentes med `git merge main` på `redesign` (RD-R6). Intet installeret (RD-R5).
-5. **Målbillede** (HTML-mockups Log, Builder, Progress, begge temaer) før første redesign-runde.
+5. **Målbillede v1** (Today/Log, Builder, Progress × mørk/lys): https://claude.ai/artifact/LnhuoowSFybf9VSzSdmzk7 — afventer ejerens dom før første redesign-runde.
 6. Udskudt: struktur (4 mappe≠package, 14 migrationsnavne), kandidatfund `docs/modalsheets/implementation_log.md`, `LocalDate.now()` → injiceret tid.
 
 ## Nye fælder
