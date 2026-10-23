@@ -44,11 +44,9 @@ class LoggingRepositoryTest {
 
     @Before
     fun stubRoomTransactions() {
-        // db.withTransaction {} is a Room extension function, not a virtual method on
-        // AppDatabase — mocking `db` alone doesn't intercept it. The real implementation
-        // dispatches through a transaction executor that a bare mock can't service, which
-        // leaves the coroutine forever suspended (UncompletedCoroutinesError). Replacing
-        // the extension function itself makes it just run the block directly.
+        // db.withTransaction {} is a Room extension, not a virtual method: mocking `db` alone
+        // does not intercept it and leaves the coroutine suspended. Replacing the extension
+        // runs the block directly.
         mockkStatic("androidx.room.RoomDatabaseKt")
         coEvery { db.withTransaction<Any?>(any()) } coAnswers {
             // Extension function -> the receiver (db) is arg 0 on the JVM, the block is arg 1.
@@ -364,35 +362,38 @@ class LoggingRepositoryTest {
     }
 
     // ── Import: the anchor and the prefilled sets must be the same number ──────────
-    //
-    // targetWeight is what ProgressionEngine judges the session against, and it is never
-    // rendered; the sets are what the lifter sees. When the two disagree, a session lifted
-    // at the displayed weight scores underPrescribed and HOLDs at a number nobody chose —
-    // which reads on screen as the app raising the weight after a failed session.
+    // targetWeight is never rendered; the sets are what the lifter sees. A disagreement
+    // makes the session score underPrescribed.
 
     private val importDate = LocalDate.of(2026, 3, 2)
     private val templateDayId = 7L
 
-    private fun templateSlot(cellWeight: Double?) = ExerciseSlot(
+    private fun templateSlot(
+        cellWeight: Double?,
+        targetSets: Int = 1,
+        targetReps: Int = 8,
+        targetRpe: Float = 8.0f,
+        strategyJson: String? = null
+    ) = ExerciseSlot(
         id = 500L,
         workoutDayId = templateDayId,
         exerciseId = 100L, // matches plannedExercise()'s exerciseId, so history resolves
         orderIndex = 0,
-        targetSets = 1,
-        targetReps = 8,
+        targetSets = targetSets,
+        targetReps = targetReps,
         targetWeight = cellWeight,
-        targetRpe = 8.0f
+        targetRpe = targetRpe,
+        progressionStrategyJson = strategyJson
     )
 
-    private suspend fun importSession(
-        cellWeight: Double?,
+    private suspend fun importSlot(
+        template: ExerciseSlot,
+        volumeMultiplier: Float = 1.0f,
         lastExercise: PlannedExercise? = null,
         lastSets: List<SetInput> = emptyList()
     ): Pair<PlannedExercise, List<SetInput>> {
         coEvery { programDao.getWorkoutDayWithSlotsSync(templateDayId) } returns
-            ProgramDao.WorkoutDayWithSlots(
-                day(templateDayId, 0), listOf(templateSlot(cellWeight))
-            )
+            ProgramDao.WorkoutDayWithSlots(day(templateDayId, 0), listOf(template))
         coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns
             lastExercise?.let { completedWorkout(templateDayId) }
         coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns listOfNotNull(lastExercise)
@@ -405,10 +406,18 @@ class LoggingRepositoryTest {
         val insertedSets = slot<List<SetInput>>()
         coEvery { workoutDao.insertSets(capture(insertedSets)) } returns listOf(3000L)
 
-        repository.createSessionFromTemplate(templateDayId, importDate)
+        repository.createSessionFromTemplate(
+            templateDayId, importDate, volumeMultiplier = volumeMultiplier
+        )
 
         return insertedExercise.captured to insertedSets.captured
     }
+
+    private suspend fun importSession(
+        cellWeight: Double?,
+        lastExercise: PlannedExercise? = null,
+        lastSets: List<SetInput> = emptyList()
+    ) = importSlot(templateSlot(cellWeight), lastExercise = lastExercise, lastSets = lastSets)
 
     @Test
     fun `the Kg cell outranks the carried-forward target`() = runTest {
@@ -471,11 +480,7 @@ class LoggingRepositoryTest {
     @Test
     fun `swapping an exercise drops the anchor that belonged to the old one`() = runTest {
         // The row keeps its id and its sets are rebuilt at 0.0, but exerciseId now points at a
-        // different lift. A prescription carried over from the previous one is a weight for
-        // another exercise entirely. It is reachable: the numpad's baseValue filters 0.0 away and
-        // falls through to targetWeight, so tapping Kg on a freshly swapped row offered the
-        // previous exercise's weight. The other three resets here were already deliberate —
-        // nextSessionTarget*, the failure streak and the strategy — so this was an omission.
+        // different lift, so a carried prescription would be a weight for another exercise.
         val current = plannedExercise().copy(id = 11L, targetWeight = 137.5)
         coEvery { workoutDao.getPlannedExerciseById(11L) } returns current
         coEvery { workoutDao.deleteSetsByPlannedExercise(11L) } just Runs
@@ -500,11 +505,8 @@ class LoggingRepositoryTest {
     }
 
     // ── Importing onto a date that already has a session ────────────────────────
-    //
-    // The only destructive path in the import: it hard-deletes the existing session's exercises
-    // (set_inputs follow by CASCADE) and then the session row. Nothing in the data layer looks at
-    // isCompleted, so it will erase real logged training on request. That was untested in both
-    // directions — including the one where nothing may be deleted.
+    // It hard-deletes the existing session's exercises (set_inputs CASCADE) and then the
+    // session row; nothing in the data layer looks at isCompleted.
 
     private fun sessionOn(id: Long, completed: Boolean) = PlannedWorkout(
         id = id,
@@ -558,19 +560,9 @@ class LoggingRepositoryTest {
 
     @Test
     fun `forceOverwrite erases a COMPLETED session and seeds the replacement from it`() = runTest {
-        // Two things pinned deliberately, neither endorsed.
-        //
-        // The session is completed and is deleted anyway: nothing in the data layer looks at
-        // isCompleted, and the lifter's only protection is the REPLACE dialog in
-        // WorkoutCalendarScreen — which says "will delete all logged sets" whether the session
-        // holds months of training or nothing at all.
-        //
-        // And a completed session on this day IS what getLastCompletedWorkoutByDayId returns, so
-        // the replacement's prescription is carried forward from the very rows this call erases.
-        // Redoing a session therefore starts from the progressed weight, not from the one it was
-        // performed at. Stubbing those two consistently is the whole point: an earlier version of
-        // this test had the workout completed while the lookup returned null, which no SQL can
-        // produce, so it passed without reaching any of this.
+        // The completed session is deleted anyway, and it is also what the replacement is
+        // seeded from: redoing a session starts from the progressed weight. Stubbing the two
+        // consistently is the point.
         val completed = sessionOn(id = 42L, completed = true)
         stubImportOnto(completed, cellWeight = null)
         coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns completed
@@ -593,5 +585,102 @@ class LoggingRepositoryTest {
         repository.createSessionFromTemplate(templateDayId, importDate, forceOverwrite = true)
 
         coVerify(exactly = 0) { workoutDao.deleteWorkoutById(any()) }
+    }
+
+    // ── createSessionFromTemplate: set generation ────────────────────────────────
+
+    @Test
+    fun `every imported set repeats the slot's weight, reps and RPE`() = runTest {
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 3, targetReps = 6, targetRpe = 7.5f)
+        )
+
+        assertEquals(3, sets.size)
+        assertEquals(listOf(1, 2, 3), sets.map { it.setNumber })
+        sets.forEach {
+            assertEquals(100.0, it.weight, 0.001)
+            assertEquals(6, it.reps)
+            assertEquals(7.5f, it.rpe)
+        }
+    }
+
+    @Test
+    fun `a slot with a back-off strategy imports one top set`() = runTest {
+        val strategyJson = json.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.RpeAuto(backoffPercentage = 0.85f, backoffSetCount = 2)
+        )
+        val (exercise, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 3, strategyJson = strategyJson)
+        )
+
+        assertEquals(1, sets.size)
+        assertEquals(3, exercise.targetSets)
+    }
+
+    @Test
+    fun `a slot without a strategy imports targetSets sets`() = runTest {
+        val (_, sets) = importSlot(templateSlot(cellWeight = 100.0, targetSets = 4))
+
+        assertEquals(4, sets.size)
+    }
+
+    @Test
+    fun `the volume multiplier does not change the imported set count or weight`() = runTest {
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 4),
+            volumeMultiplier = 0.5f
+        )
+
+        assertEquals(4, sets.size)
+        assertEquals(List(4) { 100.0 }, sets.map { it.weight })
+    }
+
+    @Test
+    fun `completing a workout writes the survey and every target and slot update in one transaction`() = runTest {
+        coEvery {
+            workoutDao.markWorkoutCompleteWithSurvey(
+                42L, 7, 3, 6.5f, 82.4, 55L, "ACCUMULATION", 2, 1_000L
+            )
+        } just Runs
+        coEvery {
+            workoutDao.updateNextSessionTargets(1L, 105.0, 6, 7.5f, 1, any())
+        } just Runs
+        coEvery {
+            workoutDao.updateNextSessionTargets(2L, 90.0, 8, 8.0f, 0, any())
+        } just Runs
+        coEvery { programDao.updateSlotWeightDirect(11L, 105.0) } just Runs
+        coEvery { programDao.updateSlotWeightDirect(12L, null) } just Runs
+
+        repository.completeWorkoutAndProgressTargets(
+            workoutId = 42L,
+            sleep = 7,
+            stress = 3,
+            fatigueRating = 6.5f,
+            bodyweightKg = 82.4,
+            targetUpdates = listOf(
+                LoggingRepository.TargetUpdate(1L, 105.0, 6, 7.5f, 1),
+                LoggingRepository.TargetUpdate(2L, 90.0, 8, 8.0f, 0)
+            ),
+            slotUpdates = listOf(
+                LoggingRepository.SlotUpdate(11L, 105.0),
+                LoggingRepository.SlotUpdate(12L, null)
+            ),
+            durationMinutes = 55L,
+            blockType = "ACCUMULATION",
+            weekInBlock = 2,
+            sessionStartedAt = 1_000L
+        )
+
+        coVerify(exactly = 1) { db.withTransaction<Any?>(any()) }
+        coVerify(exactly = 1) {
+            workoutDao.markWorkoutCompleteWithSurvey(
+                42L, 7, 3, 6.5f, 82.4, 55L, "ACCUMULATION", 2, 1_000L
+            )
+        }
+        coVerify(exactly = 1) { workoutDao.updateNextSessionTargets(1L, 105.0, 6, 7.5f, 1, any()) }
+        coVerify(exactly = 1) { workoutDao.updateNextSessionTargets(2L, 90.0, 8, 8.0f, 0, any()) }
+        coVerify(exactly = 1) { programDao.updateSlotWeightDirect(11L, 105.0) }
+        coVerify(exactly = 1) { programDao.updateSlotWeightDirect(12L, null) }
     }
 }
