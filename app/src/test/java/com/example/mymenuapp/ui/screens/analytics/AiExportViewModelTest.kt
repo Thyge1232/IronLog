@@ -1,8 +1,15 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import android.content.Context
+import androidx.room.withTransaction
+import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.WorkoutDao
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -18,6 +25,8 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
@@ -47,6 +56,7 @@ class AiExportViewModelTest {
     private val targetRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
     private val programDao = mockk<ProgramDao>(relaxed = true)
     private val workoutDao = mockk<WorkoutDao>(relaxed = true)
+    private val db = mockk<AppDatabase>(relaxed = true)
     private val context = mockk<Context>(relaxed = true)
 
     private lateinit var viewModel: AiExportViewModel
@@ -63,22 +73,24 @@ class AiExportViewModelTest {
         every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
         every { exerciseRepository.allExercises } returns flowOf(emptyList())
-        // Every Flow the init-time loadData() touches must be stubbed explicitly: a relaxed
-        // mock returns a mock Flow, and calling .first() on that throws inside
-        // viewModelScope.launch — which escapes this class entirely and surfaces as
-        // "UncaughtExceptionsBeforeTest" against whatever runTest-based test happens to
-        // run next.
+        // Every Flow the init-time loadData() touches must be stubbed: a relaxed mock returns
+        // a mock Flow, and .first() on it throws inside viewModelScope.launch.
         every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(emptySet())
 
         viewModel = AiExportViewModel(
             analyticsRepository, exerciseRepository, userPrefsRepository, promptEngine,
-            trainingProgramRepository, targetRepository, programDao, workoutDao, context, testDispatcher, testDispatcher
+            trainingProgramRepository, targetRepository, programDao, workoutDao, db, context,
+            testDispatcher, testDispatcher
         )
     }
 
     @Before
     fun setUp() {
         buildViewModel()
+        mockkStatic("androidx.room.RoomDatabaseKt")
+        coEvery { db.withTransaction<Any?>(any()) } coAnswers {
+            secondArg<suspend () -> Any?>().invoke()
+        }
     }
 
     // `events` er en SharedFlow uden replay, så en test der kalder først og kigger
@@ -96,6 +108,7 @@ class AiExportViewModelTest {
     @After
     fun tearDown() {
         eventScope?.cancel()
+        unmockkStatic("androidx.room.RoomDatabaseKt")
     }
 
     // ── privacy gate ────────────────────────────────────────────────
@@ -202,11 +215,8 @@ class AiExportViewModelTest {
     }
 
     // ── ejerbeslutninger 2026-08-13 ─────────────────────────────────
-    // De to nedenfor ændrer hvad skærmen gør ved brugerens GEMTE valg, ikke hvordan
-    // den ser ud, og blev derfor afgjort af ejeren (docs/ai-studio/owner_decisions.md).
-    // De stod uden test indtil 2026-08-13: begge kunne rulles tilbage uden at nogen
-    // af de 663 øvrige tests blev røde, og "Select Logged" havde da igen kunnet slette
-    // et manuelt valg uden varsel.
+    // Ændrer hvad skærmen gør ved brugerens GEMTE valg (docs/ai-studio/owner_decisions.md).
+    // Begge stod uden test indtil 2026-08-13.
 
     @Test
     fun `Select Logged adds to the selection instead of replacing it`() {
@@ -214,11 +224,8 @@ class AiExportViewModelTest {
 
         viewModel.selectActiveExercises()
 
-        // Der er ingen loggede pas i denne opsætning, så mængden der lægges TIL er tom.
-        // Netop derfor afslører tilfældet forskellen: den gamle adfærd satte markeringen
-        // LIG med de loggede og havde altså tømt den her. At loggede øvelser omvendt
-        // også bliver tilføjet, dækkes ikke — det kræver et workout-fixture gennem
-        // loadData(), og det var ikke den halvdel ejerbeslutningen ændrede.
+        // Ingen loggede pas i denne opsætning: den gamle adfærd satte markeringen LIG med
+        // de loggede og tømte den her, så tilfældet afslører forskellen.
         assertEquals(setOf(99L), viewModel.uiState.value.config.strengthTrendExerciseIds)
         coVerify { userPrefsRepository.saveAiSelectedExercises(setOf(99L)) }
     }
@@ -336,5 +343,100 @@ class AiExportViewModelTest {
         viewModel.recordExportDestination("gemini")
 
         coVerify { userPrefsRepository.saveLastExportDestination("gemini") }
+    }
+
+    // ── AI patch application (PR-05) ───────────────────────────────
+
+    private val day = WorkoutDayTemplate(id = 5L, programId = 1L, name = "Day 1", orderIndex = 0)
+    private val slot = ExerciseSlot(
+        id = 21L,
+        workoutDayId = 5L,
+        exerciseId = 7L,
+        orderIndex = 0,
+        targetSets = 3,
+        targetReps = 5,
+        targetWeight = 90.0,
+        targetRpe = 7.0f
+    )
+    private val openPlannedExercise = PlannedExercise(
+        id = 11L,
+        exerciseId = 7L,
+        workoutId = 100L,
+        order = 0,
+        targetSets = 3,
+        targetReps = 5,
+        targetWeight = 90.0,
+        targetRpe = 7.0f
+    )
+
+    private fun stubAdjustTargetImport() {
+        val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(program)
+        every { trainingProgramRepository.getDaysWithSlotsForProgram(1L) } returns
+            flowOf(listOf(ProgramDao.WorkoutDayWithSlots(day, listOf(slot))))
+        every { exerciseRepository.allExercises } returns
+            flowOf(listOf(Exercise(id = 7L, name = "Bench Press")))
+        coEvery { workoutDao.getOpenPlannedExercisesForExercise(7L) } returns listOf(openPlannedExercise)
+        coEvery { programDao.getActiveProgramSlotsForExercise(7L) } returns listOf(slot)
+    }
+
+    private fun parseAndApplyAdjustTarget() {
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
+        )
+        viewModel.parseImportedText()
+        viewModel.applySelectedActions()
+    }
+
+    @Test
+    fun `an adjust target only writes through the open-workout and active-program queries`() {
+        stubAdjustTargetImport()
+
+        parseAndApplyAdjustTarget()
+
+        coVerify { workoutDao.updateOpenPlannedExerciseWeight(7L, 100.0) }
+        coVerify { workoutDao.updateOpenPlannedExerciseReps(7L, 6) }
+        coVerify { workoutDao.updateOpenPlannedExerciseRpe(7L, 8.0f) }
+        coVerify { programDao.updateActiveProgramSlotWeightByExerciseId(7L, 100.0) }
+        coVerify { programDao.updateActiveProgramSlotRepsByExerciseId(7L, 6) }
+        coVerify { programDao.updateActiveProgramSlotRpeByExerciseId(7L, 8.0f) }
+        coVerify(exactly = 1) { workoutDao.getOpenPlannedExercisesForExercise(7L) }
+        coVerify(exactly = 1) { programDao.getActiveProgramSlotsForExercise(7L) }
+        coVerify(exactly = 0) { programDao.getSlotById(any()) }
+    }
+
+    @Test
+    fun `undo only restores the rows the scoped queries returned`() {
+        stubAdjustTargetImport()
+
+        parseAndApplyAdjustTarget()
+        viewModel.undoLastImport()
+
+        coVerify(exactly = 1) { workoutDao.restorePlannedExerciseTargets(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { programDao.restoreSlotTargets(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { workoutDao.restorePlannedExerciseTargets(11L, 90.0, 7.0f, 5) }
+    }
+
+    @Test
+    fun `undoing an import writes the previous targets back`() {
+        stubAdjustTargetImport()
+        parseAndApplyAdjustTarget()
+
+        viewModel.undoLastImport()
+
+        coVerify { workoutDao.restorePlannedExerciseTargets(11L, 90.0, 7.0f, 5) }
+        coVerify { programDao.restoreSlotTargets(21L, 90.0, 7.0f, 5, 3, 7L) }
+    }
+
+    @Test
+    fun `applying and undoing each run inside a room transaction`() {
+        stubAdjustTargetImport()
+        parseAndApplyAdjustTarget()
+
+        coVerify(exactly = 1) { db.withTransaction<Any?>(any()) }
+
+        viewModel.undoLastImport()
+
+        coVerify(exactly = 2) { db.withTransaction<Any?>(any()) }
     }
 }

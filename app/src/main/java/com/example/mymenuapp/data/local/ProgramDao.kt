@@ -123,11 +123,7 @@ interface ProgramDao {
     @Query("DELETE FROM program_templates WHERE id = :programId")
     suspend fun deleteProgramById(programId: Long)
 
-    // P-13: målrettet navne-opdatering frem for getProgramById + @Update. En
-    // read-modify-write ville skulle læse hele rækken og skrive den tilbage,
-    // hvilket overskriver felter som en anden skriver (isActive, weekInBlock)
-    // kan have ændret imellem læsning og skrivning. Ingen skemaændring, altså
-    // ingen migration.
+    // P-13: targeted name update; a read-modify-write would overwrite isActive/weekInBlock.
     @Query("UPDATE program_templates SET name = :name WHERE id = :programId")
     suspend fun renameProgram(programId: Long, name: String)
 
@@ -271,14 +267,67 @@ interface ProgramDao {
     @Query("UPDATE exercise_slots SET exerciseId = :exerciseId WHERE id = :slotId")
     suspend fun updateSlotExerciseIdDirect(slotId: Long, exerciseId: Long)
 
-    @Query("UPDATE exercise_slots SET targetWeight = :weight WHERE exerciseId = :exerciseId")
-    suspend fun updateSlotWeightByExerciseId(exerciseId: Long, weight: Double?)
+    @Query("""
+    UPDATE exercise_slots SET targetWeight = :weight
+    WHERE exerciseId = :exerciseId
+    AND workoutDayId IN (
+        SELECT wdt.id FROM workout_day_templates wdt
+        JOIN program_templates pt ON pt.id = wdt.programId
+        WHERE pt.isActive = 1
+    )
+    """)
+    suspend fun updateActiveProgramSlotWeightByExerciseId(exerciseId: Long, weight: Double?)
 
-    @Query("UPDATE exercise_slots SET targetRpe = :rpe WHERE exerciseId = :exerciseId")
-    suspend fun updateSlotRpeByExerciseId(exerciseId: Long, rpe: Float?)
+    @Query("""
+    UPDATE exercise_slots SET targetRpe = :rpe
+    WHERE exerciseId = :exerciseId
+    AND workoutDayId IN (
+        SELECT wdt.id FROM workout_day_templates wdt
+        JOIN program_templates pt ON pt.id = wdt.programId
+        WHERE pt.isActive = 1
+    )
+    """)
+    suspend fun updateActiveProgramSlotRpeByExerciseId(exerciseId: Long, rpe: Float?)
 
-    @Query("UPDATE exercise_slots SET targetReps = :reps WHERE exerciseId = :exerciseId")
-    suspend fun updateSlotRepsByExerciseId(exerciseId: Long, reps: Int)
+    @Query("""
+    UPDATE exercise_slots SET targetReps = :reps
+    WHERE exerciseId = :exerciseId
+    AND workoutDayId IN (
+        SELECT wdt.id FROM workout_day_templates wdt
+        JOIN program_templates pt ON pt.id = wdt.programId
+        WHERE pt.isActive = 1
+    )
+    """)
+    suspend fun updateActiveProgramSlotRepsByExerciseId(exerciseId: Long, reps: Int)
+
+    @Query("""
+    SELECT * FROM exercise_slots
+    WHERE exerciseId = :exerciseId
+    AND workoutDayId IN (
+        SELECT wdt.id FROM workout_day_templates wdt
+        JOIN program_templates pt ON pt.id = wdt.programId
+        WHERE pt.isActive = 1
+    )
+    """)
+    suspend fun getActiveProgramSlotsForExercise(exerciseId: Long): List<ExerciseSlot>
+
+    @Query("SELECT * FROM exercise_slots WHERE id = :slotId")
+    suspend fun getSlotById(slotId: Long): ExerciseSlot?
+
+    @Query("""
+    UPDATE exercise_slots
+    SET targetWeight = :weight, targetRpe = :rpe, targetReps = :reps,
+        targetSets = :sets, exerciseId = :restoredExerciseId
+    WHERE id = :id
+    """)
+    suspend fun restoreSlotTargets(
+        id: Long,
+        weight: Double?,
+        rpe: Float?,
+        reps: Int,
+        sets: Int,
+        restoredExerciseId: Long
+    )
 
     @Query("UPDATE program_templates SET auto_sync_targets = :enabled WHERE id = :programId")
     suspend fun updateAutoSyncToggleDirect(programId: Long, enabled: Boolean)

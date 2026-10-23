@@ -6,9 +6,13 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.core.content.FileProvider
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
+import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
+import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.models.computeEffectiveTarget
@@ -75,6 +79,7 @@ sealed class ExportEvent {
     // udtrykkes med ShowUndo, som kun bærer ét id — og det er netop derfor
     // "Clear All" endte uden fortrydelse, mens enkelt-fjern havde den.
     data class ShowUndoAll(val message: String, val exerciseIds: Set<Long>) : ExportEvent()
+    data class ShowImportUndo(val message: String) : ExportEvent()
 }
 
 data class AiExportUiState(
@@ -102,6 +107,11 @@ data class AiExportUiState(
     val isImporting: Boolean = false
 )
 
+internal data class AiImportUndo(
+    val plannedExercises: Map<Long, PlannedExercise>,
+    val slots: Map<Long, ExerciseSlot>
+)
+
 
 @HiltViewModel
 class AiExportViewModel @Inject constructor(
@@ -113,6 +123,7 @@ class AiExportViewModel @Inject constructor(
     private val targetRepository: com.example.mymenuapp.data.repository.MuscleGroupTargetRepository,
     private val programDao: ProgramDao,
     private val workoutDao: WorkoutDao,
+    private val db: AppDatabase,
     @ApplicationContext private val context: Context,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
@@ -124,6 +135,7 @@ class AiExportViewModel @Inject constructor(
     private var latestExtendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null
     private var fetchJob: Job? = null
     private var generateJob: Job? = null
+    private var lastImportUndo: AiImportUndo? = null
     // Channel, not SharedFlow: the collector suspends inside showSnackbar, so a one-slot buffer
     // dropped whatever was raised meanwhile — including Open in Gemini, which then did nothing.
     private val _events = Channel<ExportEvent>(Channel.BUFFERED)
@@ -218,14 +230,8 @@ class AiExportViewModel @Inject constructor(
         viewModelScope.launch { userPrefsRepository.saveLastExportDestination(destination) }
     }
 
-    // A2: knappen ERSTATTEDE markeringen. Havde brugeren manuelt valgt en øvelse
-    // der ikke var logget i perioden, forsvandt den uden varsel — labelen lover
-    // "Select", ikke "Replace". Den udvider nu, så et tryk aldrig kan koste et
-    // valg. Ejerbeslutning 2026-08-13.
-    //
-    // Bemærk at tælleren i labelen fortsat er antallet af LOGGEDE øvelser, ikke
-    // hvor mange der bliver valgt i alt. Det er med vilje: tallet beskriver hvad
-    // knappen tilføjer, og resultatet står allerede i "Done · N" nedenfor.
+    // A2: labelen lover "Select", så knappen udvider og kan ikke koste et manuelt valg
+    // (ejerbeslutning 2026-08-13). Tælleren er antallet af LOGGEDE øvelser.
     fun selectActiveExercises() {
         val activeIds = _uiState.value.workouts
             .flatMap { it.exercises }
@@ -238,13 +244,8 @@ class AiExportViewModel @Inject constructor(
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(merged) }
     }
 
-    // A2: "Clear All" sletter hele markeringen og lå side om side med "Select
-    // Logged" i samme farve og størrelse — men uden nogen vej tilbage, mens den
-    // langt mindre indgribende enkelt-fjernelse havde en undo-snackbar. Den mest
-    // indgribende af de to handlinger var altså den eneste uden fortrydelse.
-    //
-    // Undo frem for en error-farverolle: mønsteret findes allerede på skærmen,
-    // og en rød knap advarer kun — den redder ikke det tryk der allerede er sket.
+    // A2: "Clear All" er den mest indgribende handling, så den har undo som
+    // enkelt-fjernelse (ejerbeslutning 2026-08-13).
     fun clearAllExercises() {
         val previous = _uiState.value.config.strengthTrendExerciseIds
         if (previous.isEmpty()) return
@@ -265,19 +266,8 @@ class AiExportViewModel @Inject constructor(
 
 
 
-    /**
-     * Writes the generated prompt beside the CSV, as the bytes the engine produced.
-     *
-     * A stray newline appeared inside the word "sessions" in three consecutive exports — always in
-     * the same section, never at the same character, and drifting earlier as the document grew in
-     * front of it. That is the signature of a fixed-size boundary somewhere, and the app is the one
-     * place it demonstrably is not: the line is built with a single appendLine and nothing in the
-     * export path chunks. Everything downstream — clipboard, browser, paste — was untestable while
-     * the only way to see the output was to copy it through all three.
-     *
-     * This file is that missing rung. Read it directly and the transport is out of the picture.
-     * Cache directory, so it costs nothing and is cleaned up by the system.
-     */
+    // Cache copy of the prompt as the engine produced it, so the transport can be
+    // inspected without the clipboard. Cache dir, so the system cleans it up.
     private suspend fun writePromptToCache(prompt: String) {
         runCatching {
             withContext(ioDispatcher) {
@@ -286,14 +276,8 @@ class AiExportViewModel @Inject constructor(
         }.onFailure { Log.e("AiExport", "Could not write prompt copy", it) }
     }
 
-    /**
-     * The next programmed day, with the weights the app will actually serve.
-     *
-     * Weight source matters and is reported: `nextSessionTargetWeight` is what the progression
-     * engine computed after the last time that lift was trained, and it is the number the session
-     * will be created with. The slot's own `targetWeight` only tracks that when auto-sync is on,
-     * so it is the fallback and is not presented as a prediction.
-     */
+    // `nextSessionTargetWeight` is what the session will be created with; the slot's
+    // `targetWeight` only tracks it with auto-sync on and is the fallback, not a prediction.
     private suspend fun buildNextSession(
         program: ProgramTemplate?,
         history: List<WorkoutWithExercisesAndSetsManual>,
@@ -349,10 +333,7 @@ class AiExportViewModel @Inject constructor(
         )
     }
 
-    /**
-     * Maps a session date onto the rotation it belongs to, so volume rows are cut where the
-     * program actually repeats instead of where the calendar does.
-     */
+    /** Maps a session date onto the rotation it belongs to. */
     private class RotationSlicer(
         val lengthDays: Int,
         private val sessions: List<RotationSession>,
@@ -388,12 +369,8 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Null when the export must stay on calendar weeks: no active program, or a rotation boundary
-     * that could not be inferred from the logged sessions. An unanchored window is a rolling
-     * seven-or-eight days wearing a rotation's label, and mislabelling it would be worse than the
-     * calendar rows it replaced.
-     */
+    // Null when the export must stay on calendar weeks: no active program, or a rotation
+    // boundary that could not be inferred from the logged sessions.
     private suspend fun buildRotationSlicer(
         program: ProgramTemplate?,
         today: LocalDate,
@@ -501,13 +478,8 @@ class AiExportViewModel @Inject constructor(
                     )
                 }
 
-                // How to slice the volume rows. The app measures balance per rotation everywhere
-                // else; the export was the last surface still cutting on calendar weeks, which on
-                // this 8-day cycle put two upper-body days in one row and one in the next.
-                //
-                // Falls back to ISO weeks when there is no active program, or when the rotation
-                // boundary could not be inferred — an unanchored "rotation" is a rolling window
-                // dressed up as a cycle, and a wrong label is worse than a plain one.
+                // Rotation slicing matches the app's balance measure; ISO weeks is the fallback
+                // when no active program or no inferable rotation boundary exists.
                 val rotationSlicer = buildRotationSlicer(activeProgramDeferred.await(), now)
 
                 // CPU-tung aggregation - kør på Default dispatcher
@@ -659,10 +631,8 @@ class AiExportViewModel @Inject constructor(
         val adherenceByWorkout: Map<Long, Int?> = allRows
             .groupBy { it.workoutId }
             .mapValues { (_, rows) ->
-                // Same two corrections as the prompt's own adherence figure: performed back-offs
-                // belong in the population, and they are scored against the back-off RPE rather
-                // than the top set's. The CSV column and the prompt line are the same number and
-                // have to be computed the same way — this map feeds `rpeAdherence` per workout.
+                // Same two corrections as the prompt's adherence figure; back-offs are scored
+                // against the back-off RPE, so this map must match `rpeAdherence`.
                 val samples = rows
                     .filter { it.setCompleted == true && it.setId != null }
                     .map { row ->
@@ -936,35 +906,53 @@ class AiExportViewModel @Inject constructor(
         viewModelScope.launch(ioDispatcher) {
             _uiState.update { it.copy(isImporting = true) }
             try {
-                var appliedCount = 0
-                actionsToApply.forEach { action ->
-                    when (action) {
-                        is ValidatedAiAction.AdjustTarget -> {
-                            action.newTargetWeight?.let { weight ->
-                                workoutDao.updatePlannedExerciseWeight(action.exerciseId, weight)
-                                programDao.updateSlotWeightByExerciseId(action.exerciseId, weight)
+                lastImportUndo = db.withTransaction {
+                    val plannedExercises = linkedMapOf<Long, PlannedExercise>()
+                    val slots = linkedMapOf<Long, ExerciseSlot>()
+
+                    actionsToApply.forEach { action ->
+                        when (action) {
+                            is ValidatedAiAction.AdjustTarget -> {
+                                workoutDao.getOpenPlannedExercisesForExercise(action.exerciseId)
+                                    .forEach { plannedExercises.getOrPut(it.id) { it } }
+                                programDao.getActiveProgramSlotsForExercise(action.exerciseId)
+                                    .forEach { slots.getOrPut(it.id) { it } }
                             }
-                            action.newTargetRpe?.let { rpe ->
-                                workoutDao.updatePlannedExerciseRpe(action.exerciseId, rpe)
-                                programDao.updateSlotRpeByExerciseId(action.exerciseId, rpe)
-                            }
-                            action.newTargetReps?.let { reps ->
-                                workoutDao.updatePlannedExerciseReps(action.exerciseId, reps)
-                                programDao.updateSlotRepsByExerciseId(action.exerciseId, reps)
-                            }
-                            appliedCount++
-                        }
-                        is ValidatedAiAction.AdjustSets -> {
-                            programDao.updateSlotSetsDirect(action.slotId, action.newSets)
-                            appliedCount++
-                        }
-                        is ValidatedAiAction.SwapExercise -> {
-                            programDao.updateSlotExerciseIdDirect(action.slotId, action.replacementExerciseId)
-                            appliedCount++
+                            is ValidatedAiAction.AdjustSets -> programDao.getSlotById(action.slotId)
+                                ?.let { slots.getOrPut(it.id) { it } }
+                            is ValidatedAiAction.SwapExercise -> programDao.getSlotById(action.slotId)
+                                ?.let { slots.getOrPut(it.id) { it } }
                         }
                     }
+
+                    actionsToApply.forEach { action ->
+                        when (action) {
+                            is ValidatedAiAction.AdjustTarget -> {
+                                action.newTargetWeight?.let { weight ->
+                                    workoutDao.updateOpenPlannedExerciseWeight(action.exerciseId, weight)
+                                    programDao.updateActiveProgramSlotWeightByExerciseId(action.exerciseId, weight)
+                                }
+                                action.newTargetRpe?.let { rpe ->
+                                    workoutDao.updateOpenPlannedExerciseRpe(action.exerciseId, rpe)
+                                    programDao.updateActiveProgramSlotRpeByExerciseId(action.exerciseId, rpe)
+                                }
+                                action.newTargetReps?.let { reps ->
+                                    workoutDao.updateOpenPlannedExerciseReps(action.exerciseId, reps)
+                                    programDao.updateActiveProgramSlotRepsByExerciseId(action.exerciseId, reps)
+                                }
+                            }
+                            is ValidatedAiAction.AdjustSets -> {
+                                programDao.updateSlotSetsDirect(action.slotId, action.newSets)
+                            }
+                            is ValidatedAiAction.SwapExercise -> {
+                                programDao.updateSlotExerciseIdDirect(action.slotId, action.replacementExerciseId)
+                            }
+                        }
+                    }
+
+                    AiImportUndo(plannedExercises, slots)
                 }
-                _events.trySend(ExportEvent.ShowInfo("Applied $appliedCount AI adjustments"))
+                _events.trySend(ExportEvent.ShowImportUndo("Applied ${actionsToApply.size} AI adjustments"))
                 _uiState.update {
                     it.copy(
                         isImporting = false,
@@ -980,6 +968,43 @@ class AiExportViewModel @Inject constructor(
             } catch (e: Exception) {
                 Log.e("AiExport", "Failed applying actions", e)
                 _uiState.update { it.copy(isImporting = false, errorMessage = "Failed to apply adjustments: ${e.message}") }
+            }
+        }
+    }
+
+    fun undoLastImport() {
+        val undo = lastImportUndo ?: return
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                db.withTransaction {
+                    undo.plannedExercises.values.forEach {
+                        workoutDao.restorePlannedExerciseTargets(
+                            id = it.id,
+                            weight = it.targetWeight,
+                            rpe = it.targetRpe,
+                            reps = it.targetReps
+                        )
+                    }
+                    undo.slots.values.forEach {
+                        programDao.restoreSlotTargets(
+                            id = it.id,
+                            weight = it.targetWeight,
+                            rpe = it.targetRpe,
+                            reps = it.targetReps,
+                            sets = it.targetSets,
+                            restoredExerciseId = it.exerciseId
+                        )
+                    }
+                }
+                lastImportUndo = null
+                _events.trySend(ExportEvent.ShowInfo("Import undone"))
+                val currentRange = _uiState.value.config.dateRange ?: getDefaultDateRange()
+                loadData(currentRange, isUserInitiated = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("AiExport", "Failed undoing import", e)
+                _uiState.update { it.copy(errorMessage = "Failed to undo import: ${e.message}") }
             }
         }
     }

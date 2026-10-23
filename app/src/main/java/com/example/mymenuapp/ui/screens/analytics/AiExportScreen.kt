@@ -166,6 +166,16 @@ fun AiExportScreen(
                         viewModel.restoreExercises(event.exerciseIds)
                     }
                 }
+                is ExportEvent.ShowImportUndo -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = event.message,
+                        actionLabel = "Undo",
+                        duration = SnackbarDuration.Long
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        viewModel.undoLastImport()
+                    }
+                }
                 is ExportEvent.SharePrompt -> {
                     haptic.perform(TouchRole.COMMIT)
                     val send = Intent(Intent.ACTION_SEND).apply {
