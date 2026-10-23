@@ -6,7 +6,7 @@ Dette dokument uddyber de 8 teoretiske linser, der anvendes i `training-product-
 > **Regel for anvendelse:**
 > - En linse må **kun** nævnes inde i et konkret fund i rapportens Sektion 3 under *"Hvorfor det betyder noget"*.
 > - **Maksimalt 1 linse pr. fund.**
-> - Linser må **aldrig** danne egne afsnit, teoretiske introduktioner eller dekorative essays. Teori er forklaring, ikke pynt (`CLAUDE.md` regel 23).
+> - Linser må **aldrig** danne egne afsnit, teoretiske introduktioner eller dekorative essays. Teori er forklaring, ikke pynt (`AGENTS.md` §3 *Udfordr præmissen*).
 
 ---
 

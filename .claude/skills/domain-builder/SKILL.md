@@ -15,7 +15,7 @@ Du bygger i dit eget worktree ud fra én brief. Reglerne står i `AGENTS.md` §3
 
 ## 2. Byggestige (regel 14, 26)
 
-Stop ved første trin, der opfylder acceptkriteriet, og skriv trinnet i `Løsning`: (1) kræver briefen det? → (2) findes logikken allerede? → (3) dækker Kotlin-stdlib/Room/Flow det? → (4) dækker en eksisterende dependency det? → (5) mindste nye kode + én test pr. forgrening. Søg først i: `Formatters.kt` (`formatWeight`, `formatRpe`, `fmtInc`), `ProgressionEngine.floorToIncrement`, `HardSetConstants`, `Converters.kt`, `RotationCalculator`, `RpeAdherenceCalculator`, `OneRMCalculator`, `AiPatchValidator` (eksterne patches valideres altid dér).
+Efter at de berørte linjer er læst: stop ved første trin, der opfylder acceptkriteriet, og skriv trinnet i `Løsning`: (1) kræver briefen det? → (2) findes logikken allerede? → (3) dækker Kotlin-stdlib/Room/Flow det? → (4) dækker en eksisterende dependency det? → (5) mindste nye kode + én test pr. forgrening. Søg først i: `Formatters.kt` (`formatWeight`, `formatRpe`, `fmtInc`), `ProgressionEngine.floorToIncrement`, `HardSetConstants`, `Converters.kt`, `RotationCalculator`, `RpeAdherenceCalculator`, `OneRMCalculator`, `AiPatchValidator` (eksterne patches valideres altid dér).
 
 ## 3. Commits i rækkefølge
 

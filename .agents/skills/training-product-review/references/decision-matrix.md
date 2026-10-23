@@ -60,7 +60,7 @@ Hver beslutning tildeles én af følgende 4 kategorier:
 | **8** | Skal vægten op/ned på dette løft? | 4–8 uger | Progressionsberegning ud fra gennemførte sæt og RPE. | `ProgressionEngine.kt`, `RpeAdherenceCalculator.kt`, `SetMetricsCalculator.kt`, `WorkoutSessionViewModel.kt`. |
 | **9** | Skal jeg deloade nu? | 4–8 uger | Signal om akkumuleret træthed / systemisk stagnation. | `ReadinessAdvisor.kt`, `WellnessSignal.kt`, `BlockOutcome.kt` (Coach's Corner; handling er bevidst manuel). |
 | **10** | Leverer programmet nok volumen? | Flere måneder | Planlagt volumen vs. target volumen skaleret til rotationsdage. | `ProgramBuilderViewModel.kt`, `PlannedVolumeSummary`, `domain/volume/PlannedVolumeCalculator.kt`. |
-| **11** | Virker blokken — videre eller om? | Flere måneder | Samlet vurdering af fremgang/stagnation over blokken. | `BlockOutcome.kt`, `BlockOutcomeLoader.kt`, `OverallCard` (`AnalyticsScreen.kt`). |
+| **11** | Virker blokken — videre eller om? | Flere måneder | Samlet vurdering af fremgang/stagnation over blokken. | `BlockOutcome.kt`, `OverallCard` (`AnalyticsScreen.kt`). |
 | **12** | Skal en øvelse ud af programmet? | Flere måneder | Identifikation af specifikke øvelser der falder/stagnerer. | `BlockOutcome.kt` (`notProgressing`), `BlockLiftsSection` (`AnalyticsScreen.kt`). |
 | **13** | Er jeg blevet stærkere (absolut/relativt)? | Langsigtet | Langsigtet absolut styrketrend, relativ styrke (e1RM/BW) og PR'er. | `StrengthTrend.kt`, `RelativeStrength.kt`, `OneRMCalculator.kt`, `ActualRepPrCalculator.kt`. |
 | **14** | Kan jeg gendanne min historik? | Langsigtet | Valideret dataeksport, backup-integritet og format-migrering. | `BackupRepository.kt`, `BackupPayload.kt`, `BackupViewModel.kt`. |

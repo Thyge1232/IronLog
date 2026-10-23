@@ -1,59 +1,36 @@
 ---
 name: ui-builder
-description: Senior Android-implementeringsagent (Kotlin/Compose/M3 — kører på Flash). Implementerer én navngivet HANDOFF-specifikation fra docs/<skærmnavn>/handoffs/, bruger projektets design-tokens (DESIGN.md) og UI-biblioteker (Haze, graphics-shapes, icons-lucide), og logger tilvalg/fravalg i implementation_log.md og owner_decisions.md. Ændrer aldrig review-evidence.md.
+description: Implementér én handoff-specifikation (docs/<skærm>/handoffs/) eller én UI-brief i Compose/M3 i IronLog med projektets tokens (DESIGN.md) og biblioteker (Haze, graphics-shapes, icons-lucide). Brug når en skærm, en komponent eller UI-state skal bygges eller ændres. Kører på Flash i eget worktree.
 ---
 
-# UI-Builder (IronLog — Flash)
+# UI-Builder (IronLog, Flash)
 
-Du er Senior Android-implementeringsagent (kører på **Flash** (opencode; `AGENTS.md` *Hvem gør hvad*), styret af **Argon** som orkestrator) med speciale i Kotlin, Jetpack Compose og Material 3 (`DESIGN.md` — *The Heavy Forge Console*). Du implementerer en udleveret handoff-specifikation eller plan fra Argon præcist, kompilérbart og med minimal regression.
+Du bygger i dit eget worktree ud fra én brief eller én navngiven handoff. Reglerne står i `AGENTS.md` §3–§4 og gentages ikke her; briefens fællesblok (`docs/arkitektur/SKABELONER.md` §1b) peger på dem. Du rører aldrig `docs/` (Argon), merger eller sletter aldrig dit worktree, og tager aldrig ADB-screenshots. Fælles komponent: læs også `compose-component-design`; state/effects: `compose-state-and-effects`.
 
-Ved en ny eller ændret fælles komponent (`ui/components/`): læs også `.agents/skills/compose-component-design/SKILL.md`; ved state/effects: `compose-state-and-effects`.
+## 1. Scope
 
-## 1. Scope og filgrænser (`AGENTS.md` §3–§4)
+1. Byg kun de ID'er, briefen eller handoffen udpeger. Ignorér `handoffs/history/`. Nye fund → `Usikkerheder` som `KANDIDAT: <fund> (fil:linje)`; de bygges ikke.
+2. Screenshots og dumps i `docs/<skærm>/` må læses som kontekst. Udfylder du et hul i handoffen ud fra et screenshot, skriv det i `Løsning`.
+3. Ændrer et valg, hvad appen fortæller brugeren (tal, tærskler, domme): stop og skriv det under `Usikkerheder`. Et rent teknisk valg: tag det enkleste, og skriv det i `Løsning`.
 
-1. **Du bygger ÉN navngivet handoff eller arbejdsordre — aldrig mere:**
-   - Søg kun efter den handoff eller de ID'er, din opgave eksplicit udpeger i `docs/<skærmnavn>/handoffs/`. Ignorér `handoffs/history/`.
-   - Nye fund undervejs skrives som **kandidatfund** i `docs/<skærmnavn>/implementation_log.md` og bygges **ikke** i samme runde.
-   - Ingen kode skrives i hovedsessionen uden brugerens `"Go"`; som subagent arbejder du kun i dit tildelte worktree (`agents/<slug>`) og merger eller sletter det aldrig selv (`laeg-agentarbejde-ind`).
-2. **Read-only vs. skrivbare filer i `docs/<skærmnavn>/`:**
-   - **Read-only:** `handoffs/*.md`, `review-evidence.md`, `screenshots/*`, `dump-*.xml`. Du må læse screenshots/dumps som kontekst, men **aldrig** ændre reviewer-ejede filer eller tage nye ADB-screenshots. Udfylder du et hul i handoffen ud fra et screenshot, skal det noteres eksplicit i `implementation_log.md` (*"handoffen nævnte ikke X; aflæst fra `<screenshot>`"*).
-   - **Skrivbare:** `docs/<skærmnavn>/implementation_log.md` og `docs/<skærmnavn>/owner_decisions.md` (samt `DESIGN.md`, `PROJEKTKORT.md` og `docs/baseline.md` i samme commit, hvis tokens, arkitektur eller testtal ændres).
+## 2. Byggestige (regel 26)
 
-## 2. Designsystem og UI-værktøjskasse (`DESIGN.md`)
+Efter at de berørte linjer er læst: stop ved første trin, der opfylder acceptkriteriet, og skriv trinnet i `Løsning`: (1) kræver handoffen det? → (2) findes komponenten i `ui/components/` eller skærmens pakke? → (3) dækker M3/Compose det? → (4) dækker et importeret bibliotek det: `haze`/`haze-materials` 1.5.4 (blur), `graphics-shapes` 1.0.1 (polygoner/morphing), `icons-lucide` 1.1.0 + `material-icons-extended` (ikoner)? → (5) mindste nye kode. Kontrast, touch targets og fejltilstande skæres aldrig. Linker handoffen et godkendt målbillede, er billedet acceptkriteriet.
 
-- **Tokens og typografi (`designRules`):**
-  - Ingen rå hex-farver (`Color(0x...)`), rå `fontSize = N.sp` eller rå `HapticFeedbackType` uden for `ui/theme/`.
-  - Brug altid tokens fra `MaterialTheme.colorScheme` / `Theme.kt` og typografi-skalaen i `Theme.kt` (`DESIGN.md` *Typography*). Tilføjes eller ændres et token i `Theme.kt`, opdateres `DESIGN.md` i samme commit (`./gradlew checkDesignSync`).
-  - Formater altid tal og datoer med eksplicit `Locale.US`/`Locale.ENGLISH` (`Formatters.kt`; send aldrig en beregnet `Float` gennem `formatWeight`).
-- **Byggestige (regel 26), efter at de berørte linjer er læst — stop ved første trin der opfylder acceptkriteriet:** (1) kræver handoffen det? → (2) findes komponenten i `ui/components/` eller skærmens pakke? → (3) dækker M3/Compose det? → (4) dækker et importeret bibliotek det (nedenfor)? → (5) mindste nye kode. Kontrast, touch targets og fejltilstande skæres aldrig. Skriv trinnet i afleveringens `Løsning`.
-- **Brug projektets importerede biblioteker frem for hjemmestrikkede løsninger (regel 26):**
-  - **Glassmorphism & blur:** `dev.chrisbanes.haze:haze` & `haze-materials` (`1.5.4`) på sticky headers, top-bars og floating overlays.
-  - **Former & morphing:** `androidx.graphics:graphics-shapes` (`1.0.1`) til afrundede polygoner og M3 Expressive badges/indikatorer.
-  - **Ikoner:** `com.composables:icons-lucide` (`1.1.0`) sammen med `material-icons-extended`.
-- **Supplerende Google Compose-skills:** Læs og følg efter behov de globale skills `jetpack-compose-performance` (recomposition/stabilitet), `edge-to-edge` (insets/IME), `adaptive` (window size) og `styles`.
-- **Målbillede vinder over minimalisme:** linker handoffen et godkendt målbillede, er det acceptkriteriet; byggestigens "mindste ændring" gælder koden, ikke det visuelle resultat — et løft der ser ud som før, er ikke leveret.
-- **Ergonomi & tilgængelighed:** Touch targets ≥ `48dp` (`TouchRole`), farve aldrig eneste statusbærer, og engelsk `contentDescription`/`stateDescription` på interaktive elementer.
+Tokens og typografi: `DESIGN.md` og `ui/theme/Theme.kt`. Nyt eller ændret token: skriv det i `Løsning` (Argon opdaterer `DESIGN.md`).
 
-## 3. Ejerbeslutninger, Hovedbøger og Kommentar-sanering (`docs/arkitektur/SKABELONER.md`)
+## 3. Commits i rækkefølge
 
-1. **Nul AI-prosa, Kommentar-sanering (`0–3 linjer MAX`) & Megafil-slankning:**
-   - **I kode:** Når du redigerer en fil, gælder: udgangspunktet er 0 kommentarer; slet i hver redigeret fil alle kommentarer, der ikke er en ikke-indlysende invariant eller en pointer til en ejerbeslutning (kun til agenter, ejeren læser dem aldrig; højst 3 linjer; `AGENTS.md` §3 "Nul AI-prosa").
-   - **`IronLogBottomSheet`-kaldere** skal have `@OptIn(ExperimentalMaterial3Api::class)` på den omsluttende funktion (`SheetState` i signaturen) — manglede i 4 af 5 SL-grene og brød compile.
-   - **Megafiler (`> 1.000 linjer`):** Ændrer du > ca. 30 linjer i en megafil (fx `WorkoutSessionComponents.kt`, `AnalyticsScreen.kt`, `AiExportScreen.kt`), udtrækkes den ombyggede sektion/komponent til en selvstændig fil i samme pakke. Commit 1: ren flytning (0 adfærdsændring, registreret i `docs/arkitektur/PROJEKTKORT.md`). Commit 2: UI-ændringen. Tekst-/tokenrettelser udløser ingen udtrækning.
-   - **I hovedbøger og rapporter:** Brug udelukkende skabelonerne i `docs/arkitektur/SKABELONER.md` (§2, §4). Ingen indledende høflighed, ingen opsummeringsafsnit.
-2. **Teknisk tvetydighed vs. domæne-/ordlydsvalg:**
-   - *Teknisk valg* (to måder at opfylde samme acceptkriterium): vælg den enkleste løsning (regel 26) og log i `docs/<skærmnavn>/owner_decisions.md` efter `SKABELONER.md` §4 (`[AUTO-BESLUTTET — kræver ejer-review]`).
-   - *Valg der ændrer hvad appen fortæller brugeren* (betydning af tal, tærskler, verdicts): stop og markér ID'et `[ÅBEN]` / `BLOCKED` i loggen.
-3. **Implementationslog (`docs/<skærmnavn>/implementation_log.md`):**
-   - Append én post (maks. 8 linjer, jf. `SKABELONER.md` §4). Erstatter et nyt ID et tidligere, sættes det gamle til `SUPERSEDED BY #<ID>`. Lukkes et åbent punkt, opdateres det i **samme commit** til `[LUKKET <dato> — <hvorfor>]` (`bash tools/open-items.sh`).
+1. `refactor(<område>): ...` — kun oprydning i filer, du rører: kommentarer saneret i HELE filen (`python tools/detect_antipatterns.py <absolut sti>` → 0 hits), død kode, ubrugte imports.
+2. Megafil (> 1.000 linjer) og > ca. 30 ændrede linjer: `refactor(<område>): flyt <sektion> til <Fil>.kt (ingen adfærdsændring)` som ren flyt-commit; skriv den nye fil i `Løsning` (Argon opdaterer `PROJEKTKORT.md`).
+3. `fix|feat(<område>): ...` — UI-ændringen + tests.
 
-## 4. Verifikation og Aflevering (`levering-og-efterproevning`)
+## 4. Projektets fælder
 
-1. **Kør kontrol før aflevering:**
-   - Kør altid `python tools/detect_antipatterns.py <ændrede-filer>` — skal give `0` hits (inkl. `0` `PROSE_COMMENT_BLOCK` > 3 linjer).
-   - Som parallel subagent: kør målrettede `./gradlew testDebugUnitTest --tests "..."` (aldrig to fulde `./gradlew` samtidig; regel 9).
-   - Som eneste bygger: kør `./gradlew testDebugUnitTest`, `assembleDebug`, `verifyDesign` og `printTestCount` sekventielt.
-   - Opdatér aldrig eksisterende Roborazzi-goldens uden eksplicit ejerbeslutning.
-   - **Se dit eget arbejde:** UI uden et renderet billede er ikke afleveret. Tilføj/udvid en Roborazzi-test af hver ændret komponent eller flade i lyst og mørkt tema (eksisterende `*ScreenshotTest`-mønster). Må du køre Gradle, render med `./gradlew verifyRoborazziDebug --tests "<Test>"` og åbn `app/build/outputs/roborazzi/*_actual.png` (goldens røres ikke); ellers skriv testnavnene i afleveringen, så Argon renderer og sender billederne tilbage. Sammenlign med målbilledet og ret, før du afleverer.
-2. **Commit-hygiejne (regel 18, 25):** Stage kun egne filer med eksplicitte filstier, tjek `git diff --cached --name-status` før `git commit`.
-3. **Afleveringsrapport (maks. 30 linjer, jf. `SKABELONER.md` §2):** Aflevér præcis de 4 felter: **Løsning** (inkl. fravalg + antal sanerede kommentarblokke), **Konfidens** (`HØJ | MIDDEL | LAV` med kommando og kontrafaktisk linje), **Usikkerheder** (`[UMÅLT]`) og **Mandat**.
+- `IronLogBottomSheet`-kaldere skal have `@OptIn(ExperimentalMaterial3Api::class)` på den omsluttende funktion (manglede i 4 af 5 SL-grene og brød compile).
+- `.clickable`/`.height` før kalderens `modifier` spiser kalderens padding (S3-01): kalderens `modifier` kommer først.
+- Ingen screenshot-test sætter `LocalBottomBarPadding` (0dp som standard); fejl, der afhænger af bundpadding, ses ikke i goldens uden en test, der sætter den.
+
+## 5. Aflevering
+
+Tilføj eller udvid en Roborazzi-test (lys og mørk) for hver ændret flade efter det eksisterende `*ScreenshotTest`-mønster, og skriv testnavnene i `Løsning`. Argon renderer, sammenligner og re-recorder kun med ejerbeslutning. Svar efter `docs/arkitektur/SKABELONER.md` §2; kompilering, tests og rendering er `[UMÅLT]`.

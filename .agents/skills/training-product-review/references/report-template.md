@@ -10,7 +10,7 @@ Rapporten gemmes altid i:
 ```markdown
 # Product review — IronLog som ét træningssystem [DELTA hvis relevant]
 
-Kørsel: <ÅÅÅÅ-MM-DD>, i Antigravity orchestrator-kørsel.
+Kørsel: <ÅÅÅÅ-MM-DD>, Argon.
 [Hvis DELTA: Baseline er `<forrige-dato>-product-review.md`, som står urørt.]
 
 **Ingen enhed rørt. Ingen kode skrevet. Intet build kørt.**
