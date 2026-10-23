@@ -1,6 +1,7 @@
 package com.example.mymenuapp.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -47,11 +48,7 @@ class BlockTypeTest {
 
     @Test
     fun `the multipliers average one across a full cycle`() {
-        // The weekly baseline is defined as the volume the lifter should AVERAGE, so the
-        // multipliers scaling it have to average 1.0 over one pass through every block. The
-        // previous set summed to 7.90 over eleven weeks — a mean of 0.72 — which quietly turned a
-        // baseline of 12 into an ask of 8.6 sets a week. Nothing caught it because no test looked
-        // at the cycle as a whole, only at individual weeks.
+        // The multipliers scale a baseline defined as the weekly AVERAGE, so one pass must average 1.0.
         val everyWeek = BlockType.entries.flatMap { block ->
             (1..block.maxWeeks).map { block.weekConfig(it).volumeMultiplier }
         }
@@ -90,6 +87,14 @@ class BlockTypeTest {
         assertEquals(BlockType.PEAK, BlockType.INTENSIFICATION.nextBlock())
         assertEquals(BlockType.DELOAD, BlockType.PEAK.nextBlock())
         assertEquals(BlockType.ACCUMULATION, BlockType.DELOAD.nextBlock())
+    }
+
+    @Test
+    fun `only accumulation does not expect a lower volume`() {
+        assertFalse(BlockType.ACCUMULATION.expectsLowerVolume)
+        assertTrue(BlockType.INTENSIFICATION.expectsLowerVolume)
+        assertTrue(BlockType.PEAK.expectsLowerVolume)
+        assertTrue(BlockType.DELOAD.expectsLowerVolume)
     }
 
     @Test

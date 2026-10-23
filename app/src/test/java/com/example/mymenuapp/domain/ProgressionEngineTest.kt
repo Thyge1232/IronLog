@@ -85,6 +85,18 @@ class ProgressionEngineTest {
         assertEquals(102.5, ProgressionEngine.floorToIncrement(102.5, 2.5f), 0.0)
     }
 
+    @Test
+    fun `a back-off is programmed two RPE below its top set`() {
+        assertEquals(7f, ProgressionEngine.backoffRpe(9f), 0.0f)
+        assertEquals(8f, ProgressionEngine.backoffRpe(10f), 0.0f)
+    }
+
+    @Test
+    fun `a back-off never drops below the hard-set threshold`() {
+        assertEquals(HardSetConstants.RPE_THRESHOLD, ProgressionEngine.backoffRpe(8f), 0.0f)
+        assertEquals(HardSetConstants.RPE_THRESHOLD, ProgressionEngine.backoffRpe(5f), 0.0f)
+    }
+
     // ── which sets get a vote ───────────────────────────────────────────────
     // A back-off runs at ~85% and RPE-2, so it is not a verdict on the top set's prescription.
     // A straight set repeats the same prescription, so it is.
@@ -252,16 +264,9 @@ class ProgressionEngineTest {
     }
 
     // ── a missed session must never raise the target ────────────────────────
-    //
-    // The mirror image of the light-day case above, and the one that actually bit. The old guard
-    // was `prescribedWeight.takeIf { it > base }`, so it only protected against a LIGHT day
-    // rewriting the target down. Lift HEAVIER than programmed, miss the reps, and `base` won —
-    // the weight the lifter failed at became the new target.
-    //
-    // Concretely, from the user's own log on 2026-08-10: Crunches programmed at 47.5, lifted at
-    // 50 (carried over from the other training day), reps 12/10/9 against a target of 12. HOLD.
-    // The old rule wrote 50, and the next session was then prescribed 52.5. Two independent
-    // training days ratcheted each other upward with the lifter never once hitting the standard.
+
+    // The old guard only blocked a LIGHT day from rewriting the target down, so lifting heavier
+    // than programmed and missing reps wrote the failed weight back and the next session climbed.
 
     @Test
     fun `holding after lifting heavier than prescribed keeps the prescription`() {
@@ -443,10 +448,8 @@ class ProgressionEngineTest {
 
     @Test
     fun `every explicit preset is a main lift - even in the weeks that carry no back-offs`() {
-        // 2af01b1: "Alle eksplicitte presets er brugerens beslutning og skaleres ikke af
-        // blokkens volume multiplier" — isMainLift er true for alle presets; kun null-preset
-        // falder tilbage på back-off-inferensen. STRAIGHT_SETS var undtagelsen før ændringen,
-        // og de to assertions her fastholdt stadig den gamle regel.
+        // Ejerbeslutning 2af01b1: alle eksplicitte presets er hovedløft; kun null-preset falder
+        // tilbage på back-off-inferensen.
         val strippedOfBackoffs = defaultStrategy.copy(backoffSetCount = 0, backoffPercentage = 0f)
         assertFalse(ProgressionEngine.producesBackoffs(strippedOfBackoffs))
 
