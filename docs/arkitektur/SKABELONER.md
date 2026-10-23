@@ -30,13 +30,13 @@ Samling og token-standarder: skill `skriv-brief`. Rækkefølge i beskeden: skill
 
 ```markdown
 - **Startcommit:** `main` @ `<hash>`. Arbejd kun i dette worktree; `docs/` røres ikke.
-- **Regler (læs i `AGENTS.md` §3, gentages ikke her):** *Nul AI-prosa & Kommentar-sanering*, *Eksplicitte filstier ved commit*, *Ingen samtidige Gradle-kørsler* (kun `python tools/detect_antipatterns.py <absolutte stier>`), *ViewModel- og Room-testfælder*; frosne filer: `docs/redesign/owner_decisions.md` RD-R2.
+- **Regler (`AGENTS.md` §3 er indlæst; gentages ikke her):** *Nul AI-prosa & Kommentar-sanering*, *Eksplicitte filstier ved commit*, *Ingen samtidige Gradle-kørsler* (kun `python tools/detect_antipatterns.py <absolutte stier>`), *ViewModel- og Room-testfælder*; frosne filer: `docs/redesign/owner_decisions.md` RD-R2.
 - **Aflevering:** `docs/arkitektur/SKABELONER.md` §2.
 ```
 
 ---
 
-## 2. Subagent-Aflevering (`Flash → Argon`, maks. 30 linjer)
+## 2. Subagent-Aflevering (`Flash → Argon`, maks. 20 linjer; én linje pr. punkt)
 
 Ingen indledning eller afslutning uden for disse 4 punkter:
 
@@ -118,33 +118,34 @@ Kun tabeller og målte tal (`ui-measure`). Ingen kodeblokke, ingen essays:
 
 ---
 
-## 7. Reviewer-Brief (`Argon → frisk Argon` via Agent-værktøjet, `model: opus`, maks. 25 linjer)
+## 7. Reviewer-Brief (`Argon → frisk Argon` via Agent-værktøjet, `model: opus` | `sonnet` ved rene testgrene, maks. 20 linjer)
 
 ```markdown
-Rolle: frisk Argon-reviewer & fixer. Læs `.agents/skills/laeg-agentarbejde-ind/SKILL.md` §1 og `AGENTS.md` §3 *Ingen samtidige Gradle-kørsler*.
+Rolle: frisk Argon-reviewer & fixer (`AGENTS.md` er indlæst; læs den ikke igen). Læs kun diffen og de linjer, tjekkene nævner.
 Grene (<kun test | UI | domæne>; formål: <1 sætning + ID'er>):
 - `<worktree>` / `agents/<slug>`: `<filer>` (<+N tests / ændring>).
-Målt af Argon: compile grøn; `<TestKlasse>` <N> grønne; mutation af <regel> gav <N> røde.
+Målt af Argon (gentag ikke): compile grøn; `<TestKlasse>` <N> grønne; mutation af <regel> gav <N> røde; detect_antipatterns <OK | hits>.
 Tjek pr. gren (`git diff main...agents/<slug>`):
 1. Kun tildelte filer (sammenlign med Mandat).
 2. <Specifik risiko 1, fx test asserter reglen og ikke `any()`>.
 3. <Specifik risiko 2, fx kontrast i begge temaer med `uimeasure.py`>.
 4. `python tools/detect_antipatterns.py <absolutte stier>` → 0 hits; kendte hits: `<fil:linje>`.
 Ret konkrete fejl SELV på grenen (`git add <fil>`, commit med `Co-Authored-By`). Ændret kode → skriv `KRÆVER GRADLE: <TestKlasse>`.
-Aflevering: §8-formatet, ≤ 40 linjer.
+Aflevering: §8.
 ```
 
 ---
 
-## 8. Review-Dom (`frisk Argon → Argon`, maks. 40 linjer)
+## 8. Review-Dom (`frisk Argon → Argon`, maks. 15 linjer)
 
 ```markdown
 | Gren | Dom | Rettelse (commit) | KRÆVER GRADLE |
 |---|---|---|---|
 | `agents/<slug>` | `PASS | FAIL` | `<hash>: <1 linje> | ingen` | `<TestKlasse> | nej` |
 
-Tjek <n>: `<fil:linje>` — <målt fund, 1 linje>.
-detect_antipatterns: `<fil>`: `OK 0 | <N> hits`.
+Tjek OK: <numre>. Kun afvigelser skrives ud: `Tjek <n>: <fil:linje> — <fund, 1 linje>`.
+KANDIDAT: <fund uden for scope, fil:linje> (højst 3).
+detect_antipatterns: `OK 0` | `<fil>: <N> hits`.
 FAIL-grund (kun ved FAIL): <fundamental fejl + fil:linje>.
 Skills: <valgt> · fravalgt: <navn (grund)>
 ```

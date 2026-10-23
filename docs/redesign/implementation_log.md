@@ -23,4 +23,8 @@ Spor A, B, D, E [LUKKET 2026-10-23 — 5 opencode-grene + 2 friske Opus-reviewer
 - [ÅBEN] KANDIDAT 2026-10-23: S3-01 er ikke dækket af en golden — `LocalBottomBarPadding` er 0dp i tests (`ui/components/LocalBottomBarPadding.kt:8`), så FAB-fejlen kunne ikke ses; screenshot med 80dp mangler.
 - [ÅBEN] KANDIDAT 2026-10-23: PR-05 `AdjustTarget` har intet `slotId` (`domain/ai/AiPatchDomain.kt:36-47`); patchen rammer alle slots med øvelsen i det aktive program.
 
+Spor C, F [LUKKET 2026-10-23 — opencode-grene + frisk Opus-review (PASS); fletninger `ff9aa10`, `af6f26b`; reviewer-rettelse `6dacfcc`; mutation: PR-02, PR-04 (sortering, hviledag), SYS-07 (kopi, null-guard) røde; fuld port 1101/106, 0 fejl, 0 ændrede goldens]
+Fase 0 [LUKKET 2026-10-23 — 0.1, 0.2, A–F landet på `main`; hentes til `redesign` (RD-R6)]
+- [ÅBEN] KANDIDAT 2026-10-23: næste programdag (`WorkoutSessionViewModel.kt` `observeNextDayTemplate`) genberegnes kun ved programændring, ikke når en workout afsluttes; kræver flow på afsluttede workouts (`WorkoutDao.kt:254`).
+
 Fravalg i Fase 0: S3-08 (grid erstattes af kort, beslutning 5), AN-02/AN-04 (redesign, beslutning 7), L-05 (numpad, beslutning 4), S3-12 (lukket, beslutning 10).
