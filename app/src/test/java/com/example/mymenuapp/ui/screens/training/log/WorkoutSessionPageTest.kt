@@ -1,6 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import android.content.Context
+import android.content.Intent
+import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -10,6 +13,8 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -17,6 +22,9 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
+import io.mockk.unmockkConstructor
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,37 +43,8 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * AC5's payoff: page loading, set logging and finishing a workout.
- *
- * CLAUDE.md listed all three as "not yet covered — needs either a fake page-cache seam or an
- * in-memory Room DB". This is the fake seam. Every test here starts by handing
- * [FakeWorkoutPageLoader] a finished page; before the extraction the same setup meant stubbing
- * six repository calls in the right order, and getting one wrong produced an empty page with no
- * explanation of why.
- *
- * An in-memory Room database was the alternative and is not available: it needs instrumented
- * tests, and those cannot run on this phone (CLAUDE.md rule 3b).
- *
- * ## Why there is no `runTest` here
- *
- * `WorkoutSessionViewModel.init` starts a date-rollover guard: `while (isActive) { delay(until
- * midnight); refreshToday() }`. It is correct in production — it closes the "app in the
- * foreground across midnight" hole — but it never completes, and it reschedules itself in
- * *virtual* time. `runTest` drains the scheduler when the body ends, so it advances the clock
- * into that loop forever: the run hangs with no failure, no output and no stack, and the Gradle
- * worker eventually dies. `advanceUntilIdle()` does the same thing inside the body. Two hours
- * went into this; the symptom is indistinguishable from a deadlock in the code under test.
- *
- * So: no `runTest`, no `advanceUntilIdle`. `UnconfinedTestDispatcher` is installed as Main and as
- * all three injected dispatchers, which makes every coroutine here run eagerly to its first real
- * suspension — synchronously, on the test thread. [settle] drains what is queued at the current
- * virtual instant without ever moving the clock, so the midnight loop stays parked where it is.
- * `WorkoutSessionViewModelTest` in this package is built the same way, for the same reason.
- *
- * One shared [UnconfinedTestDispatcher] across the rule, the constructor and the collectors —
- * CLAUDE.md rule 5.
- */
+// No runTest/advanceUntilIdle: init's midnight-rollover loop reschedules in virtual time and
+// hangs the run. One shared UnconfinedTestDispatcher everywhere; [settle] never moves the clock.
 class WorkoutSessionPageTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -87,6 +66,19 @@ class WorkoutSessionPageTest {
     private val pageLoader = FakeWorkoutPageLoader()
     private lateinit var viewModel: WorkoutSessionViewModel
 
+    private val jsonParser = Json { ignoreUnknownKeys = true }
+    private val activeProgram = MutableStateFlow<ProgramTemplate?>(null)
+    private val rpeAutoJson = jsonParser.encodeToString(
+        ProgressionStrategy.serializer(),
+        ProgressionStrategy.RpeAuto(
+            targetRpe = 7f,
+            targetReps = 5,
+            backoffPercentage = 0f,
+            backoffSetCount = 0,
+            smallestIncrementKg = 2.5f
+        )
+    )
+
     /** Stands in for the screen. Cancelled in [tearDown] so a collector cannot outlive its test. */
     private val collectors = CoroutineScope(testDispatcher)
 
@@ -100,7 +92,7 @@ class WorkoutSessionPageTest {
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
-        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns activeProgram
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { timerManager.timerState } returns MutableStateFlow(TimerState())
@@ -110,7 +102,7 @@ class WorkoutSessionPageTest {
             loggingRepository, userPrefsRepository, trainingProgramRepository,
             exerciseRepository, programRepository, targetRepository, analyticsRepository,
             workoutRepository, pageLoader, timerManager,
-            Json { ignoreUnknownKeys = true }, context,
+            jsonParser, context,
             testDispatcher, testDispatcher, testDispatcher
         )
         // The ViewModel preloads LocalDate.now() from its own init. That is real behaviour, not
@@ -124,16 +116,10 @@ class WorkoutSessionPageTest {
         collectors.cancel()
     }
 
-    /**
-     * Runs whatever is queued at the current virtual instant. Never advances the clock — see the
-     * class comment for what happens if it does.
-     */
+    // Never advances the clock (see class comment).
     private fun settle() = testDispatcher.scheduler.runCurrent()
 
-    /**
-     * `pageCacheFlow` and `uiMetaFlow` are `stateIn(WhileSubscribed)`, so nothing upstream runs
-     * until something collects — see `ExerciseLibraryViewModelTest` for the same pattern.
-     */
+    // pageCacheFlow/uiMetaFlow are stateIn(WhileSubscribed): nothing upstream runs until collected.
     private fun observePages() {
         collectors.launch { viewModel.pageCacheFlow.collect {} }
         collectors.launch { viewModel.uiMetaFlow.collect {} }
@@ -354,17 +340,8 @@ class WorkoutSessionPageTest {
             coVerify { userPrefsRepository.clearSessionStart() }
         }
 
-    /**
-     * The bug AC5's extraction was written to find, and the first thing it found.
-     *
-     * The guard read `pageCache[date] ?: return@withLock`, which leaves the *lock lambda* and not
-     * the coroutine — so the database write below it ran while the page update, the rest timer
-     * and the session clock were all skipped. The last of those is the damaging one: session
-     * duration is measured from `sessionStartTime`, so a first set logged this way dated the
-     * session from the second set instead.
-     *
-     * Now `return@launch`. A toggle is all of it or none of it.
-     */
+    // The guard must return@launch, not return@withLock, or the DB write runs while the page,
+    // rest timer and session clock updates are skipped.
     @Test
     fun `toggling a set on a date with no page is dropped whole, not applied by halves`() {
         observePages()
@@ -561,6 +538,81 @@ class WorkoutSessionPageTest {
         )
     }
 
+    private fun givenActiveProgram(
+        block: BlockType = BlockType.ACCUMULATION,
+        weekInBlock: Int = 1,
+        currentWeek: Int = 1,
+        autoSyncTargets: Boolean = false
+    ) {
+        val program = ProgramTemplate(
+            id = 7L,
+            name = "Test Program",
+            isActive = true,
+            blockType = block.name,
+            currentWeek = currentWeek,
+            weekInBlock = weekInBlock,
+            autoSyncTargets = autoSyncTargets
+        )
+        activeProgram.value = program
+        coEvery { programRepository.getProgramById(7L) } returns program
+        settle()
+    }
+
+    private fun rpeAutoExercise(
+        plannedId: Long,
+        weight: Double,
+        reps: Int,
+        rpe: Float?,
+        failures: Int = 0
+    ): ExerciseWithSets {
+        val built = testExercise(
+            plannedId = plannedId,
+            sets = listOf(
+                testSet(
+                    id = plannedId * 10,
+                    plannedExerciseId = plannedId,
+                    weight = weight,
+                    reps = reps,
+                    rpe = rpe,
+                    isCompleted = true
+                )
+            )
+        )
+        return built.copy(
+            exercise = built.exercise.copy(
+                progressionStrategyJson = rpeAutoJson,
+                progressionPreset = "CUSTOM",
+                consecutiveFailures = failures
+            )
+        )
+    }
+
+    private fun captureTargetUpdates(): List<LoggingRepository.TargetUpdate> {
+        val captured = mutableListOf<List<LoggingRepository.TargetUpdate>>()
+        coVerify {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = any(), sleep = any(), stress = any(), fatigueRating = any(),
+                bodyweightKg = any(), targetUpdates = capture(captured), slotUpdates = any(),
+                durationMinutes = any(), blockType = any(), weekInBlock = any(),
+                sessionStartedAt = any()
+            )
+        }
+        return captured.single()
+    }
+
+    private fun captureSlotUpdates(): List<LoggingRepository.SlotUpdate> {
+        val captured = mutableListOf<List<LoggingRepository.SlotUpdate>>()
+        coVerify {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = any(), sleep = any(), stress = any(), fatigueRating = any(),
+                bodyweightKg = any(), targetUpdates = any(), slotUpdates = capture(captured),
+                durationMinutes = any(), blockType = any(), weekInBlock = any(),
+                sessionStartedAt = any()
+            )
+        }
+        return captured.single()
+    }
+
     @Test
     fun `finishing marks the workout completed on the page`() {
         observePages()
@@ -574,18 +626,8 @@ class WorkoutSessionPageTest {
         assertTrue(page()!!.workout!!.isCompleted)
     }
 
-    /**
-     * Reported from the phone: after finishing, both lines under an exercise said the same thing —
-     * the next session's weight — and a restart fixed it.
-     *
-     * `finishWorkout` set `isCompleted = true` and `targetDisplay = buildTargetDisplay(...)` in the
-     * same update, but those are the two sides of one either/or: `WorkoutPageLoader` branches on
-     * `isCompleted` and produces `completedSummary()`. Only the loader knew, so the state survived
-     * exactly until the page was rebuilt from the database.
-     *
-     * The assertion is on the "✓" rather than the whole string on purpose — the bug is which
-     * BRANCH ran, and pinning the formatting here would duplicate `WorkoutPageBuildersTest`.
-     */
+    // isCompleted and targetDisplay must flip together; asserts the BRANCH ("✓"), not the format
+    // (that is WorkoutPageBuildersTest).
     @Test
     fun `finishing swaps the headline line from the next target to what was lifted`() {
         observePages()
@@ -608,18 +650,8 @@ class WorkoutSessionPageTest {
         )
     }
 
-    /**
-     * The other half of the same bug, which the single-exercise test above cannot see.
-     *
-     * `finishWorkout` merges progression updates by id and took `?: return@map` for any exercise
-     * without one — so those rows kept whatever string they were loaded with, which was the
-     * open-session form too. Both branches were wrong; only one of them was being refreshed, and a
-     * page with one exercise cannot tell them apart.
-     *
-     * Both rows are given a non-null loaded `targetDisplay` on purpose. Without it the unlogged
-     * row would arrive null, pass `assertNull` for the wrong reason, and go green against the very
-     * code that produced the bug.
-     */
+    // Rows without a progression update must also be rewritten. Both rows get a non-null loaded
+    // targetDisplay, or the unlogged row would pass assertNull for the wrong reason.
     @Test
     fun `finishing rewrites rows that got no progression update too`() {
         pageLoader.givePage(
@@ -714,11 +746,7 @@ class WorkoutSessionPageTest {
         }
     }
 
-    /**
-     * AC6 — the bodyweight field added to the post-session survey. It is optional, and the
-     * distinction between "not given" and "zero" has to survive all the way to the column: a
-     * stored 0.0 would make every relative-strength figure infinite.
-     */
+    // Optional bodyweight: "not given" must reach the column as null, never 0.0.
     @Test
     fun `a bodyweight entered in the survey is stored`() {
         observePages()
@@ -761,6 +789,196 @@ class WorkoutSessionPageTest {
             )
         }
         assertNull(captured.single())
+    }
+
+    @Test
+    fun `finishing clears the stored session start`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        coVerify { userPrefsRepository.clearSessionStart() }
+    }
+
+    @Test
+    fun `a failed RpeAuto session adds one to the failure streak`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(
+                        plannedId = 100L, weight = 100.0, reps = 3, rpe = 9.5f, failures = 2
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val update = captureTargetUpdates().single()
+        assertEquals(100L, update.plannedExerciseId)
+        assertEquals(3, update.failures)
+        assertEquals(97.5, update.weight, 0.001)
+    }
+
+    @Test
+    fun `a session that hit its targets resets the failure streak`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(
+                        plannedId = 100L, weight = 100.0, reps = 5, rpe = 7f, failures = 2
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val update = captureTargetUpdates().single()
+        assertEquals(0, update.failures)
+        assertEquals(102.5, update.weight, 0.001)
+    }
+
+    @Test
+    fun `auto-sync writes the next weight onto the matching slot`() {
+        givenActiveProgram(autoSyncTargets = true)
+        coEvery { programRepository.getSlotsForDay(1L) } returns listOf(
+            ExerciseSlot(id = 900L, workoutDayId = 1L, exerciseId = 10L, orderIndex = 0)
+        )
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(plannedId = 100L, weight = 100.0, reps = 5, rpe = 7f)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val slotUpdate = captureSlotUpdates().single()
+        assertEquals(900L, slotUpdate.slotId)
+        assertEquals(102.5, slotUpdate.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `auto-sync off leaves the program slots alone`() {
+        givenActiveProgram(autoSyncTargets = false)
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(plannedId = 100L, weight = 100.0, reps = 5, rpe = 7f)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        assertTrue(captureSlotUpdates().isEmpty())
+        coVerify(exactly = 0) { programRepository.getSlotsForDay(any()) }
+    }
+
+    @Test
+    fun `two of the same exercise take the slots in order`() {
+        givenActiveProgram(autoSyncTargets = true)
+        coEvery { programRepository.getSlotsForDay(1L) } returns listOf(
+            ExerciseSlot(id = 902L, workoutDayId = 1L, exerciseId = 10L, orderIndex = 1),
+            ExerciseSlot(id = 901L, workoutDayId = 1L, exerciseId = 10L, orderIndex = 0)
+        )
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(plannedId = 100L, weight = 100.0, reps = 5, rpe = 7f),
+                    rpeAutoExercise(plannedId = 200L, weight = 120.0, reps = 5, rpe = 7f)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val updates = captureSlotUpdates()
+        assertEquals(2, updates.size)
+        assertEquals(102.5, updates.single { it.slotId == 901L }.targetWeight!!, 0.001)
+        assertEquals(122.5, updates.single { it.slotId == 902L }.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `finishing tells the timer service to skip`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        // isReturnDefaultValues: the stub Intent cannot report its action back, so verify the setter.
+        mockkConstructor(Intent::class)
+        try {
+            every { anyConstructed<Intent>().setAction(any()) } answers { self as Intent }
+
+            viewModel.finishWorkout(day, 7, 3, 6f)
+            settle()
+
+            verify { anyConstructed<Intent>().setAction("ACTION_SKIP") }
+            verify { context.startService(any()) }
+        } finally {
+            unmockkConstructor(Intent::class)
+        }
+    }
+
+    @Test
+    fun `advancing a mid-block week writes the next week`() {
+        givenActiveProgram(block = BlockType.ACCUMULATION, weekInBlock = 2, currentWeek = 5)
+        val updated = mutableListOf<ProgramTemplate>()
+
+        viewModel.advanceToNextWeek()
+        settle()
+
+        coVerify { programRepository.updateProgram(capture(updated)) }
+        val program = updated.single()
+        assertEquals("ACCUMULATION", program.blockType)
+        assertEquals(3, program.weekInBlock)
+        assertEquals(6, program.currentWeek)
+    }
+
+    @Test
+    fun `advancing the last week of a block rolls over to the next block`() {
+        givenActiveProgram(block = BlockType.INTENSIFICATION, weekInBlock = 3, currentWeek = 5)
+        val updated = mutableListOf<ProgramTemplate>()
+
+        viewModel.advanceToNextWeek()
+        settle()
+
+        coVerify { programRepository.updateProgram(capture(updated)) }
+        val program = updated.single()
+        assertEquals("PEAK", program.blockType)
+        assertEquals(1, program.weekInBlock)
+        assertEquals(6, program.currentWeek)
     }
 
     @Test
