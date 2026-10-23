@@ -638,19 +638,29 @@ class LoggingRepositoryTest {
 
     @Test
     fun `completing a workout writes the survey and every target and slot update in one transaction`() = runTest {
+        var inTransaction = false
+        val writesOutside = mutableListOf<String>()
+        coEvery { db.withTransaction<Any?>(any()) } coAnswers {
+            inTransaction = true
+            try {
+                secondArg<suspend () -> Any?>().invoke()
+            } finally {
+                inTransaction = false
+            }
+        }
         coEvery {
             workoutDao.markWorkoutCompleteWithSurvey(
                 42L, 7, 3, 6.5f, 82.4, 55L, "ACCUMULATION", 2, 1_000L
             )
-        } just Runs
+        } coAnswers { if (!inTransaction) writesOutside += "survey" }
         coEvery {
             workoutDao.updateNextSessionTargets(1L, 105.0, 6, 7.5f, 1, any())
-        } just Runs
+        } coAnswers { if (!inTransaction) writesOutside += "target 1" }
         coEvery {
             workoutDao.updateNextSessionTargets(2L, 90.0, 8, 8.0f, 0, any())
-        } just Runs
-        coEvery { programDao.updateSlotWeightDirect(11L, 105.0) } just Runs
-        coEvery { programDao.updateSlotWeightDirect(12L, null) } just Runs
+        } coAnswers { if (!inTransaction) writesOutside += "target 2" }
+        coEvery { programDao.updateSlotWeightDirect(11L, 105.0) } coAnswers { if (!inTransaction) writesOutside += "slot 11" }
+        coEvery { programDao.updateSlotWeightDirect(12L, null) } coAnswers { if (!inTransaction) writesOutside += "slot 12" }
 
         repository.completeWorkoutAndProgressTargets(
             workoutId = 42L,
@@ -673,6 +683,7 @@ class LoggingRepositoryTest {
         )
 
         coVerify(exactly = 1) { db.withTransaction<Any?>(any()) }
+        assertEquals(emptyList<String>(), writesOutside)
         coVerify(exactly = 1) {
             workoutDao.markWorkoutCompleteWithSurvey(
                 42L, 7, 3, 6.5f, 82.4, 55L, "ACCUMULATION", 2, 1_000L
