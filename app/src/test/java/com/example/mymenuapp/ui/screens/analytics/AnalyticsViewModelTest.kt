@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import com.example.mymenuapp.data.local.AnalyticsChunk
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
@@ -11,7 +12,9 @@ import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -24,16 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Fokuseret smoke-test for `AnalyticsViewModel` — ikke udtømmende dækning.
- *
- * VM'en har 14+ flow-pipelines i sin `init` og ~25 repository-afhængigheder; med tomme data er
- * kun en håndfuld af dem nåelige. Denne test beviser den ene egenskab der ellers er uafdækket:
- * at hele init-pipelinen kører mod tomme repositories uden at kaste (regel 10's fejlklasse —
- * en manglende Flow-stub eksploderer her i stedet for i en anden testklasse).
- *
- * De rene KPI-beregninger (OneRmTrend, FormGap, RpeAdherence, RelativeStrength osv.) er allerede
- * enhedstestet i `domain/`; flow-wiringen herover er den del en fremtidig, udvidet dækning skal
- * tage.
+ * Smoke-test for `AnalyticsViewModel`: init-pipelinen mod tomme repositories plus volume-ugeserien.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalyticsViewModelTest {
@@ -142,5 +136,50 @@ class AnalyticsViewModelTest {
         val updatedPr = vm.uiState.value.recentPrs.firstOrNull()
         assertNotNull(updatedPr)
         assertEquals(2.0, updatedPr?.bodyweightMultiple!!, 0.001)
+    }
+
+    @Test
+    fun `weekly volume series keeps a Monday chunk in its own week and includes the current week`() {
+        val start = LocalDate.of(2026, 9, 21)
+        val today = LocalDate.of(2026, 10, 23)
+        val data = mapOf(
+            LocalDate.of(2026, 9, 28) to 3000f,
+            LocalDate.of(2026, 10, 19) to 5000f
+        )
+
+        val (xs, ys) = weeklyVolumeSeries(start, today, data)
+
+        assertEquals(listOf(0f, 7f, 14f, 21f, 28f), xs)
+        assertEquals(listOf(0f, 3000f, 0f, 0f, 5000f), ys)
+    }
+
+    @Test
+    fun `volume chart surfaces the current week's Monday tonnage`() {
+        val currentMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        every { analyticsRepository.getVolumeChartData(any(), any(), any()) } returns flowOf(
+            listOf(
+                AnalyticsChunk(
+                    periodStartDate = currentMonday.minusWeeks(1),
+                    workoutCount = 1,
+                    totalSets = 10,
+                    totalVolume = 3000.0,
+                    avgRpe = 8.0,
+                    avgWorkingSet1RM = 100.0
+                ),
+                AnalyticsChunk(
+                    periodStartDate = currentMonday,
+                    workoutCount = 1,
+                    totalSets = 12,
+                    totalVolume = 5000.0,
+                    avgRpe = 8.0,
+                    avgWorkingSet1RM = 100.0
+                )
+            )
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(5000f, vm.uiState.value.latestVolumeTonnage!!, 0.001f)
     }
 }
