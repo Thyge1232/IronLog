@@ -8,11 +8,11 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-10-23 | **1088** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Argon efter Fase 0 spor A, B, D, E (+10: `WorkoutSessionPageTest` +3, `AnalyticsViewModelTest` +2, `AiExportViewModelTest` +4, `MuscleTargetEditorSheetTest` +1; `failures=0`, 0 ændrede goldens, `results just now`). |
 | 2026-10-23 | **1078** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount` | Argon efter Fase 0 trin 0.2 (+17 karakteriseringstests: `BlockTypeTest` +1, `ProgressionEngineTest` +2, `LoggingRepositoryTest` +5, `WorkoutSessionPageTest` +9; `failures=0`, 0 ændrede goldens, `results just now`). |
 | 2026-10-22 | **1061** | 106 | `./gradlew verifyRoborazziDebug printTestCount` | Argon efter re-record af 68 goldens (ejer 2026-10-22: baseline før redesign-fase 0; `failures=0`, `results just now`). |
 | 2026-10-22 | **1061** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Argon efter SL runde 2 + MN-05 (+2 `MuscleTargetEditorSheetTest`; `failures=69` = 68 goldens §3 + 1 unit `QuickExercisePickerSheetTest` matcher → rettet, klassen grøn; `results just now`). |
 | 2026-10-21 | **1059** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Argon efter SL fase A+B (+4 `IronLogSheetScreenshotTest`; `failures=66` = kun goldens §3, 0 unit-fejl, `results just now`). |
-| 2026-10-20 | **1055** | 105 | `./gradlew testDebugUnitTest assembleDebug designRules installDebug` + `printTestCount` | Argon efter runde 6–8, AN-HDR, VC-SORT, MN/SW (+1 SW-01-test; `failures=0`, `results just now`). |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 

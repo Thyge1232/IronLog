@@ -19,4 +19,8 @@ Trin 0.1 [LUKKET 2026-10-22 — stikprøve 10 regler (opencode DeepSeek) 7/10; d
 
 Trin 0.2 [LUKKET 2026-10-23 — 17 karakteriseringstests (3 opencode-grene + frisk Opus-review, rettelser `122467c`, `30df450`, `e16827b`); mutation af hver regel gav røde tests (domæne 2/2, repo 5/5, WSVM 8/8); fuld port 1078/106, 0 fejl; tilbage `[UTESTET]`: PR-04-sortering (spor C), `drainToggleDbChannel`]
 
+Spor A, B, D, E [LUKKET 2026-10-23 — 5 opencode-grene + 2 friske Opus-reviewere (PASS); fletninger `49004ae`, `97de54b`, `f0147e0`, `21f14d2`, `b0bf2c7`; Argon-rettelser `b72be44`, `45e0dc9` (B-tests), `caa3ee9` (D2 aktivt program); reviewer-rettelser `6681eb7`, `ec3ff13`; mutation: L-02, SYS-06, AN-01, S3-03 røde; fuld port 1088/106, 0 fejl, 0 ændrede goldens]
+- [ÅBEN] KANDIDAT 2026-10-23: S3-01 er ikke dækket af en golden — `LocalBottomBarPadding` er 0dp i tests (`ui/components/LocalBottomBarPadding.kt:8`), så FAB-fejlen kunne ikke ses; screenshot med 80dp mangler.
+- [ÅBEN] KANDIDAT 2026-10-23: PR-05 `AdjustTarget` har intet `slotId` (`domain/ai/AiPatchDomain.kt:36-47`); patchen rammer alle slots med øvelsen i det aktive program.
+
 Fravalg i Fase 0: S3-08 (grid erstattes af kort, beslutning 5), AN-02/AN-04 (redesign, beslutning 7), L-05 (numpad, beslutning 4), S3-12 (lukket, beslutning 10).
