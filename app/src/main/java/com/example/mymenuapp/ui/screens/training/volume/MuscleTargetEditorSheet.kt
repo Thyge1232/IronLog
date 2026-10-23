@@ -54,6 +54,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
@@ -79,6 +80,7 @@ fun MuscleTargetEditorSheet(
     activeBlock: BlockType?,
     /** Null = no active block. Passed in, not derived here: deriving it needs the week too. */
     volumeMultiplier: Float?,
+    rotationDays: Int = RotationCalculator.DEFAULT_LENGTH_DAYS,
     onDismiss: () -> Unit,
     onSaveTargets: (Map<MuscleGroup, Int>) -> Unit,
     onToggleVisibility: (MuscleGroup) -> Unit
@@ -221,7 +223,9 @@ fun MuscleTargetEditorSheet(
             ) {
                 items(MuscleGroup.entries, key = { it.name }) { muscle ->
                     val baseline = targetsState[muscle] ?: getDefaultTarget(muscle)
-                    val effective = computeEffectiveTarget(muscle, baseline, volumeMultiplier)
+                    val effective = computeEffectiveTarget(
+                        muscle, baseline, volumeMultiplier, rotationDays = rotationDays
+                    )
                     val isHidden = hiddenMuscles.contains(muscle)
                     // HIDDEN-AA: 0.7f keeps ≈6.6:1 (0.4f gave ≈2.5:1).
                     val rowAlpha = if (isHidden) 0.7f else 1f

@@ -81,6 +81,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
@@ -645,7 +646,8 @@ fun VolumeCockpitScreen(
             currentBaselines = editorHost.currentBaselines(),
             hiddenMuscles = editorHost.hiddenMuscles(),
             activeBlock = editorHost.activeBlock(),
-            volumeMultiplier = editorHost.volumeMultiplier(),
+            volumeMultiplier = state?.week?.multiplier,
+            rotationDays = state?.rotationDays ?: RotationCalculator.DEFAULT_LENGTH_DAYS,
             onDismiss = { showTargetEditor = false },
             onSaveTargets = { targets -> editorHost.saveMuscleTargets(targets) },
             onToggleVisibility = { muscle -> editorHost.toggleMuscleVisibility(muscle) }

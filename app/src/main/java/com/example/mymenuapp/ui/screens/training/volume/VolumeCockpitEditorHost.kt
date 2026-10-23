@@ -21,16 +21,10 @@ interface VolumeCockpitEditorHost {
     fun currentBaselines(): Map<MuscleGroup, Int> = emptyMap()
     fun hiddenMuscles(): Set<MuscleGroup> = emptySet()
     fun activeBlock(): BlockType? = null
-    fun volumeMultiplier(): Float? = null
     fun saveMuscleTargets(targets: Map<MuscleGroup, Int>) {}
     fun toggleMuscleVisibility(muscle: MuscleGroup) {}
 
-    /**
-     * FUS-5 (fase 1-accept: blok/uge redigerbart fra cockpittet): sæt programmets
-     * (blockType, weekInBlock) ud fra en CyclePlan-indeks. Default no-op — INSPECT-
-     * fladen er ren læsning. CycleStrip forbliver inspektion (skema-rum); dette er
-     * skriveretten, adskilt fra læsningen.
-     */
+    /** FUS-5: skriveret for (blockType, weekInBlock) via CyclePlan-indeks; CycleStrip er ren inspektion. */
     fun setProgramWeekIndex(cycleIndex: Int) {}
 
     // #1: Hoisted undo og snackbar-forbindelse til cockpittet
