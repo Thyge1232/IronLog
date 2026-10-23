@@ -41,11 +41,8 @@ data class ExerciseNoteTuple(
 interface WorkoutDao {
 
     companion object {
-        /**
-         * Sentinel for "no session in progress to leave out" on the historical-best queries.
-         * No row can carry it, so the exclusion becomes a no-op rather than an optional
-         * parameter a caller can forget — see `getPersonalRecordsForExercises`.
-         */
+        // Sentinel for "no session to exclude" on historical-best queries: no row can carry
+        // it, so the exclusion is a no-op instead of an optional parameter.
         const val NO_WORKOUT = -1L
     }
 
@@ -480,12 +477,9 @@ WHERE id = :id
     @Query("UPDATE set_inputs SET isCompleted = :completed, updatedAt = :now WHERE id = :id")
     suspend fun updateCompleted(id: Long, completed: Boolean, now: Long)
 
-// P0: an RPE edit changes e1RM, so recompute it here. The old query wrote rpe only,
-// leaving estimated1RM on whatever scale it was stored at — the exact stale-column
-// source P0a paper-patches on read. Read the row, recompute via the SSOT calculator,
-// write both atomically. External signature is unchanged (id, rpe, now), so the
-// (unseen) call-site needs no edit. volume is weight*reps and is RPE-independent, so
-// it is intentionally left untouched.
+// An RPE edit changes e1RM, so recompute and write both in one transaction; the stale
+// column was the exact source P0a paper-patched on read. volume is weight*reps and is
+// RPE-independent, so it is intentionally left untouched.
     @Transaction
     suspend fun updateRpe(id: Long, rpe: Float?, now: Long) {
         val set = getSetById(id) ?: return
@@ -531,14 +525,6 @@ ORDER BY s.setNumber ASC
         val exerciseTemplateId: Long
     )
 
-    // Three queries were removed from this file 2026-08-14 (PR-01): `getSessionMaxE1RM`,
-    // `getSessionCountForExerciseSince` and the singular `getPersonalRecordForExercise`. Their
-    // only callers were `CalculateFatigueWarningUseCase` and `SuggestLoadUseCase`, neither of
-    // which was ever called from the app. `getSessionCountForExercise` went the same way earlier,
-    // and the note it carried is worth keeping in one line: two near-identical names where only
-    // one is correct is how the wrong one gets picked. The plural
-    // `getPersonalRecordsForExercises` below is the live one.
-
     @Query(
         """
         SELECT 
@@ -571,28 +557,9 @@ ORDER BY s.setNumber ASC
     """)
     suspend fun getRecentCompletedWorkouts(limit: Int): List<PlannedWorkout>
 
-    // get1RMProgressionForExercise lived here. It had no callers and it did not exclude deleted
-    // exercises, so it would have charted sets the lifter had removed from their log. Deleted
-    // rather than fixed, for the reason the same file gives about getRecentPerformance: an
-    // unused query that quietly counts the wrong population is a trap for whoever needs
-    // "1RM over time" next, and a fixed-but-unused one is the same trap with a clean face.
-
-    // PR-01: RPE gate removed so historical best matches the session-side currentBest
-    // (e1RM regardless of whether RPE was logged). A lifter's record is their best
-    // projected 1RM, not their best RPE-confirmed one — fixes false negatives on
-    // RPE-less history and the currentBest/historicalBest metric asymmetry.
-    /**
-     * The lifter's best e1RM per exercise BEFORE [excludeWorkoutId].
-     *
-     * The exclusion is not optional bookkeeping. Sets are persisted the moment they are logged,
-     * so without it this returns a record that already contains today's work, and
-     * `sessionMaxE1RM > historicalBest1RM` becomes unsatisfiable — no PR can ever be detected
-     * in the session being logged. It used to hold only because `_prCache` never refetched an
-     * id it already had, which quietly stopped being true after a process death, an app restart
-     * mid-session, or the page falling out of the cache and reloading.
-     *
-     * Pass [NO_WORKOUT] when there is no session in progress to exclude.
-     */
+    // PR-01: RPE is not required — a record is the best projected 1RM, not the best
+    // RPE-confirmed one. `excludeWorkoutId` is mandatory: sets persist as logged, so without
+    // it the record already contains today's work and no PR can be detected. Pass NO_WORKOUT.
     @Query("""
     SELECT
     pe.exerciseId,
@@ -611,11 +578,8 @@ ORDER BY s.setNumber ASC
         excludeWorkoutId: Long
     ): List<ExercisePR>
 
-    /**
-     * The most recent completed session on the same program day, in minutes. Null when that
-     * session predates `durationMinutes` existing (MIGRATION_32_33 added it with no backfill),
-     * so the caller must treat "no comparison" as a real answer rather than a zero.
-     */
+    // Null when the session predates durationMinutes (MIGRATION_32_33 had no backfill);
+    // the caller must treat "no comparison" as a real answer, not zero.
     @Query("""
     SELECT pw.durationMinutes
     FROM planned_workouts pw
@@ -682,14 +646,36 @@ ORDER BY s.setNumber ASC
     ): Double?
 
 
-    @Query("UPDATE planned_exercises SET targetWeight = :weight WHERE exerciseId = :exerciseId AND isDeleted = 0")
-    suspend fun updatePlannedExerciseWeight(exerciseId: Long, weight: Double?)
+    @Query("""
+    UPDATE planned_exercises SET targetWeight = :weight
+    WHERE exerciseId = :exerciseId AND isDeleted = 0
+    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
+    """)
+    suspend fun updateOpenPlannedExerciseWeight(exerciseId: Long, weight: Double?)
 
-    @Query("UPDATE planned_exercises SET targetRpe = :rpe WHERE exerciseId = :exerciseId AND isDeleted = 0")
-    suspend fun updatePlannedExerciseRpe(exerciseId: Long, rpe: Float?)
+    @Query("""
+    UPDATE planned_exercises SET targetRpe = :rpe
+    WHERE exerciseId = :exerciseId AND isDeleted = 0
+    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
+    """)
+    suspend fun updateOpenPlannedExerciseRpe(exerciseId: Long, rpe: Float?)
 
-    @Query("UPDATE planned_exercises SET targetReps = :reps WHERE exerciseId = :exerciseId AND isDeleted = 0")
-    suspend fun updatePlannedExerciseReps(exerciseId: Long, reps: Int)
+    @Query("""
+    UPDATE planned_exercises SET targetReps = :reps
+    WHERE exerciseId = :exerciseId AND isDeleted = 0
+    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
+    """)
+    suspend fun updateOpenPlannedExerciseReps(exerciseId: Long, reps: Int)
+
+    @Query("""
+    SELECT * FROM planned_exercises
+    WHERE exerciseId = :exerciseId AND isDeleted = 0
+    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
+    """)
+    suspend fun getOpenPlannedExercisesForExercise(exerciseId: Long): List<PlannedExercise>
+
+    @Query("UPDATE planned_exercises SET targetWeight = :weight, targetRpe = :rpe, targetReps = :reps WHERE id = :id")
+    suspend fun restorePlannedExerciseTargets(id: Long, weight: Double?, rpe: Float?, reps: Int)
 
     @Query("SELECT * FROM set_inputs WHERE plannedExerciseId IN (:exerciseIds) ORDER BY setNumber ASC")
     fun getSetsForMultipleExercisesFlow(exerciseIds: List<Long>): Flow<List<SetInput>>
