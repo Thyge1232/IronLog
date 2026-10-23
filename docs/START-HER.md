@@ -4,7 +4,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## 0. Status ved sessionsskifte, 2026-10-23
 
-- **Stand & Worktrees:** `main` @ denne commit (efter `af6f26b`), ca. 115 commits foran `origin/main` (ikke pushet). `git worktree list`: kun `E:/Ironlog`. Skærmoptagelser til redesign (41 MB, uden for repo): `E:/ironlog-redesign-evidence/screens/index.md`. Mapperester at slette manuelt: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`, `E:/sl-misc-review-tmp.txt`.
+- **Stand & Worktrees:** `main` @ denne commit (efter `af6f26b`), ca. 115 commits foran `origin/main` (ikke pushet). `git worktree list`: `E:/Ironlog` (`main`) + `E:/ironlog-redesign` (`redesign`, langlivet). Skærmoptagelser til redesign (41 MB, uden for repo): `E:/ironlog-redesign-evidence/screens/index.md`. Mapperester at slette manuelt: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`, `E:/sl-misc-review-tmp.txt`.
 - **Testtal & Porte:** fuld port (`testDebugUnitTest assembleDebug verifyDesign printTestCount`) på `af6f26b`: **1101 tests / 106 suites, 0 fejl, 0 ændrede goldens** (`docs/baseline.md`).
 - **Udført:**
   - Uvildigt redesign-review (produkt, system, UI/UX; 81 skærmtilstande i begge temaer) + Argon-review → `docs/redesign/` `f647195`.
@@ -18,7 +18,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 1. **Ejer bruger den gamle app 2026-10-23:** intet installeres på telefonen uden ejerens ord (RD-R5).
 2. Tillæg "aktiv træning" landet i `docs/redesign/spor/spor3-log.md` + domme i `redesign-grundlag.md` §5.7.
 3. **Fase 0 lukket** (`docs/redesign/implementation_log.md`); 3 kandidatfund `[ÅBEN]` dér. Næste: gren `redesign` (pkt. 4) henter `main`.
-4. **Gren `redesign`** + worktree `E:/ironlog-redesign`: `applicationId` `com.example.ironlog.redesign`, `app_name` "IronLog Redesign" (`app/build.gradle.kts:24`, `strings.xml:3`; FileProvider bruger `${applicationId}`) (RD-R5).
+4. **Gren `redesign`** oprettet `0a96b0b` (worktree `E:/ironlog-redesign`, fra `main` @ `37365b9`): `applicationId` `com.example.ironlog.redesign`, `app_name` "IronLog Redesign"; `assembleDebug` grøn. Fremtidige `main`-rettelser hentes med `git merge main` på `redesign` (RD-R6). Intet installeret (RD-R5).
 5. **Målbillede** (HTML-mockups Log, Builder, Progress, begge temaer) før første redesign-runde.
 6. Udskudt: struktur (4 mappe≠package, 14 migrationsnavne), kandidatfund `docs/modalsheets/implementation_log.md`, `LocalDate.now()` → injiceret tid.
 
