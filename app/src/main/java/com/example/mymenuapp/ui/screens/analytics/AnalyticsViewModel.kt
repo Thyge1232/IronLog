@@ -250,6 +250,24 @@ private data class SelectionInfo(
     val period: ChartPeriod, val exerciseId: Long?, val startDate: LocalDate
 )
 
+internal fun weeklyVolumeSeries(
+    startDate: LocalDate,
+    today: LocalDate,
+    dataMap: Map<LocalDate, Float>
+): Pair<List<Float>, List<Float>> {
+    val xs = mutableListOf<Float>()
+    val ys = mutableListOf<Float>()
+    var monday = startDate
+    var idx = 0
+    while (!monday.isAfter(today)) {
+        xs.add((idx * 7).toFloat())
+        ys.add(dataMap[monday] ?: 0f)
+        monday = monday.plusWeeks(1)
+        idx++
+    }
+    return xs to ys
+}
+
 /**
  * The relative-strength chart's two models, in layer order: kilos first, then the ratio.
  *
@@ -760,12 +778,12 @@ class AnalyticsViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupVolumeChartFlow() {
         val selectionFlow = combine(
-            _selectedPeriod, _selectedExercise
-        ) { period, exId ->
-            SelectionInfo(period, exId, windowStart(period))
+            _selectedPeriod, _selectedExercise, _today
+        ) { period, exId, today ->
+            SelectionInfo(period, exId, windowStart(period)) to today
         }.distinctUntilChanged()
 
-        selectionFlow.flatMapLatest { sel ->
+        selectionFlow.flatMapLatest { (sel, today) ->
             analyticsRepository.getVolumeChartData(sel.startDate, sel.period.weeks, sel.exerciseId)
                 .map { chunks ->
                     val dataMap =
@@ -785,11 +803,9 @@ class AnalyticsViewModel @Inject constructor(
                             idx++
                         }
                     } else {
-                        for (i in 0 until sel.period.weeks) {
-                            val monday = sel.startDate.plusWeeks(i.toLong())
-                            xs.add((i * 7).toFloat())
-                            ys.add(dataMap[monday] ?: 0f)
-                        }
+                        val (weekXs, weekYs) = weeklyVolumeSeries(sel.startDate, today, dataMap)
+                        xs.addAll(weekXs)
+                        ys.addAll(weekYs)
                     }
                     VolumePlotData(
                         xs = xs,

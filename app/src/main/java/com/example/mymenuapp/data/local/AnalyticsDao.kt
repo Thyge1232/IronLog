@@ -54,7 +54,7 @@ AND pe.isDeleted = 0
     @Query(
         """
     SELECT 
-        date(pw.scheduledDate, 'weekday 1', '-7 days') AS periodStartDate,
+        date(pw.scheduledDate, '-6 days', 'weekday 1') AS periodStartDate,
         COUNT(DISTINCT pw.id) AS workoutCount,
         COUNT(*) AS totalSets,
         SUM(s.volume) AS totalVolume,

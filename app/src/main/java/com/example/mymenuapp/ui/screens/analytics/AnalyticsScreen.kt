@@ -1409,7 +1409,7 @@ private fun VolumeCard(
                         today.withDayOfMonth(1)
                     ).toDouble()
                 } else {
-                    (periodDays - 1).toDouble()
+                    periodDays.toDouble()
                 }
 
             override fun getMinY(minY: Double, maxY: Double, extraStore: ExtraStore) = 0.0
