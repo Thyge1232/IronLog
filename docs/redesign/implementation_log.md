@@ -17,4 +17,6 @@ Rækkefølge: 0.1 → 0.2 → spor A–F. Spor A, B, D, E kan køre parallelt (e
 
 Trin 0.1 [LUKKET 2026-10-22 — stikprøve 10 regler (opencode DeepSeek) 7/10; de 3 fejl (back-off-RPE-test, preview ikke grå, Cockpit-plan) efterprøvet i koden og rettet i `logik-inventar.md` v2; 14 `[UTESTET]` → trin 0.2]
 
+Trin 0.2 [LUKKET 2026-10-23 — 17 karakteriseringstests (3 opencode-grene + frisk Opus-review, rettelser `122467c`, `30df450`, `e16827b`); mutation af hver regel gav røde tests (domæne 2/2, repo 5/5, WSVM 8/8); fuld port 1078/106, 0 fejl; tilbage `[UTESTET]`: PR-04-sortering (spor C), `drainToggleDbChannel`]
+
 Fravalg i Fase 0: S3-08 (grid erstattes af kort, beslutning 5), AN-02/AN-04 (redesign, beslutning 7), L-05 (numpad, beslutning 4), S3-12 (lukket, beslutning 10).
