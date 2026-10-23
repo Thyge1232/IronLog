@@ -171,6 +171,7 @@ Aflevering ≤ 30 linjer: tabel `# | Punkt | Kode OK | Beskrivelse OK | Test OK 
 | `<slug>` | startet · afleveret · reviewet · landet | `<tests>/<suites>`, `<commit>` |
 
 Næste: <én handling>. Kræver ejer: <spørgsmål | intet>.
+Ikke tjekket / risiko: <hvad der ikke blev målt eller kørt, og den risiko ejeren skal kende | intet>.
 Skills: <valgt> · fravalgt: <navn (grund)>
 ```
 
