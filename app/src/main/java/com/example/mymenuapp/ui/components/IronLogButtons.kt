@@ -278,14 +278,13 @@ internal fun IronLogExtendedFab(
         expanded = expanded,
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = SelectionBlueOnTint,
-        modifier = Modifier
+        modifier = modifier
             .height(SecondaryActionHeight)
             .clearAndSetSemantics {
                 this.contentDescription = label
                 this.role = Role.Button
                 this.onClick { onClick(); true }
             }
-            .then(modifier)
     )
 }
 
