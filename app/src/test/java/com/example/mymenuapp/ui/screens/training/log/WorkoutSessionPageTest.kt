@@ -22,6 +22,8 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkConstructor
+import io.mockk.unmockkConstructor
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
@@ -1002,13 +1004,19 @@ class WorkoutSessionPageTest {
         givenLoggedSession()
         viewModel.preloadDates(setOf(day))
         settle()
-        val started = mutableListOf<Intent>()
+        // isReturnDefaultValues: the stub Intent cannot report its action back, so verify the setter.
+        mockkConstructor(Intent::class)
+        try {
+            every { anyConstructed<Intent>().setAction(any()) } answers { self as Intent }
 
-        viewModel.finishWorkout(day, 7, 3, 6f)
-        settle()
+            viewModel.finishWorkout(day, 7, 3, 6f)
+            settle()
 
-        verify { context.startService(capture(started)) }
-        assertEquals("ACTION_SKIP", started.single().action)
+            verify { anyConstructed<Intent>().setAction("ACTION_SKIP") }
+            verify { context.startService(any()) }
+        } finally {
+            unmockkConstructor(Intent::class)
+        }
     }
 
     @Test
