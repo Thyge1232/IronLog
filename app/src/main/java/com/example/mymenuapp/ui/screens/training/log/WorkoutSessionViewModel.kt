@@ -159,14 +159,7 @@ data class FocusTarget(
     val exerciseId: Long,
     val setNumber: Int,
     val timestamp: Long = System.currentTimeMillis(),
-    /**
-     * LX1: whether the UI may open this target's card and scroll to it.
-     *
-     * A target produced by logging a set should pull the screen along — that is the whole
-     * point of it. A target *seeded* on page load must not: opening a card collapses the
-     * date strip, the muscle bar and the bottom navigation, so landing on the LOG tab would
-     * hide three things the lifter has not asked to lose. The seed marks the row and waits.
-     */
+    /** LX1: false for a target seeded on page load — revealing it would collapse date strip, muscle bar and bottom nav. */
     val reveal: Boolean = true
 )
 
@@ -200,23 +193,10 @@ data class ScaffoldUiState(
     val currentPageIsToday: Boolean = true,
     /** Day type for the top bar, read from the page's own workout, not [dayLabels]. */
     val currentPageDayType: String? = null,
-    /**
-     * PSM-12: the post-session report covers the whole page while this is true.
-     *
-     * `finishWorkout` sets `workout.isCompleted` and this flag in the same function, so from the
-     * report the overflow menu offered "Edit Sets", and confirming it made "Delete Workout"
-     * visible — two taps and a confirm to an irreversible action, on a screen that cannot show
-     * one of the sets it would delete. `setEditCompletedSession(true)` does not clear this flag,
-     * so the report stays up over the unlocked sets.
-     */
+    /** PSM-12: the report covers the page; `setEditCompletedSession(true)` does not clear this. */
     val isSessionFinished: Boolean = false
 ) {
-    /**
-     * PSM-12, owner's form (A): neither session-editing action is offered while the report is up.
-     *
-     * Derived here rather than inlined in the menu so the invariant is assertable off the
-     * ViewModel — the acceptance criterion is a JVM test, and a Compose menu is not one.
-     */
+    /** PSM-12 (A): no session-editing action while the report is up; asserted by JVM test. */
     val canEditSets: Boolean get() = isCurrentPageCompleted && !isSessionFinished
     val canDeleteWorkout: Boolean
         get() = (hasActiveWorkout || isEditingCompletedSession) && !isSessionFinished
@@ -371,10 +351,7 @@ class WorkoutSessionViewModel @Inject constructor(
         private const val ROTATION_LOOKBACK_DAYS = 90L
     }
 
-    /**
-     * The rotation window the muscle bar counts over. Internal on purpose: the bar shows only
-     * the numbers, so this exists to scale the targets onto the rotation, not to be displayed.
-     */
+    /** Scales targets onto the rotation; not displayed. */
     private val _rotationWindow = MutableStateFlow<RotationRange?>(null)
 
 
@@ -383,18 +360,11 @@ class WorkoutSessionViewModel @Inject constructor(
     private val tempIdCounter = AtomicLong(-1L)
     private fun nextTempId(): Long = tempIdCounter.getAndDecrement()
 
-    /**
-     * The templates, records, parsed strategies and Compose keys a loaded page leaves behind.
-     *
-     * Owned by the loader, not by this class, so the two cannot be handed different instances —
-     * the loader fills them and the screen's own paths read them.
-     */
+    /** Owned by the loader so both sides share one instance. */
     private val caches: PageSupportCaches get() = pageLoader.caches
 
-    // These three are one-shot, single-consumer snackbar events, so they are Channels rather
-    // than SharedFlows: their collector suspends for the length of the snackbar, and a
-    // SharedFlow(extraBufferCapacity = 1) silently dropped every event raised in that window —
-    // including "work was NOT saved", the one that must never be lost.
+    // Channels, not SharedFlows: the collector suspends for the snackbar's length and a
+    // SharedFlow(extraBufferCapacity = 1) dropped events in that window (incl. "work was NOT saved").
     private val _notesSaved = Channel<String>(Channel.BUFFERED)
     val notesSaved: Flow<String> = _notesSaved.receiveAsFlow()
 
@@ -407,18 +377,8 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _state = MutableStateFlow(WorkoutSessionState(isLoading = true))
     private val _isBottomNavVisible = MutableStateFlow(true)
 
-    /**
-     * Hidden while the post-session report is up: DONE is that screen's way out, and with the tab
-     * bar underneath it was one of six — the only one that ran `onDone`.
-     *
-     * Derived rather than pushed through [setBottomNavVisible], which the calendar screen calls on
-     * every settle with the expanded-card state; a report shown while a card was expanded would
-     * have had its visibility overwritten by the next settle. The manual flag still wins when it
-     * says "hide". The `sessionSummary != null` half mirrors `WorkoutCalendarScreen`'s own gate.
-     *
-     * [SharingStarted.Eagerly]: `WorkoutSessionViewModelTest` reads `.value` right after the setter
-     * with no collector, and under `WhileSubscribed` the combine never runs.
-     */
+    /** Derived, not pushed via [setBottomNavVisible] (calendar overwrites it on every settle); manual "hide" wins.
+     *  [SharingStarted.Eagerly]: `WorkoutSessionViewModelTest` reads `.value` with no collector. */
     val isBottomNavVisible: StateFlow<Boolean> =
         combine(_isBottomNavVisible, _state) { manuallyVisible, s ->
             manuallyVisible && !(s.isSessionFinished && s.sessionSummary != null)
@@ -657,10 +617,7 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun startRestTimer(seconds: Int) {
         _state.update { it.copy(restTimerDuration = seconds) }
-        // Picking a preset in the timer bar sets the default too — that is what the bar has
-        // always claimed to do, and until AC3/AC4 the claim died with the process. Writing it
-        // here rather than in the bar keeps the two entry points (bar and settings screen)
-        // agreeing without either knowing about the other.
+        // The bar's preset also sets the persisted default (AC3/AC4), shared with the settings screen.
         viewModelScope.launch { userPrefsRepository.setRestTimerSeconds(seconds) }
         timerManager.startTimer(seconds)
         val intent = Intent(context, WorkoutTimerService::class.java).apply {
@@ -825,10 +782,7 @@ class WorkoutSessionViewModel @Inject constructor(
             }
         }
 
-        // 10. Muscle Volume Stats — windowed on the ROTATION containing the day being viewed,
-        // not on its calendar week. A Monday–Sunday window resets at a boundary the program does
-        // not have: on an 8-day rotation it catches four training days some weeks and five
-        // in others, so the bar swung ±20% on identical training. See RotationCalculator.
+        // 10. Muscle volume windowed on the ROTATION containing the viewed day, not the calendar week. See RotationCalculator.
         viewModelScope.launch {
             combine(
                 _state.map { it.currentPageDate }.distinctUntilChanged(),
@@ -963,18 +917,8 @@ class WorkoutSessionViewModel @Inject constructor(
                 }
         }
 
-        // Sessions completed so far in the current ROTATION — the "session X of Y" chip on the
-        // post-session report, and the gate on whether ADVANCE TO WEEK N is offered.
-        //
-        // Both halves were wrong. It counted over `today.with(DayOfWeek.MONDAY)` .. +6 days, and
-        // an 8-day rotation lands five sessions in some calendar weeks and four in others, so the
-        // gate on advancing the programme's week opened on a boundary the programme does not
-        // have. And it was a one-shot read inside a flow keyed only on the periodization and the
-        // date, neither of which changes when a workout is finished — so the chip read
-        // "session 0 of 5" immediately after completing one.
-        //
-        // Both go away by using the same window the muscle bar above already uses and letting
-        // Room's Flow re-emit on the completion write.
+        // Sessions completed in the current ROTATION ("session X of Y" chip + ADVANCE gate).
+        // Same window as the muscle bar; Room's Flow must re-emit on the completion write.
         viewModelScope.launch {
             combine(
                 _state.map { state -> state.activeProgramPeriodization }.distinctUntilChanged(),
@@ -1024,11 +968,8 @@ class WorkoutSessionViewModel @Inject constructor(
                     }
                 }
         }
-        // 12. Date rollover guard — lukker hullet "app i forgrund over midnat uden
-        //     ON_RESUME". ON_RESUME (screen) dækker baggrund→forgrund; denne løkke
-        //     dækker forgrund-over-midnat. delay suspenderer (blokerer ikke Main);
-        //     +500ms buffer + coerceAtLeast(1000) forhindrer spin ved clock-skew.
-        //     while(isActive) + CancellationException ved onCleared = clean exit.
+        // 12. Date rollover while foregrounded over midnight (ON_RESUME covers background→foreground).
+        //     +500ms buffer + coerceAtLeast(1000) prevent spin on clock skew.
         viewModelScope.launch {
             while (isActive) {
                 val now = LocalDateTime.now()
@@ -1067,11 +1008,7 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    /**
-     * AC3/AC4: the body moved to `computeEffectiveTarget` in `data/models/MuscleGroupTarget.kt`,
-     * where it is tested. This wrapper stays because the call site here holds a
-     * `ProgramPeriodization` rather than a bare multiplier.
-     */
+    /** Wrapper over `computeEffectiveTarget` in `data/models/MuscleGroupTarget.kt` for a `ProgramPeriodization`. */
     private fun computeEffectiveTarget(
         muscle: MuscleGroup, periodization: ProgramPeriodization?, baselineFromDb: Int?
     ): Int = computeEffectiveTarget(
@@ -1178,15 +1115,8 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    /**
-     * LX1: the first set still to be logged on [page], as a non-revealing target.
-     *
-     * Distinct from [findNextTarget], which answers "what comes *after* the set just
-     * toggled" and so skips everything before it. Seeding must answer "what has not been
-     * done yet", or logging set 2 first would leave set 1 unmarked forever.
-     *
-     * Auto-generated back-off sets count: they are real rows the lifter ticks off.
-     */
+    /** LX1: first set still to be logged, as a non-revealing target. Unlike [findNextTarget] it does not
+     *  skip earlier sets; auto-generated back-off sets count. */
     internal fun firstIncompleteTarget(page: WorkoutPageState): FocusTarget? {
         for (exercise in page.exercises) {
             val set = exercise.sets.firstOrNull { !it.isCompleted } ?: continue
@@ -1208,21 +1138,8 @@ class WorkoutSessionViewModel @Inject constructor(
             ?.sets
             ?.any { it.setNumber == setNumber && !it.isCompleted } == true
 
-    /**
-     * Keeps the marker pointing at a set that still needs logging.
-     *
-     * LX1 shipped this as "seed when the target is null", which covered the case it was
-     * written for — a page whose rows had not arrived when [setCurrentPageDate] ran — and
-     * nothing else. LX10: that is not the invariant the grid now promises. Un-ticking a set
-     * returns a null focus target from `computeToggleMutation`, so the marker vanished and
-     * never came back: the page's exercise count had not changed, so the old null-check
-     * never fired again. Swapping an exercise and undoing a delete left it pointing at a row
-     * id that no longer existed, with the same result.
-     *
-     * Validating instead of null-checking covers all four. It does NOT override
-     * `findNextTarget`: a target that still names an open set is left exactly as it is, so
-     * ticking set 2 first keeps the marker moving forward rather than snapping back to set 1.
-     */
+    /** LX10: re-seeds whenever the target no longer names an open set (un-tick, swap, undo delete), not only on null.
+     *  A target that still names an open set is left as is, so ticking set 2 first keeps moving forward. */
     private fun observeFocusSeed() {
         viewModelScope.launch {
             _state
@@ -1619,18 +1536,8 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
 
-    /**
-     * Puts one day's page into the cache, and decides which load is allowed to win.
-     *
-     * The building itself is [WorkoutPageLoader]'s. What is left here is everything about
-     * *identity and lifetime*: the generation counter that makes a slow load lose to a newer one
-     * for the same date, the job per date, and the eviction of the four side structures that key
-     * off a date ([loadGenerations], [resolvedBackoffIds], [pendingBackoffDeletes], [pageJobs]).
-     *
-     * The generation check is not defensive. Swiping quickly across a week starts a load per day
-     * and they finish out of order; without it, day 3's page can arrive after day 5's and
-     * overwrite it, and the lifter logs a set against the wrong date.
-     */
+    /** Generation counter per date: a slower load must lose to a newer one, or a fast swipe writes day 3 over day 5.
+     *  Evicts [loadGenerations], [resolvedBackoffIds], [pendingBackoffDeletes], [pageJobs] with the date. */
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun loadPageForDate(date: LocalDate, visibleDates: Set<LocalDate> = emptySet()) {
         val thisLoadId = loadGenerations.computeIfAbsent(date) { AtomicLong(0L) }.incrementAndGet()
@@ -2112,16 +2019,8 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    // ─── SET DELETE UNDO (#8 audit) ─────────────────────────────────────────
-    // Owner decision: immediate delete + Snackbar UNDO, in-memory re-insert (no
-    // soft-delete column, no migration). Payload captured BEFORE delete so undo
-    // restores the exact row incl. original id; numbering is restored from the
-    // pre-delete order (delete renumbers the tail down by one).
-    // ─── SET DELETE UNDO (#8, owner) ────────────────────────────────────────
-    // Immediate delete + Snackbar UNDO. In-memory re-insert, ingen migration:
-    // payload fanges FØR delete (originalt id + original rækkefølge); undo
-    // genindsætter rækken og genskaber setNumber fra originalOrder — delete's
-    // egen renumbering (deleteSetAndRenumber) er urørt.
+    // SET DELETE UNDO (owner #8): in-memory re-insert, no migration. Payload captured BEFORE delete;
+    // undo restores setNumber from originalOrder; deleteSetAndRenumber is untouched.
     fun deleteSetWithUndo(setId: Long, date: LocalDate) {
         val page = _state.value.pageCache[date] ?: return
         val ex = page.exercises.find { it.sets.any { s -> s.id == setId } } ?: return
@@ -2152,11 +2051,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Set undo failed", e)
-                // The worst of the five delete paths to leave silent. The lifter pressed UNDO,
-                // which is a promise; the reload that follows shows the set still gone, which
-                // looks exactly like the button not registering. The snackbar is gone by now, so
-                // there is no second undo — without this line the set is gone for good and
-                // nothing ever said so.
+                // The snackbar is gone, so there is no second undo — this message is the only signal.
                 _dbSyncError.trySend("Undo failed — the set is still deleted")
                 invalidateCache(payload.date)
             }
@@ -2270,10 +2165,7 @@ class WorkoutSessionViewModel @Inject constructor(
 
                 } catch (e: Exception) {
                     Log.e(TAG, "Error deleting set from DB, rolling back", e)
-                    // invalidateCache alone does put the row back on screen, which is why this was
-                    // filed as "weaker feedback, not silence". But a row reappearing on its own is
-                    // indistinguishable from a mis-tap, and the lifter's next move is to delete it
-                    // again — into the same failure. Say which of the two happened.
+                    // A row reappearing on its own looks like a mis-tap; say it failed.
                     _dbSyncError.trySend("Set not deleted — try again")
                     invalidateCache(date)
                 }
@@ -2408,13 +2300,8 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    /**
-     * @param now stamped onto the toggled set's `updatedAt`, mirroring what
-     *   `WorkoutDao.updateCompleted(id, completed, now)` writes to the row. The in-memory copy
-     *   used to keep whatever `updatedAt` the page load had read, so the object and the row
-     *   disagreed for the rest of the session — and the session summary reads the OBJECT.
-     *   Injected rather than read from the clock so this function stays pure.
-     */
+    /** @param now stamped onto the set's `updatedAt`, mirroring `WorkoutDao.updateCompleted`; the session
+     *    summary reads the object. Injected to keep this pure. */
     internal fun computeToggleMutation(
         page: WorkoutPageState,
         setId: Long,
@@ -2609,24 +2496,8 @@ class WorkoutSessionViewModel @Inject constructor(
             toggleMutex.withLock {
                 try {
                     val currentState = _state.value
-                    // `return@launch`, not `return@withLock`. This read `return@withLock` until
-                    // AC5's tests reached it: that leaves the *lock lambda* and lets everything
-                    // below it run, so a toggle with no cached page wrote the set to the database
-                    // and skipped the whole visible half — no page update, no rest timer, and
-                    // crucially no session start time, which is what the summary measures
-                    // duration from. A first set logged that way dated the session from the
-                    // second one.
-                    //
-                    // A toggle is all of it or none of it. The set id is only meaningful against
-                    // the page it came from, and without that page there is nothing to verify it
-                    // against — the id may name a set on another date, or one already deleted.
-                    // Dropping the tap is visible and recoverable: the row stays open and the
-                    // lifter taps again. Half-applying it is invisible.
-                    //
-                    // In practice the window is narrow. `invalidateCache` keeps the page and only
-                    // marks it loading, so the page is absent only if it was evicted (past 30
-                    // cached days) or never loaded — and in both cases the screen cannot be
-                    // showing a real set row for that date anyway.
+                    // `return@launch`, not `return@withLock`: a toggle is all or nothing. Without the page
+                    // the set id cannot be verified, and half-applying skipped the session start time.
                     val page = currentState.pageCache[date] ?: return@launch
                     val mutation = computeToggleMutation(
                         page,
@@ -2636,12 +2507,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         System.currentTimeMillis(),
                         ::findNextTarget,
                     )
-                    // Before the state update, not after. observeFocusSeed watches the page and
-                    // re-seeds any target that no longer names an open set; writing the target
-                    // second leaves a window where the page is new and the target is the old,
-                    // now-completed one. Nothing suspends between the two today, so the window
-                    // never opened — but it would be reopened by the first suspend call added
-                    // here, and it would present as the marker jumping backwards.
+                    // Before the state update: observeFocusSeed would otherwise see the new page with the old target.
                     _activeFocusTarget.value = mutation.focusTarget
                     _state.update { state ->
                         val freshPage = state.pageCache[date] ?: return@update state
@@ -2980,10 +2846,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 throw e  // ✅ Undo annullerede — stop uden fejl
             } catch (e: Exception) {
                 Log.e("IronLog", "Error deleting exercise", e)
-                // Neither of these ran: invalidateCache sits after the delete inside the try, so
-                // on failure the screen kept the row hidden and the undo snackbar up while the
-                // exercise was still in the database. The state and the data disagreed until the
-                // next page load happened to correct it.
+                // invalidateCache sits after the delete inside the try, so state must be reset here.
                 _dbSyncError.trySend("Exercise not deleted — try again")
                 _state.update {
                     it.copy(deletedExerciseId = null, deletedDate = null, showUndoSnackbar = false)
@@ -3006,10 +2869,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 invalidateCache(date)
             } catch (e: Exception) {
                 Log.e("IronLog", "Error restoring exercise", e)
-                // Same shape as undoSetDelete, and the same promise broken. The state clear also
-                // sits inside the try, so a failed restore left the undo snackbar on screen
-                // offering a second press that would do nothing — the exercise is soft-deleted and
-                // stays that way. Clear the offer, say what happened, reload from the truth.
+                // Clear the undo offer too: a second press would do nothing.
                 _dbSyncError.trySend("Undo failed — the exercise is still deleted")
                 _state.update {
                     it.copy(deletedExerciseId = null, deletedDate = null, showUndoSnackbar = false)
@@ -3019,15 +2879,7 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Clears the error after the screen has shown it, so it does not re-fire on the next
-     * recomposition and does not survive as a stale message behind a later success.
-     *
-     * Added because nothing read `errorMessage` at all. Six failure paths in this ViewModel set
-     * it — copy failed, session creation failed, swap failed, export failed, and "Failed to save
-     * workout" — and every one of them was silent. Setting state that no screen collects is the
-     * same defect `AnalyticsScreen` already carries a comment about for `isLoading`.
-     */
+    /** Clears the error once shown, so it neither re-fires on recomposition nor outlives a later success. */
     fun clearError() {
         if (_state.value.errorMessage != null) _state.update { it.copy(errorMessage = null) }
     }
@@ -3407,12 +3259,7 @@ class WorkoutSessionViewModel @Inject constructor(
 
 }
 
-/**
- * Hands a logged set to the progression rules with its RPE intact.
- *
- * The `rpe` stays nullable across this boundary deliberately — substituting the target for a missing
- * one is what made an unmeasured set look like a set that hit target exactly.
- */
+/** `rpe` stays nullable: substituting the target made an unmeasured set look like it hit target. */
 private fun SetInput.toLoggedSetData(): LoggedSetData = LoggedSetData(
     setNumber = setNumber,
     weight = weight,
