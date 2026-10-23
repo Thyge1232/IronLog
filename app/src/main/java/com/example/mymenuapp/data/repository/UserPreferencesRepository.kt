@@ -39,6 +39,7 @@ data class UserPreferences(
     val isTimerBeepEnabled: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(),
+    // Mirrors lastBackupAt so WorkoutSessionViewModel needs no second init{} collector (rule 10).
     val lastBackupAt: Long? = null
 )
 
