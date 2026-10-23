@@ -24,6 +24,10 @@ Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt
 2. Efter sidste fletning: `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` én gang, derefter skill `levering-og-efterproevning` §2 (hovedbøger, `baseline.md`, `START-HER.md`).
 3. Ingen ændrede goldens, hvor ændring var ventet: find årsagen, før det kaldes grønt (fx `LocalBottomBarPadding` 0dp i tests).
 
+## 3b. Flettekonflikter
+
+`implementation_log.md` flettes automatisk (`.gitattributes` `merge=union`); tjek derefter for dubletter (`[ÅBEN]` + `[LUKKET]` om samme post). Øvrige konflikter: vis kun markørlinjer ±3 linjer, aldrig hele blokke.
+
 ## 4. Oprydning (kun efter grøn port)
 
 ```powershell

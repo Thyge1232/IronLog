@@ -348,6 +348,12 @@ frem for `libs.*` (Room, DataStore, Vico, reorderable, hilt-navigation-compose).
 
 ---
 
+## 9. Struktur (mapper og kode; Argon ejer, `AGENTS.md` §1)
+
+**Mapper:** repo-roden har kun build-filer og `AGENTS.md`/`DESIGN.md`/`PRODUCT.md`; scripts ligger i `tools/`. `docs/<skærm>/` har kun hovedbøgerne (`owner_decisions`, `implementation_log`, `qa-report`, `review-evidence`) + undermapperne `handoffs/`, `screenshots/`, `dumps/` — ingen løse billeder eller XML. Tværgående komponent-handoffs: `docs/komponenter/handoffs/`. Én mappe pr. skærm (genbrug eksisterende navn). Udtrukne Compose-filer ligger i skærmens egen pakke; fælles komponenter i `ui/components/`.
+
+**Kode:** mappe = `package` (ingen afvigelser); filnavn = `PascalCase.kt` uden mellemrum; `data/` har ingen Compose/ViewModels, `domain/` ingen Android-/Compose-imports (motorer som `AiReportEngine` hører i `domain/`), `ui/screens/<skærm>/` har skærmen, dens ViewModel og udtrukne sektioner, `ui/components/` kun komponenter brugt af ≥ 2 skærme. Argon tjekker strukturen ved hver fletning og retter afvigelser som ren flyt-commit.
+
 ## Vedligeholdelse
 
 Kortet er kun værd noget, hvis det ikke lyver. Rangeret efter hvad der forældes først.

@@ -21,12 +21,21 @@ En brief er den eneste kontekst subagenten får. Hvert token i den betales igen 
    awk 'NR==1&&/^---$/{f=1;next} f&&/^---$/{f=0;next} !f' .agents/skills/<skill>/SKILL.md > <scratch>/<skill>-skill.md
    cat <scratch>/<skill>-skill.md <scratch>/briefs/<slug>.md <scratch>/briefs/common.md > <scratch>/besked-<slug>.md
    ```
-   Skriv brief-filerne med `Write`, ikke med heredoc i Bash (citationstegn i markdown knækker heredoc i Git Bash-værktøjet, målt 2026-10-23). Kørselskommandoen står i `AGENTS.md` *Subagenter og modeller*.
+   Skriv brief-filerne med `Write`, ikke med heredoc i Bash (citationstegn i markdown knækker heredoc i Git Bash-værktøjet, målt 2026-10-23). Kørselskommandoen: §Opencode nedenfor.
+
+## Opencode
+
+- **Kommando (Git Bash, opencode v2.1.3 = `opencode`, målt 2026-10-22):** `cd E:/ironlog-<slug> && opencode run --auto -m "<model i dag>#max" --title <slug> --format json "$(cat <besked.md>)" > <scratch>/oc-<slug>.jsonl` med `run_in_background` (standard-baggrundsservice; cwd = worktree; `--attach`/`--dir`/`--variant` findes ikke længere).
+  - **Beskeden** (`<scratch>/besked-<slug>.md`) er skillens `SKILL.md` uden frontmatter + briefet (opencode ser ikke samtalen eller `.claude/skills/`).
+  - **Ikke `--standalone` eller `--server`:** `--standalone` gik i stå hos gratisniveauet (2026-10-21, 5 af 5 kørsler); `--server` mod ejerens `:4096` fejlede med `UnexpectedStatus`.
+  - **Følg live:** `python tools/oc-watch.py <scratch>/oc-<slug>.jsonl` (værktøjskald + tekst; Ctrl+C stopper).
+  - **`--auto` kun til en skrivende Flash i eget worktree**; aldrig i hovedtræet. Opfølgning med `-s <sessionID>` kun når sessionen har < 100k input-tokens (`opencode export <id>`); ellers ny session med briefet + `git show --stat <commit>` som overlevering (en `-s` på 133k stod stille).
+  - **Afleveringen** er den sidste `"type":"text"`-del i jsonl'en (gyldighed: `AGENTS.md` §3 *Opencode*).
 
 ## Token-standarder
 
 - **Linjelofter** for brief og svar: overskrifterne i `SKABELONER.md` §1, §2, §7–§9. **Læsebudget:** §1 (`Læs kun`); højst 6 poster.
-- **Agentens samlede forbrug og opfølgning med `-s`:** `AGENTS.md` §3 *Parallelle agenter er udgangspunktet* og *Opencode-kommandoen*.
+- **Agentens samlede forbrug:** `AGENTS.md` §3 *Parallelle agenter er udgangspunktet*; opfølgning med `-s`: §Opencode.
 - **Genbrug:** samme skill-tekst og fællesblok (§1b) for alle agenter i runden.
 
 ## Må ikke
@@ -34,4 +43,4 @@ En brief er den eneste kontekst subagenten får. Hvert token i den betales igen 
 - Indsætte samtaleresuméer, begrundelser eller historik — kun det agenten skal handle på.
 - Bede om "rapport over hvad du gjorde" uden henvisning til et svarformat.
 - Sende screenshots eller hele billeder; beskær først (`ui-measure`).
-- Starte en reviewer uden først at have kompileret grenen (`laeg-agentarbejde-ind` §0).
+- Starte en reviewer uden først at have kompileret grenen (`laeg-agentarbejde-ind` §1).

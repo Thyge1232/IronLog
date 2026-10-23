@@ -18,30 +18,13 @@
 
 **Hvor tingene ligger:** `app/src/main/java/com/example/mymenuapp/` (`data/local/` Room DAOs/entities · `data/repository/` domæne-repositories · `domain/` ren forretningslogik · `ui/screens/<feature>/` Compose + `@HiltViewModel` · `ui/theme/` tokens · `di/` Hilt-moduler; package er `com.example.mymenuapp`, `applicationId` er `com.example.ironlog`) · `app/src/test/screenshots/` (Roborazzi-goldens) · `.agents/skills/` (SSOT for projektets 18 skills; spejles til `.claude/skills/` via `sync-agent-rules.sh`) · `tools/` (`open-items.sh`, `detect_antipatterns.py`, `new-worktree.sh`, `sync-agent-rules.sh` og alle øvrige scripts).
 
-**Mappestruktur (Argon ejer den og retter afvigelser i samme runde):** repo-roden har kun build-filer og `AGENTS.md`/`DESIGN.md`/`PRODUCT.md`; scripts ligger i `tools/`. `docs/<skærm>/` har kun hovedbøgerne (`owner_decisions`, `implementation_log`, `qa-report`, `review-evidence`) + undermapperne `handoffs/`, `screenshots/`, `dumps/` — ingen løse billeder eller XML. Tværgående komponent-handoffs: `docs/komponenter/handoffs/`. Én mappe pr. skærm (genbrug eksisterende navn). Udtrukne Compose-filer ligger i skærmens egen pakke; fælles komponenter i `ui/components/`. **Kodestruktur:** mappe = `package` (ingen afvigelser); filnavn = `PascalCase.kt` uden mellemrum; `data/` har ingen Compose/ViewModels, `domain/` ingen Android-/Compose-imports (motorer som `AiReportEngine` hører i `domain/`), `ui/screens/<skærm>/` har skærmen, dens ViewModel og udtrukne sektioner, `ui/components/` kun komponenter brugt af ≥ 2 skærme. Argon tjekker strukturen ved hver fletning og retter afvigelser som ren flyt-commit. Agenternes midlertidige filer ligger i scratchpad, aldrig i repoet.
+**Mappe- og kodestruktur:** `docs/arkitektur/PROJEKTKORT.md` §9 (Argon ejer den og retter afvigelser som ren flyt-commit ved hver fletning). Agenternes midlertidige filer ligger i scratchpad, aldrig i repoet.
 
 ## 2. Skillene
 
 Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill du valgte og hvilke du fravalgte (regel 31). **Skill-kaldet er ufravigeligt:** Argon kalder skillen med `Skill`-værktøjet ved hvert faseskift — før en fletning (`laeg-agentarbejde-ind`), før en brief eller ejerbeslutning omsættes til arbejde (`planlaegning`), før fuld port (`levering-og-efterproevning`), før kontrastpåstande (`ui-measure`), ved overlevering (`overlevering`). At følge en skill "fra hukommelsen" tæller ikke. Hvert svar, der afslutter et faseskift, slutter med linjen `Skills: <valgt> · fravalgt: <navn (grund)>`. Fejler et `Skill`-kald med `Unknown skill`, læses `.agents/skills/<navn>/SKILL.md` direkte fra disk, og det nævnes i rapporten. Supplerende globale Google Android-skills (`jetpack-compose-performance`, `edge-to-edge`, `adaptive`, `styles` samt `android-cli`) bruges ved UI-modernisering og performance-arbejde.
 
-| Skill | Udløses når |
-|---|---|
-| `planlaegning` | en **plan eller arbejdsordre** skal skrives, opdeles i faser eller opdateres (Argon) |
-| `skriv-brief` | en **subagent skal startes** (builder, reviewer, stikprøve, genstart); token-økonomisk brief efter `SKABELONER.md` §1/§7/§9 (Argon) |
-| `levering-og-efterproevning` | en opgave skal **afleveres eller efterprøves** (leveringskontrakten, de 3 porte, flade-grep i `docs/`) |
-| `laeg-agentarbejde-ind` | en **subagent har afleveret**, eller `agents/<slug>`-grene skal efterprøves, muteres og flettes ind på `main` (Argon) |
-| `overlevering` | sessionen skal **overleveres** i `docs/START-HER.md` §0 (også ved kontekst ≥ 150k) |
-| `ux-review` | en **skærm skal reviewes** (UI, UX og ordlyd i én leverance; aldrig frihånds; Argon) |
-| `ui-builder` | en **handoff-specifikation** i `docs/<skærm>/handoffs/` skal implementeres i Compose (`Haze`, `graphics-shapes`, `icons-lucide`; Flash) |
-| `ux-qa` | en **implementeret UX-runde** skal verificeres mod diff, kode, `review-evidence.md` og porte (Argon) |
-| `domain-builder` | **domænelogik, beregningsmotorer, Room, Flows eller AI-rapporter** skal bygges eller ændres (rører aldrig UI; Flash) |
-| `testing` | **unit-, ViewModel- (`Turbine`), UI- eller Roborazzi-tests** skal skrives, rettes, fejlsøges eller optælles (Flash) |
-| `ui-measure` | en **påstand om kontrast (WCAG), pixels, padding eller alignment** skal måles frem for skønnes |
-| `run-ironlog` | appen skal **bygges, installeres og køres på den fysiske telefon** via ADB med screenshots og UI-dump |
-| `holistic-app-review` | **hele softwaresystemet** skal vurderes på tværs af 5 søjler (`docs/system-review/`; Argon) |
-| `training-product-review` | appen skal analyseres som **samlet træningssystem** (SFRA, periodisering, decision mapping; `docs/product-review/`; Argon) |
-| `compose-component-design` · `compose-state-and-effects` · `compose-ui-testing-patterns` | en **fælles Compose-komponent** designes (slots/modifier), **state/effects** flyttes, eller **små UI-tests** skrives; upstream `chrisbanes/skills@0bd44a0` (Apache-2.0, se `UPSTREAM.md`); underordnet `ui-builder`/`testing` og AGENTS.md |
-| `retro` | **sessionen, workflowet, skills, tokenforbrug eller `AGENTS.md`** skal evalueres og rettes i samme tur (Argon) |
+Skill-listen og udløserne er skillenes `description` (Claude Code viser dem; kilde `.agents/skills/*/SKILL.md`). Argon: `planlaegning`, `skriv-brief`, `laeg-agentarbejde-ind`, `levering-og-efterproevning`, `overlevering`, `ux-review`, `ux-qa`, `ui-measure`, `run-ironlog`, `holistic-app-review`, `training-product-review`, `retro`. Flash: `ui-builder`, `domain-builder`, `testing` (+ `compose-*`, underordnet).
 
 ## 3. Bindende regler
 
@@ -53,8 +36,8 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 - **Nul AI-prosa & Kommentar-sanering (0–3 linjer MAX):**
   - **Ingen AI-prosa** i svar, briefs, rapporter, hovedbøger eller kodekommentarer — kun `fil:linje`, målte tal, tabeller og dokumentreferencer (`docs/arkitektur/SKABELONER.md`).
   - **Kodekommentarer skrives kun til agenter — ejeren læser dem aldrig:** udgangspunktet er 0 kommentarer. En kommentar (inkl. KDoc) må kun stå, hvis en agent ellers ville bryde koden: en ikke-indlysende invariant/grænse eller en pointer til en ejerbeslutning (`Se docs/<skærm>/owner_decisions.md #ID`); højst 3 linjer. Ingen forklaring af hvad koden gør, ingen KDoc på selvforklarende API, ingen historik, dagbogsnoter eller "ændret fordi". Er der tvivl, slettes kommentaren.
-  - **Løbende kommentar-oprydning og megafil-slankning ved filredigering:** Hver gang en subagent (`Flash`) redigerer en fil, **skal** den i samme commit slette alle kommentarer i den berørte fil, der ikke opfylder reglen ovenfor, og skære resten ned til 0–3 linjer (verificeres med `python tools/detect_antipatterns.py <ændrede-filer>`). Ændrer en UI-builder **> ca. 30 linjer** i en UI-fil `> 1.000 linjer`, udtrækker den i samme gren den ombyggede sektion/komponent (og dens private hjælpere) til en selvstændig fil i samme pakke: **først en ren flyt-commit uden adfærdsændring, derefter UI-ændringen i en egen commit**; `PROJEKTKORT.md` opdateres. Mindre ændringer (tekststrenge, tokens) udløser ingen udtrækning. ViewModels deles kun efter egen plan.
-  - **Løbende refaktorering:** en builder, der rører en fil, rydder i samme gren op *inden i filen* — død kode, ubrugte imports, dublerede private hjælpere, `LocalDate.now()`/hardcodede dispatchers — som egen `refactor:`-commit uden adfærdsændring før feature-commitet. Fil-flyt, package-omdøbning og migrationsnavne laves aldrig parallelt: Argon tager ét strukturpunkt pr. runde (START-HER "Struktur"), når ingen `agents/`-grene er åbne, som ren flyt-commit via Flash + `compileDebugKotlin`.
+  - **Ved hver filredigering (Flash):** `refactor:`-commit før feature-commitet — kommentarer saneret i hele filen (`python tools/detect_antipatterns.py` → 0), død kode, ubrugte imports; UI-fil > 1.000 linjer og > ca. 30 ændrede linjer → ren flyt-commit først. Detaljer: builder-skillsenes §3. ViewModels deles kun efter egen plan.
+  - **Struktur (fil-flyt, package-omdøbning, migrationsnavne):** aldrig parallelt; Argon tager ét strukturpunkt pr. runde, når ingen `agents/`-grene er åbne.
 - **Udfordr præmissen med målinger og `fil:linje` (regel 23, 31):** en opgaveseddel eller et tidligere review er en påstand, ikke evidens. Tjek altid `docs/<område>/owner_decisions.md` og koden før du planlægger eller bygger.
 - **Én statuslinje pr. faseskift:** når subagenter kører, sendes kun én linje pr. faseskift (startet / afleveret / reviewet / landet); spørger brugeren undervejs, svares med worktree, gren og fremdrift. Ingen tekst mellem rutinekald.
 
@@ -64,7 +47,7 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 - **Stram kommunikation via `docs/arkitektur/SKABELONER.md`:**
   - **Brief (§1, §7, §9; skill `skriv-brief`):** kun filstier og linjeintervaller (`Fil.kt:120-160`), aldrig rå kodeblokke; regler og lofter henvises til, gentages ikke.
   - **Aflevering (§2 / `levering-og-efterproevning`; review-dom §8):** kun skabelonens faste felter; lofterne står i skabelonens overskrift.
-- **Efterprøvning og review kræver ALTID en NY, FRISK Argon-subagent, der SELV retter småfejl (`laeg-agentarbejde-ind`, `ux-qa`):** Hovedsessionen må **aldrig** flette en `Flash`-leverance (`agents/<slug>`) ind på `main` uden først at spawne en **ny, frisk Argon-reviewer-subagent** (Agent-værktøjet, se *Subagenter og modeller*) med helt ren kontekst i worktreet. Den friske Argon-reviewer inspicerer hele `git diff`, kildefilerne, WCAG-kontrast (`ui-measure`), plads/tekstbredde og `0–3 linjer` kommentar-loft. **Finder den friske Argon-reviewer konkrete fejl (imports, kontrast-tokens, padding/touch-targets, død kode eller kommentarblokke > 3 linjer), retter, verificerer og committer den dem SELV direkte på `agents/<slug>` i samme tur** (frem for at spilde tid og tokens på ping-pong tilbage til `Flash`). Kun ved fundamentalt forfejlet arkitektur afvises grenen.
+- **Ingen fletning uden frisk reviewer (`laeg-agentarbejde-ind`, `ux-qa`):** hver `agents/<slug>`-gren reviewes af en NY Argon-subagent med ren kontekst, der selv retter og committer konkrete småfejl på grenen; kun fundamentalt forfejlet arkitektur afvises.
 - **Reviewere fordeles efter målt diff (`git diff --stat main..agents/<slug>`):** grene samles, så hver frisk reviewer får ≤ ~800 ændrede linjer (typisk 2 grene, < ~100k tokens); en gren > ~600 linjer får egen reviewer. Hver gren reviewes stadig mod sin egen diff og committes på sin egen gren.
 - **Eksplicitte filstier ved commit (regel 18, 25):** brug aldrig `git add -u`, `git add -A` eller `/commit`-plugins. Kør altid `git diff --cached --name-status` før `git commit`. Ved afvist push: kør `git reflog` før nyt forsøg (regel 19b).
 
@@ -75,15 +58,10 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
   | Rolle | Model i dag | Startes med | Ansvar |
   |---|---|---|---|
   | **Argon** (hovedsessionen) | Claude Opus (Claude Code) | brugeren | plan, briefs (`≤ 25 linjer`), worktrees, Gradle-porte i hovedtræet, fletning til `main` |
-  | **Flash** (builder) | `opencode/deepseek-v4.1-flash-free` (`#max`) via `opencode run` (v2.1.3) (ejer 2026-10-22). Rammes gratisgrænsen, eller svarer endpointet ikke, går opgaven til Claude Sonnet via Agent-værktøjet (`model: sonnet`, baggrund) — Argon bygger aldrig selv | opencode v1 `--attach` (kommando nedenfor); fallback Agent-værktøjet | al implementering, kommentar-sanering, tests, megafil-opdeling (`ui-builder`, `domain-builder`, `testing`) i eget worktree |
-  | **Frisk Argon** (reviewer & fixer) | Claude Opus | Agent-værktøjet (`model: opus`, baggrund) | uafhængig QA (`laeg-agentarbejde-ind`, `ux-qa`); retter og committer konkrete fejl selv på `agents/<slug>` |
+  | **Flash** (builder) | `opencode/deepseek-v4.1-flash-free#max` (ejer 2026-10-22); svarer den ikke / gratisgrænse → Claude Sonnet; Argon bygger aldrig selv | `opencode run` (`skriv-brief`); fallback Agent-værktøjet | al implementering, kommentar-sanering, tests, megafil-opdeling (`ui-builder`, `domain-builder`, `testing`) i eget worktree |
+  | **Frisk Argon** (reviewer & fixer) | Claude Opus; Sonnet når grenen kun ændrer tests | Agent-værktøjet (`model: opus`/`sonnet`, baggrund) | uafhængig QA (`laeg-agentarbejde-ind`, `ux-qa`); retter og committer konkrete fejl selv på `agents/<slug>` |
 
-- **Opencode-kommandoen (Git Bash, opencode v2.1.3 = `opencode`, målt 2026-10-22):** `cd E:/ironlog-<slug> && opencode run --auto -m "<model i dag>#max" --title <slug> --format json "$(cat <besked.md>)" > <scratch>/oc-<slug>.jsonl` med `run_in_background` (standard-baggrundsservice; cwd = worktree; `--attach`/`--dir`/`--variant` findes ikke længere). Svarer den ikke, spørges ejeren.
-  - **Beskeden** (`<scratch>/besked-<slug>.md`) er skillens `SKILL.md` uden frontmatter + briefet (opencode ser ikke samtalen eller `.claude/skills/`).
-  - **Ikke `--standalone` eller `--server`:** `--standalone` gik i stå hos gratisniveauet (2026-10-21, 5 af 5 kørsler); `--server` mod ejerens `:4096` fejlede med `UnexpectedStatus`.
-  - **Følg live:** `python tools/oc-watch.py <scratch>/oc-<slug>.jsonl` (værktøjskald + tekst; Ctrl+C stopper).
-  - **`--auto` kun til en skrivende Flash i eget worktree**; aldrig i hovedtræet. Opfølgning med `-s <sessionID>` kun når sessionen har < 100k input-tokens (`opencode export <id>`); ellers ny session med briefet + `git show --stat <commit>` som overlevering (en `-s` på 133k stod stille).
-  - **Afleveringen** er den sidste `"type":"text"`-del i jsonl'en. Ingen text-del, eller et svar uden de 4 felter = ikke afleveret; et rate-limit-/kvotesvar udløser Sonnet-fallback med samme brief i samme worktree.
+- **Opencode:** kommando, flag, opfølgning med `-s` og afleveringsformat i skill `skriv-brief` §Opencode. Ingen text-del eller et svar uden de faste felter = ikke afleveret; rate-limit/kvote → Sonnet-fallback med samme brief i samme worktree.
   - **DeepSeek-output er en påstand:** samme friske Argon-review og `compileDebugKotlin` efter fletning som enhver Flash-leverance.
 - **Parallelle agenter er udgangspunktet:** ingen grænse på antal samtidige agenter; kun én skriver pr. funktion, hver skrivende agent har eget worktree og egen scratch-fil. Opgaver deles efter filer, så grenene kan flettes uden konflikt. Hver agent skal kunne aflevere under ca. 150k tokens (ét formål, højst ca. 5 trin eller én commit); går en over, halveres den næste lignende opgave.
 - **Billedtunge reviewere (screenshots):** højst 2 Opus samtidig; flere køres i serie eller på Sonnet (4 parallelle Opus-reviewere ramte sessionsgrænsen og stoppede alle).
@@ -110,7 +88,6 @@ Vælg de relevante skills før enhver opgave, og skriv i rapporten hvilken skill
 - **Token-disciplin i hovedsessionen:**
   - En skill indlæses én gang pr. session; ved senere faseskift i samme session henvises til den uden nyt `Skill`-kald.
   - Screenshots: beskær til det relevante udsnit (`ui-measure`/PIL) før `Read`; aldrig et helt 1080×2400-billede for at se én komponent.
-  - Flettekonflikter: `implementation_log.md` flettes automatisk (`.gitattributes` `merge=union`); tjek derefter for dubletter (`[ÅBEN]` + `[LUKKET]` om samme post). Øvrige konflikter: vis kun markørlinjer ±3 linjer, aldrig hele blokke.
   - Ingen vente-loops eller polling, når en task-notifikation, `notify_when_idle` eller en peer-besked dækker samme hændelse.
   - Mål grenens tilstand (`git log main..`) lige før en reviewer spawnes, så scope ikke skal rettes undervejs.
   - Svar til ejeren: status som tabel eller ≤ 6 linjer; ingen gentagelse af tidligere svar.
