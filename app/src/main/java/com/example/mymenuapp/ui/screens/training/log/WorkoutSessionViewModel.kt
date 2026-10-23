@@ -2293,6 +2293,8 @@ class WorkoutSessionViewModel @Inject constructor(
         viewModelScope.launch(ioDispatcher) {
             try {
                 drainToggleDbChannel()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e(TAG, "onResume drain failed; cached pages left untouched", e)
                 return@launch
