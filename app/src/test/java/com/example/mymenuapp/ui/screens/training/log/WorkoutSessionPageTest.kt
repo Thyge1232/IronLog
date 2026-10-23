@@ -1034,6 +1034,7 @@ class WorkoutSessionPageTest {
         val future = LocalDate.now().plusDays(1)
         pageLoader.givePage(testPage(future))
 
+        viewModel.setCurrentPageDate(future)
         viewModel.preloadDates(setOf(future))
         settle()
 
