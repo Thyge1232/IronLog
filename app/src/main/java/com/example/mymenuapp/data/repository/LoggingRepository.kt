@@ -155,12 +155,8 @@ class LoggingRepository @Inject constructor(
 
 
 
-// Reps/RPE = the plan (nextSessionTarget* or the session's own target),
-// NEVER the last logged set's actual values — a failed 5-rep set must not
-// become the copy's plan. (baseReps' history-fallback was already dead code:
-// targetReps is non-null Int. baseRpe's was live: targetRpe is Float? and
-// leaked historicalTopSet.rpe when both nextSessionTargetRpe and ex.targetRpe
-// were null.) Weight stays progressive off the top set.
+// Reps/RPE come from the plan, never the last logged set: a failed 5-rep set must not
+// become the copy's plan. Weight stays progressive off the top set.
                         val baseWeight = targetWeight ?: historicalTopSet?.weight ?: 0.0
                         val baseReps = targetReps
                         val baseRpe = targetRpe
@@ -248,12 +244,9 @@ class LoggingRepository @Inject constructor(
                             exercise = ex.copy(
                                 id = 0L,
                                 workoutId = targetWorkoutId,
-                                // Same rule as the import: the anchor is the weight the sets were
-                                // prefilled with. Carrying the source's targetWeight over — while
-                                // its progression fed the sets — judged the copy against a number
-                                // that belonged to another session and appeared nowhere on screen.
-                                // Read off preparedSets rather than baseWeight: the no-strategy
-                                // branch copies the logged sets verbatim and never applies it.
+                                // Same rule as the import: the anchor is what the sets were prefilled
+                                // with. Read off preparedSets, not baseWeight — the no-strategy branch
+                                // copies the logged sets verbatim.
                                 targetWeight = preparedSets.firstOrNull()?.weight?.takeIf { it > 0.0 },
                                 nextSessionTargetWeight = null,
                                 nextSessionTargetReps = null,
@@ -400,20 +393,16 @@ class LoggingRepository @Inject constructor(
 
                     val topHistorySet = historySets.firstOrNull()
                     // The Kg cell is the lifter's instruction and outranks the carried-forward
-                    // target: typing 105 in the builder must mean 105, not "105 unless the app
-                    // already decided otherwise". Auto-sync rewrites the cell at every finish, so
-                    // a cell that differs from the last computed target is one the lifter edited.
-                    // Gating this on the auto-sync toggle was rejected — a hidden switch deciding
-                    // which number governs is the bug this whole change exists to remove.
+                    // target: typing 105 means 105, not "105 unless the app already decided".
+                    // A cell differing from the last computed target is one the lifter edited.
                     val baseWeight = slot.targetWeight?.takeIf { it > 0.0 }
                         ?: progressionWeight
                         ?: topHistorySet?.weight?.takeIf { it > 0.0 }
                         ?: 0.0
 
                     // The anchor is what the sets were prefilled with, never the Kg cell directly:
-                    // judging a session against a number the screen never shows made a HOLD read as
-                    // the app raising the weight. The cell still seeds a history-less exercise, via
-                    // baseWeight's own fallback. 0.0 stays null — "unknown" blocks nothing.
+                    // judging a session against a number the screen never shows made a HOLD read
+                    // as the app raising the weight. 0.0 stays null — "unknown" blocks nothing.
                     val peId = workoutDao.insertExercise(
                         PlannedExercise(
                             workoutId = workoutId,
@@ -425,7 +414,8 @@ class LoggingRepository @Inject constructor(
                             targetWeight = baseWeight.takeIf { it > 0.0 },
                             notes = slot.notes ?: "",
                             progressionStrategyJson = slot.progressionStrategyJson,
-                            progressionPreset = slot.progressionPreset
+                            progressionPreset = slot.progressionPreset,
+                            consecutiveFailures = matchedLastExercise?.consecutiveFailures ?: 0
                         )
                     )
 
@@ -530,6 +520,8 @@ class LoggingRepository @Inject constructor(
     suspend fun getNextScheduledDayId(): Long? = withContext(ioDispatcher) {
         val activeProgram = programDao.getActiveProgram() ?: return@withContext null
         val days = programDao.getDaysForProgramSync(activeProgram.id)
+            .filterNot { it.isRestDay }
+            .sortedBy { it.orderIndex }
         if (days.isEmpty()) return@withContext null
 
         val lastCompleted = workoutDao.getLastCompletedWorkoutForProgram(activeProgram.id)
@@ -576,11 +568,7 @@ class LoggingRepository @Inject constructor(
         }
     }
 
-    /**
-     * Best e1RM per exercise BEFORE [excludeWorkoutId] — the bar a set logged today has to clear
-     * to be a PR. Passing the session's own workout id is required, not optional: without it the
-     * record already contains today's sets and nothing can ever beat it.
-     */
+    /** Best e1RM per exercise before [excludeWorkoutId]; without it today's sets are in the record. */
     suspend fun getPersonalRecordsForExercises(
         exerciseIds: List<Long>,
         excludeWorkoutId: Long

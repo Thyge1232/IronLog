@@ -1281,14 +1281,10 @@ class WorkoutSessionViewModel @Inject constructor(
 
     private fun observeNextDayTemplate() {
         viewModelScope.launch(ioDispatcher) {
-            combine(userPrefsRepository.userPreferencesFlow.map { it.nextWorkoutIndex }
-                .distinctUntilChanged(),
-                trainingProgramRepository.getActiveProgramFlow()) { index, program -> index to program }.collect { (index, program) ->
-                val activeProgram = program ?: return@collect
-                val days =
-                    trainingProgramRepository.getWorkoutDaysForProgram(activeProgram.id).first()
-                val nextDay = days.getOrNull(index) ?: days.firstOrNull()
-                _state.update { it.copy(nextDayTemplateId = nextDay?.id) }
+            trainingProgramRepository.getActiveProgramFlow().collect { program ->
+                if (program == null) return@collect
+                val nextId = loggingRepository.getNextScheduledDayId()
+                _state.update { it.copy(nextDayTemplateId = nextId) }
             }
         }
     }

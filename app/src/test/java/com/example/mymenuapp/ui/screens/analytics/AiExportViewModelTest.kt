@@ -12,6 +12,7 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
@@ -53,6 +54,7 @@ class AiExportViewModelTest {
     private val userPrefsRepository = mockk<UserPreferencesRepository>(relaxed = true)
     private val promptEngine = mockk<AiReportEngine>(relaxed = true)
     private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
+    private val loggingRepository = mockk<LoggingRepository>(relaxed = true)
     private val targetRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
     private val programDao = mockk<ProgramDao>(relaxed = true)
     private val workoutDao = mockk<WorkoutDao>(relaxed = true)
@@ -79,8 +81,8 @@ class AiExportViewModelTest {
 
         viewModel = AiExportViewModel(
             analyticsRepository, exerciseRepository, userPrefsRepository, promptEngine,
-            trainingProgramRepository, targetRepository, programDao, workoutDao, db, context,
-            testDispatcher, testDispatcher
+            trainingProgramRepository, loggingRepository, targetRepository, programDao,
+            workoutDao, db, context, testDispatcher, testDispatcher
         )
     }
 

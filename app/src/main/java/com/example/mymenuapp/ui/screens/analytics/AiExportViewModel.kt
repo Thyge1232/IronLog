@@ -24,6 +24,7 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
@@ -120,6 +121,7 @@ class AiExportViewModel @Inject constructor(
     private val userPrefsRepository: UserPreferencesRepository,
     private val promptEngine: AiReportEngine,
     private val trainingProgramRepository: TrainingProgramRepository,
+    private val loggingRepository: LoggingRepository,
     private val targetRepository: com.example.mymenuapp.data.repository.MuscleGroupTargetRepository,
     private val programDao: ProgramDao,
     private val workoutDao: WorkoutDao,
@@ -289,10 +291,8 @@ class AiExportViewModel @Inject constructor(
         }.filter { !it.day.isRestDay }
         if (days.isEmpty()) return null
 
-        val nextIndex = withContext(ioDispatcher) {
-            userPrefsRepository.userPreferencesFlow.first().nextWorkoutIndex
-        }
-        val day = days[((nextIndex % days.size) + days.size) % days.size]
+        val nextDayId = withContext(ioDispatcher) { loggingRepository.getNextScheduledDayId() }
+        val day = days.firstOrNull { it.day.id == nextDayId } ?: days.first()
 
         // Latest computed target per exercise, newest session wins.
         val progressed = history

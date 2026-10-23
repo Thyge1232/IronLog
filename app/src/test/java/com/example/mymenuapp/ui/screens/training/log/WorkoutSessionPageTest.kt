@@ -1079,4 +1079,19 @@ class WorkoutSessionPageTest {
         assertEquals("one reload of the cached date", 1, pageLoader.loadedDates.count { it == day })
         assertEquals("Incline Press", page()!!.exercises.single().template!!.name)
     }
+
+    // ═══════════════════════════════════════════════════════════
+    // Next scheduled day
+    // ═══════════════════════════════════════════════════════════
+
+    @Test
+    fun `the next day template is whatever the repository answers`() {
+        // nextWorkoutIndex is 0 and the program has no days here, so the old index-based
+        // calculation would leave this null.
+        coEvery { loggingRepository.getNextScheduledDayId() } returns 42L
+
+        givenActiveProgram()
+
+        assertEquals(42L, viewModel.state.value.nextDayTemplateId)
+    }
 }
