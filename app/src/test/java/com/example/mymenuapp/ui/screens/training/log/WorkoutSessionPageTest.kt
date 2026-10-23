@@ -1,6 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import android.content.Context
+import android.content.Intent
+import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -10,6 +13,8 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -17,6 +22,7 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -87,6 +93,19 @@ class WorkoutSessionPageTest {
     private val pageLoader = FakeWorkoutPageLoader()
     private lateinit var viewModel: WorkoutSessionViewModel
 
+    private val jsonParser = Json { ignoreUnknownKeys = true }
+    private val activeProgram = MutableStateFlow<ProgramTemplate?>(null)
+    private val rpeAutoJson = jsonParser.encodeToString(
+        ProgressionStrategy.serializer(),
+        ProgressionStrategy.RpeAuto(
+            targetRpe = 7f,
+            targetReps = 5,
+            backoffPercentage = 0f,
+            backoffSetCount = 0,
+            smallestIncrementKg = 2.5f
+        )
+    )
+
     /** Stands in for the screen. Cancelled in [tearDown] so a collector cannot outlive its test. */
     private val collectors = CoroutineScope(testDispatcher)
 
@@ -100,7 +119,7 @@ class WorkoutSessionPageTest {
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
-        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns activeProgram
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { timerManager.timerState } returns MutableStateFlow(TimerState())
@@ -110,7 +129,7 @@ class WorkoutSessionPageTest {
             loggingRepository, userPrefsRepository, trainingProgramRepository,
             exerciseRepository, programRepository, targetRepository, analyticsRepository,
             workoutRepository, pageLoader, timerManager,
-            Json { ignoreUnknownKeys = true }, context,
+            jsonParser, context,
             testDispatcher, testDispatcher, testDispatcher
         )
         // The ViewModel preloads LocalDate.now() from its own init. That is real behaviour, not
@@ -561,6 +580,81 @@ class WorkoutSessionPageTest {
         )
     }
 
+    private fun givenActiveProgram(
+        block: BlockType = BlockType.ACCUMULATION,
+        weekInBlock: Int = 1,
+        currentWeek: Int = 1,
+        autoSyncTargets: Boolean = false
+    ) {
+        val program = ProgramTemplate(
+            id = 7L,
+            name = "Test Program",
+            isActive = true,
+            blockType = block.name,
+            currentWeek = currentWeek,
+            weekInBlock = weekInBlock,
+            autoSyncTargets = autoSyncTargets
+        )
+        activeProgram.value = program
+        coEvery { programRepository.getProgramById(7L) } returns program
+        settle()
+    }
+
+    private fun rpeAutoExercise(
+        plannedId: Long,
+        weight: Double,
+        reps: Int,
+        rpe: Float?,
+        failures: Int = 0
+    ): ExerciseWithSets {
+        val built = testExercise(
+            plannedId = plannedId,
+            sets = listOf(
+                testSet(
+                    id = plannedId * 10,
+                    plannedExerciseId = plannedId,
+                    weight = weight,
+                    reps = reps,
+                    rpe = rpe,
+                    isCompleted = true
+                )
+            )
+        )
+        return built.copy(
+            exercise = built.exercise.copy(
+                progressionStrategyJson = rpeAutoJson,
+                progressionPreset = "CUSTOM",
+                consecutiveFailures = failures
+            )
+        )
+    }
+
+    private fun captureTargetUpdates(): List<LoggingRepository.TargetUpdate> {
+        val captured = mutableListOf<List<LoggingRepository.TargetUpdate>>()
+        coVerify {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = any(), sleep = any(), stress = any(), fatigueRating = any(),
+                bodyweightKg = any(), targetUpdates = capture(captured), slotUpdates = any(),
+                durationMinutes = any(), blockType = any(), weekInBlock = any(),
+                sessionStartedAt = any()
+            )
+        }
+        return captured.single()
+    }
+
+    private fun captureSlotUpdates(): List<LoggingRepository.SlotUpdate> {
+        val captured = mutableListOf<List<LoggingRepository.SlotUpdate>>()
+        coVerify {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = any(), sleep = any(), stress = any(), fatigueRating = any(),
+                bodyweightKg = any(), targetUpdates = any(), slotUpdates = capture(captured),
+                durationMinutes = any(), blockType = any(), weekInBlock = any(),
+                sessionStartedAt = any()
+            )
+        }
+        return captured.single()
+    }
+
     @Test
     fun `finishing marks the workout completed on the page`() {
         observePages()
@@ -761,6 +855,190 @@ class WorkoutSessionPageTest {
             )
         }
         assertNull(captured.single())
+    }
+
+    @Test
+    fun `finishing clears the stored session start`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        coVerify { userPrefsRepository.clearSessionStart() }
+    }
+
+    @Test
+    fun `a failed RpeAuto session adds one to the failure streak`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(
+                        plannedId = 100L, weight = 100.0, reps = 3, rpe = 9.5f, failures = 2
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val update = captureTargetUpdates().single()
+        assertEquals(100L, update.plannedExerciseId)
+        assertEquals(3, update.failures)
+        assertEquals(97.5, update.weight, 0.001)
+    }
+
+    @Test
+    fun `a session that hit its targets resets the failure streak`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(
+                        plannedId = 100L, weight = 100.0, reps = 5, rpe = 7f, failures = 2
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val update = captureTargetUpdates().single()
+        assertEquals(0, update.failures)
+        assertEquals(102.5, update.weight, 0.001)
+    }
+
+    @Test
+    fun `auto-sync writes the next weight onto the matching slot`() {
+        givenActiveProgram(autoSyncTargets = true)
+        coEvery { programRepository.getSlotsForDay(1L) } returns listOf(
+            ExerciseSlot(id = 900L, workoutDayId = 1L, exerciseId = 10L, orderIndex = 0)
+        )
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(plannedId = 100L, weight = 100.0, reps = 5, rpe = 7f)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val slotUpdate = captureSlotUpdates().single()
+        assertEquals(900L, slotUpdate.slotId)
+        assertEquals(102.5, slotUpdate.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `auto-sync off leaves the program slots alone`() {
+        givenActiveProgram(autoSyncTargets = false)
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(plannedId = 100L, weight = 100.0, reps = 5, rpe = 7f)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        assertTrue(captureSlotUpdates().isEmpty())
+        coVerify(exactly = 0) { programRepository.getSlotsForDay(any()) }
+    }
+
+    @Test
+    fun `two of the same exercise take the slots in order`() {
+        givenActiveProgram(autoSyncTargets = true)
+        coEvery { programRepository.getSlotsForDay(1L) } returns listOf(
+            ExerciseSlot(id = 902L, workoutDayId = 1L, exerciseId = 10L, orderIndex = 1),
+            ExerciseSlot(id = 901L, workoutDayId = 1L, exerciseId = 10L, orderIndex = 0)
+        )
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(plannedId = 100L, weight = 100.0, reps = 5, rpe = 7f),
+                    rpeAutoExercise(plannedId = 200L, weight = 120.0, reps = 5, rpe = 7f)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val updates = captureSlotUpdates()
+        assertEquals(2, updates.size)
+        assertEquals(102.5, updates.single { it.slotId == 901L }.targetWeight!!, 0.001)
+        assertEquals(122.5, updates.single { it.slotId == 902L }.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `finishing tells the timer service to skip`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        val started = mutableListOf<Intent>()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        verify { context.startService(capture(started)) }
+        assertEquals("ACTION_SKIP", started.single().action)
+    }
+
+    @Test
+    fun `advancing a mid-block week writes the next week`() {
+        givenActiveProgram(block = BlockType.ACCUMULATION, weekInBlock = 2, currentWeek = 5)
+        val updated = mutableListOf<ProgramTemplate>()
+
+        viewModel.advanceToNextWeek()
+        settle()
+
+        coVerify { programRepository.updateProgram(capture(updated)) }
+        val program = updated.single()
+        assertEquals("ACCUMULATION", program.blockType)
+        assertEquals(3, program.weekInBlock)
+        assertEquals(6, program.currentWeek)
+    }
+
+    @Test
+    fun `advancing the last week of a block rolls over to the next block`() {
+        givenActiveProgram(block = BlockType.INTENSIFICATION, weekInBlock = 3, currentWeek = 5)
+        val updated = mutableListOf<ProgramTemplate>()
+
+        viewModel.advanceToNextWeek()
+        settle()
+
+        coVerify { programRepository.updateProgram(capture(updated)) }
+        val program = updated.single()
+        assertEquals("PEAK", program.blockType)
+        assertEquals(1, program.weekInBlock)
+        assertEquals(6, program.currentWeek)
     }
 
     @Test
