@@ -10,7 +10,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
   - Uvildigt redesign-review (produkt, system, UI/UX; 81 skærmtilstande i begge temaer) + Argon-review → `docs/redesign/` `f647195`.
   - Ejerbeslutninger 1–10 + rammer RD-R1..R6 → `docs/redesign/owner_decisions.md`; Fase 0-arbejdsordre → `docs/redesign/implementation_log.md`.
   - 68 goldens re-recorded som baseline før redesign `0225d5a` (ejer).
-  - Skills `training-product-review`/`holistic-app-review`/`ux-review`: redesign-tilstand `1a26148`. AGENTS: opencode v2-kommando (denne commit).
+  - Skills `holistic-app-review` og `training-product-review` slettet 2026-10-23 (ejer; brugt én gang til `docs/redesign/spor/`, kan hentes fra git `1a26148`).
   - `LocalDate.now()`-injektion nedprioriteret `de2b8e4`; strukturafvigelser målt `7e01771`.
 
 ## Åbent / Næste handling
