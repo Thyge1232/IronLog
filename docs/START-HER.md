@@ -1,30 +1,30 @@
 # Status ved sessionsskifte (`overlevering`)
 
-Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via opencode v1 `--attach` (`AGENTS.md`). Alle faste regler og stier står i `AGENTS.md`.
+Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via `opencode run` (skill `skriv-brief` §Opencode). Alle faste regler og stier står i `AGENTS.md`.
 
 ## 0. Status ved sessionsskifte, 2026-10-23
 
-- **Stand & Worktrees:** `main` @ denne commit (efter `af6f26b`), ca. 115 commits foran `origin/main` (ikke pushet). `git worktree list`: `E:/Ironlog` (`main`) + `E:/ironlog-redesign` (`redesign`, langlivet). Skærmoptagelser til redesign (41 MB, uden for repo): `E:/ironlog-redesign-evidence/screens/index.md`. Mapperester at slette manuelt: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`, `E:/sl-misc-review-tmp.txt`.
-- **Testtal & Porte:** fuld port (`testDebugUnitTest assembleDebug verifyDesign printTestCount`) på `af6f26b`: **1101 tests / 106 suites, 0 fejl, 0 ændrede goldens** (`docs/baseline.md`).
-- **Udført:**
-  - Uvildigt redesign-review (produkt, system, UI/UX; 81 skærmtilstande i begge temaer) + Argon-review → `docs/redesign/` `f647195`.
-  - Ejerbeslutninger 1–10 + rammer RD-R1..R6 → `docs/redesign/owner_decisions.md`; Fase 0-arbejdsordre → `docs/redesign/implementation_log.md`.
-  - 68 goldens re-recorded som baseline før redesign `0225d5a` (ejer).
-  - Skills `holistic-app-review` og `training-product-review` slettet 2026-10-23 (ejer; brugt én gang til `docs/redesign/spor/`, kan hentes fra git `1a26148`).
-  - `LocalDate.now()`-injektion nedprioriteret `de2b8e4`; strukturafvigelser målt `7e01771`.
+- **Stand & Worktrees:** `main` @ denne commit (efter `ce900f5`), 152 commits foran `origin/main` (ikke pushet). `git worktree list`: `E:/Ironlog` (`main`) + `E:/ironlog-redesign` (`redesign` @ `0a96b0b`, langlivet; mangler docs-commits fra `main` efter `37365b9`). Skærmoptagelser (41 MB, uden for repo): `E:/ironlog-redesign-evidence/screens/index.md`. Mapperester at slette manuelt: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`, `E:/sl-misc-review-tmp.txt`.
+- **Testtal & Porte:** fuld port (`testDebugUnitTest assembleDebug verifyDesign printTestCount`) på `af6f26b`: **1101 tests / 106 suites, 0 fejl, 0 ændrede goldens**. `redesign`: kun `assembleDebug` kørt (grøn). Siden `af6f26b` kun docs/skills ændret.
+- **Udført 2026-10-23:**
+  - Fase 0 lukket: 0.1 logik-inventar v3, 0.2 karakteriseringstests, spor A–F (S3-01, SYS-01/06, L-02, AN-01, PR-05, SYS-02, S3-03, PR-02, PR-04, SYS-07) — `docs/redesign/implementation_log.md`.
+  - Gren `redesign` `0a96b0b` (RD-R5: `com.example.ironlog.redesign`, "IronLog Redesign").
+  - Målbillede v1 godkendt (beslutning 11, 10b): `docs/redesign/handoffs/maalbillede-v1/` + https://claude.ai/artifact/LnhuoowSFybf9VSzSdmzk7.
+  - Skills: ny `skriv-brief`; builder-skills uden Gradle/`docs/`; `laeg-agentarbejde-ind`/`levering-og-efterproevning` efter målt arbejdsgang; `holistic-app-review` + `training-product-review` slettet. `AGENTS.md` 22,8 → 17,2 KB. Skabeloner §1b, §7–§13; §10 slutter med "Ikke tjekket / risiko".
 
 ## Åbent / Næste handling
 
-1. **Ejer bruger den gamle app 2026-10-23:** intet installeres på telefonen uden ejerens ord (RD-R5).
-2. Tillæg "aktiv træning" landet i `docs/redesign/spor/spor3-log.md` + domme i `redesign-grundlag.md` §5.7.
-3. **Fase 0 lukket** (`docs/redesign/implementation_log.md`); 3 kandidatfund `[ÅBEN]` dér. Næste: gren `redesign` (pkt. 4) henter `main`.
-4. **Gren `redesign`** oprettet `0a96b0b` (worktree `E:/ironlog-redesign`, fra `main` @ `37365b9`): `applicationId` `com.example.ironlog.redesign`, `app_name` "IronLog Redesign"; `assembleDebug` grøn. Fremtidige `main`-rettelser hentes med `git merge main` på `redesign` (RD-R6). Intet installeret (RD-R5).
-5. **Målbillede v1** (Today/Log, Builder, Progress × mørk/lys): https://claude.ai/artifact/LnhuoowSFybf9VSzSdmzk7 — afventer ejerens dom før første redesign-runde.
-6. Udskudt: struktur (4 mappe≠package, 14 migrationsnavne), kandidatfund `docs/modalsheets/implementation_log.md`, `LocalDate.now()` → injiceret tid.
+1. **Start implementering af redesignet (ejer 2026-10-23):** på `E:/ironlog-redesign` først `git merge main`, derefter skill `planlaegning`: runde 1 = målbilledets skærme (beslutning 1–11, `docs/redesign/owner_decisions.md`) som handoffs i `docs/redesign/handoffs/`, opdelt i opencode-spor (skal skrives: rækkefølge og filgrænser). Kræver ejerens "Go" på planen.
+2. **Telefonen:** intet installeres uden ejerens ord (RD-R5). Den nye app kan ligge ved siden af den gamle; data kopieres via backup → gendan `[UMÅLT]` i den nye app.
+3. Kandidatfund `[ÅBEN]` (6 i alt, `bash tools/open-items.sh`): bl.a. næste dag opdateres ikke ved afsluttet workout, S3-01 uden golden, `AdjustTarget` uden `slotId`.
+4. Ikke tegnet i målbilledet: Exercises-fanen, redigeringsark for øvelse, "Change block or week…".
+5. Udskudt: struktur (4 mappe≠package, 14 migrationsnavne), `docs/modalsheets/implementation_log.md`-kandidater, `LocalDate.now()` → injiceret tid.
 
 ## Nye fælder
 
-- `opencode` er nu v2.1.3: v1-flagene `--attach`/`--dir`/`--variant` findes ikke; brug kommandoen i `AGENTS.md` (cwd = worktree, `-m "<model>#max"`).
-- `recordRoborazziDebug` kan crashe test-JVM efter PNG'erne er skrevet → kør `verifyRoborazziDebug printTestCount` bagefter og tæl kun en kørsel med 106 suites.
-- `merge=union` kan efterlade `[ÅBEN]` + `[LUKKET]` om samme post → grep efter dubletter efter fletning.
-- `hasText()` matcher hele teksten; samlet `supportingText` kræver `substring = true`.
+- Fjern worktrees med `Remove-Item -LiteralPath "\\?\E:\ironlog-<slug>"` (stier > 260 tegn i `build/`); en variabel i `\\?\$p` blokeres (`laeg-agentarbejde-ind` §4).
+- Brief-filer skrives med `Write`, ikke heredoc i Bash (markdown-citationstegn knækker den).
+- Mutationstjek: en mutation, der kun afviger på en mandag/kant, giver falsk grøn — vend reglen til den gamle fejl (`laeg-agentarbejde-ind` §1.3).
+- `LocalBottomBarPadding` er 0dp i tests: fejl, der afhænger af bundpadding, ses ikke i goldens.
+- `recordRoborazziDebug` kan crashe test-JVM efter PNG'erne er skrevet → `verifyRoborazziDebug printTestCount` bagefter, tæl kun kørsler med 106 suites.
+- `merge=union` kan efterlade `[ÅBEN]` + `[LUKKET]` om samme post → grep efter dubletter.

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Progress</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; position: relative; overflow: hidden; background: {{t.bg}}; color: {{t.text}}; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+
+<header style="height: 56px; padding: 0 8px 0 16px; display: flex; align-items: center; gap: 8px; flex-shrink: 0">
+<h1 style="margin: 0; font-size: 18px; font-weight: 700; flex-grow: 1">Progress</h1>
+<button aria-label="Settings" style="width: 48px; height: 48px; border: 0; background: transparent; color: {{t.muted}}; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg></button>
+</header>
+
+<div role="radiogroup" aria-label="Time window" style="margin: 0 16px 12px; padding: 4px; border-radius: 12px; background: {{t.surfaceHi}}; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; flex-shrink: 0">
+<sc-for list="{{windows}}" as="w" hint-placeholder-count="4">
+<button role="radio" aria-checked="{{w.sel}}" style="height: 40px; border: 0; border-radius: 9px; background: {{w.bg}}; color: {{w.fg}}; font-family: Inter, sans-serif; font-size: 14px; font-weight: 600; box-shadow: {{w.shadow}}; cursor: pointer">{{w.name}}</button>
+</sc-for>
+</div>
+
+<main style="flex-grow: 1; overflow: hidden; padding: 0 16px; display: flex; flex-direction: column; gap: 12px">
+
+<section style="border-radius: 16px; background: {{t.surface}}; box-shadow: {{t.shadow}}; padding: 14px 12px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 700">Key lifts</h2><span style="font-size: 12px; color: {{t.muted}}">e1RM · last 12 weeks</span></div>
+<sc-for list="{{lifts}}" as="l" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 96px 72px; gap: 8px; align-items: center; min-height: 52px; border-top: 1px solid {{t.divider}}">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 14px; font-weight: 600">{{l.name}}</span><span style="font-size: 12px; color: {{t.muted}}">{{l.sub}}</span></div>
+<svg width="96" height="32" viewBox="0 0 96 32" role="img" aria-label="{{l.aria}}"><polyline points="{{l.points}}" fill="none" stroke="{{t.primary}}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"></polyline></svg>
+<div style="display: flex; flex-direction: column; align-items: flex-end"><span style="font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700">{{l.value}}<span style="font-family: Inter, sans-serif; font-size: 11px; font-weight: 500; color: {{t.muted}}"> kg</span></span><span style="font-size: 12px; font-weight: 600; color: {{l.deltaColor}}">{{l.delta}}</span></div>
+</div>
+</sc-for>
+</section>
+
+<section style="border-radius: 16px; background: {{t.surface}}; box-shadow: {{t.shadow}}; padding: 14px 12px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 700">Personal records</h2><span style="font-size: 12px; color: {{t.muted}}">best e1RM per exercise</span></div>
+<sc-for list="{{prs}}" as="p" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid {{t.divider}}">
+<span style="font-size: 14px; font-weight: 600; flex-grow: 1">{{p.name}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 700">{{p.set}}</span>
+<span style="font-size: 12px; color: {{t.muted}}; width: 48px; text-align: right">{{p.date}}</span>
+</div>
+</sc-for>
+</section>
+
+<section style="border-radius: 16px; background: {{t.surface}}; box-shadow: {{t.shadow}}; padding: 14px 12px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Whole body</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: {{t.muted}}">{{k.label}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 18px; font-weight: 700">{{k.value}}</span><span style="font-size: 12px; color: {{t.muted}}">{{k.sub}}</span></div>
+</sc-for>
+</div>
+</section>
+
+<a href="#" style="height: 52px; border-radius: 14px; background: {{t.primaryBtn}}; color: #FFFFFF; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 700"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path></svg>Ask the coach about these 12 weeks</a>
+</main>
+
+<nav aria-label="Main" style="height: 64px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid {{t.divider}}; background: {{t.navBg}}; flex-shrink: 0; margin-top: 12px">
+<a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: {{t.navIdle}}; font-size: 11px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"></path></svg>Today</a>
+<a href="Builder.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: {{t.navIdle}}; font-size: 11px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01"></path></svg>Program</a>
+<a href="#" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: {{t.navIdle}}; font-size: 11px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"></path></svg>Exercises</a>
+<a href="Progress.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: {{t.navActive}}; font-size: 11px; font-weight: 700"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"></path></svg>Progress</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = (this.props.theme ?? 'dark') === 'dark';
+    const t = dark ? {
+      bg: '#0F0F0F', surface: '#1A1A1A', surfaceHi: '#1A1A1A', segSel: '#262626', text: '#FFFFFF', muted: '#A3A3A3',
+      primary: '#3B82F6', primaryBtn: '#2563EB', divider: '#262626', navBg: '#141414', navActive: '#60A5FA', navIdle: '#A3A3A3',
+      shadow: 'none', up: '#4ADE80', flat: '#A3A3A3'
+    } : {
+      bg: '#E9ECF0', surface: '#FFFFFF', surfaceHi: '#DDE1E7', segSel: '#FFFFFF', text: '#111827', muted: '#4B5563',
+      primary: '#2563EB', primaryBtn: '#2563EB', divider: '#E5E7EB', navBg: '#FFFFFF', navActive: '#1D4ED8', navIdle: '#4B5563',
+      shadow: '0 1px 3px rgba(17,24,39,0.12)', up: '#15803D', flat: '#4B5563'
+    };
+    const windows = ['4W', '12W', '6M', '1Y'].map((name) => {
+      const sel = name === '12W';
+      return { name, sel: sel ? 'true' : 'false', bg: sel ? t.segSel : 'transparent', fg: sel ? t.text : t.muted,
+        shadow: sel && !dark ? '0 1px 2px rgba(17,24,39,0.15)' : 'none' };
+    });
+    const lifts = [
+      { name: 'Bench Press', sub: 'top set 100 × 8', value: '125', delta: '+4.0', deltaColor: t.up, points: '2,26 18,24 34,22 50,20 66,17 82,14 94,10', aria: 'Rising from 121 to 125 kg' },
+      { name: 'Back Squat', sub: 'top set 130 × 6', value: '156', delta: '+6.5', deltaColor: t.up, points: '2,28 18,25 34,23 50,18 66,16 82,12 94,8', aria: 'Rising from 149.5 to 156 kg' },
+      { name: 'Deadlift', sub: 'top set 160 × 5', value: '185', delta: '±0', deltaColor: t.flat, points: '2,14 18,15 34,13 50,14 66,15 82,14 94,14', aria: 'Flat at 185 kg' }
+    ];
+    const prs = [
+      { name: 'Back Squat', set: '130 × 6', date: '18 Oct' },
+      { name: 'Bench Press', set: '100 × 8', date: '16 Oct' },
+      { name: 'Barbell Row', set: '80 × 10', date: '9 Oct' }
+    ];
+    const kpis = [
+      { label: 'Sessions', value: '31', sub: '2.6 / week' },
+      { label: 'Hard sets', value: '412', sub: 'RPE ≥ 7' },
+      { label: 'Bodyweight', value: '82.4', sub: 'kg · −0.8' }
+    ];
+    return { t, windows, lifts, prs, kpis };
+  }
+}
+</script>
+</body>
+</html>
