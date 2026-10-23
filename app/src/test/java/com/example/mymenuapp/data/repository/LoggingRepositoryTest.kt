@@ -61,12 +61,14 @@ class LoggingRepositoryTest {
 
     private val repository = LoggingRepository(workoutDao, programDao, exerciseDao, db, json, testDispatcher)
 
-    private fun day(id: Long, orderIndex: Int, programId: Long = 1L) = WorkoutDayTemplate(
-        id = id,
-        programId = programId,
-        name = "Day $orderIndex",
-        orderIndex = orderIndex
-    )
+    private fun day(id: Long, orderIndex: Int, programId: Long = 1L, isRestDay: Boolean = false) =
+        WorkoutDayTemplate(
+            id = id,
+            programId = programId,
+            name = "Day $orderIndex",
+            orderIndex = orderIndex,
+            isRestDay = isRestDay
+        )
 
     private fun program(id: Long = 1L) = ProgramTemplate(id = id, name = "Test Program")
 
@@ -131,6 +133,55 @@ class LoggingRepositoryTest {
         assertEquals(10L, repository.getNextScheduledDayId())
     }
 
+    @Test
+    fun `days are ordered by orderIndex rather than by insertion order`() = runTest {
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { programDao.getDaysForProgramSync(1L) } returns
+            listOf(day(12L, 2), day(10L, 0), day(11L, 1))
+        coEvery { workoutDao.getLastCompletedWorkoutForProgram(1L) } returns null
+
+        assertEquals(10L, repository.getNextScheduledDayId())
+    }
+
+    @Test
+    fun `the day after the last completed follows orderIndex when the list is unsorted`() = runTest {
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { programDao.getDaysForProgramSync(1L) } returns
+            listOf(day(12L, 2), day(10L, 0), day(11L, 1))
+        coEvery { workoutDao.getLastCompletedWorkoutForProgram(1L) } returns completedWorkout(dayId = 10L)
+
+        assertEquals(11L, repository.getNextScheduledDayId())
+    }
+
+    @Test
+    fun `a rest day between two training days is skipped`() = runTest {
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { programDao.getDaysForProgramSync(1L) } returns
+            listOf(day(10L, 0), day(11L, 1, isRestDay = true), day(12L, 2))
+        coEvery { workoutDao.getLastCompletedWorkoutForProgram(1L) } returns completedWorkout(dayId = 10L)
+
+        assertEquals(12L, repository.getNextScheduledDayId())
+    }
+
+    @Test
+    fun `the wrap skips a leading rest day`() = runTest {
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { programDao.getDaysForProgramSync(1L) } returns
+            listOf(day(10L, 0, isRestDay = true), day(11L, 1), day(12L, 2))
+        coEvery { workoutDao.getLastCompletedWorkoutForProgram(1L) } returns completedWorkout(dayId = 12L)
+
+        assertEquals(11L, repository.getNextScheduledDayId())
+    }
+
+    @Test
+    fun `a program of only rest days has no next day`() = runTest {
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { programDao.getDaysForProgramSync(1L) } returns
+            listOf(day(10L, 0, isRestDay = true), day(11L, 1, isRestDay = true))
+
+        assertNull(repository.getNextScheduledDayId())
+    }
+
     // ── copyFullWorkout ─────────────────────────────────────────────
 
     private val sourceDate = LocalDate.of(2026, 1, 1)
@@ -150,7 +201,8 @@ class LoggingRepositoryTest {
         nextSessionTargetWeight: Double? = null,
         nextSessionTargetReps: Int? = null,
         nextSessionTargetRpe: Float? = null,
-        progressionStrategyJson: String? = null
+        progressionStrategyJson: String? = null,
+        consecutiveFailures: Int = 0
     ) = PlannedExercise(
         id = 1L,
         exerciseId = 100L,
@@ -162,7 +214,8 @@ class LoggingRepositoryTest {
         nextSessionTargetWeight = nextSessionTargetWeight,
         nextSessionTargetReps = nextSessionTargetReps,
         nextSessionTargetRpe = nextSessionTargetRpe,
-        progressionStrategyJson = progressionStrategyJson
+        progressionStrategyJson = progressionStrategyJson,
+        consecutiveFailures = consecutiveFailures
     )
 
     private fun manualSet(setNumber: Int, weight: Double, reps: Int, rpe: Float?) = SetInput(
@@ -464,6 +517,28 @@ class LoggingRepositoryTest {
 
         assertEquals(105.0, sets.first().weight, 0.001)
         assertEquals(105.0, exercise.targetWeight!!, 0.001)
+    }
+
+    @Test
+    fun `the failure streak is carried into the new session`() = runTest {
+        // Without this the new row starts at 0, so the second failed session in a row never
+        // reaches the streak ProgressionEngine needs to drop a step.
+        val (exercise, _) = importSession(
+            cellWeight = null,
+            lastExercise = plannedExercise(
+                nextSessionTargetWeight = 100.0,
+                consecutiveFailures = 1
+            )
+        )
+
+        assertEquals(1, exercise.consecutiveFailures)
+    }
+
+    @Test
+    fun `a first session starts with no failure streak`() = runTest {
+        val (exercise, _) = importSession(cellWeight = 105.0)
+
+        assertEquals(0, exercise.consecutiveFailures)
     }
 
     @Test
