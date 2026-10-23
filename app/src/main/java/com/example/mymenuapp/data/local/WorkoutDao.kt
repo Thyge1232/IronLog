@@ -649,28 +649,28 @@ ORDER BY s.setNumber ASC
     @Query("""
     UPDATE planned_exercises SET targetWeight = :weight
     WHERE exerciseId = :exerciseId AND isDeleted = 0
-    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0)
+    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
     """)
     suspend fun updateOpenPlannedExerciseWeight(exerciseId: Long, weight: Double?)
 
     @Query("""
     UPDATE planned_exercises SET targetRpe = :rpe
     WHERE exerciseId = :exerciseId AND isDeleted = 0
-    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0)
+    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
     """)
     suspend fun updateOpenPlannedExerciseRpe(exerciseId: Long, rpe: Float?)
 
     @Query("""
     UPDATE planned_exercises SET targetReps = :reps
     WHERE exerciseId = :exerciseId AND isDeleted = 0
-    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0)
+    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
     """)
     suspend fun updateOpenPlannedExerciseReps(exerciseId: Long, reps: Int)
 
     @Query("""
     SELECT * FROM planned_exercises
     WHERE exerciseId = :exerciseId AND isDeleted = 0
-    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0)
+    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
     """)
     suspend fun getOpenPlannedExercisesForExercise(exerciseId: Long): List<PlannedExercise>
 
