@@ -88,11 +88,7 @@ data class MuscleHeatmapEntry(
     val hardSets: Int,
     /** The weekly target scaled onto the current rotation — 14/week over 8 days is 16. */
     val weeklyTarget: Int,
-    /**
-     * The same muscle in the previous COMPLETE rotation. Null when no earlier rotation has
-     * finished; 0 means it finished and this muscle was not trained in it. The two must not
-     * render alike.
-     */
+    // Null = no earlier rotation finished; 0 = finished but untrained. Must not render alike.
     val previousHardSets: Int? = null
 )
 
@@ -100,10 +96,7 @@ data class MuscleHeatmapEntry(
 data class RotationInfo(
     val lengthDays: Int = 7,
     val dayInRotation: Int = 1,
-    /**
-     * False when the rotation boundary could not be inferred from the logged sessions and a
-     * rolling window was used instead. The screen says so rather than implying precision.
-     */
+    // False when the rotation boundary could not be inferred and a rolling window was used.
     val anchored: Boolean = false,
     val hasPreviousRotation: Boolean = false
 )
@@ -142,10 +135,7 @@ data class AnalyticsUiState(
     /** Whole-body RPE adherence over the period, against the equally long period before it. */
     val rpeAdherence: RpeAdherenceTrend = RpeAdherenceTrend(null, null),
     val frequency: TrainingFrequency? = null,
-    /**
-     * OC-03. Mean session length over the period, with the share of sessions it rests on — null
-     * when the period holds no completed session at all.
-     */
+    // OC-03. Null when the period holds no completed session.
     val sessionDuration: SessionDuration? = null,
     /** Actual rep PRs for pinned key lifts shown in the OverallCard. */
     val keyLiftPrs: List<ActualRepPr> = emptyList(),
@@ -153,17 +143,11 @@ data class AnalyticsUiState(
     val pinnedKeyLiftIds: Set<Long> = emptySet(),
     /** B6: the sessions behind the strength curve, newest first. Exercise-scoped. */
     val exerciseSessions: List<Session1RMPoint> = emptyList(),
-    /**
-     * PR-07. The whole result, not extracted counts: the card has to build one Vico line per
-     * segment, and a count kept beside the series it describes is rule 12's trap.
-     */
+    // PR-07. Whole result, not extracted counts: a count beside its series is rule 12's trap.
     val relativeStrength: RelativeStrengthTrend = RelativeStrengthTrend()
 )
 
-/**
- * Which post-session survey questions the lifter actually answered in this window. Drives the
- * legend and the line colours, so a missing channel cannot silently take another one's colour.
- */
+// Drives legend and line colours, so a missing channel cannot take another one's colour.
 data class ReadinessChannels(
     val fatigue: Boolean = false,
     val stress: Boolean = false,
@@ -172,18 +156,9 @@ data class ReadinessChannels(
     val hasAny: Boolean get() = fatigue || stress || sleep
 }
 
-/**
- * One line of the PR card: what was beaten, when, and with what.
- *
- * The name is resolved here rather than in `PrCalculator` so the calculator stays a pure
- * function over ids — the same split the three chart calculators use.
- */
+// Name resolved here so PrCalculator stays a pure function over ids.
 data class PrRow(
-    /**
-     * A3: carried so the row can open the lift it names. The card used to hold only the name,
-     * which reads fine and cannot be navigated from — selecting that lift on the Exercise tab
-     * meant swiping back and finding the name again in a picker.
-     */
+    // A3: carried so the row can open the lift it names.
     val exerciseId: Long,
     val exerciseName: String,
     val date: LocalDate,
@@ -210,22 +185,11 @@ data class AnalyticsKpiData(
     val baselineWeeks: Int = 0,
     val formGapReliable: Boolean = true,
     val inHighVolumeBlock: Boolean = false,
-    /**
-     * True in a deload block, where a volume drop is the plan rather than a loss. The flag
-     * already existed inside `loadInsights` to keep the verdict from recommending a deload to
-     * someone already deloading; it is carried here so the Vol tile can stop colouring a
-     * planned drop as a warning.
-     */
+    // True in a deload block, where a volume drop is planned and not a warning.
     val expectedVolumeDrop: Boolean = false,
-    // Change in hard sets between the two compared periods. Same population as the muscle
-    // heatmap: AnalyticsDao.highIntensitySets resolves a missing RPE to 8.0 exactly as
-    // HardSetConstants.isHardSet does, so the RPE-less imported history counts as trained
-    // work in both places instead of scoring zero in one of them.
+    // Same population as the muscle heatmap: missing RPE resolves to 8.0 (HardSetConstants).
     val intensityChangePercent: Float = 0f,
-    /**
-     * False when there is no previous period to compare against. All three delta figures are
-     * 0f in that case, and "+0.0%" reads as "flat" when it means "cannot be known".
-     */
+    // False without a previous period: the deltas are 0f and mean "unknown", not "flat".
     val hasPreviousBaseline: Boolean = true
 )
 
@@ -268,12 +232,8 @@ internal fun weeklyVolumeSeries(
     return xs to ys
 }
 
-/**
- * The relative-strength chart's two models, in layer order: kilos first, then the ratio.
- *
- * Written once because the screenshot golden emits the same series. Two copies would let the
- * golden go on passing while production drew something else — rule 12.
- */
+// Kilos first, then the ratio. Shared with the screenshot golden: two copies would let the
+// golden pass while production drifts (rule 12).
 internal fun CartesianChartModelProducer.Transaction.relativeStrengthSeries(
     trend: RelativeStrengthTrend
 ) {
@@ -311,12 +271,7 @@ class AnalyticsViewModel @Inject constructor(
     val readinessModelProducer = CartesianChartModelProducer()
     val relativeStrengthModelProducer = CartesianChartModelProducer()
 
-    /**
-     * Left edge of the plotted window: Monday-aligned for week-based periods, first-of-month
-     * for the yearly one. Every chart derives its x from this, so they must all derive it the
-     * same way — this expression was already copied verbatim into three selection flows before
-     * the readiness chart would have made it four.
-     */
+    // Every chart derives its x from this: Monday for week periods, first-of-month for yearly.
     private fun windowStart(period: ChartPeriod): LocalDate {
         val base = LocalDate.now().minusWeeks(period.weeks.toLong())
         return if (period.weeks >= 52) base.withDayOfMonth(1)
@@ -330,19 +285,9 @@ class AnalyticsViewModel @Inject constructor(
     val kpiData: StateFlow<AnalyticsKpiData> = _kpiData.asStateFlow()
     private val _allExercises = MutableStateFlow<List<ExerciseOption>>(emptyList())
 
-    /**
-     * Every PR in the lifter's history, computed once.
-     *
-     * Once, and not per period: a record is decided against all of history, so the expensive
-     * part does not change when the period chips do. Narrowing by period happens in
-     * `PrCalculator.recent`, over this list.
-     */
+    // All-history PRs computed once; period narrowing happens in PrCalculator.recent.
     private val _allPrs = MutableStateFlow<List<PrCalculator.PrEvent>>(emptyList())
-    /**
-     * Bumped on resume so the rotation is recomputed against the real date. Replaces the old
-     * Monday-anchored week start: a calendar week is the wrong window for any rotation that is
-     * not seven days long. See RotationCalculator.
-     */
+    // Bumped on resume so the rotation is recomputed against the real date (RotationCalculator).
     private val _today = MutableStateFlow(LocalDate.now())
     private data class TargetConfig(
         val baselines: Map<MuscleGroup, Int> = emptyMap(),
@@ -351,16 +296,10 @@ class AnalyticsViewModel @Inject constructor(
     private val _targetConfig = MutableStateFlow(TargetConfig())
     private val _activeBlockType = MutableStateFlow<BlockType?>(null)
 
-    /**
-     * PR-04. Set by the same collector as [_activeBlockType], off the same program flow, so the
-     * block outcome costs no extra lookup of the active program — only its slots.
-     */
+    // PR-04. Set by the same collector as _activeBlockType.
     private val _activeProgramId = MutableStateFlow<Long?>(null)
 
-    /**
-     * The verdict's copy of what the readiness card plots. Not in `_kpiData`: nothing on screen
-     * shows it, and the two flags exist only to reach [ReadinessAdvisor].
-     */
+    // Verdict-only copy of the readiness data; feeds ReadinessAdvisor, not the screen.
     private val _wellness = MutableStateFlow(WellnessReading())
 
     /** Enough history to see the current rotation and the one before it, with room to spare. */
@@ -483,13 +422,8 @@ class AnalyticsViewModel @Inject constructor(
                             }
                         }
                     }
-                    // No else. An empty `lineSeries { }` is not "clear the chart" — Vico's
-                    // LineCartesianLayerModel requires at least one series and throws
-                    // IllegalArgumentException from the producer's own coroutine, which is
-                    // unhandled and kills the app. Measured on device 2026-08-14: switching to a
-                    // lift with no data crashed IronLog from the Analytics screen. The card
-                    // renders EmptyChartPlaceholder in this branch and never composes a host, so
-                    // there is nothing subscribed that a transaction could serve.
+                    // No else: an empty lineSeries {} throws in Vico's producer and crashes the app
+                    // (measured 2026-08-14); the card shows EmptyChartPlaceholder in this branch.
                 _uiState.update {
                     it.copy(
                         hasOneRMData = plotData.hasData,
@@ -512,13 +446,8 @@ class AnalyticsViewModel @Inject constructor(
         }.launchIn(viewModelScope)
     }
 
-    /**
-     * PR-07: bodyweight in kg and e1RM/bodyweight for the selected lift, in one x-space.
-     *
-     * Reads the same `getSession1RMProgression` the Strength card does, so the two curves cannot
-     * disagree about which sessions exist. The weigh-in query reaches [MAX_GAP_DAYS] back before
-     * the window, so a session at the left edge can still sit between two measurements.
-     */
+    // PR-07. Same getSession1RMProgression as the Strength card; weigh-ins reach MAX_GAP_DAYS
+    // before the window so a left-edge session can still sit between two measurements.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupRelativeStrengthFlow() {
         val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
@@ -554,10 +483,7 @@ class AnalyticsViewModel @Inject constructor(
         }.launchIn(viewModelScope)
     }
 
-    /**
-     * Feeds the Form Gap KPI tile and the verdict. No chart since the card was removed
-     * 2026-08-14 — the flow stayed because `_kpiData` is what `verdictFor` reads.
-     */
+    // Feeds the Form Gap tile and the verdict (verdictFor reads _kpiData); no chart.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupFormGapFlow() {
         val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
@@ -592,15 +518,8 @@ class AnalyticsViewModel @Inject constructor(
         }.launchIn(viewModelScope)
     }
 
-    /**
-     * Deliberately keyed on the PERIOD ONLY, not the selected exercise. Sleep, life stress and
-     * how hard a session felt are properties of the day, not of whichever lift is picked at the
-     * top — which is why this card belongs under the whole-body heading and not with the
-     * per-lift charts.
-     *
-     * Feeds the verdict as well as the chart, from the SAME fetch. A second query would let the
-     * graph and the verdict disagree about the sessions they are both describing.
-     */
+    // Keyed on PERIOD ONLY: readiness is a property of the day, not the lift.
+    // Verdict and chart share the SAME fetch so they cannot disagree.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupReadinessFlow() {
         _selectedPeriod.flatMapLatest { period ->
@@ -645,17 +564,8 @@ class AnalyticsViewModel @Inject constructor(
         }.launchIn(viewModelScope)
     }
 
-    /**
-     * Whole-body RPE adherence, period-scoped — like [setupReadinessFlow] and unlike the four
-     * per-lift charts.
-     *
-     * How closely you hit the RPE you programmed is a property of how you trained, not of which
-     * lift is selected. It also could not be looked up anywhere in the app before this: the only
-     * place the figure existed over more than one session was inside the AI export.
-     *
-     * Fetches BOTH windows in one query and splits in the calculator. Two queries with two
-     * separately computed start dates is how a boundary ends up defined twice.
-     */
+    // Whole-body, period-scoped. Both windows in one query, split in the calculator,
+    // so the boundary is defined once.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupRpeAdherenceFlow() {
         _selectedPeriod.flatMapLatest { period ->
@@ -678,12 +588,7 @@ class AnalyticsViewModel @Inject constructor(
         }.launchIn(viewModelScope)
     }
 
-    /**
-     * Sessions per week and rest days per week over the period. Whole body.
-     *
-     * Ends at today, not at the period's nominal end: days that have not happened yet are not
-     * rest days, and counting them as such made every in-progress window look like a deload.
-     */
+    // Ends at today: days that have not happened are not rest days.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupFrequencyFlow() {
         combine(_selectedPeriod, _today) { period, today -> period to today }
@@ -702,15 +607,8 @@ class AnalyticsViewModel @Inject constructor(
             }.launchIn(viewModelScope)
     }
 
-    /**
-     * OC-03. Mean session length over the same window [setupFrequencyFlow] counts sessions in.
-     *
-     * Same `_selectedPeriod`/`_today` pair and the same `windowStart`, deliberately: the two rows
-     * sit on one card and state counts over the same days, so a second definition of the window
-     * would put two different denominators one line apart. Kept as its own flow rather than folded
-     * into the frequency one — the frequency query groups by day and this one needs a row per
-     * session, and combining them would mean one query serving two shapes.
-     */
+    // OC-03. Same _selectedPeriod/_today and windowStart as setupFrequencyFlow, so both rows
+    // on the card share one denominator.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupSessionDurationFlow() {
         combine(_selectedPeriod, _today) { period, today -> period to today }
@@ -882,12 +780,7 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
-    /**
-     * The card's rows: recent PRs, named, following the period chips like every other card.
-     *
-     * Waits on `_allExercises` for the same reason `setupExerciseFilterFlow` does — a PR whose
-     * exercise name has not loaded yet would render as an id.
-     */
+    // Waits on _allExercises so a PR never renders with an unresolved name.
     private fun setupPrFlow() {
         combine(_allPrs, _selectedPeriod, _allExercises) { prs, period, exercises ->
             if (exercises.isEmpty()) return@combine emptyList()
@@ -915,11 +808,7 @@ class AnalyticsViewModel @Inject constructor(
 
     private fun setupExerciseFilterFlow() {
         combine(_allExercises, _selectedPeriod) { all, period -> all to period }
-            // _allExercises starts empty and is filled by loadAvailableExercises. If that read
-            // outruns the 300 ms debounce, the empty seed emission gets through: the picker is
-            // built from nothing, the selection resolves to null, and the whole screen then
-            // re-resolves a moment later when the real list lands. There is nothing to choose
-            // from in that state, so there is nothing to publish either.
+            // Drop the empty seed emission: nothing to choose from, so nothing to publish.
             .filter { (all, _) -> all.isNotEmpty() }
             .debounce(300L)
             .flatMapLatest { (all, period) ->
@@ -945,12 +834,7 @@ class AnalyticsViewModel @Inject constructor(
                 if (newSelection != _selectedExercise.value) {
                     _selectedExercise.value = newSelection
                 }
-                // The whole library, not `filter { sessionCount > 0 }`. Filtering by the selected
-                // period made the count on the row change (26 / 43 / 62) as the period changed,
-                // and — the real cost — it made a lift you trained six weeks ago unselectable on
-                // the 4-week view, with nothing on screen saying why. The sheet marks the ones
-                // with no data in the period instead of hiding them; it has a search field, so
-                // the longer list costs nothing to navigate.
+                // Whole library, not filtered by period: a lift trained outside the period must stay selectable.
                 _uiState.update {
                     it.copy(availableExercises = enriched, selectedExerciseId = newSelection)
                 }
@@ -960,12 +844,8 @@ class AnalyticsViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupMuscleHeatmapFlow() {
-        // What has been taken SO FAR in the rotation currently running — a running count, not a
-        // rate. It is naturally low early in a rotation, which is why the screen shows how far
-        // in you are and compares against the previous COMPLETE rotation rather than pretending
-        // to know what "on pace" means. Volume is not evenly spread inside a rotation: all the
-        // chest work might sit on day 2, so a pace-adjusted target would look precise and be
-        // invented.
+        // Running count in the current rotation, compared against the previous COMPLETE rotation.
+        // No pace-adjusted target: volume is not evenly spread inside a rotation.
         val currentStats = rotationWindow.flatMapLatest { window ->
             analyticsRepository.getMuscleVolume(window.currentStart, _today.value)
                 .flowOn(ioDispatcher)
@@ -985,11 +865,8 @@ class AnalyticsViewModel @Inject constructor(
         }.onEach { (muscleStats, previousRotation, targetConfig, window) ->
                 val thisRotation = muscleStats.associate { it.muscleGroup to it.hardSets }
                 val lastRotation = previousRotation.associate { it.muscleGroup to it.hardSets }
-                // Union of both rotations, not just this one. A muscle that went from 12 hard
-                // sets to zero drops out of muscleStats entirely, and silently vanishing is the
-                // worst possible rendering of the one regression the lifter most needs to see.
-                // Guarded on a non-empty rotation ON PURPOSE: on day one the union would turn a
-                // clean "nothing logged yet" placeholder into ten zero rows all marked down.
+                // Union of both rotations so a muscle that dropped to zero stays visible; guarded on a
+                // non-empty rotation so day one shows the placeholder, not ten zero rows.
                 val orderedMuscles = if (muscleStats.isEmpty()) emptyList() else
                     muscleStats.map { it.muscleGroup } +
                             previousRotation.map { it.muscleGroup }
@@ -1040,22 +917,14 @@ class AnalyticsViewModel @Inject constructor(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupInsightsFlow() {
-        // The Form Gap is part of the input now, not just a neighbouring tile, so the verdict
-        // has to recompute when it lands. The fatigue flow finishes independently of this one:
-        // keyed on period and exercise alone, the first pass would read a fatigue of 0 and
-        // conclude "form intact" before the gap had been measured at all.
-        // Safe against feedback: loadInsights writes volume, 1RM, workouts, baseline, block and
-        // intensity into _kpiData but never fatiguePercent or formGapReliable, so this
-        // distinctUntilChanged cannot be retriggered by its own output.
+        // Form Gap is a verdict input, so the verdict recomputes when it lands. Feedback-safe:
+        // loadInsights never writes fatiguePercent or formGapReliable.
         val fatigueSignal = _kpiData
             .map { it.fatiguePercent to it.formGapReliable }
             .distinctUntilChanged()
 
-        // Wellness lands the same way and for the same reason: the readiness flow finishes
-        // independently, so the first pass would otherwise judge before the answers arrived.
-        // PR-04: the program id is an INPUT, not a `.value` read like `_activeBlockType`. The
-        // collector that sets it starts after this flow does, so reading it would leave the block
-        // line absent on a cold start until the lifter happened to change a chip.
+        // Wellness and program id are INPUTS, not .value reads: their collectors start later and a
+        // .value read would miss them on a cold start (PR-04).
         combine(
             _selectedPeriod, _selectedExercise, fatigueSignal, _wellness, _activeProgramId
         ) { period, exId, fatigue, wellness, programId ->
@@ -1102,15 +971,8 @@ class AnalyticsViewModel @Inject constructor(
                 }
 
 
-                // ONE reading feeds the word, the prose and the two delta tiles. It used to be
-                // three sources: the word came from detectStagnation (mean e1RM over its own
-                // windows), the kilos from comparison (PEAK e1RM), and the volume percent from a
-                // third computation again — so none of the verdict's inputs was a number the
-                // card displayed. That is how "PROGRESSING" ended up over "-8.1kg".
-                //
-                // The INSUFFICIENT_DATA fallback to comparison.stagnationLevel is gone with it:
-                // it silently switched statistic in exactly the state where the data is thinnest.
-                // A reading without a baseline now shows BASELINE and "—", which is the truth.
+                // ONE reading feeds the word, the prose and both delta tiles, so the verdict matches the
+                // displayed numbers. No baseline shows BASELINE and "—".
                 val reading = exerciseId?.let { id ->
                     analyticsRepository.detectStagnation(
                         exerciseId = id,
@@ -1131,10 +993,7 @@ class AnalyticsViewModel @Inject constructor(
                 // definition of "the volume moved". Same threshold, expressed in the percent the
                 // screen prints, so the flag cannot disagree with the tile that shows it.
                 val isHighVolume = hasBaseline && volumeChange > 20f
-                // R1 SSOT: compute the contextual flag ONCE here and feed both the
-                // coach text and the KPI state. The tile + badge read it back from
-                // kpiData, so the three consumers can no longer disagree on whether
-                // a negative 1RM in a volume block is an alarm or an artefact.
+                // R1 SSOT: computed once; coach text, tile and badge all read this flag.
                 val inHighVolumeBlock =
                     _activeBlockType.value == BlockType.ACCUMULATION && isHighVolume
                 val verdict = computeReadinessVerdict(
@@ -1182,12 +1041,8 @@ class AnalyticsViewModel @Inject constructor(
     }
 
 
-    // Før: hele private fun generateMotivationalText(...) { ... } (streng-returnerende when)
-// Efter: one when emits BOTH strings + tone + icon. Conditions mirror the shipped
-// coach wording verbatim (volumeChange > 10, isHighVolume, inHighVolumeBlock) so the
-// colors now FOLLOW the coach text instead of being a parallel, drifting `when`.
-// "hold the line" / "block is working" / "deload recommended" are reused as the
-// short headline where possible, so strip and prose agree on the dom word.
+    // One when emits both strings + tone + icon; conditions mirror the coach wording so the
+    // colours follow the text.
     private fun computeReadinessVerdict(
         stagnation: StagnationStatus,
         volumeChange: Float,
@@ -1250,10 +1105,7 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     private companion object {
-        /**
-         * Eight rows. The card is a glance at what was beaten lately, not a record book — past
-         * about this many the list stops being readable at arm's length in a gym.
-         */
+        // Past about eight rows the list stops being readable at arm's length.
         const val PR_CARD_LIMIT = 8
     }
 }
