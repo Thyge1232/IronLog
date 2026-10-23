@@ -27,6 +27,7 @@ En brief er den eneste kontekst subagenten får. Hvert token i den betales igen 
 
 - **Kommando (Git Bash, opencode v2.1.3 = `opencode`, målt 2026-10-22):** `cd E:/ironlog-<slug> && opencode run --auto -m "<model i dag>#max" --title <slug> --format json "$(cat <besked.md>)" > <scratch>/oc-<slug>.jsonl` med `run_in_background` (standard-baggrundsservice; cwd = worktree; `--attach`/`--dir`/`--variant` findes ikke længere).
   - **Beskeden** (`<scratch>/besked-<slug>.md`) er skillens `SKILL.md` uden frontmatter + briefet (opencode ser ikke samtalen eller `.claude/skills/`).
+  - **Baggrundsservicen** (standard uden `--server`) har web-UI på `http://127.0.0.1:28894` (målt 2026-10-23); kørslerne står dér med `--title <slug>`. `--server <url>` kræver `OPENCODE_PASSWORD`.
   - **Ikke `--standalone` eller `--server`:** `--standalone` gik i stå hos gratisniveauet (2026-10-21, 5 af 5 kørsler); `--server` mod ejerens `:4096` fejlede med `UnexpectedStatus`.
   - **Følg live:** `python tools/oc-watch.py <scratch>/oc-<slug>.jsonl` (værktøjskald + tekst; Ctrl+C stopper).
   - **`--auto` kun til en skrivende Flash i eget worktree**; aldrig i hovedtræet. Opfølgning med `-s <sessionID>` kun når sessionen har < 100k input-tokens (`opencode export <id>`); ellers ny session med briefet + `git show --stat <commit>` som overlevering (en `-s` på 133k stod stille).
