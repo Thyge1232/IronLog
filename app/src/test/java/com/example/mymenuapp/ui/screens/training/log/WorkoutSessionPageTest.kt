@@ -1066,7 +1066,7 @@ class WorkoutSessionPageTest {
         viewModel.setCurrentPageDate(day)
         viewModel.preloadDates(setOf(day))
         settle()
-        assertEquals("Bench Press", page()!!.exercises.single().template.name)
+        assertEquals("Bench Press", page()!!.exercises.single().template!!.name)
         pageLoader.forgetLoads()
 
         pageLoader.givePage(
@@ -1076,6 +1076,6 @@ class WorkoutSessionPageTest {
         settle()
 
         assertEquals("one reload of the cached date", 1, pageLoader.loadedDates.count { it == day })
-        assertEquals("Incline Press", page()!!.exercises.single().template.name)
+        assertEquals("Incline Press", page()!!.exercises.single().template!!.name)
     }
 }
