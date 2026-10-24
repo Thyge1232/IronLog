@@ -71,7 +71,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | **Indhold** | `WorkoutSessionScreen.kt:61` (kaldes fra `WorkoutCalendarScreen.kt:713`, kun ved `"ACTIVE"`) |
 | **Komponenter** | `WorkoutSessionComponents.kt` (202 l. — `EmptyStateLayout`, `BackupAgeLine`), `PostSessionFlashScreen.kt` (914 l. — `PostSessionFlashScreen`), `ExerciseNotesSheet.kt` (337 l. — `ExerciseNotesSheet`), `PostWorkoutSurveySheet.kt` (390 l. — `PostWorkoutSurveyDialog`), `ExerciseGridCard.kt` (447 l. — `ExerciseGridCard`, `ExerciseSetCounterBadge`), `WorkoutSetRowComponents.kt` (536 l. — `UnifiedSetRow`, `SwipeAdjustCell`, `SetActionPill`), `WorkoutCalendarComponents.kt`, `DateStrip.kt` |
 | **Ark** | `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `MuscleTargetEditorSheet` (hostes her — filen bor i volume-pakken siden FUS-1), `TemplatePickerBottomSheet` (i `WorkoutCalendarComponents.kt:194`) |
-| **ViewModel** | `WorkoutSessionViewModel.kt` (2.862 l., **15 injicerede afhængigheder**; state i `WorkoutSessionState.kt`, rene funktioner i `WorkoutSessionLogic.kt`) |
+| **ViewModel** | `WorkoutSessionViewModel.kt` (2.650 l., **15 injicerede afhængigheder**; state i `WorkoutSessionState.kt`, rene funktioner i `WorkoutSessionLogic.kt`, sæt-persistens i `WorkoutSetUpdates.kt`, side-cache/uiMeta i `WorkoutSessionViewSupport.kt`) |
 | **Sideindlæsning** | `WorkoutPageLoader.kt` — `interface` + `DefaultWorkoutPageLoader`, bundet i `di/PageLoaderModule.kt` |
 | **Byggere / caches** | `WorkoutPageBuilders.kt`, `PageSupportCaches.kt` (5 caches, delt mellem loader og VM) |
 | **Repositories** | `LoggingRepository`, `WorkoutRepository`, `ExerciseRepository`, `ProgramRepository`, `TrainingProgramRepository`, `MuscleGroupTargetRepository`, `AnalyticsRepository`, `UserPreferencesRepository` |
@@ -118,7 +118,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Rute** | `Screen.AiExport(programId)` — kaldes altid med `-1L` fra begge kaldssteder |
-| **Skærm/VM** | `AiExportScreen.kt` (456 l.) + `AiExportSections.kt` (777 l.) + `AiExportUiState.kt` + `FullPromptSheet.kt` + `CustomDateRangeSheet.kt` + `AiExportExercisePickerSheet.kt` + `MetricHelpSheet.kt` → `AiExportViewModel.kt` (987 l., **11 afhængigheder**) |
+| **Skærm/VM** | `AiExportScreen.kt` (456 l.) + `AiExportSections.kt` (777 l.) + `AiExportUiState.kt` + `FullPromptSheet.kt` + `CustomDateRangeSheet.kt` + `AiExportExercisePickerSheet.kt` + `MetricHelpSheet.kt` → `AiExportViewModel.kt` (670 l., **11 afhængigheder**; `loadData`-beregning i `AiExportDataLoader.kt`) |
 | **Prompt** | `domain/ai/AiReportEngine.kt` (988 l.) + `ExportConfig.kt` + `AiReportInputs.kt` |
 | **Retur-vej** | Modellens svar indsættes som tekst → `domain/ai/AiPatchParser` → `AiPatchValidator` → `ValidatedAiPatch` |
 | **Udgang** | Clipboard + `Intent` (`ExportEvent.CopyAndOpenChatGpt` / `…Gemini` / `SharePrompt`) — **appen kalder ingen AI-API** |
