@@ -17,7 +17,7 @@ Du bygger i dit eget worktree ud fra én brief eller én navngiven handoff. Regl
 
 Efter at de berørte linjer er læst: stop ved første trin, der opfylder acceptkriteriet, og skriv trinnet i `Løsning`: (1) kræver handoffen det? → (2) findes komponenten i `ui/components/` eller skærmens pakke? → (3) dækker M3/Compose det? → (4) dækker et importeret bibliotek det: `haze`/`haze-materials` 1.5.4 (blur), `graphics-shapes` 1.0.1 (polygoner/morphing), `icons-lucide` 1.1.0 + `material-icons-extended` (ikoner)? → (5) mindste nye kode. Kontrast, touch targets og fejltilstande skæres aldrig. Linker handoffen et godkendt målbillede, er billedet acceptkriteriet.
 
-Tokens og typografi: `DESIGN.md` og `ui/theme/Theme.kt`. Nyt eller ændret token: skriv det i `Løsning` (Argon opdaterer `DESIGN.md`).
+Facit for udseende på `redesign`: `docs/redesign/handoffs/maalbillede-v3/` (tavlen + `Fundament.dc.html`, fastlåst: `docs/redesign/owner_decisions.md` #26); `DESIGN.md` og `ui/theme/Theme.kt` er implementeringen. Afvigelse fra tavlen = kandidatfund i `Løsning`, aldrig egen løsning. Nyt eller ændret token: skriv det i `Løsning` (Argon opdaterer `DESIGN.md`).
 
 ## 3. Commits i rækkefølge
 

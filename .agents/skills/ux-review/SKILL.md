@@ -17,6 +17,7 @@ Du er Senior UX/UI-auditor med speciale i præstationsidræt, styrkeløft ("træ
 3. **Læs altid før du dømmer (`AGENTS.md` §3, regel 23, 31):**
    - Læs `docs/<skærmnavn>/owner_decisions.md` og `implementation_log.md` først, så du ikke genåbner et bevidst fravalg som en fejl.
    - Læs skærmens Compose-kildekode (`ui/screens/...`) og `ui/theme/Theme.kt` (`DESIGN.md`) i **begge temaer** (mørkt og lyst).
+   - På `redesign` er målestokken `docs/redesign/handoffs/maalbillede-v3/` (tavlen + `Fundament.dc.html`, fastlåst: `docs/redesign/owner_decisions.md` #26), ikke `DESIGN.md`; handoffen citerer tavlens filnavn pr. ID.
 4. **Tilstandsliste før capture:** list hver tilstand/indgang (sheet, dialog, tom, fejl, loading) med `fil:linje` for den kode der *sætter* den, og markér indgange der skriver data (fx åbning af fremtidig dag opretter session). Kun ikke-skrivende indgange captures.
 5. **Tværgående komponent** (sheets, dialoger, menuer på tværs af skærme): grep alle instanser (`ModalBottomSheet(`, `AlertDialog(` …), én række pr. instans i tilstandslisten, mappe `docs/<komponent>/` (fx `modalsheets`, `komponenter`). Action-tabellen grupperes pr. builder-gren (filgruppe uden overlap); 80-linjers-loftet gælder pr. gren.
 6. **Løft-tilstand:** har ejeren i `owner_decisions.md` givet frie tøjler ud over `DESIGN.md`, er `DESIGN.md` udgangspunkt, ikke dom: fund vurderes på lag 1b nedenfor, nye tokens specificeres, og `DESIGN.md` opdateres i samme runde som `Theme.kt`.
