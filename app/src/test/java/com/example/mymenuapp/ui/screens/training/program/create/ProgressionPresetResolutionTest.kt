@@ -7,11 +7,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * The preset decides whether a slot's RPE and back-off count are rewritten by the block, so it
- * decides which numbers the lifter is judged against. Three places used to answer that question
- * three different ways; these pin the one answer.
- */
+/** The preset decides which numbers the lifter is judged against; these pin that one answer. */
 class ProgressionPresetResolutionTest {
 
     private val json = Json { ignoreUnknownKeys = true }
