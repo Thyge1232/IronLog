@@ -643,14 +643,16 @@ class ProgramBuilderViewModel @Inject constructor(
                     createStraightSetsJson(json, slot) to rpe
                 }
                 ProgressionPreset.DOUBLE_PROGRESSION -> {
-                    val minReps = slot.reps.toIntOrNull() ?: 8
+                    val current = parseStrategy(slot.progressionStrategyJson)
+                        as? ProgressionStrategy.DoubleProgression
+                    val minReps = slot.reps.toIntOrNull() ?: current?.minReps ?: 8
                     val rpe = slot.rpe.ifEmpty { "8.0" }
                     createDoubleProgressionJson(
                         json,
                         minReps,
-                        minReps + 4,
-                        slot.rpe.toFloatOrNull() ?: 8.0f,
-                        slot.preferredIncrementKg
+                        maxOf(current?.maxReps ?: minReps + 4, minReps),
+                        slot.rpe.toFloatOrNull() ?: current?.targetRpe ?: 8.0f,
+                        current?.smallestIncrementKg ?: slot.preferredIncrementKg
                     ) to rpe
                 }
                 ProgressionPreset.NONE   -> null to slot.rpe
@@ -1038,11 +1040,19 @@ class ProgramBuilderViewModel @Inject constructor(
                     val strategyRpe: Float?
                     val strategyReps: Int?
                     if (!jsonToSave.isNullOrEmpty()) {
-                        val strategy = runCatching {
+                        val strategy = parseStrategy(jsonToSave) ?: runCatching {
                             json.decodeFromString<ProgressionStrategy.RpeAuto>(jsonToSave)
                         }.getOrNull()
-                        strategyRpe = strategy?.targetRpe
-                        strategyReps = strategy?.targetReps
+                        strategyRpe = when (strategy) {
+                            is ProgressionStrategy.RpeAuto -> strategy.targetRpe
+                            is ProgressionStrategy.DoubleProgression -> strategy.targetRpe
+                            null -> null
+                        }
+                        strategyReps = when (strategy) {
+                            is ProgressionStrategy.RpeAuto -> strategy.targetReps
+                            is ProgressionStrategy.DoubleProgression -> strategy.minReps
+                            null -> null
+                        }
                     } else {
                         strategyRpe = null
                         strategyReps = null
