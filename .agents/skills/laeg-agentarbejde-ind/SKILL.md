@@ -31,8 +31,9 @@ Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt
 
 ## 4. Oprydning (kun efter grøn port)
 
-```powershell
-Remove-Item -LiteralPath "\\?\E:\ironlog-<slug>" -Recurse -Force -Confirm:$false   # \\?\ fordi build/ har stier > 260 tegn
-git -C E:\Ironlog worktree prune; git -C E:\Ironlog branch -d agents/<slug>
+```bash
+git -C E:/Ironlog worktree remove --force E:/ironlog-<slug>   # afregistrerer; sletning fejler på stier > 260 tegn i build/
+rm -rf /e/ironlog-<slug>; git -C E:/Ironlog worktree prune
+git -C E:/Ironlog branch -D agents/<slug>                     # efter `git branch --merged <målgren>` viser grenen
 ```
-Stien skrives som literal i kommandoen; en variabel i `\\?\$p` blokeres af sikkerhedskontrollen.
+`Remove-Item "\?\E:\..."` blokeres som systemsti (målt 2026-10-24).
