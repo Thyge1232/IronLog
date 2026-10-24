@@ -48,3 +48,12 @@ Rækkefølge: S, T1, T2, B, P, G1 parallelt (disjunkte filer); G2 efter G1. Argo
 - [ÅBEN] EJER 2026-10-23: beslutning 2b (auto-sync altid til) kræver ændring i `WorkoutSessionViewModel.kt:3010` inde i frosne `finishWorkout` (RD-R2). Forslag: betingelsen `activeProgram != null && workout.dayId > 0L` + toggle fjernes (`ProgramBuilderScreen.kt:666-673`). Ikke i runde 1 før ejerens ord.
 
 Fravalg i runde 1: Exercises-hub-indhold og redigeringsark-design (ikke tegnet), Volume Cockpit som egen skærm (6, runde 2), skiveberegner/dobbelt progression/blokdom (9, runde 2+), sletning af `AnalyticsScreen.kt` (struktur), installation på telefonen (RD-R5).
+
+Spor G1, P, T1, S [LUKKET 2026-10-24 — opencode (DeepSeek; S's første commit `86788c9` Nemotron) + frisk Opus-review; fletninger `6b55a58`, `cfd8bd3`, `6acd2c8`, `f791cee`; reviewer-rettelser `1127b6f` (P), `a93751b` (T1), `4735220` + Argon `71bee15` (S); mutation G1 26→52 og T1 brand-regel røde; fuld port ikke kørt]
+- [ÅBEN] KANDIDAT 2026-10-24: P "Advance to week N" rykker ikke makro-ugen `currentWeek`, i modsætning til `WorkoutSessionViewModel.kt:1490-1493` (genbruger `updatePeriodization`); ingen test af Advance.
+- [ÅBEN] KANDIDAT 2026-10-24: P's nye parametre `equipment`, `dayName`, `blockPreview`, `followsBlock` (`ProgramBuilderSheets.kt`) sendes ikke af nogen kalder — arkets This week/Top set/Follows-tekst er tom i appen.
+- [ÅBEN] KANDIDAT 2026-10-24: `DESIGN.md` mangler `Block*`-tokens + `blockAccent()` (P) og `SetCellShape`, `CollapsedExerciseCardHeight` (T1) i `ui/theme/Theme.kt`.
+- [ÅBEN] KANDIDAT 2026-10-24: T1-tags "Block sync"/"HIT Standard" mod målbilledets "Block default"/"HIT"; sæt-labels Top set/Back-off og "· then 2 back-offs at 85 %" ikke bygget; preset-label dobbelt (`ExerciseGridCard.kt:459-465` = `ProgramBuilderGridAndSheets.kt:231-237`).
+- [ÅBEN] KANDIDAT 2026-10-24: S — indre titler "My Programs"/"Exercise Library"/"Analytics" ≠ fanenavne; `isBottomNavVisible` uden læsere (`WorkoutSessionViewModel.kt:378-383`); M3 `NavigationBar` 80dp ≠ målbilledets 64dp.
+- [ÅBEN] KANDIDAT 2026-10-24: G1 `weeksPerTick(26)` = 2 → ca. 13 x-ticks ved 6M (`AnalyticsScreen.kt:158`).
+- [ÅBEN] Goldens røde ventet efter runde 1 (Analytics, ExerciseLibrary, ProgramList, WorkoutSession, Log m.fl.) `[UMÅLT]` — tælles ved fuld port og registreres i `docs/baseline.md` §3; re-record kræver ejer.
