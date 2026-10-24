@@ -246,8 +246,11 @@ object ProgressionEngine {
         val anchor = prescribedWeight?.takeIf { it > 0.0 } ?: base
         val atTopOfRange = working.all { it.reps >= strategy.maxReps } &&
                 working.all { it.rpe != null && it.rpe <= strategy.targetRpe }
+        val underPrescribed = prescribedWeight != null &&
+                prescribedWeight > 0.0 &&
+                working.any { it.weight < prescribedWeight }
 
-        if (atTopOfRange) {
+        if (atTopOfRange && !underPrescribed) {
             return NextSessionTarget(
                 weight = floorToIncrement(
                     anchor + strategy.smallestIncrementKg.toDouble(),
