@@ -13,7 +13,8 @@ object AiPatchValidator {
         val dayTemplates: List<WorkoutDayTemplate>,
         val exerciseSlots: List<ExerciseSlot>,
         val exercises: List<Exercise>,
-        val latestPlannedExercises: Map<Long, PlannedExercise> // exerciseId -> latest PlannedExercise
+        val latestPlannedExercises: Map<Long, PlannedExercise>, // exerciseId -> latest PlannedExercise
+        val latestPlannedByDay: Map<Pair<Long, Long>, PlannedExercise> = emptyMap() // dayId + exerciseId -> latest
     )
 
     fun validate(patchRaw: AiPatchRaw, context: ValidationContext): ValidatedAiPatch {
@@ -55,7 +56,11 @@ object AiPatchValidator {
                         return@forEachIndexed
                     }
 
-                    val currentPlanned = context.latestPlannedExercises[exercise.id]
+                    val currentPlanned = if (day != null) {
+                        context.latestPlannedByDay[day.id to exercise.id]
+                    } else {
+                        context.latestPlannedExercises[exercise.id]
+                    }
                     validatedActions.add(
                         ValidatedAiAction.AdjustTarget(
                             id = actionId,

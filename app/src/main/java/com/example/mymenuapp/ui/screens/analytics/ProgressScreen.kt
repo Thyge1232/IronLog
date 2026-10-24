@@ -75,7 +75,7 @@ import kotlin.math.abs
 
 @Composable
 fun ProgressScreen(
-    onNavigateToAiExport: () -> Unit = {},
+    onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit = { _, _ -> },
     onOpenSettings: () -> Unit = {},
     viewModel: AnalyticsViewModel = hiltViewModel()
 ) {
@@ -103,7 +103,7 @@ fun ProgressScreen(
 internal fun ProgressContent(
     uiState: AnalyticsUiState,
     onSelectPeriod: (ChartPeriod) -> Unit,
-    onNavigateToAiExport: () -> Unit,
+    onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit,
     onOpenSettings: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -162,7 +162,11 @@ internal fun ProgressContent(
                     )
                 }
                 item {
-                    CoachCta(weeks = uiState.selectedPeriod.weeks, onClick = onNavigateToAiExport)
+                    CoachCta(
+                        weeks = uiState.selectedPeriod.weeks,
+                        keyLiftPrs = uiState.keyLiftPrs,
+                        onNavigateToAiExport = onNavigateToAiExport
+                    )
                 }
             }
         }
@@ -439,10 +443,14 @@ private fun KpiColumn(
 }
 
 @Composable
-private fun CoachCta(weeks: Int, onClick: () -> Unit) {
+private fun CoachCta(
+    weeks: Int,
+    keyLiftPrs: List<ActualRepPr>,
+    onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit
+) {
     IronLogPrimaryButton(
         text = "Ask the coach about these $weeks weeks",
-        onClick = onClick,
+        onClick = { onNavigateToAiExport(weeks, keyLiftPrs.map { it.exerciseId }) },
         icon = Lucide.Sparkles,
         modifier = Modifier.fillMaxWidth(),
         shape = PillShape

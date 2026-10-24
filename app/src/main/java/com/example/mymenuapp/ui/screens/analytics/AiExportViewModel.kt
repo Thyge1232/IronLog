@@ -5,6 +5,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.core.content.FileProvider
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AppDatabase
@@ -126,6 +127,7 @@ class AiExportViewModel @Inject constructor(
     private val programDao: ProgramDao,
     private val workoutDao: WorkoutDao,
     private val db: AppDatabase,
+    private val savedStateHandle: SavedStateHandle,
     @ApplicationContext private val context: Context,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
@@ -138,6 +140,7 @@ class AiExportViewModel @Inject constructor(
     private var fetchJob: Job? = null
     private var generateJob: Job? = null
     private var lastImportUndo: AiImportUndo? = null
+    private var presetExerciseIds: Set<Long>? = null
     // Channel, not SharedFlow: the collector suspends inside showSnackbar, so a one-slot buffer
     // dropped whatever was raised meanwhile — including Open in Gemini, which then did nothing.
     private val _events = Channel<ExportEvent>(Channel.BUFFERED)
@@ -154,9 +157,11 @@ class AiExportViewModel @Inject constructor(
             val prefs = userPrefsRepository.userPreferencesFlow.first()
             _uiState.update { it.copy(hasAcceptedPrivacy = prefs.hasSeenAiDisclaimer) }
         }
-        val defaultRange = getDefaultDateRange()
-        _uiState.update { it.copy(config = it.config.copy(dateRange = defaultRange)) }
-        loadData(defaultRange)
+        // Keys match Screen.AiExport's route properties; renaming one there silently drops this.
+        presetExerciseIds = savedStateHandle.get<LongArray>("keyLiftIds")?.toSet()?.takeIf { it.isNotEmpty() }
+        val initialRange = initialDateRange()
+        _uiState.update { it.copy(config = it.config.copy(dateRange = initialRange)) }
+        loadData(initialRange)
 
         viewModelScope.launch {
             _uiState
@@ -211,6 +216,7 @@ class AiExportViewModel @Inject constructor(
         _uiState.update { it.copy(exerciseSearchQuery = query) }
     }
     fun onExerciseToggled(id: Long, selected: Boolean) {
+        presetExerciseIds = null
         val currentIds = _uiState.value.config.strengthTrendExerciseIds.toMutableSet()
         if (selected) currentIds.add(id) else currentIds.remove(id)
         updateConfig { it.copy(strengthTrendExerciseIds = currentIds) }
@@ -235,6 +241,7 @@ class AiExportViewModel @Inject constructor(
     // A2: labelen lover "Select", så knappen udvider og kan ikke koste et manuelt valg
     // (ejerbeslutning 2026-08-13). Tælleren er antallet af LOGGEDE øvelser.
     fun selectActiveExercises() {
+        presetExerciseIds = null
         val activeIds = _uiState.value.workouts
             .flatMap { it.exercises }
             .filter { ex -> ex.sets.any { it.isCompleted } } // ✅ Kun gennemførte sæt
@@ -249,6 +256,7 @@ class AiExportViewModel @Inject constructor(
     // A2: "Clear All" er den mest indgribende handling, så den har undo som
     // enkelt-fjernelse (ejerbeslutning 2026-08-13).
     fun clearAllExercises() {
+        presetExerciseIds = null
         val previous = _uiState.value.config.strengthTrendExerciseIds
         if (previous.isEmpty()) return
         updateConfig { it.copy(strengthTrendExerciseIds = emptySet()) }
@@ -261,6 +269,7 @@ class AiExportViewModel @Inject constructor(
     // Sætter mængden tilbage uden selv at udsende en ny undo — ellers ville en
     // fortrydelse tilbyde at fortryde sig selv.
     fun restoreExercises(ids: Set<Long>) {
+        presetExerciseIds = null
         updateConfig { it.copy(strengthTrendExerciseIds = ids) }
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(ids) }
     }
@@ -526,7 +535,7 @@ class AiExportViewModel @Inject constructor(
                     }
                 }
 
-                val savedIds = savedIdsDeferred.await()
+                val savedIds = presetExerciseIds ?: savedIdsDeferred.await()
                 val validSavedIds = savedIds.intersect(availableOptions.map { it.id }.toSet())
                 val availableIdSet = availableOptions.map { it.id }.toSet()
                 val orphanIds = savedIds - availableIdSet
@@ -785,6 +794,13 @@ class AiExportViewModel @Inject constructor(
         return end.minusWeeks(4) to end
     }
 
+    private fun initialDateRange(): Pair<LocalDate, LocalDate> {
+        val routeWeeks = savedStateHandle.get<Int>("weeks") ?: 0
+        if (routeWeeks <= 0) return getDefaultDateRange()
+        val today = LocalDate.now()
+        return today.minusWeeks(routeWeeks.toLong()) to today
+    }
+
     fun setCustomDateRange(start: LocalDate, end: LocalDate) {
         updateConfig { it.copy(dateRange = start to end) }
     }
@@ -856,18 +872,28 @@ class AiExportViewModel @Inject constructor(
                 val exercises = withContext(ioDispatcher) {
                     exerciseRepository.allExercises.first()
                 }
-                val latestPlanned = _uiState.value.workouts
+                val latestWorkouts = _uiState.value.workouts
                     .sortedByDescending { it.workout.scheduledDate }
+                val latestPlanned = latestWorkouts
                     .flatMap { it.exercises }
                     .map { it.exercise }
                     .associateBy { it.exerciseId }
+                val latestPlannedByDay = latestWorkouts
+                    .flatMap { workout ->
+                        workout.exercises.map {
+                            (workout.workout.dayId to it.exercise.exerciseId) to it.exercise
+                        }
+                    }
+                    .distinctBy { it.first }
+                    .toMap()
 
                 val validationContext = AiPatchValidator.ValidationContext(
                     activeProgram = program,
                     dayTemplates = dayTemplates,
                     exerciseSlots = exerciseSlots,
                     exercises = exercises,
-                    latestPlannedExercises = latestPlanned
+                    latestPlannedExercises = latestPlanned,
+                    latestPlannedByDay = latestPlannedByDay
                 )
 
                 val validated = AiPatchValidator.validate(rawPatch, validationContext)
