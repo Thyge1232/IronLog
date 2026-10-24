@@ -196,6 +196,7 @@ fun AnalyticsScreen(
     AnalyticsContent(
         uiState = uiState,
         kpiData = kpiData,
+        onOpenSettings = onOpenSettings,
         onNavigateToAiExport = onNavigateToAiExport,
         onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
         onSelectExercise = { viewModel.onEvent(AnalyticsEvent.SelectExercise(it)) },
@@ -218,6 +219,7 @@ internal fun AnalyticsContent(
     uiState: AnalyticsUiState,
     kpiData: AnalyticsKpiData,
     onNavigateToAiExport: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onSelectPeriod: (ChartPeriod) -> Unit,
     onSelectExercise: (Long) -> Unit,
     onLogBodyweight: (Double, LocalDate) -> Unit,
