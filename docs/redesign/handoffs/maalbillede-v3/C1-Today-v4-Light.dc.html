@@ -28,15 +28,28 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     </button>
   </header>
 
-  <section style="margin: 4px 16px 0; padding: 16px 8px 8px 16px; border-radius: 28px; background: {{p.surface}}; border: {{p.cardBorder}}">
+  <a href="#" aria-label="Muscle balance this rotation, open volume cockpit" style="text-decoration: none; color: inherit; margin: 0 16px 8px; padding: 8px 12px 8px; border-radius: 20px; background: {{p.surface}}; border: {{p.cardBorder}}; display: flex; flex-direction: column; gap: 4px; text-align: left; flex-shrink: 0">
+    <span style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 650; color: {{p.muted}}"><span>Today's muscles · this rotation</span><span style="display: flex; align-items: center; gap: 2px">Cockpit<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span></span>
+    <span style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{mus}}" as="m" hint-placeholder-count="6">
+        <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+          <span style="font-size: 13px; font-weight: 650">{{m.n}}</span>
+          <span style="height: 6px; border-radius: 3px; background: {{p.high}}; display: flex; overflow: hidden"><span style="width: {{m.a}}; background: {{p.muted}}"></span><span style="width: {{m.b}}; background: {{p.muted}}; opacity: 0.45"></span></span>
+          <span style="font-size: 12px; font-weight: 650; color: {{p.muted}}; display: flex; align-items: center; gap: 2px">{{m.t}}<sc-if value="{{m.ok}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="{{p.done}}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></span>
+        </span>
+      </sc-for>
+    </span>
+  </a>
+
+  <section style="margin: 0 16px 0; padding: 16px 8px 8px 16px; border-radius: 28px; background: {{p.surface}}; border: {{p.cardBorder}}">
     <div style="display: flex; flex-direction: column; gap: 4px; padding-right: 8px">
       <div style="display: flex; justify-content: space-between; align-items: baseline">
         <span style="font-size: 20px; font-weight: 650">Bench Press</span>
         <span style="font-size: 13px; color: {{p.muted}}">Barbell · 1 top + 2 B @ 8</span>
       </div>
       <div style="display: flex; gap: 12px; font-size: 13px">
-        <span style="color: {{p.primary}}; font-weight: 650">Top set 100 × 6 @ 8</span>
-        <span style="color: {{p.muted}}">Last 97.5 × 6 @ 8</span>
+        <span style="color: {{p.primary}}; font-weight: 650">Back-off 2 · 85 × 8 @ 7</span>
+        <span style="color: {{p.muted}}">Last 82.5 × 8 @ 7</span>
       </div>
     </div>
     <div style="display: grid; grid-template-columns: 28px repeat(3, minmax(0, 1fr)) 56px; gap: 8px; padding: 12px 0 4px; font-size: 12px; font-weight: 650; color: {{p.muted}}">
@@ -100,7 +113,7 @@ class Component extends DCLogic {
       blueLight: { grad: 0, cardBorder: '1px solid #C3C8D0', bg: '#F9FAFB', surface: '#E6E9EE', high: '#D5DBE3', toolbar: '#DEE3EA', text: '#14171C', muted: '#555D6B', outline: '#6F7787',
         primary: '#1560D0', onPrimary: '#FFFFFF', pc: '#D3DEEE', onPc: '#1A2433', plus: '#D3DEEE', done: '#0F9D6B', activeCell: 'rgba(21,96,208,0.10)', navPill: '#D3DEEE' }
     };
-    var p = P[this.props.variant ?? 'blueLight'] || P.blue;
+    var p = P[this.props.variant ?? 'blueLight'] || P.blueLight;
     var poly = function (k, amp, rot) {
       var pts = [];
       for (var i = 0; i <= 72; i++) {
@@ -117,8 +130,13 @@ class Component extends DCLogic {
     var act = Object.assign({}, base, { h: '56px', ch: '48px', fs: '24px', wd: '118%', sz: 48, nfg: p.primary, cell: p.activeCell, edge: '2px solid ' + p.primary, fg: p.text, w: 800, shape: square, fill: p.primary, fo: '1', ring: 'none', tick: p.onPrimary, label: 'Mark back-off set done' });
     var todo = Object.assign({}, base, { cell: p.high, edge: '0', fg: p.text, w: 650, shape: circle, fill: 'none', fo: '1', ring: p.outline, tick: 'none', label: 'Mark backoff set done' });
     var tab = function (label, d, on) { return { label: label, d: d, fg: on ? p.text : p.muted, pill: on ? p.navPill : 'transparent' }; };
+    var mus = [['Chest', 17, 2, 19], ['Shoulders', 9, 3, 14], ['Triceps', 14, 0, 14]].map(function (m) {
+      var a = Math.min(100, m[1] * 100 / m[3]), b = Math.min(100 - a, m[2] * 100 / m[3]);
+      return { n: m[0], a: a.toFixed(0) + '%', b: b.toFixed(0) + '%', t: m[1] + '/' + m[3], ok: m[1] >= m[3] };
+    });
     return {
       p: p,
+      mus: mus,
       wave: 'M' + w.join(' L'),
       sets: [
         Object.assign({ n: '1', kg: '100', reps: '6', rpe: '8' }, done),
@@ -126,8 +144,7 @@ class Component extends DCLogic {
         Object.assign({ n: 'B', kg: '85', reps: '8', rpe: '7' }, act)
       ],
       rest: [
-        { name: 'Incline DB Press', meta: 'Dumbbell · 3 × 10 @ 8', prog: '0/3', r: '20px 20px 6px 6px' },
-        { name: 'Cable Fly', meta: 'Cable · Life Fitness · 3 × 12', prog: '0/3', r: '6px 6px 20px 20px' }
+        { name: 'Incline DB Press', meta: 'Dumbbell · 3 × 10 @ 8', prog: '0/3', r: '20px' }
       ],
       tabs: [
         tab('Today', 'M2 12h2M20 12h2M4 8v8M20 8v8M7 6v12M17 6v12M7 12h10', true),

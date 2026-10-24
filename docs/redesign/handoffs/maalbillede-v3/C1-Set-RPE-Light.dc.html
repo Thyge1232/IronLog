@@ -83,7 +83,7 @@ class Component extends DCLogic {
       blueLight: { grad: 0, cardBorder: '1px solid #C3C8D0', bg: '#F9FAFB', surface: '#E6E9EE', high: '#D5DBE3', toolbar: '#DEE3EA', text: '#14171C', muted: '#555D6B', outline: '#6F7787',
         primary: '#1560D0', onPrimary: '#FFFFFF', pc: '#D3DEEE', onPc: '#1A2433', done: '#0F9D6B', activeCell: 'rgba(21,96,208,0.10)', warn: '#8A5A00' }
     };
-    var p = P[this.props.variant ?? 'blueLight'] || P.blue;
+    var p = P[this.props.variant ?? 'blueLight'] || P.blueLight;
     var poly = function (k, amp, rot) {
       var pts = [];
       for (var i = 0; i <= 72; i++) {
@@ -124,8 +124,8 @@ class Component extends DCLogic {
       rpe: rpe,
       rows: [
         row('1', 'done', [cell('100', 'done', 'Top set 100 kg'), cell('6', 'done', '6 reps'), cell('8', 'done', 'RPE 8')], 'Top set done'),
-        row('B', 'active', [cell('85', 'active', 'Edit weight, 85 kg'), cell('8', 'active', 'Edit reps, 8'), cell('8', 'focus', 'Editing RPE, 8')], 'Log back-off set 1'),
-        row('B', 'todo', [cell('85', 'todo', 'Back-off 2, 85 kg'), cell('8', 'todo', '8 reps'), cell('7', 'todo', 'RPE 7 planned')], 'Mark back-off set 2 done')
+        row('B', 'done', [cell('85', 'done', 'Back-off 1, 85 kg'), cell('8', 'done', '8 reps'), cell('7', 'done', 'RPE 7')], 'Back-off 1 done'),
+        row('B', 'active', [cell('85', 'active', 'Edit weight, 85 kg'), cell('8', 'active', 'Edit reps, 8'), cell('8', 'focus', 'Editing RPE, 8')], 'Log back-off set 2')
       ]
     };
   }
