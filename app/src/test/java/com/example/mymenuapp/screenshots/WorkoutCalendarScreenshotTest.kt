@@ -61,7 +61,6 @@ class WorkoutCalendarScreenshotTest {
                         activeInputFlow = remember { MutableStateFlow(null) },
                         activeFocusTarget = null,
                         expandedStates = expandedStates,
-                        stripsVisible = true,
                         isEditingCompletedSession = false,
                         uiCurrentPageDate = today,
                         onDateSelected = {},

@@ -399,8 +399,7 @@ fun IronLogScaffold(navController: NavHostController) {
                     )
                 }
             }
-        },
-        floatingActionButton = { /* FAB fjernet */ }
+        }
     ) { innerPadding ->
         // Log (aktiv træning: footers, numpad) beholder fuld bundpadding; øvrige skærme tegner under baren.
         val onLog = currentDestination?.hierarchy?.any { it.hasRoute(Screen.WorkoutUnified::class) } == true
