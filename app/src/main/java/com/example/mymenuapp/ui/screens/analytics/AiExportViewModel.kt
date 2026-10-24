@@ -21,6 +21,9 @@ import com.example.mymenuapp.data.models.displayName
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
 import com.example.mymenuapp.domain.RotationSession
+import com.example.mymenuapp.domain.TimeSource
+import java.time.Instant
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import com.example.mymenuapp.data.repository.AnalyticsRepository
@@ -131,6 +134,7 @@ class AiExportViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
+    private val timeSource: TimeSource,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AiExportUiState())
@@ -429,7 +433,7 @@ class AiExportViewModel @Inject constructor(
                 val aggregates = analyticsRepository.getCompletedWorkoutsAggregated(range.first, range.second)
                 val allBaseIds = aggregates.flatMap { it.exercises }.map { it.exercise.exerciseId }.toSet()
 
-                val now = LocalDate.now()
+                val now = today()
                 val frequencyEnd = range.second
                 val frequencyStart = minOf(range.first, now.minusWeeks(8))
 
@@ -789,15 +793,20 @@ class AiExportViewModel @Inject constructor(
     // CONFIG UPDATES
     // ----------------------------------------------------------------------
 
+    private fun today(): LocalDate =
+        Instant.ofEpochMilli(timeSource.wallClockMs())
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
+
     private fun getDefaultDateRange(): Pair<LocalDate, LocalDate> {
-        val end = LocalDate.now()
+        val end = today()
         return end.minusWeeks(4) to end
     }
 
     private fun initialDateRange(): Pair<LocalDate, LocalDate> {
         val routeWeeks = savedStateHandle.get<Int>("weeks") ?: 0
         if (routeWeeks <= 0) return getDefaultDateRange()
-        val today = LocalDate.now()
+        val today = today()
         return today.minusWeeks(routeWeeks.toLong()) to today
     }
 
@@ -877,6 +886,7 @@ class AiExportViewModel @Inject constructor(
                 val latestPlanned = latestWorkouts
                     .flatMap { it.exercises }
                     .map { it.exercise }
+                    .distinctBy { it.exerciseId }
                     .associateBy { it.exerciseId }
                 val latestPlannedByDay = latestWorkouts
                     .flatMap { workout ->

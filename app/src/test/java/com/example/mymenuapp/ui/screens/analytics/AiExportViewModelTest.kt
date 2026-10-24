@@ -4,11 +4,14 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AppDatabase
+import com.example.mymenuapp.data.local.ExerciseAggregate
 import com.example.mymenuapp.data.local.ProgramDao
+import com.example.mymenuapp.data.local.WorkoutAggregate
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
@@ -18,10 +21,12 @@ import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.ai.AiReportEngine
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
 import com.example.mymenuapp.domain.ai.PromptLocale
+import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -42,6 +47,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
+import java.time.ZoneId
 
 class AiExportViewModelTest {
 
@@ -61,13 +67,20 @@ class AiExportViewModelTest {
     private val workoutDao = mockk<WorkoutDao>(relaxed = true)
     private val db = mockk<AppDatabase>(relaxed = true)
     private val context = mockk<Context>(relaxed = true)
+    private val today = LocalDate.of(2026, 3, 2)
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long =
+            today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
 
     private lateinit var viewModel: AiExportViewModel
 
     private fun buildViewModel(
         hasSeenAiDisclaimer: Boolean = false,
         savedState: SavedStateHandle = SavedStateHandle(),
-        savedExerciseIds: Set<Long> = emptySet()
+        savedExerciseIds: Set<Long> = emptySet(),
+        workoutAggregates: List<WorkoutAggregate> = emptyList()
     ) {
         every { userPrefsRepository.lastExportDestination } returns flowOf(null)
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
@@ -80,6 +93,7 @@ class AiExportViewModelTest {
         every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
         every { exerciseRepository.allExercises } returns flowOf(emptyList())
+        coEvery { analyticsRepository.getCompletedWorkoutsAggregated(any(), any()) } returns workoutAggregates
         // Every Flow the init-time loadData() touches must be stubbed: a relaxed mock returns
         // a mock Flow, and .first() on it throws inside viewModelScope.launch.
         every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(savedExerciseIds)
@@ -87,7 +101,7 @@ class AiExportViewModelTest {
         viewModel = AiExportViewModel(
             analyticsRepository, exerciseRepository, userPrefsRepository, promptEngine,
             trainingProgramRepository, loggingRepository, targetRepository, programDao,
-            workoutDao, db, savedState, context, testDispatcher, testDispatcher
+            workoutDao, db, savedState, context, testDispatcher, testDispatcher, timeSource
         )
     }
 
@@ -332,7 +346,6 @@ class AiExportViewModelTest {
     fun `a route with weeks opens the export on that period, not the default four weeks`() {
         buildViewModel(savedState = SavedStateHandle(mapOf("weeks" to 12)))
 
-        val today = LocalDate.now()
         assertEquals(today.minusWeeks(12) to today, viewModel.uiState.value.config.dateRange)
     }
 
@@ -351,8 +364,10 @@ class AiExportViewModelTest {
     fun `without route values the export keeps the default period and the saved selection`() {
         buildViewModel(savedExerciseIds = setOf(7L))
 
-        val today = LocalDate.now()
-        assertEquals(today.minusWeeks(4) to today, viewModel.uiState.value.config.dateRange)
+        assertEquals(
+            LocalDate.of(2026, 2, 2) to LocalDate.of(2026, 3, 2),
+            viewModel.uiState.value.config.dateRange
+        )
         assertEquals(setOf(7L), viewModel.uiState.value.config.strengthTrendExerciseIds)
     }
 
@@ -467,6 +482,48 @@ class AiExportViewModelTest {
         )
         viewModel.parseImportedText()
         viewModel.applySelectedActions()
+    }
+
+    @Test
+    fun `an adjust target without a day previews the newest planned weight per exercise`() {
+        val older = WorkoutAggregate(
+            workout = PlannedWorkout(
+                id = 100L,
+                scheduledDate = LocalDate.of(2026, 2, 20),
+                programId = 1L,
+                dayId = 5L,
+                dayType = null
+            ),
+            exercises = listOf(
+                ExerciseAggregate(openPlannedExercise.copy(targetWeight = 80.0), emptyList())
+            )
+        )
+        val newer = WorkoutAggregate(
+            workout = PlannedWorkout(
+                id = 101L,
+                scheduledDate = LocalDate.of(2026, 2, 25),
+                programId = 1L,
+                dayId = 5L,
+                dayType = null
+            ),
+            exercises = listOf(
+                ExerciseAggregate(
+                    openPlannedExercise.copy(id = 13L, workoutId = 101L, targetWeight = 85.0),
+                    emptyList()
+                )
+            )
+        )
+
+        buildViewModel(workoutAggregates = listOf(older, newer))
+        stubAdjustTargetImport()
+
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
+        )
+        viewModel.parseImportedText()
+
+        val action = viewModel.uiState.value.parsedPatch?.actions?.single() as ValidatedAiAction.AdjustTarget
+        assertEquals(85.0, action.currentTargetWeight!!, 0.01)
     }
 
     @Test

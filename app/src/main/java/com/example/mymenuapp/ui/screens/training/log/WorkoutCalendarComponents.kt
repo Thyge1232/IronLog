@@ -131,13 +131,18 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, rotationDays: 
             ) {
                 Text(
                     text = "Weekly sets · after today's plan",
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = "Rotation $rotationDays days",
+                    modifier = Modifier.padding(start = 8.dp),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
