@@ -31,7 +31,11 @@ sealed class Screen {
 
     // AI EXPORT — reached from Analytics, not from the bottom bar (AC3)
     @Serializable
-    data class AiExport(val programId: Long) : Screen()
+    data class AiExport(
+        val programId: Long,
+        val weeks: Int = 0,
+        val keyLiftIds: List<Long> = emptyList()
+    ) : Screen()
 
     // SETTINGS
     @Serializable

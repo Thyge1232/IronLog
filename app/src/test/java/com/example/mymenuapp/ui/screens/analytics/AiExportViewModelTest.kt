@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import android.content.Context
+import androidx.lifecycle.SavedStateHandle
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.ProgramDao
@@ -63,7 +64,11 @@ class AiExportViewModelTest {
 
     private lateinit var viewModel: AiExportViewModel
 
-    private fun buildViewModel(hasSeenAiDisclaimer: Boolean = false) {
+    private fun buildViewModel(
+        hasSeenAiDisclaimer: Boolean = false,
+        savedState: SavedStateHandle = SavedStateHandle(),
+        savedExerciseIds: Set<Long> = emptySet()
+    ) {
         every { userPrefsRepository.lastExportDestination } returns flowOf(null)
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
             UserPreferences(
@@ -77,12 +82,12 @@ class AiExportViewModelTest {
         every { exerciseRepository.allExercises } returns flowOf(emptyList())
         // Every Flow the init-time loadData() touches must be stubbed: a relaxed mock returns
         // a mock Flow, and .first() on it throws inside viewModelScope.launch.
-        every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(emptySet())
+        every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(savedExerciseIds)
 
         viewModel = AiExportViewModel(
             analyticsRepository, exerciseRepository, userPrefsRepository, promptEngine,
             trainingProgramRepository, loggingRepository, targetRepository, programDao,
-            workoutDao, db, context, testDispatcher, testDispatcher
+            workoutDao, db, savedState, context, testDispatcher, testDispatcher
         )
     }
 
@@ -319,6 +324,36 @@ class AiExportViewModelTest {
         viewModel.setCustomDateRange(start, end)
 
         assertEquals(start to end, viewModel.uiState.value.config.dateRange)
+    }
+
+    // ── route arv fra Progress ─────────────────────────────────────
+
+    @Test
+    fun `a route with weeks opens the export on that period, not the default four weeks`() {
+        buildViewModel(savedState = SavedStateHandle(mapOf("weeks" to 12)))
+
+        val today = LocalDate.now()
+        assertEquals(today.minusWeeks(12) to today, viewModel.uiState.value.config.dateRange)
+    }
+
+    @Test
+    fun `a route with key lifts preselects them instead of the saved selection`() {
+        buildViewModel(
+            savedState = SavedStateHandle(mapOf("keyLiftIds" to longArrayOf(2L, 1L))),
+            savedExerciseIds = setOf(9L)
+        )
+
+        assertEquals(setOf(1L, 2L), viewModel.uiState.value.config.strengthTrendExerciseIds)
+        coVerify(exactly = 0) { userPrefsRepository.saveAiSelectedExercises(any()) }
+    }
+
+    @Test
+    fun `without route values the export keeps the default period and the saved selection`() {
+        buildViewModel(savedExerciseIds = setOf(7L))
+
+        val today = LocalDate.now()
+        assertEquals(today.minusWeeks(4) to today, viewModel.uiState.value.config.dateRange)
+        assertEquals(setOf(7L), viewModel.uiState.value.config.strengthTrendExerciseIds)
     }
 
     // ── picker / misc state ─────────────────────────────────────────

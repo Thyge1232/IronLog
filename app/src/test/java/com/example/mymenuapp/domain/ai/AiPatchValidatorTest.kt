@@ -27,13 +27,19 @@ class AiPatchValidatorTest {
     private val slotBenchDay2 = ExerciseSlot(id = 1004L, workoutDayId = 102L, exerciseId = 1L, orderIndex = 2, targetSets = 3, targetReps = 5)
 
     private val latestPlannedBench = PlannedExercise(id = 201L, exerciseId = 1L, workoutId = 50L, order = 1, targetSets = 3, targetReps = 5, targetWeight = 100.0, targetRpe = 8.5f)
+    private val latestPlannedBenchUpper = latestPlannedBench.copy(id = 202L, targetWeight = 95.0)
+    private val latestPlannedBenchLower = latestPlannedBench.copy(id = 203L, workoutId = 60L, targetWeight = 80.0)
 
     private val context = AiPatchValidator.ValidationContext(
         activeProgram = activeProgram,
         dayTemplates = listOf(day1, day2),
         exerciseSlots = listOf(slotBench, slotJm, slotSquat, slotBenchDay2),
         exercises = listOf(bench, jmPress, squat, ssbSquat),
-        latestPlannedExercises = mapOf(1L to latestPlannedBench)
+        latestPlannedExercises = mapOf(1L to latestPlannedBench),
+        latestPlannedByDay = mapOf(
+            (101L to 1L) to latestPlannedBenchUpper,
+            (102L to 1L) to latestPlannedBenchLower
+        )
     )
 
     @Test
@@ -85,6 +91,34 @@ class AiPatchValidatorTest {
         val action = result.actions[0] as ValidatedAiAction.AdjustTarget
         assertEquals(1004L, action.slotId)
         assertEquals(102L, action.dayId)
+    }
+
+    @Test
+    fun validate_adjustTargetWithDay_showsThatDaysPlanAsBeforeValue() {
+        val patchRaw = AiPatchRaw(
+            summary = "Different bench targets per day",
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "Bench Press",
+                    day = "Day 1 - Upper",
+                    targetWeightKg = 97.5
+                ),
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "Bench Press",
+                    day = "Day 2 - Lower",
+                    targetWeightKg = 90.0
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(0, result.unresolvableErrors.size)
+        val (upper, lower) = result.actions.map { it as ValidatedAiAction.AdjustTarget }
+        assertEquals(95.0, upper.currentTargetWeight!!, 0.01)
+        assertEquals(80.0, lower.currentTargetWeight!!, 0.01)
     }
 
     @Test

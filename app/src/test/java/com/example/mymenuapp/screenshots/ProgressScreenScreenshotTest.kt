@@ -114,7 +114,7 @@ class ProgressScreenScreenshotTest {
         ProgressContent(
             uiState = uiState,
             onSelectPeriod = {},
-            onNavigateToAiExport = {},
+            onNavigateToAiExport = { _, _ -> },
             onOpenSettings = {}
         )
     }
