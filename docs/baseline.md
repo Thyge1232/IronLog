@@ -8,11 +8,11 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-10-24 | **1156** | 113 | `./gradlew recordRoborazziDebug` → `verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `dd69ff7`) | Argon: 12 goldens fra runde 3 re-recordet (beslutning 16); `failures=0`, `results just now`. |
 | 2026-10-24 | **1156** | 113 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `cb381d1`) | Argon efter runde 3 (+21 mod 1135); `failures=12` = goldens (§3); `results just now`. |
 | 2026-10-24 | **1135** | 111 | `./gradlew testDebugUnitTest verifyRoborazziDebug printTestCount --continue` (gren `redesign`) | Argon: `app/src/test/resources/robolectric.properties` (`application=android.app.Application`) stopper `MyMenuApp`/`DataSeeder` i Robolectric; `failures=0`, 0 røde goldens, `results just now`. |
 | 2026-10-24 | **1135** | 111 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` (gren `redesign`, runde 2) | Argon efter runde 2 (+4 mod 1131); `failures=1` = Room-læk i `ProgramBuilderSemanticsTest` (`implementation_log.md` kandidat); 0 røde goldens; `results just now`. |
 | 2026-10-24 | **1131** | 111 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign`) | Argon efter re-record af 30 goldens (beslutning 12) + `ExerciseLibrarySemanticsTest` uden `MyMenuApp`; `failures=0`, `results just now`. |
-| 2026-10-24 | **1131** | 111 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `c023fc8`) | Argon efter runde 1 (S, T1, T2, B, P, G1, G2; +30 mod 1101); `failures=33` = 30 goldens (§3) + `ProgramBuilderSemanticsTest` preset→ark (P omdøbte arktitel; rettet, 6/6) + 2× `SQLITE_CANTOPEN` (`ExerciseLibrarySemanticsTest` stabil rød på alle `redesign`-træer, grøn på `main`; `day tab…` grøn isoleret); `assembleDebug`, `designRules`, `checkDesignSync` grønne; `results just now`. |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
@@ -24,6 +24,7 @@ Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 10
 
 | Målt | Røde goldens | Kommando | Årsag | Re-record når |
 |---|---|---|---|---|
+| 2026-10-24 | **0 / 85** (runde 3: 12 re-recordet, beslutning 16) | `verifyRoborazziDebug printTestCount` (`1156 tests, 0 failed`) | `recordRoborazziDebug` (præcis de 12 fra rækken nedenfor) | næste redesign-runde |
 | 2026-10-24 | **12 / 85** | fuld port på `redesign` @ `cb381d1` | runde 3 spor A (etiketter: program-builder ×2, program-builder-edit-sheet ×2, workout-session-active ×2, workout-session-collapsed ×2, workout-calendar ×2 — calendar målt rød på `rd3-a` alene) + C (progress-screen ×2: sparkline, Hard sets) | ejer godkender runde 3 |
 | 2026-10-24 | **0 / 85** (runde 2: 11 re-recordet, beslutning 15) | `verifyRoborazziDebug` i fuld port (`1131 tests, 0 failed`) | `recordRoborazziDebug` (15 ændrede + 15 nye; JVM-exit 1 efter skrivning, verify grøn) | næste redesign-runde |
 | 2026-10-24 | **30** (15 ændrede / 70 + 15 nye uden golden) | `verifyRoborazziDebug` via fuld port på `redesign` @ `c023fc8` | runde 1 målbillede v1. Ændrede: analytics, exercise-library, program-builder (3), program-list (4), workout-calendar, workout-session-active (hver ×2 tema). Nye: nav-bottom/topbar (5), program-builder-edit-sheet (2), redesign-progression/periodization (4), progress-screen (2), workout-session-collapsed (2) | ejer godkender runde 1 (RD-R5/beslutning 11) |
