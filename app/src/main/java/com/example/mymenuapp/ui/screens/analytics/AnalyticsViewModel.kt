@@ -435,7 +435,7 @@ class AnalyticsViewModel @Inject constructor(
                         }
                     }
                     // No else: an empty lineSeries {} throws in Vico's producer and crashes the app
-                    // (measured 2026-08-14); the card shows EmptyChartPlaceholder in this branch.
+                    // (measured 2026-08-14).
                 _uiState.update {
                     it.copy(
                         hasOneRMData = plotData.hasData,

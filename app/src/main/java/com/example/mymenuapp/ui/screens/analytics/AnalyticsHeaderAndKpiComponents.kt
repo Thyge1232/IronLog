@@ -537,9 +537,6 @@ internal fun AnalyticsExercisePickerSheet(
     }
 }
 
-/**
- * Shared container card for analytics sections backed by IndustrialSectionCard.
- */
 @Composable
 internal fun AnalyticsCard(
     modifier: Modifier = Modifier,
