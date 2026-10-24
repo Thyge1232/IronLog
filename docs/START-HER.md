@@ -4,7 +4,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## 0. Status ved sessionsskifte, 2026-10-24
 
-- **Stand & Worktrees:** `main` @ denne commit, ikke pushet. `redesign` @ `48565df` (`E:/ironlog-redesign`), ikke pushet. Ingen agent-worktrees åbne (rd1-* ryddet).
+- **Stand & Worktrees:** `main` @ denne commit (efter `4e57bde`), 10 foran `origin/main`. `redesign` @ `48565df` (`E:/ironlog-redesign`), ikke pushet. Ingen agent-worktrees åbne (rd1-* ryddet).
 - **Testtal & Porte:** `main` uændret (1101 / 106). `redesign` 2026-10-24: fuld port inkl. `verifyRoborazziDebug` grøn → 1131 / 111, `failures=0`; 0 / 85 røde goldens efter re-record (beslutning 12).
 - **Udført 2026-10-24:** runde 1 færdig og godkendt — G1, P, T1, S, T2, G2, B flettet (`6b55a58`, `cfd8bd3`, `6acd2c8`, `f791cee`, `f66281a`, `7f59e2d`, `c023fc8`); 30 goldens re-recordet (`48565df`); `ExerciseLibrarySemanticsTest` kører uden `MyMenuApp` (`dd32ee1`). Reviewer-rettelser og kandidatfund: `docs/redesign/implementation_log.md` på `redesign`.
 
@@ -16,6 +16,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## Nye fælder
 
+- Robolectric-tests starter `MyMenuApp` (`DataSeeder` åbner Room i baggrunden) → `SQLITE_CANTOPEN`; UI-tests med mocket VM bruger `@Config(application = Application::class)` (`dd32ee1`).
 - `verifyRoborazziDebug` i samme kald som `testDebugUnitTest` får screenshot-tests til at sammenligne → isolerede genkørsler overskriver port-XML'erne; gem fejllisten først.
 - Opencode-gratiskvoten deles af parallelle spor (6 spor brugte den på ~15 min); rate-limit nulstilles kl. 02:00. Nemotron leverede falske commit-påstande og fjernede Edit/Delete workout → afvist.
 - Reviewer-rettelser kan bryde compile (S: `onOpenSettings` ikke sendt videre) → kør compile efter reviewerens commit, før fletning.
