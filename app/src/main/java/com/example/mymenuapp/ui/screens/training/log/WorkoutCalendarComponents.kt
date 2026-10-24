@@ -1,10 +1,13 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Today
@@ -32,36 +34,43 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.times
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.graphics.Color
 import com.composables.icons.lucide.CalendarPlus
 import com.composables.icons.lucide.Lucide
-import com.example.mymenuapp.ui.components.IronLogBottomSheet
-import com.example.mymenuapp.ui.components.IronLogSheetSection
-import com.example.mymenuapp.ui.theme.SheetContainer
+import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.muscleShortCode
-import com.example.mymenuapp.ui.theme.TouchRole
-import com.example.mymenuapp.ui.theme.perform
-import androidx.compose.ui.semantics.contentDescription
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.TextBlue
+import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.volumeRampColor
+import com.example.mymenuapp.ui.theme.perform
+import androidx.compose.ui.semantics.contentDescription
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.Icons
 
 const val PAGER_PAGE_COUNT = 2000
 const val PAGER_CENTER = 1000
@@ -103,85 +112,136 @@ fun NoWorkoutContent(
 }
 
 
-/**
- * Hard sets per muscle over the rotation containing the day on screen (not its calendar week).
- */
 @Composable
-fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
+fun RotationVolumeBar(
+    viewModel: WorkoutSessionViewModel,
+    rotationDays: Int = 7
+) {
     val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
     if (muscleVolumes.isEmpty()) return
 
-    val scrollState = rememberScrollState()
+    val scheme = MaterialTheme.colorScheme
+    val trackColor = scheme.surfaceContainerHighest
+    val planFillColor = TextBlue
+    val doneColor = scheme.primary
+    val mutedText = scheme.onSurfaceVariant
 
-    BoxWithConstraints(
+    Surface(
+        color = scheme.surface,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
+            .padding(horizontal = ScreenPadding, vertical = 12.dp)
+            .padding(bottom = 4.dp)
     ) {
-        val count = muscleVolumes.size
-        val spacing = 8.dp
-        val innerPadding = ScreenPadding
-        val available = maxWidth - (innerPadding * 2)
-        // LX16: 72.dp item (ikke 64) så "BCK 12/14" ikke klippes ved stor skrift; ×fontScale.
-        val minItemWidth = 72.dp * LocalDensity.current.fontScale
-
-        val fitsWithoutScroll = count > 0 &&
-                (count * minItemWidth + (count - 1) * spacing) <= available
-        val itemWidth = if (fitsWithoutScroll) {
-            (available - (count - 1) * spacing) / count.toFloat()
-        } else {
-            minItemWidth
-        }
-        // #8-fade styres af faktisk scroll-state. LX20: absolut 12dp kant, så den ikke dækker tal.
-        val canScrollLeft = scrollState.canScrollBackward
-        val canScrollRight = scrollState.canScrollForward
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .scrollAwareFadeEdges(
-                    MaterialTheme.colorScheme.surface,
-                    canScrollLeft,
-                    canScrollRight,
-                    fadeWidth = 12.dp
+        Column(modifier = Modifier.padding(16.dp)) {
+            // Header row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Weekly sets · after today's plan",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    ),
+                    color = mutedText
                 )
-                .horizontalScroll(scrollState)
-                .padding(horizontal = innerPadding),
-            horizontalArrangement = Arrangement.spacedBy(spacing),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            muscleVolumes.forEach { vol ->
-                val target = vol.weeklyTarget
-                val done = vol.hardSetsDone
-                val progress = if (target > 0) done.toFloat() / target else 0f
+                Text(
+                    text = "Rotation $rotationDays days",
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    ),
+                    color = mutedText
+                )
+            }
 
-                // Shared with the builder's volume bar, which had an identical copy. See
-                // volumeRampColor for why this is a ramp and not a SignalRole.
-                val color = volumeRampColor(progress)
+            // Muscle items row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                muscleVolumes.forEach { vol ->
+                    val target = vol.weeklyTarget
+                    val done = vol.hardSetsDone
+                    val doneProgress = if (target > 0) done.toFloat() / target else 0f
+                    val planProgress = if (target > 0) (target - done).coerceAtLeast(0).toFloat() / target else 0f
 
-                val code = muscleShortCode(vol.muscleGroup)
-                val label = if (target > 0) "$code $done/$target" else code
-                Column(
-                    modifier = Modifier.width(itemWidth),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFeatureSettings = "tnum"
-                        ),  // 12sp mono
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                    LinearProgressIndicator(
-                        progress = { progress.coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp)),
-                        color = color,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    )
+                    val code = muscleShortCode(vol.muscleGroup)
+                    // Format: "done→target/total" e.g. "9→15/24"
+                    val label = if (target > 0) "$code $done→$target/$target" else code
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        // Name + label row
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = vol.muscleGroup.displayName(),
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp
+                                ),
+                                color = scheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = DataFontFamily,
+                                    fontFeatureSettings = "tnum",
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp
+                                ),
+                                fontWeight = FontWeight.Normal,
+                                color = mutedText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        // Dual-progress bar: done (primary) + plan (planFill) + remaining (track)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                        ) {
+                            // Done portion
+                            Box(
+                                modifier = Modifier
+                                    .weight(doneProgress.coerceIn(0f, 1f))
+                                    .fillMaxHeight()
+                                    .background(doneColor, RoundedCornerShape(3.dp))
+                            )
+                            // Plan portion
+                            Box(
+                                modifier = Modifier
+                                    .weight(planProgress.coerceIn(0f, 1f))
+                                    .fillMaxHeight()
+                                    .background(planFillColor, RoundedCornerShape(3.dp))
+                            )
+                            // Remaining track
+                            Box(
+                                modifier = Modifier
+                                    .weight((1f - doneProgress - planProgress).coerceIn(0f, 1f))
+                                    .fillMaxHeight()
+                                    .background(trackColor, RoundedCornerShape(3.dp))
+                            )
+                        }
+                    }
                 }
             }
         }
