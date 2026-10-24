@@ -104,6 +104,7 @@ Paletten er forankret i stål, grafit og kulfarver med strengt reserverede seman
   - `SignalAmber` / `SignalYellow` (`#F59E0B`): Moderate afvigelser, tæt på grænse.
   - `SignalRed` (`#DC2626`): Fejl, afbrudte flows, regression warnings.
   - `SignalOrange` (`#F97316`): Høj træthed/fatigue.
+- **Blokfarver (periodisering):** `BlockAccumulation*`, `BlockIntensification*`, `BlockPeak*`, `BlockDeload*` (Light/Dark-par, `Theme.kt:494-501`); vælges kun via `blockAccent(block)` med tekst i `blockAccentContent()`.
 
 ## Typography (Ingen "DOS-terminal" på almindelig tekst)
 Typografien følger projektets kompakte `K13`-standard i `Theme.kt` (så store tal aldrig sprænger rækkebredden på telefonen):
@@ -152,6 +153,7 @@ IronLog undgår "CAD-wireframe"-udseendet (hvor hvert kort, hver tast og hver kn
   - `NumericKeypad`: Integreret bund-tastatur med tonale talfelter (`56dp`) uden støjende kasserammer, auto-advance, direkte RPE-trin og decimalbeskyttelse.
   - `UnifiedSetRow`: `SetRowHeight = 56dp` touch-række med kompakte, taktile input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), subtil grøn/tonal række-tint på fuldførte sæt (frem for løse streger under hvert tal) og en lav-profil bundrække til `+ Add Set` / `Remove`.
   - `MetaBadge`: Kompakte statusmærkater (f.eks. "PR", "WARMUP", "DROP", "BODYWEIGHT").
+  - Redesign-mål: `SetCellShape` (10dp hjørner på sæt-celler), `CollapsedExerciseCardHeight = 64dp` (sammenfoldet øvelseskort), `BottomNavBarHeight = 64dp` (`ShortNavigationBar`).
 
 ## Impeccable Ergonomics & Interaction Discipline
 
