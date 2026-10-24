@@ -4,21 +4,15 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
-import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
-import com.example.mymenuapp.data.models.WorkoutDayTemplate
-import com.example.mymenuapp.data.models.computeEffectiveTarget
-import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -38,17 +32,14 @@ import com.example.mymenuapp.domain.volume.RotationFactor
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import com.example.mymenuapp.domain.LoggedSetData
 import com.example.mymenuapp.domain.TimerManager
-import com.example.mymenuapp.domain.WeekConfig
 import com.example.mymenuapp.services.WorkoutTimerService
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.ui.screens.training.program.create.resolveProgressionPreset
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
-import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
@@ -101,227 +92,6 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.math.roundToInt
-
-@Immutable
-data class MuscleVolume(
-    val muscleGroup: MuscleGroup,
-    val hardSetsDone: Int,
-    val weeklyTarget: Int = 12,
-    val isAutoAdjusted: Boolean = false
-)
-
-@Immutable
-data class ExerciseWithSets(
-    val blockBest1RM: Double = 0.0,
-    val progressionPreset: ProgressionPreset = ProgressionPreset.BLOCK_DEFAULT,
-    val clientId: String,
-    val exercise: PlannedExercise,
-    val template: Exercise?,
-    val sets: ImmutableList<SetInput>,
-    val history: ImmutableList<SetInput> = persistentListOf(),
-    val suggestedWeight: Double? = null,
-    val isPrInSession: Boolean = false,
-    val historicalBest1RM: Double = 0.0,
-    val nextSessionTargetWeight: Double? = null,
-    val nextSessionTargetReps: Int? = null,
-    val nextSessionTargetRpe: Float? = null,
-    val progressionStrategy: ProgressionStrategy? = null,
-    val targetDisplay: String? = null
-)
-
-/** Travels with the snackbar that offers to undo it, so two quick deletes cannot cross wires. */
-data class SetUndoPayload(
-    val date: LocalDate,
-    val deletedSet: SetInput,
-    val originalOrder: List<Long>
-)
-
-@Immutable
-data class HistoricalWorkoutState(
-    val date: LocalDate,
-    val isLoading: Boolean = false,
-    val workout: PlannedWorkout? = null,
-    val exercises: ImmutableList<ExerciseWithSets> = persistentListOf(),
-    val totalVolume: Double = 0.0,
-    val error: String? = null,
-    val hasWorkout: Boolean = false,
-    val loadedAt: Long = System.currentTimeMillis()
-)
-
-@Immutable
-data class DeletedExerciseInfo(
-    val exercise: ExerciseWithSets, val index: Int, val date: LocalDate
-)
-
-@Immutable
-data class FocusTarget(
-    val exerciseId: Long,
-    val setNumber: Int,
-    val timestamp: Long = System.currentTimeMillis(),
-    /** LX1: false for a target seeded on page load — revealing it would collapse date strip, muscle bar and bottom nav. */
-    val reveal: Boolean = true
-)
-
-@Immutable
-data class WorkoutPageState(
-    val date: LocalDate,
-    val isLoading: Boolean = true,
-    val workout: PlannedWorkout? = null,
-    val exercises: ImmutableList<ExerciseWithSets> = persistentListOf(),
-    val totalVolume: Double = 0.0,
-    val hasWorkout: Boolean = false,
-    val loadedAt: Long = System.currentTimeMillis()
-) {
-    companion object {
-        fun loading(date: LocalDate) = WorkoutPageState(date = date, isLoading = true)
-        fun empty(date: LocalDate) =
-            WorkoutPageState(date = date, isLoading = false, hasWorkout = false)
-    }
-}
-
-@Immutable
-data class ScaffoldUiState(
-    val hasActiveWorkout: Boolean = false,
-    val activeProgramPeriodization: ProgramPeriodization? = null,
-    val isCurrentPageCompleted: Boolean = false,        // REVIEW-04: gate topbar "Edit Sets"
-    val isEditingCompletedSession: Boolean = false,     // REVIEW-04: topbar menu-text + indicator
-    // LX3: expanding a card hides BOTH the muscle strip and the date strip, so the state the
-    // lifter actually logs in named no date anywhere. The top bar is the one thing that
-    // survives it, and it already had a subtitle line. isToday lets it stay quiet on today.
-    val currentPageDate: LocalDate? = null,
-    val currentPageIsToday: Boolean = true,
-    /** Day type for the top bar, read from the page's own workout, not [dayLabels]. */
-    val currentPageDayType: String? = null,
-    /** PSM-12: the report covers the page; `setEditCompletedSession(true)` does not clear this. */
-    val isSessionFinished: Boolean = false
-) {
-    /** PSM-12 (A): no session-editing action while the report is up; asserted by JVM test. */
-    val canEditSets: Boolean get() = isCurrentPageCompleted && !isSessionFinished
-    val canDeleteWorkout: Boolean
-        get() = (hasActiveWorkout || isEditingCompletedSession) && !isSessionFinished
-}
-
-@Immutable
-data class UiMetaSnapshot(
-    val showSurvey: Boolean,
-    val showTargetEditor: Boolean,
-    val showUndoSnackbar: Boolean,
-    val errorMessage: String?,
-    val currentPageDate: LocalDate,
-    val activeProgramPeriodization: ProgramPeriodization?,
-    val restTimerDuration: Int,
-    val isDeletingWorkout: Boolean,
-    val showTemplateOverwriteDialog: Boolean,
-    val isSessionFinished: Boolean,
-    val sessionSummary: AnalyticsCalculator.SessionSummary?,
-    val nextDayTemplateId: Long?,
-    val muscleGroupTargetBaselines: ImmutableMap<MuscleGroup, Int>,
-    val muscleGroupTargets: ImmutableMap<MuscleGroup, Int>,
-    val exercisePickerQuery: String,
-    val exercisePickerResults: ImmutableMap<MuscleGroup, ImmutableList<ExerciseDao.ExerciseWithMeta>>,
-    val exercisePickerSelected: ImmutableSet<Long>,
-    val availableTemplatesByProgram: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>>,
-    val showCopyOverwriteDialog: Boolean,
-    val pendingCopyTargetDate: LocalDate?,
-    val isEditingCompletedSession: Boolean,
-    val weekSessionsDone: Int,
-    val weekSessionsTotal: Int,
-    /** PR-06: wall-clock millis of the last full backup, null = never. Defaulted so the
-     *  `initialValue` below does not have to name it. */
-    val lastBackupAt: Long? = null
-)
-
-@Immutable
-data class WorkoutSessionState(
-    val isDeletingWorkout: Boolean = false,
-    val recentCompletedSessions: ImmutableList<PlannedWorkout> = persistentListOf(),
-    val dayLabels: ImmutableMap<LocalDate, DayLabel> = persistentMapOf(),
-    val muscleGroupTargetBaselines: ImmutableMap<MuscleGroup, Int> = persistentMapOf(),
-    val currentPageDate: LocalDate = LocalDate.now(),
-    val surveySleep: Int = 5,
-    val surveyStress: Int = 5,
-    val surveySessionRpe: Int = 7,
-    val errorMessage: String? = null,
-    val deletedDate: LocalDate? = null,
-    val muscleGroupTargets: ImmutableMap<MuscleGroup, Int> = persistentMapOf(),
-    val showTargetEditor: Boolean = false,
-    val deletedExerciseId: Long? = null,
-    val showUndoSnackbar: Boolean = false,
-    val deletedExerciseInfo: DeletedExerciseInfo? = null,
-    val exercisePickerQuery: String = "",
-    val exercisePickerResults: ImmutableMap<MuscleGroup, ImmutableList<ExerciseDao.ExerciseWithMeta>> = persistentMapOf(),
-    val exercisePickerSelected: ImmutableSet<Long> = persistentSetOf(),
-    val restTimerDuration: Int = 180,
-    val availableTemplateDays: ImmutableList<WorkoutDayTemplate> = persistentListOf(),
-    val availableTemplatesByProgram: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>> = persistentMapOf(),
-    val pageCache: ImmutableMap<LocalDate, WorkoutPageState> = persistentMapOf(),
-    val workout: PlannedWorkout? = null,
-    val exercises: ImmutableList<ExerciseWithSets> = persistentListOf(),
-    val isLoading: Boolean = true,
-    val isRestTimerRunning: Boolean = false,
-    val restTimerSeconds: Int = 0,
-    val pendingSwapPlannedExerciseId: Long? = null,
-    val totalVolume: Double = 0.0,
-    val showSurvey: Boolean = false,
-    val sessionStartTime: Long = 0L,
-    val isSessionFinished: Boolean = false,
-    val sessionSummary: AnalyticsCalculator.SessionSummary? = null,
-    val nextDayTemplateId: Long? = null,
-    val historicalCache: ImmutableMap<LocalDate, HistoricalWorkoutState> = persistentMapOf(),
-    val activeProgramPeriodization: ProgramPeriodization? = null,
-    val showTemplateOverwriteDialog: Boolean = false,
-    val pendingTemplateDayId: Long? = null,
-    val pendingTemplateDate: LocalDate? = null,
-    val showCopyOverwriteDialog: Boolean = false,
-    val pendingCopySourceDate: LocalDate? = null,
-    val pendingCopyTargetDate: LocalDate? = null,
-    val isEditingCompletedSession: Boolean = false,
-    val weekSessionsDone: Int = 0,
-    val weekSessionsTotal: Int = 0,
-    val lastBackupAt: Long? = null,
-)
-
-
-@Immutable
-data class ActiveInputTarget(
-    val exerciseId: Long,
-    val setId: Long,
-    val type: AdjustType,
-    val currentValue: String,
-    val isFirstKeystroke: Boolean = true,
-    val weightIncrement: Double = 2.5
-)
-
-@Immutable
-data class ToggleMutation(
-    val exercises: ImmutableList<ExerciseWithSets>,
-    val totalVolume: Double,
-    val focusTarget: FocusTarget?,
-    val isFirstComplete: Boolean,
-    val backoffsToPersist: List<SetInput>,
-    val backoffsToRemove: List<Long>,
-    val didUndoSet1: Boolean,
-    val shouldTriggerSurvey: Boolean
-)
-
-@Immutable
-data class ProgramPeriodization(
-    val programId: Long,
-    val programName: String,
-    val blockType: BlockType,
-    val weekInBlock: Int,
-    val currentWeek: Int,
-    val progressionScheme: String
-) {
-    val weekConfig: WeekConfig get() = blockType.weekConfig(weekInBlock)
-
-    val isLastWeekInBlock: Boolean get() = weekInBlock >= blockType.maxWeeks
-    val nextBlockType: BlockType get() = if (isLastWeekInBlock) blockType.nextBlock() else blockType
-    val nextWeekInBlock: Int get() = if (isLastWeekInBlock) 1 else weekInBlock + 1
-}
-
-private data class BackoffKey(val date: LocalDate, val tempId: Long)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -1007,15 +777,6 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    /** Wrapper over `computeEffectiveTarget` in `data/models/MuscleGroupTarget.kt` for a `ProgramPeriodization`. */
-    private fun computeEffectiveTarget(
-        muscle: MuscleGroup, periodization: ProgramPeriodization?, baselineFromDb: Int?
-    ): Int = computeEffectiveTarget(
-        muscle = muscle,
-        baseline = baselineFromDb,
-        volumeMultiplier = periodization?.weekConfig?.volumeMultiplier
-    )
-
     fun setCurrentPageDate(date: LocalDate) {
         val oldWeek = _state.value.currentPageDate.with(DayOfWeek.MONDAY)
         val newWeek = date.with(DayOfWeek.MONDAY)
@@ -1114,28 +875,14 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    /** LX1: first set still to be logged, as a non-revealing target. Unlike [findNextTarget] it does not
-     *  skip earlier sets; auto-generated back-off sets count. */
-    internal fun firstIncompleteTarget(page: WorkoutPageState): FocusTarget? {
-        for (exercise in page.exercises) {
-            val set = exercise.sets.firstOrNull { !it.isCompleted } ?: continue
-            return FocusTarget(exercise.exercise.id, set.setNumber, reveal = false)
-        }
-        return null
-    }
+    internal fun firstIncompleteTarget(page: WorkoutPageState): FocusTarget? =
+        firstIncompleteTargetOf(page)
 
     private fun seedFocusTarget(date: LocalDate) {
         val page = _state.value.pageCache[date] ?: return
         if (page.isLoading && page.exercises.isEmpty()) return
         _activeFocusTarget.value = firstIncompleteTarget(page)
     }
-
-    /** LX10: does this target still name a set on [page] that has not been logged? */
-    internal fun FocusTarget.stillOpenOn(page: WorkoutPageState): Boolean =
-        page.exercises
-            .firstOrNull { it.exercise.id == exerciseId }
-            ?.sets
-            ?.any { it.setNumber == setNumber && !it.isCompleted } == true
 
     /** LX10: re-seeds whenever the target no longer names an open set (un-tick, swap, undo delete), not only on null.
      *  A target that still names an open set is left as is, so ticking set 2 first keeps moving forward. */
@@ -1149,31 +896,6 @@ class WorkoutSessionViewModel @Inject constructor(
                     if (_activeFocusTarget.value?.stillOpenOn(page) != true) seedFocusTarget(date)
                 }
         }
-    }
-
-    private fun findNextTarget(
-        page: WorkoutPageState, currentExId: Long, currentSetId: Long
-    ): FocusTarget? {
-        val exercises = page.exercises
-        val exIndex = exercises.indexOfFirst { it.exercise.id == currentExId }
-        if (exIndex == -1) return null
-        val currentEx = exercises[exIndex]
-        val currentSetIndex = currentEx.sets.indexOfFirst { it.id == currentSetId }
-        if (currentSetIndex != -1) {
-            for (i in currentSetIndex + 1 until currentEx.sets.size) {
-                if (!currentEx.sets[i].isCompleted) return FocusTarget(
-                    currentExId, currentEx.sets[i].setNumber
-                )
-            }
-        }
-        for (i in exIndex + 1 until exercises.size) {
-            val nextEx = exercises[i]
-            val firstIncomplete = nextEx.sets.firstOrNull { !it.isCompleted }
-            if (firstIncomplete != null) return FocusTarget(
-                nextEx.exercise.id, firstIncomplete.setNumber
-            )
-        }
-        return null
     }
 
     fun onNumpadKeyPress(key: String) {
@@ -2298,8 +2020,6 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    /** @param now stamped onto the set's `updatedAt`, mirroring `WorkoutDao.updateCompleted`; the session
-     *    summary reads the object. Injected to keep this pure. */
     internal fun computeToggleMutation(
         page: WorkoutPageState,
         setId: Long,
@@ -2307,147 +2027,9 @@ class WorkoutSessionViewModel @Inject constructor(
         activeFocusTarget: FocusTarget?,
         now: Long = System.currentTimeMillis(),
         findNextTarget: (WorkoutPageState, Long, Long) -> FocusTarget?
-    ): ToggleMutation {
-        val exIndex = page.exercises.indexOfFirst { ex -> ex.sets.any { it.id == setId } }
-        if (exIndex == -1) return ToggleMutation(
-            page.exercises,
-            page.totalVolume,
-            activeFocusTarget,
-            false,
-            emptyList(),
-            emptyList(),
-            false,
-            false
-        )
-        val exercise = page.exercises[exIndex]
-        val set = exercise.sets.first { it.id == setId }
-        val isTopSet = set.setNumber == 1
-        val isFirstComplete =
-            isCompleted && page.exercises.flatMap { it.sets }.none { it.isCompleted }
-        val backoffsToPersist = mutableListOf<SetInput>()
-        val backoffsToRemove = mutableListOf<Long>()
-        var didUndoSet1 = false
-        val newExercises = page.exercises.toMutableList()
-
-        fun refreshMeta(ex: ExerciseWithSets): ExerciseWithSets {
-            val sessionBest =
-                ex.sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
-            return ex.copy(
-                isPrInSession = sessionBest > ex.historicalBest1RM && ex.historicalBest1RM > 0.0
-            )
-        }
-
-        if (isCompleted) {
-            if (isTopSet) {
-                val strategy = exercise.progressionStrategy as? ProgressionStrategy.RpeAuto
-                val hasCompletedAuto = exercise.sets.any { it.isAutoGenerated && it.isCompleted }
-                if (strategy != null && strategy.backoffSetCount > 0 && !hasCompletedAuto) {
-                    val oldAuto = exercise.sets.filter { it.isAutoGenerated && !it.isCompleted }
-                    backoffsToRemove.addAll(oldAuto.map { it.id })
-                    val metrics = ProgressionEngine.calculatePreviewBackoffs(
-                        set.weight,
-                        set.rpe ?: strategy.targetRpe,
-                        strategy,
-                    )
-                    val maxManualSet =
-                        exercise.sets.filter { !it.isAutoGenerated }.maxOfOrNull { it.setNumber }
-                            ?: 1
-
-                    // 🔥 FIX 5: Genbrug buildPreviewSetInputs for at garantere identisk TempID Space (1_000_000L)
-                    backoffsToPersist.addAll(
-                        buildPreviewSetInputs(
-                            metrics, exercise.exercise.id, maxManualSet + 1
-                        )
-                    )
-                }
-            }
-
-            // 🔥 BUG 4 FIX: Genberegn Volume/E1RM ved Toggle til Completed
-            val toggledSets = exercise.sets.map { s ->
-                if (s.id == setId) {
-                    val metrics = SetMetricsCalculator.calculate(s.weight, s.reps, s.rpe)
-                    s.copy(
-                        isCompleted = true,
-                        isAutoGenerated = false,
-                        volume = metrics.volume,
-                        estimated1RM = metrics.estimated1RM,
-                        // Same value the DB row gets. Without it the summary's end anchor is the
-                        // timestamp from the last PAGE LOAD, not from the last set logged.
-                        updatedAt = now
-                    )
-                } else s
-            }
-
-            val finalSets =
-                if (isTopSet) (toggledSets.filter { !it.isAutoGenerated || it.isCompleted } + backoffsToPersist).toImmutableList() else toggledSets.toImmutableList()
-            newExercises[exIndex] = refreshMeta(exercise.copy(sets = finalSets))
-            val updatedPage = page.copy(exercises = newExercises.toImmutableList())
-            val focusTarget = findNextTarget(updatedPage, exercise.exercise.id, setId)
-            val newVolume =
-                newExercises.sumOf { ex -> ex.sets.filter { it.isCompleted }.sumOf { it.volume } }
-            val manualSets = newExercises.flatMap { it.sets }.filter { !it.isAutoGenerated }
-            val allDone = manualSets.isNotEmpty() && manualSets.all { it.isCompleted }
-            return ToggleMutation(
-                newExercises.toImmutableList(),
-                newVolume,
-                focusTarget,
-                isFirstComplete,
-                backoffsToPersist,
-                backoffsToRemove,
-                false,
-                allDone
-            )
-        } else {
-            if (isTopSet) {
-                // 🔥 FIX 1: Tilføj strategy i scope for genberegning ved undo
-                val strategy = exercise.progressionStrategy as? ProgressionStrategy.RpeAuto
-                val hasCompletedAuto = exercise.sets.any { it.isAutoGenerated && it.isCompleted }
-
-                val oldAuto = exercise.sets.filter { it.isAutoGenerated && !it.isCompleted }
-                backoffsToRemove.addAll(oldAuto.map { it.id })
-
-                var cleanedSets = exercise.sets.filter { !it.isAutoGenerated || it.isCompleted }
-                    .map { s -> if (s.id == setId) s.copy(isCompleted = false, updatedAt = now) else s }
-                    .toMutableList()
-
-                // 🔥 FIX 1: Genberegn KUN hvis der ikke er completed auto-sæt
-                if (strategy != null && strategy.backoffSetCount > 0 && !hasCompletedAuto) {
-                    val metrics = ProgressionEngine.calculatePreviewBackoffs(
-                        set.weight,
-                        set.rpe ?: strategy.targetRpe,
-                        strategy,
-                    )
-                    val maxManualSet =
-                        cleanedSets.filter { !it.isAutoGenerated }.maxOfOrNull { it.setNumber } ?: 1
-                    val newBackoffs =
-                        buildPreviewSetInputs(metrics, exercise.exercise.id, maxManualSet + 1)
-                    cleanedSets.addAll(newBackoffs)
-                }
-
-                newExercises[exIndex] =
-                    refreshMeta(exercise.copy(sets = cleanedSets.toImmutableList()))
-                didUndoSet1 = true
-            } else {
-                val updatedSets =
-                    exercise.sets.map { s ->
-                        if (s.id == setId) s.copy(isCompleted = false, updatedAt = now) else s
-                    }.toImmutableList()
-                newExercises[exIndex] = refreshMeta(exercise.copy(sets = updatedSets))
-            }
-            val newVolume =
-                newExercises.sumOf { ex -> ex.sets.filter { it.isCompleted }.sumOf { it.volume } }
-            return ToggleMutation(
-                newExercises.toImmutableList(),
-                newVolume,
-                null,
-                false,
-                emptyList(),
-                backoffsToRemove,
-                didUndoSet1,
-                false
-            )
-        }
-    }
+    ): ToggleMutation = computeToggleMutationFor(
+        page, setId, isCompleted, activeFocusTarget, now, findNextTarget
+    )
 
     private val toggleMutex = Mutex()
 
