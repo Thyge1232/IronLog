@@ -9,6 +9,7 @@ import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsUiState
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
+import com.example.mymenuapp.ui.screens.analytics.KeyLiftE1rmTrend
 import com.example.mymenuapp.ui.screens.analytics.PrRow
 import com.example.mymenuapp.ui.screens.analytics.ProgressContent
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -59,6 +60,12 @@ class ProgressScreenScreenshotTest {
                 date = today.minusDays(11)
             )
         ),
+        keyLiftE1rm = mapOf(
+            1L to KeyLiftE1rmTrend(listOf(121f, 122f, 124f, 125f)),
+            2L to KeyLiftE1rmTrend(listOf(149.5f, 152f, 156f)),
+            3L to KeyLiftE1rmTrend(listOf(185f, 185f))
+        ),
+        hardSets = 412,
         recentPrs = listOf(
             PrRow(
                 exerciseId = 2L,
