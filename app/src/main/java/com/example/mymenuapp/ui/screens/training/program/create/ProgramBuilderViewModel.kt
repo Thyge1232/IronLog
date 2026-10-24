@@ -74,6 +74,7 @@ private data class ProgramSnapshot(
     val autoSyncTargets: Boolean,
     val blockType: BlockType,
     val weekInBlock: Int,
+    val currentWeek: Int,
     val progressionScheme: String,
     val restDaysPerRotation: Int
 )
@@ -83,8 +84,6 @@ enum class RetryAction { SAVE, REVERT }
 data class BuilderSnackbar(
     val message: String,
     val withUndo: Boolean = false,
-    // B-11: save-fejl → synlig retry. Was a Boolean, which named no operation — wiring it to one
-    // fixed method would have been right for the save path and silently wrong for the revert.
     val retry: RetryAction? = null
 )
 
@@ -171,7 +170,6 @@ class ProgramBuilderViewModel @Inject constructor(
 
     private var autoSaveJob: Job? = null
 
-    // ✅ FIX 4: Mutex forhindrer race mellem triggerAutoSave() og saveProgramFinal()
     private val saveMutex = Mutex()
 
     private val _invalidInputEvent = MutableSharedFlow<Unit>()
@@ -194,7 +192,6 @@ class ProgramBuilderViewModel @Inject constructor(
     private var nameEditOpen = false
     private var isSupplierEditSessionActive = false
 
-    // ── VOLUME-TARGETS-SSOT (dedupe hvis allerede til stede fra volume-targets-editor-runden) ──
     private val _baselines = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
     private val _hiddenMuscles = MutableStateFlow<Set<MuscleGroup>>(emptySet())
 
@@ -229,8 +226,6 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
-    // FUS-9c: openTargetEditor/closeTargetEditor/showTargetEditor er slettet — cockpittet
-    // hoster editoren selv med lokal state (WP3/WP4), så builder-flaget har ingen læsere.
     fun saveMuscleGroupTargets(targets: Map<MuscleGroup, Int>) {
         viewModelScope.launch {
             runCatching { targetRepository.saveTargets(targets) }
@@ -238,8 +233,6 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
-    // FUS-3 (fusionsplan §4): cockpittet hoster nu editoren selv — interfacet leverer
-    // data og skrivehandlinger fra eksisterende uiState-felter/metoder (ingen ny struktur).
     override fun currentBaselines(): Map<MuscleGroup, Int> = _uiState.value.muscleGroupTargetBaselines
     override fun hiddenMuscles(): Set<MuscleGroup> = _uiState.value.hiddenMuscleGroups
     override fun activeBlock(): BlockType? = _uiState.value.blockType
@@ -248,8 +241,6 @@ class ProgramBuilderViewModel @Inject constructor(
         viewModelScope.launch { userPrefsRepository.toggleMuscleVisibility(muscle) }
     }
 
-    // FUS-5 (fusionsplan §4/B5): CycleStrip er inspektion — her er skriveretten.
-    // Opslag i CyclePlan.cycle → eksisterende updatePeriodization (ingen ny struktur).
     override fun setProgramWeekIndex(cycleIndex: Int) {
         val week = CyclePlan.cycle.getOrNull(cycleIndex) ?: return
         updatePeriodization(week.block, _uiState.value.progressionScheme, week.weekInBlock)
@@ -258,18 +249,16 @@ class ProgramBuilderViewModel @Inject constructor(
     fun openVolumeCockpit() { _uiState.update { it.copy(showVolumeCockpit = true) } }
     fun closeVolumeCockpit() { _uiState.update { it.copy(showVolumeCockpit = false) } }
 
-    // FIX: Rettede type mismatch. Var tidligere `restDaysPerRotation = s.autoSyncTargets` (Boolean til Int)
     private fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
         days = s.days, programName = s.programName, autoSyncTargets = s.autoSyncTargets,
-        blockType = s.blockType, weekInBlock = s.weekInBlock, progressionScheme = s.progressionScheme,
-        restDaysPerRotation = s.restDaysPerRotation
+        blockType = s.blockType, weekInBlock = s.weekInBlock, currentWeek = s.currentWeek,
+        progressionScheme = s.progressionScheme, restDaysPerRotation = s.restDaysPerRotation
     )
 
     private var lastRestDaysPushTime = 0L
 
     override fun setRestDaysPerRotation(days: Int) {
-        // Punkt B: Tidsbaseret coalescing (1500ms) forhindrer oversvømmelse af undo-stakken
-        // under hold-to-repeat på Rest Days inline-stepperen.
+        // Coalesce a held stepper into one undo entry.
         val now = System.currentTimeMillis()
         if (now - lastRestDaysPushTime > 1_500L) {
             pushUndo()
@@ -298,14 +287,14 @@ class ProgramBuilderViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 days = snap.days, programName = snap.programName, autoSyncTargets = snap.autoSyncTargets,
-                blockType = snap.blockType, weekInBlock = snap.weekInBlock, progressionScheme = snap.progressionScheme,
+                blockType = snap.blockType, weekInBlock = snap.weekInBlock,
+                currentWeek = snap.currentWeek,
+                progressionScheme = snap.progressionScheme,
                 restDaysPerRotation = snap.restDaysPerRotation,
                 activeInput = null, isDirty = true, canSave = evaluateCanSave(snap.programName, snap.days)
             )
         }
-        // Undo is now the only way back, so it has to reach the database. Without this it rolled
-        // the screen back and left the autosaved version standing — the next edit would then
-        // write the undone state's successor over a program the user believed was restored.
+        // Undo must persist, or the pre-undo autosave stands on disk.
         triggerAutoSave()
     }
 
@@ -458,12 +447,6 @@ class ProgramBuilderViewModel @Inject constructor(
         finalizeUndo()
         pushUndo()
         _uiState.update { it.copy(activeInput = ActiveInputTarget(dayId, slotId, field)) }
-    }
-
-    fun onToggleAutoSync(enabled: Boolean) {
-        pushUndo()
-        _uiState.update { it.copy(autoSyncTargets = enabled, isDirty = true) }
-        triggerAutoSave()
     }
 
     fun onNumpadInput(value: String) {
@@ -697,7 +680,29 @@ class ProgramBuilderViewModel @Inject constructor(
         progressionScheme: String,
         weekInBlock: Int
     ) {
-        // #10: pushUndo sikrer at uge- og blokskift kan rulles tilbage
+        applyPeriodization(blockType, progressionScheme, weekInBlock, advance = false)
+    }
+
+    fun advancePeriodization() {
+        val state = _uiState.value
+        val nextWeek = state.weekInBlock + 1
+        val rollsOver = nextWeek > state.blockType.maxWeeks
+        val nextBlock = if (rollsOver) state.blockType.nextBlock() else state.blockType
+        applyPeriodization(
+            blockType = nextBlock,
+            progressionScheme = state.progressionScheme,
+            weekInBlock = if (rollsOver) 1 else nextWeek,
+            advance = true
+        )
+    }
+
+    private fun applyPeriodization(
+        blockType: BlockType,
+        progressionScheme: String,
+        weekInBlock: Int,
+        advance: Boolean
+    ) {
+        // pushUndo makes week and block changes undoable.
         pushUndo()
         _uiState.update { state ->
             val safeWeekInBlock = weekInBlock.coerceIn(1, blockType.maxWeeks)
@@ -721,7 +726,8 @@ class ProgramBuilderViewModel @Inject constructor(
                 showPeriodizationSheet = false,
                 isDirty = true,
                 days = updatedDays,
-                weekInBlock = safeWeekInBlock
+                weekInBlock = safeWeekInBlock,
+                currentWeek = if (advance) state.currentWeek + 1 else state.currentWeek
             )
         }
         triggerAutoSave()
@@ -1131,7 +1137,6 @@ class ProgramBuilderViewModel @Inject constructor(
             hiddenMuscles = st.hiddenMuscleGroups
         ) }.distinctUntilChanged()
 
-    // #9: finishSupplierEditSession rydder sessionsflag og foretager finalizeUndo
     override fun finishSupplierEditSession() {
         if (isSupplierEditSessionActive) {
             isSupplierEditSessionActive = false
@@ -1143,7 +1148,6 @@ class ProgramBuilderViewModel @Inject constructor(
         _uiState.update { it.copy(expandedDayId = dayId) }
     }
 
-    // #9: updateSlotSets pusher kun undo på første ændring i en aktiv session
     override fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) {
         val clamped = newSets.coerceAtLeast(1)
         if (!isSupplierEditSessionActive) {
