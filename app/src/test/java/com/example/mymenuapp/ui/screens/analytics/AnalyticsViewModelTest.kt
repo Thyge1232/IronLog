@@ -90,6 +90,7 @@ class AnalyticsViewModelTest {
         // en kastet exception, har hele init-pipelinen (alle setup*-flows) samlet tomme data.
         assertFalse(vm.uiState.value.isLoading)
         assertNull(vm.uiState.value.errorMessage)
+        assertEquals(ChartPeriod.LAST_12_WEEKS, vm.uiState.value.selectedPeriod)
     }
 
     @Test
@@ -181,5 +182,14 @@ class AnalyticsViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals(5000f, vm.uiState.value.latestVolumeTonnage!!, 0.001f)
+    }
+
+    @Test
+    fun `6M period starts the window 26 weeks back on a Monday`() {
+        val vm = createVm()
+        val expected = LocalDate.now().minusWeeks(26)
+            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
+        assertEquals(expected, vm.windowStart(ChartPeriod.LAST_6_MONTHS))
     }
 }

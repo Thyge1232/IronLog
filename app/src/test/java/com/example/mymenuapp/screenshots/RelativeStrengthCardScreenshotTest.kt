@@ -31,16 +31,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-/**
- * PR-07's card, on data that contains the one shape the owner's own history does not.
- *
- * Every completed session since 2025-02-01 carries a measured bodyweight, so on the real device
- * the interpolation never fires and the line never breaks. Both are still rules the card has to
- * render correctly the day a stretch goes unlogged — this is where they can be seen.
- *
- * The date is pinned. Otherwise the week labels and the window's right edge move daily and the
- * image never matches twice.
- */
+/** Pinned date and a four-week weigh-in gap — the one shape the owner's own history never has. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -50,12 +41,9 @@ class RelativeStrengthCardScreenshotTest {
     val compose = createComposeRule()
 
     private val today = LocalDate.of(2026, 3, 30)          // a Monday
-    private val start = today.minusWeeks(12)               // ChartPeriod.LAST_3_MONTHS
+    private val start = today.minusWeeks(12)               // ChartPeriod.LAST_12_WEEKS
 
-    /**
-     * Twelve weeks: weigh-ins twice a week, then a four-week hole that exceeds the ceiling, then
-     * weigh-ins again. Sessions run throughout, so the middle stretch has lifts with no weight.
-     */
+    /** Twelve weeks: weigh-ins, a four-week hole over the ceiling, then weigh-ins again. */
     private val weighIns: List<BodyweightReading> = buildList {
         for (day in 0..28 step 3) add(BodyweightReading(start.plusDays(day.toLong()), 84f - day * 0.05f))
         for (day in 56..84 step 3) add(BodyweightReading(start.plusDays(day.toLong()), 81f - (day - 56) * 0.04f))
@@ -75,7 +63,7 @@ class RelativeStrengthCardScreenshotTest {
         points = sessions,
         weighIns = weighIns,
         startDate = start,
-        periodWeeks = ChartPeriod.LAST_3_MONTHS.weeks,
+        periodWeeks = ChartPeriod.LAST_12_WEEKS.weeks,
         today = today
     )
 
@@ -83,15 +71,12 @@ class RelativeStrengthCardScreenshotTest {
         runBlocking { producer.runTransaction { relativeStrengthSeries(trend) } }
     }
 
-    /**
-     * A2: one session is one ratio point, and a one-point line draws nothing. The card must drop
-     * the ratio layer, its right axis and its legend entry rather than framing an empty curve.
-     */
+    /** A2: one ratio point draws nothing — the card must drop the ratio layer, its axis and legend. */
     private val oneSessionTrend = RelativeStrengthCalculator.compute(
         points = listOf(sessions.first()),
         weighIns = weighIns,
         startDate = start,
-        periodWeeks = ChartPeriod.LAST_3_MONTHS.weeks,
+        periodWeeks = ChartPeriod.LAST_12_WEEKS.weeks,
         today = today
     )
 
@@ -108,7 +93,7 @@ class RelativeStrengthCardScreenshotTest {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 RelativeStrengthCard(
                     uiState = AnalyticsUiState(
-                        selectedPeriod = ChartPeriod.LAST_3_MONTHS,
+                        selectedPeriod = ChartPeriod.LAST_12_WEEKS,
                         relativeStrength = state
                     ),
                     relativeStrengthModelProducer = modelProducer,
@@ -125,16 +110,9 @@ class RelativeStrengthCardScreenshotTest {
         state: com.example.mymenuapp.domain.RelativeStrengthTrend = trend,
         modelProducer: CartesianChartModelProducer = producer
     ) {
-        // Inspection mode is what makes this test order-independent, and it is not cosmetic.
-        // Vico hands the model to the host over `Dispatchers.Default`
-        // (`CartesianChartModelProducer.getDispatcher`), a real thread pool that neither
-        // `waitForIdle` nor Roborazzi can wait for — so the capture raced the model and could win,
-        // writing a card with its heading, figure and legend around an empty plot. Measured:
-        // `DesignSystemScreenshotTest`'s `tokenSheet_*`/`numpad_*` running first lost the race for
-        // this class's FIRST test, while the class alone passed. `LocalInspectionMode` is Vico's
-        // own synchronous path — registration under `runBlocking` on `Unconfined`, diff animation
-        // skipped — so the model is set during composition. Rejected: `forkEvery = 1` (hides the
-        // race, slows the suite) and a sleep before the capture (still a race, just a longer one).
+        // LocalInspectionMode is Vico's synchronous path; without it the capture races the model on
+        // Dispatchers.Default and writes an empty plot around the heading and legend. Rejected:
+        // forkEvery = 1 (hides the race) and a sleep before the capture (still a race).
         compose.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 IronLogTheme(darkTheme = dark) { Card(state, modelProducer) }
