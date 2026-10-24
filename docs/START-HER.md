@@ -2,26 +2,27 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via `opencode run` (skill `skriv-brief` §Opencode). Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-23
+## 0. Status ved sessionsskifte, 2026-10-24
 
-- **Stand & Worktrees:** `main` @ denne commit (efter `ce900f5`), 152 commits foran `origin/main` (ikke pushet). `git worktree list`: `E:/Ironlog` (`main`) + `E:/ironlog-redesign` (`redesign` @ `0a96b0b`, langlivet; mangler docs-commits fra `main` efter `37365b9`). Skærmoptagelser (41 MB, uden for repo): `E:/ironlog-redesign-evidence/screens/index.md`. Mapperester at slette manuelt: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`, `E:/sl-misc-review-tmp.txt`.
-- **Testtal & Porte:** fuld port (`testDebugUnitTest assembleDebug verifyDesign printTestCount`) på `af6f26b`: **1101 tests / 106 suites, 0 fejl, 0 ændrede goldens**. `redesign`: kun `assembleDebug` kørt (grøn). Siden `af6f26b` kun docs/skills ændret.
-- **Udført 2026-10-23:**
-  - Fase 0 lukket: 0.1 logik-inventar v3, 0.2 karakteriseringstests, spor A–F (S3-01, SYS-01/06, L-02, AN-01, PR-05, SYS-02, S3-03, PR-02, PR-04, SYS-07) — `docs/redesign/implementation_log.md`.
-  - Gren `redesign` `0a96b0b` (RD-R5: `com.example.ironlog.redesign`, "IronLog Redesign").
-  - Målbillede v1 godkendt (beslutning 11, 10b): `docs/redesign/handoffs/maalbillede-v1/` + https://claude.ai/artifact/LnhuoowSFybf9VSzSdmzk7.
-  - Skills: ny `skriv-brief`; builder-skills uden Gradle/`docs/`; `laeg-agentarbejde-ind`/`levering-og-efterproevning` efter målt arbejdsgang; `holistic-app-review` + `training-product-review` slettet. `AGENTS.md` 22,8 → 17,2 KB. Skabeloner §1b, §7–§13; §10 slutter med "Ikke tjekket / risiko".
+- **Stand & Worktrees:** `main` @ denne commit (efter `c90d40a`), ikke pushet. `redesign` @ `4c730a8` (`E:/ironlog-redesign`). Åbne agent-worktrees: `E:/ironlog-rd1-{builder,today-chrome,progress-screen}` (arbejde i gang) og `E:/ironlog-rd1-{progress-period,sheets,today-card,shell}` (flettet, oprydning efter fuld port, `laeg-agentarbejde-ind` §4).
+- **Testtal & Porte:** `main` uændret siden `af6f26b` (1101 tests / 106 suites). `redesign`: kun `compileDebugKotlin` grøn efter hver fletning + berørte tests pr. gren; fuld port `[UMÅLT]`.
+- **Udført 2026-10-24:**
+  - Runde 1 (plan: `docs/redesign/implementation_log.md` på `redesign`): G1, P, T1, S flettet (`6b55a58`, `cfd8bd3`, `6acd2c8`, `f791cee`); kandidatfund i samme log (`4c730a8`).
+  - Flash-model: `AGENTS.md` Flash-rækken (`1d1f5c4`, `0362600`); opencode Go *Extra Usage* slået til af ejer.
+  - Regler: `c2ae000` (svækkede tests + rød test før fix), `e895115` (brief henviser til skill/§1b), `c90d40a` (skriv aldrig noget to gange).
 
 ## Åbent / Næste handling
 
-1. **Start implementering af redesignet (ejer 2026-10-23):** på `E:/ironlog-redesign` først `git merge main`, derefter skill `planlaegning`: runde 1 = målbilledets skærme (beslutning 1–11, `docs/redesign/owner_decisions.md`) som handoffs i `docs/redesign/handoffs/`, opdelt i opencode-spor (skal skrives: rækkefølge og filgrænser). Kræver ejerens "Go" på planen.
-2. **Telefonen:** intet installeres uden ejerens ord (RD-R5). Den nye app kan ligge ved siden af den gamle; data kopieres via backup → gendan `[UMÅLT]` i den nye app.
-3. Kandidatfund `[ÅBEN]` (6 i alt, `bash tools/open-items.sh`): bl.a. næste dag opdateres ikke ved afsluttet workout, S3-01 uden golden, `AdjustTarget` uden `slotId`.
-4. Ikke tegnet i målbilledet: Exercises-fanen, redigeringsark for øvelse, "Change block or week…".
-5. Udskudt: struktur (4 mappe≠package, 14 migrationsnavne), `docs/modalsheets/implementation_log.md`-kandidater, `LocalDate.now()` → injiceret tid.
+1. **Runde 1 færdig:** T2 (`agents/rd1-today-chrome`, Nemotron-bygget, frisk Opus-review i gang ved overlevering) → compile + berørte tests → flet. B (`agents/rd1-builder`) og G2 (`agents/rd1-progress-screen`, base `f791cee`) kører i opencode (`oc-rd1-*.jsonl` i sessionens scratchpad) → `laeg-agentarbejde-ind`.
+2. **Fuld port på `redesign`** efter sidste fletning; tæl røde goldens og registrér i `docs/baseline.md` §3 (re-record kræver ejer). Derefter oprydning af worktrees.
+3. **Ejer:** beslutning 2b (`WorkoutSessionViewModel.kt:3010`, RD-R2) og kandidatfund fra runde 1 (`bash tools/open-items.sh`).
+4. **Telefonen:** intet installeres uden ejerens ord (RD-R5); backup → gendan i den nye app `[UMÅLT]`.
+5. Ikke tegnet i målbilledet: Exercises-fanen, redigeringsark for øvelse, "Change block or week…". Udskudt: struktur, `LocalDate.now()` → injiceret tid.
 
 ## Nye fælder
 
+- Opencode-gratiskvoten deles af parallelle spor (6 spor brugte den på ~15 min); rate-limit nulstilles kl. 02:00. Nemotron leverede falske commit-påstande og fjernede Edit/Delete workout → afvist.
+- Reviewer-rettelser kan bryde compile (S: `onOpenSettings` ikke sendt videre) → kør compile efter reviewerens commit, før fletning.
 - Fjern worktrees med `Remove-Item -LiteralPath "\\?\E:\ironlog-<slug>"` (stier > 260 tegn i `build/`); en variabel i `\\?\$p` blokeres (`laeg-agentarbejde-ind` §4).
 - Brief-filer skrives med `Write`, ikke heredoc i Bash (markdown-citationstegn knækker den).
 - Mutationstjek: en mutation, der kun afviger på en mandag/kant, giver falsk grøn — vend reglen til den gamle fejl (`laeg-agentarbejde-ind` §1.3).
