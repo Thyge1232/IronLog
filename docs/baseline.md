@@ -24,8 +24,8 @@ Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 10
 
 | Målt | Røde goldens | Kommando | Årsag | Re-record når |
 |---|---|---|---|---|
-| 2026-10-24 | **0 / 73** (runde 6: progress-screen ×2 re-recordet `b38502d`, AUTO-BESLUTTET) | fuld port på `redesign` @ `b38502d` | G: Key lifts "Edit", Whole body "Log weight" | — |
-| 2026-10-24 | **0 / 73** (runde 5: 12 slettede med `AnalyticsScreen.kt`, 4 re-recordet `08359e9`, AUTO-BESLUTTET) | fuld port på `redesign` @ `08359e9` | B2 progression-ark ×2 (ny række), D workout-session-active ×2 (sætkolonne 72dp) | — |
+| 2026-10-24 | **0 / 73** (runde 6: progress-screen ×2 re-recordet `b38502d`, ejer-godkendt) | fuld port på `redesign` @ `b38502d` | G: Key lifts "Edit", Whole body "Log weight" | — |
+| 2026-10-24 | **0 / 73** (runde 5: 12 slettede med `AnalyticsScreen.kt`, 4 re-recordet `08359e9`, ejer-godkendt) | fuld port på `redesign` @ `08359e9` | B2 progression-ark ×2 (ny række), D workout-session-active ×2 (sætkolonne 72dp) | — |
 | 2026-10-24 | **0 / 85** (runde 3: 12 re-recordet, beslutning 16) | `verifyRoborazziDebug printTestCount` (`1156 tests, 0 failed`) | `recordRoborazziDebug` (præcis de 12 fra rækken nedenfor) | næste redesign-runde |
 | 2026-10-24 | **12 / 85** | fuld port på `redesign` @ `cb381d1` | runde 3 spor A (etiketter: program-builder ×2, program-builder-edit-sheet ×2, workout-session-active ×2, workout-session-collapsed ×2, workout-calendar ×2 — calendar målt rød på `rd3-a` alene) + C (progress-screen ×2: sparkline, Hard sets) | ejer godkender runde 3 |
 | 2026-10-24 | **0 / 85** (runde 2: 11 re-recordet, beslutning 15) | `verifyRoborazziDebug` i fuld port (`1131 tests, 0 failed`) | `recordRoborazziDebug` (15 ændrede + 15 nye; JVM-exit 1 efter skrivning, verify grøn) | næste redesign-runde |
