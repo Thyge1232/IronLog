@@ -24,6 +24,7 @@ En plan er en **arbejdsordre**: en session eller subagent uden denne samtale ska
      - **Afhængigheder:** hvilke trin der skal lande først, og hvilke der kan køre parallelt i separate worktrees (`bash tools/new-worktree.sh <slug>`). Rører to spor samme fil/ViewModel, kører de i rækkefølge (`A → B`).
      - **Risiko:** hvordan trinnet kan fejle tavst (fx kaldsvej uden skriver, manglende `Flow`-stub i `init{}`, `Locale`-komma, `Float` gennem `formatWeight`, Roborazzi-golden påvirket).
    - **Færdig når:** hvert trin har de fire felter og peger på det konkrete problem, det løser (`AGENTS.md` §3 *Pragmatisk før overkompliceret*).
+   - **Megafiler deles løbende:** mål `find app/src/main -name '*.kt' -exec wc -l {} + | sort -rn | awk '$1>1000'`. Rører en runde en fil > 1.000 linjer (undtaget seed-data), er rundens første spor en opdeling af netop den fil: ren flyt, ingen adfærd, berørte tests uændrede og grønne, hver ny fil < 800 linjer. ViewModels deles efter en køreplansrække (`R<n>`), aldrig som sidegevinst i et feature-spor.
 
 3. **Skriv skarpt acceptkriterium pr. trin (3 linjer):**
    - **Kriterium:** målbar tilstand eller tal (fx *"mutation i X giver præcis 1 rød test"*, *"0 hits i `detect_antipatterns.py`"*, *"alle 3 porte grønne, 0 ændrede goldens"*).
