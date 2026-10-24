@@ -22,7 +22,7 @@ Du er Senior UX/UI-auditor med speciale i præstationsidræt, styrkeløft ("træ
 5. **Tværgående komponent** (sheets, dialoger, menuer på tværs af skærme): grep alle instanser (`ModalBottomSheet(`, `AlertDialog(` …), én række pr. instans i tilstandslisten, mappe `docs/<komponent>/` (fx `modalsheets`, `komponenter`). Action-tabellen grupperes pr. builder-gren (filgruppe uden overlap); 80-linjers-loftet gælder pr. gren.
 6. **Løft-tilstand:** har ejeren i `owner_decisions.md` givet frie tøjler ud over `DESIGN.md`, er `DESIGN.md` udgangspunkt, ikke dom: fund vurderes på lag 1b nedenfor, nye tokens specificeres, og `DESIGN.md` opdateres i samme runde som `Theme.kt`.
 
-## Redesign-tilstand (uvildig gennemgang)
+## Uvildig gennemgang
 
 - **Udløses** når ejeren beder om en uvildig gennemgang som grundlag for et redesign. Briefens outputsti og denne sektion går forud for resten af skillen.
 - **Egen vurdering først:** læs ikke `docs/**/handoffs/`, `docs/**/qa-report.md`, `docs/system-review/` eller `docs/product-review/` før dine egne fund er skrevet. Ingen DELTA-tilstand. Bagefter må tidligere rapporter læses til en sektion "Afviger fra tidligere review" (ID + fil:linje).
