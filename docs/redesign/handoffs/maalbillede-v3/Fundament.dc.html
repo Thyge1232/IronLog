@@ -15,7 +15,7 @@ a{color:#1F6FE5}a:hover{color:#0B3A80}
 h2{margin:0}
 </style>
 </helmet>
-<div style="width: 1330px; height: 1360px; box-sizing: border-box; padding: 48px; background: #F7F8FA; color: #14171C; font-family: 'Roboto Flex', sans-serif; display: flex; flex-direction: column; gap: 32px">
+<div style="width: 1330px; height: 1500px; box-sizing: border-box; padding: 48px; background: #F7F8FA; color: #14171C; font-family: 'Roboto Flex', sans-serif; display: flex; flex-direction: column; gap: 32px">
 
   <section style="display: flex; flex-direction: column; gap: 16px">
     <h2 style="font-size: 22px; font-weight: 700">Farveroller (M3) · C1 Slate &amp; Blue · seed #4C9AFF, neutral slate</h2>
@@ -23,7 +23,7 @@ h2{margin:0}
       <div style="padding: 16px; border-radius: 28px; background: #121418; display: flex; flex-direction: column; gap: 12px">
         <span style="font-size: 14px; font-weight: 600; color: #E6E8EC">Mørkt (standard)</span>
         <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
-          <sc-for list="{{dark}}" as="c" hint-placeholder-count="28">
+          <sc-for list="{{dark}}" as="c" hint-placeholder-count="36">
             <div style="height: 56px; border-radius: 12px; padding: 8px; box-sizing: border-box; background: {{c.bg}}; color: {{c.fg}}; border: 1px solid #3A404A; display: flex; flex-direction: column; justify-content: space-between">
               <span style="font-size: 12px; font-weight: 600">{{c.role}}</span>
               <span style="font-family: 'Roboto Mono', monospace; font-size: 11px">{{c.bg}}</span>
@@ -34,7 +34,7 @@ h2{margin:0}
       <div style="padding: 16px; border-radius: 28px; background: #FFFFFF; border: 1px solid #C3C8D0; display: flex; flex-direction: column; gap: 12px">
         <span style="font-size: 14px; font-weight: 600">Lyst</span>
         <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
-          <sc-for list="{{light}}" as="c" hint-placeholder-count="28">
+          <sc-for list="{{light}}" as="c" hint-placeholder-count="36">
             <div style="height: 56px; border-radius: 12px; padding: 8px; box-sizing: border-box; background: {{c.bg}}; color: {{c.fg}}; border: 1px solid #C3C8D0; display: flex; flex-direction: column; justify-content: space-between">
               <span style="font-size: 12px; font-weight: 600">{{c.role}}</span>
               <span style="font-family: 'Roboto Mono', monospace; font-size: 11px">{{c.bg}}</span>
@@ -43,7 +43,7 @@ h2{margin:0}
         </div>
       </div>
     </div>
-    <span style="font-size: 13px; color: #555D6B">Tilnærmelser. Ved implementering genereres de eksakte toner af material-kolor ud fra samme seed (variant Fidelity for primary, neutral slate for surfaces).</span>
+    <span style="font-size: 13px; color: #555D6B">* = udvidet rolle (ikke i M3). Værdierne hardcodes som darkColorScheme()/lightColorScheme() i Theme.kt (ingen generering). surfaceTint = primary. Kontrast målt med Raven.</span>
   </section>
 
   <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
@@ -106,7 +106,7 @@ h2{margin:0}
   </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1360}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1500}}'>
 class Component extends DCLogic {
   renderVals() {
     var D = '#E6E8EC', K = '#121418', W = '#FFFFFF', I = '#14171C';
@@ -119,26 +119,30 @@ class Component extends DCLogic {
         sw('error', '#FFB4AB', '#690005'), sw('onError', '#690005', D), sw('errorContainer', '#93000A', '#FFDAD6'), sw('onErrorCont.', '#FFDAD6', K),
         sw('surfCont.Lowest', '#0D0F12', D), sw('surface', '#121418', D), sw('surfCont.Low', '#171A1F', D), sw('surfContainer', '#1C2026', D),
         sw('surfCont.High', '#262B33', D), sw('surfCont.Highest', '#30363F', D), sw('onSurface', '#E6E8EC', K), sw('onSurfVariant', '#A3AAB5', K),
-        sw('outline', '#6B7380', K), sw('outlineVariant', '#3A404A', D), sw('inverseSurface', '#E6E8EC', K), sw('inversePrimary', '#1F6FE5', W)
+        sw('outline', '#808A99', K), sw('outlineVariant', '#3A404A', D), sw('inverseSurface', '#E6E8EC', K), sw('inversePrimary', '#1560D0', W),
+        sw('warning*', '#F5B83D', '#3D2A00'), sw('onWarning*', '#3D2A00', D), sw('warningCont.*', '#4A3800', '#FFE08A'), sw('onWarningCont.*', '#FFE08A', K),
+        sw('inverseOnSurf.', '#2A2F36', D), sw('surfaceDim', '#121418', D), sw('surfaceBright', '#363C45', D), sw('scrim', '#000000', D)
       ],
       light: [
-        sw('primary', '#1F6FE5', W), sw('onPrimary', '#FFFFFF', I), sw('primaryContainer', '#DCE9FF', '#0B3A80'), sw('onPrimaryCont.', '#0B3A80', W),
-        sw('secondary', '#4F5B6E', W), sw('onSecondary', '#FFFFFF', I), sw('secondaryCont.', '#DDE3EC', '#1A2433'), sw('onSecondaryCont.', '#1A2433', W),
+        sw('primary', '#1560D0', W), sw('onPrimary', '#FFFFFF', I), sw('primaryContainer', '#DCE9FF', '#0B3A80'), sw('onPrimaryCont.', '#0B3A80', W),
+        sw('secondary', '#4F5B6E', W), sw('onSecondary', '#FFFFFF', I), sw('secondaryCont.', '#D3DEEE', '#1A2433'), sw('onSecondaryCont.', '#1A2433', W),
         sw('tertiary', '#0B7A53', W), sw('onTertiary', '#FFFFFF', I), sw('tertiaryCont.', '#C9F2E0', '#0B5A3D'), sw('onTertiaryCont.', '#0B5A3D', W),
         sw('error', '#BA1A1A', W), sw('onError', '#FFFFFF', I), sw('errorContainer', '#FFDAD6', '#410002'), sw('onErrorCont.', '#410002', W),
-        sw('surfCont.Lowest', '#FFFFFF', I), sw('surface', '#F7F8FA', I), sw('surfCont.Low', '#F1F3F6', I), sw('surfContainer', '#EEF1F5', I),
-        sw('surfCont.High', '#E3E7ED', I), sw('surfCont.Highest', '#DEE2E8', I), sw('onSurface', '#14171C', W), sw('onSurfVariant', '#555D6B', W),
-        sw('outline', '#7A8291', W), sw('outlineVariant', '#C3C8D0', I), sw('inverseSurface', '#2A2F36', W), sw('inversePrimary', '#4C9AFF', K)
+        sw('surfCont.Lowest', '#FFFFFF', I), sw('surface', '#F9FAFB', I), sw('surfCont.Low', '#F3F5F8', I), sw('surfContainer', '#E6E9EE', I),
+        sw('surfCont.High', '#DEE3EA', I), sw('surfCont.Highest', '#D5DBE3', I), sw('onSurface', '#14171C', W), sw('onSurfVariant', '#555D6B', W),
+        sw('outline', '#6F7787', W), sw('outlineVariant', '#C3C8D0', I), sw('inverseSurface', '#2A2F36', W), sw('inversePrimary', '#4C9AFF', K),
+        sw('warning*', '#8A5A00', W), sw('onWarning*', '#FFFFFF', I), sw('warningCont.*', '#FFE08A', '#2B1D00'), sw('onWarningCont.*', '#2B1D00', W),
+        sw('inverseOnSurf.', '#EEF1F5', I), sw('surfaceDim', '#D9DEE5', I), sw('surfaceBright', '#F9FAFB', I), sw('scrim', '#000000', W)
       ],
       sem: [
-        { c: '#4C9AFF', k: 'Aktivt sæt, timer, primær knap', v: 'primary (+ 16 % alpha på aktive celler)' },
-        { c: '#34D399', k: 'Færdigt sæt', v: 'tertiary — kun flueben; rækken dæmpes til onSurfaceVariant' },
-        { c: '#0F3B2C', k: 'PR', v: 'tertiaryContainer-mærke med onTertiaryContainer-tekst' },
-        { c: '#2E3542', k: 'Valgt fane, filter', v: 'secondaryContainer (ikke accent)' },
-        { c: '#F5B83D', k: 'Advarsel', v: 'under mål, under foreskrevet vægt' },
-        { c: '#FFB4AB', k: 'Fejl, slet', v: 'error' },
-        { c: '#A3AAB5', k: 'Venter, deload', v: 'onSurfaceVariant + outline' },
-        { c: '#0E2A4A', k: 'Blokke', v: 'Akkum. primaryCont. · Intens. primary · Peak advarsel · Deload neutral' }
+        { c: '#4C9AFF', k: 'Fokus og interaktion', v: 'primary: aktivt sæt, timer, primær handling, link' },
+        { c: '#34D399', k: 'Færdig, PR, fremgang', v: 'tertiary: flueben, PR-mærke, positivt delta' },
+        { c: '#2E3542', k: 'Valgt fane, filter, periode, fase', v: 'secondaryContainer (ikke accent)' },
+        { c: '#F5B83D', k: 'Advarsel', v: 'warning* + ikon: under mål, under foreskrevet vægt' },
+        { c: '#FFB4AB', k: 'Fejl, slet', v: 'error; tilbagegang vises neutralt, ikke rødt' },
+        { c: '#A3AAB5', k: 'Venter, data-linjer, deload', v: 'onSurfaceVariant + outline' },
+        { c: '#1C2026', k: 'Flader (ens i begge temaer)', v: 'baggrund surface · kort surfaceContainer · celler Highest · timer-bar High' },
+        { c: '#30363F', k: 'Blokke', v: 'navngivet chip i secondaryContainer — ingen farvekode' }
       ],
       type: [
         { sample: '1:42', size: '48px', w: 800, wd: '130%', spec: 'display 48/52 · 800 · timer' },
@@ -153,14 +157,18 @@ class Component extends DCLogic {
       space: [4, 8, 12, 16, 24, 32, 48].map(function (v) { return { v: String(v), px: v + 'px' }; }),
       radius: [6, 12, 16, 20, 28, 24].map(function (v, i) { return { v: i === 5 ? 'pill' : String(v), px: v + 'px' }; }),
       rules: [
-        { k: 'Én accent', v: 'Blå kun på aktivt sæt, timer og primær handling. Grøn kun på færdig/PR.' },
-        { k: 'Færdigt dæmpes', v: 'Udførte sæt træder tilbage; det næste sæt er det lyseste på skærmen.' },
-        { k: '≤ 10 farver pr. skærm', v: 'Pressed/disabled som alpha af en rolle, aldrig ny hex.' },
-        { k: '≤ 2 handlinger pr. kort', v: 'Én primær, én valgfri sekundær; resten i ⋮ eller ark.' },
-        { k: '48dp touch', v: 'Ydre mål 48dp; visuel celle må være 44dp.' },
-        { k: 'Tal er tabulære', v: 'tnum på kg/reps/RPE/tid, så rækker ikke hopper.' },
-        { k: 'Tonale flader', v: 'Dybde via surfaceContainer-trin; neutral slate uden farvestik.' },
-        { k: 'Kontrast AA', v: 'Tekst ≥ 4,5:1 i begge temaer; store tal ≥ 3:1; ikoner ≥ 3:1.' }
+        { k: 'Én accent', v: 'Blå = fokus og interaktion. Valg (fane, filter, periode) bruger secondaryContainer.' },
+        { k: 'Grøn = fremgang', v: 'Færdig, PR og positivt delta. Tilbagegang neutral, aldrig rød.' },
+        { k: 'Kun M3-roller', v: 'Aldrig rå hex; pressed/disabled som alpha af en rolle. Udvidet: warning.' },
+        { k: 'Status aldrig kun farve', v: 'Form eller tekst bærer betydningen: cirkel/firkant/cookie, navngivne blokke, ikon på advarsel.' },
+        { k: 'Tommelzone', v: 'Handlinger under logning i nederste halvdel: timer-bar, sæt-knap til højre.' },
+        { k: 'Fortryd frem for bekræft', v: 'Ingen dialog under træning; slet og færdig fortrydes via snackbar.' },
+        { k: 'Touch 48 / 56dp', v: '48dp minimum; 56dp på sæt færdigt, steppere og timer-knapper.' },
+        { k: 'Kontrast', v: 'Tekst 4,5:1; kg/reps/RPE ≥ 7:1; stor tekst (≥ 24px / ≥ 18,66px fed) 3:1; ringe, ikoner og kanter ≥ 3:1 mod fladen (outline, aldrig outlineVariant).' },
+        { k: 'Næste sæt har højest kontrast', v: 'Færdige sæt dæmpes; aktivt sæt bredest og størst.' },
+        { k: 'Tal', v: 'Tabulære cifre; vægte kun 500 · 650 · 800; GRAD −25 i mørkt.' },
+        { k: 'Tonal mapping', v: 'Samme rolle pr. element i begge temaer; lyst: kort har 1px outlineVariant-kant mod genskin.' },
+        { k: '4dp-gitter', v: 'Afstand kun 4 · 8 · 12 · 16 · 24 · 32 · 48.' }
       ]
     };
   }

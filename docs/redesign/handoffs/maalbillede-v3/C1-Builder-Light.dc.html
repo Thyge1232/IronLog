@@ -8,7 +8,7 @@
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght,GRAD@8..144,25..151,100..1000,-200..150&amp;display=swap">
 <style>
 body{margin:0}
 a{color:inherit}
@@ -16,55 +16,55 @@ h1,h2{margin:0}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 </style>
 </helmet>
-<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{p.bg}}; color: {{p.text}}; font-family: 'Roboto Flex', sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{p.bg}}; color: {{p.text}}; font-family: 'Roboto Flex', sans-serif; font-variation-settings: 'GRAD' {{p.grad}}; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
   <header style="padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 4px">
     <span style="font-size: 14px; color: {{p.muted}}">Program Builder</span>
-    <h1 style="font-size: 28px; font-weight: 700; font-stretch: 115%; letter-spacing: -0.01em">Push · Pull · Legs</h1>
+    <h1 style="font-size: 28px; font-weight: 650; font-stretch: 115%; letter-spacing: -0.01em">Push · Pull · Legs</h1>
     <div style="display: flex; gap: 8px; align-items: center; padding-top: 4px">
-      <span style="height: 28px; padding: 0 12px; border-radius: 14px; background: {{p.timerBg}}; color: {{p.timerLabel}}; font-size: 12px; font-weight: 700; display: flex; align-items: center">Accumulation · week 2/4</span>
+      <span style="height: 28px; padding: 0 12px; border-radius: 14px; background: {{p.timerBg}}; color: {{p.timerLabel}}; font-size: 12px; font-weight: 650; display: flex; align-items: center">Accumulation · week 2/4</span>
       <span style="font-size: 13px; color: {{p.muted}}">Saved</span>
     </div>
   </header>
 
   <div role="group" aria-label="Day" style="margin: 8px 16px 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
     <sc-for list="{{days}}" as="d" hint-placeholder-count="4">
-      <button aria-pressed="{{d.sel}}" style="height: 48px; border-radius: {{d.r}}; background: {{d.bg}}; color: {{d.fg}}; font-size: 14px; font-weight: 600">{{d.name}}</button>
+      <button aria-pressed="{{d.sel}}" style="height: 48px; border-radius: {{d.r}}; background: {{d.bg}}; color: {{d.fg}}; font-size: 14px; font-weight: 650">{{d.name}}</button>
     </sc-for>
   </div>
 
-  <section style="margin: 0 16px 12px; padding: 16px; border-radius: 28px; background: {{p.surface}}; display: flex; flex-direction: column; gap: 12px">
+  <section style="margin: 0 16px 12px; padding: 16px; border-radius: 28px; background: {{p.surface}}; border: {{p.cardBorder}}; display: flex; flex-direction: column; gap: 12px">
     <div style="display: flex; justify-content: space-between; align-items: center">
       <h2 style="font-size: 16px; font-weight: 650">Volume per rotation</h2>
-      <a href="#" style="height: 48px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: {{p.link}}; text-decoration: none">Open cockpit ›</a>
+      <a href="#" style="height: 48px; display: flex; align-items: center; font-size: 14px; font-weight: 650; color: {{p.link}}; text-decoration: none">Open cockpit ›</a>
     </div>
     <sc-for list="{{vol}}" as="v" hint-placeholder-count="3">
       <div style="display: grid; grid-template-columns: 80px minmax(0, 1fr) 48px; gap: 12px; align-items: center">
         <span style="font-size: 14px">{{v.name}}</span>
         <span style="height: 8px; border-radius: 4px; background: {{p.high}}; display: flex"><span style="width: {{v.pct}}; border-radius: 4px; background: {{v.fill}}"></span></span>
-        <span style="font-size: 14px; font-weight: 600; text-align: right">{{v.label}}</span>
+        <span style="font-size: 14px; font-weight: 650; text-align: right">{{v.label}}</span>
       </div>
     </sc-for>
   </section>
 
   <div style="margin: 0 16px; display: flex; flex-direction: column; gap: 4px">
     <sc-for list="{{slots}}" as="s" hint-placeholder-count="4">
-      <div style="padding: 12px 16px; border-radius: {{s.r}}; background: {{p.surface}}; display: flex; flex-direction: column; gap: 4px">
+      <div style="padding: 12px 16px; border-radius: {{s.r}}; background: {{p.surface}}; border: {{p.cardBorder}}; display: flex; flex-direction: column; gap: 4px">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
-          <span style="font-size: 16px; font-weight: 600">{{s.name}}</span>
-          <span style="height: 24px; padding: 0 8px; border-radius: 8px; background: {{p.high}}; color: {{p.muted}}; font-size: 12px; font-weight: 600; display: flex; align-items: center; white-space: nowrap">{{s.preset}}</span>
+          <span style="font-size: 16px; font-weight: 650">{{s.name}}</span>
+          <span style="height: 24px; padding: 0 8px; border-radius: 8px; background: {{p.high}}; color: {{p.muted}}; font-size: 12px; font-weight: 650; display: flex; align-items: center; white-space: nowrap">{{s.preset}}</span>
         </div>
         <span style="font-size: 13px; color: {{p.muted}}">{{s.equip}}</span>
-        <span style="font-size: 15px; font-weight: 600">{{s.rx}}</span>
+        <span style="font-size: 15px; font-weight: 650">{{s.rx}}</span>
       </div>
     </sc-for>
   </div>
 
   <div style="flex-grow: 1"></div>
   <div style="padding: 0 16px 12px; display: flex; justify-content: flex-end">
-    <button style="height: 56px; padding: 0 20px; border-radius: 16px; background: {{p.primary}}; color: {{p.onPrimary}}; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px">
+    <button style="height: 56px; padding: 0 20px; border-radius: 16px; background: {{p.primary}}; color: {{p.onPrimary}}; font-size: 15px; font-weight: 650; display: flex; align-items: center; gap: 8px">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{p.onPrimary}}" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add exercise</button>
   </div>
-  <nav style="height: 80px; background: {{p.surface}}; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: 12px; font-weight: 600">
+  <nav style="height: 80px; background: {{p.surface}}; border: {{p.cardBorder}}; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: 12px; font-weight: 650">
     <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
       <a href="#" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: {{t.fg}}">
         <span style="width: 56px; height: 32px; border-radius: 16px; background: {{t.pill}}; display: flex; align-items: center; justify-content: center">
@@ -78,17 +78,17 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 class Component extends DCLogic {
   renderVals() {
     var P = {
-      blue: { bg: '#121418', surface: '#1C2026', high: '#262B33', text: '#E6E8EC', muted: '#A3AAB5', primary: '#4C9AFF', onPrimary: '#04203F',
-        timerBg: '#0E2A4A', timerLabel: '#BFDCFF', link: '#4C9AFF', navPill: '#2E3542', ok: '#4C9AFF', warn: '#F5B83D' },
-      blueLight: { bg: '#EEF1F5', surface: '#FFFFFF', high: '#E3E7ED', text: '#14171C', muted: '#555D6B', primary: '#1F6FE5', onPrimary: '#FFFFFF',
-        timerBg: '#DCE9FF', timerLabel: '#0B3A80', link: '#1F6FE5', navPill: '#DDE3EC', ok: '#1F6FE5', warn: '#B07A00' }
+      blue: { grad: -25, cardBorder: '0', bg: '#121418', surface: '#1C2026', high: '#30363F', text: '#E6E8EC', muted: '#A3AAB5', primary: '#4C9AFF', onPrimary: '#04203F',
+        timerBg: '#2E3542', timerLabel: '#DCE4F0', link: '#4C9AFF', navPill: '#2E3542', ok: '#A3AAB5', warn: '#F5B83D' },
+      blueLight: { grad: 0, cardBorder: '1px solid #C3C8D0', bg: '#F9FAFB', surface: '#E6E9EE', high: '#D5DBE3', text: '#14171C', muted: '#555D6B', primary: '#1560D0', onPrimary: '#FFFFFF',
+        timerBg: '#D3DEEE', timerLabel: '#1A2433', link: '#1560D0', navPill: '#D3DEEE', ok: '#555D6B', warn: '#8A5A00' }
     };
     var p = P[this.props.variant ?? 'blueLight'] || P.blue;
     var names = ['Push', 'Pull', 'Legs', 'Rest'];
     var days = names.map(function (n, i) {
       var sel = n === 'Push';
       var r = i === 0 ? '24px 6px 6px 24px' : (i === 3 ? '6px 24px 24px 6px' : '6px');
-      return { name: n, sel: sel ? 'true' : 'false', r: r, bg: sel ? p.primary : p.high, fg: sel ? p.onPrimary : (n === 'Rest' ? p.muted : p.text) };
+      return { name: n, sel: sel ? 'true' : 'false', r: r, bg: sel ? p.navPill : p.high, fg: n === 'Rest' ? p.muted : p.text };
     });
     var tab = function (label, d, on) { return { label: label, d: d, fg: on ? p.text : p.muted, pill: on ? p.navPill : 'transparent' }; };
     return {
