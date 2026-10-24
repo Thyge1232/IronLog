@@ -99,7 +99,7 @@ Testantal i kernefilerne: `ProgressionEngineTest` 31, `BlockTypeTest` 11, `Progr
 | §3 næste programdag (én kilde, uden hviledage) | Log fremtidig, tom fremtid | dækket; "Start now" er ny adfærd `[ÅBEN]` (owner_decisions #22) |
 | §4 auto-sync | Post-session "written to the program" | dækket |
 | §5 blokke 4/3/2/1 uger, ugekonfiguration | Ark Periodization, Cockpit, Builder, Today-chip | dækket (Intensification er 3 uger, rettet) |
-| §5 manuel ugefremrykning med bekræftelse | Post-session + ark Periodization | knap dækket; **bekræftelsesdialog ikke tegnet** |
+| §5 manuel ugefremrykning med bekræftelse | Post-session, ark Periodization, dialoger Advance (uge) og Advance (blok) | dækket |
 | §6 volumenmål (baseline × multiplier × rotationsfaktor) | Cockpit (mål · plan · sidste rotation), Today-muskelstribe, Builder | dækket |
-| §7 Finish: survey, opsummering, PR | Post-session | opsummering dækket; **PostWorkoutSurvey-ark ikke tegnet** |
-| §8 backup/gendannelse | Settings | **ikke tegnet** |
+| §7 Finish: survey, opsummering, PR | Post-session, ark Session metrics | dækket |
+| §8 backup/gendannelse (kopi før restore, 6 nøgler) | Settings, Backup & Restore, dialog Restore | dækket |
