@@ -79,13 +79,11 @@ import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import kotlinx.coroutines.flow.StateFlow
 
-// UI2-#5: Kolonnespec for header og rækker i sæt-tabellen.
 internal const val COL_WEIGHT_SET = 0.14f
 internal const val COL_WEIGHT_KG = 0.35f
 internal const val COL_WEIGHT_REPS = 0.26f
 internal const val COL_WEIGHT_RPE = 0.25f
 internal val ColumnDividerWidth = 1.dp
-// LX23: 8dp spacing mellem RPE og Log set for touch-sikkerhed.
 internal val CheckColumnGutter = 8.dp
 internal val CheckColumnWidth = 56.dp
 internal val SetActionPillMinWidth = 144.dp

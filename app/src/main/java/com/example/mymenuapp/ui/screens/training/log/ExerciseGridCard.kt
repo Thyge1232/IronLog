@@ -146,7 +146,6 @@ fun ExerciseGridCard(
             ?.joinToString(" · ") { "${formatWeight(it.weight)}×${it.reps}" }
     }
 
-    // Kun afsluttet session renderer dette; formateres via lokal formatter.
     val nextSessionDisplay = remember(
         isReadOnly, item.exercise.nextSessionTargetWeight, item.exercise.nextSessionTargetReps,
         item.exercise.nextSessionTargetRpe, item.sets
@@ -318,9 +317,6 @@ fun ExerciseGridCard(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    // UI2-#5: strukturen herunder er UnifiedSetRow's, linje for linje —
-                    // indre Row(weight(1f)) med de fire vægte og tre dividere, så
-                    // check-kolonnen udenfor. Se kommentaren ved COL_WEIGHT_SET.
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -337,7 +333,6 @@ fun ExerciseGridCard(
                             SetGridHeaderLabel("RPE", Modifier.weight(COL_WEIGHT_RPE))
                         }
                         Spacer(Modifier.width(CheckColumnGutter))
-                        // LX14: kolonnen bærer slet-handlingen i delete-mode, og headeren siger det.
                         SetGridHeaderLabel(if (isDeleteMode) "⊖" else "✓", Modifier.width(CheckColumnWidth))
                     }
 
@@ -370,7 +365,6 @@ fun ExerciseGridCard(
                         }
                     }
                     if (!isReadOnly) {
-                        // LX29: Centreret par af ens-bredde piller for Add/Remove.
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
