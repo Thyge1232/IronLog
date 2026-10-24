@@ -9,13 +9,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AppDatabase
-import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.ProgramTemplate
-import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.models.displayName
 import com.example.mymenuapp.domain.RotationCalculator
@@ -44,7 +42,6 @@ import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
 import com.example.mymenuapp.domain.ai.PromptLocale
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
-import com.example.mymenuapp.domain.ai.ValidatedAiPatch
 import com.example.mymenuapp.domain.ai.WeeklyVolumeData
 import com.example.mymenuapp.domain.ai.WorkoutWithExercisesAndSetsManual
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -72,52 +69,6 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
-
-sealed class ExportEvent {
-    data class SharePrompt(val prompt: String) : ExportEvent()
-    data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()
-    data class CopyAndOpenGemini(val prompt: String) : ExportEvent()
-    data class ShowInfo(val message: String) : ExportEvent()
-    data class ShowUndo(val message: String, val exerciseId: Long) : ExportEvent() // A#2: Tilføjet for undo Snackbar
-
-    // A2: samme mekanik for en handling der rammer hele mængden. Den kunne ikke
-    // udtrykkes med ShowUndo, som kun bærer ét id — og det er netop derfor
-    // "Clear All" endte uden fortrydelse, mens enkelt-fjern havde den.
-    data class ShowUndoAll(val message: String, val exerciseIds: Set<Long>) : ExportEvent()
-    data class ShowImportUndo(val message: String) : ExportEvent()
-}
-
-data class AiExportUiState(
-    val today: LocalDate,
-    val lastExportDestination: String? = null,
-    val availableExercises: List<ExerciseOption> = emptyList(),
-    val muscleTargets: Map<MuscleGroup, Int> = emptyMap(),
-    val baselineTargets: Map<MuscleGroup, Int> = emptyMap(),
-    val weeklyVolumeSummary: Map<Int, WeeklyVolumeData> = emptyMap(),
-    val isLoading: Boolean = false,
-    val isGenerating: Boolean = false,
-    val config: ExportConfig = ExportConfig(),
-    val workouts: List<WorkoutWithExercisesAndSetsManual> = emptyList(),
-    val generatedPrompt: String = "",
-    val tokenCount: Int = 0,
-    val showPrivacyDialog: Boolean = false,
-    val hasAcceptedPrivacy: Boolean = false,
-    val errorMessage: String? = null,
-    val activeProgramContext: AiReportEngine.ActiveProgramContext? = null,
-    val isExercisePickerVisible: Boolean = false,
-    val exerciseSearchQuery: String = "",
-    val orphanExerciseNames: Map<Long, String> = emptyMap(),
-    val importedRawText: String = "",
-    val parsedPatch: ValidatedAiPatch? = null,
-    val selectedActionIds: Set<String> = emptySet(),
-    val isImporting: Boolean = false
-)
-
-internal data class AiImportUndo(
-    val plannedExercises: Map<Long, PlannedExercise>,
-    val slots: Map<Long, ExerciseSlot>
-)
-
 
 @HiltViewModel
 class AiExportViewModel @Inject constructor(
@@ -186,16 +137,6 @@ class AiExportViewModel @Inject constructor(
     fun onOpenInGeminiClicked() = guardPrivacy {
         val prompt = _uiState.value.generatedPrompt
         _events.trySend(ExportEvent.CopyAndOpenGemini(prompt))
-    }
-
-
-    private fun buildSplitDescription(days: List<WorkoutDayTemplate>): String {
-        if (days.isEmpty()) return "Program has no workout days defined"
-        val sorted = days.sortedBy { it.orderIndex }
-        return sorted.joinToString(", ") { day ->
-            val label = if (day.isRestDay) "Rest" else day.name
-            "Day ${day.orderIndex + 1}: $label"
-        }
     }
 
     fun updateConfig(block: (ExportConfig) -> ExportConfig) {
@@ -633,9 +574,6 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
-
-
-    // I generateCsvToFile funktionen:
     private suspend fun generateCsvToFile(start: LocalDate, end: LocalDate): File = withContext(ioDispatcher) {
         val allRows = analyticsRepository.exportWorkoutDataFlow(start, end).first()
         val allBaseIds = allRows.map { it.baseExerciseId }.toSet()
@@ -672,46 +610,6 @@ class AiExportViewModel @Inject constructor(
         }
         csvFile
     }
-
-// I loadData funktionen (ActiveProgramContext oprettelse):
-// FØR: week = program.currentWeek
-// EFTER:
-
-    private fun buildCsvLine(
-        row: WorkoutExerciseSetJoin,
-        nameMap: Map<Long, String>,
-        adherenceByWorkout: Map<Long, Int?>
-    ): String {
-        val exerciseName = nameMap[row.baseExerciseId] ?: "Ex${row.baseExerciseId}"
-        return buildString {
-            append("${row.scheduledDate},")
-            append(escapeCsv(exerciseName)); append(',')
-            append("${row.setNumber ?: ""},")
-            append("${row.weight ?: ""},")
-            append("${row.reps ?: ""},")
-            append("${row.rpe ?: ""},")
-            append("${row.estimated1RM ?: ""},")
-            append("${row.volume ?: ""},")
-            append("${row.sleepQuality ?: ""},")
-            append("${row.lifeStress ?: ""},")
-            append("${row.sessionFatigueRating ?: ""},")
-            append("${adherenceByWorkout[row.workoutId] ?: ""},")
-            append("${row.durationMinutes ?: ""},")
-            append(escapeCsv(row.blockType)); append(',')
-            append("${row.weekInBlock ?: ""}")
-            append('\n')
-        }
-    }
-
-    private fun escapeCsv(value: String?): String {
-        if (value.isNullOrEmpty()) return ""
-        return if (value.contains(",") || value.contains("\n") || value.contains("\"")) {
-            "\"${value.replace("\"", "\"\"")}\""
-        } else {
-            value
-        }
-    }
-
 
     private fun scheduleGeneration() {
         generateJob?.cancel()
