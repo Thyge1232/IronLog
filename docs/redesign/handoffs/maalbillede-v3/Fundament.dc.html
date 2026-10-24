@@ -15,7 +15,7 @@ a{color:#1F6FE5}a:hover{color:#0B3A80}
 h2{margin:0}
 </style>
 </helmet>
-<div style="width: 1330px; height: 1500px; box-sizing: border-box; padding: 48px; background: #F7F8FA; color: #14171C; font-family: 'Roboto Flex', sans-serif; display: flex; flex-direction: column; gap: 32px">
+<div style="width: 1330px; height: 1680px; box-sizing: border-box; padding: 48px; background: #F7F8FA; color: #14171C; font-family: 'Roboto Flex', sans-serif; display: flex; flex-direction: column; gap: 32px">
 
   <section style="display: flex; flex-direction: column; gap: 16px">
     <h2 style="font-size: 22px; font-weight: 700">Farveroller (M3) · C1 Slate &amp; Blue · seed #4C9AFF, neutral slate</h2>
@@ -87,16 +87,16 @@ h2{margin:0}
           </div>
         </sc-for>
       </div>
-      <span style="font-size: 13px; color: #555D6B; line-height: 1.5">6 indre led i knapgrupper · 12 sæt-celler · 16 knapper/FAB · 20 listeender · 28 kort · pill til periode-/dagvælger-ender. Sæt-flueben: cirkel (venter) → blød firkant (aktiv) → cookie-9 (færdig), morph via graphics-shapes.</span>
-      <span style="font-size: 14px; font-weight: 600">Bevægelse (M3 Expressive springs)</span>
-      <span style="font-size: 13px; color: #555D6B; line-height: 1.5">Spatial hurtig 0.9 / 1400 — flueben-morph<br>Spatial standard 0.9 / 700 — kort udfolder<br>Effekter 1.0 / 1600 — farve og alpha<br>Ingen animation blokerer input under logning.</span>
+      <span style="font-size: 13px; color: #555D6B; line-height: 1.5">6 indre led i knapgrupper · 8 chips og mærker · 12 sæt-celler · 16 knapper/FAB · 20 listeender · 28 kort · pill til periode-/dagvælger-ender. Sæt-flueben: cirkel (venter) → blød firkant (aktiv) → cookie-9 (færdig), morph via graphics-shapes.</span>
+      <span style="font-size: 14px; font-weight: 600">Bevægelse (M3 standard motion scheme)</span>
+      <span style="font-size: 13px; color: #555D6B; line-height: 1.5">Spatial hurtig 0.9 / 1400 · standard 0.9 / 700 · effekter 1.0 / 1600 — al logning<br>Expressive-skemaet (fjedrende, ca. 0.6 / 800) kun til fejring: PR og afsluttet pas<br>Reduceret bevægelse (systemindstilling): formskift og fejring bliver øjeblikkelige</span>
     </section>
   </div>
 
   <section style="display: flex; flex-direction: column; gap: 12px">
     <h2 style="font-size: 22px; font-weight: 700">Grundregler</h2>
     <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
-      <sc-for list="{{rules}}" as="r" hint-placeholder-count="8">
+      <sc-for list="{{rules}}" as="r" hint-placeholder-count="16">
         <div style="padding: 16px; border-radius: 20px; background: #ECEEF2; display: flex; flex-direction: column; gap: 4px">
           <span style="font-size: 15px; font-weight: 700">{{r.k}}</span>
           <span style="font-size: 13px; color: #555D6B; line-height: 1.45">{{r.v}}</span>
@@ -106,7 +106,7 @@ h2{margin:0}
   </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1500}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1680}}'>
 class Component extends DCLogic {
   renderVals() {
     var D = '#E6E8EC', K = '#121418', W = '#FFFFFF', I = '#14171C';
@@ -136,13 +136,15 @@ class Component extends DCLogic {
       ],
       sem: [
         { c: '#4C9AFF', k: 'Fokus og interaktion', v: 'primary: aktivt sæt, timer, primær handling, link' },
-        { c: '#34D399', k: 'Færdig, PR, fremgang', v: 'tertiary: flueben, PR-mærke, positivt delta' },
+        { c: '#34D399', k: 'Færdigt sæt', v: 'tertiary: cookie-9 med flueben; positivt delta' },
+        { c: '#34D399', k: 'PR', v: 'fyldt tertiary, 12-takket burst + kort fejring (haptik + spring); ikke samme form som færdigt' },
         { c: '#2E3542', k: 'Valgt fane, filter, periode, fase', v: 'secondaryContainer (ikke accent)' },
-        { c: '#F5B83D', k: 'Advarsel', v: 'warning* + ikon: under mål, under foreskrevet vægt' },
+        { c: '#F5B83D', k: 'Advarsel — kun reel risiko', v: 'warning* + ikon: RPE ≥ 1 over plan, spring over ProgressionEngine-grænse, misset reps 2 pas i træk' },
+        { c: '#808A99', k: 'Afvigelse fra plan', v: 'neutral tekst, fx "−2,5 kg ift. plan" — RPE-regulering er ikke en fejl' },
         { c: '#FFB4AB', k: 'Fejl, slet', v: 'error; tilbagegang vises neutralt, ikke rødt' },
-        { c: '#A3AAB5', k: 'Venter, data-linjer, deload', v: 'onSurfaceVariant + outline' },
+        { c: '#A3AAB5', k: 'Sættyper', v: 'W opvarmning (mindre tal) · B backoff · sprunget = overstreget i outline' },
         { c: '#1C2026', k: 'Flader (ens i begge temaer)', v: 'baggrund surface · kort surfaceContainer · celler Highest · timer-bar High' },
-        { c: '#30363F', k: 'Blokke', v: 'navngivet chip i secondaryContainer — ingen farvekode' }
+        { c: '#30363F', k: 'Blokke (ordnet stige)', v: 'primaryContainer → mellemtone → primary = Akkum. → Intens. → Peak; Deload neutral; altid navngivet chip' }
       ],
       type: [
         { sample: '1:42', size: '48px', w: 800, wd: '130%', spec: 'display 48/52 · 800 · timer' },
@@ -155,7 +157,7 @@ class Component extends DCLogic {
         { sample: 'Today  Program', size: '12px', w: 600, wd: '100%', spec: 'label 12/16 · 600' }
       ],
       space: [4, 8, 12, 16, 24, 32, 48].map(function (v) { return { v: String(v), px: v + 'px' }; }),
-      radius: [6, 12, 16, 20, 28, 24].map(function (v, i) { return { v: i === 5 ? 'pill' : String(v), px: v + 'px' }; }),
+      radius: [6, 8, 12, 16, 20, 28, 24].map(function (v, i) { return { v: i === 6 ? 'pill' : String(v), px: v + 'px' }; }),
       rules: [
         { k: 'Én accent', v: 'Blå = fokus og interaktion. Valg (fane, filter, periode) bruger secondaryContainer.' },
         { k: 'Grøn = fremgang', v: 'Færdig, PR og positivt delta. Tilbagegang neutral, aldrig rød.' },
@@ -168,7 +170,11 @@ class Component extends DCLogic {
         { k: 'Næste sæt har højest kontrast', v: 'Færdige sæt dæmpes; aktivt sæt bredest og størst.' },
         { k: 'Tal', v: 'Tabulære cifre; vægte kun 500 · 650 · 800; GRAD −25 i mørkt.' },
         { k: 'Tonal mapping', v: 'Samme rolle pr. element i begge temaer; lyst: kort har 1px outlineVariant-kant mod genskin.' },
-        { k: '4dp-gitter', v: 'Afstand kun 4 · 8 · 12 · 16 · 24 · 32 · 48.' }
+        { k: '4dp-gitter', v: 'Afstand kun 4 · 8 · 12 · 16 · 24 · 32 · 48.' },
+        { k: 'Haptik', v: 'Kort tik ved sæt færdigt · dobbeltvibration når hvile slutter (også skærm slukket, via notifikation) · eget mønster ved PR.' },
+        { k: 'Input blokeres aldrig', v: 'Ingen animation eller overgang forsinker logning; aktivt sæt er fyldt og større, ikke kun anden kontur.' },
+        { k: 'Afvigelse er ikke fejl', v: 'Plan-afvigelse vises neutralt; advarsel kun ved reel risiko (RPE, belastningsgrænse, misset reps).' },
+        { k: 'Reduceret bevægelse', v: 'Følger systemindstillingen: formskift og PR-fejring bliver øjeblikkelige skift.' }
       ]
     };
   }
