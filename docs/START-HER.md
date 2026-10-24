@@ -2,16 +2,16 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via `opencode run` (skill `skriv-brief` §Opencode). Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-24 (sen)
+## 0. Status ved sessionsskifte, 2026-10-24 (aften)
 
-- **Stand & Worktrees:** `main` @ denne commit (efter `8354b00`), 14 foran `origin/main`. `redesign` @ `383e7fb` (`E:/ironlog-redesign`), ikke pushet. Agent-worktrees `E:/ironlog-rd2-{a,b,c,d}` (flettet; ryddes efter grøn port, `laeg-agentarbejde-ind` §4).
-- **Testtal & Porte:** `redesign` @ `383e7fb`: `tests=1135 suites=111`, `failures=1` (Room-læk i `ProgramBuilderSemanticsTest`), 0 røde goldens efter re-record af 11 (beslutning 15); `assembleDebug`, `designRules`, `checkDesignSync`, `checkAgentRulesSync` grønne. `main` uændret (1101 / 106).
-- **Udført 2026-10-24:** runde 2 spor A–D flettet på `redesign` (`cdc17c6`, `712272a`, `7607164`, `458fee0`): 2b auto-sync altid til (beslutning 13), næste dag efter Finish, toggle væk, Advance → `currentWeek`, ark-tekster, Key lifts = periodens bedste (beslutning 14, `c741d30`), `formatSignedKg`, titler, død kode; D3 bundbar 64dp rullet tilbage (`f41b913`). `AGENTS.md:66` læseloft 300k på betalt Flash (`24df9bb`). Retro (`8354b00`).
+- **Stand & Worktrees:** `main` @ denne commit (efter `34f1f8a`), 15 foran `origin/main`. `redesign` @ `dd69ff7` (`E:/ironlog-redesign`), ikke pushet. Ingen agent-worktrees (`rd2-*`, `rd3-*` ryddet).
+- **Testtal & Porte:** `redesign` @ `cb381d1`: `tests=1156 suites=113`, `failures=12` = kun goldens (A 10, C 2; `docs/baseline.md` §3); `assembleDebug`, `verifyDesign` kørt i samme port. `main` uændret (1101 / 106).
+- **Udført 2026-10-24 (aften):** Room-læk rettet — global `app/src/test/resources/robolectric.properties` (`3e09373`); runde 3 spor A–D flettet på `redesign` (`fefcb33` PR-05 day-scoped AI-patch, `c9307ec` Top set/Back-off + "Block default"/"HIT", `151789c` volumestrip under DateStrip + "Rotation N days", `cb381d1` e1RM-sparkline/delta + Hard sets); plan og fravalg `docs/redesign/implementation_log.md:87-98`. Ejerbeslutning: større spor, ét Gradle-kald pr. gren, mutation kun domæne/VM (`AGENTS.md:66`, `laeg-agentarbejde-ind` §1.2-1.3).
 
 ## Åbent / Næste handling
 
-1. **Room-læk:** `ProgramBuilderSemanticsTest` får `SQLITE_CANTOPEN`/`UncaughtExceptionsBeforeTest` fra en anden testklasse (grøn isoleret, grøn port på `48565df`) → find klassen med ægte Room uden `close()`; mistanke A2 (`WorkoutSessionViewModel.kt` `observeNextDayTemplate`). Kandidat i `docs/redesign/implementation_log.md` (sidste poster). Derefter fuld port → ryd `rd2-*`.
-2. **Ejer:** runde 3's scope — kandidaterne i `bash tools/open-items.sh` på `redesign` (ny VM-state fra målbilledet, D3 64dp kræver telefonmåling, `autoSyncTargets` ulæst, PR-05 `slotId`).
+1. **Ejer:** re-record af de 12 røde goldens (runde 3, `docs/baseline.md` §3) — kræver ejerens ord; derefter `recordRoborazziDebug` + `verifyRoborazziDebug printTestCount`.
+2. **Ejer:** runde 4's scope (2 store spor) — kandidater i `bash tools/open-items.sh` på `redesign` (fravalg runde 3 `implementation_log.md:98`; nye kandidater A/B/D sidst i filen; AI arver periode/key lifts, beslutning 7).
 3. **Telefonen:** intet installeres uden ejerens ord (RD-R5); backup → gendan i den nye app `[UMÅLT]`.
 4. Ikke tegnet i målbilledet: Exercises-fanen, redigeringsark for øvelse, "Change block or week…". Udskudt: struktur (`AnalyticsScreen.kt` uden kaldere), `LocalDate.now()` → injiceret tid.
 
@@ -21,7 +21,8 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 - `ShortNavigationBar` (M3) renderede kun den valgte fane i Robolectric-golden; årsag umålt.
 - Gratiskvoten var brugt ved start (429, `retryAfterMs` ≈ 14,5 t) → `-s <id> -m opencode-go/deepseek-v4.1-flash#max`; runde 2's 4 spor kostede ca. $0,25.
 - Mutation + `git checkout -- <fil>` sletter ucommittede rettelser i samme fil → commit først.
-- Robolectric-tests starter `MyMenuApp` → `SQLITE_CANTOPEN`; UI-tests med mocket VM bruger `@Config(application = Application::class)` (`dd32ee1`).
+- Robolectric bruger nu `android.app.Application` globalt (`robolectric.properties`); en test, der skal bruge `MyMenuApp`/Hilt, skal sætte det eksplicit.
+- `tools/new-worktree.sh` skærer altid fra `main`; spor fra `redesign`: `git worktree add E:/ironlog-<slug> -b agents/<slug> redesign` + kopiér `local.properties`.
 - `verifyRoborazziDebug` i samme kald som `testDebugUnitTest` får screenshot-tests til at sammenligne → isolerede genkørsler overskriver port-XML'erne; gem fejllisten først.
 - Reviewer-rettelser kan bryde compile → compile efter reviewerens commit, før fletning.
 - Brief-filer skrives med `Write`, ikke heredoc i Bash.
