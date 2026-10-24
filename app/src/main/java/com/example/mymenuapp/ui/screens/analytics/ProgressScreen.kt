@@ -40,7 +40,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.ActualRepPr
-import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.nav.SettingsTopBarAction
@@ -48,6 +47,7 @@ import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PillShape
@@ -132,8 +132,8 @@ internal fun ProgressContent(
                         onSelect = onSelectPeriod
                     )
                 }
-                item { KeyLiftsCard(prs = uiState.keyLiftPrs, weeks = uiState.selectedPeriod.weeks) }
-                item { PersonalRecordsCard(prs = uiState.recentPrs) }
+                item { KeyLiftsCard(prs = uiState.keyLiftPrs) }
+                item { PersonalRecordsCard(prs = uiState.recentPrs, weeks = uiState.selectedPeriod.weeks) }
                 item {
                     WholeBodyCard(
                         frequency = uiState.frequency,
@@ -169,11 +169,11 @@ private fun PeriodSegments(selected: ChartPeriod, onSelect: (ChartPeriod) -> Uni
 }
 
 @Composable
-private fun KeyLiftsCard(prs: List<ActualRepPr>, weeks: Int) {
+private fun KeyLiftsCard(prs: List<ActualRepPr>) {
     IndustrialSectionCard(
         title = "Key lifts",
         titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        trailing = { SectionCaption("e1RM · last $weeks weeks") }
+        trailing = { SectionCaption("actual rep PR · all time") }
     ) {
         if (prs.isEmpty()) {
             EmptySectionText("No key lifts yet")
@@ -202,7 +202,7 @@ private fun KeyLiftRow(pr: ActualRepPr) {
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "top set ${formatWeight(pr.weightKg)}\u00A0kg × ${pr.reps}",
+                text = "${formatWeight(pr.weightKg)}\u00A0kg × ${pr.reps}",
                 style = MaterialTheme.typography.bodySmall.copy(
                     fontFamily = DataFontFamily,
                     fontFeatureSettings = "tnum"
@@ -211,34 +211,15 @@ private fun KeyLiftRow(pr: ActualRepPr) {
                 maxLines = 1
             )
         }
-        // Above the reliable rep ceiling the estimate is a different quantity, so it is not printed.
-        if (pr.reps <= OneRMCalculator.E1RM_RELIABLE_REP_CEILING) {
-            Spacer(Modifier.width(8.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = formatE1rm(OneRMCalculator.estimate1RM(pr.weightKg, pr.reps, pr.rpe)),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
-                )
-                Text(
-                    text = "kg",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)
-                )
-            }
-        }
     }
 }
 
 @Composable
-private fun PersonalRecordsCard(prs: List<PrRow>) {
+private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int) {
     IndustrialSectionCard(
         title = "Personal records",
         titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        trailing = { SectionCaption("best e1RM per exercise") }
+        trailing = { SectionCaption("new e1RM bests · last $weeks weeks") }
     ) {
         if (prs.isEmpty()) {
             EmptySectionText("No PRs recorded in period")
@@ -377,24 +358,8 @@ private fun EmptySectionText(text: String) {
     )
 }
 
-/** Whole-window drift between the first and last measured weigh-in in the window. */
-private fun bodyweightSub(weighIns: List<Float>): String {
-    val delta = if (weighIns.size >= 2) weighIns.last() - weighIns.first() else null
-    return if (delta == null) "kg" else "kg · ${formatSignedKg(delta)}"
-}
-
-private fun formatSignedKg(delta: Float): String {
-    val rounded = kotlin.math.round(delta * 10f) / 10f
-    val printed = String.format(Locale.US, "%.1f", rounded)
-    return when {
-        rounded == 0f -> "±0"
-        printed.startsWith("-") -> printed
-        else -> "+$printed"
-    }
-}
-
-private fun formatE1rm(value: Double): String =
-    formatWeight(kotlin.math.round(value * 10.0) / 10.0)
+private fun bodyweightSub(weighIns: List<Float>): String =
+    if (weighIns.size >= 2) formatSignedKg((weighIns.last() - weighIns.first()).toDouble()) else "kg"
 
 private val PROGRESS_DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
