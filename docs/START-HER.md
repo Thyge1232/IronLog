@@ -10,7 +10,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## Åbent / Næste handling
 
-1. **Ejer:** beslutning 2b (`WorkoutSessionViewModel.kt:3010`, RD-R2) og kandidatfund fra runde 1 (`bash tools/open-items.sh` på `redesign`) → vælg runde 2's scope.
+1. **Runde 2 planlagt** (beslutning 13 på `redesign`: 2b godkendt, scope uddelegeret): spor A–D i `docs/redesign/implementation_log.md` §Runde 2 → afventer ejerens "Go"; derefter `skriv-brief` × 4 (parallelle worktrees fra `redesign`) + Argon `DESIGN.md`-tokens.
 2. **Telefonen:** intet installeres uden ejerens ord (RD-R5); backup → gendan i den nye app `[UMÅLT]`.
 3. Ikke tegnet i målbilledet: Exercises-fanen, redigeringsark for øvelse, "Change block or week…". Udskudt: struktur, `LocalDate.now()` → injiceret tid.
 
