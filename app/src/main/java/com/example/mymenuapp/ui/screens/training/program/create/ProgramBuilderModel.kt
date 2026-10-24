@@ -1,8 +1,25 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import android.util.Log
 import androidx.compose.runtime.Immutable
+import com.example.mymenuapp.data.local.ProgramDao
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.volume.DayInput
+import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
+import com.example.mymenuapp.domain.volume.SlotInput
+import com.example.mymenuapp.ui.components.formatWeight
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.serialization.json.Json
 
 enum class SlotField { WEIGHT, SETS, REPS, RPE }
 
@@ -51,3 +68,261 @@ class ProgramBuilderActions(
     val onNumpadNext: () -> Unit = {},
     val onNumpadDone: () -> Unit = {}
 )
+
+private val tempIdCounter = AtomicLong(-1L)
+fun generateTempId(): Long = tempIdCounter.getAndDecrement()
+internal const val UNDO_LIMIT = 25
+
+/** Long enough that a held stepper is one write; short enough that leaving right after an edit lands it. */
+internal const val AUTOSAVE_DEBOUNCE_MS = 1_500L
+internal data class ProgramSnapshot(
+    val days: ImmutableList<WorkoutDayDraft>,
+    val programName: String,
+    val autoSyncTargets: Boolean,
+    val blockType: BlockType,
+    val weekInBlock: Int,
+    val currentWeek: Int,
+    val progressionScheme: String,
+    val restDaysPerRotation: Int
+)
+
+/** Which operation a RETRY action should repeat. A bare Boolean could not say. */
+enum class RetryAction { SAVE, REVERT }
+
+data class BuilderSnackbar(
+    val message: String,
+    val withUndo: Boolean = false,
+    val retry: RetryAction? = null
+)
+
+/** BLD-06: shared with the top bar, whose "Saving…" precedence must not drift from this constant. */
+internal const val SavingLabel = "Saving…"
+
+data class ProgramBuilderUiState(
+    val restDaysPerRotation: Int = -1,
+    val activeInput: ActiveInputTarget? = null,
+    val blockType: BlockType = BlockType.ACCUMULATION,
+    val progressionScheme: String = "RPE-based",
+    val showPeriodizationSheet: Boolean = false,
+    val originalIsActive: Boolean = false,
+    val programName: String = "",
+    val days: ImmutableList<WorkoutDayDraft> = persistentListOf(),
+    val expandedDayId: Long? = null,
+    val isSaving: Boolean = false,
+    val isLoading: Boolean = false,
+    val canSave: Boolean = false,
+    val isDirty: Boolean = false,
+    val originalProgramId: Long? = null,
+    val draftProgramId: Long? = null,
+    val lastSavedText: String = "",
+    val currentWeek: Int = 1,
+    val weekInBlock: Int = 1,
+    val autoSyncTargets: Boolean = false,
+    val muscleGroupTargetBaselines: Map<MuscleGroup, Int> = emptyMap(),
+    val muscleGroupTargets: Map<MuscleGroup, Int> = emptyMap(),   // effective (baseline * vol-multiplier)
+    val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(),
+    val showVolumeCockpit: Boolean = false
+) {
+    val isEditMode: Boolean get() = originalProgramId != null
+}
+
+@Immutable
+data class WorkoutDayDraft(
+    val id: Long = generateTempId(),
+    val name: String = "",
+    val isRestDay: Boolean = false,
+    val exercises: ImmutableList<ExerciseSlotDraft> = persistentListOf()
+)
+
+data class ExerciseSlotDraft(
+    val id: Long = generateTempId(),
+    val exerciseId: Long,
+    val exerciseName: String = "",
+    val brand: String? = null,
+    val equipment: String? = null,
+    val sets: String = "1",
+    val reps: String = "8",
+    val weight: String = "",
+    val rpe: String = "9.0",
+    val progressionStrategyJson: String? = null,
+    val progressionPreset: ProgressionPreset = ProgressionPreset.HIT_STANDARD,
+    val notes: String? = null,
+    val preferredIncrementKg: Float = 2.5f,
+    val primaryMuscles: List<MuscleGroup> = emptyList()
+)
+
+internal fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
+    days = s.days, programName = s.programName, autoSyncTargets = s.autoSyncTargets,
+    blockType = s.blockType, weekInBlock = s.weekInBlock, currentWeek = s.currentWeek,
+    progressionScheme = s.progressionScheme, restDaysPerRotation = s.restDaysPerRotation
+)
+
+internal fun evaluateCanSave(name: String, days: List<WorkoutDayDraft>): Boolean =
+    name.isNotBlank() && days.isNotEmpty()
+
+internal fun parseStrategy(json: Json, raw: String?): ProgressionStrategy? = raw
+    ?.let { runCatching { json.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
+
+internal fun ExerciseSlotDraft.withSetsFromStrategy(
+    json: Json,
+    previousJson: String?
+): ExerciseSlotDraft {
+    val next = parseStrategy(json, progressionStrategyJson)
+    return when {
+        ProgressionEngine.producesBackoffs(next) ->
+            copy(sets = ProgressionEngine.topSetCount(next, sets.toIntOrNull() ?: 1).toString())
+
+        ProgressionEngine.producesBackoffs(parseStrategy(json, previousJson)) -> copy(sets = "1")
+
+        else -> this
+    }
+}
+
+internal fun syncCustomStrategyJson(json: Json, draft: ExerciseSlotDraft): String? {
+    val currentJson = draft.progressionStrategyJson ?: return null
+    return try {
+        val strategy =
+            json.decodeFromString<ProgressionStrategy>(currentJson) as? ProgressionStrategy.RpeAuto
+                ?: return currentJson
+        val syncedStrategy = strategy.copy(
+            targetReps = draft.reps.toIntOrNull() ?: strategy.targetReps,
+            targetRpe = draft.rpe.toFloatOrNull() ?: strategy.targetRpe
+        )
+        json.encodeToString(ProgressionStrategy.serializer(), syncedStrategy)
+    } catch (e: Exception) {
+        Log.e("IronLog", "Failed to sync custom strategy JSON.", e)
+        currentJson
+    }
+}
+
+internal fun generateProgressionJson(
+    json: Json,
+    draft: ExerciseSlotDraft,
+    blockType: BlockType,
+    weekInBlock: Int
+): String? {
+    if (draft.progressionPreset == ProgressionPreset.NONE) return null
+    if (draft.progressionPreset == ProgressionPreset.CUSTOM) {
+        return syncCustomStrategyJson(json, draft)
+    }
+    val reps = draft.reps.ifBlank { "8" }
+    return when (draft.progressionPreset) {
+        ProgressionPreset.HIT_STANDARD  -> createHitStandardJson(json, draft)
+        ProgressionPreset.STRAIGHT_SETS -> createStraightSetsJson(json, draft)
+        ProgressionPreset.BLOCK_DEFAULT -> createBlockDefaultJsonForWeek(
+            json, reps, blockType, weekInBlock, draft.preferredIncrementKg
+        )
+        ProgressionPreset.DOUBLE_PROGRESSION -> {
+            val current =
+                parseStrategy(json, draft.progressionStrategyJson) as? ProgressionStrategy.DoubleProgression
+            val minReps = draft.reps.toIntOrNull() ?: current?.minReps ?: 8
+            createDoubleProgressionJson(
+                json,
+                minReps,
+                maxOf(current?.maxReps ?: minReps + 4, minReps),
+                draft.rpe.toFloatOrNull() ?: current?.targetRpe ?: 8.0f,
+                current?.smallestIncrementKg ?: draft.preferredIncrementKg
+            )
+        }
+        else -> null
+    }
+}
+
+internal fun ExerciseSlotDraft.toExerciseSlot(
+    json: Json,
+    slotIndex: Int,
+    blockType: BlockType,
+    weekInBlock: Int
+): ExerciseSlot {
+    val jsonToSave = generateProgressionJson(json, this, blockType, weekInBlock)
+
+    val strategyRpe: Float?
+    val strategyReps: Int?
+    if (!jsonToSave.isNullOrEmpty()) {
+        val strategy = parseStrategy(json, jsonToSave) ?: runCatching {
+            json.decodeFromString<ProgressionStrategy.RpeAuto>(jsonToSave)
+        }.getOrNull()
+        strategyRpe = when (strategy) {
+            is ProgressionStrategy.RpeAuto -> strategy.targetRpe
+            is ProgressionStrategy.DoubleProgression -> strategy.targetRpe
+            null -> null
+        }
+        strategyReps = when (strategy) {
+            is ProgressionStrategy.RpeAuto -> strategy.targetReps
+            is ProgressionStrategy.DoubleProgression -> strategy.minReps
+            null -> null
+        }
+    } else {
+        strategyRpe = null
+        strategyReps = null
+    }
+
+    val slotIdToSave = if (id < 0) 0L else id
+
+    return ExerciseSlot(
+        id = slotIdToSave,
+        workoutDayId = 0,
+        exerciseId = exerciseId,
+        orderIndex = slotIndex,
+        targetSets = sets.toIntOrNull() ?: 3,
+        targetReps = reps.toIntOrNull() ?: strategyReps ?: 8,
+        targetRpe = rpe.toFloatOrNull() ?: strategyRpe ?: 8.0f,
+        targetWeight = weight.toDoubleOrNull(),
+        notes = notes?.takeIf { it.isNotBlank() },
+        progressionStrategyJson = jsonToSave,
+        progressionPreset = progressionPreset.name
+    )
+}
+
+internal fun buildDayDrafts(
+    daysWithSlots: List<ProgramDao.WorkoutDayWithSlots>,
+    exerciseMap: Map<Long, Exercise>,
+    blockType: BlockType,
+    weekInBlock: Int,
+    json: Json
+): ImmutableList<WorkoutDayDraft> = daysWithSlots.map { item ->
+    val exerciseDrafts = item.slots.sortedBy { it.orderIndex }.map { slot ->
+        val exercise = exerciseMap[slot.exerciseId]
+        ExerciseSlotDraft(
+            id = slot.id,
+            exerciseId = slot.exerciseId,
+            exerciseName = exercise?.name ?: "Unknown",
+            brand = exercise?.brand,
+            equipment = exercise?.equipment?.name,
+            sets = slot.targetSets.toString(),
+            reps = slot.targetReps.toString(),
+            weight = slot.targetWeight?.let { formatWeight(it) } ?: "",
+            rpe = slot.targetRpe?.toString() ?: "%.1f".format(
+                Locale.US, blockType.weekConfig(weekInBlock).baseRpe
+            ),
+            progressionStrategyJson = slot.progressionStrategyJson,
+            progressionPreset = resolveProgressionPreset(
+                json, slot.progressionPreset, slot.progressionStrategyJson,
+                blockType, weekInBlock
+            ),
+            notes = slot.notes,
+            preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
+            primaryMuscles = exercise?.primaryMuscles ?: emptyList()
+        ).withSetsFromStrategy(json, previousJson = null)
+    }
+    WorkoutDayDraft(
+        id = item.day.id,
+        name = item.day.name,
+        isRestDay = item.day.isRestDay,
+        exercises = exerciseDrafts.toImmutableList()
+    )
+}.toImmutableList()
+
+internal fun ProgramBuilderUiState.toProgramVolumeInputs(): ProgramVolumeInputs =
+    ProgramVolumeInputs(
+        days = days.mapIndexed { i, d -> DayInput(d.id, d.name, i, isRestDay = d.isRestDay) },
+        slots = days.flatMap { d -> d.exercises.map { s -> SlotInput(
+            slotId = s.id, exerciseId = s.exerciseId, exerciseName = s.exerciseName,
+            primaryMuscles = s.primaryMuscles,
+            strategyJson = s.progressionStrategyJson, rpe = s.rpe,
+            declaredSets = s.sets.toIntOrNull() ?: 0, dayId = d.id
+        ) } },
+        restDaysPerRotation = restDaysPerRotation,
+        blockType = blockType, weekInBlock = weekInBlock,
+        hiddenMuscles = hiddenMuscleGroups
+    )
