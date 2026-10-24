@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rest over · lock screen — C1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght,GRAD@8..144,25..151,100..1000,-200..150&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}
+h1,h2{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{p.lock}}; color: {{p.text}}; font-family: 'Roboto Flex', sans-serif; font-variation-settings: 'GRAD' {{p.grad}}; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
+  <div aria-hidden="true" style="padding: 96px 16px 48px; display: flex; flex-direction: column; align-items: center; gap: 4px; color: {{p.muted}}">
+    <span style="font-size: 80px; font-weight: 500; line-height: 1">18:43</span>
+    <span style="font-size: 16px; font-weight: 500">Fri 24 Oct</span>
+  </div>
+
+  <section role="alert" aria-label="IronLog rest over" style="margin: 0 16px; padding: 16px; border-radius: 28px; background: {{p.pc}}; color: {{p.onPc}}; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span style="width: 24px; height: 24px; border-radius: 12px; background: {{p.primary}}; display: flex; align-items: center; justify-content: center">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{p.onPrimary}}" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M2 12h2M20 12h2M4 8v8M20 8v8M7 6v12M17 6v12M7 12h10"></path></svg>
+      </span>
+      <span style="font-size: 13px; font-weight: 650">IronLog</span>
+      <span style="font-size: 13px">· Push A</span>
+    </div>
+    <div style="display: flex; align-items: baseline; justify-content: space-between">
+      <h2 style="font-size: 28px; font-weight: 650; font-stretch: 115%">Rest over</h2>
+      <span style="font-size: 16px; font-weight: 650">+0:12</span>
+    </div>
+    <span style="font-size: 16px; font-weight: 500">Go: Bench Press · back-off 2 · 85 × 8 @ 7</span>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <button style="height: 56px; border-radius: 28px; background: {{p.primary}}; color: {{p.onPrimary}}; font-size: 16px; font-weight: 650">Open set</button>
+      <button style="height: 56px; box-sizing: border-box; border-radius: 28px; border: 1px solid {{p.onPc}}; font-size: 16px; font-weight: 650">+30s</button>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var p = { grad: -25, lock: '#0D0F12', text: '#E6E8EC', muted: '#A3AAB5',
+      primary: '#4C9AFF', onPrimary: '#04203F', pc: '#0E2A4A', onPc: '#BFDCFF' };
+    return { p: p };
+  }
+}
+</script>
+</body>
+</html>

@@ -103,3 +103,4 @@ Testantal i kernefilerne: `ProgressionEngineTest` 31, `BlockTypeTest` 11, `Progr
 | §6 volumenmål (baseline × multiplier × rotationsfaktor) | Cockpit (mål · plan · sidste rotation), Today-muskelstribe, Builder | dækket |
 | §7 Finish: survey, opsummering, PR | Post-session, ark Session metrics | dækket |
 | §8 backup/gendannelse (kopi før restore, 6 nøgler) | Settings, Backup & Restore, dialog Restore | dækket |
+| Blok-PR'er pr. øvelse mod forrige blok af samme type vises på Post-Session ("Block bests"); fejl-tæller vises som "Second miss in a row lowers the weight one step"; auto-sync vises i Builder som "Updated by workout · was 100 kg" | `WorkoutSessionViewModel.kt:3141-3148,3221-3233`, `AnalyticsCalculator.kt:56` | `C1-Post-Session`, `C1-Builder` |

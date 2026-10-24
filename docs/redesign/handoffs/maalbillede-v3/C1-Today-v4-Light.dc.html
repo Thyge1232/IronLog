@@ -112,9 +112,9 @@ class Component extends DCLogic {
     var cookie = poly(9, 0.09, 0), square = poly(4, 0.07, Math.PI), circle = poly(1, 0, 0);
     var w = [];
     for (var x = 4; x <= 140; x += 2) w.push(x + ' ' + (4 + 2.5 * Math.sin(x / 5)).toFixed(2));
-    var base = { h: '52px', ch: '44px', fs: '18px', wd: '100%', sz: 40, nfg: p.muted };
+    var base = { h: '56px', ch: '48px', fs: '18px', wd: '100%', sz: 40, nfg: p.muted };
     var done = Object.assign({}, base, { cell: 'transparent', edge: '0', fg: p.muted, w: 500, shape: cookie, fill: p.done, fo: '0.16', ring: 'none', tick: p.done, label: 'Set done' });
-    var act = Object.assign({}, base, { h: '64px', ch: '52px', fs: '24px', wd: '118%', sz: 48, nfg: p.primary, cell: p.activeCell, edge: '2px solid ' + p.primary, fg: p.text, w: 800, shape: square, fill: p.primary, fo: '1', ring: 'none', tick: p.onPrimary, label: 'Mark back-off set done' });
+    var act = Object.assign({}, base, { h: '56px', ch: '48px', fs: '24px', wd: '118%', sz: 48, nfg: p.primary, cell: p.activeCell, edge: '2px solid ' + p.primary, fg: p.text, w: 800, shape: square, fill: p.primary, fo: '1', ring: 'none', tick: p.onPrimary, label: 'Mark back-off set done' });
     var todo = Object.assign({}, base, { cell: p.high, edge: '0', fg: p.text, w: 650, shape: circle, fill: 'none', fo: '1', ring: p.outline, tick: 'none', label: 'Mark backoff set done' });
     var tab = function (label, d, on) { return { label: label, d: d, fg: on ? p.text : p.muted, pill: on ? p.navPill : 'transparent' }; };
     return {

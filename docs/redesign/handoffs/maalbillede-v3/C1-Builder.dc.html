@@ -61,6 +61,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
         </div>
         <span style="font-size: 13px; color: {{p.muted}}">{{s.equip}}</span>
         <span style="font-size: 15px; font-weight: 650">{{s.rx}}</span>
+        <sc-if value="{{s.sync}}" hint-placeholder-val="{{false}}"><span style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: {{p.muted}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>{{s.sync}}</span></sc-if>
       </div>
     </sc-for>
   </div>
@@ -109,7 +110,7 @@ class Component extends DCLogic {
         { name: 'Shoulders', label: '9/14 · −5', pct: '64%', fill: p.ok }
       ],
       slots: [
-        { name: 'Bench Press', equip: 'Barbell', rx: '1 top + 2 B @ 8 · 100 kg', preset: 'Block default', r: '20px 20px 6px 6px' },
+        { name: 'Bench Press', equip: 'Barbell', rx: '1 top + 2 B @ 8 · 102.5 kg', sync: 'Updated by workout · was 100 kg', preset: 'Block default', r: '20px 20px 6px 6px' },
         { name: 'Shoulder Press', equip: 'Dumbbell', rx: '3 × 10 @ 8 · 26 kg', preset: 'Straight sets', r: '6px' },
         { name: 'Chest Press', equip: 'Machine · Hammer Strength', rx: '1 top + 2 B @ 9 · 60 kg', preset: 'HIT', r: '6px 6px 20px 20px' }
       ],

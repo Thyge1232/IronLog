@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Set edit · weight — C1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght,GRAD@8..144,25..151,100..1000,-200..150&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}
+h1,h2{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{p.bg}}; color: {{p.text}}; font-family: 'Roboto Flex', sans-serif; font-variation-settings: 'GRAD' {{p.grad}}; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
+  <header style="padding: 16px 16px 8px; display: flex; flex-direction: column; gap: 4px">
+    <span style="font-size: 13px; color: {{p.muted}}">Push A · Fri 24 Oct</span>
+    <h1 style="font-size: 24px; font-weight: 650; font-stretch: 115%">Bench Press</h1>
+  </header>
+
+  <section style="margin: 0 16px; padding: 12px 8px 8px 16px; border-radius: 28px; background: {{p.surface}}; border: {{p.cardBorder}}">
+    <div style="display: flex; gap: 12px; font-size: 13px; padding-right: 8px">
+      <span style="font-weight: 650">Back-off 85 × 8 @ 7</span>
+      <span style="color: {{p.muted}}">Last set 85 × 8 @ 8</span>
+    </div>
+    <div style="display: grid; grid-template-columns: 28px repeat(3, minmax(0, 1fr)) 56px; gap: 8px; padding: 12px 0 4px; font-size: 12px; font-weight: 650; color: {{p.muted}}">
+      <span>Set</span><span style="text-align: center">kg</span><span style="text-align: center">Reps</span><span style="text-align: center">RPE</span><span></span>
+    </div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+      <div style="display: grid; grid-template-columns: 28px repeat(3, minmax(0, 1fr)) 56px; gap: 8px; align-items: center; height: 56px">
+        <span style="font-size: 13px; font-weight: 650; color: {{r.nfg}}">{{r.n}}</span>
+        <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="3">
+          <button aria-label="{{c.aria}}" style="height: 48px; box-sizing: border-box; border-radius: 12px; background: {{c.bg}}; border: {{c.edge}}; color: {{c.fg}}; font-size: {{c.fs}}; font-weight: {{c.w}}; font-stretch: {{c.wd}}; display: flex; align-items: center; justify-content: center; gap: 2px">{{c.v}}<sc-if value="{{c.caret}}" hint-placeholder-val="{{false}}"><span style="width: 2px; height: 24px; border-radius: 1px; background: {{p.primary}}"></span></sc-if></button>
+        </sc-for>
+        <button aria-label="{{r.label}}" style="width: 56px; height: 56px; display: flex; align-items: center; justify-content: center">
+          <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="{{r.shape}}" fill="{{r.fill}}" fill-opacity="{{r.fo}}" stroke="{{r.ring}}" stroke-width="2"></path><path d="M13 20l5 5 9-10" fill="none" stroke="{{r.tick}}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        </button>
+      </div>
+    </sc-for>
+  </section>
+
+  <div style="flex-grow: 1"></div>
+
+  <section role="group" aria-label="Edit set" style="padding: 16px 16px 24px; border-radius: 28px 28px 0 0; background: {{p.toolbar}}; border-top: {{p.cardBorder}}; display: flex; flex-direction: column; gap: 12px">
+    <div role="group" aria-label="Field" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px">
+      <sc-for list="{{fields}}" as="f" hint-placeholder-count="3">
+        <button aria-pressed="{{f.sel}}" style="height: 48px; box-sizing: border-box; border-radius: {{f.r}}; background: {{f.bg}}; color: {{f.fg}}; border: {{f.edge}}; font-size: 14px; font-weight: 650; display: flex; align-items: center; justify-content: center; gap: 4px">
+          <sc-if value="{{f.on}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if>{{f.name}}</button>
+      </sc-for>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) 64px; gap: 4px">
+      <button aria-label="Decrease by 2.5 kg" style="height: 56px; border-radius: 28px 6px 6px 28px; background: {{p.pc}}; color: {{p.onPc}}; font-size: 16px; font-weight: 650">−2.5</button>
+      <button aria-pressed="true" style="height: 56px; border-radius: 6px; background: {{p.pc}}; color: {{p.onPc}}; display: flex; flex-direction: column; align-items: center; justify-content: center">
+        <span style="font-size: 12px; font-weight: 500">Plan</span>
+        <span style="font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 4px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>85</span>
+      </button>
+      <button style="height: 56px; box-sizing: border-box; border-radius: 6px; border: 1px solid {{p.outline}}; display: flex; flex-direction: column; align-items: center; justify-content: center">
+        <span style="font-size: 12px; font-weight: 500; color: {{p.muted}}">Last time</span>
+        <span style="font-size: 16px; font-weight: 800">82.5</span>
+      </button>
+      <button aria-label="Increase by 2.5 kg" style="height: 56px; border-radius: 6px 28px 28px 6px; background: {{p.pc}}; color: {{p.onPc}}; font-size: 16px; font-weight: 650">+2.5</button>
+    </div>
+
+    <div role="group" aria-label="Keypad" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{keys}}" as="k" hint-placeholder-count="11">
+        <button style="height: 56px; border-radius: 16px; background: {{p.high}}; font-size: 24px; font-weight: 650">{{k}}</button>
+      </sc-for>
+      <button aria-label="Delete" style="height: 56px; border-radius: 16px; background: {{p.high}}; display: flex; align-items: center; justify-content: center">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5h11v14H9l-6-7z"></path><path d="M12 9l5 6M17 9l-5 6"></path></svg>
+      </button>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <button style="height: 56px; border-radius: 28px; background: {{p.pc}}; color: {{p.onPc}}; font-size: 16px; font-weight: 650">Next: Reps</button>
+      <button style="height: 56px; border-radius: 28px; background: {{p.primary}}; color: {{p.onPrimary}}; font-size: 16px; font-weight: 650">Log set</button>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["blue","blueLight"],"default":"blue"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var P = {
+      blue: { grad: -25, cardBorder: '0', bg: '#121418', surface: '#1C2026', high: '#30363F', toolbar: '#262B33', text: '#E6E8EC', muted: '#A3AAB5', outline: '#808A99',
+        primary: '#4C9AFF', onPrimary: '#04203F', pc: '#2E3542', onPc: '#DCE4F0', done: '#34D399', activeCell: 'rgba(76,154,255,0.16)', warn: '#F5B83D' },
+      blueLight: { grad: 0, cardBorder: '1px solid #C3C8D0', bg: '#F9FAFB', surface: '#E6E9EE', high: '#D5DBE3', toolbar: '#DEE3EA', text: '#14171C', muted: '#555D6B', outline: '#6F7787',
+        primary: '#1560D0', onPrimary: '#FFFFFF', pc: '#D3DEEE', onPc: '#1A2433', done: '#0F9D6B', activeCell: 'rgba(21,96,208,0.10)', warn: '#8A5A00' }
+    };
+    var p = P[this.props.variant ?? 'blue'] || P.blue;
+    var poly = function (k, amp, rot) {
+      var pts = [];
+      for (var i = 0; i <= 72; i++) {
+        var a = i / 72 * Math.PI * 2, r = 16 * (1 + amp * Math.cos(k * a + rot));
+        pts.push((20 + r * Math.cos(a)).toFixed(2) + ' ' + (20 + r * Math.sin(a)).toFixed(2));
+      }
+      return 'M' + pts.join(' L') + 'Z';
+    };
+    var cookie = poly(9, 0.09, 0), square = poly(4, 0.07, Math.PI);
+    var cell = function (v, kind, aria) {
+      if (kind === 'done') return { v: v, aria: aria, caret: false, bg: 'transparent', edge: '0', fg: p.muted, fs: '18px', w: 500, wd: '100%' };
+      if (kind === 'focus') return { v: v, aria: aria, caret: true, bg: p.activeCell, edge: '2px solid ' + p.primary, fg: p.text, fs: '24px', w: 800, wd: '118%' };
+      return { v: v, aria: aria, caret: false, bg: p.activeCell, edge: '0', fg: p.text, fs: '24px', w: 800, wd: '118%' };
+    };
+    var row = function (n, kind, cells, label) {
+      if (kind === 'done') return { n: n, cells: cells, label: label, nfg: p.muted, shape: cookie, fill: p.done, fo: '0.16', ring: 'none', tick: p.done };
+      return { n: n, cells: cells, label: label, nfg: p.primary, shape: square, fill: p.primary, fo: '1', ring: 'none', tick: p.onPrimary };
+    };
+    var fields = ['kg', 'Reps', 'RPE'].map(function (n, i) {
+      var sel = n === 'kg';
+      return { name: n, sel: sel ? 'true' : 'false', on: sel, r: i === 0 ? '24px 6px 6px 24px' : (i === 2 ? '6px 24px 24px 6px' : '6px'),
+        bg: sel ? p.pc : 'transparent', fg: sel ? p.onPc : p.text, edge: sel ? '0' : '1px solid ' + p.outline };
+    });
+    return {
+      p: p,
+      fields: fields,
+      keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0'],
+      rows: [
+        row('1', 'done', [cell('100', 'done', 'Top set 100 kg'), cell('6', 'done', '6 reps'), cell('8', 'done', 'RPE 8')], 'Top set done'),
+        row('B', 'done', [cell('85', 'done', 'Back-off 1, 85 kg'), cell('8', 'done', '8 reps'), cell('8', 'done', 'RPE 8')], 'Back-off 1 done'),
+        row('B', 'active', [cell('85', 'focus', 'Editing weight, 85 kg'), cell('8', 'active', 'Edit reps, 8'), cell('7', 'active', 'Edit RPE, 7 planned')], 'Log back-off set 2')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
