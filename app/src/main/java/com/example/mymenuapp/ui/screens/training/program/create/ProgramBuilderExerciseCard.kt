@@ -504,14 +504,6 @@ internal fun AddExerciseButton(
     }
 }
 
-internal fun ProgressionPreset.tagLabel(): String = when (this) {
-    ProgressionPreset.BLOCK_DEFAULT -> "Block sync"
-    ProgressionPreset.HIT_STANDARD -> "HIT Standard"
-    ProgressionPreset.STRAIGHT_SETS -> "Straight sets"
-    ProgressionPreset.NONE -> "Manual"
-    ProgressionPreset.CUSTOM -> "Custom"
-}
-
 internal fun prescriptionText(slot: ExerciseSlotDraft, backoffCount: Int?): String {
     val sets = if (backoffCount != null) "1 + $backoffCount" else "${slot.sets} × ${slot.reps}"
     val load = slot.weight.takeIf { it.isNotBlank() }?.let { "$it kg" }

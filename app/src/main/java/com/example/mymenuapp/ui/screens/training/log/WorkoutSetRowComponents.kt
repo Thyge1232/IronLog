@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -50,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,7 +100,8 @@ fun UnifiedSetRow(
     targetRpe: Float? = null,
     weightIncrement: Double = 2.5,
     isReadOnly: Boolean = false,
-    isDeleteMode: Boolean = false
+    isDeleteMode: Boolean = false,
+    setRole: SetRoleLabel? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val weightText = remember(set.weight) { formatWeight(set.weight) }
@@ -124,16 +127,38 @@ fun UnifiedSetRow(
             contentAlignment = Alignment.Center,
             modifier = Modifier.width(SetLabelColumnWidth)
         ) {
-            Text(
-                text = "${set.setNumber}",
-                textAlign = TextAlign.Center,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum"
+            if (setRole != null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = setRole.title,
+                        textAlign = TextAlign.Center,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = setRole.subtitle,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Visible
+                    )
+                }
+            } else {
+                Text(
+                    text = "${set.setNumber}",
+                    textAlign = TextAlign.Center,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontFamily = DataFontFamily,
+                        fontFeatureSettings = "tnum"
+                    )
                 )
-            )
+            }
         }
         Spacer(Modifier.width(SetGridGap))
         SwipeAdjustCell(
