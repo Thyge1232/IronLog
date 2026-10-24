@@ -70,12 +70,8 @@ internal fun IndustrialStepperCard(
         border = BorderStroke(1.dp, CardHairline),
         modifier = modifier
     ) {
-        // Label on its own line, then the controls centred beneath it. The first attempt put
-        // all three on ONE line, which reads better at full width and breaks at half: two of the
-        // three call sites are the Reps/Backoffs pair sitting side by side in
-        // CustomProgressionBottomSheet, where the label got whatever survived 48 + 36 + 48dp and
-        // wrapped to "Rep / s" and "Bac / kof / fs". Stacking was never the problem with the old
-        // card — the two filled half-width slabs were, and those are what is actually gone.
+        // Label on its own line: three-across breaks the half-width Reps/Backoffs pair in
+        // CustomProgressionBottomSheet.
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -122,12 +118,8 @@ internal fun IndustrialStepperCard(
     }
 }
 
-/**
- * [label] is required, not optional: the icon is the ONLY content of a clickable surface, so
- * without it TalkBack announces "button" and nothing else. Passing `contentDescription = null`
- * on the Icon is correct — the description belongs on the clickable, which is what a screen
- * reader focuses; putting it on the child would nest two announcements. See P24.
- */
+/** [label] is required: the icon is the only content of a clickable surface, so without it
+ *  TalkBack announces "button" alone; `contentDescription = null` on the Icon (P24). */
 @Composable
 private fun IndustrialStepperButton(
     icon: ImageVector,
@@ -137,10 +129,7 @@ private fun IndustrialStepperButton(
     repeatable: Boolean = false,
     label: String
 ) {
-    // Unfilled. The filled slab was what made this control shout, but the slab was also what
-    // gave it width: it used to arrive carrying weight(1f) from a full-width Row. Dropping the
-    // fill without restoring a width left a 24dp icon as the whole target. size(48.dp), not
-    // height(48.dp) — the visual is what shrinks here, not the thing the thumb has to hit.
+    // size(48.dp), not height(48.dp): the icon shrinks here, not the target the thumb must hit.
     val containerColor = Color.Transparent
     val tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
@@ -182,27 +171,9 @@ private fun IndustrialStepperButton(
     }
 }
 
-// PB-1 SSOT: hold-to-repeat (400ms initial / 90ms repeat). Structured concurrency:
-// finger-up → pressed=false (LaunchedEffect key skifter → while-loop cancelles);
-// sheet-dismiss → coroutine cancelles → finally sætter pressed=false.
-//
-// This box drives the +/- controls the lifter touches more than anything except the numpad, and
-// until now it acknowledged a press in NO channel at all. It is built on a raw `pointerInput`
-// rather than `clickable`, and `pointerInput` brings no `indication` with it — so unlike the
-// non-repeating branch of [IndustrialStepperButton], which gets M3's ripple from `Surface`,
-// this one drew nothing on press and vibrated nothing. Its container is `Color.Transparent`
-// (see the note above [IndustrialStepperButton]), so there was no fill to darken either. A tap
-// that changes the number LOOKS identical to a tap that missed the 48dp target.
-//
-// Three channels now answer, and they answer different questions:
-//   - the highlight says "this control received your finger" (down, before anything happens)
-//   - TICK / TICK_REPEAT say "and it moved the value" (per step, once per actual onStep)
-//   - REJECT says "received, and declined" — the case that had no expression at all
-//
-// REJECT on a disabled press is a judgement call and worth stating: the icon is already dimmed
-// to 0.38 alpha, so the control does declare itself unavailable. But a lifter mid-set is not
-// reading alpha values at arm's length, and "did my tap land?" is exactly the question the
-// dimming does not answer. Flip it to silence here if it proves noisy — one place, one line.
+// PB-1: hold-to-repeat (400ms initial / 90ms repeat); finger-up or sheet-dismiss cancels the
+// LaunchedEffect, whose finally clears `pressed`. Feedback: press highlight · TICK/TICK_REPEAT
+// per step · REJECT on a disabled press.
 @Composable
 internal fun RepeatablePressBox(
     onStep: () -> Unit,
@@ -211,12 +182,7 @@ internal fun RepeatablePressBox(
     initialDelayMs: Long = 400L,
     repeatDelayMs: Long = 90L,
     contentAlignment: Alignment = Alignment.Center,
-    /**
-     * Shape of the press highlight. Defaults to `shapes.medium`, which matches the background
-     * [IndustrialStepperButton] already draws under its icon. The muscle-target sheet's pair sit
-     * inside a `RoundedCornerShape(50)` pill and pass `CircleShape` so the highlight follows the
-     * container it is drawn in rather than cutting a rounded square out of a pill.
-     */
+    /** Press-highlight shape; `CircleShape` when the container is a pill. */
     pressedShape: Shape? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
