@@ -212,7 +212,7 @@ fun TrainingProgramListScreen(
         },
         topBar = {
             CompactIndustrialTopBar(
-                title = "My Programs",
+                title = "Program",
                 onBack = onBack,
                 actions = { SettingsTopBarAction(onClick = onOpenSettings) }
             )
