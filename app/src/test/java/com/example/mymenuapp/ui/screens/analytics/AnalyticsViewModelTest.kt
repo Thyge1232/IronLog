@@ -3,7 +3,6 @@ package com.example.mymenuapp.ui.screens.analytics
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
-import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
@@ -38,7 +37,6 @@ class AnalyticsViewModelTest {
     private val analyticsRepository = mockk<AnalyticsRepository>(relaxed = true)
     private val workoutRepository = mockk<WorkoutRepository>(relaxed = true)
     private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
-    private val targetRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
     private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
     private val userPreferencesRepository = mockk<UserPreferencesRepository>(relaxed = true)
 
@@ -63,7 +61,6 @@ class AnalyticsViewModelTest {
         analyticsRepository = analyticsRepository,
         workoutRepository = workoutRepository,
         exerciseRepository = exerciseRepository,
-        targetRepository = targetRepository,
         trainingProgramRepository = trainingProgramRepository,
         userPreferencesRepository = userPreferencesRepository,
         ioDispatcher = dispatcher,
