@@ -375,12 +375,8 @@ val CardShadowElevation: Dp
     @Composable get() = if (isDark) 0.dp else 2.dp
 
 
-// onPrimaryContainer som statisk par: AiExportScreen bruger TextBlue i buildAnnotatedString.
-val TextBlueLight = Color(0xFF0B3A80)
-val TextBlueDark = Color(0xFFBFDCFF)
 val TextBlue: Color
-    @Composable
-    get() = if (isDark) TextBlueDark else TextBlueLight
+    @Composable get() = MaterialTheme.colorScheme.onPrimaryContainer
 
 val PureWhite: Color
     @Composable get() = MaterialTheme.colorScheme.onTertiary
