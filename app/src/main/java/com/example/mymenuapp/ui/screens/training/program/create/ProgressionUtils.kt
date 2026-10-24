@@ -1,16 +1,11 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import android.util.Log
 import com.example.mymenuapp.domain.BlockType
-import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionStrategy
 import kotlinx.serialization.json.Json
 
-
-
-
 private const val RPE_TOLERANCE = 0.01f
-
 
 private fun classifyRpeAuto(
     strategy: ProgressionStrategy.RpeAuto,
@@ -35,26 +30,8 @@ private fun classifyRpeAuto(
     }
 }
 
-/**
- * A slot's preset: the stored column first, [jsonToPreset] only when it is absent.
- *
- * The preset decides whether a slot's target RPE and back-off count get rewritten by the block —
- * `adjustStrategyForBlock` only touches BLOCK_DEFAULT. So it decides which numbers the lifter is
- * judged against, and it has to be the same answer everywhere or the screen and the progression
- * engine end up describing different sessions.
- *
- * It was not. The program builder already resolved it this way, but the log screen derived it
- * from [jsonToPreset] alone for display, and the finish path read the stored column with a
- * BLOCK_DEFAULT fallback — three answers to one question. The gap that matters: a slot stored as
- * BLOCK_DEFAULT whose strategy JSON has not been rewritten for the current week classifies as
- * CUSTOM, so the screen showed the JSON's own RPE while the engine judged against the block's.
- * With Accumulation wk1 JSON (RPE 7.0) live in Intensification wk2 (RPE 8.5), the lifter reads
- * @7, hits 7.0, and is measured against 8.5. The reverse direction penalises instead.
- *
- * Inference is kept only as the fallback, because the column is nullable and rows written before
- * it existed have nothing else. But it is a guess about a slot's intent made from numbers a block
- * change is free to rewrite; the column survives those weeks. CLAUDE.md rule 24.
- */
+// Stored column first; inference only when it is absent. The column survives block changes,
+// the JSON does not (rule 24).
 fun resolveProgressionPreset(
     jsonParser: Json,
     storedPreset: String?,
@@ -72,7 +49,7 @@ fun jsonToPreset(
     blockType: BlockType,
     weekInBlock: Int
 ): ProgressionPreset {
-    if (json.isNullOrEmpty()) return ProgressionPreset.HIT_STANDARD  // ✅ Konsistent med ExerciseSlotDraft default
+    if (json.isNullOrEmpty()) return ProgressionPreset.HIT_STANDARD
     val strategy = try {
         jsonParser.decodeFromString<ProgressionStrategy>(json)
     } catch (e: Exception) {
@@ -92,12 +69,10 @@ fun createBlockDefaultJsonForWeek(json: Json, reps: String, blockType: BlockType
         targetRpe = config.baseRpe,
         backoffPercentage = config.backoffPercent,
         backoffSetCount = config.backoffSets,
-        smallestIncrementKg = increment // 🆕
+        smallestIncrementKg = increment
     )
     return json.encodeToString(ProgressionStrategy.serializer(), strategy)
 }
-
-
 
 fun createHitStandardJson(json: Json, slot: ExerciseSlotDraft): String {
     val strategy = ProgressionStrategy.RpeAuto(
@@ -112,7 +87,7 @@ fun createHitStandardJson(json: Json, slot: ExerciseSlotDraft): String {
 
 fun createStraightSetsJson(json: Json, slot: ExerciseSlotDraft): String {
     val strategy = ProgressionStrategy.RpeAuto(
-        targetRpe = slot.rpe.toFloatOrNull() ?: 8.0f, // Anvender dynamisk RPE fra cellen
+        targetRpe = slot.rpe.toFloatOrNull() ?: 8.0f,
         targetReps = slot.reps.toIntOrNull() ?: 8,
         backoffPercentage = 0.0f,
         backoffSetCount = 0,
