@@ -33,3 +33,4 @@ Grundlag: `docs/redesign/redesign-grundlag.md` (§5 = Argon-review). Delrapporte
 | 12 | Runde 1 godkendt (ejer 2026-10-24: "Vi kører med dine anbefalinger"): de 30 røde goldens i `docs/baseline.md` §3 re-recordes på `redesign`. |
 | 13 | Runde 2 (ejer 2026-10-24): 2b må ændre frosne `finishWorkout` (`WorkoutSessionViewModel.kt:3009-3010`, RD-R2-undtagelse kun for denne betingelse); scope uddelegeret til Argon → plan i `implementation_log.md` §Runde 2. |
 | 14 | Key lifts viser det bedste faktiske løft **inden for** den valgte periode (`ActualRepPrCalculator` på periodens sæt); Personal records forbliver e1RM-hændelser (`PrCalculator`). To metrikker med hver sit formål, ikke to PR-definitioner (ejer 2026-10-24). |
+| 15 | Runde 2's 11 ændrede goldens (programliste ×4, øvelsesbibliotek ×2, builder ×5) re-recordes (ejer 2026-10-24: "Ja"). |
