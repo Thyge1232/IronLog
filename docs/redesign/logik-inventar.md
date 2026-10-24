@@ -64,7 +64,7 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 | Rotationsfaktor = rotationsdage / 7 (2 decimaler); rotationsdage = træningsdage + hviledage (hviledage i listen > `restDaysPerRotation` > 7 − træningsdage) | `domain/volume/RotationFactor.kt`, `domain/RotationCalculator.kt:200-212` | `RotationFactorTest`, `RotationCalculatorTest` |
 | Eksempel: baseline 14, 8-dages rotation, ACC uge 4 → 14 × 1,50 × 1,14 = 24 sæt pr. rotation | — | — |
 | Cockpit: plan pr. primær muskel = med back-off-strategi de genererede sæt (1 + back-offs), ellers erklærede sæt; kun topsættet skal nå RPE ≥ 7 (back-offs floores og tæller altid); strategiens `targetRpe` vinder over `slot.rpe` | `domain/volume/VolumeLedger.kt`, `domain/volume/PlannedVolumeCalculator.kt:134-152` | `PlannedVolumeCalculatorTest:133-176` (hviledag, back-offs, hård-sæt-grænse), `VolumeChainTest` |
-| [ÅBEN] **Fejl S3-03:** rettet i Cockpit (`VolumeCockpitScreen.kt:651`); Log-kalderen sender ingen `rotationDays` → 7 dage | `log/WorkoutCalendarScreen.kt:352-360` | → runde 8 |
+| [LUKKET 2026-10-24 — S3-03: begge kaldere sender rotationens længde] | `VolumeCockpitScreen.kt:651`, `log/WorkoutCalendarScreen.kt:357` | — |
 
 ## 7. Finish workout (`WorkoutSessionViewModel.finishWorkout`, `:3062-3350`)
 

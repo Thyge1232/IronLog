@@ -63,3 +63,14 @@ Fravalg runde 7: "Progress"-titel hardkodet (ingen synlig effekt); "Key lifts"-t
 Spor H, I, J [LUKKET 2026-10-24 — opencode-go DeepSeek + 1 frisk Opus-reviewer (PASS; `34b9aec` I: `_today` driver også relativ styrke, RPE, PR, key lifts); fletninger `d528a8a`, `caefd3e`, `fb78e5a`; ny golden per-side ×2 `56a501b` (AUTO-BESLUTTET — kræver ejer-review); mutation H, I1, I3 røde; fuld port 1054/104, 0 fejl]
 - [ÅBEN] KANDIDAT 2026-10-24: I — `setupExerciseFilterFlow` bruger `today()` uden `_today` (`AnalyticsViewModel.kt:~395`, kun frekvenssortering); `LocalDate.now()` i `AiExportScreen.kt:241,801`, `CustomDateRangeSheet.kt:69`.
 - [ÅBEN] KANDIDAT 2026-10-24: J — `isActive` står efter callbacks (`ProgramBuilderExerciseCard.kt:86`), ikke projektets parameterrækkefølge.
+
+## Runde 8 — åbne fejl fra grundlagets status (Argon 2026-10-24; `redesign-grundlag.md` §6)
+
+Argon-enkeltrettelse: S3-03 Log-kalder sender `rotationDays` (`log/WorkoutCalendarScreen.kt:357`, værdi fra `:123`). K og L parallelt (ingen fælles filer).
+
+| Spor | Trin | Filer (eneste skrivbare) | Accept (kommando → forventet; kontrafaktisk) | Risiko |
+|---|---|---|---|---|
+| K | Test: ventende sæt-toggle i `toggleDbChannel` er skrevet før `finishWorkout`s transaktion (`WorkoutSessionViewModel.kt:2939-2941`, `:2454-2466`) og før `onResume`-genindlæsning (`:2181-2190`) | `WorkoutSessionPageTest.kt` (eller ny testfil i `log/`) | mutation: fjern `drainToggleDbChannel()` `:2941` → rød; `:2185` → rød | regel 4–6, 27: `scheduler.runCurrent()`, ingen `runTest`/`advanceUntilIdle` |
+| L | Dato fra tidskilde: `setupExerciseFilterFlow` læser `_today`; `AiExportScreen.kt:241,801`, `CustomDateRangeSheet.kt:69` får `today` fra VM (ingen `LocalDate.now()`) | `analytics/{AnalyticsViewModel,AiExportScreen,AiExportViewModel,CustomDateRangeSheet}.kt` + tests | `grep -rn "LocalDate.now()" ui/screens/analytics/` → 0; test: fast `TimeSource` → arkets `today` = tidskildens dag | goldens AI-eksport/date-range må ikke ændres |
+
+Fravalg runde 8: `isActive`-parameterrækkefølge (ingen effekt); øvrige `LocalDate.now()` uden for analytics (default-parametre i `domain/`); LA-02/LA-03 (telefon); LA-09 (ejerbeslutning).
