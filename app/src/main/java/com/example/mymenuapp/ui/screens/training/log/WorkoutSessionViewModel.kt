@@ -3118,9 +3118,6 @@ class WorkoutSessionViewModel @Inject constructor(
                     )
                 }
 
-                // The exclusion is stated now. It used to be carried by the fact that this
-                // workout's blockType column is still NULL right here — true, but only because
-                // markWorkoutCompleteWithSurvey runs a dozen lines BELOW. See WorkoutRepository.
                 val blockPRs: Map<Long, Double> = if (periodization != null) {
                     val exerciseTemplateIds = exercisesForSummary
                         .map { it.exercise.exerciseId }
