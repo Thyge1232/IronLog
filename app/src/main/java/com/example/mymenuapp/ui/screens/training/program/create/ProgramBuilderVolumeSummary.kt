@@ -25,9 +25,9 @@ internal fun buildVolumeSummary(
     week: CycleWeek
 ): VolumeSummary {
     val inputs = ProgramVolumeInputs(
-        // Tomme dage er ikke træningsdage; domænet tæller !isRestDay.
-        days = days.filter { it.exercises.isNotEmpty() }.mapIndexed { i, d ->
-            DayInput(d.id, d.name, i, isRestDay = false)
+        // Tomme dage er ikke træningsdage; en tom hviledag tæller i rotationen.
+        days = days.filter { it.isRestDay || it.exercises.isNotEmpty() }.mapIndexed { i, d ->
+            DayInput(d.id, d.name, i, isRestDay = d.isRestDay)
         },
         slots = days.flatMap { d -> d.exercises.map { s ->
             SlotInput(

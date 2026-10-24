@@ -25,6 +25,7 @@ class ProgramBuilderActions(
     val onOpenVolumeCockpit: () -> Unit = {},
     val onToggleDayExpanded: (Long) -> Unit = {},
     val onUpdateDayName: (Long, String) -> Unit = { _, _ -> },
+    val onToggleRestDay: (Long) -> Unit = {},
     val onAddExercise: (Long) -> Unit = {},
     val onRequestDeleteDay: (Long) -> Unit = {},
     val onConfirmDeleteDay: () -> Unit = {},

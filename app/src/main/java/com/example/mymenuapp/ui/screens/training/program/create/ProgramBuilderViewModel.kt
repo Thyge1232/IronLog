@@ -123,6 +123,7 @@ data class ProgramBuilderUiState(
 data class WorkoutDayDraft(
     val id: Long = generateTempId(),
     val name: String = "",
+    val isRestDay: Boolean = false,
     val exercises: ImmutableList<ExerciseSlotDraft> = persistentListOf()
 )
 
@@ -397,8 +398,10 @@ class ProgramBuilderViewModel @Inject constructor(
                     ).withSetsFromStrategy(previousJson = null)
                 }
                 val updatedDays = state.days.map { day ->
-                    if (day.id == dayId) day.copy(exercises = (day.exercises + newSlots).toImmutableList())
-                    else day
+                    if (day.id == dayId) day.copy(
+                        exercises = (day.exercises + newSlots).toImmutableList(),
+                        isRestDay = false
+                    ) else day
                 }.toImmutableList()
                 state.copy(days = updatedDays, isDirty = true, expandedDayId = dayId)
             }
@@ -797,6 +800,7 @@ class ProgramBuilderViewModel @Inject constructor(
                     WorkoutDayDraft(
                         id = item.day.id,
                         name = item.day.name,
+                        isRestDay = item.day.isRestDay,
                         exercises = exerciseDrafts.toImmutableList()
                     )
                 }.toImmutableList()
@@ -898,6 +902,20 @@ class ProgramBuilderViewModel @Inject constructor(
         triggerAutoSave()
     }
 
+    fun toggleRestDay(dayId: Long) {
+        val day = _uiState.value.days.find { it.id == dayId } ?: return
+        if (day.exercises.isNotEmpty()) return
+        _uiState.update { state ->
+            state.copy(
+                days = state.days.map {
+                    if (it.id == dayId) it.copy(isRestDay = !it.isRestDay) else it
+                }.toImmutableList(),
+                isDirty = true
+            )
+        }
+        triggerAutoSave()
+    }
+
     fun toggleDayExpanded(dayId: Long) {
         _uiState.update { it.copy(expandedDayId = if (it.expandedDayId == dayId) null else dayId) }
     }
@@ -970,7 +988,8 @@ class ProgramBuilderViewModel @Inject constructor(
                     id = dayIdToSave,
                     programId = stateAtSave.originalProgramId ?: stateAtSave.draftProgramId ?: 0L,
                     name = dayDraft.name,
-                    orderIndex = index
+                    orderIndex = index,
+                    isRestDay = dayDraft.isRestDay
                 ) to dayDraft.exercises.mapIndexed { slotIndex, exDraft ->
                     val jsonToSave = generateProgressionJson(exDraft)
 
@@ -1123,12 +1142,12 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     // ─── VOLUME COCKPIT-HOST ──────────────────────────────────────────────────
-    override val programId: Long?
-        get() = _uiState.value.originalProgramId ?: _uiState.value.draftProgramId
+    override val programId: Flow<Long?> =
+        uiState.map { it.originalProgramId ?: it.draftProgramId }.distinctUntilChanged()
 
     override val programInputs: Flow<ProgramVolumeInputs> =
         uiState.map { st -> ProgramVolumeInputs(
-            days = st.days.mapIndexed { i, d -> DayInput(d.id, d.name, i, isRestDay = false) },
+            days = st.days.mapIndexed { i, d -> DayInput(d.id, d.name, i, isRestDay = d.isRestDay) },
             slots = st.days.flatMap { d -> d.exercises.map { s -> SlotInput(
                 slotId = s.id, exerciseId = s.exerciseId, exerciseName = s.exerciseName,
                 primaryMuscles = s.primaryMuscles,

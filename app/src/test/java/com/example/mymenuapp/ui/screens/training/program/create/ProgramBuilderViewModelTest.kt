@@ -1,8 +1,11 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -17,6 +20,7 @@ import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -449,6 +453,82 @@ class ProgramBuilderViewModelTest {
         assertEquals(-1, viewModel.uiState.value.restDaysPerRotation)
         assertTrue("undo must reach the database", writes.isNotEmpty())
         assertEquals(-1, writes.last().restDaysPerRotation)
+    }
+
+    // ── rest days ───────────────────────────────────────────────────
+
+    @Test
+    fun `an empty day marked as rest day is saved as rest and leaves the training days`() =
+        runTest(testDispatcher) {
+            val savedDays = mutableListOf<WorkoutDayTemplate>()
+            coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+                val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+                savedDays.addAll(days.map { it.first })
+                42L to days.mapIndexed { index, _ -> (100L + index) to emptyList<Long>() }
+            }
+            viewModel.onProgramNameChange("PPL")
+            viewModel.addDay()
+            viewModel.addDay()
+            assertEquals(2, viewModel.programInputs.first().trainingDaysPerRotation)
+
+            viewModel.toggleRestDay(viewModel.uiState.value.days.last().id)
+            assertEquals(1, viewModel.programInputs.first().trainingDaysPerRotation)
+
+            viewModel.saveProgramFinal()
+            advanceUntilIdle()
+
+            assertTrue(savedDays.last { it.name == "Day 2" }.isRestDay)
+        }
+
+    @Test
+    fun `loading a program keeps its rest days marked`() = runTest(testDispatcher) {
+        coEvery { programRepository.getProgramById(7L) } returns ProgramTemplate(
+            id = 7L, name = "PPL", isDraft = false
+        )
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns emptyList()
+        coEvery { trainingProgramRepository.getDaysWithSlotsForProgram(7L) } returns flowOf(
+            listOf(
+                ProgramDao.WorkoutDayWithSlots(
+                    WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0),
+                    emptyList()
+                ),
+                ProgramDao.WorkoutDayWithSlots(
+                    WorkoutDayTemplate(
+                        id = 11L, programId = 7L, name = "Rest", orderIndex = 1, isRestDay = true
+                    ),
+                    emptyList()
+                )
+            )
+        )
+
+        viewModel.loadProgram(7L)
+        advanceUntilIdle()
+
+        assertEquals(listOf(false, true), viewModel.uiState.value.days.map { it.isRestDay })
+    }
+
+    @Test
+    fun `a day with exercises cannot be marked as a rest day`() {
+        val dayId = addBlockDefaultExercise()
+
+        viewModel.toggleRestDay(dayId)
+
+        assertFalse(viewModel.uiState.value.days.first().isRestDay)
+    }
+
+    @Test
+    fun `adding an exercise to a rest day turns it back into a training day`() {
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 7L, name = "Bench Press", primaryMuscles = listOf(MuscleGroup.CHEST))
+        )
+        viewModel.addDay()
+        val dayId = viewModel.uiState.value.days.first().id
+        viewModel.toggleRestDay(dayId)
+        assertTrue(viewModel.uiState.value.days.first().isRestDay)
+
+        viewModel.onExercisesBatchSelected(dayId, listOf(7L))
+
+        assertFalse(viewModel.uiState.value.days.first().isRestDay)
     }
 
     // ── PR-10: the effective target map is built by computeEffectiveTarget ──

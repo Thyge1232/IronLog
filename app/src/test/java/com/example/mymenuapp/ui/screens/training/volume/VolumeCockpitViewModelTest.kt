@@ -69,7 +69,7 @@ class VolumeCockpitViewModelTest {
 
     private class FakeHost(
         private val flow: Flow<ProgramVolumeInputs>,
-        override val programId: Long? = null
+        override val programId: Flow<Long?> = flowOf(null)
     ) : VolumeCockpitHost {
         override val programInputs: Flow<ProgramVolumeInputs> = flow
     }
@@ -218,7 +218,7 @@ class VolumeCockpitViewModelTest {
 
         val v = vm()
         collect(v, backgroundScope)
-        v.bind(FakeHost(MutableStateFlow(sampleInputs()), programId = 42L))
+        v.bind(FakeHost(MutableStateFlow(sampleInputs()), programId = flowOf(42L)))
         advanceUntilIdle()
 
         assertEquals(6, v.state.value!!.actualByMuscle?.get(MuscleGroup.CHEST))
@@ -233,5 +233,27 @@ class VolumeCockpitViewModelTest {
 
         assertNull(v.state.value!!.actualByMuscle)
         verify(exactly = 0) { analyticsRepository.getCompletedSessionDays(any(), any()) }
+    }
+
+    @Test
+    fun `a program saved after bind shows its actuals without rebinding`() = runTest(testDispatcher) {
+        every { analyticsRepository.getCompletedSessionDays(7L, any()) } returns flowOf(
+            listOf(RotationSession(LocalDate.of(2026, 1, 8), 1))
+        )
+        every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(
+            listOf(MuscleVolumeStats(MuscleGroup.CHEST, 5, 5, 0.0))
+        )
+        val programId = MutableStateFlow<Long?>(null)
+
+        val v = vm()
+        collect(v, backgroundScope)
+        v.bind(FakeHost(MutableStateFlow(sampleInputs()), programId = programId))
+        advanceUntilIdle()
+        assertNull(v.state.value!!.actualByMuscle)
+
+        programId.value = 7L
+        advanceUntilIdle()
+
+        assertEquals(5, v.state.value!!.actualByMuscle?.get(MuscleGroup.CHEST))
     }
 }

@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -81,29 +82,30 @@ class VolumeCockpitViewModel @Inject constructor(
     private fun bindActuals(host: VolumeCockpitHost) {
         actualsJob?.cancel()
         actualsJob = viewModelScope.launch {
-            val programId = host.programId
-            if (programId == null) {
-                actualByMuscle.value = null
-                return@launch
-            }
             val repository = analyticsRepository
             val today = Instant.ofEpochMilli(timeSource.wallClockMs())
                 .atZone(ZoneId.systemDefault()).toLocalDate()
-            val actuals: Flow<Map<MuscleGroup, Int>?> = combine(
-                inputs.filterNotNull(),
-                repository.getCompletedSessionDays(
-                    programId = programId,
-                    since = today.minusDays(ROTATION_LOOKBACK_DAYS)
-                )
-            ) { inp, sessions -> inp to sessions }
-                .map { (inp, sessions) -> previousRotation(inp, sessions, today) }
-                .distinctUntilChanged()
-                .flatMapLatest { range -> repository.getMuscleVolume(range.start, range.end) }
-                .map { stats -> stats.associateBy({ it.muscleGroup }, { it.hardSets }) }
-            actuals
-                .catch { e ->
-                    Log.e("IronLog", "VolumeCockpit actual volume flow crashed", e)
-                    emit(null)
+            host.programId
+                .flatMapLatest { programId ->
+                    if (programId == null) {
+                        flowOf<Map<MuscleGroup, Int>?>(null)
+                    } else {
+                        val actuals: Flow<Map<MuscleGroup, Int>?> = combine(
+                            inputs.filterNotNull(),
+                            repository.getCompletedSessionDays(
+                                programId = programId,
+                                since = today.minusDays(ROTATION_LOOKBACK_DAYS)
+                            )
+                        ) { inp, sessions -> inp to sessions }
+                            .map { (inp, sessions) -> previousRotation(inp, sessions, today) }
+                            .distinctUntilChanged()
+                            .flatMapLatest { range -> repository.getMuscleVolume(range.start, range.end) }
+                            .map { stats -> stats.associateBy({ it.muscleGroup }, { it.hardSets }) }
+                        actuals.catch { e ->
+                            Log.e("IronLog", "VolumeCockpit actual volume flow crashed", e)
+                            emit(null)
+                        }
+                    }
                 }
                 .flowOn(defaultDispatcher)
                 .collect { actualByMuscle.value = it }

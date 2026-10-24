@@ -51,7 +51,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Dumbbell
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Moon
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
@@ -73,6 +75,7 @@ internal fun DayTabsRow(
     onAddDay: () -> Unit,
     onReorderDay: (Long, Long) -> Unit,
     onRenameDay: (Long, String) -> Unit,
+    onToggleRestDay: (Long) -> Unit,
     onRequestDeleteDay: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -94,6 +97,7 @@ internal fun DayTabsRow(
                 onMoveBack = { days.getOrNull(index - 1)?.let { onReorderDay(day.id, it.id) } },
                 onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } },
                 onRename = { name -> onRenameDay(day.id, name) },
+                onToggleRestDay = { onToggleRestDay(day.id) },
                 onDelete = { onRequestDeleteDay(day.id) }
             )
         }
@@ -114,6 +118,7 @@ private fun DayTab(
     onMoveBack: () -> Unit,
     onMoveForward: () -> Unit,
     onRename: (String) -> Unit,
+    onToggleRestDay: () -> Unit,
     onDelete: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -145,11 +150,15 @@ private fun DayTab(
     ) {
         Surface(
             shape = PillShape,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-            contentColor = if (isSelected) {
-                MaterialTheme.colorScheme.onPrimary
-            } else {
-                MaterialTheme.colorScheme.onSurface
+            color = when {
+                isSelected && day.isRestDay -> MaterialTheme.colorScheme.surfaceContainerHigh
+                isSelected -> MaterialTheme.colorScheme.primary
+                else -> Color.Transparent
+            },
+            contentColor = when {
+                day.isRestDay -> MaterialTheme.colorScheme.onSurfaceVariant
+                isSelected -> MaterialTheme.colorScheme.onPrimary
+                else -> MaterialTheme.colorScheme.onSurface
             },
             border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier.height(40.dp)
@@ -220,6 +229,24 @@ private fun DayTab(
                     haptic.perform(TouchRole.TICK)
                     showMenu = false
                     onMoveForward()
+                }
+            )
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(if (day.isRestDay) "Mark as training day" else "Mark as rest day") },
+                enabled = day.exercises.isEmpty(),
+                leadingIcon = {
+                    Icon(
+                        if (day.isRestDay) Lucide.Dumbbell else Lucide.Moon,
+                        null,
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    showMenu = false
+                    onToggleRestDay()
                 }
             )
             HorizontalDivider()
