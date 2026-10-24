@@ -9,8 +9,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.PlannedExercise
@@ -190,7 +193,9 @@ class WorkoutSessionSemanticsTest {
 
         // 2) More options menu buttons include exercise name
         compose.onNodeWithContentDescription("More options for Squat").assertIsDisplayed()
+        compose.onNode(hasText("Bench Press") and hasClickAction()).performClick()
         compose.onNodeWithContentDescription("More options for Bench Press").assertIsDisplayed()
+        compose.onNode(hasText("Deadlift") and hasClickAction()).performClick()
         compose.onNodeWithContentDescription("More options for Deadlift").assertIsDisplayed()
     }
 

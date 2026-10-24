@@ -335,6 +335,7 @@ val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 val DialogShape = RoundedCornerShape(28.dp)
 val PillShape = CircleShape
 val SheetSectionShape = RoundedCornerShape(16.dp)
+val SetCellShape = RoundedCornerShape(10.dp)
 val SheetGutter = 20.dp
 
 /** Sheetflade: lys = lowest, mørk = container (#1F1F1F). */
@@ -357,6 +358,7 @@ val PrimaryActionHeight = 56.dp
 val SecondaryActionHeight = 48.dp
 val CellHeight = 44.dp
 val SetRowHeight = 56.dp
+val CollapsedExerciseCardHeight = 64.dp
 val ChipMinHeight = 38.dp
 
 const val HighlightAlpha = 0.15f
