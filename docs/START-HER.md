@@ -11,7 +11,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 ## Åbent / Næste handling
 
 1. **Ejer-review:** per-side-golden ×2 (`56a501b`, AUTO-BESLUTTET).
-2. **Telefonen (kræver ejerens ord, RD-R5):** installér redesign-appen → mål D3 64dp, B2 stepper-kort på 360dp, "Key lifts"-titel ved fontskala 1.3; backup → gendan i den nye app `[UMÅLT]`.
+2. **Telefonen:** redesign-appen installeret ved siden af den gamle (`com.example.ironlog.redesign`), backup gendannet af ejer 2026-10-24 (114 sessioner vist). Detailmålinger (64dp, 360dp-stepper) stoppet af ejer: "design er ikke færdig". Kandidat: PR-kort tomt over 6M (`implementation_log.md` sidste post).
 3. Telefon/ejer fra grundlaget §6: LA-02/LA-03 (tommelfingerzone, 48dp ✓), LA-09 (hvile pr. øvelse, ejerbeslutning).
 4. Udskudt af ejer: Exercises-fanen/utegnede ark (målbillede v2; inspomcp.dev senere).
 
