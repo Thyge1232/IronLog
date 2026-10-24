@@ -1,31 +1,6 @@
-// ═════════════════════════════════════════════════════════════════
-// DESIGN RULES — the repo's own conventions, made structural
-// ═════════════════════════════════════════════════════════════════
-//
-// START-HER.md §2 explains why the worktrees exist, and the sentence is the whole argument for
-// this file too: "Reglerne var ikke nok, fordi problemet ikke var disciplin men delt tilstand."
-// Two agents both followed CLAUDE.md correctly and still clobbered each other, so the fix was to
-// change the structure rather than ask for more care.
-//
-// K13 has the same shape. It is written down, it is correct, and Theme.kt records it being broken
-// and caught by hand — "raw fontSize in the cell would violate K13, so a named token is the
-// SSOT-safe fix" is a note written AFTER an audit found one. A rule that is only enforced when
-// somebody happens to audit that screen is a rule that holds everywhere nobody looked.
-//
-// WHY A GRADLE TASK AND NOT ANDROID LINT
-//
-// Android Lint would put squigglies in the IDE, which is genuinely better feedback. It also needs
-// a second Gradle module, the `com.android.lint` plugin and `lint-api` artifacts whose versions
-// track AGP and break on upgrade. These three rules are syntactic — they ask "does this token
-// appear where it should not" — and get no benefit from a PSI/UAST tree. So the cost buys nothing
-// here. If a rule ever needs to understand types or resolve a symbol, that is the signal to move
-// to a real lint module, and this file should be deleted rather than extended.
-//
-// SUPPRESSION
-//
-// Put `design-rules:allow <RULE-ID> — <reason>` in a comment on the offending line or the line
-// above it. A reason is not optional in review even though the regex cannot enforce one: an
-// allowlist without reasons decays into a second, invisible set of rules.
+// DESIGN RULES — syntactic conventions a compiler cannot check, enforced by one Gradle task.
+// Rule rationale lives in the `why` field, printed with every failure; docs in DESIGN.md.
+// Not Android Lint: lintAnalyzeDebug crashes on this project (see the footer).
 
 data class DesignRule(
     val id: String,
@@ -33,7 +8,9 @@ data class DesignRule(
     val why: String,
     val pattern: Regex,
     /** Paths (relative, forward slashes) under which the rule does NOT apply. */
-    val exemptPaths: List<String>
+    val exemptPaths: List<String>,
+    /** Ratchet file under gradle/ (`path:lines` per file); only counts above a file's ceiling fail. */
+    val baseline: String? = null
 )
 
 val designRules = listOf(
@@ -41,16 +18,8 @@ val designRules = listOf(
         id = "K13-fontsize",
         why = "A type size at a call site is a tier nobody else can find. Theme.kt owns the " +
             "scale; add a named token there and use it (see IronLogCellValue, IronLogAxisLabel).",
-        // `fontSize =` and Vico's `textSize =`, but ONLY when assigned a NUMERIC LITERAL.
-        //
-        // The first version of this rule matched any assignment and immediately flagged eight
-        // `textSize = IronLogAxisLabel.fontSize` call sites in AnalyticsScreen — which is the
-        // exact pattern the rule exists to encourage. A rule that fails the correct answer
-        // teaches people to suppress it. Matching on the literal is what K13 actually says.
-        //
-        // Deliberately NOT letterSpacing, lineHeight or autoSize's minFontSize: those tune a
-        // style a token already chose, and 25 of them are doing legitimate work. K13 is about
-        // the SIZE OF THE TYPE, not every .sp in the tree.
+        // `fontSize =` and Vico's `textSize =`, but ONLY a numeric literal: a token reference is
+        // the answer this rule wants. letterSpacing/lineHeight are style tuning, not K13.
         pattern = Regex("""\b(fontSize|textSize)\s*=\s*[0-9]"""),
         exemptPaths = listOf("ui/theme/")
     ),
@@ -67,6 +36,17 @@ val designRules = listOf(
             "SignalRole sets for colour. See ui/theme/Haptics.kt for what each role means.",
         pattern = Regex("""\bHapticFeedbackType\b"""),
         exemptPaths = listOf("ui/theme/")
+    ),
+    DesignRule(
+        id = "GRID-4dp",
+        why = "Padding and arrangement gaps sit on the 4dp grid (0/4/8/12/16/24/32/48); an " +
+            "off-grid value is a rhythm no other screen can reproduce. Sizes stay free.",
+        pattern = Regex(
+            """(?:\bpadding\(|\bspacedBy\(|\bSpacer\()[^)]*?\b""" +
+                """(?!(?:0|4|8|12|16|24|32|48)\.dp\b)\d+\.dp\b"""
+        ),
+        exemptPaths = listOf("ui/theme/"),
+        baseline = "design-rules-grid-baseline.txt"
     )
 )
 
@@ -77,6 +57,8 @@ tasks.register("designRules") {
     val sourceRoot = file("src/main/java/com/example/mymenuapp")
     // Declared so Gradle can skip the task when nothing changed, and re-run when it did.
     inputs.dir(sourceRoot).withPathSensitivity(PathSensitivity.RELATIVE)
+    designRules.mapNotNull { it.baseline }.map { rootProject.file("gradle/$it") }
+        .forEach { inputs.file(it).withPathSensitivity(PathSensitivity.RELATIVE).optional() }
     outputs.upToDateWhen { true }
 
     doLast {
@@ -87,6 +69,7 @@ tasks.register("designRules") {
         val allowMarker = Regex("""design-rules:allow\s+([A-Za-z0-9-]+)""")
         val failures = mutableListOf<String>()
         val allowed = mutableMapOf<String, Int>()
+        val ratchet = mutableMapOf<String, MutableMap<String, MutableList<Int>>>()
 
         sourceRoot.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
@@ -100,11 +83,8 @@ tasks.register("designRules") {
                     lines.forEachIndexed { idx, line ->
                         if (!rule.pattern.containsMatchIn(line)) return@forEachIndexed
 
-                        // Suppression may sit on the line itself, or anywhere in the contiguous
-                        // comment block directly above it. The block form is what actually gets
-                        // used: every exception in this repo needs a paragraph of reasoning, not
-                        // a trailing phrase, and a one-line lookback silently missed all four of
-                        // the first ones written against it.
+                        // Suppression may sit on the line itself or anywhere in the contiguous
+                        // comment block directly above it — the block form is what gets used.
                         val ids = mutableListOf<String>()
                         allowMarker.findAll(line).forEach { ids += it.groupValues[1] }
                         var up = idx - 1
@@ -120,10 +100,46 @@ tasks.register("designRules") {
                             return@forEachIndexed
                         }
 
+                        if (rule.baseline != null) {
+                            val perFile = ratchet.getOrPut(rule.id) { mutableMapOf() }
+                            perFile.getOrPut(rel) { mutableListOf() }.add(idx + 1)
+                            return@forEachIndexed
+                        }
+
                         failures += "  ${rule.id}  $rel:${idx + 1}\n      ${line.trim()}"
                     }
                 }
             }
+
+        ratchet.toSortedMap().forEach { (id, perFile) ->
+            val rule = designRules.first { it.id == id }
+            val name = rule.baseline
+                ?: throw GradleException("designRules: $id has counts but no baseline file")
+            val baselineFile = rootProject.file("gradle/$name")
+            if (!baselineFile.exists()) {
+                throw GradleException("designRules: baseline missing for $id: $baselineFile")
+            }
+            val baseline = baselineFile.readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .associate { entry ->
+                    val ceiling = entry.substringAfterLast(':').trim().toIntOrNull()
+                        ?: throw GradleException("designRules: bad baseline line in $baselineFile: $entry")
+                    entry.substringBeforeLast(':').trim() to ceiling
+                }
+
+            perFile.toSortedMap().forEach { (rel, hits) ->
+                val ceiling = baseline[rel] ?: 0
+                if (hits.size > ceiling) {
+                    failures += "  $id  $rel  ${hits.size} line(s), baseline $ceiling — lines ${hits.joinToString()}"
+                }
+            }
+            val below = perFile.count { (rel, hits) -> hits.size < (baseline[rel] ?: 0) }
+            logger.lifecycle(
+                "designRules: $id — ${perFile.values.sumOf { it.size }} line(s) found, " +
+                    "${baseline.values.sum()} in baseline, $below file(s) below baseline"
+            )
+        }
 
         allowed.toSortedMap().forEach { (id, n) ->
             logger.lifecycle("designRules: $id — $n allowed exception(s)")
@@ -150,17 +166,10 @@ tasks.register("designRules") {
                 }
             )
         }
-        logger.lifecycle("designRules: ${designRules.size} rules, no violations.")
+        logger.lifecycle("designRules: ${designRules.size} rules, no new violations.")
     }
 }
 
-// Deliberately NOT hooked to `check`.
-//
-// `check` was the obvious host and it is unusable: it drags in AGP's own Android Lint, and
-// `lintAnalyzeDebug` CRASHES on this project — "Found class KaFunctionCall, but interface was
-// expected", thrown from `ComposableFlowOperatorDetector` while analysing BackupPayload.kt. That
-// is the same fault line as the screenshot plugin (see libs.versions.toml): AGP 8.7.3's bundled
-// tooling predates Kotlin 2.2.20's analysis API. It is pre-existing and has nothing to do with
-// anything here — but it means hanging a new guard on `check` hangs it on a red task.
-//
-// `verifyDesign` in app/build.gradle.kts aggregates this and the screenshot goldens instead.
+// Deliberately NOT hooked to `check`: it drags in AGP's Android Lint, whose `lintAnalyzeDebug`
+// crashes on this project (AGP 8.7.3 tooling predates Kotlin 2.2.20's analysis API).
+// `verifyDesign` in app/build.gradle.kts aggregates this task and the screenshot goldens instead.
