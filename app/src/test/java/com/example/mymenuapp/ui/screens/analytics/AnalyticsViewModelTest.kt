@@ -67,6 +67,7 @@ class AnalyticsViewModelTest {
         coEvery { analyticsRepository.getAllUsedExerciseIds() } returns emptyList()
         coEvery { analyticsRepository.getSetRowsForPrs() } returns emptyList()
         coEvery { analyticsRepository.getMeasuredSingle(any()) } returns null
+        coEvery { analyticsRepository.getBlockSetsForExercises(any()) } returns emptyList()
         coEvery { analyticsRepository.comparePeriods(any(), any(), any()) } returns mockk(relaxed = true)
         coEvery { analyticsRepository.comparePeriodsForExercise(any(), any(), any(), any()) } returns mockk(relaxed = true)
         coEvery { analyticsRepository.detectStagnation(any(), any(), any()) } returns mockk(relaxed = true)
@@ -273,6 +274,18 @@ class AnalyticsViewModelTest {
         val trend = vm.uiState.value.keyLiftE1rm.getValue(1L)
         assertEquals(listOf(121f, 125f), trend.series)
         assertEquals(4.0f, trend.delta, 0.001f)
+    }
+
+    @Test
+    fun `no completed block leaves blockVerdict null`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns emptyList()
+        coEvery { analyticsRepository.getBlockSetsForExercises(any()) } returns emptyList()
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(vm.uiState.value.blockVerdict)
     }
 
     @Test

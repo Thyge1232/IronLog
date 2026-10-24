@@ -17,6 +17,8 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.ActualRepPrCalculator
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.BlockVerdict
+import com.example.mymenuapp.domain.BlockVerdictCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.PrCalculator
@@ -151,6 +153,7 @@ data class AnalyticsUiState(
     val keyLiftPrs: List<ActualRepPr> = emptyList(),
     /** e1RM trend per key lift, keyed by exerciseId. Empty when the period holds no sets. */
     val keyLiftE1rm: Map<Long, KeyLiftE1rmTrend> = emptyMap(),
+    val blockVerdict: BlockVerdict? = null,
     val isKeyLiftPickerVisible: Boolean = false,
     val pinnedKeyLiftIds: Set<Long> = emptySet(),
     /** B6: the sessions behind the strength curve, newest first. Exercise-scoped. */
@@ -673,6 +676,11 @@ class AnalyticsViewModel @Inject constructor(
                 } else {
                     emptyList()
                 }
+                val blockSets = if (targetIds.isNotEmpty()) {
+                    analyticsRepository.getBlockSetsForExercises(targetIds.toList())
+                } else {
+                    emptyList()
+                }
 
                 // Bedste faktiske løft i perioden, ikke all-time (docs/redesign/owner_decisions.md #14).
                 val since = windowStart(period)
@@ -693,18 +701,33 @@ class AnalyticsViewModel @Inject constructor(
                     pr.exerciseId to KeyLiftE1rmTrend(daily)
                 }
 
-                emit(Triple(orderedPrs, targetIds, trends))
+                emit(
+                    KeyLiftSnapshot(
+                        prs = orderedPrs,
+                        activeIds = targetIds,
+                        trends = trends,
+                        blockVerdict = BlockVerdictCalculator.calculate(blockSets, targetIds)
+                    )
+                )
             }
-        }.flowOn(ioDispatcher).onEach { (prs, activeIds, trends) ->
+        }.flowOn(ioDispatcher).onEach { snapshot ->
             _uiState.update {
                 it.copy(
-                    keyLiftPrs = prs,
-                    pinnedKeyLiftIds = activeIds,
-                    keyLiftE1rm = trends
+                    keyLiftPrs = snapshot.prs,
+                    pinnedKeyLiftIds = snapshot.activeIds,
+                    keyLiftE1rm = snapshot.trends,
+                    blockVerdict = snapshot.blockVerdict
                 )
             }
         }.launchIn(viewModelScope)
     }
+
+    private data class KeyLiftSnapshot(
+        val prs: List<ActualRepPr>,
+        val activeIds: Set<Long>,
+        val trends: Map<Long, KeyLiftE1rmTrend>,
+        val blockVerdict: BlockVerdict?
+    )
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupVolumeChartFlow() {

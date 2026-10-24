@@ -3,6 +3,7 @@ package com.example.mymenuapp.data.repository
 import androidx.compose.runtime.Immutable
 import com.example.mymenuapp.data.local.AnalyticsChunk
 import com.example.mymenuapp.data.local.AnalyticsDao
+import com.example.mymenuapp.data.local.BlockSetRow
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.local.DailyRawSet
 import com.example.mymenuapp.data.local.ExerciseAggregate
@@ -772,6 +773,12 @@ class AnalyticsRepository @Inject constructor(
         withContext(ioDispatcher) {
             if (exerciseIds.isEmpty()) emptyList()
             else analyticsDao.getRawPrSetsForExercises(exerciseIds)
+        }
+
+    suspend fun getBlockSetsForExercises(exerciseIds: List<Long>): List<BlockSetRow> =
+        withContext(ioDispatcher) {
+            if (exerciseIds.isEmpty()) emptyList()
+            else analyticsDao.getBlockSetsForExercises(exerciseIds)
         }
 
 }
