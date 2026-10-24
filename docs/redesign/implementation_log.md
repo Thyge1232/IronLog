@@ -57,3 +57,5 @@ Spor G1, P, T1, S [LUKKET 2026-10-24 — opencode (DeepSeek; S's første commit 
 - [ÅBEN] KANDIDAT 2026-10-24: S — indre titler "My Programs"/"Exercise Library"/"Analytics" ≠ fanenavne; `isBottomNavVisible` uden læsere (`WorkoutSessionViewModel.kt:378-383`); M3 `NavigationBar` 80dp ≠ målbilledets 64dp.
 - [ÅBEN] KANDIDAT 2026-10-24: G1 `weeksPerTick(26)` = 2 → ca. 13 x-ticks ved 6M (`AnalyticsScreen.kt:158`).
 - [ÅBEN] Goldens røde ventet efter runde 1 (Analytics, ExerciseLibrary, ProgramList, WorkoutSession, Log m.fl.) `[UMÅLT]` — tælles ved fuld port og registreres i `docs/baseline.md` §3; re-record kræver ejer.
+Spor T2 [LUKKET 2026-10-24 — Nemotron-bygget, frisk Opus-review rettede plan-segment, −30 s/preset-menu og 12 rå sp (`b6c6363`); fletning `f66281a`]
+- [ÅBEN] KANDIDAT 2026-10-24: T2 "after today's plan" og "Rotation N days" kræver ny VM-state (`_rotationWindow` privat, `WorkoutSessionViewModel.kt:355`); volumestripen ligger over DateStrip (målbillede: under); `stripsVisible` død (`WorkoutCalendarScreen.kt:~553`); `capDayTypeLabel` kun brugt af test.
