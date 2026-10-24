@@ -51,10 +51,6 @@ val DataFontFamily = FontFamily(
     Font(R.font.jetbrains_mono_bold, FontWeight.Bold)
 )
 
-// ═════════════════════════════════════════════════════════════════
-// COLOR TOKENS
-// ═════════════════════════════════════════════════════════════════
-
 val SteelBlue = Color(0xFF2563EB)
 val SteelBlueDark = Color(0xFF1D4ED8)
 val SteelBlueLight = Color(0xFF3B82F6)
@@ -73,30 +69,11 @@ val OffWhite = Color(0xFFF3F4F6)
 val SurfaceVariantLight = Color(0xFFF3F4F6)
 val LightGray = Color(0xFFD1D5DB)
 val MediumGray = Color(0xFF9CA3AF)
-// FIX-P08-B: gray-500 — den manglende sprosse mellem MediumGray (gray-400) og
-// GraphiteLight/DarkGray (gray-600) på den Tailwind-grå vals paletten allerede
-// bruger. Ingen ny hue; en udfyldt sprosse i en eksisterende vals.
 val SlateGray = Color(0xFF6B7280)
-
-/** outlineVariant i begge temaer — adskiller rækker i kort (1dp DividerHairline). */
 val DividerHairline = SlateGray.copy(alpha = 0.65f)
 val DarkGray = Color(0xFF4B5563)
 val Charcoal = Color(0xFF111827)
 val SurfaceLight = Color(0xFFFFFFFF)
-val ChartBlue = Color(0xFF2563EB)
-// Data-seriefarve genbruger ChartBlue neutral token.
-val ChartLine = ChartBlue
-
-// Sleep debt farvetoken med god kontrast i begge temaer.
-val ChartSleepLight = Color(0xFF0F766E)
-val ChartSleepDark = Color(0xFF2DD4BF)
-val ChartSleep: Color
-    @Composable
-    get() = if (isDark) ChartSleepDark else ChartSleepLight
-
-// ═════════════════════════════════════════════════════════════════
-// COLOR SCHEMES
-// ═════════════════════════════════════════════════════════════════
 
 private val LightColorScheme = lightColorScheme(
     primary = SteelBlue,
@@ -123,7 +100,6 @@ private val LightColorScheme = lightColorScheme(
     outlineVariant = DividerHairline,
     inverseSurface = GraphiteDark,
     inverseOnSurface = PureWhite,
-    // Tonal surfaceContainer-rampe forankret i neutrale gråtoner (undgår M3's lilla default).
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFAFAFB),
     surfaceContainer = Color(0xFFF3F4F6),
@@ -162,10 +138,6 @@ private val DarkColorScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF262626),
     surfaceContainerHighest = Color(0xFF2E2E2E),
 )
-
-// ═════════════════════════════════════════════════════════════════
-// TYPOGRAPHY CONFIGURATION
-// ═════════════════════════════════════════════════════════════════
 
 private val IronLogTypography = Typography(
     displayLarge = TextStyle(
@@ -320,10 +292,6 @@ val IronLogHeroValue = TextStyle(
 )
 
 
-// ═════════════════════════════════════════════════════════════════
-// SHAPES
-// ═════════════════════════════════════════════════════════════════
-
 private val IronLogShapes = androidx.compose.material3.Shapes(
     small = RoundedCornerShape(4.dp),
     medium = RoundedCornerShape(8.dp),
@@ -337,15 +305,12 @@ val SheetSectionShape = RoundedCornerShape(16.dp)
 val SetCellShape = RoundedCornerShape(10.dp)
 val SheetGutter = 20.dp
 
-/** Sheetflade: lys = lowest, mørk = container (#1F1F1F). */
 val SheetContainer: Color
     @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest
 
-/** Sektionsflade: lys = container + skygge, mørk = high (#262626). */
 val SheetSectionContainer: Color
     @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
 
-/** Dialogflade: lys = lowest, mørk = high (#262626). */
 val DialogContainer: Color
     @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
 
@@ -390,7 +355,7 @@ val CardHairline: Color
     get() = if (isDark) CardHairlineDark else CardHairlineLight
 
 
-/** Kortskygge: kun lyst tema; usynlig på #0F0F0F. Se DESIGN.md Elevation. */
+/** Kortskygge: kun lyst tema. Se DESIGN.md Elevation. */
 val CardShadowElevation: Dp
     @Composable get() = if (isDark) 0.dp else 2.dp
 
@@ -402,14 +367,13 @@ val TextBlue: Color
     get() = if (isDark) TextBlueDark else TextBlueLight
 
 
-val ControlBorderLight = DarkGray      // #4B5563 ≈ 7:1 mod surfaceVariant/background
-val ControlBorderDark = MediumGray     // #9CA3AF ≈ 6:1 mod dark surfaceVariant/surface
+val ControlBorderLight = DarkGray
+val ControlBorderDark = MediumGray
 val ControlBorder: Color
     @Composable
     get() = if (isDark) ControlBorderDark else ControlBorderLight
 
 
-// MenuBorder kun i lyst tema; mørkt bæres af løftet flade + skygge. Se menuer-handoff.md MN-05.
 val MenuBorder = BorderStroke(1.dp, SlateGray)
 
 /** Subtil 1dp overkant på sticky bund-bars i mørkt tema. */
@@ -430,65 +394,41 @@ fun Modifier.footerTopEdge(): Modifier {
 }
 
 
-/** Topbarens "IL"-logo flise og glyf tilpasset begge temaer. */
-val LogoTileLight = SteelBlue          // #2563EB — unchanged; white on it measures 5.17:1
-val LogoTileDark = TextBlueDark        // #93C5FD — 9.65:1 against dark surface
+/** Topbarens "IL"-logo flise tilpasset begge temaer. */
+val LogoTileLight = SteelBlue
+val LogoTileDark = TextBlueDark
 val LogoTile: Color
     @Composable
     get() = if (isDark) LogoTileDark else LogoTileLight
-val LogoGlyphLight = PureWhite
-val LogoGlyphDark = Color(0xFF1A1A1A)  // the dark surface itself, knocked out of the tile
-val LogoGlyph: Color
-    @Composable
-    get() = if (isDark) LogoGlyphDark else LogoGlyphLight
 
 
-/** Afrundet form (6dp) til kompakte tags og preview-chips. */
 val IronLogCompactShape = RoundedCornerShape(6.dp)
 
-// P-08: Neutral handlingsflade (SlateGray) til sekundære handlinger (Create Program).
-val NeutralActionContainer = SlateGray    // #6B7280
-val NeutralActionContent = PureWhite      // #FFFFFF
-
-val FatigueThreshold3Light = Color(0xFFA16207)   // yellow-700 (~4.5:1 on white)
-val FatigueThreshold7Light = Color(0xFFB45309)   // amber-700  (~4.9:1 on white)
-val FatigueThreshold3: Color
-    @Composable
-    get() = if (isDark) SignalYellow else FatigueThreshold3Light
-val FatigueThreshold7: Color
-    @Composable
-    get() = if (isDark) SignalAmber else FatigueThreshold7Light
+val NeutralActionContainer = SlateGray
 
 // K12: On-tint signalfarver til tekst og ikoner på 12-15% container tints.
-val SignalGreenOnTintLight  = Color(0xFF166534) // green-800
-val SignalGreenOnTintDark   = Color(0xFF4ADE80) // green-400
-val SignalAmberOnTintLight  = Color(0xFF92400E) // amber-800
-val SignalAmberOnTintDark   = Color(0xFFFBBF24) // amber-400
-val SignalOrangeOnTintLight = Color(0xFF9A3412) // orange-800
-val SignalOrangeOnTintDark  = Color(0xFFFB923C) // orange-400
-val SignalRedOnTintLight    = Color(0xFF991B1B) // red-800   (NEW in 1b)
-val SignalRedOnTintDark     = Color(0xFFF87171) // red-400   (NEW in 1b)
+val SignalGreenOnTintLight  = Color(0xFF166534)
+val SignalGreenOnTintDark   = Color(0xFF4ADE80)
+val SignalAmberOnTintLight  = Color(0xFF92400E)
+val SignalAmberOnTintDark   = Color(0xFFFBBF24)
+val SignalRedOnTintLight    = Color(0xFF991B1B)
+val SignalRedOnTintDark     = Color(0xFFF87171)
 val SignalGreenOnTint: Color
     @Composable
     get() = if (isDark) SignalGreenOnTintDark else SignalGreenOnTintLight
 val SignalAmberOnTint: Color
     @Composable
     get() = if (isDark) SignalAmberOnTintDark else SignalAmberOnTintLight
-val SignalOrangeOnTint: Color
-    @Composable
-    get() = if (isDark) SignalOrangeOnTintDark else SignalOrangeOnTintLight
 val SignalRedOnTint: Color
     @Composable
     get() = if (isDark) SignalRedOnTintDark else SignalRedOnTintLight
 
-// PSM-01: On-tint blå tekstfarver til valgte elementer i begge temaer.
-val SelectionBlueOnTintLight = Color(0xFF1E40AF) // blue-800 -> 7.15:1 on #DBEAFE
-val SelectionBlueOnTintDark  = Color(0xFFBFDBFE) // blue-200 -> 8.10:1 on #1E3A5F
+val SelectionBlueOnTintLight = Color(0xFF1E40AF)
+val SelectionBlueOnTintDark  = Color(0xFFBFDBFE)
 val SelectionBlueOnTint: Color
     @Composable
     get() = if (isDark) SelectionBlueOnTintDark else SelectionBlueOnTintLight
 
-// Blokfarver til periodiseringsbåndet (målbillede v1): 200-niveau lyst, 900-niveau mørkt.
 val BlockAccumulationLight = Color(0xFFBFDBFE)
 val BlockAccumulationDark = SteelBlueDark
 val BlockIntensificationLight = Color(0xFFFED7AA)
@@ -506,19 +446,16 @@ fun blockAccent(block: BlockType): Color = when (block) {
     BlockType.DELOAD -> if (isDark) BlockDeloadDark else BlockDeloadLight
 }
 
-/** Tekst på [blockAccent]; hvid på 900-niveau, kul på 200-niveau (≥6,7:1). */
-@Composable
+/** Tekst på [blockAccent]; hvid på 900-niveau, kul på 200-niveau (≥6,7:1). */@Composable
 fun blockAccentContent(): Color = if (isDark) PureWhite else Charcoal
 
 
 // ═════════════════════════════════════════════════════════════════
-// SEMANTIC ROLES: Knytning af betydning (SUCCESS/WARNING/etc.) til farver.
+// SEMANTIC ROLES
 // ═════════════════════════════════════════════════════════════════
 
-/** What a value signifies, independent of which colour ends up expressing it. */
 enum class SignalRole { SUCCESS, WARNING, DANGER, NEUTRAL }
 
-/** SignalPalette indeholder basis-, container-tint og onTint-farver for en rolle. */
 @Immutable
 data class SignalPalette(
     val base: Color,
@@ -527,7 +464,6 @@ data class SignalPalette(
     val border: Color?
 )
 
-/** One alpha for every container tint. Analytics used 0.12 and the delta chips 0.15. */
 private const val SIGNAL_TINT_ALPHA = 0.12f
 
 @Composable
@@ -535,15 +471,12 @@ fun signalPalette(role: SignalRole): SignalPalette = when (role) {
     SignalRole.SUCCESS -> SignalGreen.let {
         SignalPalette(it, it.copy(alpha = SIGNAL_TINT_ALPHA), SignalGreenOnTint, null)
     }
-    // Amber bruges til statusadvarsel for at undgå konflikt med stress-kurver.
     SignalRole.WARNING -> SignalAmber.let {
         SignalPalette(it, it.copy(alpha = SIGNAL_TINT_ALPHA), SignalAmberOnTint, null)
     }
-    // colorScheme.error: SignalRed i lys og SignalRedDark i mørk.
     SignalRole.DANGER -> MaterialTheme.colorScheme.error.let {
         SignalPalette(it, it.copy(alpha = SIGNAL_TINT_ALPHA), SignalRedOnTint, null)
     }
-    // Neutral har outline (ControlBorder) frem for fyld, så den ikke konkurrerer med statusfarver.
     SignalRole.NEUTRAL -> SignalPalette(
         base = MaterialTheme.colorScheme.onSurfaceVariant,
         tint = MaterialTheme.colorScheme.surfaceVariant,
@@ -552,11 +485,10 @@ fun signalPalette(role: SignalRole): SignalPalette = when (role) {
     )
 }
 
-/** Farve for volumen-fremgangsbjælke på kontinuerlig skala. */
-private val VolumeLowLight = Color(0xFFB91C1C)   // red-700
-private val VolumeMidLight = Color(0xFFA16207)   // yellow-700
-private val VolumeHighLight = Color(0xFF15803D)  // green-700
-private val VolumeOverLight = Color(0xFFC2410C)  // orange-700, 4.71:1 vs the light track
+private val VolumeLowLight = Color(0xFFB91C1C)
+private val VolumeMidLight = Color(0xFFA16207)
+private val VolumeHighLight = Color(0xFF15803D)
+private val VolumeOverLight = Color(0xFFC2410C)
 
 @Composable
 fun volumeRampColor(progress: Float): Color {
@@ -573,7 +505,6 @@ fun volumeRampColor(progress: Float): Color {
     }
 }
 
-// Heatmap-farveskala med afstemte kontrastniveauer i begge temaer.
 private val HeatLowLight = Color(0xFFB91C1C)
 private val HeatMidLight = Color(0xFFA16207)
 private val HeatHighLight = Color(0xFF15803D)
@@ -606,7 +537,6 @@ fun signalRoleForDelta(delta: Double, higherIsBetter: Boolean = true): SignalRol
 // MAIN THEME
 // ═════════════════════════════════════════════════════════════════
 
-/** AC10: Kompositionstoken til temaets mørketilstand. */
 internal val LocalIsDarkTheme = compositionLocalOf<Boolean?> { null }
 
 private val isDark: Boolean
