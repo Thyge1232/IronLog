@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     <div style="display: flex; flex-direction: column; gap: 4px; padding-right: 8px">
       <div style="display: flex; justify-content: space-between; align-items: baseline">
         <span style="font-size: 20px; font-weight: 650">Bench Press</span>
-        <span style="font-size: 13px; color: {{p.muted}}">Barbell · 4 × 6 @ 8</span>
+        <span style="font-size: 13px; color: {{p.muted}}">Barbell · 3 × 6 + B @ 8</span>
       </div>
       <div style="display: flex; gap: 12px; font-size: 13px">
         <span style="color: {{p.primary}}; font-weight: 650">Target 100 × 6 @ 8</span>
@@ -73,7 +73,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   <div role="toolbar" aria-label="Rest timer" style="margin: 0 12px 12px; box-sizing: border-box; padding: 12px 8px 12px 16px; border-radius: 32px; background: {{p.toolbar}}; display: flex; flex-direction: column; gap: 8px">
     <svg width="334" height="8" viewBox="0 0 334 8" role="img" aria-label="1 minute 42 seconds of 3 minutes left"><path d="{{wave}}" fill="none" stroke="{{p.primary}}" stroke-width="4" stroke-linecap="round"></path><path d="M150 4 H330" stroke="{{p.outline}}" stroke-width="4" stroke-linecap="round"></path></svg>
     <div style="display: flex; align-items: center; gap: 8px">
-    <span style="flex-grow: 1; font-size: 30px; font-weight: 800; font-stretch: 125%; line-height: 1; color: {{p.primary}}">1:42</span>
+    <span style="flex-grow: 1; font-size: 36px; font-weight: 800; font-stretch: 125%; line-height: 1; color: {{p.primary}}">1:42</span>
     <div style="display: flex; gap: 4px">
       <button style="height: 56px; padding: 0 14px; border-radius: 28px 8px 8px 28px; background: {{p.plus}}; font-size: 14px; font-weight: 650">+30s</button>
       <button style="height: 56px; padding: 0 16px; border-radius: 8px 28px 28px 8px; background: {{p.primary}}; color: {{p.onPrimary}}; font-size: 14px; font-weight: 650">Skip</button>
@@ -115,7 +115,7 @@ class Component extends DCLogic {
     var base = { h: '52px', ch: '44px', fs: '18px', wd: '100%', sz: 40, nfg: p.muted };
     var done = Object.assign({}, base, { cell: 'transparent', edge: '0', fg: p.muted, w: 500, shape: cookie, fill: p.done, fo: '0.16', ring: 'none', tick: p.done, label: 'Set done' });
     var act = Object.assign({}, base, { h: '64px', ch: '52px', fs: '24px', wd: '118%', sz: 48, nfg: p.primary, cell: p.activeCell, edge: '2px solid ' + p.primary, fg: p.text, w: 800, shape: square, fill: p.primary, fo: '1', ring: 'none', tick: p.onPrimary, label: 'Mark set 3 done' });
-    var todo = Object.assign({}, base, { cell: p.high, edge: '0', fg: p.text, w: 650, shape: circle, fill: 'none', fo: '1', ring: p.outline, tick: 'none', label: 'Mark set 4 done' });
+    var todo = Object.assign({}, base, { cell: p.high, edge: '0', fg: p.text, w: 650, shape: circle, fill: 'none', fo: '1', ring: p.outline, tick: 'none', label: 'Mark backoff set done' });
     var tab = function (label, d, on) { return { label: label, d: d, fg: on ? p.text : p.muted, pill: on ? p.navPill : 'transparent' }; };
     return {
       p: p,
@@ -124,7 +124,7 @@ class Component extends DCLogic {
         Object.assign({ n: '1', kg: '100', reps: '6', rpe: '7.5' }, done),
         Object.assign({ n: '2', kg: '100', reps: '6', rpe: '8' }, done),
         Object.assign({ n: '3', kg: '100', reps: '6', rpe: '8' }, act),
-        Object.assign({ n: '4', kg: '100', reps: '6', rpe: '8' }, todo)
+        Object.assign({ n: 'B', kg: '85', reps: '8', rpe: '8' }, todo)
       ],
       rest: [
         { name: 'Incline DB Press', meta: 'Dumbbell · 3 × 10 @ 8', prog: '0/3', r: '20px 20px 6px 6px' },

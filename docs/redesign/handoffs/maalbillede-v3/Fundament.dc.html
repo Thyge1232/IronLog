@@ -15,7 +15,7 @@ a{color:#1F6FE5}a:hover{color:#0B3A80}
 h2{margin:0}
 </style>
 </helmet>
-<div style="width: 1330px; height: 1680px; box-sizing: border-box; padding: 48px; background: #F7F8FA; color: #14171C; font-family: 'Roboto Flex', sans-serif; display: flex; flex-direction: column; gap: 32px">
+<div style="width: 1330px; height: 1720px; box-sizing: border-box; padding: 48px; background: #F7F8FA; color: #14171C; font-family: 'Roboto Flex', sans-serif; display: flex; flex-direction: column; gap: 32px">
 
   <section style="display: flex; flex-direction: column; gap: 16px">
     <h2 style="font-size: 22px; font-weight: 700">Farveroller (M3) · C1 Slate &amp; Blue · seed #4C9AFF, neutral slate</h2>
@@ -59,7 +59,7 @@ h2{margin:0}
 
     <section style="display: flex; flex-direction: column; gap: 8px">
       <h2 style="font-size: 22px; font-weight: 700; padding-bottom: 4px">Typeskala · Roboto Flex</h2>
-      <sc-for list="{{type}}" as="t" hint-placeholder-count="8">
+      <sc-for list="{{type}}" as="t" hint-placeholder-count="9">
         <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid #E3E7ED; padding-bottom: 4px">
           <span style="font-size: {{t.size}}; font-weight: {{t.w}}; font-stretch: {{t.wd}}; line-height: 1.15; font-variant-numeric: tabular-nums">{{t.sample}}</span>
           <span style="font-family: 'Roboto Mono', monospace; font-size: 11px; color: #555D6B; white-space: nowrap">{{t.spec}}</span>
@@ -106,7 +106,7 @@ h2{margin:0}
   </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1680}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1720}}'>
 class Component extends DCLogic {
   renderVals() {
     var D = '#E6E8EC', K = '#121418', W = '#FFFFFF', I = '#14171C';
@@ -137,24 +137,26 @@ class Component extends DCLogic {
       sem: [
         { c: '#4C9AFF', k: 'Fokus og interaktion', v: 'primary: aktivt sæt, timer, primær handling, link' },
         { c: '#34D399', k: 'Færdigt sæt', v: 'tertiary: cookie-9 med flueben; positivt delta' },
-        { c: '#34D399', k: 'PR', v: 'fyldt tertiary, 12-takket burst + kort fejring (haptik + spring); ikke samme form som færdigt' },
-        { c: '#2E3542', k: 'Valgt fane, filter, periode, fase', v: 'secondaryContainer (ikke accent)' },
+        { c: '#34D399', k: 'PR', v: 'fyldt tertiary, 12-takket burst (28px) + kort fejring (haptik + spring); ikke samme form som færdigt' },
+        { c: '#2E3542', k: 'Valgt fane, periode, dag, fasechip', v: 'secondaryContainer + flueben; ikke-valgte transparente med outline-kant' },
         { c: '#F5B83D', k: 'Advarsel — kun reel risiko', v: 'warning* + ikon: RPE ≥ 1 over plan, spring over ProgressionEngine-grænse, misset reps 2 pas i træk' },
         { c: '#808A99', k: 'Afvigelse fra plan', v: 'neutral tekst, fx "−2,5 kg ift. plan" — RPE-regulering er ikke en fejl' },
         { c: '#FFB4AB', k: 'Fejl, slet', v: 'error; tilbagegang vises neutralt, ikke rødt' },
-        { c: '#A3AAB5', k: 'Sættyper', v: 'W opvarmning (mindre tal) · B backoff · sprunget = overstreget i outline' },
+        { c: '#A3AAB5', k: 'Sættyper', v: 'B backoff · sprunget = overstreget i outline (opvarmning uden for scope, beslutning 9)' },
+        { c: '#262B33', k: 'Timer-bar uden hvile', v: 'viser "Next: sæt 3 · 100 kg" + Start rest; samme højde, ingen layoutspring' },
         { c: '#1C2026', k: 'Flader (ens i begge temaer)', v: 'baggrund surface · kort surfaceContainer · celler Highest · timer-bar High' },
-        { c: '#30363F', k: 'Blokke (ordnet stige)', v: 'primaryContainer → mellemtone → primary = Akkum. → Intens. → Peak; Deload neutral; altid navngivet chip' }
+        { c: '#30363F', k: 'Blokke (ordnet stige)', v: 'kun i Builderens blokoversigt: primaryContainer → mellemtone → primary = Akkum. → Intens. → Peak; Deload neutral; nuværende blok har flueben og navn' }
       ],
       type: [
-        { sample: '1:42', size: '48px', w: 800, wd: '130%', spec: 'display 48/52 · 800 · timer' },
-        { sample: 'Push A', size: '32px', w: 700, wd: '120%', spec: 'headline 32/40 · 700' },
-        { sample: 'Push · Pull · Legs', size: '28px', w: 700, wd: '115%', spec: 'headline-S 28/36 · 700' },
-        { sample: 'Bench Press', size: '18px', w: 650, wd: '100%', spec: 'title 18/24 · 650' },
-        { sample: '100  6  8', size: '18px', w: 700, wd: '100%', spec: 'cell 18/24 · tnum' },
-        { sample: 'Body text', size: '16px', w: 400, wd: '100%', spec: 'body-L 16/24' },
-        { sample: 'Barbell · 4 × 6 @ 8', size: '13px', w: 400, wd: '100%', spec: 'body-S 13/18' },
-        { sample: 'Today  Program', size: '12px', w: 600, wd: '100%', spec: 'label 12/16 · 600' }
+        { sample: '1:42', size: '36px', w: 800, wd: '130%', spec: 'timer 36/40 · 800' },
+        { sample: '100  6  8', size: '24px', w: 800, wd: '118%', spec: 'aktiv celle 24/28 · 800 · tnum' },
+        { sample: 'Push A', size: '32px', w: 650, wd: '120%', spec: 'headline 32/40 · 650' },
+        { sample: 'Push · Pull · Legs', size: '28px', w: 650, wd: '115%', spec: 'headline-S 28/36 · 650' },
+        { sample: 'Bench Press', size: '20px', w: 650, wd: '100%', spec: 'title 20/26 · 650' },
+        { sample: '100  6  8', size: '18px', w: 500, wd: '100%', spec: 'celle 18/24 · 500/650 · tnum' },
+        { sample: 'Body text', size: '16px', w: 500, wd: '100%', spec: 'body-L 16/24 · 500' },
+        { sample: 'Barbell · 3 × 6 + B', size: '13px', w: 500, wd: '100%', spec: 'body-S 13/18 · 500' },
+        { sample: 'Today  Program', size: '12px', w: 650, wd: '100%', spec: 'label 12/16 · 650' }
       ],
       space: [4, 8, 12, 16, 24, 32, 48].map(function (v) { return { v: String(v), px: v + 'px' }; }),
       radius: [6, 8, 12, 16, 20, 28, 24].map(function (v, i) { return { v: i === 6 ? 'pill' : String(v), px: v + 'px' }; }),
@@ -166,7 +168,7 @@ class Component extends DCLogic {
         { k: 'Tommelzone', v: 'Handlinger under logning i nederste halvdel: timer-bar, sæt-knap til højre.' },
         { k: 'Fortryd frem for bekræft', v: 'Ingen dialog under træning; slet og færdig fortrydes via snackbar.' },
         { k: 'Touch 48 / 56dp', v: '48dp minimum; 56dp på sæt færdigt, steppere og timer-knapper.' },
-        { k: 'Kontrast', v: 'Tekst 4,5:1; kg/reps/RPE ≥ 7:1; stor tekst (≥ 24px / ≥ 18,66px fed) 3:1; ringe, ikoner og kanter ≥ 3:1 mod fladen (outline, aldrig outlineVariant).' },
+        { k: 'Kontrast', v: 'Tekst 4,5:1; kg/reps/RPE ≥ 7:1 (undtagen færdige sæt, dæmpet med vilje: ≥ 4,5:1); stor tekst (≥ 24px / ≥ 18,66px fed) 3:1; ringe, ikoner og kanter ≥ 3:1 mod fladen (outline, aldrig outlineVariant).' },
         { k: 'Næste sæt har højest kontrast', v: 'Færdige sæt dæmpes; aktivt sæt bredest og størst.' },
         { k: 'Tal', v: 'Tabulære cifre; vægte kun 500 · 650 · 800; GRAD −25 i mørkt.' },
         { k: 'Tonal mapping', v: 'Samme rolle pr. element i begge temaer; lyst: kort har 1px outlineVariant-kant mod genskin.' },
