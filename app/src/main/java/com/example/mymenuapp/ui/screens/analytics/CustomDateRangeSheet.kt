@@ -62,11 +62,11 @@ import java.util.Locale
 internal fun CustomDateRangeSheet(
     initialRange: Pair<LocalDate, LocalDate>?,
     isPresetRange: Boolean,
+    today: LocalDate,
     onConfirm: (LocalDate, LocalDate) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val today = remember { LocalDate.now() }
     val zone = remember { ZoneId.systemDefault() }
     val dateFmt = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH) }
     val (initFrom, initTo) = remember(initialRange, isPresetRange, today) {

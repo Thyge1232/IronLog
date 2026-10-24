@@ -19,6 +19,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -27,6 +28,8 @@ class AiCoachStudioScreenshotTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    private val today = LocalDate.of(2026, 3, 2)
 
     private val samplePatch = ValidatedAiPatch(
         summary = "Deload Bench Press and reduce JM Press volume",
@@ -88,6 +91,7 @@ class AiCoachStudioScreenshotTest {
     @Test
     fun `ai coach studio import tab with diff card dark`() {
         val state = AiExportUiState(
+            today = today,
             parsedPatch = samplePatch,
             selectedActionIds = setOf("action_0", "action_1", "action_2"),
             importedRawText = "AI Response with patch..."
@@ -98,6 +102,7 @@ class AiCoachStudioScreenshotTest {
     @Test
     fun `ai coach studio import tab with diff card light`() {
         val state = AiExportUiState(
+            today = today,
             parsedPatch = samplePatch,
             selectedActionIds = setOf("action_0", "action_1", "action_2"),
             importedRawText = "AI Response with patch..."
@@ -107,7 +112,7 @@ class AiCoachStudioScreenshotTest {
 
     @Test
     fun `ai coach studio import tab empty dark`() {
-        val state = AiExportUiState()
+        val state = AiExportUiState(today = today)
         capture("ai-coach-studio-import-empty-dark", dark = true, state = state, initialTab = 1)
     }
 }

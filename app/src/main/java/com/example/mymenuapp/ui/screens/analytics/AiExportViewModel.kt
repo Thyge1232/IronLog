@@ -88,6 +88,7 @@ sealed class ExportEvent {
 }
 
 data class AiExportUiState(
+    val today: LocalDate,
     val lastExportDestination: String? = null,
     val availableExercises: List<ExerciseOption> = emptyList(),
     val muscleTargets: Map<MuscleGroup, Int> = emptyMap(),
@@ -137,7 +138,7 @@ class AiExportViewModel @Inject constructor(
     private val timeSource: TimeSource,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(AiExportUiState())
+    private val _uiState = MutableStateFlow(AiExportUiState(today = today()))
     val uiState: StateFlow<AiExportUiState> = _uiState.asStateFlow()
     private var cachedFrequencyData: Map<Int, List<LocalDate>>? = null
     private var latestExtendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null
