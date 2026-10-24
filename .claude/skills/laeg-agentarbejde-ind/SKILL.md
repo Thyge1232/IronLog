@@ -17,7 +17,7 @@ En builders aflevering er en påstand. Reglerne (frisk reviewer, reviewer-fordel
 
 ## 2. Frisk reviewer
 
-Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt status fra §1 og grenens konkrete risici. Svaret kommer efter §8. Er dommen selvmodsigende (fx "rettet" og "ikke rettet" om samme punkt), mål selv på grenen før fletning. `KRÆVER GRADLE` → kør de nævnte tests i worktreet.
+Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt status fra §1 og grenens konkrete risici. Svaret kommer efter §8. R-spor (ren flytning): tjeklisten har skygning som eget punkt — for hvert flyttet navn grep efter samme navn som parameter, lokal variabel eller overload i de berørte filer (2 compile-fejl overset i runde T1a/R1–R3, 2026-10-24). Er dommen selvmodsigende (fx "rettet" og "ikke rettet" om samme punkt), mål selv på grenen før fletning. `KRÆVER GRADLE` → kør de nævnte tests i worktreet.
 
 ## 3. Flet, port og hovedbøger
 
