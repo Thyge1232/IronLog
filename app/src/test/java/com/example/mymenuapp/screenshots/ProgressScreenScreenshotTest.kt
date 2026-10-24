@@ -34,6 +34,7 @@ class ProgressScreenScreenshotTest {
 
     private val uiState = AnalyticsUiState(
         selectedPeriod = ChartPeriod.LAST_12_WEEKS,
+        today = today,
         keyLiftPrs = listOf(
             ActualRepPr(
                 exerciseId = 1L,

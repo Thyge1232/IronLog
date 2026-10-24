@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
-import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
@@ -20,6 +19,7 @@ import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.RelativeStrengthCalculator
 import com.example.mymenuapp.domain.RelativeStrengthTrend
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.TrainingFrequencyCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -44,7 +44,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import javax.inject.Named
@@ -65,6 +67,7 @@ data class KeyLiftE1rmTrend(val series: List<Float> = emptyList()) {
 }
 
 data class AnalyticsUiState(
+    val today: LocalDate,
     val isLoading: Boolean = false,
     val selectedPeriod: ChartPeriod = ChartPeriod.LAST_12_WEEKS,
     val availableExercises: List<ExerciseOption> = emptyList(),
@@ -120,20 +123,20 @@ class AnalyticsViewModel @Inject constructor(
     private val analyticsRepository: AnalyticsRepository,
     private val workoutRepository: WorkoutRepository,
     private val exerciseRepository: ExerciseRepository,
-    private val targetRepository: MuscleGroupTargetRepository,
     private val trainingProgramRepository: TrainingProgramRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
+    private val timeSource: TimeSource,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
 
-    private val _uiState = MutableStateFlow(AnalyticsUiState())
+    private val _uiState = MutableStateFlow(AnalyticsUiState(today = today()))
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
     // Every chart derives its x from this: Monday for week periods, first-of-month for yearly.
     internal fun windowStart(period: ChartPeriod): LocalDate {
-        val base = LocalDate.now().minusWeeks(period.weeks.toLong())
+        val base = today().minusWeeks(period.weeks.toLong())
         return if (period.weeks >= 52) base.withDayOfMonth(1)
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
@@ -145,7 +148,7 @@ class AnalyticsViewModel @Inject constructor(
 
     // All-history PRs computed once; period narrowing happens in PrCalculator.recent.
     private val _allPrs = MutableStateFlow<List<PrCalculator.PrEvent>>(emptyList())
-    private val _today = MutableStateFlow(LocalDate.now())
+    private val _today = MutableStateFlow(_uiState.value.today)
 
     init {
         loadAvailableExercises()
@@ -174,7 +177,7 @@ class AnalyticsViewModel @Inject constructor(
                 analyticsRepository.getSession1RMProgression(sel.exerciseId, sel.period.weeks + 1),
                 analyticsRepository.getBodyweightInRange(
                     sel.startDate.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
-                    LocalDate.now()
+                    today()
                 )
             ) { points, weighIns ->
                 RelativeStrengthCalculator.compute(
@@ -193,9 +196,8 @@ class AnalyticsViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupRpeAdherenceFlow() {
         _selectedPeriod.flatMapLatest { period ->
-            val today = LocalDate.now()
             val start = windowStart(period)
-            analyticsRepository.getRpeSamples(start, today)
+            analyticsRepository.getRpeSamples(start, today())
                 .map { samples ->
                     samples.count {
                         !it.date.isBefore(start) && HardSetConstants.isHardSet(it.actualRpe)
@@ -348,7 +350,7 @@ class AnalyticsViewModel @Inject constructor(
             try {
                 analyticsRepository.getBodyweightInRange(
                     LocalDate.of(2000, 1, 1),
-                    LocalDate.now().plusDays(1)
+                    today().plusDays(1)
                 ).collect { weighIns ->
                     val bests = runCatching { analyticsRepository.getSetRowsForPrs() }
                         .getOrDefault(emptyList())
@@ -396,7 +398,7 @@ class AnalyticsViewModel @Inject constructor(
             .filter { (all, _) -> all.isNotEmpty() }
             .debounce(300L)
             .flatMapLatest { (all, period) ->
-                val end = LocalDate.now()
+                val end = today()
                 val start = end.minusWeeks(period.weeks.toLong())
                 flow {
                     val frequencies = withContext(ioDispatcher) {
@@ -451,11 +453,16 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
-    fun logBodyweight(weightKg: Double, date: LocalDate = LocalDate.now()) {
+    fun logBodyweight(weightKg: Double, date: LocalDate = today()) {
         viewModelScope.launch(ioDispatcher) {
             analyticsRepository.logBodyweight(date, weightKg)
         }
     }
+
+    private fun today(): LocalDate =
+        Instant.ofEpochMilli(timeSource.wallClockMs())
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
 
     private companion object {
         // Past about eight rows the list stops being readable at arm's length.

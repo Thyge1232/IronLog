@@ -1,19 +1,22 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import com.example.mymenuapp.data.local.BlockSetRow
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
-import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.RpeSample
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -38,9 +41,14 @@ class AnalyticsViewModelTest {
     private val analyticsRepository = mockk<AnalyticsRepository>(relaxed = true)
     private val workoutRepository = mockk<WorkoutRepository>(relaxed = true)
     private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
-    private val targetRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
     private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
     private val userPreferencesRepository = mockk<UserPreferencesRepository>(relaxed = true)
+    private val today = LocalDate.of(2026, 3, 2)
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long =
+            today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
 
     @Before
     fun setUp() {
@@ -63,9 +71,9 @@ class AnalyticsViewModelTest {
         analyticsRepository = analyticsRepository,
         workoutRepository = workoutRepository,
         exerciseRepository = exerciseRepository,
-        targetRepository = targetRepository,
         trainingProgramRepository = trainingProgramRepository,
         userPreferencesRepository = userPreferencesRepository,
+        timeSource = timeSource,
         ioDispatcher = dispatcher,
         defaultDispatcher = dispatcher
     )
@@ -90,7 +98,6 @@ class AnalyticsViewModelTest {
             com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Bench Press")
         )
         coEvery { analyticsRepository.getAllUsedExerciseIds() } returns listOf(1L)
-        val today = LocalDate.now()
         coEvery { analyticsRepository.getSetRowsForPrs() } returns listOf(
             com.example.mymenuapp.domain.PrCalculator.SetRow(
                 exerciseId = 1L,
@@ -138,7 +145,7 @@ class AnalyticsViewModelTest {
                 weight = 140.0,
                 reps = 3,
                 rpe = 8f,
-                date = LocalDate.now().minusWeeks(8)
+                date = today.minusWeeks(8)
             )
         )
 
@@ -159,8 +166,8 @@ class AnalyticsViewModelTest {
     fun `key lifts show the best lift inside the period when the all-time best is older`() {
         every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
         coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
-            RawPrSet(1L, "Back Squat", weight = 150.0, reps = 3, rpe = 9f, date = LocalDate.now().minusWeeks(8)),
-            RawPrSet(1L, "Back Squat", weight = 120.0, reps = 5, rpe = 8f, date = LocalDate.now().minusWeeks(1))
+            RawPrSet(1L, "Back Squat", weight = 150.0, reps = 3, rpe = 9f, date = today.minusWeeks(8)),
+            RawPrSet(1L, "Back Squat", weight = 120.0, reps = 5, rpe = 8f, date = today.minusWeeks(1))
         )
 
         val vm = createVm()
@@ -175,7 +182,7 @@ class AnalyticsViewModelTest {
     @Test
     fun `6M period starts the window 26 weeks back on a Monday`() {
         val vm = createVm()
-        val expected = LocalDate.now().minusWeeks(26)
+        val expected = today.minusWeeks(26)
             .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
         assertEquals(expected, vm.windowStart(ChartPeriod.LAST_6_MONTHS))
@@ -185,8 +192,8 @@ class AnalyticsViewModelTest {
     fun `key lift e1RM trend reports last minus first inside the period`() {
         every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
         coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
-            RawPrSet(1L, "Bench Press", weight = 121.0, reps = 1, rpe = 10f, date = LocalDate.now().minusWeeks(2)),
-            RawPrSet(1L, "Bench Press", weight = 125.0, reps = 1, rpe = 10f, date = LocalDate.now().minusWeeks(1))
+            RawPrSet(1L, "Bench Press", weight = 121.0, reps = 1, rpe = 10f, date = today.minusWeeks(2)),
+            RawPrSet(1L, "Bench Press", weight = 125.0, reps = 1, rpe = 10f, date = today.minusWeeks(1))
         )
 
         val vm = createVm()
@@ -203,9 +210,9 @@ class AnalyticsViewModelTest {
     fun `key lift e1RM trend ignores sets outside the selected period`() {
         every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
         coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
-            RawPrSet(1L, "Bench Press", weight = 200.0, reps = 1, rpe = 10f, date = LocalDate.now().minusWeeks(8)),
-            RawPrSet(1L, "Bench Press", weight = 121.0, reps = 1, rpe = 10f, date = LocalDate.now().minusWeeks(2)),
-            RawPrSet(1L, "Bench Press", weight = 125.0, reps = 1, rpe = 10f, date = LocalDate.now().minusWeeks(1))
+            RawPrSet(1L, "Bench Press", weight = 200.0, reps = 1, rpe = 10f, date = today.minusWeeks(8)),
+            RawPrSet(1L, "Bench Press", weight = 121.0, reps = 1, rpe = 10f, date = today.minusWeeks(2)),
+            RawPrSet(1L, "Bench Press", weight = 125.0, reps = 1, rpe = 10f, date = today.minusWeeks(1))
         )
 
         val vm = createVm()
@@ -230,13 +237,53 @@ class AnalyticsViewModelTest {
     }
 
     @Test
+    fun `one improving key lift in a completed block publishes a verdict`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getBlockSetsForExercises(any()) } returns listOf(
+            blockSet(1L, LocalDate.of(2026, 2, 2), weekInBlock = 1, weight = 100.0),
+            blockSet(2L, LocalDate.of(2026, 2, 23), weekInBlock = 4, weight = 110.0),
+            blockSet(3L, LocalDate.of(2026, 3, 2), weekInBlock = 1, weight = 110.0, blockType = "INTENSIFICATION")
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        val verdict = vm.uiState.value.blockVerdict
+        assertNotNull(verdict)
+        assertEquals(1, verdict!!.up)
+    }
+
+    @Test
+    fun `pinning a key lift saves the id`() {
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        vm.toggleKeyLiftPinned(7L, true)
+        dispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { userPreferencesRepository.savePinnedKeyLiftIds(setOf(7L)) }
+    }
+
+    @Test
+    fun `logging bodyweight without a date uses the injected clock`() {
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        vm.logBodyweight(80.0)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(today, vm.uiState.value.today)
+        coVerify(exactly = 1) { analyticsRepository.logBodyweight(today, 80.0) }
+    }
+
+    @Test
     fun `hard sets count only the period and treat a missing RPE as hard`() {
         every { analyticsRepository.getRpeSamples(any(), any()) } returns flowOf(
             listOf(
-                RpeSample(date = LocalDate.now().minusDays(1), actualRpe = 8f, targetRpe = 8f),
-                RpeSample(date = LocalDate.now().minusDays(2), actualRpe = null, targetRpe = 8f),
-                RpeSample(date = LocalDate.now().minusDays(3), actualRpe = 5f, targetRpe = 8f),
-                RpeSample(date = LocalDate.now().minusWeeks(6), actualRpe = 9f, targetRpe = 8f)
+                RpeSample(date = today.minusDays(1), actualRpe = 8f, targetRpe = 8f),
+                RpeSample(date = today.minusDays(2), actualRpe = null, targetRpe = 8f),
+                RpeSample(date = today.minusDays(3), actualRpe = 5f, targetRpe = 8f),
+                RpeSample(date = today.minusWeeks(6), actualRpe = 9f, targetRpe = 8f)
             )
         )
 
@@ -246,4 +293,22 @@ class AnalyticsViewModelTest {
 
         assertEquals(2, vm.uiState.value.hardSets)
     }
+
+    private fun blockSet(
+        workoutId: Long,
+        date: LocalDate,
+        weekInBlock: Int,
+        weight: Double,
+        blockType: String = "ACCUMULATION"
+    ) = BlockSetRow(
+        workoutId = workoutId,
+        scheduledDate = date,
+        blockType = blockType,
+        weekInBlock = weekInBlock,
+        exerciseId = 1L,
+        weight = weight,
+        reps = 5,
+        rpe = 8f,
+        isAutoGenerated = false
+    )
 }
