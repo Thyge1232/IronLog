@@ -144,9 +144,7 @@ Adskilt i **fakta** (målt) og **inferens** (min tolkning).
 **Lagbrud: `domain/` importerer opad.**
 `domain/AnalyticsCalculator.kt:3` importerer `ui.screens.training.log.ExerciseWithSets` — en
 UI-model. Da `WorkoutSessionViewModel` samtidig bruger `AnalyticsCalculator`, er der en ægte
-tovejsafhængighed mellem de to filer. Tilsvarende importerer `domain/ReadinessAdvisor.kt:3`
-`StagnationStatus`/`StagnationTrigger`/`StagnationReading`, der er erklæret i
-`data/repository/AnalyticsRepository.kt`. Kotlin tillader det inden for ét modul —
+tovejsafhængighed mellem de to filer. Kotlin tillader det inden for ét modul —
 det ville brække med det samme, hvis `domain` blev et selvstændigt Gradle-modul.
 
 **ViewModel springer repository-laget over.**
@@ -225,8 +223,7 @@ Rangeret efter forholdet mellem risiko og indsats. **Ingen af dem er en byggeopg
 4. **Beslut om `firebase-ai` skal blive.** Enten er den planlagt (skriv det ned), eller også er
    den en ubrugt afhængighed i APK'en.
 5. ~~**Giv `AnalyticsViewModel` en testklasse.**~~ *(Udført: `AnalyticsViewModelTest.kt` tilføjet i `a2a4c3e`/`bc5110f`).*
-6. **Flyt `StagnationStatus`/`StagnationTrigger`/`StagnationReading` til `domain/`** — så peger
-   `domain` ikke længere ind i `data.repository`. Rent flyt af erklæringer.
+6. ~~**Flyt `StagnationStatus`/…**~~ *(Udgået: typerne slettet i runde 6 F, `9f066c8`).*
 7. **Flyt de tre fejlplacerede filer** så pakke og mappe stemmer. Kosmetisk, men det er den
    faldgrube der koster mest tid for en agent der søger på sti.
 

@@ -106,10 +106,10 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 
 | | |
 |---|---|
-| **Skærm** | `ProgressScreen.kt` (rute `Screen.Analytics`; `AnalyticsScreen.kt` slettet runde 5) + `AnalyticsHeaderAndKpiComponents.kt` (`AnalyticsCard`) + `LogBodyweightSheet.kt` + `KeyLiftPickerSheet.kt` |
-| **ViewModel** | `AnalyticsViewModel.kt` (1.243 l., 8 afhængigheder) — dækket af `AnalyticsViewModelTest` (`BlockOutcomeLoader` fjernet i `f8dfec5`) |
-| **Domain** | `AnalyticsCalculator`, `PrCalculator`, `OneRmTrendCalculator`, `StrengthTrend`, `ReadinessAdvisor`, `ReadinessTrend`, `WellnessSignal`, `FormGapCalculator`, `RelativeStrength`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`, `SessionDurationCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `BlockVerdictCalculator`, `AxisScale`, `HardSetConstants` |
-| **Data** | `AnalyticsRepository` (920 l.) → `AnalyticsDao` (780 l., næsten kun `@Query` med projektioner) |
+| **Skærm** | `ProgressScreen.kt` (rute `Screen.Analytics`; `AnalyticsScreen.kt` slettet runde 5) + `LogBodyweightSheet.kt` (Whole body "Log weight") + `KeyLiftPickerSheet.kt` (Key lifts "Edit") |
+| **ViewModel** | `AnalyticsViewModel.kt` (471 l., 7 afhængigheder inkl. `TimeSource`; død state slettet runde 6) — dækket af `AnalyticsViewModelTest` |
+| **Domain** | `AnalyticsCalculator`, `PrCalculator`, `StrengthTrend`, `RelativeStrength`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `BlockVerdictCalculator`, `AxisScale`, `HardSetConstants` |
+| **Data** | `AnalyticsRepository` (439 l.) → `AnalyticsDao` (495 l., næsten kun `@Query` med projektioner) |
 | **Diagrammer** | Vico (`com.patrykandpatrick.vico:compose-m3:2.1.3`) |
 | **Tests** | Domain-testene ovenfor + `AnalyticsViewModelTest`, `AnalyticsAccessibilityTest`, `BlockVerdictCalculatorTest`, `AnalyticsRepositoryTest` + Roborazzi `ProgressScreen`-klasser |
 
@@ -246,11 +246,11 @@ forhindrer appen i at starte. `MigrationTest` er den eneste beskyttelse, og den 
 
 ## 5. Øvrige lag
 
-**`domain/` (36 filer inkl. `domain/ai/` og `domain/volume/`, heraf 25 i rodpakken) — rent, ingen Android-import undtagen `TimerManager`.**
+**`domain/` (35 filer inkl. `domain/ai/` og `domain/volume/`, heraf 21 i rodpakken) — rent, ingen Android-import undtagen `TimerManager`.**
 Overvejende `object` med rene funktioner: `ProgressionEngine`, `AnalyticsCalculator`, `PrCalculator`,
-`OneRMCalculator`, `SetMetricsCalculator`, `RotationCalculator`, `ReadinessAdvisor`, `ReadinessTrend`, `WellnessSignal`,
-`FormGapCalculator`, `RelativeStrength`, `StrengthTrend`, `BlockVerdictCalculator`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`,
-`SessionDurationCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `OneRmTrendCalculator`,
+`OneRMCalculator`, `SetMetricsCalculator`, `RotationCalculator`,
+`RelativeStrength`, `StrengthTrend`, `BlockVerdictCalculator`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`,
+`RpeAdherenceCalculator`, `ActualRepPrCalculator`,
 `AxisScale`, `HardSetConstants`, samt `domain/ai/` (`AiPatchDomain`, `AiPatchParser`, `AiPatchValidator`) og `domain/volume/` (8 filer).
 Undtagelser: `TimerManager` (klasse med egen `CoroutineScope`, `@Inject`), `TimeSource` (interface),
 `ProgressionStrategy` (sealed interface), `BlockType`/`WeekConfig` (periodiseringsregler).
