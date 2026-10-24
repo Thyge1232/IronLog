@@ -59,6 +59,7 @@ import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
+import com.example.mymenuapp.ui.theme.PureWhite
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetCellShape
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -252,7 +253,7 @@ fun UnifiedSetRow(
                 isCompleted -> Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = PureWhite,
                     modifier = Modifier.size(22.dp)
                 )
                 showFocus -> Icon(
