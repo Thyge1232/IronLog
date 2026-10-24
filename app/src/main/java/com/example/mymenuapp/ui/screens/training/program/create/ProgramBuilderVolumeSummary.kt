@@ -14,12 +14,9 @@ internal data class VolumeSummary(
     val rows: List<LedgerRow>,
     val trainingDays: Int, val restDays: Int, val rotationDays: Int,
     val totalPlannedSets: Int, val onTarget: Boolean, val teaser: String,
-    // FUS-6 (fusionsplan §3 fase 2): Volume-rækkens værdi — sammendraget af det cockpittet
-    // viser for samme uge (samme computeLedger-kilde). "baseline only" når intet er planlagt.
     val displayValue: String
 )
 
-/** FUS-10: Maps draft types to ProgramVolumeInputs and computes ledger via domain. */
 internal fun buildVolumeSummary(
     days: List<WorkoutDayDraft>,
     rawBaselines: Map<MuscleGroup, Int>,
@@ -28,9 +25,7 @@ internal fun buildVolumeSummary(
     week: CycleWeek
 ): VolumeSummary {
     val inputs = ProgramVolumeInputs(
-        // Tomme dage (endnu ingen øvelser) er ikke træningsdage — legacy talte
-        // exercises.isNotEmpty(); domænet tæller !isRestDay. Filteret holder de to ens,
-        // uden at misbruge restDaysInList (som ville vinde over restDaysPerRotation).
+        // Tomme dage er ikke træningsdage; domænet tæller !isRestDay.
         days = days.filter { it.exercises.isNotEmpty() }.mapIndexed { i, d ->
             DayInput(d.id, d.name, i, isRestDay = false)
         },
@@ -48,9 +43,7 @@ internal fun buildVolumeSummary(
         hiddenMuscles = hidden
     )
     val ledger = PlannedVolumeCalculator.computeLedger(inputs, rawBaselines, week)
-    // Visningstallene er arkets egne: "5 training + 3 rest" og teaseren. rotationDays kommer
-    // fra de SAMME inputs som rotationsfaktoren — etiket og regnestykke kan ikke skride fra
-    // hinanden (det gjorde de engang, og begge skærme var stille forkerte i samme retning).
+    // Samme inputs som rotationsfaktoren; etiket og regnestykke må ikke skride fra hinanden.
     val trainingDays = inputs.trainingDaysPerRotation
     val rotationDays = RotationCalculator.rotationLength(
         trainingDays = trainingDays,

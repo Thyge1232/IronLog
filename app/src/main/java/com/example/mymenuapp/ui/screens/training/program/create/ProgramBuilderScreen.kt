@@ -153,7 +153,6 @@ fun ProgramBuilderScreen(
         }
     }
 
-    // Short confirmation duration; undoLastSave() preserved in VM for rollback.
     LaunchedEffect(Unit) {
         viewModel.saveSuccess.collect {
             haptic.perform(TouchRole.COMMIT)
@@ -257,7 +256,6 @@ fun ProgramBuilderContent(
     actions: ProgramBuilderActions,
     modifier: Modifier = Modifier
 ) {
-    // Arkets uge er den samme uge builderen står i — cyklus-ugen for (blok, uge-i-blok).
     val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
         CyclePlan.cycle[CyclePlan.currentWeekIndex(uiState.blockType, uiState.weekInBlock) ?: 0]
     }
@@ -282,7 +280,6 @@ fun ProgramBuilderContent(
     val listState = rememberLazyListState()
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
-    // Arkene lukkes ved første scroll, da brugeren scroller for at navigere i listen.
     LaunchedEffect(listState.isScrollInProgress) {
         if (listState.isScrollInProgress) {
             actions.onPeriodizationDismiss()
@@ -327,8 +324,6 @@ fun ProgramBuilderContent(
     }
 
     if (showActiveSaveConfirm) {
-        // destructive = false: this one already used a plain Save rather than an error-tinted
-        // label, because saving a programme destroys nothing — the body says so outright.
         IronLogConfirmDialog(
             title = "Save changes to active program?",
             body = "Logged sets remain unchanged.",
@@ -344,7 +339,6 @@ fun ProgramBuilderContent(
     }
 
     if (deleteConfirmDayId != null) {
-        // BLD-02: Dialog names the specific day being deleted (P-01).
         val deleteDayName = uiState.days
             .find { it.id == deleteConfirmDayId }
             ?.name ?: "this day"
@@ -367,7 +361,6 @@ fun ProgramBuilderContent(
                 uiState.isEditMode -> "Editing"
                 else -> "New program"
             }
-            // BLD-06: "Saving…" state takes precedence over "Unsaved" during write-in-flight.
             val topSubtitle = buildString {
                 append(modeLabel)
                 when {
@@ -470,9 +463,6 @@ fun ProgramBuilderContent(
                             )
                         }
                     },
-                    // BLD-03: follows the label rather than repeating it, so the saving state is
-                    // announced too — the spinner that replaces the check mark is the only other
-                    // signal, and it has no description of its own.
                     contentDescription = if (uiState.isSaving) "Saving program" else "Save program",
                     modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
                 )
@@ -482,9 +472,7 @@ fun ProgramBuilderContent(
         Box(modifier = Modifier.padding(innerPadding)) {
             val snackbarActive = snackbarHostState.currentSnackbarData != null
 
-            // 104dp reserves room for the FAB. With a day open there is no FAB, and reserving
-            // for it left a blank band under "Add Training Day" the size of a button that
-            // was not there.
+            // 104dp leaves room for the FAB; an open day has none.
             val numpadReserve = NumpadHeight + NumpadEchoHeight + 16.dp
             val bottomPadding = when {
                 uiState.activeInput != null -> numpadReserve
@@ -501,7 +489,6 @@ fun ProgramBuilderContent(
                 item(key = "program_name_input") {
                     val isNameError = uiState.programName.isBlank() && uiState.isDirty
 
-                    // PB9: Unified presentation for both create and edit modes using titled card.
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -558,7 +545,6 @@ fun ProgramBuilderContent(
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding, vertical = 4.dp)
                     ) {
-                        // FUS-8: Periodization value matches cockpit's Block Status; locale-explicit format.
                         val periodizationValue =
                             "${uiState.blockType.stripCode} · Wk ${uiState.weekInBlock} · " +
                                 "×${"%.2f".format(Locale.US, volumeWeek.multiplier)}"
@@ -593,15 +579,11 @@ fun ProgramBuilderContent(
                             }
                         }
 
-                        // 1dp, not 0.5dp: a half-dp line is sub-pixel on this device and
-                        // antialiases into the background, so it renders fainter than the token
-                        // says. See DividerHairline in Theme.kt.
                         HorizontalDivider(
                             thickness = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        // MS-06: the row toggles directly; the old sheet duplicated this pill (owner 2026-08-13).
                         IronLogSettingRow(
                             icon = Icons.Default.Sync,
                             label = "Auto-update weights",
@@ -622,7 +604,6 @@ fun ProgramBuilderContent(
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        // FUS-6: Planned Volume navigates to cockpit; displays weekly summary.
                         IronLogSettingRow(
                             icon = Icons.Default.BarChart,
                             label = "Volume",
@@ -662,7 +643,6 @@ fun ProgramBuilderContent(
                     }
 
                     stickyHeader(key = "header_${day.id}") {
-                        // Column labels part of this header so day title remains visible when pinned.
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -734,7 +714,6 @@ fun ProgramBuilderContent(
                     if (uiState.expandedDayId == day.id) {
                         items(day.exercises, key = { it.id }) { slot ->
                             val slotIndex = day.exercises.indexOfFirst { it.id == slot.id }
-                            // Uniform RPE dimming requires >1 exercises with matching RPE.
                             val uniformRpe = remember(day.exercises) {
                                 day.exercises.size > 1 &&
                                         day.exercises.map { it.rpe }.distinct().size == 1
@@ -788,8 +767,6 @@ fun ProgramBuilderContent(
                                     }
                                 }
                                 Box(
-                                    // BLD-07: an exercise row is never the menu's origin — the day
-                                    // lands on when the expanded day is the one being menued.
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
