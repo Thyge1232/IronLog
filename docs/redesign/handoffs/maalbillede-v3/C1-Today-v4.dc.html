@@ -28,21 +28,23 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     </button>
   </header>
 
-  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column">
+  <div style="margin: 0 16px 8px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; flex-shrink: 0"><button aria-pressed="false" style="height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-size: 12px; color: {{p.muted}}">Mon</span><span style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: {{p.text}}; font-weight: 650">20</span><span style="height: 14px; display: flex; align-items: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{p.outline}}" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M6 18L18 6"></path></svg></span></button><button aria-pressed="false" style="height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-size: 12px; color: {{p.muted}}">Tue</span><span style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: {{p.text}}; font-weight: 650">21</span><span style="height: 14px; display: flex; align-items: center"><span style="width: 10px; height: 2px; border-radius: 1px; background: {{p.outline}}"></span></span></button><button aria-pressed="false" style="height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-size: 12px; color: {{p.muted}}">Wed</span><span style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: {{p.text}}; font-weight: 650">22</span><span style="height: 14px; display: flex; align-items: center"><span style="width: 10px; height: 2px; border-radius: 1px; background: {{p.outline}}"></span></span></button><button aria-pressed="false" style="height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-size: 12px; color: {{p.muted}}">Thu</span><span style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: {{p.text}}; font-weight: 650">23</span><span style="height: 14px; display: flex; align-items: center"><span style="width: 10px; height: 2px; border-radius: 1px; background: {{p.outline}}"></span></span></button><button aria-pressed="true" style="height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-size: 12px; color: {{p.muted}}">Fri</span><span style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 2px solid {{p.outline}}; background: {{p.pc}}; color: {{p.onPc}}; font-weight: 800">24</span><span style="height: 14px; display: flex; align-items: center"><span style="width: 8px; height: 8px; box-sizing: border-box; border-radius: 4px; border: 2px solid {{p.outline}}"></span></span></button><button aria-pressed="false" style="height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-size: 12px; color: {{p.muted}}">Sat</span><span style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: {{p.text}}; font-weight: 650">25</span><span style="height: 14px; display: flex; align-items: center"><span style="width: 10px; height: 2px; border-radius: 1px; background: {{p.outline}}"></span></span></button><button aria-pressed="false" style="height: 74px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><span style="font-size: 12px; color: {{p.muted}}">Sun</span><span style="width: 40px; height: 40px; box-sizing: border-box; border-radius: 20px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: {{p.text}}; font-weight: 650">26</span><span style="height: 14px; display: flex; align-items: center"><span style="width: 8px; height: 8px; box-sizing: border-box; border-radius: 4px; border: 2px solid {{p.outline}}"></span></span></button></div>
+
+  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; position: relative; -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent)">
   <a href="#" aria-label="Muscle balance this rotation, open volume cockpit" style="text-decoration: none; color: inherit; margin: 0 16px 8px; padding: 8px 12px 8px; border-radius: 20px; background: {{p.surface}}; border: {{p.cardBorder}}; display: flex; flex-direction: column; gap: 4px; text-align: left; flex-shrink: 0">
-    <span style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 650; color: {{p.muted}}"><span>Today's muscles · this rotation</span><span style="display: flex; align-items: center; gap: 2px">Cockpit<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span></span>
-    <span style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
-      <sc-for list="{{mus}}" as="m" hint-placeholder-count="6">
+    <span style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 650; color: {{p.muted}}"><span>Today's muscles · this rotation</span><span style="display: flex; align-items: center; gap: 2px; color: {{p.primary}}">Open cockpit<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span></span>
+    <span style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{mus}}" as="m" hint-placeholder-count="2">
         <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
           <span style="font-size: 13px; font-weight: 650">{{m.n}}</span>
-          <span style="height: 6px; border-radius: 3px; background: {{p.high}}; display: flex; overflow: hidden"><span style="width: {{m.a}}; background: {{p.muted}}"></span><span style="width: {{m.b}}; background: {{p.muted}}; opacity: 0.45"></span></span>
+          <span style="height: 6px; border-radius: 3px; background: {{p.high}}; display: flex; overflow: hidden"><span style="width: {{m.a}}; background: {{p.muted}}"></span><span style="width: {{m.b}}; background: repeating-linear-gradient(135deg, {{p.muted}} 0 2px, transparent 2px 5px)"></span></span>
           <span style="font-size: 12px; font-weight: 650; color: {{p.muted}}; display: flex; align-items: center; gap: 2px">{{m.t}}<sc-if value="{{m.ok}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="{{p.done}}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></span>
         </span>
       </sc-for>
     </span>
   </a>
 
-  <section style="margin: 0 16px 0; padding: 16px 8px 8px 16px; border-radius: 28px; background: {{p.surface}}; border: {{p.cardBorder}}">
+  <section style="flex-shrink: 0; margin: 0 16px 0; padding: 16px 8px 8px 16px; border-radius: 28px; background: {{p.surface}}; border: {{p.cardBorder}}">
     <div style="display: flex; flex-direction: column; gap: 4px; padding-right: 8px">
       <div style="display: flex; justify-content: space-between; align-items: baseline">
         <span style="font-size: 20px; font-weight: 650">Bench Press</span>
@@ -50,7 +52,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
       </div>
       <div style="display: flex; gap: 12px; font-size: 13px">
         <span style="color: {{p.primary}}; font-weight: 650">Back-off 2 · 85 × 8 @ 7</span>
-        <span style="color: {{p.muted}}">Last 82.5 × 8 @ 7</span>
+        <span style="color: {{p.muted}}">Last session 82.5 × 8 @ 7</span>
       </div>
     </div>
     <div style="display: grid; grid-template-columns: 28px repeat(3, minmax(0, 1fr)) 56px; gap: 8px; padding: 12px 0 4px; font-size: 12px; font-weight: 650; color: {{p.muted}}">
@@ -69,7 +71,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     </sc-for>
   </section>
 
-  <div style="margin: 12px 16px 0; display: flex; flex-direction: column; gap: 4px">
+  <div style="flex-shrink: 0; margin: 12px 16px 0; display: flex; flex-direction: column; gap: 4px">
     <sc-for list="{{rest}}" as="e" hint-placeholder-count="2">
       <div style="height: 56px; box-sizing: border-box; padding: 0 16px; border-radius: {{e.r}}; background: {{p.surface}}; border: {{p.cardBorder}}; display: flex; justify-content: space-between; align-items: center">
         <div style="display: flex; flex-direction: column; gap: 4px">
@@ -85,8 +87,8 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
   </div>
 
   </div>
-  <div style="flex-grow: 1"></div>
   <div role="toolbar" aria-label="Rest timer" style="margin: 0 12px 12px; box-sizing: border-box; padding: 12px 8px 12px 16px; border-radius: 32px; background: {{p.toolbar}}; display: flex; flex-direction: column; gap: 8px">
+    <span style="font-size: 13px; font-weight: 650; color: {{p.muted}}">Next: back-off 2 · 85 × 8 @ 7</span>
     <svg width="334" height="8" viewBox="0 0 334 8" role="img" aria-label="1 minute 42 seconds of 2 minutes 30 seconds left"><path d="{{wave}}" fill="none" stroke="{{p.primary}}" stroke-width="4" stroke-linecap="round"></path><path d="M116 4 H330" stroke="{{p.outline}}" stroke-width="4" stroke-linecap="round"></path></svg>
     <div style="display: flex; align-items: center; gap: 8px">
     <span style="flex-grow: 1; font-size: 36px; font-weight: 800; font-stretch: 125%; line-height: 1; color: {{p.primary}}">1:42</span>
@@ -113,7 +115,7 @@ class Component extends DCLogic {
       blue: { grad: -25, cardBorder: '0', bg: '#121418', surface: '#1C2026', high: '#30363F', toolbar: '#262B33', text: '#E6E8EC', muted: '#A3AAB5', outline: '#808A99',
         primary: '#4C9AFF', onPrimary: '#04203F', pc: '#2E3542', onPc: '#DCE4F0', plus: '#2E3542', done: '#34D399', activeCell: 'rgba(76,154,255,0.16)', navPill: '#2E3542' },
       blueLight: { grad: 0, cardBorder: '1px solid #C3C8D0', bg: '#F9FAFB', surface: '#E6E9EE', high: '#D5DBE3', toolbar: '#DEE3EA', text: '#14171C', muted: '#555D6B', outline: '#6F7787',
-        primary: '#1560D0', onPrimary: '#FFFFFF', pc: '#D3DEEE', onPc: '#1A2433', plus: '#D3DEEE', done: '#0F9D6B', activeCell: 'rgba(21,96,208,0.10)', navPill: '#D3DEEE' }
+        primary: '#1560D0', onPrimary: '#FFFFFF', pc: '#D3DEEE', onPc: '#1A2433', plus: '#D3DEEE', done: '#0B7A53', activeCell: 'rgba(21,96,208,0.10)', navPill: '#D3DEEE' }
     };
     var p = P[this.props.variant ?? 'blue'] || P.blue;
     var poly = function (k, amp, rot) {
@@ -129,12 +131,12 @@ class Component extends DCLogic {
     for (var x = 4; x <= 108; x += 2) w.push(x + ' ' + (4 + 2.5 * Math.sin(x / 5)).toFixed(2));
     var base = { h: '56px', ch: '48px', fs: '18px', wd: '100%', sz: 40, nfg: p.muted };
     var done = Object.assign({}, base, { cell: 'transparent', edge: '0', fg: p.muted, w: 500, shape: cookie, fill: p.done, fo: '0.16', ring: 'none', tick: p.done, label: 'Set done' });
-    var act = Object.assign({}, base, { h: '56px', ch: '48px', fs: '24px', wd: '118%', sz: 48, nfg: p.primary, cell: p.activeCell, edge: '2px solid ' + p.primary, fg: p.text, w: 800, shape: square, fill: p.primary, fo: '1', ring: 'none', tick: p.onPrimary, label: 'Mark back-off set done' });
-    var todo = Object.assign({}, base, { cell: p.high, edge: '0', fg: p.text, w: 650, shape: circle, fill: 'none', fo: '1', ring: p.outline, tick: 'none', label: 'Mark backoff set done' });
+    var act = Object.assign({}, base, { h: '56px', ch: '48px', fs: '24px', wd: '118%', sz: 48, nfg: p.primary, cell: p.activeCell, edge: '0', fg: p.text, w: 800, shape: square, fill: 'none', fo: '1', ring: p.primary, tick: 'none', label: 'Mark back-off set done' });
+    var todo = Object.assign({}, base, { cell: p.high, edge: '0', fg: p.text, w: 650, shape: circle, fill: 'none', fo: '1', ring: p.outline, tick: 'none', label: 'Mark back-off set done' });
     var tab = function (label, d, on) { return { label: label, d: d, fg: on ? p.text : p.muted, pill: on ? p.navPill : 'transparent' }; };
-    var mus = [['Chest', 13, 4, 19], ['Shoulders', 9, 0, 14], ['Triceps', 11, 3, 14]].map(function (m) {
+    var mus = [['Chest', 2, 7, 8], ['Triceps', 0, 3, 4]].map(function (m) {
       var a = Math.min(100, m[1] * 100 / m[3]), b = Math.min(100 - a, m[2] * 100 / m[3]);
-      return { n: m[0], a: a.toFixed(0) + '%', b: b.toFixed(0) + '%', t: (m[1] + m[2]) + '/' + m[3], ok: m[1] + m[2] >= m[3] };
+      return { n: m[0], a: a.toFixed(0) + '%', b: b.toFixed(0) + '%', t: (m[1] + m[2]) + '/' + m[3], ok: m[1] >= m[3] };
     });
     return {
       p: p,

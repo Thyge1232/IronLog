@@ -15,7 +15,7 @@ a{color:#1F6FE5}a:hover{color:#0B3A80}
 h2{margin:0}
 </style>
 </helmet>
-<div style="width: 1330px; height: 1850px; box-sizing: border-box; padding: 48px; background: #F7F8FA; color: #14171C; font-family: 'Roboto Flex', sans-serif; display: flex; flex-direction: column; gap: 32px">
+<div style="width: 1330px; height: 2900px; box-sizing: border-box; padding: 48px; background: #F7F8FA; color: #14171C; font-family: 'Roboto Flex', sans-serif; display: flex; flex-direction: column; gap: 32px">
 
   <section style="display: flex; flex-direction: column; gap: 16px">
     <h2 style="font-size: 22px; font-weight: 700">Farveroller (M3) · C1 Slate &amp; Blue · seed #4C9AFF, neutral slate</h2>
@@ -43,7 +43,7 @@ h2{margin:0}
         </div>
       </div>
     </div>
-    <span style="font-size: 13px; color: #555D6B">* = udvidet rolle (ikke i M3). Værdierne hardcodes som darkColorScheme()/lightColorScheme() i Theme.kt (ingen generering). surfaceTint = Transparent (ingen tonal overlay; dybde via surfCont.-trin). Kontrast målt med Raven.</span>
+    <span style="font-size: 13px; color: #555D6B">* = udvidet rolle (ikke i M3): warning*, activeCell* (primary 16 % mørk · 10 % lys). I tavlernes palette: p.surface = surfaceContainer, p.high = surfCont.High, p.pc = secondaryContainer, p.done = tertiary. Værdierne hardcodes som darkColorScheme()/lightColorScheme() i Theme.kt (ingen generering). surfaceTint = Transparent (ingen tonal overlay; dybde via surfCont.-trin). Kontrast målt med Raven.</span>
   </section>
 
   <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
@@ -87,7 +87,7 @@ h2{margin:0}
           </div>
         </sc-for>
       </div>
-      <span style="font-size: 13px; color: #555D6B; line-height: 1.5">6 indre led i knapgrupper · 8 chips og mærker · 12 sæt-celler · 16 knapper/FAB · 20 listeender · 28 kort · pill til periode-/dagvælger-ender. Sæt-flueben: cirkel (venter) → blød firkant (aktiv) → cookie-9 (færdig), morph via graphics-shapes.</span>
+      <span style="font-size: 13px; color: #555D6B; line-height: 1.5">6 indre led i knapgrupper · 8 chips og mærker · 12 sæt-celler · 16 knapper/FAB · 20 listeender · 28 kort · pill til periode-/dagvælger-ender. Sæt-flueben: cirkel (venter) → tom blød firkant med primary-kant (aktiv; tryk = færdig, intet flueben før sættet er logget) → cookie-9 (færdig), morph via graphics-shapes.</span>
       <span style="font-size: 14px; font-weight: 600">Bevægelse (M3 standard motion scheme)</span>
       <span style="font-size: 13px; color: #555D6B; line-height: 1.5">Spatial hurtig 0.9 / 1400 · standard 0.9 / 700 · effekter 1.0 / 1600 — al logning<br>Expressive-skemaet (fjedrende, ca. 0.6 / 800) kun til fejring: PR og afsluttet pas<br>Reduceret bevægelse (systemindstilling): formskift og fejring bliver øjeblikkelige</span>
     </section>
@@ -98,7 +98,7 @@ h2{margin:0}
     <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
       <sc-for list="{{rules}}" as="r" hint-placeholder-count="16">
         <div style="padding: 16px; border-radius: 20px; background: #ECEEF2; display: flex; flex-direction: column; gap: 4px">
-          <span style="font-size: 15px; font-weight: 700">{{r.k}}</span>
+          <span style="font-size: 14px; font-weight: 700">{{r.k}}</span>
           <span style="font-size: 13px; color: #555D6B; line-height: 1.45">{{r.v}}</span>
         </div>
       </sc-for>
@@ -106,7 +106,7 @@ h2{margin:0}
   </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1850}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":2900}}'>
 class Component extends DCLogic {
   renderVals() {
     var D = '#E6E8EC', K = '#121418', W = '#FFFFFF', I = '#14171C';
@@ -145,19 +145,25 @@ class Component extends DCLogic {
         { c: '#F5B83D', k: 'Advarsel — kun reel risiko', v: 'warning* + ikon: spring over ProgressionEngine-grænse, misset reps 2 pas i træk. RPE over plan er neutral tekst (+1 vs plan)' },
         { c: '#808A99', k: 'Afvigelse fra plan', v: 'neutral tekst, fx "−2,5 kg ift. plan" — RPE-regulering er ikke en fejl' },
         { c: '#FFB4AB', k: 'Fejl, slet', v: 'error; tilbagegang vises neutralt, ikke rødt' },
-        { c: '#A3AAB5', k: 'Sættyper', v: 'B backoff · sprunget = overstreget i outline (opvarmning uden for scope, beslutning 9)' },
+        { c: '#A3AAB5', k: 'Sættyper', v: 'B back-off · sprunget = overstreget i outline; swipe venstre på sæt-rækken giver Skip og Delete, begge fortrydes via snackbar (opvarmning uden for scope, beslutning 9)' },
+        { c: '#4C9AFF', k: 'Aktivt sæt vs. redigeret celle', v: 'aktivt sæt: activeCell-fyld + 24/800, ingen kant; blå 2px kant kun på cellen editoren redigerer' },
+        { c: '#A3AAB5', k: 'Muskelbar', v: 'fyldt = udført i rotationen · skraveret = dagens resterende planlagte sæt · målstreg (Cockpit) ved mål; link hedder altid Open cockpit ›' },
+        { c: '#808A99', k: 'Ugestribe', v: '✓ tertiary = gennemført · ◦ outline-ring = planlagt · — outline-streg = hviledag · ⊘ = misset; i dag har outline-ring om datoen, valgt dag secondaryContainer' },
+        { c: '#E6E8EC', k: 'Snackbar (Undo)', v: 'inverseSurface, tekst inverseOnSurface, handling Undo i inversePrimary; radius 12, 12dp over timer-baren (ellers over bundnavigationen), 5 s' },
         { c: '#262B33', k: 'Timer-bar uden hvile', v: 'viser "Next: sæt 3 · 100 kg" + Start rest; samme højde, ingen layoutspring' },
         { c: '#1C2026', k: 'Flader (ens i begge temaer)', v: 'baggrund surface · kort surfaceContainer · celler Highest · timer-bar High' },
-        { c: '#30363F', k: 'Blokke (ordnet stige)', v: 'kun i Builderens blokoversigt: primaryContainer → primaryMid* (#2A5C9E mørk · #8DB4F0 lys; udvidet rolle) → primary = Akkum. → Intens. → Peak; Deload neutral; nuværende blok har flueben og navn' }
+        { c: '#2E3542', k: 'Blokke', v: 'kun i Periodization-arket (Builderens blokchip åbner det); som dagvælgeren: nuværende blok secondaryContainer + flueben, øvrige transparente med outline-kant; rækkefølgen Accum. → Intens. → Peak → Deload bærer stigen. Accum./Intens. forkortes kun i 4-delt række og ugechip (Intens. 1/3); Deload altid fuldt.' }
       ],
       type: [
         { sample: '1:42', size: '36px', w: 800, wd: '130%', spec: 'timer 36/40 · 800 · tnum' },
         { sample: '100  6  8', size: '24px', w: 800, wd: '118%', spec: 'aktiv celle 24/28 · 800 · tnum' },
         { sample: 'Push A', size: '32px', w: 650, wd: '120%', spec: 'headline 32/40 · 650' },
         { sample: 'Push · Pull · Legs', size: '28px', w: 650, wd: '115%', spec: 'headline-S 28/36 · 650' },
+        { sample: 'Periodization', size: '22px', w: 650, wd: '100%', spec: 'title-L 22/28 · 650 · ark- og dialogtitler' },
         { sample: 'Bench Press', size: '20px', w: 650, wd: '100%', spec: 'title 20/26 · 650' },
         { sample: '100  6  8', size: '18px', w: 500, wd: '100%', spec: 'celle 18/24 · 500/650 · tnum' },
         { sample: 'Body text', size: '16px', w: 500, wd: '100%', spec: 'body-L 16/24 · 500' },
+        { sample: 'Volume per rotation', size: '14px', w: 650, wd: '100%', spec: 'label-L 14/20 · 650' },
         { sample: 'Barbell · 3 × 6 + B', size: '13px', w: 500, wd: '100%', spec: 'body-S 13/18 · 500' },
         { sample: 'Today  Program', size: '12px', w: 650, wd: '100%', spec: 'label 12/16 · 650' },
         { sample: 'FOLLOWS THE BLOCK', size: '12px', w: 650, wd: '100%', spec: 'overline 12/16 · 650 · +0,04em' }
@@ -184,6 +190,10 @@ class Component extends DCLogic {
         { k: 'Data er neutral', v: 'Søjler, grafer og sparklines i onSurfaceVariant; blå kun til fokus. Overskridelse er neutral tekst, aldrig farve.' },
         { k: 'Valg', v: 'Enkeltvalg = pill (20dp), flervalg = 12dp med flueben. Valgt dag = secondaryContainer; i dag = outline-ring; misset = ring med skråstreg.' },
         { k: 'Skelet', v: 'Vises først efter 300 ms (Room < 100 ms); ellers kun ved sync og AI. Samme layout som skærmen.' },
+        { k: 'Bundnavigation', v: 'Skærme inde i en fane (Builder, Cockpit) beholder den og fremhæver fanen man kom fra; globale skærme og fokusflows (Settings, Backup, sæt-editor) skjuler den.' },
+        { k: 'Muskelvolumen', v: 'Kun primær muskel tæller mod målet (1 sæt = 1 sæt); sekundære tæller ikke. Muskler: Chest · Back · Shoulders · Biceps · Triceps · Quads · Hamstrings · Glutes · Calves.' },
+        { k: 'Today ved scroll', v: 'Header, blokchip og ugestribe kollapser til én linje (Push A · dato) med outlineVariant-kant; scroll op viser dem igen.' },
+        { k: 'Bundpadding', v: 'Lister under flydende FAB eller timer-bar har bundpadding = elementets højde + 16dp, så sidste kort og Finish workout kan scrolles fri.' },
         { k: 'PR-niveauer', v: 'Ægte all-time PR = burst + fejring + haptik. Blok-bedste = stille chip. Færdigt pas = cookie.' }
       ]
     };
