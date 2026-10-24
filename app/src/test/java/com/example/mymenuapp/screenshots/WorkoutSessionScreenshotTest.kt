@@ -233,6 +233,59 @@ class WorkoutSessionScreenshotTest {
 
     private val emptyPageState = WorkoutPageState.empty(date = fixedDate)
 
+    private val perSidePageState = WorkoutPageState(
+        date = fixedDate,
+        isLoading = false,
+        hasWorkout = true,
+        workout = activeWorkout,
+        totalVolume = 500.0,
+        exercises = persistentListOf(
+            ExerciseWithSets(
+                clientId = "ex_squat_per_side",
+                exercise = PlannedExercise(
+                    id = 201L,
+                    exerciseId = 1L,
+                    workoutId = 10L,
+                    order = 0,
+                    targetSets = 2,
+                    targetReps = 5,
+                    targetWeight = 100.0,
+                    targetRpe = 8.0f,
+                    nextSessionTargetWeight = 100.0,
+                    nextSessionTargetReps = 5,
+                    nextSessionTargetRpe = 8.0f
+                ),
+                template = squatExercise,
+                sets = persistentListOf(
+                    SetInput(
+                        id = 4001L,
+                        plannedExerciseId = 201L,
+                        setNumber = 1,
+                        weight = 100.0,
+                        reps = 5,
+                        rpe = 8.0f,
+                        isCompleted = false,
+                        volume = 0.0,
+                        estimated1RM = 0.0
+                    ),
+                    SetInput(
+                        id = 4002L,
+                        plannedExerciseId = 201L,
+                        setNumber = 2,
+                        weight = 100.0,
+                        reps = 5,
+                        rpe = 8.0f,
+                        isCompleted = false,
+                        volume = 0.0,
+                        estimated1RM = 0.0
+                    )
+                ),
+                targetDisplay = "→ 100×5 @8",
+                progressionPreset = ProgressionPreset.BLOCK_DEFAULT
+            )
+        )
+    )
+
     private fun capture(
         name: String,
         dark: Boolean,
@@ -307,4 +360,20 @@ class WorkoutSessionScreenshotTest {
     @Test
     fun `workout session empty dark`() =
         capture("workout-session-empty-dark", dark = true, state = emptyPageState, isToday = false)
+
+    @Test
+    fun `workout session per side dark`() = capture(
+        "workout-session-per-side-dark",
+        dark = true,
+        state = perSidePageState,
+        expandedClientId = "ex_squat_per_side"
+    )
+
+    @Test
+    fun `workout session per side light`() = capture(
+        "workout-session-per-side-light",
+        dark = false,
+        state = perSidePageState,
+        expandedClientId = "ex_squat_per_side"
+    )
 }

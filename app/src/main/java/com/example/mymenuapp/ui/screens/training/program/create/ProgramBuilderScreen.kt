@@ -696,7 +696,8 @@ fun ProgramBuilderContent(
                                     onSaveCustom = onSaveCustom,
                                     onRemove = onRemove,
                                     onSaveNotes = onSaveNotes,
-                                    onFetchHistoryNotes = actions.onFetchHistoryNotes
+                                    onFetchHistoryNotes = actions.onFetchHistoryNotes,
+                                    isActive = uiState.activeInput?.slotId == slot.id
                                 )
                             }
                         }
