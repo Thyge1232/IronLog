@@ -45,6 +45,6 @@ Fravalg: sæt-rækkerne (`WorkoutSetRowComponents.kt`, fase 2), DateStrip, muske
 
 ## Kandidatfund (efter QA 2026-10-20)
 
-- [ÅBEN] Dialog-knapper i versaler via `IronLogConfirmDialog.kt:84` (TextButton): "DELETE", "DISCARD", "REPLACE", "CONTINUE", "KEEP EDITING", "STAY", "KEEP" — `EditExerciseScreen.kt:151/157/166`, `WorkoutSessionScreen.kt:195`, `WorkoutCalendarScreen.kt:386-402`.
+- [LUKKET 2026-10-24 — bortfalder med C1 (#26)] Dialog-knapper i versaler via `IronLogConfirmDialog.kt:84` (TextButton): "DELETE", "DISCARD", "REPLACE", "CONTINUE", "KEEP EDITING", "STAY", "KEEP" — `EditExerciseScreen.kt:151/157/166`, `WorkoutSessionScreen.kt:195`, `WorkoutCalendarScreen.kt:386-402`.
 - [LUKKET 2026-10-20 — main kompilerede ikke efter 42f206d (forkert `rememberSaveable`-import); rettet i 3b9c977 via VS-01-merge ce926f7] Argon flettede LK-01 uden ny kompilering efter reviewerens rettelse.
 - Info: Active/Inactive-overskrifter er 16sp bodyLarge (default gendannet for ExerciseLibrary-kalderen, `IronLogRows.kt:388-390`).

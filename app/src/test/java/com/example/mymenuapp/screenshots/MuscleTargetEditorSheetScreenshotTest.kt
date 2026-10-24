@@ -14,17 +14,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The Configure Volume sheet had zero goldens — `docs/modelsheet-program-builder/review-evidence.md`
- * recorded that as a candidate finding, and its footer bar was the other one. Both close here.
- *
- * `captureScreenRoboImage`, not `onRoot().captureRoboImage`: `ModalBottomSheet` renders into its
- * own window, so the test rule's root holds only the empty host behind the scrim. Same reason
- * `PostWorkoutSurveyScreenshotTest` uses it.
- *
- * Both themes, because `footerTopEdge()` is a no-op in light (`if (!isDark) return this`) — a
- * single light golden would photograph nothing of what changed.
- */
+// captureScreenRoboImage: ModalBottomSheet renders in its own window, so onRoot() holds only the host.
+// Both themes: footerTopEdge() is a no-op in light.
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -34,11 +25,7 @@ class MuscleTargetEditorSheetScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /**
-     * An active block with a multiplier, so the rows carry the `Baseline n → m` caption rather
-     * than the plain one. Baselines are pinned rather than left to `getDefaultTarget`, so a
-     * change to the defaults cannot silently redraw this image.
-     */
+    // Baselines pinned (not getDefaultTarget) so a default change cannot redraw the golden.
     private fun show(dark: Boolean) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {

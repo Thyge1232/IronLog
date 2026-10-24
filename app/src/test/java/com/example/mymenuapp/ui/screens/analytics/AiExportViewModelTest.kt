@@ -243,7 +243,7 @@ class AiExportViewModelTest {
     }
 
     // ── ejerbeslutninger 2026-08-13 ─────────────────────────────────
-    // Ændrer hvad skærmen gør ved brugerens GEMTE valg (docs/ai-studio/owner_decisions.md).
+    // Ændrer hvad skærmen gør ved brugerens GEMTE valg (docs/arkiv/2026-10-24/gammelt-design/ai-studio/owner_decisions.md).
     // Begge stod uden test indtil 2026-08-13.
 
     @Test

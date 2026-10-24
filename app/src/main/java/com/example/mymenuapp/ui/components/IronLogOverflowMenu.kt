@@ -14,7 +14,7 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.MenuBorder
 import com.example.mymenuapp.ui.theme.SheetSectionShape
 
-// Løftet flade i mørkt, kant + skygge i lyst. Se docs/komponenter/handoffs/menuer-handoff.md MN-05.
+// Løftet flade i mørkt, kant + skygge i lyst. Se docs/arkiv/2026-10-24/gammelt-design/komponenter/handoffs/menuer-handoff.md MN-05.
 @Composable
 internal fun IronLogOverflowMenu(
     expanded: Boolean,
