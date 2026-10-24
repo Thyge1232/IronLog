@@ -120,7 +120,7 @@ internal fun IronLogFilterChip(
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
         colors = colors,
-        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = if (selected && enabled) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     )
 }
 
