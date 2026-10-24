@@ -10,8 +10,8 @@ En builders aflevering er en påstand. Reglerne (frisk reviewer, reviewer-fordel
 ## 1. Mål grenen (Argon, én gren ad gangen)
 
 1. **Aflevering:** sidste `"type":"text"` i `oc-<slug>.jsonl`. Mangler den (fx `ECONNRESET` efter commit), mål grenen alligevel: `git log main..`, `git status --short`.
-2. **Kompilér + berørte tests i worktreet:** `./gradlew testDebugUnitTest --tests "<BerørtTest>" -q`, og læs resultatet fra `app/build/test-results/testDebugUnitTest/TEST-*.xml` (tests/failures pr. klasse).
-3. **Mutation:** vend reglen i produktionskoden (`sed` på én linje), kør samme tests, forvent ≥ 1 rød, `git checkout -- <fil>`. En mutation, der ikke giver rødt, er et fund: enten er testen tom, eller også var mutationen for svag. Prøv en mutation, der genskaber den gamle fejl.
+2. **Kompilér + berørte tests i worktreet:** `./gradlew testDebugUnitTest --tests "<BerørtTest>" -q`, og læs resultatet fra `app/build/test-results/testDebugUnitTest/TEST-*.xml` (tests/failures pr. klasse). Ændrer grenen UI: `./gradlew verifyRoborazziDebug --tests "<ScreenshotTest>"` i worktreet og se `app/build/outputs/roborazzi/*_compare.png` (beskåret) før review — `testDebugUnitTest` alene sammenligner 0 pixler (runde 2: D3 viste kun én fane, fanget først i fuld port).
+3. **Mutation:** vend reglen i produktionskoden (`sed` på én linje), kør samme tests, forvent ≥ 1 rød, `git checkout -- <fil>` — kun med ren `git status` først (commit egne rettelser før mutation; runde 2 slettede en ucommittet rettelse). En mutation, der ikke giver rødt, er et fund: enten er testen tom, eller også var mutationen for svag. Prøv en mutation, der genskaber den gamle fejl.
 4. **Svækkede tests:** `git diff main..agents/<slug> -- '*Test.kt' | grep -nE '^-.*(assert|verify|expect)|^\+.*@(Ignore|Disabled)|^deleted file'`. Et hit uden begrundelse i afleveringen = afvis grenen.
 5. Små testfejl (kompilering, en test der ikke sætter den tilstand, reglen læser) retter Argon selv som egen commit på grenen (`AGENTS.md` §3 *Roller*: én lille rettelse).
 
