@@ -75,7 +75,6 @@ class VolumeCockpitViewModel @Inject constructor(
             if (expandedRaw.value == muscle.name) null else muscle.name)
     }
 
-    // #6: Fejlhåndtering på baselines-flow
     private val baselinesError = MutableStateFlow(false)
 
     val rawBaselines: StateFlow<Map<MuscleGroup, Int>> =

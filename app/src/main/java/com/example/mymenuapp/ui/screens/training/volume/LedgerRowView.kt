@@ -235,7 +235,6 @@ fun LedgerRowView(
             VolumeBar(row = row)
             Spacer(Modifier.width(8.dp))
 
-            // #8: Fast 44dp slot til fraktionen sikrer perfekt vertikal alignment
             Text(
                 text = "${row.planned}/${row.chain.target}",
                 modifier = Modifier
@@ -254,7 +253,6 @@ fun LedgerRowView(
             )
 
             Spacer(Modifier.width(8.dp))
-            // #8: Fast 88dp slot til status-pillen
             StatusPill(
                 status = row.status,
                 planned = row.planned,
