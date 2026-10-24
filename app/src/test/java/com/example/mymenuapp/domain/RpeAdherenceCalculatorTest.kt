@@ -3,32 +3,16 @@ package com.example.mymenuapp.domain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.LocalDate
 
-/**
- * B9 — whole-body RPE adherence on the analytics screen.
- *
- * The arithmetic came from `AiReportEngine.computeRpeAdherence`, which called itself the SSOT for
- * this figure while both of its callers built their samples differently from
- * `AnalyticsCalculator`. Sharing the arithmetic shared nothing that mattered; the disagreement was
- * entirely in the pairs. [RpeAdherenceCalculator.trend] and
- * [ProgressionEngine.targetRpeForSet] are the two halves that were missing.
- */
+/** B9 — whole-body RPE adherence, scored against the target the set was programmed at. */
 class RpeAdherenceCalculatorTest {
-
-    private val start = LocalDate.of(2026, 8, 3)
-    private val today = LocalDate.of(2026, 8, 30)
-
-    private fun sample(dayOffset: Long, actual: Float?, target: Float = 8f) =
-        RpeSample(start.plusDays(dayOffset), actual, target)
 
     // ── compute ─────────────────────────────────────────────────────────────
 
     @Test
     fun `only rated sets sit in the denominator`() {
         // A lifter who logs RPE on half their sets and hits target on every one of them is 100%
-        // adherent with 50% coverage — not 50% adherent. The prompt used to report the second,
-        // which told a language model that partial logging was poor execution.
+        // adherent with 50% coverage — not 50% adherent.
         val result = RpeAdherenceCalculator.compute(
             listOf(8f to 8f, 8f to 8f, null to 8f, null to 8f)
         )!!
@@ -64,102 +48,6 @@ class RpeAdherenceCalculatorTest {
         assertEquals("neither hit target", 0, mixed.percent)
     }
 
-    // ── trend ───────────────────────────────────────────────────────────────
-
-    @Test
-    fun `the previous window is the same length again, immediately before`() {
-        // 28 days between start and today inclusive of both ends -> the previous window is the
-        // 28 days before start. The day before `start` belongs to the previous window; `start`
-        // itself belongs to the current one.
-        val samples = listOf(
-            RpeSample(start, 8f, 8f),
-            RpeSample(start.minusDays(1), 9f, 8f)
-        )
-
-        val trend = RpeAdherenceCalculator.trend(samples, start, today)
-
-        assertEquals(1, trend.current!!.rated)
-        assertEquals(100, trend.current!!.percent)
-        assertEquals(1, trend.previous!!.rated)
-        assertEquals(0, trend.previous!!.percent)
-    }
-
-    @Test
-    fun `a set older than both windows counts in neither`() {
-        val trend = RpeAdherenceCalculator.trend(
-            samples = listOf(
-                RpeSample(start, 8f, 8f),
-                RpeSample(start.minusYears(1), 8f, 8f)
-            ),
-            currentStart = start,
-            today = today
-        )
-
-        assertEquals(1, trend.current!!.total)
-        assertNull("nothing in the previous window", trend.previous)
-    }
-
-    @Test
-    fun `a set after today counts in neither`() {
-        // The fetch is bounded at today, but a future-dated planned session that got marked
-        // complete would otherwise land in the current window and move the figure.
-        val trend = RpeAdherenceCalculator.trend(
-            samples = listOf(sample(0, 8f), RpeSample(today.plusDays(3), 5f, 8f)),
-            currentStart = start,
-            today = today
-        )
-
-        assertEquals(1, trend.current!!.total)
-        assertEquals(100, trend.current!!.percent)
-    }
-
-    @Test
-    fun `the delta is null when there is no previous window to compare against`() {
-        // "+0 pp" reads as "unchanged" when it means "cannot be known" — the same trap
-        // AnalyticsKpiData.hasPreviousBaseline exists to stop the KPI tiles falling into.
-        val trend = RpeAdherenceCalculator.trend(
-            samples = listOf(sample(0, 8f)),
-            currentStart = start,
-            today = today
-        )
-
-        assertNull(trend.deltaPercentagePoints)
-    }
-
-    @Test
-    fun `the delta is null when the previous window held sets but none were rated`() {
-        val trend = RpeAdherenceCalculator.trend(
-            samples = listOf(
-                RpeSample(start, 8f, 8f),
-                RpeSample(start.minusDays(2), null, 8f)
-            ),
-            currentStart = start,
-            today = today
-        )
-
-        assertEquals(1, trend.previous!!.total)
-        assertEquals(0, trend.previous!!.rated)
-        assertNull(trend.deltaPercentagePoints)
-    }
-
-    @Test
-    fun `the delta is in percentage points and signed`() {
-        val trend = RpeAdherenceCalculator.trend(
-            samples = listOf(
-                RpeSample(start, 8f, 8f),
-                RpeSample(start.plusDays(1), 8f, 8f),
-                RpeSample(start.minusDays(1), 8f, 8f),
-                RpeSample(start.minusDays(2), 9f, 8f)
-            ),
-            currentStart = start,
-            today = today
-        )
-
-        assertEquals(100, trend.current!!.percent)
-        assertEquals(50, trend.previous!!.percent)
-        assertEquals(50, trend.deltaPercentagePoints)
-    }
-
     // ── the target rule the samples are built with ──────────────────────────
 
     private val backoffStrategy = ProgressionStrategy.RpeAuto(
@@ -169,10 +57,8 @@ class RpeAdherenceCalculatorTest {
 
     @Test
     fun `a back-off is scored against the back-off RPE, not the top set's`() {
-        // The bug this whole change is about. A lifter who does 9.0 on the top set and 7.0 on
-        // both programmed back-offs followed the plan exactly. Against the top set's target of 9
-        // the two back-offs read as two full RPE points under plan — and the AI export reported
-        // that as poor execution, in the document a language model reads as fact.
+        // A lifter who does 9.0 on the top set and 7.0 on both programmed back-offs followed the
+        // plan exactly; against the top set's target they would read two points under plan.
         val target = { setNumber: Int ->
             ProgressionEngine.targetRpeForSet(backoffStrategy, 9f, setNumber)
         }
@@ -203,9 +89,8 @@ class RpeAdherenceCalculatorTest {
 
     @Test
     fun `the back-off target is floored at the hard-set threshold`() {
-        // A top set programmed at RPE 8 gives back-offs at 6 by the raw arithmetic, which is
-        // below the threshold at which a set counts as work at all. ProgressionEngine.backoffRpe
-        // floors it; the floor has to survive going through targetRpeForSet.
+        // A top set programmed at RPE 8 gives back-offs at 6 by raw arithmetic; the floor has to
+        // survive going through targetRpeForSet.
         assertEquals(
             HardSetConstants.RPE_THRESHOLD,
             ProgressionEngine.targetRpeForSet(backoffStrategy, 8f, 2),

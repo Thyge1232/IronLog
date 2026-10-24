@@ -1,8 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import com.example.mymenuapp.data.local.AnalyticsChunk
 import com.example.mymenuapp.data.local.RawPrSet
-import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -28,9 +26,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * Smoke-test for `AnalyticsViewModel`: init-pipelinen mod tomme repositories plus volume-ugeserien.
- */
+/** Smoke-test for `AnalyticsViewModel`: init-pipelinen mod tomme repositories. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalyticsViewModelTest {
 
@@ -51,26 +47,16 @@ class AnalyticsViewModelTest {
         // Flow-stubs er obligatoriske: en relaxed mock returnerer en MOCK-Flow der kaster ved
         // collect (regel 10). Hver Flow init'en samler på, stubbes her med tomme data.
         every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
-        every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap<MuscleGroup, Int>())
         every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(emptySet<Long>())
-        every { analyticsRepository.getSessionReadiness(any(), any()) } returns flowOf(emptyList())
         every { analyticsRepository.getRpeSamples(any(), any()) } returns flowOf(emptyList())
         every { analyticsRepository.getSessionsPerDay(any(), any()) } returns flowOf(emptyMap<LocalDate, Int>())
-        every { analyticsRepository.getSessionDurations(any(), any()) } returns flowOf(emptyList())
-        every { analyticsRepository.getVolumeChartData(any(), any(), any()) } returns flowOf(emptyList())
-        every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { analyticsRepository.getSession1RMProgression(any(), any()) } returns flowOf(emptyList())
         every { analyticsRepository.getBodyweightInRange(any(), any()) } returns flowOf(emptyList())
-        every { analyticsRepository.getSession1RMProgressionFull(any()) } returns flowOf(emptyList())
 
         // Suspend-kald: tomme/mockede returværdier.
         coEvery { analyticsRepository.getAllUsedExerciseIds() } returns emptyList()
         coEvery { analyticsRepository.getSetRowsForPrs() } returns emptyList()
-        coEvery { analyticsRepository.getMeasuredSingle(any()) } returns null
         coEvery { analyticsRepository.getBlockSetsForExercises(any()) } returns emptyList()
-        coEvery { analyticsRepository.comparePeriods(any(), any(), any()) } returns mockk(relaxed = true)
-        coEvery { analyticsRepository.comparePeriodsForExercise(any(), any(), any(), any()) } returns mockk(relaxed = true)
-        coEvery { analyticsRepository.detectStagnation(any(), any(), any()) } returns mockk(relaxed = true)
     }
 
     private fun createVm() = AnalyticsViewModel(
@@ -140,51 +126,6 @@ class AnalyticsViewModelTest {
         val updatedPr = vm.uiState.value.recentPrs.firstOrNull()
         assertNotNull(updatedPr)
         assertEquals(2.0, updatedPr?.bodyweightMultiple!!, 0.001)
-    }
-
-    @Test
-    fun `weekly volume series keeps a Monday chunk in its own week and includes the current week`() {
-        val start = LocalDate.of(2026, 9, 21)
-        val today = LocalDate.of(2026, 10, 23)
-        val data = mapOf(
-            LocalDate.of(2026, 9, 28) to 3000f,
-            LocalDate.of(2026, 10, 19) to 5000f
-        )
-
-        val (xs, ys) = weeklyVolumeSeries(start, today, data)
-
-        assertEquals(listOf(0f, 7f, 14f, 21f, 28f), xs)
-        assertEquals(listOf(0f, 3000f, 0f, 0f, 5000f), ys)
-    }
-
-    @Test
-    fun `volume chart surfaces the current week's Monday tonnage`() {
-        val currentMonday = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        every { analyticsRepository.getVolumeChartData(any(), any(), any()) } returns flowOf(
-            listOf(
-                AnalyticsChunk(
-                    periodStartDate = currentMonday.minusWeeks(1),
-                    workoutCount = 1,
-                    totalSets = 10,
-                    totalVolume = 3000.0,
-                    avgRpe = 8.0,
-                    avgWorkingSet1RM = 100.0
-                ),
-                AnalyticsChunk(
-                    periodStartDate = currentMonday,
-                    workoutCount = 1,
-                    totalSets = 12,
-                    totalVolume = 5000.0,
-                    avgRpe = 8.0,
-                    avgWorkingSet1RM = 100.0
-                )
-            )
-        )
-
-        val vm = createVm()
-        dispatcher.scheduler.runCurrent()
-
-        assertEquals(5000f, vm.uiState.value.latestVolumeTonnage!!, 0.001f)
     }
 
     @Test
