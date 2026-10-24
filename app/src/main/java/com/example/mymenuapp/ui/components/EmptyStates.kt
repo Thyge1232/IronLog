@@ -1,12 +1,21 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,9 +26,18 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
+import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
+
+@Composable
+private fun Modifier.cardBorder(): Modifier =
+    if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) this
+    else border(BorderStroke(1.dp, CardHairline), CircleShape)
 
 /** Tom-tilstand til sheet, picker eller liste; [subtitle] kun når årsagen ikke står i [title]. */
 @Composable
@@ -41,14 +59,20 @@ fun EmptyStateCompact(
         verticalArrangement = Arrangement.Center
     ) {
         if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (role == SignalRole.NEUTRAL)
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                else signalPalette(role).base,
-                modifier = Modifier.size(32.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(72.dp)
+                    .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                    .cardBorder(),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = signalPalette(role).base,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
             Spacer(Modifier.height(8.dp))
         }
         Text(
@@ -69,7 +93,21 @@ fun EmptyStateCompact(
         }
         if (actionLabel != null && onAction != null) {
             Spacer(Modifier.height(16.dp))
-            IronLogSecondaryButton(text = actionLabel, onClick = onAction)
+            FilledTonalButton(
+                onClick = onAction,
+                shape = PillShape,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ),
+                modifier = Modifier.heightIn(min = SecondaryActionHeight)
+            ) {
+                Text(
+                    text = actionLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }

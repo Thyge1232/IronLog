@@ -1,6 +1,9 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,31 +19,36 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
 
 /** Statiske placeholders uden shimmer; bruges kun hvor ventetiden er målt (fx `debounce(300)`). */
 
-private val SkeletonCornerRadius = 8.dp
+private val SkeletonHeadingRadius = 8.dp
+private val SkeletonLineRadius = 12.dp
+private val SkeletonPillRadius = 14.dp
 
 @Composable
-private fun skeletonColor(): Color =
-    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
+private fun Modifier.cardBorder(shape: Shape): Modifier =
+    if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) this
+    else border(BorderStroke(1.dp, CardHairline), shape)
 
 @Composable
 private fun SkeletonBox(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(SkeletonCornerRadius)
+    shape: Shape = RoundedCornerShape(SkeletonLineRadius)
 ) {
     Box(
-        modifier = modifier.background(color = skeletonColor(), shape = shape)
+        modifier = modifier
+            .background(MaterialTheme.colorScheme.surfaceContainer, shape)
+            .cardBorder(shape)
     )
 }
 
@@ -85,7 +93,8 @@ fun ExerciseListSkeleton(
                     modifier = Modifier
                         .padding(horizontal = ScreenPadding)
                         .width(96.dp)
-                        .height(12.dp)
+                        .height(12.dp),
+                    shape = RoundedCornerShape(SkeletonHeadingRadius)
                 )
                 repeat(rowsPerGroup) {
                     Row(
@@ -100,7 +109,10 @@ fun ExerciseListSkeleton(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             SkeletonBox(modifier = Modifier.fillMaxWidth().height(15.dp))
-                            SkeletonBox(modifier = Modifier.fillMaxWidth(0.5f).height(11.dp))
+                            SkeletonBox(
+                                modifier = Modifier.fillMaxWidth(0.5f).height(11.dp),
+                                shape = RoundedCornerShape(SkeletonPillRadius)
+                            )
                         }
                     }
                 }

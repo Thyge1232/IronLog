@@ -3,10 +3,15 @@ package com.example.mymenuapp.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,6 +19,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.composables.icons.lucide.ArrowLeftRight
+import com.composables.icons.lucide.CalendarX2
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -25,7 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Fase A2-fladerne i begge temaer; sheet og dialog ligger i egne vinduer. */
+/** Fællesflader i begge temaer; sheet og dialog ligger i egne vinduer. */
 @OptIn(ExperimentalRoborazziApi::class, ExperimentalMaterial3Api::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,6 +60,62 @@ class IronLogSheetScreenshotTest {
 
     @Test
     fun `confirm dialog dark`() = capture("sl-confirm-dialog-dark", dark = true) { DialogSample() }
+
+    @Test
+    fun `chips light`() = capture("sl-chips-light", dark = false) { ChipsSample() }
+
+    @Test
+    fun `chips dark`() = capture("sl-chips-dark", dark = true) { ChipsSample() }
+
+    @Test
+    fun `empty state light`() = capture("sl-empty-light", dark = false) { EmptySample() }
+
+    @Test
+    fun `empty state dark`() = capture("sl-empty-dark", dark = true) { EmptySample() }
+
+    @Test
+    fun `skeleton light`() = capture("sl-skeleton-light", dark = false) { SkeletonSample() }
+
+    @Test
+    fun `skeleton dark`() = capture("sl-skeleton-dark", dark = true) { SkeletonSample() }
+
+    @Composable
+    private fun ChipsSample() {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IronLogFilterChip(selected = true, onClick = {}, label = { Text("Chest") })
+                IronLogFilterChip(selected = false, onClick = {}, label = { Text("Barbell") })
+            }
+        }
+    }
+
+    @Composable
+    private fun EmptySample() {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            EmptyStateCompact(
+                title = "Nothing logged",
+                subtitle = "Legs A was planned for this day. No sets were recorded.",
+                icon = Lucide.CalendarX2,
+                actionLabel = "Log it now",
+                onAction = {},
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+
+    @Composable
+    private fun SkeletonSample() {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            ExerciseListSkeleton(
+                modifier = Modifier.padding(vertical = 16.dp),
+                groups = 1,
+                rowsPerGroup = 2
+            )
+        }
+    }
 
     @Composable
     private fun SheetSample() {

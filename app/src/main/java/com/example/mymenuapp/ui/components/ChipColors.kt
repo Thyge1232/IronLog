@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,13 +43,13 @@ import com.example.mymenuapp.ui.theme.perform
 @Composable
 internal fun ironLogChipColors(): SelectableChipColors =
     FilterChipDefaults.filterChipColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = Color.Transparent,
         labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
         iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
         disabledSelectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
         disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -56,7 +57,7 @@ internal fun ironLogChipColors(): SelectableChipColors =
 @Composable
 internal fun ironLogSecondaryChipColors(): SelectableChipColors =
     FilterChipDefaults.filterChipColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = Color.Transparent,
         labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
         iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -119,7 +120,7 @@ internal fun IronLogFilterChip(
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
         colors = colors,
-        border = if (enabled) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     )
 }
 
