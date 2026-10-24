@@ -291,6 +291,8 @@ fun ProgramBuilderContent(
     val haptic = LocalHapticFeedback.current
     val selectedDay = uiState.days.firstOrNull { it.id == uiState.expandedDayId }
         ?: uiState.days.firstOrNull()
+    val showSaveFab = uiState.activeInput == null &&
+        (uiState.originalProgramId == null || uiState.isDirty || uiState.isSaving)
     LaunchedEffect(uiState.activeInput) {
         uiState.activeInput?.let { target ->
             val cardIdx = exerciseCardIndex(
@@ -393,9 +395,7 @@ fun ProgramBuilderContent(
             }
         },
         floatingActionButton = {
-            val savePending =
-                uiState.originalProgramId == null || uiState.isDirty || uiState.isSaving
-            if (uiState.activeInput == null && uiState.expandedDayId == null && savePending) {
+            if (showSaveFab) {
                 IronLogExtendedFab(
                     expanded = fabExpanded,
                     onClick = {
@@ -453,13 +453,12 @@ fun ProgramBuilderContent(
         Box(modifier = Modifier.padding(innerPadding)) {
             val snackbarActive = snackbarHostState.currentSnackbarData != null
 
-            // 104dp leaves room for the FAB; an open day has none.
             val numpadReserve = NumpadHeight + NumpadEchoHeight + 16.dp
             val bottomPadding = when {
                 uiState.activeInput != null -> numpadReserve
                 snackbarActive -> 160.dp
-                uiState.expandedDayId != null -> 24.dp
-                else -> 104.dp
+                showSaveFab -> 104.dp
+                else -> 24.dp
             }
 
             LazyColumn(

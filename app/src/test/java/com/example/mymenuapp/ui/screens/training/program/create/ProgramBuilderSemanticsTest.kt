@@ -23,14 +23,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/**
- * A-1 & A-2: Tilgængelighedstest for ProgramBuilder.
- * Verificerer:
- * 1) TalkBack custom actions for omrokering af øvelser (op/ned)
- * 2) TalkBack custom actions for omrokering af dage (op/ned)
- * 3) Sektionsoverskriften på volume-kortet har semantics heading()
- * 4) Dag-fane, øvelseskort og preset-tag åbner de flader, de lover
- */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class ProgramBuilderSemanticsTest {

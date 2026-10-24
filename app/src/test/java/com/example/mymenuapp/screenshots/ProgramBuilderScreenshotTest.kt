@@ -27,14 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Screenshot tests for ProgramBuilderScreen, rendered through the stateless [ProgramBuilderContent]
- * with a fixed [ProgramBuilderUiState] — no ViewModel, so the goldens are reproducible.
- *
- * Covers a populated program with one day selected (light + dark), the empty new-program state
- * (light) and the exercise edit sheet opened from a card (light + dark). No date/time reaches the
- * UI here: the top bar's "Saved HH:mm" is pinned via [ProgramBuilderUiState.lastSavedText].
- */
+// Goldens must stay date-free: pin "Saved HH:mm" via ProgramBuilderUiState.lastSavedText.
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
