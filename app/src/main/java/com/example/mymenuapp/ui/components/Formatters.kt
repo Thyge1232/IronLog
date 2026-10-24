@@ -46,13 +46,13 @@ internal fun formatSignedRpeDev(v: Float): String = when {
     else -> "−${"%.1f".format(Locale.US, kotlin.math.abs(v))}"
 }
 
-/** Kg-søster til [formatSignedRpeDev]: ægte `−`, og nul får intet fortegn ("0.0 KG"). */
+/** Kg-søster til [formatSignedRpeDev]: ægte `−`, fortegn efter afrunding ("0.0 KG" ved nul). */
 internal fun formatSignedKg(v: Double): String {
     val magnitude = "%.1f".format(Locale.US, kotlin.math.abs(v))
     val sign = when {
+        magnitude == "0.0" -> ""
         v > 0.0 -> "+"
-        v < 0.0 -> "−"
-        else -> ""
+        else -> "−"
     }
     return "$sign$magnitude KG"
 }
