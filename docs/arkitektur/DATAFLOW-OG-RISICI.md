@@ -123,7 +123,7 @@ en dræbt proces kan genskabe både hviletimer og sessionens starttidspunkt.
 
 | Komponent | Hvorfor det er centralt |
 |---|---|
-| `WorkoutSessionViewModel.kt` (3.438 l., **15 afhængigheder**, 59 offentlige funktioner) | Ejer hele LOG-skærmen: sidecache, aktivt input, numpad, timer, survey, undo, reorder, kopiering. Rører du dens konstruktør, brækker `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest` og `IronLogScaffold.kt:103` |
+| `WorkoutSessionViewModel.kt` (2.862 l., **15 afhængigheder**, 59 offentlige funktioner) | Ejer hele LOG-skærmen: sidecache, aktivt input, numpad, timer, survey, undo, reorder, kopiering. Rører du dens konstruktør, brækker `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest` og `IronLogScaffold.kt:103` |
 | `LoggingRepository` (694 l.) | Alle skrivninger til en session. Seks `db.withTransaction`-blokke. Brugt af 2 VM'er + loaderen |
 | `AnalyticsRepository` (920 l.) + `AnalyticsDao` (780 l.) | Alle tal på Whole Body OG i AI-eksporten. `IMPORT_CUTOFF = 2026-04-23` gælder hver forespørgsel der kræver `isCompleted` |
 | `di/DatabaseModule.kt` | Databasen, 6 DAO'er og `@Named("ironlog_json") Json`. `Json`-konfigurationen bestemmer, om `progressionStrategyJson` overhovedet kan afkodes |
