@@ -1,6 +1,6 @@
 # Redesign — ejerbeslutninger
 
-Grundlag: `docs/redesign/redesign-grundlag.md` (§5 = Argon-review). Delrapporter: `docs/arkiv/2026-10-24/redesign-spor/` (arkiveret). Skærmoptagelser (41 MB, ikke i repo): `E:/ironlog-redesign-evidence/screens/index.md`.
+Grundlag (arkiveret 2026-10-24): `docs/arkiv/2026-10-24/redesign-grundlag.md` (§5 = Argon-review). Delrapporter: `docs/arkiv/2026-10-24/redesign-spor/` (arkiveret). Skærmoptagelser (41 MB, ikke i repo): `E:/ironlog-redesign-evidence/screens/index.md`.
 
 ## Faste rammer (ejer 2026-10-22)
 
