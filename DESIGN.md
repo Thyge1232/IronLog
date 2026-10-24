@@ -210,7 +210,7 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 - **Tonal mapping:** samme rolle pr. element i begge temaer; lyst tema giver kort en 1px `outlineVariant`-kant mod genskin.
 
 ## Typography
-Én variabel font: `app/src/main/res/font/roboto_flex.ttf` (Roboto Flex). Vægtene er **kun 500, 650 og 800**; bredden (`wdth`) følger typeskalaen, og `GRAD` er **−25 i mørkt tema** — typografien bygges pr. tema i `IronLogTheme`, fordi `TextStyle` ikke har nogen `wdth`/`GRAD`-akse. Alle rækker har `fontFeatureSettings = "tnum"`.
+Én variabel font: `app/src/main/res/font/roboto_flex.ttf` (Roboto Flex). Vægtene er **kun 500, 650 og 800**; bredden (`wdth`) følger typeskalaen, og `GRAD` er **−25 i mørkt tema** — typografien bygges pr. tema i `IronLogTheme`, fordi `TextStyle` ikke har nogen `wdth`/`GRAD`-akse. Hver bredde er én `FontFamily` med netop de tre vægte, så `FontWeight.Bold`/`Black` hos en kalder matcher 800 og `SemiBold` 650 — aldrig syntetisk fed. Alle rækker har `fontFeatureSettings = "tnum"`.
 
 | Række | M3-slot | Størrelse / linjehøjde | Vægt | wdth |
 |---|---|---|---|---|
@@ -222,9 +222,9 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 | title | `headlineSmall` | 20 / 26 | 650 | 100 |
 | celle | `titleLarge` | 18 / 24 | 500 (650 ved fremhævning) | 100 |
 | body-L | `titleMedium`, `bodyLarge` | 16 / 24 | 500 | 100 |
-| label-L | `titleSmall` | 14 / 20 | 650 | 100 |
+| label-L | `titleSmall`, `labelLarge` | 14 / 20 | 650 | 100 |
 | body-S | `bodyMedium`, `bodySmall` | 13 / 18 | 500 | 100 |
-| label | `labelLarge`, `labelMedium` | 12 / 16 | 650 | 100 |
+| label | `labelMedium` | 12 / 16 | 650 | 100 |
 | overline | `labelSmall` | 12 / 16 (+0,04em) | 650 | 100 |
 
 Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `IronLogHeroValue` = `displayMedium`, `IronLogCellValue` = `titleLarge`, `IronLogDataLabel` = `labelMedium`, `IronLogSheetSubtitle` = `bodyMedium`. Nye skærme bruger `MaterialTheme.typography` eller disse tokens — aldrig `fontSize = N.sp` uden for `ui/theme/`.

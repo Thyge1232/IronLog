@@ -35,18 +35,20 @@ import androidx.core.view.WindowCompat
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.R
 
-// Roboto Flex: ét variabelt snit, wght 500/650/800 og wdth fra typeskalaen; GRAD −25 kun i mørkt
-// tema. TextStyle har ingen wdth-akse, så hver (vægt, bredde) er sin egen Font-family fra samme fil.
-private fun robotoFlex(weight: Int, width: Int, grade: Int) = FontFamily(
-    Font(
-        R.font.roboto_flex,
-        weight = FontWeight(weight),
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(weight),
-            FontVariation.width(width.toFloat()),
-            FontVariation.grade(grade)
+// Roboto Flex: ét variabelt snit; TextStyle har ingen wdth-akse, så hver bredde er sin egen family
+// med kun wght 500/650/800 — en kalders FontWeight.Bold matcher 800 i stedet for falsk fed.
+private fun robotoFlex(width: Int, grade: Int) = FontFamily(
+    listOf(500, 650, 800).map { weight ->
+        Font(
+            R.font.roboto_flex,
+            weight = FontWeight(weight),
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(weight),
+                FontVariation.width(width.toFloat()),
+                FontVariation.grade(grade)
+            )
         )
-    )
+    }
 )
 
 val WarningDark = Color(0xFFF5B83D)
@@ -152,12 +154,12 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private fun ironLogTypography(grade: Int): Typography {
-    val text = robotoFlex(500, 100, grade)
-    val label = robotoFlex(650, 100, grade)
-    val headline = robotoFlex(650, 120, grade)
-    val headlineTight = robotoFlex(650, 115, grade)
-    val activeCell = robotoFlex(800, 118, grade)
-    val timer = robotoFlex(800, 130, grade)
+    val text = robotoFlex(100, grade)
+    val label = text
+    val headline = robotoFlex(120, grade)
+    val headlineTight = robotoFlex(115, grade)
+    val activeCell = robotoFlex(118, grade)
+    val timer = robotoFlex(130, grade)
     return Typography(
         displayLarge = TextStyle(
             fontFamily = timer,
@@ -246,8 +248,8 @@ private fun ironLogTypography(grade: Int): Typography {
         labelLarge = TextStyle(
             fontFamily = label,
             fontWeight = FontWeight(650),
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
             fontFeatureSettings = "tnum"
         ),
         labelMedium = TextStyle(
