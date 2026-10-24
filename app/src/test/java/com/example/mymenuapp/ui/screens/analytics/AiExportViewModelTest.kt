@@ -132,6 +132,13 @@ class AiExportViewModelTest {
         unmockkStatic("androidx.room.RoomDatabaseKt")
     }
 
+    // ── date from the injected clock ────────────────────────────────
+
+    @Test
+    fun `ui state today is the day reported by the time source`() {
+        assertEquals(today, viewModel.uiState.value.today)
+    }
+
     // ── privacy gate ────────────────────────────────────────────────
     // This guards sending a lifter's training history to a third-party AI service, so
     // "did the dialog appear" is not enough — nothing may be emitted before consent.

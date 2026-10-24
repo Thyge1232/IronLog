@@ -401,12 +401,13 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     private fun setupExerciseFilterFlow() {
-        combine(_allExercises, _selectedPeriod) { all, period -> all to period }
+        combine(_allExercises, _selectedPeriod, _today) { all, period, today ->
+            Triple(all, period, today)
+        }
             // Drop the empty seed emission: nothing to choose from, so nothing to publish.
-            .filter { (all, _) -> all.isNotEmpty() }
+            .filter { (all, _, _) -> all.isNotEmpty() }
             .debounce(300L)
-            .flatMapLatest { (all, period) ->
-                val end = today()
+            .flatMapLatest { (all, period, end) ->
                 val start = end.minusWeeks(period.weeks.toLong())
                 flow {
                     val frequencies = withContext(ioDispatcher) {

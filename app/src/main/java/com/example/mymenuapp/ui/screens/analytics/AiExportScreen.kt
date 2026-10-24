@@ -238,11 +238,12 @@ fun AiExportScreen(
         )
     }
     if (showCustomRange) {
-        val today = LocalDate.now()
+        val today = uiState.today
         val presets = periodPresets(today)
         CustomDateRangeSheet(
             initialRange = uiState.config.dateRange,
             isPresetRange = presets.any { it.second == uiState.config.dateRange },
+            today = today,
             onConfirm = { start, end ->
                 showCustomRange = false
                 viewModel.setCustomDateRange(start, end)
@@ -407,6 +408,7 @@ fun AiExportScreenContent(
                         PeriodPresetsRow(
                             currentRange = uiState.config.dateRange,
                             isRotationBased = uiState.weeklyVolumeSummary.values.any { it.label != null },
+                            today = uiState.today,
                             onCustomClick = onCustomRangeClick
                         ) { start, end ->
                             onDateRangeSelected(start, end)
@@ -794,11 +796,11 @@ private fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, L
 private fun PeriodPresetsRow(
     currentRange: Pair<LocalDate, LocalDate>?,
     isRotationBased: Boolean,
+    today: LocalDate,
     onCustomClick: () -> Unit,
     onSelect: (LocalDate, LocalDate) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val today = remember { LocalDate.now() }
     val presets = remember(today) { periodPresets(today) }
     val isCustom = currentRange != null && presets.none { it.second == currentRange }
     val bucket = if (isRotationBased) "rotation" else "calendar week"
