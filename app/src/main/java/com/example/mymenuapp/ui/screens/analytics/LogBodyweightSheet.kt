@@ -54,13 +54,13 @@ import kotlin.math.roundToLong
 @Composable
 fun LogBodyweightSheet(
     latestBodyweight: Float?,
+    today: LocalDate,
     onDismiss: () -> Unit,
     onSave: (Double, LocalDate) -> Unit,
-    initialDate: LocalDate = LocalDate.now(),
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    var selectedDate by rememberSaveable { mutableStateOf(initialDate) }
+    var selectedDate by rememberSaveable { mutableStateOf(today) }
     var weightKg by rememberSaveable {
         mutableDoubleStateOf(
             if (latestBodyweight != null && latestBodyweight > 0f) {
@@ -107,8 +107,7 @@ fun LogBodyweightSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val dateLabel = remember(selectedDate) {
-                val today = LocalDate.now()
+            val dateLabel = remember(selectedDate, today) {
                 if (selectedDate == today) {
                     "Today, " + selectedDate.format(
                         DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)

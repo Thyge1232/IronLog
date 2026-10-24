@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.BlockProgress
@@ -84,6 +85,10 @@ fun ProgressScreen(
     viewModel: AnalyticsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshToday()
+        onPauseOrDispose { }
+    }
 
     ProgressContent(
         uiState = uiState,
@@ -164,7 +169,7 @@ internal fun ProgressContent(
                         frequency = uiState.frequency,
                         relativeStrength = uiState.relativeStrength,
                         hardSets = uiState.hardSets,
-                        initialDate = uiState.today,
+                        today = uiState.today,
                         onLogBodyweight = onLogBodyweight
                     )
                 }
@@ -450,7 +455,7 @@ private fun WholeBodyCard(
     frequency: TrainingFrequency?,
     relativeStrength: RelativeStrengthTrend,
     hardSets: Int?,
-    initialDate: LocalDate,
+    today: LocalDate,
     onLogBodyweight: (Double, LocalDate) -> Unit
 ) {
     val sessions = frequency?.takeIf { it.hasData }
@@ -494,7 +499,7 @@ private fun WholeBodyCard(
     if (showLogSheet) {
         LogBodyweightSheet(
             latestBodyweight = weighIns.lastOrNull(),
-            initialDate = initialDate,
+            today = today,
             onDismiss = { showLogSheet = false },
             onSave = onLogBodyweight
         )

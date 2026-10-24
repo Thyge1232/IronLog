@@ -7,6 +7,7 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.domain.RpeSample
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -44,10 +45,11 @@ class AnalyticsViewModelTest {
     private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
     private val userPreferencesRepository = mockk<UserPreferencesRepository>(relaxed = true)
     private val today = LocalDate.of(2026, 3, 2)
+    private var clockDate = today
     private val timeSource = object : TimeSource {
         override fun elapsedRealtimeMs(): Long = 0L
         override fun wallClockMs(): Long =
-            today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            clockDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
 
     @Before
@@ -274,6 +276,34 @@ class AnalyticsViewModelTest {
 
         assertEquals(today, vm.uiState.value.today)
         coVerify(exactly = 1) { analyticsRepository.logBodyweight(today, 80.0) }
+    }
+
+    @Test
+    fun `refreshToday moves the screen date when the clock crossed midnight`() {
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        clockDate = today.plusDays(1)
+        vm.refreshToday()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(today.plusDays(1), vm.uiState.value.today)
+        coVerify(exactly = 1) { analyticsRepository.getRpeSamples(any(), today.plusDays(1)) }
+    }
+
+    @Test
+    fun `relative strength keeps weigh-ins when no exercise is selected`() {
+        every { analyticsRepository.getBodyweightInRange(any(), any()) } returns flowOf(
+            listOf(
+                BodyweightReading(today.minusDays(20), 81.0f),
+                BodyweightReading(today.minusDays(6), 80.0f)
+            )
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(2, vm.uiState.value.relativeStrength.weighInY.size)
     }
 
     @Test
