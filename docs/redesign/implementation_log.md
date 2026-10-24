@@ -95,4 +95,4 @@ Status (målt `redesign` @ `df6210d`): 11 skærme (`ui/screens/**/*Screen.kt`), 
 | S | S2–S6 skærme pr. gruppe (D2–D6), parallelle worktrees delt efter filer | `ui/screens/<gruppe>/**` | fuld port én gang pr. runde; mutation: ingen logik ændret (RD-R2) | K1 + tavlens D-trin | WSVM 3.400 l. (regel 4–6) |
 
 Fravalg: ingen ny logik/funktion (RD-R1/R2); opvarmningssæt (beslutning 9); lys tema tegnes kun i D1 og på ét ark pr. gruppe (tokens bærer resten).
-Ejerbeslutninger før D: (a) Exercises-hub (beslutning 1) med i D4? (b) grafer: Vico (ny afhængighed) eller restylet `Canvas`? (c) Finish i bundværktøjslinjen?
+Ejerbeslutninger før D [LUKKET 2026-10-24 — `owner_decisions.md` #21: hub ja, Vico, Finish i værktøjslinjen]
