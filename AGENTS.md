@@ -59,7 +59,7 @@ Skill-listen og udløserne er skillenes `description` (Claude Code viser dem; ki
   |---|---|---|---|
   | **Argon** (hovedsessionen) | Claude Opus (Claude Code) | brugeren | plan, briefs (`≤ 25 linjer`), worktrees, Gradle-porte i hovedtræet, fletning til `main` |
   | **Flash** (builder) | `opencode/deepseek-v4.1-flash-free#max` (ejer 2026-10-22); gratisgrænse → `opencode-go/deepseek-v4.1-flash` på saldoen (Go *Extra Usage*), intet loft på parallelle spor; ingen Nemotron (ejer 2026-10-24), ingen Sonnet-fallback (ejer 2026-10-23); Argon bygger aldrig selv | `opencode run` (`skriv-brief`) | al implementering, kommentar-sanering, tests, megafil-opdeling (`ui-builder`, `domain-builder`, `testing`) i eget worktree |
-  | **Frisk Argon** (reviewer & fixer) | Claude Opus; Sonnet når grenen kun ændrer tests | Agent-værktøjet (`model: opus`/`sonnet`, baggrund) | uafhængig QA (`laeg-agentarbejde-ind`, `ux-qa`); retter og committer konkrete fejl selv på `agents/<slug>` |
+  | **Frisk Argon** (reviewer & fixer) | Claude Opus; Sonnet når grenen kun ændrer tests eller er ren flytning (køreplan R-rækker, 0 adfærd); `opslag` (Haiku) til søgning | Agent-værktøjet (`model: opus`/`sonnet`, baggrund) | uafhængig QA (`laeg-agentarbejde-ind`, `ux-qa`); retter og committer konkrete fejl selv på `agents/<slug>` |
 
 - **Opencode:** kommando, flag, opfølgning med `-s` og afleveringsformat i skill `skriv-brief` §Opencode. Ingen text-del eller et svar uden de faste felter = ikke afleveret; rate-limit/kvote → samme session fortsættes med `-s <id> -m <fallback-model>` i samme worktree (Flash-rækken); gratiskvoten deles af parallelle spor.
   - **DeepSeek-output er en påstand:** samme friske Argon-review og fulde port efter fletning som enhver Flash-leverance.
@@ -91,7 +91,7 @@ Skill-listen og udløserne er skillenes `description` (Claude Code viser dem; ki
   - Ingen vente-loops eller polling, når en task-notifikation, `notify_when_idle` eller en peer-besked dækker samme hændelse.
   - Mål grenens tilstand (`git log main..`) lige før en reviewer spawnes, så scope ikke skal rettes undervejs.
   - Svar til ejeren: status som tabel eller ≤ 6 linjer; ingen gentagelse af tidligere svar.
-- **Tokenøkonomi og linjeloft (Argons ansvar):** grep først (`PROJEKTKORT.md` som indeks), læs kun relevante linjeudsnit, og kør `overlevering` ved kontekst ≥ 150k. Aktive filer i `docs/` må aldrig vokse uendeligt — **Argon** har pligt til løbende ved `laeg-agentarbejde-ind` og `overlevering` at flytte lukkede runder, gamle handoffs og ældre testrækker til `docs/arkiv/` (kontrolleres af `bash tools/open-items.sh`):
+- **Tokenøkonomi og linjeloft (Argons ansvar):** grep først (`PROJEKTKORT.md` som indeks), læs kun relevante linjeudsnit, og kør `overlevering` + `/clear` efter hver landet runde og senest ved kontekst ≥ 120k. Aktive filer i `docs/` må aldrig vokse uendeligt — **Argon** har pligt til løbende ved `laeg-agentarbejde-ind` og `overlevering` at flytte lukkede runder, gamle handoffs og ældre testrækker til `docs/arkiv/` (kontrolleres af `bash tools/open-items.sh`):
   - `docs/START-HER.md` ≤ **40 linjer** · `docs/baseline.md` ≤ **50 linjer** (kun de 5 nyeste rækker) · aktive `docs/<skærm>/{owner_decisions,implementation_log,qa-report}.md` ≤ **150 linjer** (kun faste beslutninger + de 2 nyeste runder).
 
 ### Dokumentationsflow
