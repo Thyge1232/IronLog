@@ -200,6 +200,27 @@ class AiPatchValidatorTest {
     }
 
     @Test
+    fun validate_swapExerciseUnknownDay_recordsError() {
+        val patchRaw = AiPatchRaw(
+            summary = "Unknown day",
+            actions = listOf(
+                AiActionRaw(
+                    type = "SWAP_EXERCISE",
+                    currentExercise = "Bench Press",
+                    replacementExercise = "JM Press Smith",
+                    day = "Push Day"
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(0, result.actions.size)
+        assertEquals(1, result.unresolvableErrors.size)
+        assertTrue(result.unresolvableErrors[0].contains("Push Day"))
+    }
+
+    @Test
     fun validate_unknownExercise_recordsError() {
         val patchRaw = AiPatchRaw(
             summary = "Unknown exercise",
