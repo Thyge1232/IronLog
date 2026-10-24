@@ -49,6 +49,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.ActualRepPr
+import com.example.mymenuapp.domain.BlockProgress
+import com.example.mymenuapp.domain.BlockVerdict
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
@@ -63,6 +65,7 @@ import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
@@ -146,6 +149,9 @@ internal fun ProgressContent(
                         onSelect = onSelectPeriod
                     )
                 }
+                uiState.blockVerdict?.let { verdict ->
+                    item { LastBlockCard(verdict) }
+                }
                 item {
                     KeyLiftsCard(
                         prs = uiState.keyLiftPrs,
@@ -188,6 +194,53 @@ private fun PeriodSegments(selected: ChartPeriod, onSelect: (ChartPeriod) -> Uni
                 shape = SegmentedButtonDefaults.itemShape(index, ChartPeriod.entries.size)
             ) {
                 Text(text = period.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+private val BlockProgress.label: String
+    get() = when (this) {
+        BlockProgress.PROGRESSING -> "Progressing"
+        BlockProgress.HOLDING -> "Holding"
+        BlockProgress.REGRESSING -> "Regressing"
+    }
+
+@Composable
+private fun LastBlockCard(verdict: BlockVerdict) {
+    val role = when (verdict.progress) {
+        BlockProgress.PROGRESSING -> SignalRole.SUCCESS
+        BlockProgress.HOLDING -> SignalRole.NEUTRAL
+        BlockProgress.REGRESSING -> SignalRole.DANGER
+    }
+    IndustrialSectionCard(
+        title = "Last block",
+        titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = verdict.progress.label,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = signalPalette(role).base
+            )
+            Text(
+                text = "${verdict.blockType.displayName} · ${verdict.sessionCount} sessions · " +
+                    "${verdict.weekCount} weeks",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "${verdict.up} up · ${verdict.flat} flat · ${verdict.down} down",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            verdict.averageRpe?.let { rpe ->
+                Text(
+                    text = "avg RPE ${formatRpe(rpe)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }

@@ -3,6 +3,7 @@ package com.example.mymenuapp.data.repository
 import androidx.compose.runtime.Immutable
 import com.example.mymenuapp.data.local.AnalyticsChunk
 import com.example.mymenuapp.data.local.AnalyticsDao
+import com.example.mymenuapp.data.local.BlockSetRow
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.local.DailyRawSet
 import com.example.mymenuapp.data.local.ExerciseAggregate
@@ -48,11 +49,8 @@ data class PeriodComparison(
     val intensityChange: Float,
     val oneRMChange: Float,
     val stagnationLevel: StagnationStatus,
-    /**
-     * False when the previous period holds no sessions to compare against. Every change field
-     * above is 0f in that case — calculatePercentChange returns 0 for a zero denominator — so
-     * without this flag "no baseline" and "no change" are the same number on screen.
-     */
+    /** False when the previous period holds no sessions; every change field is then 0f, which
+     *  is not the same as "no change". */
     val hasPreviousBaseline: Boolean
 )
 
@@ -65,34 +63,16 @@ enum class StagnationStatus {
     INSUFFICIENT_DATA
 }
 
-/**
- * Which of the two signals put the verdict where it is.
- *
- * The classification combines volume and strength with `||`, so a volume collapse alone reaches
- * REGRESSING while the strength trend is still climbing. That is a true fact about the block and
- * a false thing to call "regressing" without saying what regressed — on a real 12-week window
- * this screen printed "REGRESSING" directly above "+6.2kg". Carrying the trigger lets the coach
- * text name the signal that actually moved, instead of asserting a strength verdict the kilos
- * beside it contradict.
- */
+/** Which signal put the verdict where it is: `||` lets a volume collapse alone reach REGRESSING
+ *  while strength climbs, and the coach text must name what actually moved. */
 enum class StagnationTrigger { VOLUME, STRENGTH, BOTH, NONE }
 
-/**
- * The verdict together with the two figures it was computed from.
- *
- * It returns the numbers because throwing them away is what broke the screen: the word came from
- * these windows, and the kilos printed in the very same sentence came from a *peak* comparison
- * over different windows. Two statistics, one sentence, and no mechanism forcing them to agree —
- * so 4 weeks read "PROGRESSING" over "-8.1kg". Anything that shows the verdict must show these
- * figures and no others.
- */
+/** The verdict with the two figures it came from: the screen must print these windows' numbers,
+ *  never a peak over a different window (4 weeks once read "PROGRESSING" over "-8.1kg"). */
 data class StagnationReading(
     val status: StagnationStatus,
-    /**
-     * Mean daily-top-set e1RM, recent window minus previous, in kg. The same basis as the EMA
-     * trend line and Form Gap — deliberately NOT the peak, which moves on a single heavy single
-     * and calls a block that stopped taking them a regression.
-     */
+    /** Mean daily-top-set e1RM, recent minus previous window, in kg — same basis as the EMA and
+     *  Form Gap, deliberately not the peak. */
     val oneRMChangeKg: Float,
     /** Weekly-normalised volume, recent vs previous, in percent. */
     val volumeChangePercent: Float,
@@ -115,12 +95,8 @@ data class MuscleVolumeStats(
     val muscleGroup: MuscleGroup,
     val hardSets: Int,
     val totalSets: Int,
-    /**
-     * Tonnage attributed to this muscle. A set counts in FULL for every primary muscle it
-     * trains, so these deliberately sum to more than the session's actual tonnage — a bench
-     * press set is real work for both chest and triceps. Used only to rank the heatmap rows;
-     * do not surface it as a volume figure without deciding what it should mean first.
-     */
+    /** Tonnage, counted in full for every primary muscle, so it sums above session tonnage;
+     *  used only to rank heatmap rows. */
     val volume: Double
 )
 
@@ -133,21 +109,15 @@ class AnalyticsRepository @Inject constructor(
 ) {
 
     private companion object {
-        /**
-         * The day the pre-existing training history was imported from another app. Rows before
-         * it were never "completed" in this app's sense, so queries that require isCompleted
-         * exempt them. One business rule — it used to be spelled out at three call sites.
-         */
+        /** Pre-import history was never "completed" in this app's sense; queries requiring
+         *  isCompleted exempt rows before this date. */
         val IMPORT_CUTOFF: LocalDate = LocalDate.of(2026, 4, 23)
 
         /** Same fallback as AnalyticsCalculator and AiReportEngine.resolveTargetRpe. */
         const val DEFAULT_TARGET_RPE = 8.0f
 
-        /**
-         * `ignoreUnknownKeys` because a strategy written by a newer build must not take the
-         * whole RPE figure down with it — an unparseable row falls back to the slot's own
-         * targetRpe, which is the honest degradation.
-         */
+        /** `ignoreUnknownKeys`: a strategy written by a newer build must not take the whole
+         *  RPE figure down with it. */
         val strategyJson = Json { ignoreUnknownKeys = true }
 
         const val PROGRESSING_1RM_THRESHOLD = 2.5f
@@ -157,14 +127,8 @@ class AnalyticsRepository @Inject constructor(
         const val REGRESSING_VOLUME_THRESHOLD = -10f
         const val SLOWING_VOLUME_THRESHOLD = -5f
     }
-    /**
-     * @param expectVolumeDrop true when the lifter is in a deload block. A deload IS a large
-     *   planned volume drop, and the volume thresholds below fire on volume ALONE — so without
-     *   this the app diagnosed a deload as a regression and recommended a deload. When set, the
-     *   volume signal is neutralised entirely (it must not read as progress either) and the
-     *   verdict rests on the strength trend, which is the thing a deload is not supposed to
-     *   damage.
-     */
+    /** @param expectVolumeDrop true in a deload: neutralises the volume signal, or a planned
+     *  drop is diagnosed as a regression and answered with another deload. */
     private fun evaluateStagnationStatus(
         volumeChange: Float,
         oneRMChange: Float,
@@ -186,13 +150,8 @@ class AnalyticsRepository @Inject constructor(
         }
     }
 
-    /**
-     * Which side of the `||` in [evaluateStagnationStatus] actually fired.
-     *
-     * Kept next to the thresholds it re-tests rather than derived at the call site, so the two
-     * cannot drift: a threshold moved here without moving there would leave the coach text
-     * naming a signal that did not fire.
-     */
+    /** Which side of `||` in [evaluateStagnationStatus] fired; kept beside the thresholds so the
+     *  coach text cannot name a signal that did not fire. */
     private fun stagnationTrigger(
         status: StagnationStatus,
         volumeChange: Float,
@@ -372,41 +331,12 @@ class AnalyticsRepository @Inject constructor(
         )
     }
 
-    /**
-     * Raw sets in, one point per training day out — the day's best set, by an e1RM this function
-     * computes itself.
-     *
-     * R2: both halves of that sentence changed here. The day's representative used to be picked
-     * in SQL by ranking on the STORED `estimated1RM` column, and the rep range was unbounded, so
-     * a 13-rep set could speak for a day and the number it spoke with was one this very function
-     * refuses to trust. On 11 August 2026 that made Hip Abduction's day read 135.1 off a 13-rep
-     * set, while `getActualPR` — through an unfiltered fallback — reported the same set as the
-     * all-time PR to compare against.
-     *
-     * Now the selection and the value are one computation, in one place, and nothing on this path
-     * reads the stored column.
-     *
-     * **No rep ceiling here — that is deliberate, and it is the owner's call.** `getActualPR` is
-     * bounded by `E1RM_RELIABLE_REP_CEILING`, because a PR is a claim about a best. The curve is
-     * not: it is a record of what was done, and the owner chose to keep every session on it rather
-     * than lose most of an accessory's history. Measured on their data, a 12-rep ceiling would
-     * have cut the Crunches curve from eight points to two — the lift is programmed at 17 to 20
-     * reps, so almost every session would have vanished.
-     *
-     * The consequence has to be known rather than discovered: the curve can now plot a point ABOVE
-     * the PR line, because the point may come from a rep range the PR refuses to count. See the
-     * note on R2 in `docs/analytics/implementation_log.md`.
-     */
+    /** One point per training day: that day's best set by an e1RM computed here, never the
+     *  stored column. No rep ceiling on purpose — owner's call (implementation_log.md R2). */
     private fun List<DailyRawSet>.toSession1RMPoints(): List<Session1RMPoint> =
         mapNotNull { raw ->
-            // P0: ALWAYS recompute e1RM from weight/reps/rpe — never trust the stored
-            // column. The column goes stale when RPE is filled in AFTER the set was saved
-            // (updateRpe did not recompute it), so a 110x8@8.0 set logged RPE-less keeps a
-            // no-RPE e1RM forever and prints as a fake Form Gap dip. Recomputing here makes
-            // the read path the single source of truth: pre-RPE rows (rpe=null) sit on the
-            // no-RPE scale consistently, RPE rows on the RPE scale consistently. The RPE
-            // on/off step at the boundary then reads as progress (coerceAtLeast(0) = 0 gap),
-            // not as fatigue. No migration, no history rewrite — the chart is corrected live.
+            // Recompute e1RM from weight/reps/rpe: the stored column goes stale when RPE is
+            // filled in after the set was saved.
             val e1rm = OneRMCalculator.estimate1RM(raw.weight, raw.reps, raw.rpe)
             if (e1rm <= 0.0) return@mapNotNull null
             Session1RMPoint(
@@ -434,10 +364,8 @@ class AnalyticsRepository @Inject constructor(
         analyticsDao.getAllCompletedSets(exerciseId)
             .map { it.toSession1RMPoints() }.flowOn(ioDispatcher)
 
-    /**
-     * Completed sessions paired with the order of the program day they ran, for inferring where
-     * the current rotation began. See [com.example.mymenuapp.domain.RotationCalculator].
-     */
+    /** Completed sessions with their program-day order, for
+     *  [com.example.mymenuapp.domain.RotationCalculator]. */
     fun getCompletedSessionDays(
         programId: Long,
         since: LocalDate
@@ -446,10 +374,8 @@ class AnalyticsRepository @Inject constructor(
             .map { rows -> rows.map { RotationSession(it.scheduledDate, it.orderIndex) } }
             .flowOn(ioDispatcher)
 
-    /**
-     * The post-session survey over a date range. Whole-body by design — sleep, stress and how
-     * hard a session felt are properties of the day, not of whichever lift is selected above.
-     */
+    /** Post-session survey by date; whole-body by design — sleep/stress/fatigue belong to the
+     *  day, not the selected lift. */
     fun getSessionReadiness(start: LocalDate, end: LocalDate): Flow<List<SessionReadiness>> =
         analyticsDao.getSessionReadinessInRange(start, end)
             .map { rows ->
@@ -508,12 +434,8 @@ class AnalyticsRepository @Inject constructor(
     // FATIGUE GUARD
     // ═══════════════════════════════════════════════════════════
 
-    /**
-     * The strength/volume verdict for one exercise, WITH the figures behind it.
-     *
-     * Returns a [StagnationReading] rather than a bare status because the caller has to print
-     * the same numbers this used to compute and discard — see the type's own note.
-     */
+    /** Strength/volume verdict for one exercise with the figures behind it: the caller prints
+     *  these numbers, not its own (see [StagnationReading]). */
     suspend fun detectStagnation(
         exerciseId: Long,
         weeks: Int = 4,
@@ -528,12 +450,9 @@ class AnalyticsRepository @Inject constructor(
         // dragged volumeChange towards zero. The e1RM windows below are already disjoint.
         val olderEnd = recentStart.minusDays(1)
 
-        // Both windows are built from daily top sets with e1RM RECOMPUTED from weight/reps/rpe,
-        // the same basis as the strength chart and Form Gap. The SQL this replaces averaged
-        // MAX(s.estimated1RM) — the stored column — so the verdict box could recommend a deload
-        // off numbers that no other part of the screen agreed with. `first()` reads the Flow
-        // once; duplicating its twenty-line top-set subquery as a suspend variant would be the
-        // worse trade.
+        // Both windows are daily top sets with e1RM recomputed from weight/reps/rpe — the same
+        // basis as the strength chart and Form Gap. `first()` avoids duplicating the top-set
+        // subquery as a suspend variant.
         val points = analyticsDao.getCompletedSetsSince(exerciseId, olderStart)
             .first()
             .toSession1RMPoints()
@@ -638,10 +557,8 @@ class AnalyticsRepository @Inject constructor(
                 muscles.forEach { muscle ->
                     val current = accumulator.getOrDefault(muscle, MuscleStatsAccumulator())
                     accumulator[muscle] = current.copy(
-                        // AI-6 SSOT: hard-set gate via HardSetConstants (single source), so the
-                        // heatmap count matches the AI-prompt count exactly. isCompleted = true
-                        // is guaranteed by getCompletedSetsForPeriod's WHERE s.isCompleted = 1 —
-                        // the row-type no longer carries the gate.
+                        // AI-6 SSOT: HardSetConstants gates the hard sets, so this count
+                        // matches the AI prompt exactly.
                         hardSets = current.hardSets + if (
                             HardSetConstants.isHardSet(
                                 rpe = set.rpe,
@@ -671,13 +588,8 @@ class AnalyticsRepository @Inject constructor(
         val volume: Double = 0.0
     )
 
-    /**
-     * Peak e1RM in a range, recomputed from raw sets on the SSOT formula and filtered to reps
-     * the estimator is actually validated for. Replaces `PeriodSummaryStats.peak1RM`, which
-     * reads the stored e1RM column — stale whenever an RPE was added after the set was saved —
-     * and had no rep ceiling, so one 15-rep back-off set could set a phantom period peak and
-     * make the next block look like a regression.
-     */
+    /** Peak e1RM in a range, recomputed from raw sets and bounded by
+     *  [OneRMCalculator.E1RM_RELIABLE_REP_CEILING]; the stored column is never read. */
     private suspend fun peak1RMInRange(
         start: LocalDate,
         end: LocalDate,
@@ -714,11 +626,8 @@ class AnalyticsRepository @Inject constructor(
             analyticsDao.getAllUsedExerciseIds()
         }
 
-    /**
-     * Best e1RM per day per exercise, recomputed from raw sets. Feeds the AI export's strength
-     * trend, which previously read the stored e1RM column — the one every chart on the analytics
-     * screen deliberately avoids.
-     */
+    /** Best e1RM per day per exercise, recomputed from raw sets, for the AI export's strength
+     *  trend. */
     suspend fun getExtended1RMTrendData(
         exerciseIds: Set<Long>,
         start: LocalDate,
@@ -743,18 +652,8 @@ class AnalyticsRepository @Inject constructor(
             }
     }
 
-    /**
-     * Every completed set worth scoring, over all of history, for [PrCalculator].
-     *
-     * All of history on purpose, and not the selected period: a record only means something
-     * against everything before it, so narrowing the query would turn the first session in any
-     * window into a PR. The window is applied afterwards, by `PrCalculator.recent`.
-     *
-     * Reuses `getExtended1RMCandidates`, which groups by date, exercise, reps and RPE — so one
-     * session arrives as several rows. Collapsing them is the calculator's job, not this one's. The date floor is 2000-01-01
-     * rather than `LocalDate.MIN`: the column is a stored ISO string, and comparing against a
-     * year-zero date is a string comparison nobody should have to reason about.
-     */
+    /** Every completed set worth scoring, all of history: a record only means something against
+     *  everything before it. Window narrowing happens in `PrCalculator.recent`. */
     suspend fun getSetRowsForPrs(): List<PrCalculator.SetRow> = withContext(ioDispatcher) {
         val ids = analyticsDao.getAllUsedExerciseIds()
         if (ids.isEmpty()) return@withContext emptyList()
@@ -781,35 +680,22 @@ class AnalyticsRepository @Inject constructor(
             analyticsDao.getCompletedWorkoutDatesInRange(start, end)
         }
 
-    /**
-     * Training days in a window, with the session count on each. Feeds
-     * [com.example.mymenuapp.domain.TrainingFrequencyCalculator].
-     */
+    /** Training days in a window with the session count on each, for
+     *  [com.example.mymenuapp.domain.TrainingFrequencyCalculator]. */
     fun getSessionsPerDay(start: LocalDate, end: LocalDate): Flow<Map<LocalDate, Int>> =
         analyticsDao.getSessionsPerDayInRange(start, end)
             .map { rows -> rows.associate { it.scheduledDate to it.sessions } }
             .flowOn(ioDispatcher)
 
-    /**
-     * Every completed session in a window, as its recorded length or null. Feeds
-     * [com.example.mymenuapp.domain.SessionDurationCalculator].
-     *
-     * The nulls are the point and must survive the mapping: they are the window's untimed
-     * sessions, and dropping them here would turn a mean over 10 of 18 into a mean over 10 of 10.
-     */
+    /** Completed session lengths in a window; nulls must survive the mapping — they are the
+     *  window's untimed sessions, and dropping them inflates the mean. */
     fun getSessionDurations(start: LocalDate, end: LocalDate): Flow<List<Long?>> =
         analyticsDao.getSessionDurationsInRange(start, end)
             .map { rows -> rows.map { it.durationMinutes } }
             .flowOn(ioDispatcher)
 
-    /**
-     * Every completed set in a window, paired with the RPE it was programmed at.
-     *
-     * The target is resolved HERE rather than being handed to the screen raw, because resolving
-     * it needs both the slot's strategy JSON and the set's position, and that is exactly the pair
-     * of facts three separate call sites got wrong in three different ways before
-     * `ProgressionEngine.targetRpeForSet` existed.
-     */
+    /** Completed sets with the RPE they were programmed at, resolved here via
+     *  `ProgressionEngine.targetRpeForSet` from the slot's strategy and the set's position. */
     fun getRpeSamples(start: LocalDate, end: LocalDate): Flow<List<RpeSample>> =
         analyticsDao.getRpeAdherenceRows(start, end)
             .map { rows ->
@@ -833,15 +719,8 @@ class AnalyticsRepository @Inject constructor(
             }
             .flowOn(ioDispatcher)
 
-    /**
-     * Cached because the same JSON string repeats on every set of a slot and across every session
-     * of a program — a 12-week window is thousands of rows over a few dozen distinct strategies,
-     * and parsing each row's JSON separately is the difference between a flow that lands and one
-     * that hitches every time a period chip is pressed.
-     *
-     * `ConcurrentHashMap` because the flow runs on the IO dispatcher and nothing stops two
-     * collections (the two windows, or a re-collection after a chip press) overlapping.
-     */
+    /** Parsed per JSON string: thousands of rows over a few dozen distinct strategies.
+     *  `ConcurrentHashMap` because two collections can overlap on the IO dispatcher. */
     private val strategyCache = ConcurrentHashMap<String, ProgressionStrategy>()
 
     private fun parseStrategy(json: String?): ProgressionStrategy? =
@@ -851,19 +730,9 @@ class AnalyticsRepository @Inject constructor(
             }.getOrNull()?.also { strategyCache[raw] = it }
         }
 
-    /**
-     * The heaviest set actually performed at ONE rep — a measured 1RM, never an estimate.
-     *
-     * R7: the Strength card's dashed line is drawn from this alone, and a lift without a single
-     * gets no line at all. Two questions — "what is a measured 1RM" and "what is this lift's best,
-     * however it was reached" — were one function, and the line answered the wrong one.
-     *
-     * Splitting them left [getActualPR] with no production caller. **The owner decided on
-     * 2026-08-13 to keep it**, against this repo's usual habit of deleting dead code with the thing
-     * it belonged to: its nine tests are the only guard that R2's unbounded fallback stays gone,
-     * and one of them is written as exactly that trap. If you are here to remove an unused
-     * function, that is the reason not to — read `AnalyticsRepositoryTest` before deciding again.
-     */
+    /** Heaviest set actually performed at one rep — a measured 1RM, never an estimate; no
+     *  reliability ceiling applies. [getActualPR] is kept for its tests' sake (owner 2026-08-13,
+     *  `AnalyticsRepositoryTest`). */
     suspend fun getMeasuredSingle(exerciseId: Long): Double? = withContext(ioDispatcher) {
         heaviestSingle(analyticsDao.getRepMaxCandidates(exerciseId))
     }
@@ -883,18 +752,11 @@ class AnalyticsRepository @Inject constructor(
         // times — once per RPE it was logged at. `find` would have taken whichever row came
         // first; these take the best across all of them.
 
-        // 1. Tjek for faktisk 1-rep max (hvor weight er king)
-        //
-        // R2: this branch is untouched by the ceiling on purpose. A single is a MEASURED PR, not
-        // an estimate, so no reliability bound applies to it.
+        // A single is a MEASURED PR, not an estimate: the R2 ceiling must not touch it.
         heaviestSingle(candidates)?.let { return@withContext it }
 
-        // 2. Best estimated PR, over the SAME rep range every other card uses.
-        //
-        // R2: was `2..5`. That was a fourth definition of "PR" on one screen — Recent PRs took
-        // 1..12, the curve took anything, and this took 2..5 — so the three could not agree, and
-        // "x kg from PR" subtracted a 2-to-5-rep best from an all-rep latest. For a lift trained
-        // at ten and eleven reps the gap was mostly an artefact of rep range.
+        // Best estimated PR over the same rep range every other card uses; was `2..5`, a fourth
+        // definition of "PR" on one screen.
         val bestE1RM = candidates
             .filter { it.reps in 2..OneRMCalculator.E1RM_RELIABLE_REP_CEILING }
             .maxOfOrNull { OneRMCalculator.estimate1RM(it.maxWeight, it.reps, it.rpe) }
@@ -902,15 +764,8 @@ class AnalyticsRepository @Inject constructor(
 
         if (bestE1RM > 0.0) return@withContext bestE1RM
 
-        // 3. No reliable set exists, so there is no honest PR to report.
-        //
-        // R2: this used to fall back to `getMaxEstimated1RM`, the stored column with neither a
-        // rep ceiling nor a window. That is how a 13-rep set became the "135.1 kg" PR the curve
-        // was measured against while refusing to plot the very session it came from. Reaching
-        // here now means the lift has no set at 12 reps or fewer, and an unbounded maximum is the
-        // worst possible answer to that: it would reinstate exactly the number the ceiling exists
-        // to exclude. `null` is honest, and the caller already handles it by falling back to the
-        // plotted maximum — which is itself now bounded by the same ceiling.
+        // No reliable set exists, so no honest PR to report. `null` is honest; the stored-column
+        // fallback this replaced is why a 13-rep set once read as the all-time PR.
         null
     }
 
@@ -918,6 +773,12 @@ class AnalyticsRepository @Inject constructor(
         withContext(ioDispatcher) {
             if (exerciseIds.isEmpty()) emptyList()
             else analyticsDao.getRawPrSetsForExercises(exerciseIds)
+        }
+
+    suspend fun getBlockSetsForExercises(exerciseIds: List<Long>): List<BlockSetRow> =
+        withContext(ioDispatcher) {
+            if (exerciseIds.isEmpty()) emptyList()
+            else analyticsDao.getBlockSetsForExercises(exerciseIds)
         }
 
 }
