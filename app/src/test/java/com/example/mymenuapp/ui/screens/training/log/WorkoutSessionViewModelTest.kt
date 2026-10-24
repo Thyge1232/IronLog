@@ -8,6 +8,7 @@ import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -17,6 +18,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
@@ -625,5 +627,34 @@ class WorkoutSessionViewModelTest {
         val afterDismiss = viewModel.scaffoldUiState.value
         assertTrue("Edit Sets comes back off the report", afterDismiss.canEditSets)
         assertTrue("and so does Delete Workout, behind it", afterDismiss.canDeleteWorkout)
+    }
+
+    @Test
+    fun `rotation length follows an eight-day program rotation`() {
+        every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(
+            (1..8).map { index ->
+                WorkoutDayTemplate(
+                    id = index.toLong(),
+                    programId = 7L,
+                    name = "Day $index",
+                    orderIndex = index
+                )
+            }
+        )
+        every { analyticsRepository.getCompletedSessionDays(any(), any()) } returns flowOf(emptyList())
+        activeProgram.value = ProgramTemplate(
+            id = 7L, name = "Test Program", isActive = true, restDaysPerRotation = 0
+        )
+
+        settle()
+
+        assertEquals(8, viewModel.rotationLengthDays.value)
+    }
+
+    @Test
+    fun `rotation length falls back to a week without a rotation window`() {
+        settle()
+
+        assertEquals(RotationCalculator.DEFAULT_LENGTH_DAYS, viewModel.rotationLengthDays.value)
     }
 }

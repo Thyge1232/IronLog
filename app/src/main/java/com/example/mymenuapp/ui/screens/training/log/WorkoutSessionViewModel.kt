@@ -351,8 +351,18 @@ class WorkoutSessionViewModel @Inject constructor(
         private const val ROTATION_LOOKBACK_DAYS = 90L
     }
 
-    /** Scales targets onto the rotation; not displayed. */
+    /** Rotation containing the viewed day; scales targets and labels the volume strip. */
     private val _rotationWindow = MutableStateFlow<RotationRange?>(null)
+
+    /** Rotation length for the volume strip; a week when no rotation could be inferred. */
+    val rotationLengthDays: StateFlow<Int> = _rotationWindow
+        .map { it?.lengthDays ?: RotationCalculator.DEFAULT_LENGTH_DAYS }
+        .distinctUntilChanged()
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            RotationCalculator.DEFAULT_LENGTH_DAYS
+        )
 
 
     private val _reorderChannel =
