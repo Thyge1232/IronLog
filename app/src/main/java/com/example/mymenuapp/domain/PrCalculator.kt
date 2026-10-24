@@ -188,8 +188,7 @@ object PrCalculator {
      * Filtering *after* [findPrs] rather than narrowing its input is the point of splitting these
      * two: a record is only a record against everything that came before, so the search has to
      * see all of history even when the card shows eight weeks. Narrowing first would make the
-     * first session in any window look like a PR — the same warm-up-seeding trap the EMA in
-     * `OneRmTrendCalculator` documents.
+     * first session in any window look like a PR.
      *
      * A11: one row per exercise. This used to return every PR EVENT, so a lift improved twice in
      * a window appeared twice — and the lower entry was, by construction, a record the row above
