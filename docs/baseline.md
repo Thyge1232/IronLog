@@ -8,11 +8,11 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-10-24 | **1168** | 114 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `cd27480`) | Argon efter runde 4 (+12 mod 1156); `failures=0`, 0 røde goldens, `results just now`. |
 | 2026-10-24 | **1156** | 113 | `./gradlew recordRoborazziDebug` → `verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `dd69ff7`) | Argon: 12 goldens fra runde 3 re-recordet (beslutning 16); `failures=0`, `results just now`. |
 | 2026-10-24 | **1156** | 113 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `cb381d1`) | Argon efter runde 3 (+21 mod 1135); `failures=12` = goldens (§3); `results just now`. |
 | 2026-10-24 | **1135** | 111 | `./gradlew testDebugUnitTest verifyRoborazziDebug printTestCount --continue` (gren `redesign`) | Argon: `app/src/test/resources/robolectric.properties` (`application=android.app.Application`) stopper `MyMenuApp`/`DataSeeder` i Robolectric; `failures=0`, 0 røde goldens, `results just now`. |
 | 2026-10-24 | **1135** | 111 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` (gren `redesign`, runde 2) | Argon efter runde 2 (+4 mod 1131); `failures=1` = Room-læk i `ProgramBuilderSemanticsTest` (`implementation_log.md` kandidat); 0 røde goldens; `results just now`. |
-| 2026-10-24 | **1131** | 111 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign`) | Argon efter re-record af 30 goldens (beslutning 12) + `ExerciseLibrarySemanticsTest` uden `MyMenuApp`; `failures=0`, `results just now`. |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
