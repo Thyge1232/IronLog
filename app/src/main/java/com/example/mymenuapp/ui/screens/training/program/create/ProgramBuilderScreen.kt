@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,9 +26,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Sync
@@ -58,9 +54,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -89,7 +83,6 @@ import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
-import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatWeight
@@ -290,35 +283,23 @@ fun ProgramBuilderContent(
     val scope = rememberCoroutineScope()
 
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
-        val fromKeyStr = from.key as? String
-        val toKeyStr = to.key as? String
-        if (fromKeyStr != null && toKeyStr != null && fromKeyStr.startsWith("header_") && toKeyStr.startsWith(
-                "header_"
-            )
-        ) {
-            val fromDayId = fromKeyStr.removePrefix("header_").toLongOrNull()
-                ?: return@rememberReorderableLazyListState
-            val toDayId = toKeyStr.removePrefix("header_").toLongOrNull()
-                ?: return@rememberReorderableLazyListState
-            actions.onReorderDay(fromDayId, toDayId)
-        } else {
-            val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
-            val toId = to.key as? Long ?: return@rememberReorderableLazyListState
-            actions.onReorderExercise(fromId, toId)
-        }
+        val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
+        val toId = to.key as? Long ?: return@rememberReorderableLazyListState
+        actions.onReorderExercise(fromId, toId)
     }
 
     val haptic = LocalHapticFeedback.current
-    var openDayMenuId by remember { mutableStateOf<Long?>(null) }
+    val selectedDay = uiState.days.firstOrNull { it.id == uiState.expandedDayId }
+        ?: uiState.days.firstOrNull()
     LaunchedEffect(uiState.activeInput) {
         uiState.activeInput?.let { target ->
-            val headerIdx = dayHeaderIndex(
+            val cardIdx = exerciseCardIndex(
                 days = uiState.days,
-                expandedDayId = uiState.expandedDayId,
-                targetDayId = target.dayId
+                selectedDayId = selectedDay?.id,
+                targetSlotId = target.slotId
             )
-            if (headerIdx in 0 until listState.layoutInfo.totalItemsCount) {
-                listState.animateScrollToItem(headerIdx)
+            if (cardIdx in 0 until listState.layoutInfo.totalItemsCount) {
+                listState.animateScrollToItem(cardIdx)
             }
         }
     }
@@ -598,229 +579,133 @@ fun ProgramBuilderContent(
                         ) {
                             AutoSyncStatusPill(on = uiState.autoSyncTargets)
                         }
+                    }
+                }
 
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-
-                        IronLogSettingRow(
-                            icon = Icons.Default.BarChart,
-                            label = "Volume",
-                            onClick = {
+                item(key = "day_tabs") {
+                    DayTabsRow(
+                        days = uiState.days,
+                        selectedDayId = selectedDay?.id,
+                        onSelect = { dayId ->
+                            if (dayId != selectedDay?.id) {
                                 haptic.perform(TouchRole.TICK)
-                                actions.onOpenVolumeCockpit()
+                                actions.onToggleDayExpanded(dayId)
                             }
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = volumeSummary.displayValue,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Icon(
-                                    Icons.Default.ChevronRight,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                uiState.days.forEachIndexed { index, day ->
-                    if (index > 0) {
-                        item(key = "day_spacer_${day.id}") {
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
-                    }
-
-                    stickyHeader(key = "header_${day.id}") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.background)
-                        ) {
-                            Column {
-                                ReorderableItem(reorderableState, key = "header_${day.id}") { isDragging ->
-                                    val haptic = LocalHapticFeedback.current
-                                    LaunchedEffect(isDragging) {
-                                        if (isDragging) {
-                                            haptic.perform(TouchRole.GRAB)
-                                        }
-                                    }
-                                    val dayIndex = uiState.days.indexOfFirst { it.id == day.id }
-                                    val dayShape = MaterialTheme.shapes.large
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = ScreenPadding)
-                                            .clip(dayShape)
-                                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
-                                                .semantics {
-                                                    customActions = listOfNotNull(
-                                                        if (dayIndex > 0) {
-                                                            CustomAccessibilityAction("Move ${day.name} up") {
-                                                                actions.onReorderDay(day.id, uiState.days[dayIndex - 1].id)
-                                                                true
-                                                            }
-                                                        } else null,
-                                                        if (dayIndex in 0 until uiState.days.lastIndex) {
-                                                            CustomAccessibilityAction("Move ${day.name} down") {
-                                                                actions.onReorderDay(day.id, uiState.days[dayIndex + 1].id)
-                                                                true
-                                                            }
-                                                        } else null
-                                                    )
-                                                }
-                                        ) {
-                                            DayHeader(
-                                                day = day,
-                                                isExpanded = uiState.expandedDayId == day.id,
-                                                dragHandleModifier = Modifier.longPressDraggableHandle(),
-                                                isMenuOpen = openDayMenuId == day.id,
-                                                onMenuOpen = { openDayMenuId = day.id },
-                                                onMenuDismiss = { openDayMenuId = null },
-                                                onToggle = {
-                                                    haptic.perform(TouchRole.TICK)
-                                                    actions.onToggleDayExpanded(day.id)
-                                                },
-                                                onNameChange = { actions.onUpdateDayName(day.id, it) },
-                                                onAddExercise = { actions.onAddExercise(day.id) },
-                                                onRemoveDay = { actions.onRequestDeleteDay(day.id) }
-                                            )
-                                        }
-                                    }
-                                }
-                                if (uiState.expandedDayId == day.id) {
-                                    TableHeader()
-                                }
-                            }
-                        }
-                    }
-
-                    if (uiState.expandedDayId == day.id) {
-                        items(day.exercises, key = { it.id }) { slot ->
-                            val slotIndex = day.exercises.indexOfFirst { it.id == slot.id }
-                            val uniformRpe = remember(day.exercises) {
-                                day.exercises.size > 1 &&
-                                        day.exercises.map { it.rpe }.distinct().size == 1
-                            }
-
-                            val onCellTap = remember(day.id, slot.id) {
-                                { field: SlotField ->
-                                    focusManager.clearFocus()
-                                    actions.onCellTapped(day.id, slot.id, field)
-                                }
-                            }
-                            val onSwipeStep = remember(day.id, slot.id) {
-                                { field: SlotField, delta: Int ->
-                                    actions.onSwipeStep(day.id, slot.id, field, delta)
-                                }
-                            }
-                            val onUpdatePreset = remember(day.id, slot.id) {
-                                { preset: ProgressionPreset ->
-                                    actions.onApplyPreset(day.id, slot.id, preset)
-                                }
-                            }
-                            val onRemove = remember(day.id, slot.id) {
-                                {
-                                    actions.onRemoveExercise(day.id, slot.id)
-                                }
-                            }
-                            val onSaveCustom = remember(day.id, slot.id) {
-                                { dayId: Long, slotId: Long, newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
-                                    actions.onApplyCustomStrategy(
-                                        dayId,
-                                        slotId,
-                                        newJson,
-                                        newRpe,
-                                        newReps,
-                                        newIncrement
-                                    )
-                                }
-                            }
-                            val onSaveNotes = remember(day.id, slot.id) {
-                                { notes: String? -> actions.onApplyNotes(day.id, slot.id, notes) }
-                            }
-
-                            val isFocused = uiState.activeInput?.slotId == slot.id
-                            val focusField = uiState.activeInput?.takeIf { it.slotId == slot.id }?.field
-
-                            ReorderableItem(reorderableState, key = slot.id) { isDragging ->
-                                val haptic = LocalHapticFeedback.current
-                                LaunchedEffect(isDragging) {
-                                    if (isDragging) {
-                                        haptic.perform(TouchRole.GRAB)
-                                    }
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
-                                        .semantics {
-                                            customActions = listOfNotNull(
-                                                if (slotIndex > 0) {
-                                                    CustomAccessibilityAction("Move ${slot.exerciseName} up") {
-                                                        actions.onReorderExercise(slot.id, day.exercises[slotIndex - 1].id)
-                                                        true
-                                                    }
-                                                } else null,
-                                                if (slotIndex in 0 until day.exercises.lastIndex) {
-                                                    CustomAccessibilityAction("Move ${slot.exerciseName} down") {
-                                                        actions.onReorderExercise(slot.id, day.exercises[slotIndex + 1].id)
-                                                        true
-                                                    }
-                                                } else null
-                                            )
-                                        }
-                                ) {
-                                    ExerciseGridRow(
-                                        slot = slot,
-                                        dayId = day.id,
-                                        jsonParser = jsonParser,
-                                        dragHandleModifier = Modifier.longPressDraggableHandle(),
-                                        isFocused = isFocused,
-                                        focusField = focusField,
-                                        onCellTap = onCellTap,
-                                        dimRpe = uniformRpe,
-                                        onSwipeStep = onSwipeStep,
-                                        onUpdatePreset = onUpdatePreset,
-                                        onRemove = onRemove,
-                                        onSaveCustom = onSaveCustom,
-                                        onSaveNotes = onSaveNotes,
-                                        onFetchHistoryNotes = actions.onFetchHistoryNotes,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item(key = "add_day_btn") {
-                    IronLogSecondaryButton(
-                        text = "Add Training Day",
-                        icon = Icons.Default.Add,
-                        onClick = {
+                        },
+                        onAddDay = {
                             haptic.perform(TouchRole.TICK)
                             actions.onAddDay()
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding, vertical = 24.dp)
+                        onReorderDay = actions.onReorderDay,
+                        onRenameDay = actions.onUpdateDayName,
+                        onRequestDeleteDay = actions.onRequestDeleteDay,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
+                }
+
+                item(key = "volume_card") {
+                    VolumeRotationCard(
+                        summary = volumeSummary,
+                        onOpen = {
+                            haptic.perform(TouchRole.TICK)
+                            actions.onOpenVolumeCockpit()
+                        },
+                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
+                    )
+                }
+
+                if (selectedDay != null) {
+                    items(selectedDay.exercises, key = { it.id }) { slot ->
+                        val slotIndex = selectedDay.exercises.indexOfFirst { it.id == slot.id }
+                        val onCellTap = remember(selectedDay.id, slot.id) {
+                            { field: SlotField ->
+                                focusManager.clearFocus()
+                                actions.onCellTapped(selectedDay.id, slot.id, field)
+                            }
+                        }
+                        val onSwipeStep = remember(selectedDay.id, slot.id) {
+                            { field: SlotField, delta: Int ->
+                                actions.onSwipeStep(selectedDay.id, slot.id, field, delta)
+                            }
+                        }
+                        val onUpdatePreset = remember(selectedDay.id, slot.id) {
+                            { preset: ProgressionPreset ->
+                                actions.onApplyPreset(selectedDay.id, slot.id, preset)
+                            }
+                        }
+                        val onSaveCustom = remember(selectedDay.id, slot.id) {
+                            { newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
+                                actions.onApplyCustomStrategy(
+                                    selectedDay.id, slot.id, newJson, newRpe, newReps, newIncrement
+                                )
+                            }
+                        }
+                        val onRemove = remember(selectedDay.id, slot.id) {
+                            { actions.onRemoveExercise(selectedDay.id, slot.id) }
+                        }
+                        val onSaveNotes = remember(selectedDay.id, slot.id) {
+                            { notes: String? -> actions.onApplyNotes(selectedDay.id, slot.id, notes) }
+                        }
+
+                        ReorderableItem(reorderableState, key = slot.id) { isDragging ->
+                            val dragHaptic = LocalHapticFeedback.current
+                            LaunchedEffect(isDragging) {
+                                if (isDragging) {
+                                    dragHaptic.perform(TouchRole.GRAB)
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = ScreenPadding, vertical = 4.dp)
+                                    .semantics {
+                                        customActions = listOfNotNull(
+                                            if (slotIndex > 0) {
+                                                CustomAccessibilityAction("Move ${slot.exerciseName} up") {
+                                                    actions.onReorderExercise(
+                                                        slot.id,
+                                                        selectedDay.exercises[slotIndex - 1].id
+                                                    )
+                                                    true
+                                                }
+                                            } else null,
+                                            if (slotIndex in 0 until selectedDay.exercises.lastIndex) {
+                                                CustomAccessibilityAction("Move ${slot.exerciseName} down") {
+                                                    actions.onReorderExercise(
+                                                        slot.id,
+                                                        selectedDay.exercises[slotIndex + 1].id
+                                                    )
+                                                    true
+                                                }
+                                            } else null
+                                        )
+                                    }
+                            ) {
+                                ExerciseSlotCard(
+                                    slot = slot,
+                                    jsonParser = jsonParser,
+                                    dragHandleModifier = Modifier.longPressDraggableHandle(),
+                                    onCellTap = onCellTap,
+                                    onSwipeStep = onSwipeStep,
+                                    onUpdatePreset = onUpdatePreset,
+                                    onSaveCustom = onSaveCustom,
+                                    onRemove = onRemove,
+                                    onSaveNotes = onSaveNotes,
+                                    onFetchHistoryNotes = actions.onFetchHistoryNotes
+                                )
+                            }
+                        }
+                    }
+                    item(key = "add_exercise") {
+                        AddExerciseButton(
+                            dayName = selectedDay.name,
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                actions.onAddExercise(selectedDay.id)
+                            },
+                            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
+                        )
+                    }
                 }
                 item(key = "validation_feedback") {
                     if (uiState.days.isEmpty() && uiState.isDirty) {
@@ -907,25 +792,17 @@ fun ProgramBuilderContent(
     }
 }
 
-/** Index of a day's sticky header in the LazyColumn for keypad auto-scroll. */
-private fun dayHeaderIndex(
+// Must mirror the item() order in ProgramBuilderContent: program_name_input, program_config,
+// day_tabs, volume_card, then the selected day's exercise cards.
+private const val ItemsBeforeExerciseCards = 4
+
+private fun exerciseCardIndex(
     days: List<WorkoutDayDraft>,
-    expandedDayId: Long?,
-    targetDayId: Long
+    selectedDayId: Long?,
+    targetSlotId: Long
 ): Int {
-    // Must mirror the item() order in ProgramBuilderContent: program_name_input,
-    // program_config, then per day day_spacer_* (i > 0), header_*, expanded exercise rows.
-    var index = 0
-    index++
-    index++
-    days.forEachIndexed { i, day ->
-        if (i > 0) index++
-        if (day.id == targetDayId) return index
-        index++
-        if (expandedDayId == day.id) {
-            index += day.exercises.size
-        }
-    }
-    return -1
+    val day = days.firstOrNull { it.id == selectedDayId } ?: return -1
+    val slotIndex = day.exercises.indexOfFirst { it.id == targetSlotId }
+    return if (slotIndex >= 0) ItemsBeforeExerciseCards + slotIndex else -1
 }
 

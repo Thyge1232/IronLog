@@ -4,7 +4,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -14,7 +16,9 @@ import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderCo
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderUiState
 import com.example.mymenuapp.ui.screens.training.program.create.WorkoutDayDraft
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
 import org.junit.Rule
@@ -27,10 +31,11 @@ import org.robolectric.annotation.GraphicsMode
  * Screenshot tests for ProgramBuilderScreen, rendered through the stateless [ProgramBuilderContent]
  * with a fixed [ProgramBuilderUiState] — no ViewModel, so the goldens are reproducible.
  *
- * Covers a populated program with one day expanded (light + dark) and the empty new-program state
- * (light). No date/time reaches the UI here: the top bar's "Saved HH:mm" is pinned via
- * [ProgramBuilderUiState.lastSavedText].
+ * Covers a populated program with one day selected (light + dark), the empty new-program state
+ * (light) and the exercise edit sheet opened from a card (light + dark). No date/time reaches the
+ * UI here: the top bar's "Saved HH:mm" is pinned via [ProgramBuilderUiState.lastSavedText].
  */
+@OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -50,6 +55,7 @@ class ProgramBuilderScreenshotTest {
                         id = 101L,
                         exerciseId = 1L,
                         exerciseName = "Squat",
+                        equipment = "BARBELL",
                         sets = "3",
                         reps = "5",
                         weight = "140",
@@ -62,6 +68,8 @@ class ProgramBuilderScreenshotTest {
                         id = 102L,
                         exerciseId = 2L,
                         exerciseName = "Bench Press",
+                        equipment = "MACHINE",
+                        brand = "Hammer Strength",
                         sets = "3",
                         reps = "8",
                         weight = "100",
@@ -74,6 +82,7 @@ class ProgramBuilderScreenshotTest {
                         id = 103L,
                         exerciseId = 3L,
                         exerciseName = "Romanian Deadlift",
+                        equipment = "DUMBBELL",
                         sets = "3",
                         reps = "10",
                         weight = "120",
@@ -83,6 +92,11 @@ class ProgramBuilderScreenshotTest {
                         primaryMuscles = listOf(MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES)
                     )
                 )
+            ),
+            WorkoutDayDraft(
+                id = 2L,
+                name = "Upper 1 — Bench",
+                exercises = persistentListOf()
             )
         ),
         expandedDayId = 1L,
@@ -122,6 +136,26 @@ class ProgramBuilderScreenshotTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
+    private fun captureEditSheet(name: String, dark: Boolean) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ProgramBuilderContent(
+                        uiState = populatedState,
+                        canUndo = false,
+                        deleteConfirmDayId = null,
+                        jsonParser = Json { ignoreUnknownKeys = true },
+                        snackbarHostState = SnackbarHostState(),
+                        actions = ProgramBuilderActions()
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("Bench Press").performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name.png")
+    }
+
     @Test
     fun `program builder light`() =
         capture("program-builder-light", dark = false, state = populatedState)
@@ -133,4 +167,12 @@ class ProgramBuilderScreenshotTest {
     @Test
     fun `program builder empty light`() =
         capture("program-builder-empty-light", dark = false, state = emptyState)
+
+    @Test
+    fun `program builder edit sheet light`() =
+        captureEditSheet("program-builder-edit-sheet-light", dark = false)
+
+    @Test
+    fun `program builder edit sheet dark`() =
+        captureEditSheet("program-builder-edit-sheet-dark", dark = true)
 }
