@@ -1,0 +1,379 @@
+package com.example.mymenuapp.ui.screens.analytics
+
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.computeEffectiveTarget
+import com.example.mymenuapp.data.models.displayName
+import com.example.mymenuapp.data.repository.AnalyticsRepository
+import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.LoggingRepository
+import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.domain.RotationRange
+import com.example.mymenuapp.domain.RotationSession
+import com.example.mymenuapp.domain.ai.AiReportEngine
+import com.example.mymenuapp.domain.ai.ExerciseWithSetsManual
+import com.example.mymenuapp.domain.ai.WeeklyVolumeData
+import com.example.mymenuapp.domain.ai.WorkoutWithExercisesAndSetsManual
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+internal data class AiExportLoadResult(
+    val workouts: List<WorkoutWithExercisesAndSetsManual>,
+    val availableExercises: List<ExerciseOption>,
+    val weeklyVolume: Map<Int, WeeklyVolumeData>,
+    val programContext: AiReportEngine.ActiveProgramContext?,
+    val effectiveTargets: Map<MuscleGroup, Int>,
+    val baselineTargets: Map<MuscleGroup, Int>,
+    val orphanNames: Map<Long, String>,
+    val savedIds: Set<Long>,
+    val droppedTrendCount: Int,
+    val extendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>?,
+    val splitCache: Pair<Long, String>?,
+)
+
+internal class AiExportDataLoader(
+    private val analyticsRepository: AnalyticsRepository,
+    private val exerciseRepository: ExerciseRepository,
+    private val userPrefsRepository: UserPreferencesRepository,
+    private val trainingProgramRepository: TrainingProgramRepository,
+    private val loggingRepository: LoggingRepository,
+    private val targetRepository: MuscleGroupTargetRepository,
+    private val ioDispatcher: CoroutineDispatcher,
+    private val defaultDispatcher: CoroutineDispatcher,
+) {
+
+    suspend fun load(
+        range: Pair<LocalDate, LocalDate>,
+        currentDateProvider: () -> LocalDate,
+        presetExerciseIds: () -> Set<Long>?,
+        cachedSplitDescription: String?,
+        cachedSplitProgramId: Long?,
+    ): AiExportLoadResult = coroutineScope {
+        val aggregates = analyticsRepository.getCompletedWorkoutsAggregated(range.first, range.second)
+        val allBaseIds = aggregates.flatMap { it.exercises }.map { it.exercise.exerciseId }.toSet()
+
+        val now = currentDateProvider()
+        val frequencyEnd = range.second
+        val frequencyStart = minOf(range.first, now.minusWeeks(8))
+
+        val exerciseLookupDeferred = async { exerciseRepository.getExercisesByIds(allBaseIds).associateBy { it.id } }
+        val savedIdsDeferred = async { userPrefsRepository.getAiSelectedExercises().first() }
+        val frequencyDeferred = async(ioDispatcher) { analyticsRepository.getCompletedWorkoutDatesInRange(frequencyStart, frequencyEnd) }
+        val activeProgramDeferred = async(ioDispatcher) { trainingProgramRepository.getActiveProgramFlow().first() }
+        val baselineTargetsDeferred = async(ioDispatcher) { targetRepository.getAllTargetsFlow().first() }
+
+        val exerciseLookup = exerciseLookupDeferred.await()
+        val sessionCountMap = mutableMapOf<Long, Int>()
+        aggregates.forEach { w ->
+            w.exercises.map { it.exercise.exerciseId }.distinct().forEach { id ->
+                sessionCountMap[id] = (sessionCountMap[id] ?: 0) + 1
+            }
+        }
+
+        val availableOptions = aggregates
+            .flatMap { it.exercises }
+            .map { it.exercise.exerciseId }
+            .distinct()
+            .mapNotNull { exId ->
+                val ex = exerciseLookup[exId] ?: return@mapNotNull null
+                ExerciseOption(
+                    id = exId,
+                    name = ex.name,
+                    sessionCount = sessionCountMap[exId] ?: 0,
+                    equipment = ex.equipment?.name,
+                    brand = ex.brand
+                )
+            }
+            .groupBy { Triple(it.name, it.equipment, it.brand) }
+            .map { (_, group) ->
+                ExerciseOption(
+                    id = group.maxByOrNull { it.sessionCount }?.id ?: group.first().id,
+                    name = group.first().name,
+                    sessionCount = group.sumOf { it.sessionCount },
+                    equipment = group.first().equipment,
+                    brand = group.first().brand
+                )
+            }
+            .sortedBy { it.name }
+
+        val workoutsForUi = aggregates.map { aggregate ->
+            WorkoutWithExercisesAndSetsManual(
+                workout = aggregate.workout,
+                exercises = aggregate.exercises.map { exAgg ->
+                    ExerciseWithSetsManual(
+                        exercise = exAgg.exercise,
+                        exerciseName = exerciseLookup[exAgg.exercise.exerciseId]
+                            ?.displayName() ?: "Exercise",
+                        sets = exAgg.sets
+                    )
+                }
+            )
+        }
+
+        // Rotation slicing matches the app's balance measure; ISO weeks is the fallback
+        // when no active program or no inferable rotation boundary exists.
+        val rotationSlicer = buildRotationSlicer(activeProgramDeferred.await(), now)
+
+        val weeklyVolume = withContext(defaultDispatcher) {
+            workoutsForUi.groupBy { workout ->
+                val d = workout.workout.scheduledDate
+                rotationSlicer?.keyFor(d) ?: run {
+                    val weekYear = d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
+                    val week = d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+                    weekYear * 100 + week
+                }
+            }.mapValues { (_, weekWorkouts) ->
+                val primary = mutableMapOf<MuscleGroup, Double>()
+                val secondary = mutableMapOf<MuscleGroup, Double>()
+                val rpeList = mutableListOf<Float>()
+
+                weekWorkouts.forEach { w ->
+                    w.exercises.forEach { ex ->
+                        val hardSets = ex.sets.filter { HardSetConstants.isHardSet(it) }
+                        hardSets.forEach { set ->
+                            set.rpe?.let { rpeList.add(it) }
+                            val details = exerciseLookup[ex.exercise.exerciseId]
+                            // Kept in separate buckets — see WeeklyVolumeData. Summing
+                            // them and comparing the total to a primary-only target is
+                            // what made the prompt and the heatmap disagree.
+                            details?.primaryMuscles?.forEach { m ->
+                                primary[m] = (primary[m] ?: 0.0) + 1.0
+                            }
+                            details?.secondaryMuscles?.forEach { m ->
+                                secondary[m] = (secondary[m] ?: 0.0) + 0.5
+                            }
+                        }
+                    }
+                }
+                val avgRpe = if (rpeList.isNotEmpty()) rpeList.average().toFloat() else null
+                val anyDate = weekWorkouts.first().workout.scheduledDate
+                WeeklyVolumeData(
+                    muscleVolumes = primary,
+                    secondaryVolumes = secondary,
+                    avgRpe = avgRpe,
+                    label = rotationSlicer?.labelFor(anyDate),
+                    windowDays = rotationSlicer?.lengthDays ?: 7
+                )
+            }
+        }
+
+        val savedIds = presetExerciseIds() ?: savedIdsDeferred.await()
+        val validSavedIds = savedIds.intersect(availableOptions.map { it.id }.toSet())
+        val availableIdSet = availableOptions.map { it.id }.toSet()
+        val orphanIds = savedIds - availableIdSet
+        val orphanNames = if (orphanIds.isNotEmpty()) {
+            withContext(ioDispatcher) {
+                exerciseRepository.getExercisesByIds(orphanIds).associate { it.id to it.name }
+            }
+        } else emptyMap()
+        val trendStart = minOf(range.first, now.minusWeeks(4))
+
+        val extendedTrendData = if (validSavedIds.isNotEmpty()) {
+            analyticsRepository.getExtended1RMTrendData(validSavedIds, trendStart, range.second)
+        } else null
+
+        val extendedFrequencyDays = frequencyDeferred.await()
+
+        // Pad missing weeks so an absent week counts as zero instead of shifting the average.
+        val groupedDays = extendedFrequencyDays.groupBy { d ->
+            val weekYear = d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
+            val week = d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+            weekYear * 100 + week
+        }
+        val paddedFrequencyWeeks = mutableMapOf<Int, List<LocalDate>>()
+        var currentDate = frequencyStart.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        while (!currentDate.isAfter(frequencyEnd)) {
+            val weekYear = currentDate.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
+            val week = currentDate.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+            val key = weekYear * 100 + week
+            paddedFrequencyWeeks[key] = groupedDays[key] ?: emptyList()
+            currentDate = currentDate.plusWeeks(1)
+        }
+
+        val activeProgram = activeProgramDeferred.await()
+        var splitCache: Pair<Long, String>? = null
+        val programContext = activeProgram?.let { program ->
+            val splitDesc = cachedSplitDescription?.takeIf { cachedSplitProgramId == program.id }
+                ?: run {
+                    val days = withContext(ioDispatcher) {
+                        trainingProgramRepository.getWorkoutDaysForProgram(program.id).first()
+                    }
+                    buildSplitDescription(days)
+                }
+            splitCache = program.id to splitDesc
+            val nextSession = buildNextSession(program, workoutsForUi, exerciseLookup)
+
+            AiReportEngine.ActiveProgramContext(
+                name = program.name,
+                blockType = BlockType.fromString(program.blockType),
+                week = program.weekInBlock.coerceAtLeast(1),
+                splitDescription = splitDesc,
+                programId = program.id,
+                extendedFrequencyWeeks = paddedFrequencyWeeks,
+                nextSession = nextSession,
+            )
+        }
+
+        val baselineTargets = baselineTargetsDeferred.await()
+        val volumeMultiplier = programContext?.blockType?.weekConfig(programContext.week)?.volumeMultiplier
+        val effectiveTargets = MuscleGroup.entries.associateWith { muscle ->
+            computeEffectiveTarget(muscle, baselineTargets[muscle], volumeMultiplier)
+        }
+
+        AiExportLoadResult(
+            workouts = workoutsForUi,
+            availableExercises = availableOptions,
+            weeklyVolume = weeklyVolume,
+            programContext = programContext,
+            effectiveTargets = effectiveTargets,
+            baselineTargets = baselineTargets,
+            orphanNames = orphanNames,
+            savedIds = savedIds,
+            droppedTrendCount = savedIds.size - validSavedIds.size,
+            extendedTrendData = extendedTrendData,
+            splitCache = splitCache,
+        )
+    }
+
+    // `nextSessionTargetWeight` is what the session will be created with; the slot's
+    // `targetWeight` only tracks it with auto-sync on and is the fallback, not a prediction.
+    private suspend fun buildNextSession(
+        program: ProgramTemplate?,
+        history: List<WorkoutWithExercisesAndSetsManual>,
+        exerciseLookup: Map<Long, Exercise>,
+    ): AiReportEngine.NextSession? {
+        val programId = program?.id ?: return null
+        val days = withContext(ioDispatcher) {
+            trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
+        }.filter { !it.day.isRestDay }
+        if (days.isEmpty()) return null
+
+        val nextDayId = withContext(ioDispatcher) { loggingRepository.getNextScheduledDayId() }
+        val day = days.firstOrNull { it.day.id == nextDayId } ?: days.first()
+
+        // Latest computed target per exercise, newest session wins.
+        val progressed = history
+            .sortedBy { it.workout.scheduledDate }
+            .flatMap { it.exercises }
+            .mapNotNull { ex ->
+                ex.exercise.nextSessionTargetWeight
+                    ?.takeIf { it > 0.0 }
+                    ?.let { ex.exercise.exerciseId to it }
+            }
+            .toMap()
+
+        // The lookup only holds exercises that were logged in the window. A slot the lifter has
+        // not trained recently would otherwise print as "Exercise 41" — and the whole point of
+        // this section is the lifts that are coming, including ones they have been skipping.
+        val missing = day.slots.map { it.exerciseId }.toSet() - exerciseLookup.keys
+        val names = if (missing.isEmpty()) exerciseLookup else exerciseLookup +
+                withContext(ioDispatcher) {
+                    exerciseRepository.getExercisesByIds(missing).associateBy { it.id }
+                }
+
+        return AiReportEngine.NextSession(
+            dayName = day.day.name,
+            slots = day.slots.sortedBy { it.orderIndex }.map { slot ->
+                val computed = progressed[slot.exerciseId]
+                AiReportEngine.NextSessionSlot(
+                    exerciseName = names[slot.exerciseId]?.displayName()
+                        ?: "Exercise ${slot.exerciseId}",
+                    sets = slot.targetSets,
+                    reps = slot.targetReps,
+                    rpe = slot.targetRpe,
+                    weightKg = computed ?: slot.targetWeight,
+                    weightIsProgressed = computed != null,
+                    progressionStrategyJson = slot.progressionStrategyJson,
+                    progressionPreset = slot.progressionPreset
+                )
+            }
+        )
+    }
+
+    /** Maps a session date onto the rotation it belongs to. */
+    private class RotationSlicer(
+        val lengthDays: Int,
+        private val sessions: List<RotationSession>,
+        private val trainingDays: Int,
+        private val restDaysPerRotation: Int,
+        private val restDaysInList: Int,
+        private val today: LocalDate,
+    ) {
+        private val cache = mutableMapOf<LocalDate, RotationRange>()
+
+        private fun rangeFor(date: LocalDate): RotationRange = cache.getOrPut(date) {
+            RotationCalculator.windowContaining(
+                sessions = sessions,
+                trainingDays = trainingDays,
+                restDaysPerRotation = restDaysPerRotation,
+                restDaysInList = restDaysInList,
+                date = date,
+                today = today
+            )
+        }
+
+        /** Ordered key: the rotation's first day, so sorting the map sorts chronologically. */
+        fun keyFor(date: LocalDate): Int = rangeFor(date).start.toEpochDay().toInt()
+
+        fun labelFor(date: LocalDate): String {
+            val r = rangeFor(date)
+            val partial = if (r.isCurrent) " · in progress" else ""
+            return "Rotation ${r.start.format(dateLabel)}–${r.end.format(dateLabel)}$partial"
+        }
+
+        private companion object {
+            val dateLabel: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+        }
+    }
+
+    // Null when the export must stay on calendar weeks: no active program, or a rotation
+    // boundary that could not be inferred from the logged sessions.
+    private suspend fun buildRotationSlicer(
+        program: ProgramTemplate?,
+        today: LocalDate,
+    ): RotationSlicer? {
+        val programId = program?.id ?: return null
+        val days = withContext(ioDispatcher) {
+            trainingProgramRepository.getWorkoutDaysForProgram(programId).first()
+        }
+        val trainingDays = days.count { !it.isRestDay }
+        if (trainingDays <= 0) return null
+
+        val sessions = withContext(ioDispatcher) {
+            analyticsRepository.getCompletedSessionDays(programId, today.minusDays(120)).first()
+        }
+        if (sessions.isEmpty()) return null
+
+        val restDaysInList = days.count { it.isRestDay }
+        val probe = RotationCalculator.windowContaining(
+            sessions = sessions,
+            trainingDays = trainingDays,
+            restDaysPerRotation = program.restDaysPerRotation,
+            restDaysInList = restDaysInList,
+            date = today,
+            today = today
+        )
+        if (!probe.anchored) return null
+
+        return RotationSlicer(
+            lengthDays = probe.lengthDays,
+            sessions = sessions,
+            trainingDays = trainingDays,
+            restDaysPerRotation = program.restDaysPerRotation,
+            restDaysInList = restDaysInList,
+            today = today
+        )
+    }
+}
