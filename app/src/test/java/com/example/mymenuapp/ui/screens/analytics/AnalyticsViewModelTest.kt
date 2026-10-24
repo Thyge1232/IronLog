@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import com.example.mymenuapp.data.local.AnalyticsChunk
+import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
@@ -182,6 +183,33 @@ class AnalyticsViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         assertEquals(5000f, vm.uiState.value.latestVolumeTonnage!!, 0.001f)
+    }
+
+    @Test
+    fun `key lift PRs drop records dated outside the selected period`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(
+                exerciseId = 1L,
+                exerciseName = "Back Squat",
+                weight = 140.0,
+                reps = 3,
+                rpe = 8f,
+                date = LocalDate.now().minusWeeks(8)
+            )
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1, vm.uiState.value.keyLiftPrs.size)
+
+        vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(0, vm.uiState.value.keyLiftPrs.size)
+
+        vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_12_WEEKS))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(1, vm.uiState.value.keyLiftPrs.size)
     }
 
     @Test

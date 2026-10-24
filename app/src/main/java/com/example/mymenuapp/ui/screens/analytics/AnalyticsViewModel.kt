@@ -624,10 +624,11 @@ class AnalyticsViewModel @Inject constructor(
     private fun setupKeyLiftPrFlow() {
         combine(
             userPreferencesRepository.getPinnedKeyLiftIds(),
-            trainingProgramRepository.getActiveProgramFlow()
-        ) { pinnedIds, program ->
-            pinnedIds to program
-        }.flatMapLatest { (pinnedIds, program) ->
+            trainingProgramRepository.getActiveProgramFlow(),
+            _selectedPeriod
+        ) { pinnedIds, program, period ->
+            Triple(pinnedIds, program, period)
+        }.flatMapLatest { (pinnedIds, program, period) ->
             flow {
                 val targetIds = if (pinnedIds.isNotEmpty()) {
                     pinnedIds
@@ -658,6 +659,8 @@ class AnalyticsViewModel @Inject constructor(
                 }
 
                 val prs = ActualRepPrCalculator.calculateAll(rawSets)
+                    // PR = all-time; kun rækken vinduesfiltreres som PrCalculator.recent (docs/redesign/owner_decisions.md #7).
+                    .filter { !it.date.isBefore(windowStart(period)) }
                 val prMap = prs.associateBy { it.exerciseId }
                 val orderedPrs = targetIds.mapNotNull { prMap[it] }
 
