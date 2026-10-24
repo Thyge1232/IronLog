@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -29,7 +31,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -40,6 +49,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.ActualRepPr
+import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.nav.SettingsTopBarAction
@@ -47,6 +57,7 @@ import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
@@ -54,10 +65,13 @@ import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import com.example.mymenuapp.ui.theme.signalPalette
+import com.example.mymenuapp.ui.theme.signalRoleForDelta
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Sparkles
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 
 @Composable
 fun ProgressScreen(
@@ -132,12 +146,19 @@ internal fun ProgressContent(
                         onSelect = onSelectPeriod
                     )
                 }
-                item { KeyLiftsCard(prs = uiState.keyLiftPrs) }
+                item {
+                    KeyLiftsCard(
+                        prs = uiState.keyLiftPrs,
+                        trends = uiState.keyLiftE1rm,
+                        weeks = uiState.selectedPeriod.weeks
+                    )
+                }
                 item { PersonalRecordsCard(prs = uiState.recentPrs, weeks = uiState.selectedPeriod.weeks) }
                 item {
                     WholeBodyCard(
                         frequency = uiState.frequency,
-                        relativeStrength = uiState.relativeStrength
+                        relativeStrength = uiState.relativeStrength,
+                        hardSets = uiState.hardSets
                     )
                 }
                 item {
@@ -169,11 +190,15 @@ private fun PeriodSegments(selected: ChartPeriod, onSelect: (ChartPeriod) -> Uni
 }
 
 @Composable
-private fun KeyLiftsCard(prs: List<ActualRepPr>) {
+private fun KeyLiftsCard(
+    prs: List<ActualRepPr>,
+    trends: Map<Long, KeyLiftE1rmTrend>,
+    weeks: Int
+) {
     IndustrialSectionCard(
         title = "Key lifts",
         titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        trailing = { SectionCaption("actual rep PR · all time") }
+        trailing = { SectionCaption("e1RM · last $weeks weeks") }
     ) {
         if (prs.isEmpty()) {
             EmptySectionText("No key lifts yet")
@@ -181,13 +206,13 @@ private fun KeyLiftsCard(prs: List<ActualRepPr>) {
         }
         prs.forEachIndexed { index, pr ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            KeyLiftRow(pr)
+            KeyLiftRow(pr, trends[pr.exerciseId])
         }
     }
 }
 
 @Composable
-private fun KeyLiftRow(pr: ActualRepPr) {
+private fun KeyLiftRow(pr: ActualRepPr, trend: KeyLiftE1rmTrend?) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -209,6 +234,82 @@ private fun KeyLiftRow(pr: ActualRepPr) {
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
+            )
+        }
+        if (trend != null && trend.series.isNotEmpty()) {
+            Spacer(Modifier.width(8.dp))
+            E1rmSparkline(
+                series = trend.series,
+                modifier = Modifier.width(96.dp).height(32.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Column(
+                modifier = Modifier.width(72.dp),
+                horizontalAlignment = Alignment.End
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        text = formatE1rm(trend.latest),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = " kg",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    text = formatE1rmDelta(trend.delta),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.SemiBold,
+                    color = signalPalette(signalRoleForDelta(trend.delta.toDouble())).base,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun E1rmSparkline(series: List<Float>, modifier: Modifier = Modifier) {
+    val strokeColor = MaterialTheme.colorScheme.primary
+    val description = "e1RM ${formatE1rm(series.first())} to ${formatE1rm(series.last())} kg"
+    Canvas(modifier.semantics { contentDescription = description }) {
+        val minValue = series.minOrNull() ?: return@Canvas
+        val maxValue = series.maxOrNull() ?: return@Canvas
+        val pad = 2.dp.toPx()
+        val usableWidth = (size.width - pad * 2).coerceAtLeast(0f)
+        val usableHeight = (size.height - pad * 2).coerceAtLeast(0f)
+        val span = (maxValue - minValue).takeIf { it > 0f }
+        val stepX = if (series.size > 1) usableWidth / (series.size - 1) else 0f
+        val points = series.mapIndexed { index, value ->
+            val x = if (series.size > 1) pad + index * stepX else size.width / 2f
+            val y = if (span == null) size.height / 2f
+            else pad + (1f - (value - minValue) / span) * usableHeight
+            Offset(x, y)
+        }
+        if (points.size == 1) {
+            drawCircle(color = strokeColor, radius = 1.5.dp.toPx(), center = points.first())
+        } else {
+            val path = Path().apply {
+                moveTo(points.first().x, points.first().y)
+                points.drop(1).forEach { lineTo(it.x, it.y) }
+            }
+            drawPath(
+                path = path,
+                color = strokeColor,
+                style = Stroke(
+                    width = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
             )
         }
     }
@@ -266,7 +367,11 @@ private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int) {
 }
 
 @Composable
-private fun WholeBodyCard(frequency: TrainingFrequency?, relativeStrength: RelativeStrengthTrend) {
+private fun WholeBodyCard(
+    frequency: TrainingFrequency?,
+    relativeStrength: RelativeStrengthTrend,
+    hardSets: Int?
+) {
     val sessions = frequency?.takeIf { it.hasData }
     val weighIns = relativeStrength.weighInY
     IndustrialSectionCard(
@@ -279,6 +384,12 @@ private fun WholeBodyCard(frequency: TrainingFrequency?, relativeStrength: Relat
                 value = sessions?.sessions?.toString() ?: "—",
                 sub = sessions?.takeIf { !it.tooShortToRate }
                     ?.let { String.format(Locale.US, "%.1f / week", it.sessionsPerWeek) },
+                modifier = Modifier.weight(1f)
+            )
+            KpiColumn(
+                label = "Hard sets",
+                value = hardSets?.toString() ?: "—",
+                sub = "RPE ≥ ${formatRpe(HardSetConstants.RPE_THRESHOLD)}",
                 modifier = Modifier.weight(1f)
             )
             if (weighIns.isNotEmpty()) {
@@ -360,6 +471,17 @@ private fun EmptySectionText(text: String) {
 
 private fun bodyweightSub(weighIns: List<Float>): String =
     if (weighIns.size >= 2) formatSignedKg((weighIns.last() - weighIns.first()).toDouble()) else "kg"
+
+private fun formatE1rm(value: Float): String = String.format(Locale.US, "%.0f", value)
+
+private fun formatE1rmDelta(delta: Float): String {
+    val magnitude = String.format(Locale.US, "%.1f", abs(delta))
+    return when {
+        magnitude == "0.0" -> "±0"
+        delta > 0f -> "+$magnitude"
+        else -> "−$magnitude"
+    }
+}
 
 private val PROGRESS_DATE_FORMAT: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)

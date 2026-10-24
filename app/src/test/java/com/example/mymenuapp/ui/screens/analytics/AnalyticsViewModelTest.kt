@@ -9,6 +9,7 @@ import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.RpeSample
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.every
@@ -236,5 +237,59 @@ class AnalyticsViewModelTest {
             .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
         assertEquals(expected, vm.windowStart(ChartPeriod.LAST_6_MONTHS))
+    }
+
+    @Test
+    fun `key lift e1RM trend reports last minus first inside the period`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Bench Press", weight = 121.0, reps = 1, rpe = 10f, date = LocalDate.now().minusWeeks(2)),
+            RawPrSet(1L, "Bench Press", weight = 125.0, reps = 1, rpe = 10f, date = LocalDate.now().minusWeeks(1))
+        )
+
+        val vm = createVm()
+        vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
+        dispatcher.scheduler.runCurrent()
+
+        val trend = vm.uiState.value.keyLiftE1rm.getValue(1L)
+        assertEquals(listOf(121f, 125f), trend.series)
+        assertEquals(125f, trend.latest, 0.001f)
+        assertEquals(4.0f, trend.delta, 0.001f)
+    }
+
+    @Test
+    fun `key lift e1RM trend ignores sets outside the selected period`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Bench Press", weight = 200.0, reps = 1, rpe = 10f, date = LocalDate.now().minusWeeks(8)),
+            RawPrSet(1L, "Bench Press", weight = 121.0, reps = 1, rpe = 10f, date = LocalDate.now().minusWeeks(2)),
+            RawPrSet(1L, "Bench Press", weight = 125.0, reps = 1, rpe = 10f, date = LocalDate.now().minusWeeks(1))
+        )
+
+        val vm = createVm()
+        vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
+        dispatcher.scheduler.runCurrent()
+
+        val trend = vm.uiState.value.keyLiftE1rm.getValue(1L)
+        assertEquals(listOf(121f, 125f), trend.series)
+        assertEquals(4.0f, trend.delta, 0.001f)
+    }
+
+    @Test
+    fun `hard sets count only the period and treat a missing RPE as hard`() {
+        every { analyticsRepository.getRpeSamples(any(), any()) } returns flowOf(
+            listOf(
+                RpeSample(date = LocalDate.now().minusDays(1), actualRpe = 8f, targetRpe = 8f),
+                RpeSample(date = LocalDate.now().minusDays(2), actualRpe = null, targetRpe = 8f),
+                RpeSample(date = LocalDate.now().minusDays(3), actualRpe = 5f, targetRpe = 8f),
+                RpeSample(date = LocalDate.now().minusWeeks(6), actualRpe = 9f, targetRpe = 8f)
+            )
+        )
+
+        val vm = createVm()
+        vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(2, vm.uiState.value.hardSets)
     }
 }

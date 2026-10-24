@@ -21,6 +21,8 @@ import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.FormGapCalculator
+import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.OneRmTrend
 import com.example.mymenuapp.domain.OneRmTrendCalculator
 import com.example.mymenuapp.domain.ReadinessAdvisor
@@ -101,6 +103,12 @@ data class RotationInfo(
     val hasPreviousRotation: Boolean = false
 )
 
+/** One e1RM point per training day in the selected period, oldest first. */
+data class KeyLiftE1rmTrend(val series: List<Float> = emptyList()) {
+    val latest: Float get() = series.lastOrNull() ?: 0f
+    val delta: Float get() = if (series.size >= 2) series.last() - series.first() else 0f
+}
+
 data class AnalyticsUiState(
     // #2: rå y-span for strength-plottet, så skærmen kan vælge pænt kg-step.
     val strengthYRange: Pair<Float, Float>? = null,
@@ -134,11 +142,15 @@ data class AnalyticsUiState(
     val readinessChannels: ReadinessChannels = ReadinessChannels(),
     /** Whole-body RPE adherence over the period, against the equally long period before it. */
     val rpeAdherence: RpeAdherenceTrend = RpeAdherenceTrend(null, null),
+    /** Completed sets in the period at or above HardSetConstants.RPE_THRESHOLD; null until loaded. */
+    val hardSets: Int? = null,
     val frequency: TrainingFrequency? = null,
     // OC-03. Null when the period holds no completed session.
     val sessionDuration: SessionDuration? = null,
     /** Actual rep PRs for pinned key lifts shown in the OverallCard. */
     val keyLiftPrs: List<ActualRepPr> = emptyList(),
+    /** e1RM trend per key lift, keyed by exerciseId. Empty when the period holds no sets. */
+    val keyLiftE1rm: Map<Long, KeyLiftE1rmTrend> = emptyMap(),
     val isKeyLiftPickerVisible: Boolean = false,
     val pinnedKeyLiftIds: Set<Long> = emptySet(),
     /** B6: the sessions behind the strength curve, newest first. Exercise-scoped. */
@@ -577,14 +589,18 @@ class AnalyticsViewModel @Inject constructor(
             val fetchFrom = start.minusDays(ChronoUnit.DAYS.between(start, today) + 1)
             analyticsRepository.getRpeSamples(fetchFrom, today)
                 .map { samples ->
-                    RpeAdherenceCalculator.trend(
+                    val trend = RpeAdherenceCalculator.trend(
                         samples = samples,
                         currentStart = start,
                         today = today
                     )
+                    val hardSets = samples.count {
+                        !it.date.isBefore(start) && HardSetConstants.isHardSet(it.actualRpe)
+                    }
+                    trend to hardSets
                 }
-        }.flowOn(defaultDispatcher).onEach { trend ->
-            _uiState.update { it.copy(rpeAdherence = trend) }
+        }.flowOn(defaultDispatcher).onEach { (trend, hardSets) ->
+            _uiState.update { it.copy(rpeAdherence = trend, hardSets = hardSets) }
         }.launchIn(viewModelScope)
     }
 
@@ -660,17 +676,31 @@ class AnalyticsViewModel @Inject constructor(
 
                 // Bedste faktiske løft i perioden, ikke all-time (docs/redesign/owner_decisions.md #14).
                 val since = windowStart(period)
-                val prs = ActualRepPrCalculator.calculateAll(rawSets.filter { !it.date.isBefore(since) })
+                val periodSets = rawSets.filter { !it.date.isBefore(since) }
+                val prs = ActualRepPrCalculator.calculateAll(periodSets)
                 val prMap = prs.associateBy { it.exerciseId }
                 val orderedPrs = targetIds.mapNotNull { prMap[it] }
+                val trends = orderedPrs.associate { pr ->
+                    val daily = periodSets.filter { it.exerciseId == pr.exerciseId }
+                        .groupBy { it.date }
+                        .entries
+                        .sortedBy { it.key }
+                        .map { (_, sets) ->
+                            sets.maxOf {
+                                OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe).toFloat()
+                            }
+                        }
+                    pr.exerciseId to KeyLiftE1rmTrend(daily)
+                }
 
-                emit(orderedPrs to targetIds)
+                emit(Triple(orderedPrs, targetIds, trends))
             }
-        }.flowOn(ioDispatcher).onEach { (prs, activeIds) ->
+        }.flowOn(ioDispatcher).onEach { (prs, activeIds, trends) ->
             _uiState.update {
                 it.copy(
                     keyLiftPrs = prs,
-                    pinnedKeyLiftIds = activeIds
+                    pinnedKeyLiftIds = activeIds,
+                    keyLiftE1rm = trends
                 )
             }
         }.launchIn(viewModelScope)
