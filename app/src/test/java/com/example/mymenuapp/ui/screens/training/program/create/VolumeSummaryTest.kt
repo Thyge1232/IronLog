@@ -426,6 +426,32 @@ class VolumeSummaryTest {
     }
 
     @Test
+    fun `an empty day marked as rest day stays in the rotation instead of disappearing`() {
+        val marked = buildVolumeSummary(
+            days = listOf(
+                day("A", slot(sets = 4, MuscleGroup.QUADS)),
+                WorkoutDayDraft(name = "Rest", isRestDay = true)
+            ),
+            rawBaselines = mapOf(MuscleGroup.QUADS to 14),
+            hidden = emptySet(), restDaysRaw = -1, week = week(1.0f)
+        )
+        val unmarked = buildVolumeSummary(
+            days = listOf(
+                day("A", slot(sets = 4, MuscleGroup.QUADS)),
+                WorkoutDayDraft(name = "Rest")
+            ),
+            rawBaselines = mapOf(MuscleGroup.QUADS to 14),
+            hidden = emptySet(), restDaysRaw = -1, week = week(1.0f)
+        )
+
+        assertEquals(1, marked.trainingDays)
+        assertEquals(1, marked.restDays)
+        assertEquals(2, marked.rotationDays)
+        assertEquals(1, unmarked.trainingDays)
+        assertEquals(RotationCalculator.DEFAULT_LENGTH_DAYS, unmarked.rotationDays)
+    }
+
+    @Test
     fun `the teaser counts off and not trained from the ledger`() {
         // 4 straight + 3 back-offs = 7 planned; CHEST i bånd, BACK under → "7 sets · 1 off".
         val backOffSlot = ExerciseSlotDraft(

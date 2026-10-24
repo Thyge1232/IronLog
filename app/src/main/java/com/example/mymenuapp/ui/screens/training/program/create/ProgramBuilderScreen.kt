@@ -202,6 +202,7 @@ fun ProgramBuilderScreen(
             onOpenVolumeCockpit = viewModel::openVolumeCockpit,
             onToggleDayExpanded = viewModel::toggleDayExpanded,
             onUpdateDayName = viewModel::updateDayName,
+            onToggleRestDay = viewModel::toggleRestDay,
             onAddExercise = { dayId ->
                 navController.currentBackStackEntry?.savedStateHandle?.set("adding_to_day_id", dayId)
                 navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
@@ -584,6 +585,7 @@ fun ProgramBuilderContent(
                         },
                         onReorderDay = actions.onReorderDay,
                         onRenameDay = actions.onUpdateDayName,
+                        onToggleRestDay = actions.onToggleRestDay,
                         onRequestDeleteDay = actions.onRequestDeleteDay,
                         modifier = Modifier.padding(top = 4.dp)
                     )
