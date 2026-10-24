@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import android.app.Application
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -24,7 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", application = Application::class)
 class ProgramBuilderSemanticsTest {
 
     @get:Rule

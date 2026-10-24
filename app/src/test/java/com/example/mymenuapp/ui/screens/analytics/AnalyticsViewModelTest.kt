@@ -213,6 +213,23 @@ class AnalyticsViewModelTest {
     }
 
     @Test
+    fun `key lifts show the best lift inside the period when the all-time best is older`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Back Squat", weight = 150.0, reps = 3, rpe = 9f, date = LocalDate.now().minusWeeks(8)),
+            RawPrSet(1L, "Back Squat", weight = 120.0, reps = 5, rpe = 8f, date = LocalDate.now().minusWeeks(1))
+        )
+
+        val vm = createVm()
+        vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
+        dispatcher.scheduler.runCurrent()
+
+        val pr = vm.uiState.value.keyLiftPrs.single()
+        assertEquals(120.0, pr.weightKg, 0.001)
+        assertEquals(5, pr.reps)
+    }
+
+    @Test
     fun `6M period starts the window 26 weeks back on a Monday`() {
         val vm = createVm()
         val expected = LocalDate.now().minusWeeks(26)

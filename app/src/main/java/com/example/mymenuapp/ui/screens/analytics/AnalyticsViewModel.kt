@@ -658,9 +658,9 @@ class AnalyticsViewModel @Inject constructor(
                     emptyList()
                 }
 
-                val prs = ActualRepPrCalculator.calculateAll(rawSets)
-                    // PR = all-time; kun rækken vinduesfiltreres som PrCalculator.recent (docs/redesign/owner_decisions.md #7).
-                    .filter { !it.date.isBefore(windowStart(period)) }
+                // Bedste faktiske løft i perioden, ikke all-time (docs/redesign/owner_decisions.md #14).
+                val since = windowStart(period)
+                val prs = ActualRepPrCalculator.calculateAll(rawSets.filter { !it.date.isBefore(since) })
                 val prMap = prs.associateBy { it.exerciseId }
                 val orderedPrs = targetIds.mapNotNull { prMap[it] }
 
