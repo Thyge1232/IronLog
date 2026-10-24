@@ -43,7 +43,7 @@ h2{margin:0}
         </div>
       </div>
     </div>
-    <span style="font-size: 13px; color: #555D6B">* = udvidet rolle (ikke i M3). Værdierne hardcodes som darkColorScheme()/lightColorScheme() i Theme.kt (ingen generering). surfaceTint = primary. Kontrast målt med Raven.</span>
+    <span style="font-size: 13px; color: #555D6B">* = udvidet rolle (ikke i M3). Værdierne hardcodes som darkColorScheme()/lightColorScheme() i Theme.kt (ingen generering). surfaceTint = Transparent (ingen tonal overlay; dybde via surfCont.-trin). Kontrast målt med Raven.</span>
   </section>
 
   <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
@@ -142,16 +142,16 @@ class Component extends DCLogic {
         { c: '#808A99', k: 'Misset (planlagt, ikke udført)', v: 'ring med skråstreg i outline; neutral, ikke rød' },
         { c: '#A3AAB5', k: 'RPE vs plan', v: 'gennemsnitlig signeret afvigelse fra planlagt RPE (+0.2); "On plan" inden for dødzonen' },
         { c: '#2E3542', k: 'Valgt fane, periode, dag, fasechip', v: 'secondaryContainer + flueben; ikke-valgte transparente med outline-kant' },
-        { c: '#F5B83D', k: 'Advarsel — kun reel risiko', v: 'warning* + ikon: RPE ≥ 1 over plan, spring over ProgressionEngine-grænse, misset reps 2 pas i træk' },
+        { c: '#F5B83D', k: 'Advarsel — kun reel risiko', v: 'warning* + ikon: spring over ProgressionEngine-grænse, misset reps 2 pas i træk. RPE over plan er neutral tekst (+1 vs plan)' },
         { c: '#808A99', k: 'Afvigelse fra plan', v: 'neutral tekst, fx "−2,5 kg ift. plan" — RPE-regulering er ikke en fejl' },
         { c: '#FFB4AB', k: 'Fejl, slet', v: 'error; tilbagegang vises neutralt, ikke rødt' },
         { c: '#A3AAB5', k: 'Sættyper', v: 'B backoff · sprunget = overstreget i outline (opvarmning uden for scope, beslutning 9)' },
         { c: '#262B33', k: 'Timer-bar uden hvile', v: 'viser "Next: sæt 3 · 100 kg" + Start rest; samme højde, ingen layoutspring' },
         { c: '#1C2026', k: 'Flader (ens i begge temaer)', v: 'baggrund surface · kort surfaceContainer · celler Highest · timer-bar High' },
-        { c: '#30363F', k: 'Blokke (ordnet stige)', v: 'kun i Builderens blokoversigt: primaryContainer → mellemtone → primary = Akkum. → Intens. → Peak; Deload neutral; nuværende blok har flueben og navn' }
+        { c: '#30363F', k: 'Blokke (ordnet stige)', v: 'kun i Builderens blokoversigt: primaryContainer → primaryMid* (#2A5C9E mørk · #8DB4F0 lys; udvidet rolle) → primary = Akkum. → Intens. → Peak; Deload neutral; nuværende blok har flueben og navn' }
       ],
       type: [
-        { sample: '1:42', size: '36px', w: 800, wd: '130%', spec: 'timer 36/40 · 800' },
+        { sample: '1:42', size: '36px', w: 800, wd: '130%', spec: 'timer 36/40 · 800 · tnum' },
         { sample: '100  6  8', size: '24px', w: 800, wd: '118%', spec: 'aktiv celle 24/28 · 800 · tnum' },
         { sample: 'Push A', size: '32px', w: 650, wd: '120%', spec: 'headline 32/40 · 650' },
         { sample: 'Push · Pull · Legs', size: '28px', w: 650, wd: '115%', spec: 'headline-S 28/36 · 650' },
@@ -170,7 +170,7 @@ class Component extends DCLogic {
         { k: 'Kun M3-roller', v: 'Aldrig rå hex; pressed/disabled som alpha af en rolle. Udvidet: warning.' },
         { k: 'Status aldrig kun farve', v: 'Form eller tekst bærer betydningen: cirkel/firkant/cookie, navngivne blokke, ikon på advarsel.' },
         { k: 'Tommelzone', v: 'Handlinger under logning i nederste halvdel: timer-bar, sæt-knap til højre.' },
-        { k: 'Fortryd frem for bekræft', v: 'Ingen dialog under træning; slet og færdig fortrydes via snackbar.' },
+        { k: 'Fortryd frem for bekræft', v: 'Ingen dialog under træning; slet, færdig og Advance til næste uge fortrydes via snackbar. Dialog kun ved blokskifte (Start Peak) og gendannelse.' },
         { k: 'Touch 48 / 56dp', v: '48dp minimum; 56dp på sæt færdigt, steppere, timer-knapper og FAB (flyder med ens skygge på alle skærme).' },
         { k: 'Kontrast', v: 'Tekst 4,5:1; kg/reps/RPE ≥ 7:1 (undtagen færdige sæt, dæmpet med vilje: ≥ 4,5:1); stor tekst (≥ 24px / ≥ 18,66px fed) 3:1; ringe, ikoner og kanter ≥ 3:1 mod fladen (outline, aldrig outlineVariant).' },
         { k: 'Næste sæt har højest kontrast', v: 'Færdige sæt dæmpes; aktivt sæt bredest og størst.' },

@@ -45,7 +45,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
   <div style="flex-grow: 1"></div>
 
-  <section role="group" aria-label="Edit set" style="padding: 16px 16px 24px; border-radius: 28px 28px 0 0; background: {{p.toolbar}}; border-top: {{p.cardBorder}}; display: flex; flex-direction: column; gap: 12px">
+  <section role="group" aria-label="Edit set" style="padding: 16px 16px 24px; border-radius: 28px 28px 0 0; background: {{p.toolbar}}; border-top: {{p.cardBorder}}; display: flex; flex-direction: column; gap: 12px"><span aria-hidden="true" style="align-self: center; width: 36px; height: 4px; border-radius: 2px; background: {{p.outline}}; margin-top: -8px"></span>
     <div role="group" aria-label="Field" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px">
       <sc-for list="{{fields}}" as="f" hint-placeholder-count="3">
         <button aria-pressed="{{f.sel}}" style="height: 48px; box-sizing: border-box; border-radius: {{f.r}}; background: {{f.bg}}; color: {{f.fg}}; border: {{f.edge}}; font-size: 14px; font-weight: 650; display: flex; align-items: center; justify-content: center; gap: 4px">
