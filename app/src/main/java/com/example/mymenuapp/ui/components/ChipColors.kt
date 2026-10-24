@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SlateGray
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -128,7 +127,7 @@ internal fun IronLogFilterChip(
         shape = RoundedCornerShape(50),
         colors = colors,
         // CH-01: tonal flade bærer uvalgt affordance; deaktiveret beholder kanten (A14).
-        border = if (enabled) null else BorderStroke(1.dp, SlateGray)
+        border = if (enabled) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     )
 }
 

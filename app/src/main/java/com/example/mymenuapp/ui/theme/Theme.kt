@@ -1,17 +1,13 @@
 package com.example.mymenuapp.ui.theme
 
 import android.app.Activity
-import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Composable
@@ -24,7 +20,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -51,92 +46,106 @@ val DataFontFamily = FontFamily(
     Font(R.font.jetbrains_mono_bold, FontWeight.Bold)
 )
 
-val SteelBlue = Color(0xFF2563EB)
-val SteelBlueDark = Color(0xFF1D4ED8)
-val SteelBlueLight = Color(0xFF3B82F6)
-val Graphite = Color(0xFF374151)
-val GraphiteLight = Color(0xFF4B5563)
-val GraphiteDark = Color(0xFF1F2937)
-val SignalOrange = Color(0xFFF97316)
-val SignalRed = Color(0xFFDC2626)
-val SignalRedDark = Color(0xFFF87171)
-val SignalGreen = Color(0xFF16A34A)
-val SignalAmber = Color(0xFFF59E0B)
-val SignalYellow = Color(0xFFEAB308)
-val PureWhite = Color(0xFFFFFFFF)
+val WarningDark = Color(0xFFF5B83D)
+val WarningLight = Color(0xFF8A5A00)
+val OnWarningDark = Color(0xFF3D2A00)
+val OnWarningLight = Color(0xFFFFFFFF)
+val WarningContainerDark = Color(0xFF4A3800)
+val WarningContainerLight = Color(0xFFFFE08A)
+val OnWarningContainerDark = Color(0xFFFFE08A)
+val OnWarningContainerLight = Color(0xFF2B1D00)
 
-val OffWhite = Color(0xFFF3F4F6)
-val SurfaceVariantLight = Color(0xFFF3F4F6)
-val LightGray = Color(0xFFD1D5DB)
-val MediumGray = Color(0xFF9CA3AF)
-val SlateGray = Color(0xFF6B7280)
-val DividerHairline = SlateGray.copy(alpha = 0.65f)
-val DarkGray = Color(0xFF4B5563)
-val Charcoal = Color(0xFF111827)
-val SurfaceLight = Color(0xFFFFFFFF)
+val warning: Color
+    @Composable get() = if (isDark) WarningDark else WarningLight
+
+val onWarning: Color
+    @Composable get() = if (isDark) OnWarningDark else OnWarningLight
+
+val warningContainer: Color
+    @Composable get() = if (isDark) WarningContainerDark else WarningContainerLight
+
+val onWarningContainer: Color
+    @Composable get() = if (isDark) OnWarningContainerDark else OnWarningContainerLight
+
+val activeCell: Color
+    @Composable get() = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.10f)
 
 private val LightColorScheme = lightColorScheme(
-    primary = SteelBlue,
-    onPrimary = PureWhite,
-    primaryContainer = Color(0xFFDBEAFE),
-    onPrimaryContainer = SteelBlueDark,
-    secondary = Graphite,
-    onSecondary = PureWhite,
-    secondaryContainer = GraphiteLight,
-    onSecondaryContainer = PureWhite,
-    tertiary = GraphiteLight,
-    onTertiary = PureWhite,
-    tertiaryContainer = Color(0xFFE5E7EB),
-    onTertiaryContainer = GraphiteDark,
-    background = Color(0xFFE9ECF0),
-    onBackground = Charcoal,
-    surface = SurfaceLight,
-    onSurface = Charcoal,
-    surfaceVariant = SurfaceVariantLight,
-    onSurfaceVariant = Graphite,
-    error = SignalRed,
-    onError = PureWhite,
-    outline = LightGray,
-    outlineVariant = DividerHairline,
-    inverseSurface = GraphiteDark,
-    inverseOnSurface = PureWhite,
+    primary = Color(0xFF1560D0),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDCE9FF),
+    onPrimaryContainer = Color(0xFF0B3A80),
+    inversePrimary = Color(0xFF4C9AFF),
+    secondary = Color(0xFF4F5B6E),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFD3DEEE),
+    onSecondaryContainer = Color(0xFF1A2433),
+    tertiary = Color(0xFF0B7A53),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFC9F2E0),
+    onTertiaryContainer = Color(0xFF0B5A3D),
+    error = Color(0xFFBA1A1A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
+    background = Color(0xFFF9FAFB),
+    onBackground = Color(0xFF14171C),
+    surface = Color(0xFFF9FAFB),
+    onSurface = Color(0xFF14171C),
+    surfaceVariant = Color(0xFFE6E9EE),
+    onSurfaceVariant = Color(0xFF555D6B),
+    surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFF2A2F36),
+    inverseOnSurface = Color(0xFFEEF1F5),
+    outline = Color(0xFF6F7787),
+    outlineVariant = Color(0xFFC3C8D0),
+    scrim = Color(0xFF000000),
+    surfaceDim = Color(0xFFD9DEE5),
+    surfaceBright = Color(0xFFF9FAFB),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFAFAFB),
-    surfaceContainer = Color(0xFFF3F4F6),
-    surfaceContainerHigh = Color(0xFFECEEF1),
-    surfaceContainerHighest = Color(0xFFE5E7EB),
+    surfaceContainerLow = Color(0xFFF3F5F8),
+    surfaceContainer = Color(0xFFE6E9EE),
+    surfaceContainerHigh = Color(0xFFDEE3EA),
+    surfaceContainerHighest = Color(0xFFD5DBE3),
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = SteelBlueLight,
-    onPrimary = Charcoal,
-    primaryContainer = Color(0xFF1E3A5F),
-    onPrimaryContainer = Color(0xFFBFDBFE),
-    secondary = GraphiteLight,
-    onSecondary = PureWhite,
-    secondaryContainer = GraphiteDark,
-    onSecondaryContainer = PureWhite,
-    tertiary = GraphiteLight,
-    onTertiary = PureWhite,
-    tertiaryContainer = Color(0xFF374151),
-    onTertiaryContainer = OffWhite,
-    background = Color(0xFF0F0F0F),
-    onBackground = OffWhite,
-    surface = Color(0xFF1A1A1A),
-    onSurface = OffWhite,
-    surfaceVariant = Color(0xFF262626),
-    onSurfaceVariant = MediumGray,
-    error = SignalRedDark,
-    onError = Color(0xFF450A0A),
-    outline = Graphite,
-    outlineVariant = DividerHairline,
-    inverseSurface = OffWhite,
-    inverseOnSurface = Charcoal,
-    surfaceContainerLowest = Color(0xFF0F0F0F),
-    surfaceContainerLow = Color(0xFF1A1A1A),
-    surfaceContainer = Color(0xFF1F1F1F),
-    surfaceContainerHigh = Color(0xFF262626),
-    surfaceContainerHighest = Color(0xFF2E2E2E),
+    primary = Color(0xFF4C9AFF),
+    onPrimary = Color(0xFF04203F),
+    primaryContainer = Color(0xFF0E2A4A),
+    onPrimaryContainer = Color(0xFFBFDCFF),
+    inversePrimary = Color(0xFF1560D0),
+    secondary = Color(0xFFB7C3D6),
+    onSecondary = Color(0xFF213041),
+    secondaryContainer = Color(0xFF2E3542),
+    onSecondaryContainer = Color(0xFFDCE4F0),
+    tertiary = Color(0xFF34D399),
+    onTertiary = Color(0xFF032A1C),
+    tertiaryContainer = Color(0xFF0F3B2C),
+    onTertiaryContainer = Color(0xFF6EE7B7),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    background = Color(0xFF121418),
+    onBackground = Color(0xFFE6E8EC),
+    surface = Color(0xFF121418),
+    onSurface = Color(0xFFE6E8EC),
+    surfaceVariant = Color(0xFF1C2026),
+    onSurfaceVariant = Color(0xFFA3AAB5),
+    surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFFE6E8EC),
+    inverseOnSurface = Color(0xFF2A2F36),
+    outline = Color(0xFF808A99),
+    outlineVariant = Color(0xFF3A404A),
+    scrim = Color(0xFF000000),
+    surfaceDim = Color(0xFF121418),
+    surfaceBright = Color(0xFF363C45),
+    surfaceContainerLowest = Color(0xFF0D0F12),
+    surfaceContainerLow = Color(0xFF171A1F),
+    surfaceContainer = Color(0xFF1C2026),
+    surfaceContainerHigh = Color(0xFF262B33),
+    surfaceContainerHighest = Color(0xFF30363F),
 )
 
 private val IronLogTypography = Typography(
@@ -293,16 +302,16 @@ val IronLogHeroValue = TextStyle(
 
 
 private val IronLogShapes = androidx.compose.material3.Shapes(
-    small = RoundedCornerShape(4.dp),
-    medium = RoundedCornerShape(8.dp),
-    large = RoundedCornerShape(12.dp)
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(28.dp)
 )
 
 val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 val DialogShape = RoundedCornerShape(28.dp)
-val PillShape = CircleShape
+val PillShape = RoundedCornerShape(999.dp)
 val SheetSectionShape = RoundedCornerShape(16.dp)
-val SetCellShape = RoundedCornerShape(10.dp)
+val SetCellShape = RoundedCornerShape(12.dp)
 val SheetGutter = 20.dp
 
 val SheetContainer: Color
@@ -316,7 +325,7 @@ val DialogContainer: Color
 
 /** Scrim: 0,40 lyst / 0,60 mørkt. */
 val SheetScrim: Color
-    @Composable get() = Color.Black.copy(alpha = if (isDark) 0.60f else 0.40f)
+    @Composable get() = MaterialTheme.colorScheme.scrim.copy(alpha = if (isDark) 0.60f else 0.40f)
 
 val PrimaryActionHeight = 56.dp
 val SecondaryActionHeight = 48.dp
@@ -348,11 +357,17 @@ val AccentBarWidth = 4.dp
 val RowPaddingCompact = 8.dp
 
 
-val CardHairlineLight = LightGray.copy(alpha = 0.65f)
-val CardHairlineDark = Graphite.copy(alpha = 0.55f)
 val CardHairline: Color
-    @Composable
-    get() = if (isDark) CardHairlineDark else CardHairlineLight
+    @Composable get() = MaterialTheme.colorScheme.outlineVariant
+
+val DividerHairline: Color
+    @Composable get() = MaterialTheme.colorScheme.outlineVariant
+
+val ControlBorder: Color
+    @Composable get() = MaterialTheme.colorScheme.outline
+
+val MenuBorder: BorderStroke
+    @Composable get() = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
 
 
 /** Kortskygge: kun lyst tema. Se DESIGN.md Elevation. */
@@ -360,27 +375,22 @@ val CardShadowElevation: Dp
     @Composable get() = if (isDark) 0.dp else 2.dp
 
 
-val TextBlueLight = Color(0xFF1E40AF)
-val TextBlueDark = Color(0xFF93C5FD)
+// onPrimaryContainer som statisk par: AiExportScreen bruger TextBlue i buildAnnotatedString.
+val TextBlueLight = Color(0xFF0B3A80)
+val TextBlueDark = Color(0xFFBFDCFF)
 val TextBlue: Color
     @Composable
     get() = if (isDark) TextBlueDark else TextBlueLight
 
+val PureWhite: Color
+    @Composable get() = MaterialTheme.colorScheme.onTertiary
 
-val ControlBorderLight = DarkGray
-val ControlBorderDark = MediumGray
-val ControlBorder: Color
-    @Composable
-    get() = if (isDark) ControlBorderDark else ControlBorderLight
-
-
-val MenuBorder = BorderStroke(1.dp, SlateGray)
 
 /** Subtil 1dp overkant på sticky bund-bars i mørkt tema. */
 @Composable
 fun Modifier.footerTopEdge(): Modifier {
     if (!isDark) return this
-    val color = SlateGray
+    val color = MaterialTheme.colorScheme.outline
     return this.drawWithContent {
         drawContent()
         val stroke = 1.dp.toPx()
@@ -394,60 +404,35 @@ fun Modifier.footerTopEdge(): Modifier {
 }
 
 
-/** Topbarens "IL"-logo flise tilpasset begge temaer. */
-val LogoTileLight = SteelBlue
-val LogoTileDark = TextBlueDark
 val LogoTile: Color
-    @Composable
-    get() = if (isDark) LogoTileDark else LogoTileLight
+    @Composable get() = MaterialTheme.colorScheme.primary
 
 
 val IronLogCompactShape = RoundedCornerShape(6.dp)
 
-val NeutralActionContainer = SlateGray
+val NeutralActionContainer: Color
+    @Composable get() = MaterialTheme.colorScheme.secondaryContainer
 
-// K12: On-tint signalfarver til tekst og ikoner på 12-15% container tints.
-val SignalGreenOnTintLight  = Color(0xFF166534)
-val SignalGreenOnTintDark   = Color(0xFF4ADE80)
-val SignalAmberOnTintLight  = Color(0xFF92400E)
-val SignalAmberOnTintDark   = Color(0xFFFBBF24)
-val SignalRedOnTintLight    = Color(0xFF991B1B)
-val SignalRedOnTintDark     = Color(0xFFF87171)
 val SignalGreenOnTint: Color
-    @Composable
-    get() = if (isDark) SignalGreenOnTintDark else SignalGreenOnTintLight
+    @Composable get() = MaterialTheme.colorScheme.onTertiaryContainer
 val SignalAmberOnTint: Color
-    @Composable
-    get() = if (isDark) SignalAmberOnTintDark else SignalAmberOnTintLight
+    @Composable get() = onWarningContainer
 val SignalRedOnTint: Color
-    @Composable
-    get() = if (isDark) SignalRedOnTintDark else SignalRedOnTintLight
+    @Composable get() = MaterialTheme.colorScheme.onErrorContainer
 
-val SelectionBlueOnTintLight = Color(0xFF1E40AF)
-val SelectionBlueOnTintDark  = Color(0xFFBFDBFE)
 val SelectionBlueOnTint: Color
-    @Composable
-    get() = if (isDark) SelectionBlueOnTintDark else SelectionBlueOnTintLight
-
-val BlockAccumulationLight = Color(0xFFBFDBFE)
-val BlockAccumulationDark = SteelBlueDark
-val BlockIntensificationLight = Color(0xFFFED7AA)
-val BlockIntensificationDark = Color(0xFF7C2D12)
-val BlockPeakLight = Color(0xFFFECACA)
-val BlockPeakDark = Color(0xFF7F1D1D)
-val BlockDeloadLight = Color(0xFFBBF7D0)
-val BlockDeloadDark = Color(0xFF14532D)
+    @Composable get() = MaterialTheme.colorScheme.onPrimaryContainer
 
 @Composable
 fun blockAccent(block: BlockType): Color = when (block) {
-    BlockType.ACCUMULATION -> if (isDark) BlockAccumulationDark else BlockAccumulationLight
-    BlockType.INTENSIFICATION -> if (isDark) BlockIntensificationDark else BlockIntensificationLight
-    BlockType.PEAK -> if (isDark) BlockPeakDark else BlockPeakLight
-    BlockType.DELOAD -> if (isDark) BlockDeloadDark else BlockDeloadLight
+    BlockType.ACCUMULATION -> MaterialTheme.colorScheme.primaryContainer
+    BlockType.INTENSIFICATION -> warningContainer
+    BlockType.PEAK -> MaterialTheme.colorScheme.errorContainer
+    BlockType.DELOAD -> MaterialTheme.colorScheme.tertiaryContainer
 }
 
-/** Tekst på [blockAccent]; hvid på 900-niveau, kul på 200-niveau (≥6,7:1). */@Composable
-fun blockAccentContent(): Color = if (isDark) PureWhite else Charcoal
+@Composable
+fun blockAccentContent(): Color = MaterialTheme.colorScheme.onSurface
 
 
 // ═════════════════════════════════════════════════════════════════
@@ -468,10 +453,10 @@ private const val SIGNAL_TINT_ALPHA = 0.12f
 
 @Composable
 fun signalPalette(role: SignalRole): SignalPalette = when (role) {
-    SignalRole.SUCCESS -> SignalGreen.let {
+    SignalRole.SUCCESS -> MaterialTheme.colorScheme.tertiary.let {
         SignalPalette(it, it.copy(alpha = SIGNAL_TINT_ALPHA), SignalGreenOnTint, null)
     }
-    SignalRole.WARNING -> SignalAmber.let {
+    SignalRole.WARNING -> warning.let {
         SignalPalette(it, it.copy(alpha = SIGNAL_TINT_ALPHA), SignalAmberOnTint, null)
     }
     SignalRole.DANGER -> MaterialTheme.colorScheme.error.let {
@@ -485,40 +470,27 @@ fun signalPalette(role: SignalRole): SignalPalette = when (role) {
     )
 }
 
-private val VolumeLowLight = Color(0xFFB91C1C)
-private val VolumeMidLight = Color(0xFFA16207)
-private val VolumeHighLight = Color(0xFF15803D)
-private val VolumeOverLight = Color(0xFFC2410C)
-
 @Composable
 fun volumeRampColor(progress: Float): Color {
-    val dark = isDark
-    val low = if (dark) SignalRed else VolumeLowLight
-    val mid = if (dark) SignalYellow else VolumeMidLight
-    val high = if (dark) SignalGreen else VolumeHighLight
-    val over = if (dark) SignalOrange else VolumeOverLight
+    val scheme = MaterialTheme.colorScheme
+    val low = scheme.error
+    val mid = warning
+    val high = scheme.tertiary
     return when {
-        progress <= 0f -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-        progress > 1.3f -> over
+        progress <= 0f -> scheme.onSurface.copy(alpha = 0.7f)
+        progress > 1.3f -> warning
         progress < 0.5f -> lerp(low, mid, progress * 2f)
         else -> lerp(mid, high, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
     }
 }
 
-private val HeatLowLight = Color(0xFFB91C1C)
-private val HeatMidLight = Color(0xFFA16207)
-private val HeatHighLight = Color(0xFF15803D)
-private val HeatLowDark = SignalRedDark
-private val HeatMidDark = SignalYellow
-private val HeatHighDark = Color(0xFF22C55E)
-
 /** Farve for muskel-heatmap celle baseret på [intensity]. */
 @Composable
 fun heatRampColor(intensity: Float, emptyColor: Color): Color {
-    val dark = isDark
-    val low = if (dark) HeatLowDark else HeatLowLight
-    val mid = if (dark) HeatMidDark else HeatMidLight
-    val high = if (dark) HeatHighDark else HeatHighLight
+    val scheme = MaterialTheme.colorScheme
+    val low = scheme.error
+    val mid = warning
+    val high = scheme.tertiary
     return when {
         intensity <= 0f -> emptyColor
         intensity < 0.5f -> lerp(low, mid, intensity * 2f)
@@ -545,17 +517,9 @@ private val isDark: Boolean
 @Composable
 fun IronLogTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
+    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
 
     val view = LocalView.current
     if (!view.isInEditMode) {

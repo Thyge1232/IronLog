@@ -290,28 +290,17 @@ tasks.register("checkDesignSync") {
                 .find(block)?.groupValues?.get(1)?.uppercase()
         }
 
-        // Spec-navn → kode-tokens (samme farve, to navne). Enhver kandidat med samme hex tæller.
-        val alias = mapOf(
-            "primary" to listOf("SteelBlue"),
-            "primary-light" to listOf("SteelBlueLight"),
-            "primary-dark" to listOf("SteelBlueDark"),
-            "graphite" to listOf("Graphite"),
-            "graphite-light" to listOf("GraphiteLight"),
-            "graphite-dark" to listOf("GraphiteDark"),
-            "charcoal" to listOf("Charcoal"),
-            "slate-gray" to listOf("SlateGray"),
-            "signal-green" to listOf("SignalGreen"),
-            "signal-orange" to listOf("SignalOrange"),
-            "signal-red" to listOf("SignalRed"),
-            "signal-amber" to listOf("SignalAmber"),
-            "signal-yellow" to listOf("SignalYellow"),
-            "bg-dark" to listOf("Dark:background"),
-            "surface-dark" to listOf("Dark:surface"),
-            "surface-variant-dark" to listOf("Dark:surfaceVariant"),
-            "bg-light" to listOf("Light:background"),
-            "surface-light" to listOf("Light:surface", "SurfaceLight"),
-            "surface-variant-light" to listOf("Light:surfaceVariant", "SurfaceVariantLight")
-        )
+        // Fundament-roller: dark-*/light-* → skema-rollen; warning-rollerne er udvidede tokens.
+        fun camelRole(kebab: String): String = kebab.split("-").let { parts ->
+            parts.first() + parts.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercase) }
+        }
+        val alias: Map<String, List<String>> = specColors.keys.associateWith { key ->
+            val mode = key.substringBefore('-')
+            val prefix = if (mode == "dark") "Dark" else "Light"
+            val role = camelRole(key.substringAfter('-'))
+            val token = role.replaceFirstChar(Char::uppercase) + prefix
+            listOf(if (role.startsWith("warning") || role.startsWith("onWarning")) token else "$prefix:$role")
+        }
 
         fun codeHex(lookup: String): String? = when {
             lookup.startsWith("Dark:") -> schemeHex(darkScheme, lookup.removePrefix("Dark:"))
