@@ -7,6 +7,7 @@ import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Settings
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
@@ -146,7 +147,7 @@ fun IronLogScaffold(navController: NavHostController) {
     val showBottomBar = when {
         isOnEditExercise -> false
         isOnBuilderGraph -> !builderNavHidden
-        else -> logNavVisible
+        else -> true
     }
 
 
@@ -203,6 +204,15 @@ fun IronLogScaffold(navController: NavHostController) {
         )
     }
     val hazeState = remember { HazeState() }
+
+    // Determine if we're on a root tab (Log, Programs, Library, Analytics)
+    val isOnRootTab = currentDestination?.hierarchy?.any { it ->
+        it.hasRoute(Screen.WorkoutUnified::class) ||
+        it.hasRoute(Screen.ProgramList::class) ||
+        it.hasRoute(Screen.ExerciseLibrary::class) ||
+        it.hasRoute(Screen.Analytics::class)
+    } == true
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -351,6 +361,30 @@ fun IronLogScaffold(navController: NavHostController) {
 
                 )
 
+            } else if (isOnRootTab) {
+                // Root tabs (Programs, Library, Analytics) get a Settings gear icon in the top bar
+                val title = when {
+                    currentDestination?.hasRoute(Screen.ProgramList::class) == true || currentDestination?.hasRoute(Screen.ProgramOverview::class) == true -> "Program"
+                    currentDestination?.hasRoute(Screen.ExerciseLibrary::class) == true || currentDestination?.hasRoute(Screen.EditExercise::class) == true -> "Exercises"
+                    currentDestination?.hasRoute(Screen.Analytics::class) == true || currentDestination?.hasRoute(Screen.AiExport::class) == true -> "Progress"
+                    else -> ""
+                }
+                CompactIndustrialTopBar(
+                    title = title,
+                    actions = {
+                        IconButton(
+                            onClick = { navController.navigate(Screen.Settings) },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                Lucide.Settings,
+                                contentDescription = "Settings",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                )
             }
         },
 
@@ -398,10 +432,6 @@ fun IronLogScaffold(navController: NavHostController) {
                                 // AI Coach Studio åbnes fra Analytics-tandhjulet og skal lyse Analytics.
                                 BottomNavDestination.Analytics -> currentDestination?.hierarchy?.any {
                                     it.hasRoute(Screen.Analytics::class) || it.hasRoute(Screen.AiExport::class)
-                                } == true
-                                BottomNavDestination.Settings -> currentDestination?.hierarchy?.any {
-                                    it.hasRoute(Screen.Settings::class) ||
-                                            it.hasRoute(Screen.Backup::class)
                                 } == true
                                 else -> currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
                             }
