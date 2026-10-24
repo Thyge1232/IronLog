@@ -53,7 +53,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.AccentBarWidth
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -195,13 +194,13 @@ internal fun IronLogRow(
     }
 }
 
-// #2: recency/status er prosa → Inter, ikke mono (K13). 12sp Normal, onSurfaceVariant (≈8,8:1 på background).
+// #2: recency/status er prosa → body-S, ikke label. 12sp, onSurfaceVariant (≈8,8:1 på background).
 @Composable
 internal fun RowStatus(text: String) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium.copy(
-            // design-rules:allow K13-fontsize — 12sp Inter Normal med bodyMedium 20sp lineHeight (K5-beslutning udestår).
+            // design-rules:allow K13-fontsize — 12sp med bodyMedium 20sp lineHeight (K5-beslutning udestår).
             fontSize = 12.sp,
             fontWeight = FontWeight.Normal
         ),
@@ -386,7 +385,7 @@ internal fun RowInstruction(text: String) {           // log-kort targetDisplay 
 
 @Composable
 internal fun RowMeta(text: String) {                  // collapsed preview, brand 3. linje
-    // labelSmall er allerede DataFontFamily + "tnum" i Theme.kt — intet redundant copy (K5)
+    // labelSmall bærer altid Roboto Flex + "tnum" fra Theme.kt — intet redundant copy (K5)
     Text(
         text = text,
         style = MaterialTheme.typography.labelSmall,

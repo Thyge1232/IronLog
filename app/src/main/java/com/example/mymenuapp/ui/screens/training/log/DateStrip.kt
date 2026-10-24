@@ -23,7 +23,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.DayLabel
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SignalGreenOnTint
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -89,10 +88,7 @@ fun DateStrip(
                     )
                     Text(
                         text = date.dayOfMonth.toString(),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = DataFontFamily,
-                            fontFeatureSettings = "tnum"
-                        ),
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = textColor
                     )

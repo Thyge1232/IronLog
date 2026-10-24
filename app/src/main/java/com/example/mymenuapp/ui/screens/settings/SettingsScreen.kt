@@ -50,7 +50,6 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.RowChevron
 import java.util.Locale
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -228,10 +227,7 @@ private fun ValuePicker(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = label(current),
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum"
-                ),
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -250,10 +246,7 @@ private fun ValuePicker(
                     text = {
                         Text(
                             text = label(option),
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
-                            )
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     },
                     onClick = {

@@ -84,7 +84,6 @@ import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -549,11 +548,7 @@ fun ProgramBuilderContent(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = "RPE ${weekConfig.baseRpe}",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFamily = DataFontFamily,
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.Bold
-                                    ),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis

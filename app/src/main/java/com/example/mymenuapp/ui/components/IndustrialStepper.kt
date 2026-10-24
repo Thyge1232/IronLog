@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardHairline
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PressedStateAlpha
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -99,11 +98,7 @@ internal fun IndustrialStepperCard(
                 )
                 Text(
                     value,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     textAlign = TextAlign.Center,
                     // Fixed so the value cannot shift the buttons as it gains a digit.
                     modifier = Modifier.width(40.dp)

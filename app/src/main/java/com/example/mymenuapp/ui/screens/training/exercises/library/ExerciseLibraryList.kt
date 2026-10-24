@@ -289,7 +289,7 @@ fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null
     IronLogGroupHeader(title = title.replace("_", " "), trailing = {
         RowCountBadge(filteredCount)
         Spacer(Modifier.width(4.dp))
-        // #12: prose → Inter (RowStatus), ikke mono (RowMeta).
+        // #12: prose → RowStatus, ikke RowMeta.
         RowStatus(if (showSplit) "/ $totalCount\u00A0$unitLabel" else unitLabel)
     })
 }

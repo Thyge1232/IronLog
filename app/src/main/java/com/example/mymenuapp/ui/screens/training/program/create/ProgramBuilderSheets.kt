@@ -63,12 +63,10 @@ import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
-import com.example.mymenuapp.ui.components.monoDigits
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.ControlBorder
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
 import com.example.mymenuapp.ui.theme.SheetContainer
@@ -309,11 +307,7 @@ private fun Metric(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueStyle: TextStyle = MaterialTheme.typography.labelLarge.copy(
-        fontFamily = DataFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontFeatureSettings = "tnum"
-    )
+    valueStyle: TextStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
 ) {
     Column(modifier = modifier) {
         Text(
@@ -693,11 +687,7 @@ private fun PeriodizationBand(current: ProgramPeriodization) {
                 ) {
                     Text(
                         text = cycleWeek.weekInBlock.toString(),
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = DataFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = blockAccentContent(),
                         maxLines = 1
                     )
@@ -762,11 +752,7 @@ private fun PeriodizationDetail(
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
             color = labelColor
         )
-        val valueStyle = MaterialTheme.typography.titleMedium.copy(
-            fontFamily = DataFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontFeatureSettings = "tnum"
-        )
+        val valueStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -911,11 +897,8 @@ internal fun PreviewRow(
             shape = IronLogCompactShape
         ) {
             Text(
-                monoDigits(value),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold
-                ),
+                value,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             )

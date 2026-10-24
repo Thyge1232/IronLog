@@ -31,7 +31,6 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -120,10 +119,7 @@ internal fun RestTimerBar(
                                 text = {
                                     Text(
                                         text = String.format(Locale.US, "%d:%02d", preset / 60, preset % 60),
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = DataFontFamily,
-                                            fontFeatureSettings = "tnum"
-                                        ),
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = if (selectedDuration == preset) FontWeight.Bold
                                         else FontWeight.Normal
                                     )

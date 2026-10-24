@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.theme.CardShadowElevation
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -118,10 +117,7 @@ private fun MuscleVolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
             )
             Text(
                 text = "${row.planned}/${row.chain.target}",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum"
-                ),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
