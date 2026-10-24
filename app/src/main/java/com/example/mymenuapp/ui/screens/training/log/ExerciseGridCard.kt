@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.EquipmentType
+import com.example.mymenuapp.domain.PlateCalculator
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.RowChevron
@@ -54,6 +55,7 @@ import com.example.mymenuapp.ui.components.RowInstruction
 import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.program.create.tagLabel
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
@@ -128,6 +130,25 @@ fun ExerciseGridCard(
         backoffTargetSuffix(item.progressionStrategy)
     }
     val targetRx = remember(item.targetDisplay) { item.targetDisplay?.removePrefix("→ ") }
+    val targetWeightKg = remember(
+        item.exercise.nextSessionTargetWeight, item.exercise.targetWeight
+    ) {
+        item.exercise.nextSessionTargetWeight?.takeIf { it > 0.0 } ?: item.exercise.targetWeight
+    }
+    val plateLine = remember(item.template?.equipment, targetWeightKg) {
+        if (item.template?.equipment != EquipmentType.BARBELL ||
+            targetWeightKg == null || targetWeightKg <= PlateCalculator.BAR_KG
+        ) {
+            null
+        } else {
+            val breakdown = PlateCalculator.calculate(targetWeightKg)
+            val plateText = breakdown.perSideKg.joinToString(" · ") { formatWeight(it) }
+            val remainderText = breakdown.remainderPerSideKg.takeIf { it > 0.0 }
+                ?.let { "+ ${formatWeight(it)} kg" }
+            "Per side " + listOfNotNull(plateText.takeIf { it.isNotEmpty() }, remainderText)
+                .joinToString(" ")
+        }
+    }
     val nextSessionDisplay = remember(
         isReadOnly, item.exercise.nextSessionTargetWeight, item.exercise.nextSessionTargetReps,
         item.exercise.nextSessionTargetRpe, item.sets
@@ -245,6 +266,15 @@ fun ExerciseGridCard(
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
                                     }
+                                }
+                                plateLine?.let { line ->
+                                    Text(
+                                        text = line,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
