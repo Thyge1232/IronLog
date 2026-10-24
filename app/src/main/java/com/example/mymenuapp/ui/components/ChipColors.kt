@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -42,23 +43,7 @@ import com.example.mymenuapp.ui.theme.perform
 @Composable
 internal fun ironLogChipColors(): SelectableChipColors =
     FilterChipDefaults.filterChipColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        // A14: M3-default gav 2,31:1 lyst / 3,03:1 mørkt; valgene er indhold, ikke dekoration.
-        // Målt her: 9,37:1 lyst, 5,96:1 mørkt.
-        disabledSelectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-
-@Composable
-internal fun ironLogSecondaryChipColors(): SelectableChipColors =
-    FilterChipDefaults.filterChipColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        containerColor = Color.Transparent,
         labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
         iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
@@ -69,8 +54,21 @@ internal fun ironLogSecondaryChipColors(): SelectableChipColors =
         disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
-// UI2-#16: valgt tilstand ejes af komponenten — fast 18dp-flueben og Bold label.
-// Kaldsteder må kun sende leadingIcon, når ikonet ikke er et flueben (fx kalender).
+@Composable
+internal fun ironLogSecondaryChipColors(): SelectableChipColors =
+    FilterChipDefaults.filterChipColors(
+        containerColor = Color.Transparent,
+        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        disabledSelectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
+// Fluebenet ejes af komponenten: kaldesteder må kun sende leadingIcon til ikoner, der ikke er et flueben.
 private val ChipCheckIconSize = 18.dp
 
 @Composable
@@ -82,12 +80,9 @@ internal fun IronLogFilterChip(
     multiSelect: Boolean = false,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
-    // A1: fluebenet lyver på den removable chip — hele gruppen er valgt per
-    // definition, og et tryk sletter i stedet for at slå fra.
+    // Removable chip: false — gruppen er valgt per definition, og et tryk sletter.
     showSelectedCheck: Boolean = true,
-    // A3: 38dp er nok til at vælge en periode, ikke til at slette.
     minHeight: Dp = ChipMinHeight,
-    // A10: læsbar men ikke redigerbar, når Strength Trend er fravalgt.
     enabled: Boolean = true,
     colors: SelectableChipColors = ironLogChipColors()
 ) {
@@ -109,7 +104,6 @@ internal fun IronLogFilterChip(
             onClick()
         },
         label = {
-            // #ID 8: Tvinger 100% vertikal midter-justering af tekst-labelen
             Box(contentAlignment = Alignment.Center) {
                 CompositionLocalProvider(
                     LocalTextStyle provides LocalTextStyle.current.copy(
@@ -126,8 +120,7 @@ internal fun IronLogFilterChip(
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
         colors = colors,
-        // CH-01: tonal flade bærer uvalgt affordance; deaktiveret beholder kanten (A14).
-        border = if (enabled) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = if (selected && enabled) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     )
 }
 

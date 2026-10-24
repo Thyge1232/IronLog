@@ -105,7 +105,7 @@ internal fun IronLogConfirmDialog(
 private fun DialogIcon(imageVector: ImageVector, destructive: Boolean) {
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .background(
                 if (destructive) MaterialTheme.colorScheme.errorContainer
@@ -117,7 +117,7 @@ private fun DialogIcon(imageVector: ImageVector, destructive: Boolean) {
             imageVector = imageVector,
             contentDescription = null,
             tint = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(24.dp)
         )
     }
 }
