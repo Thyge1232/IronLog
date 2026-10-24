@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today — C1 light</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{p.bg}}; color: {{p.text}}; font-family: 'Roboto Flex', sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
+  <header style="padding: 16px 16px 12px; display: flex; justify-content: space-between; align-items: center">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 14px; color: {{p.muted}}">Fri 24 Oct · Week 3 of 4</span>
+      <h1 style="margin: 0; font-size: 32px; font-weight: 700; font-stretch: 120%; letter-spacing: -0.01em">Push A</h1>
+    </div>
+    <button aria-label="Settings" style="width: 48px; height: 48px; border-radius: 16px; background: {{p.high}}; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{p.muted}}" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>
+    </button>
+  </header>
+
+  <section style="margin: 0 16px 12px; padding: 16px; border-radius: 28px; background: {{p.timerBg}}; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <div style="display: flex; flex-direction: column">
+        <span style="font-size: 13px; font-weight: 500; color: {{p.timerLabel}}">Rest · next set 3</span>
+        <span style="font-size: 48px; font-weight: 800; font-stretch: 130%; line-height: 1.05; color: {{p.timer}}">1:42</span>
+      </div>
+      <div style="display: flex; gap: 4px">
+        <button style="height: 48px; padding: 0 16px; border-radius: 24px 6px 6px 24px; background: {{plus}}; color: {{p.text}}; font-size: 14px; font-weight: 600">+30s</button>
+        <button style="height: 48px; padding: 0 16px; border-radius: 6px 24px 24px 6px; background: {{p.primary}}; color: {{p.onPrimary}}; font-size: 14px; font-weight: 700">Skip</button>
+      </div>
+    </div>
+    <svg width="326" height="10" viewBox="0 0 326 10" aria-hidden="true"><path d="{{wave}}" fill="none" stroke="{{p.timer}}" stroke-width="4" stroke-linecap="round"></path><path d="M210 5 H322" stroke="{{p.outline}}" stroke-width="4" stroke-linecap="round"></path></svg>
+  </section>
+
+  <section style="margin: 0 16px; padding: 16px 12px 8px 16px; border-radius: 28px; background: {{p.surface}}">
+    <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px">
+      <div style="display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 18px; font-weight: 650">Bench Press</span>
+        <span style="font-size: 13px; color: {{p.muted}}">Barbell · 4 × 6 @ 8</span>
+      </div>
+      <span style="height: 32px; padding: 0 12px; border-radius: 8px; background: {{p.high}}; color: {{p.muted}}; font-size: 13px; font-weight: 600; display: flex; align-items: center">2 / 4</span>
+    </div>
+    <sc-for list="{{sets}}" as="s" hint-placeholder-count="4">
+      <div style="display: grid; grid-template-columns: 28px repeat(3, minmax(0, 1fr)) 48px; gap: 8px; align-items: center; height: 56px">
+        <span style="font-size: 13px; font-weight: 600; color: {{p.muted}}">{{s.n}}</span>
+        <span style="height: 44px; box-sizing: border-box; border-radius: 12px; background: {{s.cell}}; border: {{s.edge}}; color: {{s.fg}}; font-size: 18px; font-weight: {{s.w}}; display: flex; align-items: center; justify-content: center">{{s.kg}}</span>
+        <span style="height: 44px; box-sizing: border-box; border-radius: 12px; background: {{s.cell}}; border: {{s.edge}}; color: {{s.fg}}; font-size: 18px; font-weight: {{s.w}}; display: flex; align-items: center; justify-content: center">{{s.reps}}</span>
+        <span style="height: 44px; box-sizing: border-box; border-radius: 12px; background: {{s.cell}}; border: {{s.edge}}; color: {{s.fg}}; font-size: 18px; font-weight: {{s.w}}; display: flex; align-items: center; justify-content: center">{{s.rpe}}</span>
+        <button aria-label="Mark set done" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center">
+          <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="{{s.shape}}" fill="{{s.fill}}" fill-opacity="{{s.fo}}" stroke="{{s.ring}}" stroke-width="2"></path><path d="M13 20l5 5 9-10" fill="none" stroke="{{s.tick}}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+        </button>
+      </div>
+    </sc-for>
+  </section>
+
+  <div style="margin: 12px 16px 0; display: flex; flex-direction: column; gap: 4px">
+    <sc-for list="{{rest}}" as="e" hint-placeholder-count="2">
+      <div style="height: 64px; box-sizing: border-box; padding: 0 16px; border-radius: {{e.r}}; background: {{p.surface}}; display: flex; justify-content: space-between; align-items: center">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 16px; font-weight: 600">{{e.name}}</span>
+          <span style="font-size: 13px; color: {{p.muted}}">{{e.meta}}</span>
+        </div>
+        <span style="font-size: 14px; font-weight: 600; color: {{p.muted}}">{{e.prog}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="flex-grow: 1"></div>
+  <nav style="height: 80px; background: {{p.surface}}; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: 12px; font-weight: 600">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+      <a href="#" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: {{t.fg}}">
+        <span style="width: 56px; height: 32px; border-radius: 16px; background: {{t.pill}}; display: flex; align-items: center; justify-content: center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.fg}}" stroke-width="2" aria-hidden="true"><path d="{{t.d}}"></path></svg>
+        </span>{{t.label}}</a>
+    </sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["blue","blueLight","amber","mono"],"default":"blueLight"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var P = {
+      blue: { bg: '#121418', surface: '#1C2026', high: '#262B33', text: '#E6E8EC', muted: '#A3AAB5', outline: '#3A404A',
+        primary: '#4C9AFF', onPrimary: '#04203F', timerBg: '#0E2A4A', timerLabel: '#BFDCFF', timer: '#4C9AFF', done: '#34D399',
+        activeCell: 'rgba(76,154,255,0.16)', plus: '#16365C', navPill: '#2E3542' },
+      blueLight: { bg: '#EEF1F5', surface: '#FFFFFF', high: '#E3E7ED', text: '#14171C', muted: '#555D6B', outline: '#C3C8D0',
+        primary: '#1F6FE5', onPrimary: '#FFFFFF', timerBg: '#DCE9FF', timerLabel: '#0B3A80', timer: '#1F6FE5', done: '#0F9D6B',
+        activeCell: 'rgba(31,111,229,0.10)', plus: '#C7DBFF', navPill: '#DDE3EC' },
+      amber: { bg: '#141414', surface: '#1F1F1F', high: '#2A2A2A', text: '#EDEDED', muted: '#A8A8A8', outline: '#3D3D3D',
+        primary: '#F59E0B', onPrimary: '#1F1300', timerBg: '#3D2A05', timerLabel: '#FCD9A0', timer: '#F59E0B', done: '#22C55E' },
+      mono: { bg: '#0F0F11', surface: '#18181B', high: '#27272A', text: '#FAFAFA', muted: '#A1A1AA', outline: '#3F3F46',
+        primary: '#FAFAFA', onPrimary: '#0F0F11', timerBg: '#18181B', timerLabel: '#A1A1AA', timer: '#7DD3FC', done: '#6EE7B7' }
+    };
+    var p = P[this.props.variant ?? 'blueLight'] || P.blue;
+    var poly = function (k, amp, rot) {
+      var pts = [];
+      for (var i = 0; i <= 72; i++) {
+        var a = i / 72 * Math.PI * 2, r = 16 * (1 + amp * Math.cos(k * a + rot));
+        pts.push((20 + r * Math.cos(a)).toFixed(2) + ' ' + (20 + r * Math.sin(a)).toFixed(2));
+      }
+      return 'M' + pts.join(' L') + 'Z';
+    };
+    var cookie = poly(9, 0.09, 0), square = poly(4, 0.07, Math.PI), circle = poly(1, 0, 0);
+    var w = [];
+    for (var x = 4; x <= 200; x += 4) w.push(x + ' ' + (5 + 3 * Math.sin(x / 8)).toFixed(2));
+    var done = { cell: 'transparent', edge: '0', fg: p.muted, w: 500, shape: cookie, fill: p.done, fo: '0.16', ring: 'none', tick: p.done };
+    var act = { cell: p.activeCell || p.high, edge: '2px solid ' + p.primary, fg: p.text, w: 700, shape: square, fill: 'none', fo: '1', ring: p.primary, tick: 'none' };
+    var todo = { cell: p.high, edge: '0', fg: p.text, w: 600, shape: circle, fill: 'none', fo: '1', ring: p.outline, tick: 'none' };
+    var tab = function (label, d, on) { return { label: label, d: d, fg: on ? p.text : p.muted, pill: on ? (p.navPill || p.high) : 'transparent' }; };
+    return {
+      p: p,
+      plus: p.plus || p.high,
+      wave: 'M' + w.join(' L'),
+      sets: [
+        Object.assign({ n: '1', kg: '100', reps: '6', rpe: '7.5' }, done),
+        Object.assign({ n: '2', kg: '100', reps: '6', rpe: '8' }, done),
+        Object.assign({ n: '3', kg: '100', reps: '6', rpe: '8' }, act),
+        Object.assign({ n: '4', kg: '100', reps: '6', rpe: '8' }, todo)
+      ],
+      rest: [
+        { name: 'Incline DB Press', meta: 'Dumbbell · 3 × 10 @ 8', prog: '0/3', r: '20px 20px 6px 6px' },
+        { name: 'Cable Fly', meta: 'Cable · Life Fitness · 3 × 12', prog: '0/3', r: '6px 6px 20px 20px' }
+      ],
+      tabs: [
+        tab('Today', 'M4 12h3l3-8 4 16 3-8h3', true),
+        tab('Program', 'M4 5h16M4 12h16M4 19h10', false),
+        tab('Exercises', 'M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12', false),
+        tab('Progress', 'M4 20V10M10 20V4M16 20v-7M22 20H2', false)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

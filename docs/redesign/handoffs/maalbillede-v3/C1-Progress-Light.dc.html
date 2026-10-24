@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Progress — C1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}
+h1,h2{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{p.bg}}; color: {{p.text}}; font-family: 'Roboto Flex', sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
+  <header style="padding: 16px 16px 12px; display: flex; justify-content: space-between; align-items: center">
+    <h1 style="font-size: 32px; font-weight: 700; font-stretch: 120%; letter-spacing: -0.01em">Progress</h1>
+    <button aria-label="Settings" style="width: 48px; height: 48px; border-radius: 16px; background: {{p.high}}; display: flex; align-items: center; justify-content: center">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{p.muted}}" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"></path></svg>
+    </button>
+  </header>
+
+  <div role="group" aria-label="Period" style="margin: 0 16px 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
+    <sc-for list="{{windows}}" as="w" hint-placeholder-count="4">
+      <button aria-pressed="{{w.sel}}" style="height: 48px; border-radius: {{w.r}}; background: {{w.bg}}; color: {{w.fg}}; font-size: 14px; font-weight: 600">{{w.name}}</button>
+    </sc-for>
+  </div>
+
+  <section style="margin: 0 16px 12px; padding: 16px; border-radius: 28px; background: {{p.surface}}; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <h2 style="font-size: 18px; font-weight: 650">Key lifts</h2>
+      <span style="font-size: 13px; color: {{p.muted}}">e1RM · 12 weeks</span>
+    </div>
+    <sc-for list="{{lifts}}" as="l" hint-placeholder-count="3">
+      <div style="display: grid; grid-template-columns: minmax(0, 1fr) 96px 72px; gap: 12px; align-items: center; height: 56px">
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 16px; font-weight: 600">{{l.name}}</span>
+          <span style="font-size: 13px; color: {{p.muted}}">{{l.sub}}</span>
+        </div>
+        <svg width="96" height="32" viewBox="0 0 96 32" role="img" aria-label="{{l.aria}}"><polyline points="{{l.points}}" fill="none" stroke="{{l.line}}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>
+        <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+          <span style="font-size: 18px; font-weight: 700">{{l.value}}<span style="font-size: 12px; font-weight: 500; color: {{p.muted}}"> kg</span></span>
+          <span style="font-size: 13px; font-weight: 600; color: {{l.dc}}">{{l.delta}}</span>
+        </div>
+      </div>
+    </sc-for>
+  </section>
+
+  <section style="margin: 0 16px 12px; padding: 16px; border-radius: 28px; background: {{p.surface}}; display: flex; flex-direction: column; gap: 4px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 4px">
+      <h2 style="font-size: 18px; font-weight: 650">Personal records</h2>
+      <span style="font-size: 13px; color: {{p.muted}}">best e1RM</span>
+    </div>
+    <sc-for list="{{prs}}" as="r" hint-placeholder-count="3">
+      <div style="display: flex; align-items: center; gap: 12px; height: 48px">
+        <span style="height: 24px; padding: 0 8px; border-radius: 8px; background: {{p.prBg}}; color: {{p.prFg}}; font-size: 12px; font-weight: 700; display: flex; align-items: center">PR</span>
+        <span style="flex-grow: 1; font-size: 16px; font-weight: 500">{{r.name}}</span>
+        <span style="font-size: 16px; font-weight: 650">{{r.set}}</span>
+        <span style="width: 48px; text-align: right; font-size: 13px; color: {{p.muted}}">{{r.date}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <section style="margin: 0 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+    <sc-for list="{{kpis}}" as="k" hint-placeholder-count="3">
+      <div style="padding: 12px; border-radius: 20px; background: {{p.surface}}; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-size: 12px; font-weight: 600; color: {{p.muted}}">{{k.label}}</span>
+        <span style="font-size: 24px; font-weight: 750">{{k.value}}</span>
+        <span style="font-size: 12px; color: {{p.muted}}">{{k.sub}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <div style="flex-grow: 1"></div>
+  <div style="padding: 0 16px 12px">
+    <button style="width: 100%; height: 48px; border-radius: 24px; background: {{p.plus}}; color: {{p.text}}; font-size: 14px; font-weight: 600">Ask the coach about these 12 weeks</button>
+  </div>
+  <nav style="height: 80px; background: {{p.surface}}; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: 12px; font-weight: 600">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+      <a href="#" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: {{t.fg}}">
+        <span style="width: 56px; height: 32px; border-radius: 16px; background: {{t.pill}}; display: flex; align-items: center; justify-content: center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.fg}}" stroke-width="2" aria-hidden="true"><path d="{{t.d}}"></path></svg>
+        </span>{{t.label}}</a>
+    </sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["blue","blueLight"],"default":"blueLight"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var P = {
+      blue: { bg: '#121418', surface: '#1C2026', high: '#262B33', text: '#E6E8EC', muted: '#A3AAB5', primary: '#4C9AFF', onPrimary: '#04203F',
+        plus: '#16365C', navPill: '#2E3542', up: '#34D399', flat: '#A3AAB5', prBg: '#0F3B2C', prFg: '#6EE7B7' },
+      blueLight: { bg: '#EEF1F5', surface: '#FFFFFF', high: '#E3E7ED', text: '#14171C', muted: '#555D6B', primary: '#1F6FE5', onPrimary: '#FFFFFF',
+        plus: '#C7DBFF', navPill: '#DDE3EC', up: '#0B7A53', flat: '#555D6B', prBg: '#C9F2E0', prFg: '#0B5A3D' }
+    };
+    var p = P[this.props.variant ?? 'blueLight'] || P.blue;
+    var names = ['4W', '12W', '6M', '1Y'];
+    var windows = names.map(function (n, i) {
+      var sel = n === '12W';
+      var r = i === 0 ? '24px 6px 6px 24px' : (i === 3 ? '6px 24px 24px 6px' : '6px');
+      return { name: n, sel: sel ? 'true' : 'false', r: r, bg: sel ? p.primary : p.high, fg: sel ? p.onPrimary : p.text };
+    });
+    var tab = function (label, d, on) { return { label: label, d: d, fg: on ? p.text : p.muted, pill: on ? p.navPill : 'transparent' }; };
+    return {
+      p: p,
+      windows: windows,
+      lifts: [
+        { name: 'Bench Press', sub: 'top set 100 × 8', value: '125', delta: '+4.0', dc: p.up, line: p.primary, points: '2,26 18,24 34,22 50,20 66,17 82,14 94,10', aria: 'Rising from 121 to 125 kg' },
+        { name: 'Back Squat', sub: 'top set 130 × 6', value: '156', delta: '+6.5', dc: p.up, line: p.primary, points: '2,28 18,25 34,23 50,18 66,16 82,12 94,8', aria: 'Rising from 149.5 to 156 kg' },
+        { name: 'Deadlift', sub: 'top set 160 × 5', value: '185', delta: '±0', dc: p.flat, line: p.muted, points: '2,14 18,15 34,13 50,14 66,15 82,14 94,14', aria: 'Flat at 185 kg' }
+      ],
+      prs: [
+        { name: 'Back Squat', set: '130 × 6', date: '18 Oct' },
+        { name: 'Bench Press', set: '100 × 8', date: '16 Oct' },
+        { name: 'Barbell Row', set: '80 × 10', date: '9 Oct' }
+      ],
+      kpis: [
+        { label: 'Sessions', value: '31', sub: '2.6 / week' },
+        { label: 'Hard sets', value: '412', sub: 'RPE ≥ 7' },
+        { label: 'Bodyweight', value: '82.4', sub: 'kg · −0.8' }
+      ],
+      tabs: [
+        tab('Today', 'M4 12h3l3-8 4 16 3-8h3', false),
+        tab('Program', 'M4 5h16M4 12h16M4 19h10', false),
+        tab('Exercises', 'M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12', false),
+        tab('Progress', 'M4 20V10M10 20V4M16 20v-7M22 20H2', true)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
