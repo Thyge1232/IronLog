@@ -124,7 +124,6 @@ en dræbt proces kan genskabe både hviletimer og sessionens starttidspunkt.
 | Komponent | Hvorfor det er centralt |
 |---|---|
 | `WorkoutSessionViewModel.kt` (3.438 l., **15 afhængigheder**, 59 offentlige funktioner) | Ejer hele LOG-skærmen: sidecache, aktivt input, numpad, timer, survey, undo, reorder, kopiering. Rører du dens konstruktør, brækker `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest` og `IronLogScaffold.kt:103` |
-| `AnalyticsScreen.kt` (3.765 l.) | Projektets største fil. `AnalyticsViewModel` (1.243 l., 8 afhængigheder) dækkes af `AnalyticsViewModelTest` |
 | `LoggingRepository` (694 l.) | Alle skrivninger til en session. Seks `db.withTransaction`-blokke. Brugt af 2 VM'er + loaderen |
 | `AnalyticsRepository` (920 l.) + `AnalyticsDao` (780 l.) | Alle tal på Whole Body OG i AI-eksporten. `IMPORT_CUTOFF = 2026-04-23` gælder hver forespørgsel der kræver `isCompleted` |
 | `di/DatabaseModule.kt` | Databasen, 6 DAO'er og `@Named("ironlog_json") Json`. `Json`-konfigurationen bestemmer, om `progressionStrategyJson` overhovedet kan afkodes |
@@ -147,7 +146,7 @@ Adskilt i **fakta** (målt) og **inferens** (min tolkning).
 UI-model. Da `WorkoutSessionViewModel` samtidig bruger `AnalyticsCalculator`, er der en ægte
 tovejsafhængighed mellem de to filer. Tilsvarende importerer `domain/ReadinessAdvisor.kt:3`
 `StagnationStatus`/`StagnationTrigger`/`StagnationReading`, der er erklæret i
-`data/repository/AnalyticsRepository.kt` (`domain/BlockOutcome.kt` blev reduceret til `NBSP` i `f8dfec5`). Kotlin tillader det inden for ét modul —
+`data/repository/AnalyticsRepository.kt`. Kotlin tillader det inden for ét modul —
 det ville brække med det samme, hvis `domain` blev et selvstændigt Gradle-modul.
 
 **ViewModel springer repository-laget over.**
