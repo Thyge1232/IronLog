@@ -115,7 +115,7 @@ sealed class AnalyticsEvent {
 }
 
 private data class SelectionInfo(
-    val period: ChartPeriod, val exerciseId: Long?, val startDate: LocalDate
+    val period: ChartPeriod, val exerciseId: Long?, val startDate: LocalDate, val today: LocalDate
 )
 
 
@@ -166,8 +166,8 @@ class AnalyticsViewModel @Inject constructor(
     // sit between two measurements.
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupRelativeStrengthFlow() {
-        val selectionFlow = combine(_selectedPeriod, _selectedExercise) { period, exId ->
-            SelectionInfo(period, exId, windowStart(period))
+        val selectionFlow = combine(_selectedPeriod, _selectedExercise, _today) { period, exId, today ->
+            SelectionInfo(period, exId, windowStart(period), today)
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
@@ -182,7 +182,7 @@ class AnalyticsViewModel @Inject constructor(
                 pointsFlow,
                 analyticsRepository.getBodyweightInRange(
                     sel.startDate.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
-                    today()
+                    sel.today
                 )
             ) { points, weighIns ->
                 RelativeStrengthCalculator.compute(
@@ -190,7 +190,7 @@ class AnalyticsViewModel @Inject constructor(
                     weighIns = weighIns,
                     startDate = sel.startDate,
                     periodWeeks = sel.period.weeks,
-                    today = today()
+                    today = sel.today
                 )
             }.flowOn(defaultDispatcher)
         }.onEach { trend ->
@@ -201,17 +201,18 @@ class AnalyticsViewModel @Inject constructor(
     // Whole-body, period-scoped hard sets: missing RPE resolves to 8.0 (HardSetConstants).
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupRpeAdherenceFlow() {
-        _selectedPeriod.flatMapLatest { period ->
-            val start = windowStart(period)
-            analyticsRepository.getRpeSamples(start, today())
-                .map { samples ->
-                    samples.count {
-                        !it.date.isBefore(start) && HardSetConstants.isHardSet(it.actualRpe)
+        combine(_selectedPeriod, _today) { period, today -> period to today }
+            .flatMapLatest { (period, today) ->
+                val start = windowStart(period)
+                analyticsRepository.getRpeSamples(start, today)
+                    .map { samples ->
+                        samples.count {
+                            !it.date.isBefore(start) && HardSetConstants.isHardSet(it.actualRpe)
+                        }
                     }
-                }
-        }.flowOn(defaultDispatcher).onEach { hardSets ->
-            _uiState.update { it.copy(hardSets = hardSets) }
-        }.launchIn(viewModelScope)
+            }.flowOn(defaultDispatcher).onEach { hardSets ->
+                _uiState.update { it.copy(hardSets = hardSets) }
+            }.launchIn(viewModelScope)
     }
 
     // Ends at today: days that have not happened are not rest days.
@@ -238,8 +239,9 @@ class AnalyticsViewModel @Inject constructor(
         combine(
             userPreferencesRepository.getPinnedKeyLiftIds(),
             trainingProgramRepository.getActiveProgramFlow(),
-            _selectedPeriod
-        ) { pinnedIds, program, period ->
+            _selectedPeriod,
+            _today
+        ) { pinnedIds, program, period, _ ->
             Triple(pinnedIds, program, period)
         }.flatMapLatest { (pinnedIds, program, period) ->
             flow {
@@ -374,7 +376,7 @@ class AnalyticsViewModel @Inject constructor(
 
     // Waits on _allExercises so a PR never renders with an unresolved name.
     private fun setupPrFlow() {
-        combine(_allPrs, _selectedPeriod, _allExercises) { prs, period, exercises ->
+        combine(_allPrs, _selectedPeriod, _allExercises, _today) { prs, period, exercises, _ ->
             if (exercises.isEmpty()) return@combine emptyList()
             val names = exercises.associate { it.id to it.name }
             PrCalculator.recent(prs, since = windowStart(period), limit = PR_CARD_LIMIT)

@@ -285,8 +285,10 @@ class AnalyticsViewModelTest {
 
         clockDate = today.plusDays(1)
         vm.refreshToday()
+        dispatcher.scheduler.runCurrent()
 
         assertEquals(today.plusDays(1), vm.uiState.value.today)
+        coVerify(exactly = 1) { analyticsRepository.getRpeSamples(any(), today.plusDays(1)) }
     }
 
     @Test
