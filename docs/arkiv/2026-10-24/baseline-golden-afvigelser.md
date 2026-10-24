@@ -1,0 +1,10 @@
+# Arkiv: golden-afvigelser (fra `docs/baseline.md` §3, 2026-10-24)
+
+| Målt | Røde goldens | Kommando | Årsag | Re-record når |
+|---|---|---|---|---|
+| 2026-10-24 | **0 / 85** (runde 2: 11 re-recordet, beslutning 15) | `verifyRoborazziDebug` i fuld port (`1131 tests, 0 failed`) | `recordRoborazziDebug` (15 ændrede + 15 nye; JVM-exit 1 efter skrivning, verify grøn) | næste redesign-runde |
+| 2026-10-24 | **30** (15 ændrede / 70 + 15 nye uden golden) | `verifyRoborazziDebug` via fuld port på `redesign` @ `c023fc8` | runde 1 målbillede v1. Ændrede: analytics, exercise-library, program-builder (3), program-list (4), workout-calendar, workout-session-active (hver ×2 tema). Nye: nav-bottom/topbar (5), program-builder-edit-sheet (2), redesign-progression/periodization (4), progress-screen (2), workout-session-collapsed (2) | ejer godkender runde 1 (RD-R5/beslutning 11) |
+| 2026-10-22 | **0 / 70** | `./gradlew verifyRoborazziDebug` (`1061 tests, 0 failed`) | `recordRoborazziDebug` (test-JVM crashede efter skrivning af 68 PNG; verify grøn) | hver redesign-flade re-recordes, når dens runde er godkendt |
+| 2026-10-22 | **68 / 70** | `verifyDesign` via `testDebugUnitTest` (`1061 tests, 69 failed`, heraf 68 screenshot) | + SL runde 2 (sheet-skal bund-inset, `IronLogSheetScreenshotTest` 2 nye røde) + MN-05 menuflade | ingen planlagt — runde 2-QA/re-record droppet (ejer 2026-10-22) |
+| 2026-10-21 | **66 / 70** | `verifyDesign` via `testDebugUnitTest` (`1059 tests, 66 failed`; `sl-sheet-*` grønne) | UI-fase 1–4 + SL-løft fase A/B (sheet-/dialogskal på tværs af skærme) | slut-QA SL runde 2 (ejerbeslutning 2026-10-20/21) |
+| 2026-10-20 | **60 / 66** | `./gradlew verifyRoborazziDebug` (`1051 tests, 60 failed`) | UI-fase 1–4 (2026-10-17) ændrede tokens/flader uden re-record; diffs tilsigtede (stikprøve `tokens-light`, `workout-session-active-dark`) | redesign-runderne er landet (ejerbeslutning 2026-10-20) |
