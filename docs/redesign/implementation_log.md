@@ -22,6 +22,14 @@
 | S4 | Progress + AI export | `C1-Progress`, `C1-AI-Export`, `C1-AI-Export-Picker` | `ui/screens/analytics/**` | som S1 | K2, R3 | [ÅBEN] |
 | S5 | Settings, Backup, gendannelse | `C1-Settings`, `C1-Backup`, `C1-Dialog-Restore` | `ui/screens/settings/**` | som S1 | K2 | [ÅBEN] |
 
+**K2-plan (2026-10-25, mandat #28; ét Flash-spor `agents/k2-skeletter` fra `redesign`, ≤ ~400 l.):** ark/dialog-form og drag handle passer allerede (`Theme.kt:293-296`, `IronLogBottomSheet.kt:113-121`); trin:
+1. Valg-chips: valgt `secondaryContainer` + flueben, ikke-valgt transparent + `outline`-kant (#22; `C1-Log-Empty-Past`) — `ChipColors.kt:43-130`; kaldsteder uændrede.
+2. Dialog: ikon 48dp i `errorContainer` ved destruktiv, knapper 48dp (`C1-Dialog-Restore`) — `IronLogConfirmDialog.kt:46-120`.
+3. Skelet: `surface`-flader med kort-kant og tavlens radier (`C1-Log-Loading`) — `Skeleton.kt:41-145`; 300 ms-reglen (`Fundament` "Skelet") uændret.
+4. Tom: 72dp cirkel + `primaryContainer`-knap (`C1-Log-Empty-*`) — `EmptyStates.kt:39-92`.
+5. Goldens chips/tom/skelet mørk+lys i `IronLogSheetScreenshotTest.kt`. Accept: `detect_antipatterns.py` 0; fuld port efter fletning; nye/røde goldens = tavlen → `[AUTO-BESLUTTET]` (#28); mutation: chip-valgt → `primaryContainer` giver røde chip-goldens.
+Fravalg K2: raw `AlertDialog` i 4 skærmfiler og skærmspecifik brug (S1–S5); shimmer (`Skeleton.kt:30`).
+
 Fravalg: opvarmningssæt (beslutning 9); uden for C1: statistik pr. øvelse i Progress, Import AI-fanen, første kørsel uden program, restore-fejl.
 
 ## Åbne kandidater (kode)
