@@ -53,8 +53,6 @@ import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import androidx.compose.ui.semantics.contentDescription
-// LX20: delt scrollAwareFadeEdges fra ui/components/FadeEdges.kt; kaldet sætter absolut bredde.
-// Se docs/arkiv/2026-08-09/ledgers/modelsheet-loggings/implementation_log.md (LX20).
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -84,7 +82,6 @@ fun NoWorkoutContent(
     onGoToToday: () -> Unit
 ) {
     val formatter = remember(date) { DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH) }
-    // LX27 (Q2): ét navneord — "Workout" overalt (ikke "session").
     val title = "Rest day"
     val formattedDate = date.format(formatter)
     val subtitle = if (!programName.isNullOrBlank()) "$programName · $formattedDate"

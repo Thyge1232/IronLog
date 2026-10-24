@@ -37,16 +37,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
 
-/** FinishWorkoutBar: Taktil bundknap til afslutning af aktiv træningssession. */
 @Composable
 internal fun FinishWorkoutBar(
     onFinish: () -> Unit,
@@ -69,7 +67,6 @@ internal fun FinishWorkoutBar(
     }
 }
 
-/** RestTimerBar: Viser aktiv nedtælling og presets til hviletimeren. */
 @Composable
 internal fun RestTimerBar(
     secondsRemaining: Int,
@@ -85,7 +82,6 @@ internal fun RestTimerBar(
     val ss = secondsRemaining % 60
     val timeText = String.format(Locale.US, "%d:%02d", mm, ss)
 
-    // Forudindstillede hvileintervaller (sekunder), synkroniseres med brugerpræferencer.
     val presets = remember { listOf(60, 90, 120, 180, 240) }
 
     Surface(
@@ -94,7 +90,6 @@ internal fun RestTimerBar(
             .fillMaxWidth()
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
     ) {
-        // Kompakt enkeltrække med dropdown til skift af hvileinterval.
         Box(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
@@ -201,7 +196,6 @@ private fun TimerPresetChip(
         border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = modifier.height(SecondaryActionHeight)
     ) {
-        // fillMaxHeight + padding i stedet for fillMaxSize mod layout-forskydning.
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp)
@@ -237,7 +231,6 @@ private fun CompactTimerButton(
     onClick: () -> Unit,
     secondary: Boolean = false
 ) {
-    // Skip bruger tertiaryContainer for balanceret tonal hierarki mod primaryContainer.
     Surface(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,

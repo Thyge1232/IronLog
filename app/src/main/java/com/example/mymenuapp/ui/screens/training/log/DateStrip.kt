@@ -55,14 +55,11 @@ import java.util.Locale
 
 private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 
-/** Owner's cap on the day-type label; an ellipsis marks a cut (LX18). */
 private const val DayTypeMaxChars = 7
 
-/** Caps the label and appends "…", so a cut is never silent. */
 internal fun capDayTypeLabel(label: String, maxChars: Int = DayTypeMaxChars): String =
     if (label.length > maxChars) label.take(maxChars) + "…" else label
 
-/** One cell's footprint, scaled with the type scale so three text lines still fit. */
 private val DateStripItemWidth = 72.dp
 
 @Composable
@@ -79,7 +76,6 @@ fun DateStrip(
     dayLabels: Map<LocalDate, DayLabel>,
     onDateSelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
-    /** Tapping the selected day opens the jump-to-date dialog (B11). */
     onSelectedDateTapped: (() -> Unit)? = null,
 ) {
     val visibleDatesCount = 90
@@ -97,12 +93,11 @@ fun DateStrip(
     var isFirst by remember { mutableStateOf(true) }
     val (cellWidth, cellHeight) = dateStripCellSize()
 
-    // Vi beholder BoxWithConstraints for at få viewport-bredden synkront og undgå 1-frame "flash"
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
 
         val viewportWidthPx = with(density) { maxWidth.toPx() }.toInt()
         val itemWidthPx = with(density) { cellWidth.toPx() }.toInt()
-        val paddingPx = with(density) { 16.dp.toPx() }.toInt() // Din contentPadding fra LazyRow
+        val paddingPx = with(density) { 16.dp.toPx() }.toInt()
 
         val centerOffset = (viewportWidthPx - itemWidthPx) / 2
         val targetOffset = (centerOffset - paddingPx).coerceAtLeast(0)
@@ -119,7 +114,6 @@ fun DateStrip(
             }
         }
 
-        // A clipped cell stays visible but is not tappable; a sliver must not change the day.
         val minTapWidthPx = with(density) { SecondaryActionHeight.toPx() }
         val clippedDays by remember(listState, minTapWidthPx) {
             derivedStateOf {
@@ -181,7 +175,6 @@ private fun DateStripItem(
     val dayName = date.format(DATE_STRIP_DAY_FORMATTER)
     val dayNum = date.dayOfMonth.toString()
 
-    // M3 date-picker grammar: selected is a filled pill, today an outlined one.
     Surface(
         onClick = onClick,
         enabled = enabled,
