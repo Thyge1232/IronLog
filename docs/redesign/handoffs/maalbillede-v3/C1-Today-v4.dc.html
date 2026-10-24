@@ -21,7 +21,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     <div style="display: flex; flex-direction: column; gap: 4px">
       <span style="font-size: 14px; color: {{p.muted}}">Fri 24 Oct</span>
       <h1 style="font-size: 32px; font-weight: 650; font-stretch: 120%; letter-spacing: -0.01em">Push A</h1>
-      <span style="align-self: flex-start; height: 28px; padding: 0 12px; border-radius: 14px; background: {{p.pc}}; color: {{p.onPc}}; font-size: 13px; font-weight: 650; display: flex; align-items: center">Week 3 of 4 · Intensification</span>
+      <span style="align-self: flex-start; height: 28px; padding: 0 12px; border-radius: 14px; background: {{p.pc}}; color: {{p.onPc}}; font-size: 13px; font-weight: 650; display: flex; align-items: center">Week 1 of 3 · Intensification</span>
     </div>
     <button aria-label="More options" style="width: 48px; height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="{{p.muted}}" aria-hidden="true"><circle cx="12" cy="5" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="12" cy="19" r="2"></circle></svg>
@@ -32,10 +32,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     <div style="display: flex; flex-direction: column; gap: 4px; padding-right: 8px">
       <div style="display: flex; justify-content: space-between; align-items: baseline">
         <span style="font-size: 20px; font-weight: 650">Bench Press</span>
-        <span style="font-size: 13px; color: {{p.muted}}">Barbell · 3 × 6 + B @ 8</span>
+        <span style="font-size: 13px; color: {{p.muted}}">Barbell · 1 top + 2 B @ 8</span>
       </div>
       <div style="display: flex; gap: 12px; font-size: 13px">
-        <span style="color: {{p.primary}}; font-weight: 650">Target 100 × 6 @ 8</span>
+        <span style="color: {{p.primary}}; font-weight: 650">Top set 100 × 6 @ 8</span>
         <span style="color: {{p.muted}}">Last 97.5 × 6 @ 8</span>
       </div>
     </div>
@@ -114,17 +114,16 @@ class Component extends DCLogic {
     for (var x = 4; x <= 140; x += 2) w.push(x + ' ' + (4 + 2.5 * Math.sin(x / 5)).toFixed(2));
     var base = { h: '52px', ch: '44px', fs: '18px', wd: '100%', sz: 40, nfg: p.muted };
     var done = Object.assign({}, base, { cell: 'transparent', edge: '0', fg: p.muted, w: 500, shape: cookie, fill: p.done, fo: '0.16', ring: 'none', tick: p.done, label: 'Set done' });
-    var act = Object.assign({}, base, { h: '64px', ch: '52px', fs: '24px', wd: '118%', sz: 48, nfg: p.primary, cell: p.activeCell, edge: '2px solid ' + p.primary, fg: p.text, w: 800, shape: square, fill: p.primary, fo: '1', ring: 'none', tick: p.onPrimary, label: 'Mark set 3 done' });
+    var act = Object.assign({}, base, { h: '64px', ch: '52px', fs: '24px', wd: '118%', sz: 48, nfg: p.primary, cell: p.activeCell, edge: '2px solid ' + p.primary, fg: p.text, w: 800, shape: square, fill: p.primary, fo: '1', ring: 'none', tick: p.onPrimary, label: 'Mark back-off set done' });
     var todo = Object.assign({}, base, { cell: p.high, edge: '0', fg: p.text, w: 650, shape: circle, fill: 'none', fo: '1', ring: p.outline, tick: 'none', label: 'Mark backoff set done' });
     var tab = function (label, d, on) { return { label: label, d: d, fg: on ? p.text : p.muted, pill: on ? p.navPill : 'transparent' }; };
     return {
       p: p,
       wave: 'M' + w.join(' L'),
       sets: [
-        Object.assign({ n: '1', kg: '100', reps: '6', rpe: '7.5' }, done),
-        Object.assign({ n: '2', kg: '100', reps: '6', rpe: '8' }, done),
-        Object.assign({ n: '3', kg: '100', reps: '6', rpe: '8' }, act),
-        Object.assign({ n: 'B', kg: '85', reps: '8', rpe: '8' }, todo)
+        Object.assign({ n: '1', kg: '100', reps: '6', rpe: '8' }, done),
+        Object.assign({ n: 'B', kg: '85', reps: '8', rpe: '7' }, done),
+        Object.assign({ n: 'B', kg: '85', reps: '8', rpe: '7' }, act)
       ],
       rest: [
         { name: 'Incline DB Press', meta: 'Dumbbell · 3 × 10 @ 8', prog: '0/3', r: '20px 20px 6px 6px' },

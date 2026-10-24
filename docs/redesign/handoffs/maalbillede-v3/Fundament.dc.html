@@ -15,7 +15,7 @@ a{color:#1F6FE5}a:hover{color:#0B3A80}
 h2{margin:0}
 </style>
 </helmet>
-<div style="width: 1330px; height: 1720px; box-sizing: border-box; padding: 48px; background: #F7F8FA; color: #14171C; font-family: 'Roboto Flex', sans-serif; display: flex; flex-direction: column; gap: 32px">
+<div style="width: 1330px; height: 1850px; box-sizing: border-box; padding: 48px; background: #F7F8FA; color: #14171C; font-family: 'Roboto Flex', sans-serif; display: flex; flex-direction: column; gap: 32px">
 
   <section style="display: flex; flex-direction: column; gap: 16px">
     <h2 style="font-size: 22px; font-weight: 700">Farveroller (M3) · C1 Slate &amp; Blue · seed #4C9AFF, neutral slate</h2>
@@ -59,7 +59,7 @@ h2{margin:0}
 
     <section style="display: flex; flex-direction: column; gap: 8px">
       <h2 style="font-size: 22px; font-weight: 700; padding-bottom: 4px">Typeskala · Roboto Flex</h2>
-      <sc-for list="{{type}}" as="t" hint-placeholder-count="9">
+      <sc-for list="{{type}}" as="t" hint-placeholder-count="10">
         <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid #E3E7ED; padding-bottom: 4px">
           <span style="font-size: {{t.size}}; font-weight: {{t.w}}; font-stretch: {{t.wd}}; line-height: 1.15; font-variant-numeric: tabular-nums">{{t.sample}}</span>
           <span style="font-family: 'Roboto Mono', monospace; font-size: 11px; color: #555D6B; white-space: nowrap">{{t.spec}}</span>
@@ -106,7 +106,7 @@ h2{margin:0}
   </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1720}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":1850}}'>
 class Component extends DCLogic {
   renderVals() {
     var D = '#E6E8EC', K = '#121418', W = '#FFFFFF', I = '#14171C';
@@ -137,7 +137,10 @@ class Component extends DCLogic {
       sem: [
         { c: '#4C9AFF', k: 'Fokus og interaktion', v: 'primary: aktivt sæt, timer, primær handling, link' },
         { c: '#34D399', k: 'Færdigt sæt', v: 'tertiary: cookie-9 med flueben; positivt delta' },
-        { c: '#34D399', k: 'PR', v: 'fyldt tertiary, 12-takket burst (28px) + kort fejring (haptik + spring); ikke samme form som færdigt' },
+        { c: '#34D399', k: 'PR (ægte, all-time)', v: 'fyldt tertiary, 12-takket burst + fejring + haptik' },
+        { c: '#A3AAB5', k: 'Blok-bedste', v: 'stille chip "Block best"; ingen burst. Færdigt træningspas = cookie' },
+        { c: '#808A99', k: 'Misset (planlagt, ikke udført)', v: 'ring med skråstreg i outline; neutral, ikke rød' },
+        { c: '#A3AAB5', k: 'RPE vs plan', v: 'gennemsnitlig signeret afvigelse fra planlagt RPE (+0.2); "On plan" inden for dødzonen' },
         { c: '#2E3542', k: 'Valgt fane, periode, dag, fasechip', v: 'secondaryContainer + flueben; ikke-valgte transparente med outline-kant' },
         { c: '#F5B83D', k: 'Advarsel — kun reel risiko', v: 'warning* + ikon: RPE ≥ 1 over plan, spring over ProgressionEngine-grænse, misset reps 2 pas i træk' },
         { c: '#808A99', k: 'Afvigelse fra plan', v: 'neutral tekst, fx "−2,5 kg ift. plan" — RPE-regulering er ikke en fejl' },
@@ -156,7 +159,8 @@ class Component extends DCLogic {
         { sample: '100  6  8', size: '18px', w: 500, wd: '100%', spec: 'celle 18/24 · 500/650 · tnum' },
         { sample: 'Body text', size: '16px', w: 500, wd: '100%', spec: 'body-L 16/24 · 500' },
         { sample: 'Barbell · 3 × 6 + B', size: '13px', w: 500, wd: '100%', spec: 'body-S 13/18 · 500' },
-        { sample: 'Today  Program', size: '12px', w: 650, wd: '100%', spec: 'label 12/16 · 650' }
+        { sample: 'Today  Program', size: '12px', w: 650, wd: '100%', spec: 'label 12/16 · 650' },
+        { sample: 'FOLLOWS THE BLOCK', size: '12px', w: 650, wd: '100%', spec: 'overline 12/16 · 650 · +0,04em' }
       ],
       space: [4, 8, 12, 16, 24, 32, 48].map(function (v) { return { v: String(v), px: v + 'px' }; }),
       radius: [6, 8, 12, 16, 20, 28, 24].map(function (v, i) { return { v: i === 6 ? 'pill' : String(v), px: v + 'px' }; }),
@@ -167,7 +171,7 @@ class Component extends DCLogic {
         { k: 'Status aldrig kun farve', v: 'Form eller tekst bærer betydningen: cirkel/firkant/cookie, navngivne blokke, ikon på advarsel.' },
         { k: 'Tommelzone', v: 'Handlinger under logning i nederste halvdel: timer-bar, sæt-knap til højre.' },
         { k: 'Fortryd frem for bekræft', v: 'Ingen dialog under træning; slet og færdig fortrydes via snackbar.' },
-        { k: 'Touch 48 / 56dp', v: '48dp minimum; 56dp på sæt færdigt, steppere og timer-knapper.' },
+        { k: 'Touch 48 / 56dp', v: '48dp minimum; 56dp på sæt færdigt, steppere, timer-knapper og FAB (flyder med ens skygge på alle skærme).' },
         { k: 'Kontrast', v: 'Tekst 4,5:1; kg/reps/RPE ≥ 7:1 (undtagen færdige sæt, dæmpet med vilje: ≥ 4,5:1); stor tekst (≥ 24px / ≥ 18,66px fed) 3:1; ringe, ikoner og kanter ≥ 3:1 mod fladen (outline, aldrig outlineVariant).' },
         { k: 'Næste sæt har højest kontrast', v: 'Færdige sæt dæmpes; aktivt sæt bredest og størst.' },
         { k: 'Tal', v: 'Tabulære cifre; vægte kun 500 · 650 · 800; GRAD −25 i mørkt.' },
@@ -176,7 +180,11 @@ class Component extends DCLogic {
         { k: 'Haptik', v: 'Kort tik ved sæt færdigt · dobbeltvibration når hvile slutter (også skærm slukket, via notifikation) · eget mønster ved PR.' },
         { k: 'Input blokeres aldrig', v: 'Ingen animation eller overgang forsinker logning; aktivt sæt er fyldt og større, ikke kun anden kontur.' },
         { k: 'Afvigelse er ikke fejl', v: 'Plan-afvigelse vises neutralt; advarsel kun ved reel risiko (RPE, belastningsgrænse, misset reps).' },
-        { k: 'Reduceret bevægelse', v: 'Følger systemindstillingen: formskift og PR-fejring bliver øjeblikkelige skift.' }
+        { k: 'Reduceret bevægelse', v: 'Følger systemindstillingen: formskift og PR-fejring bliver øjeblikkelige skift.' },
+        { k: 'Data er neutral', v: 'Søjler, grafer og sparklines i onSurfaceVariant; blå kun til fokus. Overskridelse er neutral tekst, aldrig farve.' },
+        { k: 'Valg', v: 'Enkeltvalg = pill (20dp), flervalg = 12dp med flueben. Valgt dag = secondaryContainer; i dag = outline-ring; misset = ring med skråstreg.' },
+        { k: 'Skelet', v: 'Vises først efter 300 ms (Room < 100 ms); ellers kun ved sync og AI. Samme layout som skærmen.' },
+        { k: 'PR-niveauer', v: 'Ægte all-time PR = burst + fejring + haptik. Blok-bedste = stille chip. Færdigt pas = cookie.' }
       ]
     };
   }

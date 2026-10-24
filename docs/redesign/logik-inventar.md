@@ -87,3 +87,19 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 | Gendannelse tømmer og genindsætter alle tabeller i én transaktion uden kopi først (SYS-07) → Fase 0 spor F | `data/repository/BackupRepository.kt:114-129` |
 
 Testantal i kernefilerne: `ProgressionEngineTest` 31, `BlockTypeTest` 11, `ProgressionPresetResolutionTest` 6, `LoggingRepositoryTest` 26, `RotationCalculatorTest` 16, `RotationFactorTest` 6, `AnalyticsCalculatorTest` 30 (grep `@Test`, 2026-10-22). Tidligere nævnt "ca. 387" var alle `@Test` i filer, der refererer til motoren, ikke kernefilerne.
+
+## 9. Dækning i målbillede v3 (Argon 2026-10-24; `docs/redesign/handoffs/maalbillede-v3/`)
+
+| Regel | Tavle | Status |
+|---|---|---|
+| §1 presets (Block default, HIT, Straight, Manual, Custom) | Ark Progression | dækket |
+| §1 back-offs positionsbestemt (sæt 1 = top, derefter B-rækker ved 85 %, RPE top −2, min. 7) | Today, Log afsluttet, Builder ("1 top + 2 B") | dækket (mockdata rettet) |
+| §2 PROGRESS / HOLD / REGRESS, fejl-tæller | Post-session "Next time" | dækket; 2. fejl (−1 spring) ikke vist |
+| §3 startvægt (Kg-cellen vinder) | Builder viser kg; redigering = `ExerciseSlotEditSheet` | **ark ikke tegnet** |
+| §3 næste programdag (én kilde, uden hviledage) | Log fremtidig, tom fremtid | dækket; "Start now" er ny adfærd `[ÅBEN]` (owner_decisions #22) |
+| §4 auto-sync | Post-session "written to the program" | dækket |
+| §5 blokke 4/3/2/1 uger, ugekonfiguration | Ark Periodization, Cockpit, Builder, Today-chip | dækket (Intensification er 3 uger, rettet) |
+| §5 manuel ugefremrykning med bekræftelse | Post-session + ark Periodization | knap dækket; **bekræftelsesdialog ikke tegnet** |
+| §6 volumenmål (baseline × multiplier × rotationsfaktor) | Cockpit (mål · plan · sidste rotation), Today-muskelstribe, Builder | dækket |
+| §7 Finish: survey, opsummering, PR | Post-session | opsummering dækket; **PostWorkoutSurvey-ark ikke tegnet** |
+| §8 backup/gendannelse | Settings | **ikke tegnet** |
