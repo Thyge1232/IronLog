@@ -39,5 +39,6 @@ enum class ProgressionPreset {
     HIT_STANDARD,
     STRAIGHT_SETS,
     NONE,
-    CUSTOM
+    CUSTOM,
+    DOUBLE_PROGRESSION
 }

@@ -55,5 +55,6 @@ class SetRoleLabelTest {
         assertEquals("Straight sets", ProgressionPreset.STRAIGHT_SETS.tagLabel())
         assertEquals("Manual", ProgressionPreset.NONE.tagLabel())
         assertEquals("Custom", ProgressionPreset.CUSTOM.tagLabel())
+        assertEquals("Double progression", ProgressionPreset.DOUBLE_PROGRESSION.tagLabel())
     }
 }

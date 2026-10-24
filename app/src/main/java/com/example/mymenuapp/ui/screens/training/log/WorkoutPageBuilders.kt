@@ -68,6 +68,16 @@ internal fun buildTargetDisplay(
             ?: "${strategy.targetReps} reps @ ${formatRpe(strategy.targetRpe)}"
         return "${if (isDeload) "Deload " else ""}Plan: $plan"
     }
+    if (strategy is ProgressionStrategy.DoubleProgression) {
+        val deloadPrefix = if (isDeload) "Deload " else ""
+        val range = "${strategy.minReps}–${strategy.maxReps}"
+        val anchor = prescribedWeight?.takeIf { it > 0.0 }
+        return if (anchor != null) {
+            "${deloadPrefix}Plan: ${formatWeight(anchor)}×$range @${formatRpe(strategy.targetRpe)}"
+        } else {
+            "${deloadPrefix}$range reps @ ${formatRpe(strategy.targetRpe)}"
+        }
+    }
     return null
 }
 

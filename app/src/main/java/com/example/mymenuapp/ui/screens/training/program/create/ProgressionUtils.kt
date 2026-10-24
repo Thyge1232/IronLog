@@ -59,7 +59,7 @@ fun jsonToPreset(
     }
     return when (strategy) {
         is ProgressionStrategy.RpeAuto -> classifyRpeAuto(strategy, blockType, weekInBlock)
-        is ProgressionStrategy.DoubleProgression -> ProgressionPreset.CUSTOM
+        is ProgressionStrategy.DoubleProgression -> ProgressionPreset.DOUBLE_PROGRESSION
     }
 }
 
@@ -97,11 +97,28 @@ fun createStraightSetsJson(json: Json, slot: ExerciseSlotDraft): String {
     return json.encodeToString(ProgressionStrategy.serializer(), strategy)
 }
 
+fun createDoubleProgressionJson(
+    json: Json,
+    minReps: Int,
+    maxReps: Int,
+    rpe: Float,
+    increment: Float
+): String {
+    val strategy = ProgressionStrategy.DoubleProgression(
+        minReps = minReps,
+        maxReps = maxReps,
+        targetRpe = rpe,
+        smallestIncrementKg = increment
+    )
+    return json.encodeToString(ProgressionStrategy.serializer(), strategy)
+}
+
 internal fun ProgressionPreset.tagLabel(): String = when (this) {
     ProgressionPreset.BLOCK_DEFAULT -> "Block default"
     ProgressionPreset.HIT_STANDARD -> "HIT"
     ProgressionPreset.STRAIGHT_SETS -> "Straight sets"
     ProgressionPreset.NONE -> "Manual"
     ProgressionPreset.CUSTOM -> "Custom"
+    ProgressionPreset.DOUBLE_PROGRESSION -> "Double progression"
 }
 
