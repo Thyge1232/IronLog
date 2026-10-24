@@ -14,7 +14,7 @@ class PlateCalculatorTest {
     }
 
     @Test
-    fun `62.5 kg gives 20 and 1.25 per side`() {
+    fun `62_5 kg gives 20 and 1_25 per side`() {
         val breakdown = PlateCalculator.calculate(62.5)
 
         assertEquals(listOf(20.0, 1.25), breakdown.perSideKg)
