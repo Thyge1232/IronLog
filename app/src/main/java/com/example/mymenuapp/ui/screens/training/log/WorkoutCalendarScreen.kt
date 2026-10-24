@@ -431,19 +431,12 @@ fun WorkoutCalendarScreen(
                 )
             }
             Column(modifier = Modifier.fillMaxSize()) {
-                // #10 (audit): muscle-strip foldes i State A (se U20-note ovenfor).
-                AnimatedVisibility(
-                    visible = !anyExpandedOnSettled,
-                    enter = expandVertically() + fadeIn(animationSpec = tween(150)),
-                    exit = shrinkVertically() + fadeOut(animationSpec = tween(150))
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth(),
+                    shadowElevation = 1.dp
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxWidth(),
-                        shadowElevation = 1.dp
-                    ) {
-                        RotationVolumeBar(viewModel = viewModel)
-                    }
+                    RotationVolumeBar(viewModel = viewModel)
                 }
                 WorkoutCalendarContent(
                     today = today,
@@ -456,7 +449,7 @@ fun WorkoutCalendarScreen(
                     activeInputFlow = viewModel.activeInput,
                     activeFocusTarget = activeFocusTarget,
                     expandedStates = expandedStates,
-                    stripsVisible = !anyExpandedOnSettled,
+                    stripsVisible = true,
                     isEditingCompletedSession = uiMeta.isEditingCompletedSession,
                     uiCurrentPageDate = uiMeta.currentPageDate,
                     onDateSelected = { selectedDate ->
@@ -592,20 +585,14 @@ fun WorkoutCalendarContent(
 ) {
     val haptic = LocalHapticFeedback.current
     Column(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = stripsVisible,
-            enter = expandVertically() + fadeIn(animationSpec = tween(150)),
-            exit = shrinkVertically() + fadeOut(animationSpec = tween(150))
-        ) {
-            DateStrip(
-                today = today,
-                selectedDate = pageToDate(pagerState.currentPage),
-                dayLabels = dayLabels,
-                onDateSelected = onDateSelected,
-                onSelectedDateTapped = onSelectedDateTapped,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        DateStrip(
+            today = today,
+            selectedDate = pageToDate(pagerState.currentPage),
+            dayLabels = dayLabels,
+            onDateSelected = onDateSelected,
+            onSelectedDateTapped = onSelectedDateTapped,
+            modifier = Modifier.fillMaxWidth()
+        )
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.weight(1f),
