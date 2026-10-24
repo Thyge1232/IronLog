@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -82,6 +83,7 @@ internal fun ExerciseSlotCard(
     onRemove: () -> Unit,
     onSaveNotes: (String?) -> Unit,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>,
+    isActive: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     var showEditSheet by rememberSaveable { mutableStateOf(false) }
@@ -129,7 +131,8 @@ internal fun ExerciseSlotCard(
         } else {
             MaterialTheme.colorScheme.surfaceContainerLowest
         },
-        shadowElevation = CardShadowElevation
+        shadowElevation = CardShadowElevation,
+        border = if (isActive) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null
     ) {
         Row(
             modifier = Modifier.padding(start = 8.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
