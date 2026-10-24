@@ -255,9 +255,19 @@ tasks.register("checkDesignSync") {
         // colors:  to-spors-indrykkede "navn: "#RRGGBB""-linjer.
         val specColors = Regex("""(?m)^  ([a-z0-9-]+): "#([0-9A-Fa-f]{6})"$""")
             .findAll(front).associate { it.groupValues[1] to it.groupValues[2].uppercase() }
-        // rounded/spacing:  to-spors-indrykkede "navn: "Ndp""-linjer (dp, ikke sp).
-        val specDimens = Regex("""(?m)^  ([a-z0-9-]+): "(\d+)dp"$""")
-            .findAll(front).associate { it.groupValues[1] to it.groupValues[2] }
+        // rounded og spacing deler nøgler (xs/sm/md/lg/xl) — læs dem som to sektioner, ikke ét map.
+        fun dimensSection(name: String): Map<String, String> {
+            val header = Regex("(?m)^$name:[ \t]*\n").find(front) ?: return emptyMap()
+            val rest = front.substring(header.range.last + 1)
+            val end = Regex("(?m)^\\S").find(rest)
+            val body = if (end == null) rest else rest.substring(0, end.range.first)
+            return Regex("""(?m)^  ([a-z0-9-]+): "(\d+)dp"\s*$""")
+                .findAll(body).associate { it.groupValues[1] to it.groupValues[2] }
+        }
+        val specDimens = listOf("rounded", "spacing").associateWith { dimensSection(it) }
+        specDimens.forEach { (section, tokens) ->
+            if (tokens.isEmpty()) throw GradleException("DESIGN.md mangler dp-tokens i '$section:'.")
+        }
 
         // Koden: navngivne tokens + colorScheme-assignments i begge temaer.
         val codeVals = Regex("""val (\w+) = Color\(0xFF([0-9A-Fa-f]{6})\)""")
@@ -323,9 +333,11 @@ tasks.register("checkDesignSync") {
                     drifted += "$name: spec #$hex, kode #${found.first()} (via ${lookups.joinToString()})"
             }
         }
-        specDimens.forEach { (name, value) ->
-            if (!themeText.contains("$value.dp")) {
-                drifted += "$name: spec ${value}dp findes ikke som literal i Theme.kt"
+        specDimens.forEach { (section, tokens) ->
+            tokens.forEach { (name, value) ->
+                if (!Regex("""\b$value\.dp\b""").containsMatchIn(themeText)) {
+                    drifted += "$section.$name: spec ${value}dp findes ikke som literal i Theme.kt"
+                }
             }
         }
         if (missing.isNotEmpty() || drifted.isNotEmpty()) {

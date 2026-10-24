@@ -8,7 +8,9 @@ data class DesignRule(
     val why: String,
     val pattern: Regex,
     /** Paths (relative, forward slashes) under which the rule does NOT apply. */
-    val exemptPaths: List<String>
+    val exemptPaths: List<String>,
+    /** Ratchet file under gradle/ (`path:lines` per file); only counts above a file's ceiling fail. */
+    val baseline: String? = null
 )
 
 val designRules = listOf(
@@ -34,6 +36,17 @@ val designRules = listOf(
             "SignalRole sets for colour. See ui/theme/Haptics.kt for what each role means.",
         pattern = Regex("""\bHapticFeedbackType\b"""),
         exemptPaths = listOf("ui/theme/")
+    ),
+    DesignRule(
+        id = "GRID-4dp",
+        why = "Padding and arrangement gaps sit on the 4dp grid (0/4/8/12/16/24/32/48); an " +
+            "off-grid value is a rhythm no other screen can reproduce. Sizes stay free.",
+        pattern = Regex(
+            """(?:\bpadding\(|\bspacedBy\(|\bSpacer\()[^)]*?\b""" +
+                """(?!(?:0|4|8|12|16|24|32|48)\.dp\b)\d+\.dp\b"""
+        ),
+        exemptPaths = listOf("ui/theme/"),
+        baseline = "design-rules-grid-baseline.txt"
     )
 )
 
@@ -44,6 +57,8 @@ tasks.register("designRules") {
     val sourceRoot = file("src/main/java/com/example/mymenuapp")
     // Declared so Gradle can skip the task when nothing changed, and re-run when it did.
     inputs.dir(sourceRoot).withPathSensitivity(PathSensitivity.RELATIVE)
+    designRules.mapNotNull { it.baseline }.map { rootProject.file("gradle/$it") }
+        .forEach { inputs.file(it).withPathSensitivity(PathSensitivity.RELATIVE).optional() }
     outputs.upToDateWhen { true }
 
     doLast {
@@ -54,6 +69,7 @@ tasks.register("designRules") {
         val allowMarker = Regex("""design-rules:allow\s+([A-Za-z0-9-]+)""")
         val failures = mutableListOf<String>()
         val allowed = mutableMapOf<String, Int>()
+        val ratchet = mutableMapOf<String, MutableMap<String, MutableList<Int>>>()
 
         sourceRoot.walkTopDown()
             .filter { it.isFile && it.extension == "kt" }
@@ -84,10 +100,46 @@ tasks.register("designRules") {
                             return@forEachIndexed
                         }
 
+                        if (rule.baseline != null) {
+                            val perFile = ratchet.getOrPut(rule.id) { mutableMapOf() }
+                            perFile.getOrPut(rel) { mutableListOf() }.add(idx + 1)
+                            return@forEachIndexed
+                        }
+
                         failures += "  ${rule.id}  $rel:${idx + 1}\n      ${line.trim()}"
                     }
                 }
             }
+
+        ratchet.toSortedMap().forEach { (id, perFile) ->
+            val rule = designRules.first { it.id == id }
+            val name = rule.baseline
+                ?: throw GradleException("designRules: $id has counts but no baseline file")
+            val baselineFile = rootProject.file("gradle/$name")
+            if (!baselineFile.exists()) {
+                throw GradleException("designRules: baseline missing for $id: $baselineFile")
+            }
+            val baseline = baselineFile.readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") }
+                .associate { entry ->
+                    val ceiling = entry.substringAfterLast(':').trim().toIntOrNull()
+                        ?: throw GradleException("designRules: bad baseline line in $baselineFile: $entry")
+                    entry.substringBeforeLast(':').trim() to ceiling
+                }
+
+            perFile.toSortedMap().forEach { (rel, hits) ->
+                val ceiling = baseline[rel] ?: 0
+                if (hits.size > ceiling) {
+                    failures += "  $id  $rel  ${hits.size} line(s), baseline $ceiling — lines ${hits.joinToString()}"
+                }
+            }
+            val below = perFile.count { (rel, hits) -> hits.size < (baseline[rel] ?: 0) }
+            logger.lifecycle(
+                "designRules: $id — ${perFile.values.sumOf { it.size }} line(s) found, " +
+                    "${baseline.values.sum()} in baseline, $below file(s) below baseline"
+            )
+        }
 
         allowed.toSortedMap().forEach { (id, n) ->
             logger.lifecycle("designRules: $id — $n allowed exception(s)")
@@ -114,7 +166,7 @@ tasks.register("designRules") {
                 }
             )
         }
-        logger.lifecycle("designRules: ${designRules.size} rules, no violations.")
+        logger.lifecycle("designRules: ${designRules.size} rules, no new violations.")
     }
 }
 
