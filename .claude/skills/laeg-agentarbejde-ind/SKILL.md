@@ -36,4 +36,4 @@ git -C E:/Ironlog worktree remove --force E:/ironlog-<slug>   # afregistrerer; s
 rm -rf /e/ironlog-<slug>; git -C E:/Ironlog worktree prune
 git -C E:/Ironlog branch -D agents/<slug>                     # efter `git branch --merged <målgren>` viser grenen
 ```
-`Remove-Item "\?\E:\..."` blokeres som systemsti (målt 2026-10-24).
+`Remove-Item -LiteralPath "\\?\E:\..."` blokeres som systemsti (målt 2026-10-24).
