@@ -96,7 +96,6 @@ import kotlinx.serialization.json.Json
 import java.util.Locale
 import kotlin.math.roundToInt
 
-// BLD-05: Cell touch insets separate adjacent hit targets without squeezing content text.
 internal val CellTouchInset = 4.dp
 internal val MinTouchTarget = 48.dp
 internal val StatusChipShape = RoundedCornerShape(50)
@@ -209,7 +208,6 @@ fun ExerciseGridRow(
         ProgressionPreset.NONE -> Icons.Default.Edit
         ProgressionPreset.CUSTOM -> Icons.Default.Settings
     }
-    // Derived Sets cell when strategy produces backoffs.
     val backoffStrategy = remember(slot.progressionStrategyJson) {
         slot.progressionStrategyJson
             ?.let { runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
@@ -565,7 +563,6 @@ fun GridCell(
             ),
         contentAlignment = Alignment.Center
     ) {
-        // BLD-05: Inset touch area separates hit rects without squeezing text width.
         Box(
             modifier = Modifier
                 .matchParentSize()

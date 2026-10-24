@@ -225,11 +225,6 @@ class ProgramBuilderViewModelTest {
 
     @Test
     fun `changing rest days marks the program dirty so the rotation is actually saved`() {
-        // This test used to assert the opposite — that rest days were "view-only" and left the
-        // program clean. That was true, and it was the bug: the save path omitted the field, so
-        // every save wrote the default back and the analytics heatmap, which reads the persisted
-        // value, could only ever see "auto". A lifter on an 8-day rotation had it computed as 7
-        // on both screens.
         viewModel.setRestDaysPerRotation(3)
 
         assertEquals(3, viewModel.uiState.value.restDaysPerRotation)
@@ -253,10 +248,6 @@ class ProgramBuilderViewModelTest {
 
     @Test
     fun `a back-off slot shows one set, because the rest of the row describes that one set`() {
-        // The Kg, Reps and RPE cells are a top-set prescription. A back-off runs at a percentage
-        // of that weight and a lower RPE, so it is not covered by them — putting the total here
-        // would make the row read as two sets at the top weight. Volume counts the back-offs
-        // separately; see VolumeSummaryTest.
         viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 1)
         addBlockDefaultExercise()
 
@@ -292,10 +283,6 @@ class ProgramBuilderViewModelTest {
 
     @Test
     fun `a custom strategy takes the column over on the same terms as a block one`() {
-        // The lock hangs on the strategy, not on the preset label, so Custom must behave
-        // identically. It matters more here than elsewhere: CustomProgressionBottomSheet coerces
-        // the back-off count to at least one, so a Custom slot always has back-offs and its Sets
-        // cell is permanently derived.
         addBlockDefaultExercise()
         val dayId = viewModel.uiState.value.days.first().id
         val slotId = viewModel.uiState.value.days.first().exercises.first().id
@@ -432,10 +419,6 @@ class ProgramBuilderViewModelTest {
     }
 
     // ── PR-10: the effective target map is built by computeEffectiveTarget ──
-    //
-    // VolumeSummaryTest takes effectiveTargets as a parameter, so it cannot reach the
-    // builder that makes the map — and the builder was the half that was wrong. These prove the
-    // map is built by the shared function; MuscleGroupTargetTest already proves the function.
 
     private fun viewModelWithBaselines(baselines: Map<MuscleGroup, Int>): ProgramBuilderViewModel {
         every { targetRepository.getAllTargetsFlow() } returns flowOf(baselines)
