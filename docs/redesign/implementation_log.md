@@ -51,11 +51,12 @@ Spor F, G [LUKKET 2026-10-24 — opencode-go DeepSeek + 2 friske Opus-reviewere 
 
 ## Runde 7 — B1-spærre, Progress-dato (Argon 2026-10-24, beslutning 19; ejer: "du tager beslutninger")
 
-H og I parallelt (ingen fælles filer); flet → fuld port + mutationer i ét kald.
+H, I og J parallelt (ingen fælles filer; J tilføjet efter ejerens "skulle det ikke fixes?"); flet → fuld port + mutationer i ét kald.
 
 | Spor | Trin | Filer (eneste skrivbare) | Accept (kommando → forventet; kontrafaktisk) | Risiko |
 |---|---|---|---|---|
 | H | `calculateDoubleProgressionTarget` (`ProgressionEngine.kt:237-266`): et arbejdssæt < `prescribedWeight` (> 0) → intet spring, men reps-grenen (samme logik som `underPrescribed` `:216-218`) | `domain/ProgressionEngine.kt` + `ProgressionEngineTest`-filen for DoubleProgression | test: 3×12 @ RPE 8 på 97,5 kg mod foreskrevet 100 → 100 kg, reps-grenen (rød uden spærre); 3×12 på 100 → 102,5 kg uændret | RD-R2: kun additivt i frosne filer; RpeAuto-tests uændrede |
 | I | I1 `_today`/`uiState.today` genberegnes ved skærm-resume (`AnalyticsViewModel.kt:134,151`; `ProgressScreen.kt` resume-effekt); I2 `LogBodyweightSheet` får dato fra `uiState.today` (ingen `LocalDate.now()` `:59,111`); I3 relativ-styrke-Flow uden valgt øvelse giver kropsvægts-weigh-ins (`AnalyticsViewModel.kt:172-185`, `points = emptyList()`) | `analytics/{AnalyticsViewModel,ProgressScreen,LogBodyweightSheet}.kt` + tests | test: `TimeSource` flyttet én dag + `refreshToday()` → `uiState.today` ny dag (rød uden); ingen øvelse + 2 weigh-ins → `weighInY.size == 2` (rød med `RelativeStrengthTrend()`); `grep LocalDate.now() analytics/` → 0 | Vico kaster på tom serie (`RelativeStrength.kt:20`); golden progress-screen må ikke ændres uden ny post |
 
-Fravalg runde 7: fokusmarkering under numpad og "Per side"-golden (fravalgt runde 6, uændret); "Progress"-titel hardkodet (ingen synlig effekt); "Key lifts"-titel ved fontskala 1.3 (telefon).
+| J | J1 `ExerciseSlotCard` får `isActive` (= `uiState.activeInput?.slotId == slot.id`, `ProgramBuilderScreen.kt:680-700`, `ProgramBuilderModel.kt:10`); aktivt kort får 2dp `primary`-kant (`ProgramBuilderExerciseCard.kt:123`); J2 ny golden `workout-session-per-side` ×2 med fixture, der opfylder `ExerciseGridCard.kt:135-147` (barbell, `nextSessionTarget*` sat) | `program/create/{ProgramBuilderScreen,ProgramBuilderExerciseCard}.kt`, `screenshots/WorkoutSessionScreenshotTest.kt` | grep `isActive` i kald + kort; ny golden viser "Per side"; eksisterende goldens uændrede (builder-goldens har `activeInput = null`) | ny golden = AUTO-BESLUTTET under ejerens mandat |
+Fravalg runde 7: "Progress"-titel hardkodet (ingen synlig effekt); "Key lifts"-titel ved fontskala 1.3 (telefon).
