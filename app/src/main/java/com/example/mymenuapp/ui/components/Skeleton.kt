@@ -63,7 +63,7 @@ private fun SkeletonBox(
  *     pressed, so the thing you touched is the thing that reacts. `EditExerciseScreen` and
  *     `ProgramBuilderScreen` do this.
  *  2. **Refreshing content that is still on screen** gets a thin `LinearProgressIndicator` above
- *     it, so the readable content stays readable. `AiExportScreen` and `AnalyticsScreen` do this.
+ *     it, so the readable content stays readable. `AiExportScreen` does this.
  *  3. **An empty area waiting to be filled** gets this, or a skeleton.
  *
  * Which of the two in case 3 depends on a MEASURED wait — see the note at the top of this file.

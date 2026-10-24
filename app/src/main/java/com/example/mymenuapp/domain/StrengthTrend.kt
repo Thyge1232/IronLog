@@ -187,7 +187,7 @@ object OneRmTrendCalculator {
         //
         // The dot CAN once more sit above the line: a lifter whose estimate has passed their last
         // measured single. That is a true statement about their training, not the contradiction
-        // R5 fixed — the card's text says so rather than claiming "At PR". See AnalyticsScreen.
+        // R5 fixed — the card's text says so rather than claiming "At PR".
         val effectivePR = measuredSingle?.takeIf { it > 0.0 }
         return OneRmTrend(
             scatterX = scatterX,

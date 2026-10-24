@@ -147,7 +147,7 @@ data class AnalyticsUiState(
     val frequency: TrainingFrequency? = null,
     // OC-03. Null when the period holds no completed session.
     val sessionDuration: SessionDuration? = null,
-    /** Actual rep PRs for pinned key lifts shown in the OverallCard. */
+    /** Actual rep PRs for pinned key lifts. */
     val keyLiftPrs: List<ActualRepPr> = emptyList(),
     /** e1RM trend per key lift, keyed by exerciseId. Empty when the period holds no sets. */
     val keyLiftE1rm: Map<Long, KeyLiftE1rmTrend> = emptyMap(),
