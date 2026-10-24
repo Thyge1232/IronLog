@@ -4,23 +4,21 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## 0. Status ved sessionsskifte, 2026-10-24
 
-- **Stand & Worktrees:** `main` @ denne commit (efter `c90d40a`), ikke pushet. `redesign` @ `4c730a8` (`E:/ironlog-redesign`). Åbne agent-worktrees: `E:/ironlog-rd1-{builder,today-chrome,progress-screen}` (arbejde i gang) og `E:/ironlog-rd1-{progress-period,sheets,today-card,shell}` (flettet, oprydning efter fuld port, `laeg-agentarbejde-ind` §4).
-- **Testtal & Porte:** `main` uændret siden `af6f26b` (1101 tests / 106 suites). `redesign`: kun `compileDebugKotlin` grøn efter hver fletning + berørte tests pr. gren; fuld port `[UMÅLT]`.
-- **Udført 2026-10-24:**
-  - Runde 1 (plan: `docs/redesign/implementation_log.md` på `redesign`): G1, P, T1, S flettet (`6b55a58`, `cfd8bd3`, `6acd2c8`, `f791cee`); kandidatfund i samme log (`4c730a8`).
-  - Flash-model: `AGENTS.md` Flash-rækken (`1d1f5c4`, `0362600`); opencode Go *Extra Usage* slået til af ejer.
-  - Regler: `c2ae000` (svækkede tests + rød test før fix), `e895115` (brief henviser til skill/§1b), `c90d40a` (skriv aldrig noget to gange).
+- **Stand & Worktrees:** `main` @ denne commit, ikke pushet. `redesign` @ `2520599` (`E:/ironlog-redesign`). Alle 7 runde 1-spor flettet; worktrees `E:/ironlog-rd1-{builder,today-chrome,progress-screen,progress-period,sheets,today-card,shell}` står til oprydning (`laeg-agentarbejde-ind` §4).
+- **Testtal & Porte:** `main` uændret (1101 / 106). `redesign`: fuld port inkl. `verifyRoborazziDebug` 2026-10-24 → 1131 / 111, `assembleDebug`/`designRules`/`checkDesignSync` grønne, 30 røde goldens (`docs/baseline.md` §3), 1 rød unit (`ExerciseLibrarySemanticsTest`, `SQLITE_CANTOPEN`, før runde 1).
+- **Udført 2026-10-24:** runde 1 færdig — G1, P, T1, S, T2, G2, B flettet (`6b55a58`, `cfd8bd3`, `6acd2c8`, `f791cee`, `f66281a`, `7f59e2d`, `c023fc8`); reviewer-rettelser og kandidatfund i `docs/redesign/implementation_log.md` på `redesign`. Regler: `c2ae000`, `e895115`, `c90d40a`; Flash-model `1d1f5c4`, `0362600`.
 
 ## Åbent / Næste handling
 
-1. **Runde 1 færdig:** T2 (`agents/rd1-today-chrome`, Nemotron-bygget, frisk Opus-review i gang ved overlevering) → compile + berørte tests → flet. B (`agents/rd1-builder`) og G2 (`agents/rd1-progress-screen`, base `f791cee`) kører i opencode (`oc-rd1-*.jsonl` i sessionens scratchpad) → `laeg-agentarbejde-ind`.
-2. **Fuld port på `redesign`** efter sidste fletning; tæl røde goldens og registrér i `docs/baseline.md` §3 (re-record kræver ejer). Derefter oprydning af worktrees.
-3. **Ejer:** beslutning 2b (`WorkoutSessionViewModel.kt:3010`, RD-R2) og kandidatfund fra runde 1 (`bash tools/open-items.sh`).
+1. **`ExerciseLibrarySemanticsTest` rød på `redesign`** (kandidat i `implementation_log.md`; mistanke applicationId `0a96b0b`) → Flash-brief (`testing`), så porten bliver grøn.
+2. **Ejer:** godkend runde 1 → re-record af 30 goldens (`baseline.md` §3); beslutning 2b (`WorkoutSessionViewModel.kt:3010`, RD-R2); kandidatfund (`bash tools/open-items.sh`, 20 åbne).
+3. **Oprydning** af de 7 rd1-worktrees + grene efter grøn port.
 4. **Telefonen:** intet installeres uden ejerens ord (RD-R5); backup → gendan i den nye app `[UMÅLT]`.
 5. Ikke tegnet i målbilledet: Exercises-fanen, redigeringsark for øvelse, "Change block or week…". Udskudt: struktur, `LocalDate.now()` → injiceret tid.
 
 ## Nye fælder
 
+- `verifyRoborazziDebug` i samme kald som `testDebugUnitTest` får screenshot-tests til at sammenligne → isolerede genkørsler overskriver port-XML'erne; gem fejllisten først.
 - Opencode-gratiskvoten deles af parallelle spor (6 spor brugte den på ~15 min); rate-limit nulstilles kl. 02:00. Nemotron leverede falske commit-påstande og fjernede Edit/Delete workout → afvist.
 - Reviewer-rettelser kan bryde compile (S: `onOpenSettings` ikke sendt videre) → kør compile efter reviewerens commit, før fletning.
 - Fjern worktrees med `Remove-Item -LiteralPath "\\?\E:\ironlog-<slug>"` (stier > 260 tegn i `build/`); en variabel i `\\?\$p` blokeres (`laeg-agentarbejde-ind` §4).
