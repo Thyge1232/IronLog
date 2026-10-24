@@ -46,7 +46,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.EquipmentType
-import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.RowChevron
@@ -54,6 +53,7 @@ import com.example.mymenuapp.ui.components.RowInstruction
 import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.screens.training.program.create.tagLabel
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
@@ -123,6 +123,9 @@ fun ExerciseGridCard(
         equipmentLabel(item.template?.equipment, item.template?.brand)
     }
     val presetLabel = remember(item.progressionPreset) { item.progressionPreset.tagLabel() }
+    val backoffSuffix = remember(item.progressionStrategy) {
+        backoffTargetSuffix(item.progressionStrategy)
+    }
     val targetRx = remember(item.targetDisplay) { item.targetDisplay?.removePrefix("→ ") }
     val nextSessionDisplay = remember(
         isReadOnly, item.exercise.nextSessionTargetWeight, item.exercise.nextSessionTargetReps,
@@ -231,6 +234,16 @@ fun ExerciseGridCard(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    backoffSuffix?.let { suffix ->
+                                        Text(
+                                            text = " $suffix",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -394,7 +407,8 @@ fun ExerciseGridCard(
                                 weightIncrement = item.template?.preferredIncrementKg?.toDouble()
                                     ?: 2.5,
                                 isReadOnly = setReadOnly,
-                                isDeleteMode = isDeleteMode
+                                isDeleteMode = isDeleteMode,
+                                setRole = setRoleLabel(set.setNumber, item.progressionStrategy)
                             )
                         }
                     }
@@ -447,14 +461,6 @@ internal fun equipmentLabel(equipment: EquipmentType?, brand: String?): String? 
     return listOfNotNull(equipmentName, brand?.takeIf { branded && it.isNotBlank() })
         .joinToString(" · ")
         .ifBlank { null }
-}
-
-private fun ProgressionPreset.tagLabel(): String = when (this) {
-    ProgressionPreset.BLOCK_DEFAULT -> "Block sync"
-    ProgressionPreset.HIT_STANDARD -> "HIT Standard"
-    ProgressionPreset.STRAIGHT_SETS -> "Straight sets"
-    ProgressionPreset.NONE -> "Manual"
-    ProgressionPreset.CUSTOM -> "Custom"
 }
 
 @Composable

@@ -74,6 +74,31 @@ internal fun buildTargetDisplay(
     return null
 }
 
+internal data class SetRoleLabel(val title: String, val subtitle: String)
+
+internal fun setRoleLabel(setNumber: Int, strategy: ProgressionStrategy?): SetRoleLabel? {
+    val backoff = strategy as? ProgressionStrategy.RpeAuto ?: return null
+    if (backoff.backoffSetCount <= 0) return null
+    return if (setNumber <= 1) {
+        SetRoleLabel(title = "Top set", subtitle = "set $setNumber")
+    } else {
+        SetRoleLabel(
+            title = "Back-off",
+            subtitle = "set $setNumber · ${backoffPercentText(backoff.backoffPercentage)} %"
+        )
+    }
+}
+
+internal fun backoffTargetSuffix(strategy: ProgressionStrategy?): String? {
+    val backoff = strategy as? ProgressionStrategy.RpeAuto ?: return null
+    if (backoff.backoffSetCount <= 0) return null
+    return "· then ${backoff.backoffSetCount} back-offs at " +
+        "${backoffPercentText(backoff.backoffPercentage)} %"
+}
+
+private fun backoffPercentText(percentage: Float): String =
+    String.format(Locale.US, "%.0f", percentage * 100)
+
 // Only BLOCK_DEFAULT bends to the week; CUSTOM and named presets are the lifter's choice (rule 24).
 internal fun adjustStrategyForBlock(
     strategy: ProgressionStrategy.RpeAuto,

@@ -96,3 +96,11 @@ fun createStraightSetsJson(json: Json, slot: ExerciseSlotDraft): String {
     return json.encodeToString(ProgressionStrategy.serializer(), strategy)
 }
 
+internal fun ProgressionPreset.tagLabel(): String = when (this) {
+    ProgressionPreset.BLOCK_DEFAULT -> "Block default"
+    ProgressionPreset.HIT_STANDARD -> "HIT"
+    ProgressionPreset.STRAIGHT_SETS -> "Straight sets"
+    ProgressionPreset.NONE -> "Manual"
+    ProgressionPreset.CUSTOM -> "Custom"
+}
+
