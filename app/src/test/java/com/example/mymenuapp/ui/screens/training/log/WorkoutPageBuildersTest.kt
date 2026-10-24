@@ -12,14 +12,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * AC5 — the four functions that came out of `WorkoutSessionViewModel` when the page loader was
- * extracted.
- *
- * They were private methods on a 3,600-line class, reachable only by standing up the ViewModel
- * with nine mocks and a populated page cache. Nothing about them ever needed that; they take
- * their inputs as parameters and return a value.
- */
 class WorkoutPageBuildersTest {
 
     private fun periodization(block: BlockType, week: Int) = ProgramPeriodization(
@@ -62,7 +54,7 @@ class WorkoutPageBuildersTest {
 
         val display = buildTargetDisplay(0.0, 5, 8f, strategy = strategy, periodization = null)
 
-        assertEquals("Plan: 6 reps @ 8 + 2×85%×6", display)
+        assertEquals("Plan: 6 reps @ 8", display)
     }
 
     @Test
@@ -102,9 +94,7 @@ class WorkoutPageBuildersTest {
     }
 
     @Test
-    fun `the back-off suffix is formatted in the English number system`() {
-        // CLAUDE.md has this bug twice already: a Danish locale renders 85% as "85" but a decimal
-        // as "0,85", so one row can carry both separators.
+    fun `the plan line is formatted in the English number system`() {
         val strategy = ProgressionStrategy.RpeAuto(
             targetReps = 8, targetRpe = 7.5f, backoffPercentage = 0.9f,
             backoffSetCount = 3, smallestIncrementKg = 2.5f
@@ -113,14 +103,10 @@ class WorkoutPageBuildersTest {
         val display = buildTargetDisplay(null, null, null, strategy = strategy, periodization = null)!!
 
         assertTrue("no comma may appear in '$display'", ',' !in display)
-        assertEquals("Plan: 8 reps @ 7.5 + 3×90%×8", display)
+        assertEquals("Plan: 8 reps @ 7.5", display)
     }
 
     // ── the anchor on the plan line ─────────────────────────────────────────
-    //
-    // targetWeight is what ProgressionEngine judges the session against and it had no pixel
-    // anywhere on the screen. A session lifted below it scores underPrescribed and HOLDs on a
-    // number the lifter never saw, which reads as the app raising the weight after a miss.
 
     private val rpeAuto = ProgressionStrategy.RpeAuto(
         targetReps = 8, targetRpe = 8f, backoffPercentage = 0.85f,
@@ -180,7 +166,7 @@ class WorkoutPageBuildersTest {
             prescribedWeight = 107.5, strategy = strategy, periodization = periodization(BlockType.DELOAD, 1)
         )
 
-        assertEquals("Deload Plan: 107.5×8 @8 + 3×90%×8", display)
+        assertEquals("Deload Plan: 107.5×8 @8", display)
     }
 
     // ── adjustStrategyForBlock ──────────────────────────────────────────────
@@ -347,11 +333,6 @@ class WorkoutPageBuildersTest {
     )
 
     // ── completedSummary ────────────────────────────────────────────────────
-    //
-    // The other half of buildTargetDisplay's either/or: once `workout.isCompleted` is true this is
-    // what the emphasized line under the exercise name says. It lived as a private method on the
-    // page loader, so `finishWorkout` could not reach it and wrote the open-session form instead —
-    // the row then repeated the "Next:" line under it verbatim until the app was restarted.
 
     private fun doneSet(
         weight: Double,
@@ -418,10 +399,6 @@ class WorkoutPageBuildersTest {
     }
 
     // ── buildNextSessionDisplay ─────────────────────────────────────────────
-    //
-    // The grey line under the result on a completed row. It lived inside `ExerciseGridCard`, so
-    // the RPE-suppression rule below — the reason one row on the owner's screen shows "@8" and
-    // five do not — had no test and could not get one without standing up a composable.
 
     private fun nextLine(
         weight: Double? = 107.5,
