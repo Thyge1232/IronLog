@@ -1,5 +1,24 @@
 # Redesign — implementation_log
 
+## Køreplan C1 (målbillede v3, fastlåst #26)
+
+Én runde = 1–2 rækker; hver række kræver ejer-"Go" og lukkes i samme commit som fletningen (`levering-og-efterproevning`). Facit = tavlerne i `handoffs/maalbillede-v3/`; afvigelse = kandidatfund. Ingen ny logik (RD-R1/R2); mutation pr. S-række: ingen logik ændret.
+
+| ID | Trin | Facit (tavler) | Artefakt | Accept | Afh. | Status |
+|---|---|---|---|---|---|---|
+| T1a | M3-farveroller (2 × 36), warning*/activeCell*, hjørneradier | `Fundament.dc.html` | `ui/theme/Theme.kt`, `DESIGN.md`, `app/build.gradle.kts` (`checkDesignSync`) | `verifyDesign` grøn bortset fra goldens; røde goldens talt i `baseline.md` §3 | — | [I GANG agents/t1a-farver] |
+| T1b | Roboto Flex variabel (`res/font`, GRAD −25 mørkt, vægte 500/650/800, `tnum`) + motion-tokens | `Fundament.dc.html` (typeskala, bevægelse) | `Theme.kt`, `DESIGN.md`, `res/font/` | som T1a; `InterFontFamily`/`DataFontFamily` 0 kald | T1a | [ÅBEN] |
+| T2 | 4dp-gitter som regel i `designRules` | `Fundament.dc.html` (4dp-gitter) | `gradle/design-rules.gradle.kts` | mutation: `10.dp` i en skærmfil → `designRules` rød | T1a | [ÅBEN] |
+| K1 | Træningskomponenter: sæt-celle (cirkel → firkant → cookie-9), ugestribe, timer-bar, muskelbar, Undo-snackbar | `C1-Today-v4`, `C1-Today-End`, `Fundament` (træningssemantik) | `ui/components/*.kt` + Roborazzi mørk/lys | nye goldens godkendt af ejer; `detect_antipatterns.py` 0 | T1b | [ÅBEN] |
+| K2 | Skeletter: ark, dialog, valg-chips, tom/indlæser | `C1-Sheet-*`, `C1-Dialog-*`, `C1-Log-Empty-*`, `C1-Log-Loading` | `ui/components/*.kt` + Roborazzi | som K1 | T1b | [ÅBEN] |
+| S1 | Today/Log, sæt-editor, hvile + notifikation, efter træning | `C1-Today-*`, `C1-Log-*`, `C1-Set-*`, `C1-Rest-*`, `C1-Post-Session`, `C1-Sheet-Survey`, `C1-Copy-History` | `ui/screens/training/**` (Today/Log) | fuld port én gang; mutation: ingen logik ændret | K1, K2 | [ÅBEN] |
+| S2 | Program: liste, Builder, redigér øvelse, Cockpit, ark, muskelmål, nyt program, blokskifte | `C1-Programs`, `C1-Builder`, `C1-SlotEdit`, `C1-Cockpit`, `C1-Sheet-Progression`, `C1-Sheet-Periodization`, `C1-Custom-Progression`, `C1-Muscle-Targets`, `C1-Create-Program`, `C1-Dialog-Advance-Block` | `ui/screens/training/**` (program) | som S1 | K1, K2 | [ÅBEN] |
+| S3 | Exercises: bibliotek, opret, vælger, brand | `C1-Library`, `C1-Create-Exercise`, `C1-Picker`, `C1-Brand-Picker` | `ui/screens/training/**` (exercises) | som S1 | K2 | [ÅBEN] |
+| S4 | Progress + AI export | `C1-Progress`, `C1-AI-Export`, `C1-AI-Export-Picker` | `ui/screens/analytics/**` | som S1 | K2 | [ÅBEN] |
+| S5 | Settings, Backup, gendannelse | `C1-Settings`, `C1-Backup`, `C1-Dialog-Restore` | `ui/screens/settings/**` | som S1 | K2 | [ÅBEN] |
+
+Fravalg: opvarmningssæt (beslutning 9); uden for C1: statistik pr. øvelse i Progress, Import AI-fanen, første kørsel uden program, restore-fejl.
+
 ## Åbne kandidater fra Fase 0–runde 4
 
 Runderne er arkiveret i `docs/arkiv/2026-10-24/redesign-implementation_log-fase0-runde4.md`.
@@ -47,22 +66,3 @@ Fravalg runde 8: `isActive`-parameterrækkefølge (ingen effekt); øvrige `Local
 Spor K, L [LUKKET 2026-10-24 — opencode-go DeepSeek + 1 frisk Opus-reviewer (PASS, ingen rettelser); S3-03 Argon `4b2ad36`; fletninger `3ce56ca`, `f6ecb7d`; mutation K `:2185`/`:2941` røde (2/2); fuld port 1057/104, 0 fejl, 0 ændrede goldens]
 - [ÅBEN] KANDIDAT 2026-10-24: L — `AiExportUiState.today` sættes ved VM-start og følger ikke midnat (`AiExportViewModel.kt:141`; `AnalyticsViewModel.refreshToday` `:472` som mønster).
 - [ÅBEN] KANDIDAT 2026-10-24 (telefon, `com.example.ironlog.redesign` efter gendannelse): Progress 6M viser "No PRs recorded in period", mens Hip Thrust e1RM +186.7 kg i samme periode (`ProgressScreen.kt` `PersonalRecordsCard`, `PrCalculator.recent`) `[UMÅLT årsag]`.
-
-## Køreplan C1 (målbillede v3, fastlåst #26)
-
-Én runde = 1–2 rækker; hver række kræver ejer-"Go" og lukkes i samme commit som fletningen (`levering-og-efterproevning`). Facit = tavlerne i `handoffs/maalbillede-v3/`; afvigelse = kandidatfund. Ingen ny logik (RD-R1/R2); mutation pr. S-række: ingen logik ændret.
-
-| ID | Trin | Facit (tavler) | Artefakt | Accept | Afh. | Status |
-|---|---|---|---|---|---|---|
-| T1a | M3-farveroller (2 × 36), warning*/activeCell*, hjørneradier | `Fundament.dc.html` | `ui/theme/Theme.kt`, `DESIGN.md`, `app/build.gradle.kts` (`checkDesignSync`) | `verifyDesign` grøn bortset fra goldens; røde goldens talt i `baseline.md` §3 | — | [I GANG agents/t1a-farver] |
-| T1b | Roboto Flex variabel (`res/font`, GRAD −25 mørkt, vægte 500/650/800, `tnum`) + motion-tokens | `Fundament.dc.html` (typeskala, bevægelse) | `Theme.kt`, `DESIGN.md`, `res/font/` | som T1a; `InterFontFamily`/`DataFontFamily` 0 kald | T1a | [ÅBEN] |
-| T2 | 4dp-gitter som regel i `designRules` | `Fundament.dc.html` (4dp-gitter) | `gradle/design-rules.gradle.kts` | mutation: `10.dp` i en skærmfil → `designRules` rød | T1a | [ÅBEN] |
-| K1 | Træningskomponenter: sæt-celle (cirkel → firkant → cookie-9), ugestribe, timer-bar, muskelbar, Undo-snackbar | `C1-Today-v4`, `C1-Today-End`, `Fundament` (træningssemantik) | `ui/components/*.kt` + Roborazzi mørk/lys | nye goldens godkendt af ejer; `detect_antipatterns.py` 0 | T1b | [ÅBEN] |
-| K2 | Skeletter: ark, dialog, valg-chips, tom/indlæser | `C1-Sheet-*`, `C1-Dialog-*`, `C1-Log-Empty-*`, `C1-Log-Loading` | `ui/components/*.kt` + Roborazzi | som K1 | T1b | [ÅBEN] |
-| S1 | Today/Log, sæt-editor, hvile + notifikation, efter træning | `C1-Today-*`, `C1-Log-*`, `C1-Set-*`, `C1-Rest-*`, `C1-Post-Session`, `C1-Sheet-Survey`, `C1-Copy-History` | `ui/screens/training/**` (Today/Log) | fuld port én gang; mutation: ingen logik ændret | K1, K2 | [ÅBEN] |
-| S2 | Program: liste, Builder, redigér øvelse, Cockpit, ark, muskelmål, nyt program, blokskifte | `C1-Programs`, `C1-Builder`, `C1-SlotEdit`, `C1-Cockpit`, `C1-Sheet-Progression`, `C1-Sheet-Periodization`, `C1-Custom-Progression`, `C1-Muscle-Targets`, `C1-Create-Program`, `C1-Dialog-Advance-Block` | `ui/screens/training/**` (program) | som S1 | K1, K2 | [ÅBEN] |
-| S3 | Exercises: bibliotek, opret, vælger, brand | `C1-Library`, `C1-Create-Exercise`, `C1-Picker`, `C1-Brand-Picker` | `ui/screens/training/**` (exercises) | som S1 | K2 | [ÅBEN] |
-| S4 | Progress + AI export | `C1-Progress`, `C1-AI-Export`, `C1-AI-Export-Picker` | `ui/screens/analytics/**` | som S1 | K2 | [ÅBEN] |
-| S5 | Settings, Backup, gendannelse | `C1-Settings`, `C1-Backup`, `C1-Dialog-Restore` | `ui/screens/settings/**` | som S1 | K2 | [ÅBEN] |
-
-Fravalg: opvarmningssæt (beslutning 9); uden for C1: statistik pr. øvelse i Progress, Import AI-fanen, første kørsel uden program, restore-fejl.
