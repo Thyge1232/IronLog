@@ -7,25 +7,16 @@ import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Settings
 import android.annotation.SuppressLint
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Done
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -36,7 +27,6 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,7 +36,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -121,9 +110,6 @@ fun IronLogScaffold(navController: NavHostController) {
 
     val haptic = LocalHapticFeedback.current
 
-
-    val logNavFlow = remember(logViewModel) { logViewModel?.isBottomNavVisible ?: flowOf(true) }
-    val logNavVisible by logNavFlow.collectAsStateWithLifecycle(initialValue = true)
     val scaffoldState by (logViewModel?.scaffoldUiState ?: flowOf(ScaffoldUiState()))
         .collectAsStateWithLifecycle(initialValue = ScaffoldUiState())
     val isOnBuilderGraph = currentDestination?.hierarchy?.any {
@@ -146,7 +132,7 @@ fun IronLogScaffold(navController: NavHostController) {
     val showBottomBar = when {
         isOnEditExercise -> false
         isOnBuilderGraph -> !builderNavHidden
-        else -> logNavVisible
+        else -> true
     }
 
 
@@ -203,6 +189,23 @@ fun IronLogScaffold(navController: NavHostController) {
         )
     }
     val hazeState = remember { HazeState() }
+
+    val selectedTab = when {
+        currentDestination?.hierarchy?.any {
+            it.hasRoute(Screen.ProgramList::class) || it.hasRoute(Screen.ProgramOverview::class)
+        } == true -> BottomNavDestination.Programs
+        currentDestination?.hierarchy?.any {
+            it.hasRoute(Screen.ExerciseLibrary::class) || it.hasRoute(Screen.EditExercise::class)
+        } == true -> BottomNavDestination.Library
+        currentDestination?.hierarchy?.any {
+            it.hasRoute(Screen.Analytics::class) || it.hasRoute(Screen.AiExport::class)
+        } == true -> BottomNavDestination.Analytics
+        currentDestination?.hierarchy?.any {
+            it.hasRoute(Screen.WorkoutUnified::class)
+        } == true -> BottomNavDestination.Log
+        else -> null
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -242,6 +245,7 @@ fun IronLogScaffold(navController: NavHostController) {
                     title = topTitle,
                     subtitle = topSubtitle,
                     actions = {
+                        SettingsTopBarAction(onClick = { navController.navigate(Screen.Settings) })
                         Box {
                             IconButton(
                                 onClick = { showTopBarMenu = true },
@@ -376,84 +380,23 @@ fun IronLogScaffold(navController: NavHostController) {
                     )
                 }
                 if (showBottomBar) {
-                    NavigationBar(
+                    BottomNavBar(
+                        selectedTab = selectedTab,
+                        onTabClick = { destination ->
+                            haptic.perform(TouchRole.TICK)
+                            navController.navigate(destination.route) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = true
+                                }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
                         modifier = Modifier.hazeEffect(
                             state = hazeState,
                             style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
-                        ),
-                        containerColor = Color.Transparent,
-                        tonalElevation = 0.dp
-                    ) {
-                        bottomNavItems.forEach { destination ->
-                            // #9 (audit): pushed screens must light their parent tab. Builder belongs to PROGRAMS,
-                            // EditExercise to LIBRARY — neither is its own root, so the plain graphClass match
-                            // left every tab unselected on those screens.
-                            val isSelected = when (destination) {
-                                BottomNavDestination.Programs -> currentDestination?.hierarchy?.any {
-                                    it.hasRoute(Screen.ProgramList::class) || it.hasRoute(Screen.ProgramOverview::class)
-                                } == true
-                                BottomNavDestination.Library -> currentDestination?.hierarchy?.any {
-                                    it.hasRoute(Screen.ExerciseLibrary::class) || it.hasRoute(Screen.EditExercise::class)
-                                } == true
-                                // AI Coach Studio åbnes fra Analytics-tandhjulet og skal lyse Analytics.
-                                BottomNavDestination.Analytics -> currentDestination?.hierarchy?.any {
-                                    it.hasRoute(Screen.Analytics::class) || it.hasRoute(Screen.AiExport::class)
-                                } == true
-                                BottomNavDestination.Settings -> currentDestination?.hierarchy?.any {
-                                    it.hasRoute(Screen.Settings::class) ||
-                                            it.hasRoute(Screen.Backup::class)
-                                } == true
-                                else -> currentDestination?.hierarchy?.any { it.hasRoute(destination.graphClass) } == true
-                            }
-                            NavigationBarItem(
-                                selected = isSelected,
-                                onClick = {
-                                    if (!isSelected) {
-                                        haptic.perform(TouchRole.TICK)
-                                        navController.navigate(destination.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
-                                        contentDescription = destination.label,
-                                        // P28: 24dp er M3's navigation standardstørrelse.
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = destination.label,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        // Nav-label er én linje og skalerer automatisk ved høj font-skalering.
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Visible,
-                                        autoSize = TextAutoSize.StepBased(
-                                            minFontSize = 8.sp,
-                                            maxFontSize = MaterialTheme.typography.labelSmall.fontSize
-                                        )
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            )
-                        }
-                    }
+                        )
+                    )
                 }
             }
         },
@@ -470,5 +413,68 @@ fun IronLogScaffold(navController: NavHostController) {
                 modifier = Modifier.hazeSource(hazeState).padding(navPadding)
             )
         }
+    }
+}
+
+@Composable
+internal fun BottomNavBar(
+    selectedTab: BottomNavDestination?,
+    onTabClick: (BottomNavDestination) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    NavigationBar(
+        modifier = modifier,
+        containerColor = Color.Transparent,
+        tonalElevation = 0.dp
+    ) {
+        bottomNavItems.forEach { destination ->
+            val isSelected = destination == selectedTab
+            NavigationBarItem(
+                selected = isSelected,
+                onClick = { if (!isSelected) onTabClick(destination) },
+                icon = {
+                    Icon(
+                        imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
+                        contentDescription = destination.label,
+                        modifier = Modifier.size(24.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        text = destination.label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Visible,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 8.sp,
+                            maxFontSize = MaterialTheme.typography.labelSmall.fontSize
+                        )
+                    )
+                },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+        }
+    }
+}
+
+@Composable
+internal fun SettingsTopBarAction(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Icon(
+            Lucide.Settings,
+            contentDescription = "Settings",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }

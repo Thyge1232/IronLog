@@ -60,6 +60,7 @@ fun TrainingProgramNavHost(
         composable<Screen.ProgramList> {
             TrainingProgramListScreen(
                 onBack = { navController.popBackStack() },
+                onOpenSettings = { navController.navigate(Screen.Settings) },
                 onNavigateToProgramBuilder = { programId ->
                     navController.navigate(Screen.ProgramOverview(programId = programId))
                 },
@@ -114,7 +115,8 @@ fun TrainingProgramNavHost(
 
         composable<Screen.Analytics> {
             AnalyticsScreen(
-                onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) }
+                onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) },
+                onOpenSettings = { navController.navigate(Screen.Settings) }
             )
         }
 
@@ -153,6 +155,7 @@ fun TrainingProgramNavHost(
                 isBatchAddMode = isBatchAddMode,
                 savedExerciseName = savedExerciseName,
                 onConsumeSavedExercise = { savedExerciseName = null },
+                onOpenSettings = { navController.navigate(Screen.Settings) },
                 onBack = { navController.popBackStack() },
                 onExerciseClick = { exerciseId ->
                     if (!route.isSelectionMode) {

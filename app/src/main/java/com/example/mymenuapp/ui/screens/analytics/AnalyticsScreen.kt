@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import com.example.mymenuapp.nav.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -175,6 +176,7 @@ fun AnalyticsScreen(
     // screen is a way out — it builds a prompt and hands it to another app. Here it sits beside
     // the numbers it exports, which is where someone is standing when they want it.
     onNavigateToAiExport: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     viewModel: AnalyticsViewModel = hiltViewModel()
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -194,6 +196,7 @@ fun AnalyticsScreen(
     AnalyticsContent(
         uiState = uiState,
         kpiData = kpiData,
+        onOpenSettings = onOpenSettings,
         onNavigateToAiExport = onNavigateToAiExport,
         onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
         onSelectExercise = { viewModel.onEvent(AnalyticsEvent.SelectExercise(it)) },
@@ -216,6 +219,7 @@ internal fun AnalyticsContent(
     uiState: AnalyticsUiState,
     kpiData: AnalyticsKpiData,
     onNavigateToAiExport: () -> Unit,
+    onOpenSettings: () -> Unit = {},
     onSelectPeriod: (ChartPeriod) -> Unit,
     onSelectExercise: (Long) -> Unit,
     onLogBodyweight: (Double, LocalDate) -> Unit,
@@ -289,6 +293,7 @@ internal fun AnalyticsContent(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    SettingsTopBarAction(onClick = onOpenSettings)
                 }
             )
         }

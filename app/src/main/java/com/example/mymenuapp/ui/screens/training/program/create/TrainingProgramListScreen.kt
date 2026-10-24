@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import com.example.mymenuapp.nav.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.composables.icons.lucide.Trash2
@@ -108,6 +109,7 @@ fun TrainingProgramListScreen(
     onNavigateToProgramBuilder: (Long) -> Unit,
     onCreateNewProgram: () -> Unit,
     onStartWorkout: (Long) -> Unit,
+    onOpenSettings: () -> Unit = {},
     viewModel: TrainingProgramListViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -211,7 +213,8 @@ fun TrainingProgramListScreen(
         topBar = {
             CompactIndustrialTopBar(
                 title = "My Programs",
-                onBack = onBack
+                onBack = onBack,
+                actions = { SettingsTopBarAction(onClick = onOpenSettings) }
             )
         },
         floatingActionButton = {
