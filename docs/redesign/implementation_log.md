@@ -77,3 +77,22 @@ Fravalg runde 8: `isActive`-parameterrækkefølge (ingen effekt); øvrige `Local
 Spor K, L [LUKKET 2026-10-24 — opencode-go DeepSeek + 1 frisk Opus-reviewer (PASS, ingen rettelser); S3-03 Argon `4b2ad36`; fletninger `3ce56ca`, `f6ecb7d`; mutation K `:2185`/`:2941` røde (2/2); fuld port 1057/104, 0 fejl, 0 ændrede goldens]
 - [ÅBEN] KANDIDAT 2026-10-24: L — `AiExportUiState.today` sættes ved VM-start og følger ikke midnat (`AiExportViewModel.kt:141`; `AnalyticsViewModel.refreshToday` `:472` som mønster).
 - [ÅBEN] KANDIDAT 2026-10-24 (telefon, `com.example.ironlog.redesign` efter gendannelse): Progress 6M viser "No PRs recorded in period", mens Hip Thrust e1RM +186.7 kg i samme periode (`ProgressScreen.kt` `PersonalRecordsCard`, `PrCalculator.recent`) `[UMÅLT årsag]`.
+
+## Målbillede v3 — plan for alle skærme og ark (Argon 2026-10-24, beslutning 20; afventer ejer-"Go")
+
+Status (målt `redesign` @ `df6210d`): 11 skærme (`ui/screens/**/*Screen.kt`), 18 ark + 7 dialoger (`grep -rhoE "fun [A-Z]\w*(Sheet|Dialog)\("`), 0 brug af M3 Expressive-API (`ButtonGroup|FloatingToolbar|WavyProgress|MaterialShapes` → 0 hits), intet grafbibliotek (grafer = egen `Canvas`), BOM `2026.01.00`. Tegnet i v3: Today, Progress, Builder (begge temaer). Raven: kontrast 24/24 AA; afvigelse: timer/Skip uden for tommelfingerzone (LA-02/LA-03).
+
+| Fase | Trin | Artefakt | Accept (kontrafaktisk) | Afh. | Risiko |
+|---|---|---|---|---|---|
+| D | D1 Komponentkatalog: knapper (filled/tonal/outlined/text/icon, `ButtonGroup`, split), chips, sæt-række ×3 tilstande, øvelseskort sammenfoldet/udfoldet, listeelement, `HorizontalFloatingToolbar`, navbar, topbar, ark-skelet, dialog, snackbar, tom/indlæs/fejl, grafer (linje + markør, søjler, sparkline, mål-bjælke) | canvas-tavler `maalbillede-v3/Katalog*.dc.html` | Raven `talon_scan` ≤ 1 fund (tonale trin); `audit_contrast` 0 AA-fejl i begge temaer; ejer godkender | — | komponent tegnet uden Compose-modstykke → hver tavle navngiver M3-API'et |
+| D | D2 Today/Log: aktiv session m. bundværktøjslinje, kalender/DateStrip, fremtidig dag (preview), PostSessionFlash; ark: QuickExercisePicker, ExerciseNotes, CopyHistory, SupplierSetEditor, PostWorkoutSurvey, JumpToDate | `maalbillede-v3/Log*.dc.html` | som D1 + timer/Skip/Finish i nederste 40 % (måles i px på tavlen) | D1 | beslutning 4 (ingen LOG SET, swipe på celler) |
+| D | D3 Program: programliste, Builder, Volume Cockpit; ark: ExerciseSlotEdit, ProgressionStrategy, Periodization, CustomProgression, TemplatePicker, MuscleTargetEditor; dialoger: Rename ×2, BackoffSetsInfo, TargetCalculationInfo | `maalbillede-v3/Program*.dc.html` | som D1 | D1 | beslutning 5/6 (auto-save, Cockpit egen skærm) |
+| D | D4 Exercises: bibliotek, EditExercise; ark: BrandPicker | `maalbillede-v3/Exercises*.dc.html` | som D1 | D1 | beslutning 1 (hub) var udskudt — scope kræver ejer |
+| D | D5 Progress: Progress m. graf-komponenter, AI-eksport; ark: KeyLiftPicker, LogBodyweight, MetricHelp, CustomDateRange, AiExportExercisePicker, FullPrompt | `maalbillede-v3/Progress*.dc.html` | som D1 | D1 | beslutning 7/14 (én periode, to metrikker) |
+| D | D6 Settings/backup + `IronLogConfirmDialog` | `maalbillede-v3/Settings*.dc.html` | som D1 | D1 | — |
+| T | T1 Tema: material-kolor seed `#4C9AFF` + neutral, Roboto Flex, shapes/motion-tokens i `Theme.kt`; `DESIGN.md` omskrives i samme commit | `ui/theme/Theme.kt`, `DESIGN.md`, `docs/baseline.md` §3 | `verifyDesign` grøn; røde goldens registreret i baseline §3 (ejerbeslutning før re-record) | D1 godkendt | alle goldens røde; `checkDesignSync` |
+| K | K1 Komponenter i `ui/components/` efter D1 (Expressive-API'er, grafer) | `ui/components/*.kt` + tests | berørte tests grønne; `detect_antipatterns.py` 0 | T1 | `@ExperimentalMaterial3ExpressiveApi` i BOM 2026.01.00 `[UMÅLT]` |
+| S | S2–S6 skærme pr. gruppe (D2–D6), parallelle worktrees delt efter filer | `ui/screens/<gruppe>/**` | fuld port én gang pr. runde; mutation: ingen logik ændret (RD-R2) | K1 + tavlens D-trin | WSVM 3.400 l. (regel 4–6) |
+
+Fravalg: ingen ny logik/funktion (RD-R1/R2); opvarmningssæt (beslutning 9); lys tema tegnes kun i D1 og på ét ark pr. gruppe (tokens bærer resten).
+Ejerbeslutninger før D: (a) Exercises-hub (beslutning 1) med i D4? (b) grafer: Vico (ny afhængighed) eller restylet `Canvas`? (c) Finish i bundværktøjslinjen?
