@@ -24,9 +24,9 @@ class AnalyticsAccessibilityTest {
             IronLogTheme {
                 LogBodyweightSheet(
                     latestBodyweight = 80.0f,
+                    today = LocalDate.of(2026, 3, 4),
                     onDismiss = {},
-                    onSave = { _, _ -> },
-                    initialDate = LocalDate.of(2026, 3, 4)
+                    onSave = { _, _ -> }
                 )
             }
         }

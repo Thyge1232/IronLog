@@ -19,6 +19,7 @@ import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.RelativeStrengthCalculator
 import com.example.mymenuapp.domain.RelativeStrengthTrend
+import com.example.mymenuapp.domain.Session1RMPoint
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.TrainingFrequencyCalculator
@@ -170,11 +171,15 @@ class AnalyticsViewModel @Inject constructor(
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
-            if (sel.exerciseId == null) flowOf(RelativeStrengthTrend())
-            else combine(
-                // +1 week because windowStart snaps back to a Monday, up to six days earlier
-                // than `period.weeks` alone implies.
-                analyticsRepository.getSession1RMProgression(sel.exerciseId, sel.period.weeks + 1),
+            // +1 week because windowStart snaps back to a Monday, up to six days earlier
+            // than `period.weeks` alone implies.
+            val pointsFlow = if (sel.exerciseId == null) {
+                flowOf(emptyList<Session1RMPoint>())
+            } else {
+                analyticsRepository.getSession1RMProgression(sel.exerciseId, sel.period.weeks + 1)
+            }
+            combine(
+                pointsFlow,
                 analyticsRepository.getBodyweightInRange(
                     sel.startDate.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
                     today()
@@ -184,7 +189,8 @@ class AnalyticsViewModel @Inject constructor(
                     points = points,
                     weighIns = weighIns,
                     startDate = sel.startDate,
-                    periodWeeks = sel.period.weeks
+                    periodWeeks = sel.period.weeks,
+                    today = today()
                 )
             }.flowOn(defaultDispatcher)
         }.onEach { trend ->
@@ -457,6 +463,13 @@ class AnalyticsViewModel @Inject constructor(
         viewModelScope.launch(ioDispatcher) {
             analyticsRepository.logBodyweight(date, weightKg)
         }
+    }
+
+    fun refreshToday() {
+        val now = today()
+        if (now == _today.value) return
+        _today.value = now
+        _uiState.update { it.copy(today = now) }
     }
 
     private fun today(): LocalDate =
