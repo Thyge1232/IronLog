@@ -359,7 +359,6 @@ val SecondaryActionHeight = 48.dp
 val CellHeight = 44.dp
 val SetRowHeight = 56.dp
 val CollapsedExerciseCardHeight = 64.dp
-val BottomNavBarHeight = 64.dp
 val ChipMinHeight = 38.dp
 
 const val HighlightAlpha = 0.15f
