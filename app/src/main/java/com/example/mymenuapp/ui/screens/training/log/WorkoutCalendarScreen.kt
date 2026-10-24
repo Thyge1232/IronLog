@@ -5,11 +5,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -31,7 +28,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
@@ -135,7 +131,6 @@ fun WorkoutCalendarScreen(
 
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    // TIMER = A: screenMounted + activityVisible styrer, om notificationen skjuler tallet.
     DisposableEffect(lifecycleOwner) {
         viewModel.timerManager.setScreenMounted(true)
         viewModel.timerManager.setActivityVisible(
@@ -169,9 +164,6 @@ fun WorkoutCalendarScreen(
 
     val currentPageDateState = rememberUpdatedState(uiMeta.currentPageDate)
 
-    // uiMeta.errorMessage was written by six failure paths in the ViewModel and read by nothing,
-    // so a failed save, copy or swap simply did not appear. Long duration for the same reason
-    // dbSyncError uses it: these say work was NOT done, and must outlast a glance.
     LaunchedEffect(uiMeta.errorMessage) {
         uiMeta.errorMessage?.let {
             snackbarHostState.showSnackbar(message = it, duration = SnackbarDuration.Long)
@@ -197,7 +189,6 @@ fun WorkoutCalendarScreen(
         viewModel.notesSaved.collect { msg -> snackbarHostState.showSnackbar(msg) }
     }
 
-    // dbSyncError blev aldrig collectet; den bærer sæt-toggles og skal overleve et blik.
     LaunchedEffect(Unit) {
         viewModel.dbSyncError.collect { msg ->
             snackbarHostState.showSnackbar(message = msg, duration = SnackbarDuration.Long)
@@ -208,8 +199,6 @@ fun WorkoutCalendarScreen(
         viewModel.setDeletedEvent.collect { payload ->
             val result = snackbarHostState.showSnackbar(
                 message = "Set deleted",
-                // P18: "Undo", not "UNDO" — the exercise-deleted snackbar 28 lines up says it
-                // this way, as does every other action label in the app.
                 actionLabel = "Undo",
                 duration = SnackbarDuration.Short
             )
@@ -229,14 +218,12 @@ fun WorkoutCalendarScreen(
         viewModel.setBottomNavVisible(!anyExpandedOnSettled)
     }
 
-    // LX2: numpad og ekspanderet kort skjuler bundnavigationen og skal kunne lukkes med BACK.
-    // Boolean i stedet for activeInput, som ændrer sig ved hvert tastetryk.
+    // LX2: numpad og udvidet kort skal kunne lukkes med BACK.
     val numpadOpen by remember(viewModel) {
         viewModel.activeInput.map { it != null }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
 
     BackHandler(enabled = numpadOpen || anyExpandedOnSettled) {
-        // Innermost first. Commits any pending numpad edit to prevent data loss on back gestures.
         if (numpadOpen) viewModel.commitActiveInput(currentPageDateState.value) else expandedStates.clear()
     }
     LaunchedEffect(pagerState) {
@@ -349,8 +336,6 @@ fun WorkoutCalendarScreen(
     }
     if (showDatePicker) {
         JumpToDateDialog(
-            // Read here rather than seeded through the DateStrip's callback: the dialog is only
-            // composed while open, so it can simply ask which page is showing.
             initialDate = pageToDate(pagerState.currentPage),
             onDismiss = { showDatePicker = false },
             onPick = { picked ->
@@ -373,8 +358,6 @@ fun WorkoutCalendarScreen(
         )
     }
     if (uiMeta.showTemplateOverwriteDialog) {
-        // This one had no dismissButton at all: a destructive Replace whose only way out was
-        // tapping the scrim. The shared component always renders one.
         IronLogConfirmDialog(
             title = "Replace workout?",
             body = "Replacing will delete all logged sets for this day.",
@@ -444,20 +427,7 @@ fun WorkoutCalendarScreen(
                 )
             }
             Column(modifier = Modifier.fillMaxSize()) {
-                // #10 (audit): muscle-strip foldes i State A (se U20-note ovenfor).
-                AnimatedVisibility(
-                    visible = !anyExpandedOnSettled,
-                    enter = expandVertically() + fadeIn(animationSpec = tween(150)),
-                    exit = shrinkVertically() + fadeOut(animationSpec = tween(150))
-                ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxWidth(),
-                        shadowElevation = 1.dp
-                    ) {
-                        RotationVolumeBar(viewModel = viewModel)
-                    }
-                }
+                RotationVolumeBar(viewModel = viewModel)
                 WorkoutCalendarContent(
                     today = today,
                     pagerState = pagerState,
@@ -469,7 +439,7 @@ fun WorkoutCalendarScreen(
                     activeInputFlow = viewModel.activeInput,
                     activeFocusTarget = activeFocusTarget,
                     expandedStates = expandedStates,
-                    stripsVisible = !anyExpandedOnSettled,
+                    stripsVisible = true,
                     isEditingCompletedSession = uiMeta.isEditingCompletedSession,
                     uiCurrentPageDate = uiMeta.currentPageDate,
                     onDateSelected = { selectedDate ->
@@ -605,20 +575,14 @@ fun WorkoutCalendarContent(
 ) {
     val haptic = LocalHapticFeedback.current
     Column(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = stripsVisible,
-            enter = expandVertically() + fadeIn(animationSpec = tween(150)),
-            exit = shrinkVertically() + fadeOut(animationSpec = tween(150))
-        ) {
-            DateStrip(
-                today = today,
-                selectedDate = pageToDate(pagerState.currentPage),
-                dayLabels = dayLabels,
-                onDateSelected = onDateSelected,
-                onSelectedDateTapped = onSelectedDateTapped,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        DateStrip(
+            today = today,
+            selectedDate = pageToDate(pagerState.currentPage),
+            dayLabels = dayLabels,
+            onDateSelected = onDateSelected,
+            onSelectedDateTapped = onSelectedDateTapped,
+            modifier = Modifier.fillMaxWidth()
+        )
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.weight(1f),
@@ -759,9 +723,7 @@ private fun NumpadOverlay(
                     viewModel.commitActiveInput(currentPageDateState.value)
                 }
             }
-            // LX25: the set NUMBER is the row's position in its exercise, not its database id —
-            // the same "Set 2" the grid shows in its first column. Nulls out rather than guessing
-            // if the page has moved on since the input opened.
+            // LX25: sættets nummer er rækkens position, ikke database-id'et.
             val echoContext = remember(input.exerciseId, input.setId, exercises) {
                 val owner = exercises.firstOrNull { it.exercise.id == input.exerciseId }
                 val name = owner?.template?.name
@@ -777,8 +739,6 @@ private fun NumpadOverlay(
                     decimalSeparatorEnabled = input.type != AdjustType.REPS,
                     contextStepAdd = "+$contextStep",
                     contextStepSub = "-$contextStep",
-                    // LX25: the same three words the grid header uses, so the strip names the
-                    // column the keys are writing into rather than inventing a second vocabulary.
                     echoLabel = when (input.type) {
                         AdjustType.WEIGHT -> "KG"
                         AdjustType.REPS -> "REPS"
@@ -801,8 +761,7 @@ private fun NumpadOverlay(
     }
 }
 
-// Jump to any date in English. DatePicker reads its grid locale from LocalConfiguration and its
-// title from LocalContext, so both are overridden; the state is built inside the override.
+// DatePicker reads its grid locale from LocalConfiguration and its title from LocalContext.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun JumpToDateDialog(
@@ -824,9 +783,6 @@ private fun JumpToDateDialog(
         LocalContext provides englishContext
     ) {
         val state = rememberDatePickerState(
-            // toEpochDay * a day of millis is UTC midnight, which is the clock DatePicker itself
-            // works in. It opened on nothing at all before — never noticed, because until B11
-            // nothing could open it.
             initialSelectedDateMillis = initialDate.toEpochDay() * MILLIS_PER_DAY
         )
         val haptic = LocalHapticFeedback.current

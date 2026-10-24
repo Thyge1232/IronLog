@@ -49,7 +49,7 @@ import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
-import com.example.mymenuapp.ui.components.muscleShortCode
+import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import androidx.compose.ui.semantics.contentDescription
@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.contentDescription
 // Se docs/arkiv/2026-08-09/ledgers/modelsheet-loggings/implementation_log.md (LX20).
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import com.example.mymenuapp.ui.theme.IronLogDataLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.volumeRampColor
 import kotlinx.collections.immutable.ImmutableList
@@ -106,85 +107,95 @@ fun NoWorkoutContent(
 }
 
 
-/**
- * Hard sets per muscle over the rotation containing the day on screen (not its calendar week).
- */
 @Composable
 fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
     val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
     if (muscleVolumes.isEmpty()) return
 
     val scrollState = rememberScrollState()
+    val surface = MaterialTheme.colorScheme.surface
 
-    BoxWithConstraints(
+    Surface(
+        color = surface,
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp)
+            .padding(start = ScreenPadding, end = ScreenPadding, top = 4.dp, bottom = 12.dp)
     ) {
-        val count = muscleVolumes.size
-        val spacing = 8.dp
-        val innerPadding = ScreenPadding
-        val available = maxWidth - (innerPadding * 2)
-        // LX16: 72.dp item (ikke 64) så "BCK 12/14" ikke klippes ved stor skrift; ×fontScale.
-        val minItemWidth = 72.dp * LocalDensity.current.fontScale
-
-        val fitsWithoutScroll = count > 0 &&
-                (count * minItemWidth + (count - 1) * spacing) <= available
-        val itemWidth = if (fitsWithoutScroll) {
-            (available - (count - 1) * spacing) / count.toFloat()
-        } else {
-            minItemWidth
-        }
-        // #8-fade styres af faktisk scroll-state. LX20: absolut 12dp kant, så den ikke dækker tal.
-        val canScrollLeft = scrollState.canScrollBackward
-        val canScrollRight = scrollState.canScrollForward
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .scrollAwareFadeEdges(
-                    MaterialTheme.colorScheme.surface,
-                    canScrollLeft,
-                    canScrollRight,
-                    fadeWidth = 12.dp
-                )
-                .horizontalScroll(scrollState)
-                .padding(horizontal = innerPadding),
-            horizontalArrangement = Arrangement.spacedBy(spacing),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            muscleVolumes.forEach { vol ->
-                val target = vol.weeklyTarget
-                val done = vol.hardSetsDone
-                val progress = if (target > 0) done.toFloat() / target else 0f
-
-                // Shared with the builder's volume bar, which had an identical copy. See
-                // volumeRampColor for why this is a ramp and not a SignalRole.
-                val color = volumeRampColor(progress)
-
-                val code = muscleShortCode(vol.muscleGroup)
-                val label = if (target > 0) "$code $done/$target" else code
-                Column(
-                    modifier = Modifier.width(itemWidth),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+            Text(
+                text = "Weekly sets · after today's plan",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 12.dp)
+            )
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val count = muscleVolumes.size
+                val spacing = 12.dp
+                val innerPadding = 12.dp
+                val available = maxWidth - (innerPadding * 2)
+                val minItemWidth = 96.dp * LocalDensity.current.fontScale
+                val fitsWithoutScroll = (count * minItemWidth + (count - 1) * spacing) <= available
+                val itemWidth = if (fitsWithoutScroll) {
+                    (available - (count - 1) * spacing) / count.toFloat()
+                } else {
+                    minItemWidth
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .scrollAwareFadeEdges(
+                            surface,
+                            scrollState.canScrollBackward,
+                            scrollState.canScrollForward,
+                            fadeWidth = 12.dp
+                        )
+                        .horizontalScroll(scrollState)
+                        .padding(horizontal = innerPadding),
+                    horizontalArrangement = Arrangement.spacedBy(spacing)
                 ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFeatureSettings = "tnum"
-                        ),  // 12sp mono
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis
-                    )
-                    LinearProgressIndicator(
-                        progress = { progress.coerceIn(0f, 1f) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp)),
-                        color = color,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    )
+                    muscleVolumes.forEach { vol ->
+                        val target = vol.weeklyTarget
+                        val done = vol.hardSetsDone
+                        val progress = if (target > 0) done.toFloat() / target else 0f
+                        Column(
+                            modifier = Modifier.width(itemWidth),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = vol.muscleGroup.displayName(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = if (target > 0) "$done/$target" else "$done",
+                                    style = IronLogDataLabel,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { progress.coerceIn(0f, 1f) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp)),
+                                color = volumeRampColor(progress),
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            )
+                        }
+                    }
                 }
             }
         }
