@@ -14,7 +14,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.example.mymenuapp.ui.screens.analytics.AiExportScreen
-import com.example.mymenuapp.ui.screens.analytics.AnalyticsScreen
+import com.example.mymenuapp.ui.screens.analytics.ProgressScreen
 import com.example.mymenuapp.ui.screens.backup.BackupScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryScreen
@@ -114,7 +114,7 @@ fun TrainingProgramNavHost(
         }
 
         composable<Screen.Analytics> {
-            AnalyticsScreen(
+            ProgressScreen(
                 onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) },
                 onOpenSettings = { navController.navigate(Screen.Settings) }
             )
