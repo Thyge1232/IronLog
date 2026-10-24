@@ -69,7 +69,7 @@ class VolumeCockpitGroupTest {
         every { targets.getAllTargetsFlow() } returns flowOf(
             mapOf(MuscleGroup.CHEST to 10, MuscleGroup.BACK to 10)
         )
-        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle(), mockk(), mockk())
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(color = MaterialTheme.colorScheme.background) {

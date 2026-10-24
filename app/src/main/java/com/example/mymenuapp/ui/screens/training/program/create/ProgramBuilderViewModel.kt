@@ -1123,6 +1123,9 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     // ─── VOLUME COCKPIT-HOST ──────────────────────────────────────────────────
+    override val programId: Long?
+        get() = _uiState.value.originalProgramId ?: _uiState.value.draftProgramId
+
     override val programInputs: Flow<ProgramVolumeInputs> =
         uiState.map { st -> ProgramVolumeInputs(
             days = st.days.mapIndexed { i, d -> DayInput(d.id, d.name, i, isRestDay = false) },

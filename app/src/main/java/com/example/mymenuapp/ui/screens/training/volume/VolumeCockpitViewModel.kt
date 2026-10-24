@@ -5,8 +5,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.domain.RotationRange
+import com.example.mymenuapp.domain.RotationSession
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.LedgerRow
@@ -16,31 +20,45 @@ import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.ui.components.displayName
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Named
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @HiltViewModel
+@OptIn(ExperimentalCoroutinesApi::class)
 class VolumeCockpitViewModel @Inject constructor(
     private val targetsRepository: MuscleGroupTargetRepository,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
-    private val savedStateHandle: SavedStateHandle
+    private val savedStateHandle: SavedStateHandle,
+    private val analyticsRepository: AnalyticsRepository,
+    private val timeSource: TimeSource
 ) : ViewModel() {
 
     private val inputs = MutableStateFlow<ProgramVolumeInputs?>(null)
+    private val actualByMuscle = MutableStateFlow<Map<MuscleGroup, Int>?>(null)
     private var bindJob: Job? = null
+    private var actualsJob: Job? = null
     fun bind(host: VolumeCockpitHost) {
         bindJob?.cancel()
         bindJob = viewModelScope.launch {
@@ -57,6 +75,62 @@ class VolumeCockpitViewModel @Inject constructor(
             inputs.value = first
             host.programInputs.drop(1).collect { inputs.value = it }
         }
+        bindActuals(host)
+    }
+
+    private fun bindActuals(host: VolumeCockpitHost) {
+        actualsJob?.cancel()
+        actualsJob = viewModelScope.launch {
+            val programId = host.programId
+            if (programId == null) {
+                actualByMuscle.value = null
+                return@launch
+            }
+            val repository = analyticsRepository
+            val today = Instant.ofEpochMilli(timeSource.wallClockMs())
+                .atZone(ZoneId.systemDefault()).toLocalDate()
+            val actuals: Flow<Map<MuscleGroup, Int>?> = combine(
+                inputs.filterNotNull(),
+                repository.getCompletedSessionDays(
+                    programId = programId,
+                    since = today.minusDays(ROTATION_LOOKBACK_DAYS)
+                )
+            ) { inp, sessions -> inp to sessions }
+                .map { (inp, sessions) -> previousRotation(inp, sessions, today) }
+                .distinctUntilChanged()
+                .flatMapLatest { range -> repository.getMuscleVolume(range.start, range.end) }
+                .map { stats -> stats.associateBy({ it.muscleGroup }, { it.hardSets }) }
+            actuals
+                .catch { e ->
+                    Log.e("IronLog", "VolumeCockpit actual volume flow crashed", e)
+                    emit(null)
+                }
+                .flowOn(defaultDispatcher)
+                .collect { actualByMuscle.value = it }
+        }
+    }
+
+    private fun previousRotation(
+        inp: ProgramVolumeInputs,
+        sessions: List<RotationSession>,
+        today: LocalDate
+    ): RotationRange {
+        val current = RotationCalculator.windowContaining(
+            sessions = sessions,
+            trainingDays = inp.trainingDaysPerRotation,
+            restDaysPerRotation = inp.restDaysPerRotation,
+            restDaysInList = inp.restDaysInList,
+            date = today,
+            today = today
+        )
+        return RotationCalculator.windowContaining(
+            sessions = sessions,
+            trainingDays = inp.trainingDaysPerRotation,
+            restDaysPerRotation = inp.restDaysPerRotation,
+            restDaysInList = inp.restDaysInList,
+            date = current.start.minusDays(1),
+            today = today
+        )
     }
 
     // ── Persisted view-state: SavedStateHandle ──
@@ -75,7 +149,6 @@ class VolumeCockpitViewModel @Inject constructor(
             if (expandedRaw.value == muscle.name) null else muscle.name)
     }
 
-    // #6: Fejlhåndtering på baselines-flow
     private val baselinesError = MutableStateFlow(false)
 
     val rawBaselines: StateFlow<Map<MuscleGroup, Int>> =
@@ -112,14 +185,15 @@ class VolumeCockpitViewModel @Inject constructor(
         val rotationDays: Int,
         val isAuto: Boolean,
         val delta: DeltaLine?,
-        val hasError: Boolean = false
+        val hasError: Boolean = false,
+        val actualByMuscle: Map<MuscleGroup, Int>? = null
     ) {
         val hasTargets: Boolean get() = rows.isNotEmpty()
     }
 
     val state: StateFlow<CockpitState?> =
-        combine(inputs, rawBaselines, selectedWeekIndex, baselinesError) {
-                inp, bases, weekIdx, hasErr ->
+        combine(inputs, rawBaselines, selectedWeekIndex, baselinesError, actualByMuscle) {
+                inp, bases, weekIdx, hasErr, actuals ->
             if (inp == null) return@combine null
             withContext(defaultDispatcher) {
                 val wk = CyclePlan.cycle[weekIdx]
@@ -142,7 +216,8 @@ class VolumeCockpitViewModel @Inject constructor(
                     ),
                     isAuto = inp.restDaysPerRotation < 0,
                     delta = delta,
-                    hasError = hasErr
+                    hasError = hasErr,
+                    actualByMuscle = actuals
                 )
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -150,6 +225,7 @@ class VolumeCockpitViewModel @Inject constructor(
     companion object {
         private const val KEY_WEEK = "vc_week"
         private const val KEY_EXPANDED = "vc_expanded"
+        private const val ROTATION_LOOKBACK_DAYS = 90L
     }
 }
 

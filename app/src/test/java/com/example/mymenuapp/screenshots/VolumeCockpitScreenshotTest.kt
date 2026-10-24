@@ -31,12 +31,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * T11 — Volume Cockpit's første goldens nogensinde (planen kræver BEGGE temaer; G6-afhængig
- * ZoneAlpha måles her). Fixturet: baseline 10 × ACC uge 3 (×1.40) × 8-dages rotation (1.14)
- * → target 16, kæde "10 × 1.40 × 1.14 → 16". CHEST 16 planlagt (OK), QUADS 12 (−25 % →
- * "Under −25 %"), BACK 0 (utrænet → "Under −100 %").
- */
+/** Fixture: baseline 10 × ACC uge 3 (×1.40) × 8-dages rotation (1.14) → target 16;
+ *  CHEST 16 (OK), QUADS 12 ("Under −25 %"), BACK 0 ("Under −100 %"). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -73,7 +69,7 @@ class VolumeCockpitScreenshotTest {
         every { targets.getAllTargetsFlow() } returns flowOf(
             mapOf(MuscleGroup.CHEST to 10, MuscleGroup.QUADS to 10, MuscleGroup.BACK to 10)
         )
-        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle(), mockk(), mockk())
         vm.selectWeek(2)   // ACC uge 3 — ×1.40 → kæden får to faktorer
         compose.setContent {
             IronLogTheme(darkTheme = dark) {

@@ -196,6 +196,7 @@ private fun StatusPill(
 @Composable
 fun LedgerRowView(
     row: LedgerRow,
+    actual: Int?,
     expanded: Boolean,
     onToggle: () -> Unit,
     onSupplier: ((Supplier) -> Unit)?,
@@ -220,22 +221,33 @@ fun LedgerRowView(
                 .heightIn(min = SecondaryActionHeight),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = row.muscle.displayName(),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = row.muscle.displayName(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (actual != null) {
+                    Text(
+                        text = "last rotation $actual",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = DataFontFamily,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
 
             Spacer(Modifier.width(6.dp))
             VolumeBar(row = row)
             Spacer(Modifier.width(8.dp))
 
-            // #8: Fast 44dp slot til fraktionen sikrer perfekt vertikal alignment
             Text(
                 text = "${row.planned}/${row.chain.target}",
                 modifier = Modifier
@@ -254,7 +266,6 @@ fun LedgerRowView(
             )
 
             Spacer(Modifier.width(8.dp))
-            // #8: Fast 88dp slot til status-pillen
             StatusPill(
                 status = row.status,
                 planned = row.planned,
