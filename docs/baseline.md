@@ -8,10 +8,10 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-10-24 | **1057** | 104 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `f6ecb7d`) | Argon efter runde 8 (+3: K 2, L 1); `failures=0`, 0 røde goldens, `results just now`. |
 | 2026-10-24 | **1054** | 104 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `56a501b`) | Argon efter runde 7 (+6: H 2, I 2, J 2 screenshot); `failures=0`, 0 røde goldens, `results just now`. |
 | 2026-10-24 | **1048** | 104 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `b38502d`) | Argon efter runde 6 (−124 slettede med død Progress-state, +4 nye; −6 suites); `failures=0`, 0 røde goldens, `results just now`. |
 | 2026-10-24 | **1168** | 110 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `08359e9`) | Argon efter runde 5 (−29 slettede med `AnalyticsScreen.kt`, +29 nye; −4 suites); `failures=0`, 0 røde goldens, `results just now`. |
-| 2026-10-24 | **1168** | 114 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `cd27480`) | Argon efter runde 4 (+12 mod 1156); `failures=0`, 0 røde goldens, `results just now`. |
 | 2026-10-24 | **1156** | 113 | `./gradlew recordRoborazziDebug` → `verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `dd69ff7`) | Argon: 12 goldens fra runde 3 re-recordet (beslutning 16); `failures=0`, `results just now`. |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).

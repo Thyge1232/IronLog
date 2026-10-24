@@ -70,7 +70,7 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 
 | Trin | fil:linje | Test |
 |---|---|---|
-| 1. Tøm ventende sæt-gem (`drainToggleDbChannel`), nulstil sessionsstart | `:3070-3072` | `WorkoutSessionPageTest:795` (`clearSessionStart`); `drainToggleDbChannel` [UTESTET] |
+| 1. Tøm ventende sæt-gem (`drainToggleDbChannel`), nulstil sessionsstart | `:3070-3072` | `WorkoutSessionPageTest:795` (`clearSessionStart`); `drainToggleDbChannel`: `WorkoutSessionPageTest` "finishing writes a queued set toggle…", "resuming reloads only after…" (runde 8) |
 | 2. Pr. øvelse med gennemførte sæt: strategi + preset + blokuge → `adjustStrategyForBlock` → vurdering, fejl-tæller, næste mål | `:3157-3218` | `WorkoutSessionPageTest:808,833` (fejl-tæller +1 / nulstil, næste vægt) |
 | 3. Auto-sync-slot-opdateringer (se §4) | `:3219-3236` | `WorkoutSessionPageTest:857-905` |
 | 4. Opsummering: varighed, tonnage mod forrige pas på samme dag, RPE-præcision, PR'er, blok-PR'er (samme bloktype), ændring pr. løft | `:3240-3268`, `domain/AnalyticsCalculator.kt:56` | `AnalyticsCalculatorTest` |

@@ -74,3 +74,5 @@ Argon-enkeltrettelse: S3-03 Log-kalder sender `rotationDays` (`log/WorkoutCalend
 | L | Dato fra tidskilde: `setupExerciseFilterFlow` læser `_today`; `AiExportScreen.kt:241,801`, `CustomDateRangeSheet.kt:69` får `today` fra VM (ingen `LocalDate.now()`) | `analytics/{AnalyticsViewModel,AiExportScreen,AiExportViewModel,CustomDateRangeSheet}.kt` + tests | `grep -rn "LocalDate.now()" ui/screens/analytics/` → 0; test: fast `TimeSource` → arkets `today` = tidskildens dag | goldens AI-eksport/date-range må ikke ændres |
 
 Fravalg runde 8: `isActive`-parameterrækkefølge (ingen effekt); øvrige `LocalDate.now()` uden for analytics (default-parametre i `domain/`); LA-02/LA-03 (telefon); LA-09 (ejerbeslutning).
+Spor K, L [LUKKET 2026-10-24 — opencode-go DeepSeek + 1 frisk Opus-reviewer (PASS, ingen rettelser); S3-03 Argon `4b2ad36`; fletninger `3ce56ca`, `f6ecb7d`; mutation K `:2185`/`:2941` røde (2/2); fuld port 1057/104, 0 fejl, 0 ændrede goldens]
+- [ÅBEN] KANDIDAT 2026-10-24: L — `AiExportUiState.today` sættes ved VM-start og følger ikke midnat (`AiExportViewModel.kt:141`; `AnalyticsViewModel.refreshToday` `:472` som mønster).

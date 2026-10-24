@@ -152,6 +152,6 @@
 - [LUKKET 2026-10-24 — løst i kode] S3-01, AN-01, PR-02, PR-03/2b, PR-04/LA-06, PR-05/AN-10, SYS-01, L-01, L-02, SYS-02/S3-02 (back), SYS-06, SYS-07, §5.4 (6 nøgler), S3-08/S3-09 (kort, beslutning 5), S3-14, AN-04 (14), beslutning 4, 7, 9, 10b, 19 (runde 7 H), LA-05, LA-07, LA-08, LA-10.
 - [LUKKET 2026-10-24 — fravalgt ved ejerbeslutning] PR-01/LA-01 (2a), PR-06 (3), S3-12 (10), L-05 og LA-04 (4: numpad sjælden).
 - [LUKKET 2026-10-24 — S3-03 Log-del: `log/WorkoutCalendarScreen.kt:357` sender `rotationDays` (runde 8)]
-- [ÅBEN] `drainToggleDbChannel` uden test (`WorkoutSessionViewModel.kt:2454`) → runde 8.
+- [LUKKET 2026-10-24 — `drainToggleDbChannel` testet: `WorkoutSessionPageTest` finish + onResume, mutation rød (runde 8 K)]
 - [ÅBEN] Delvist: beslutning 1 (Exercises-hub, udskudt af ejer), 5 (Save-FAB ved nyt/`isDirty`, bevidst `4432f14`), 6 (Cockpit ikke egen rute), 8 (mono på ord, fravalgt runde 5), LA-11 (delta-chip, Wk N/M `[UMÅLT]`).
 - [ÅBEN] Telefon/ejer: LA-02, LA-03 (tommelfingerzone, 48dp ✓, `nav/ScaffoldBars.kt:53,90`, `[UMÅLT PÅ SKÆRM]`); LA-09 (hvile pr. øvelse kræver ejerbeslutning).
