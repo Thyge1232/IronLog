@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.example.mymenuapp.domain.BlockType
-import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.R
 
 
@@ -596,14 +595,6 @@ fun heatRampColor(intensity: Float, emptyColor: Color): Color {
     }
 }
 
-fun ReadinessTone.toSignalRole(): SignalRole = when (this) {
-    ReadinessTone.ERROR -> SignalRole.DANGER
-    ReadinessTone.WARN -> SignalRole.WARNING
-    ReadinessTone.GOOD -> SignalRole.SUCCESS
-    ReadinessTone.NEUTRAL -> SignalRole.NEUTRAL
-}
-
-/** Returnerer [SignalRole] for en numerisk delta baseret på [higherIsBetter]. */
 fun signalRoleForDelta(delta: Double, higherIsBetter: Boolean = true): SignalRole = when {
     delta > 0.0 -> if (higherIsBetter) SignalRole.SUCCESS else SignalRole.DANGER
     delta < 0.0 -> if (higherIsBetter) SignalRole.DANGER else SignalRole.SUCCESS

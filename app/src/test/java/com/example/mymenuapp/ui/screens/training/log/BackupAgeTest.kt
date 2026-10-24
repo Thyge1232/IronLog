@@ -4,14 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * PR-06's step boundaries.
- *
- * Pure functions rather than a composable for the reason `WorkoutPageBuilders` gives: reaching
- * the classification through `PostSessionFlashScreen` would need the whole session summary, and
- * the thing worth pinning is four thresholds and a clock.
- *
- * `now` is a parameter so these do not pass or fail on the calendar — the same reason
- * `OneRmTrendCalculator` takes `today` (rule 12).
+ * PR-06's step boundaries. `now` is a parameter so these do not pass or fail on the calendar (rule 12).
  */
 class BackupAgeTest {
 

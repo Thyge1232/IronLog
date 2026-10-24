@@ -16,8 +16,7 @@ object AnalyticsCalculator {
     // than 7% below it CRITICAL — which is every accumulation session of every lift that is not
     // being tested that day, so the verdict was "critical" as a steady state. Nothing ever read
     // it: the value rode on `ExerciseWithSets.fatigueStatus` through four assignment sites and
-    // zero composables. Fatigue on a lift is `FormGapCalculator`'s, which measures recent form
-    // against the lifter's own recent baseline rather than against their record.
+    // zero composables.
 
     // domain/AnalyticsCalculator.kt
     data class SessionSummary(

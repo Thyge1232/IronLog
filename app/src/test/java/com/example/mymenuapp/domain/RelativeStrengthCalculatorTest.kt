@@ -7,13 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * PR-07's maths. `today` is passed on every case so none of these change tomorrow.
- *
- * The three rules under test are the ones that make filling gaps compatible with a codebase
- * that otherwise refuses to invent datapoints: interpolate only BETWEEN weigh-ins, never past
- * the last one, and never across a gap wider than the ceiling.
- */
+/** PR-07's maths. `today` is passed on every case so none of these change tomorrow. */
 class RelativeStrengthCalculatorTest {
 
     private val start: LocalDate = LocalDate.of(2025, 6, 2) // a Monday
@@ -144,16 +138,13 @@ class RelativeStrengthCalculatorTest {
     }
 
     @Test
-    fun `x is the day offset from the window start, same as the strength chart`() {
+    fun `x is the day offset from the window start`() {
         val points = listOf(point(start.plusDays(3), 170f), point(start.plusDays(11), 180f))
         val weighIns = listOf(weighIn(0, 85f), weighIn(6, 85f), weighIn(14, 85f))
 
         val relative = compute(points, weighIns)
-        val strength = OneRmTrendCalculator.compute(
-            points = points, startDate = start, periodWeeks = 4, today = today
-        )
 
-        assertEquals(strength.scatterX, relative.ratioSegments.single().x)
+        assertEquals(listOf(3f, 11f), relative.ratioSegments.single().x)
         assertEquals(listOf(0f, 6f, 14f), relative.weighInX)
     }
 
@@ -240,10 +231,8 @@ class RelativeStrengthCalculatorTest {
 
     @Test
     fun `hasData is false when only one of the two layers has a series`() {
-        // Weigh-ins but no lifts: the kg layer would have points and the ratio layer none.
-        // The ViewModel gates its Vico transaction on this flag, and Vico throws
-        // "At least one series should be added" from its own coroutine if a layer is empty —
-        // which killed the app on device 2026-08-14.
+        // Weigh-ins but no lifts: the kg layer has points and the ratio layer none.
+        // Vico throws "At least one series should be added" on an empty layer (device 2026-08-14).
         val result = compute(
             points = emptyList(),
             weighIns = listOf(weighIn(0, 80f), weighIn(4, 81f), weighIn(8, 82f))
