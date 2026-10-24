@@ -667,7 +667,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 reps = reps,
                 progressionPreset = ProgressionPreset.CUSTOM,
                 preferredIncrementKg = increment
-            ).withSetsFromStrategy(json, slot.progressionStrategyJson)
+            ).withSetsFromStrategy(this.json, slot.progressionStrategyJson)
         }
         triggerAutoSave()
     }

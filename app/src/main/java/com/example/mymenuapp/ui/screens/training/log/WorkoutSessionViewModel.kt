@@ -630,7 +630,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 (statsMap.keys + baselines.keys + dayMuscles)
                     .filter { !hidden.contains(it) }
                     .map { muscle ->
-                        val target = computeEffectiveTarget(
+                        val target = com.example.mymenuapp.data.models.computeEffectiveTarget(
                             muscle = muscle,
                             baseline = baselines[muscle],
                             volumeMultiplier = periodization?.weekConfig?.volumeMultiplier,
