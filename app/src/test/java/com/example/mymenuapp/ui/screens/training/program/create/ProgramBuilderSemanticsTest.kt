@@ -5,7 +5,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -20,13 +23,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
-/**
- * A-1 & A-2: Tilgængelighedstest for ProgramBuilder.
- * Verificerer:
- * 1) TalkBack custom actions for omrokering af øvelser (op/ned)
- * 2) TalkBack custom actions for omrokering af dage (op/ned)
- * 3) TableHeader har semantics heading()
- */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class ProgramBuilderSemanticsTest {
@@ -89,7 +85,7 @@ class ProgramBuilderSemanticsTest {
     )
 
     @Test
-    fun `table header has heading semantics`() {
+    fun `volume card title has heading semantics`() {
         compose.setContent {
             IronLogTheme {
                 ProgramBuilderContent(
@@ -105,7 +101,73 @@ class ProgramBuilderSemanticsTest {
 
         val headingNodes = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         val count = headingNodes.fetchSemanticsNodes().size
-        assertTrue("Der skal findes mindst én node med Heading-semantik (TableHeader)", count >= 1)
+        assertTrue("Der skal findes mindst én node med Heading-semantik (volume-kortet)", count >= 1)
+        compose.onNode(hasText("Volume per rotation") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+            .assertExists()
+    }
+
+    @Test
+    fun `day tab selects the tapped day`() {
+        var toggledDay: Long? = null
+
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions(
+                        onToggleDayExpanded = { dayId -> toggledDay = dayId }
+                    )
+                )
+            }
+        }
+
+        compose.onNodeWithText("Day 2").performClick()
+
+        assertEquals(2L, toggledDay)
+    }
+
+    @Test
+    fun `exercise card opens the edit sheet`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithText("Squat").performClick()
+
+        compose.onNodeWithText("Prescription").assertExists()
+    }
+
+    @Test
+    fun `preset tag opens the progression strategy sheet`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithText("Block sync").performClick()
+
+        compose.onNodeWithText("Progression strategy").assertExists()
     }
 
     @Test

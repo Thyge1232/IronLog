@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,9 +26,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Sync
@@ -48,7 +44,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -59,9 +54,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -79,18 +72,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.example.mymenuapp.data.models.MuscleGroup
-import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
-import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.volume.CyclePlan
-import com.example.mymenuapp.domain.volume.CycleWeek
-import com.example.mymenuapp.domain.volume.DayInput
-import com.example.mymenuapp.domain.volume.LedgerRow
-import com.example.mymenuapp.domain.volume.PlannedVolumeCalculator
-import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
-import com.example.mymenuapp.domain.volume.SlotInput
-import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -100,7 +83,6 @@ import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
-import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatWeight
@@ -121,51 +103,6 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import java.util.Locale
 
-enum class SlotField { WEIGHT, SETS, REPS, RPE }
-
-@Immutable
-data class ActiveInputTarget(
-    val dayId: Long,
-    val slotId: Long,
-    val field: SlotField,
-    val isFirstKeystroke: Boolean = true
-)
-
-/** Action callbacks for [ProgramBuilderContent]; defaults are no-ops for testing. */
-class ProgramBuilderActions(
-    val onBack: () -> Unit = {},
-    val onUndo: () -> Unit = {},
-    val onSaveProgramFinal: () -> Unit = {},
-    val onProgramNameChange: (String) -> Unit = {},
-    val onNameEditEnd: () -> Unit = {},
-    val onPeriodizationEditClick: () -> Unit = {},
-    val onToggleAutoSync: (Boolean) -> Unit = {},
-    val onOpenVolumeCockpit: () -> Unit = {},
-    val onToggleDayExpanded: (Long) -> Unit = {},
-    val onUpdateDayName: (Long, String) -> Unit = { _, _ -> },
-    val onAddExercise: (Long) -> Unit = {},
-    val onRequestDeleteDay: (Long) -> Unit = {},
-    val onConfirmDeleteDay: () -> Unit = {},
-    val onCancelDeleteDay: () -> Unit = {},
-    val onReorderDay: (Long, Long) -> Unit = { _, _ -> },
-    val onReorderExercise: (Long, Long) -> Unit = { _, _ -> },
-    val onCellTapped: (Long, Long, SlotField) -> Unit = { _, _, _ -> },
-    val onSwipeStep: (Long, Long, SlotField, Int) -> Unit = { _, _, _, _ -> },
-    val onApplyPreset: (Long, Long, ProgressionPreset) -> Unit = { _, _, _ -> },
-    val onRemoveExercise: (Long, Long) -> Unit = { _, _ -> },
-    val onApplyCustomStrategy: (Long, Long, String, String, String, Float) -> Unit = { _, _, _, _, _, _ -> },
-    val onApplyNotes: (Long, Long, String?) -> Unit = { _, _, _ -> },
-    val onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() },
-    val onAddDay: () -> Unit = {},
-    val onPeriodizationDismiss: () -> Unit = {},
-    val onUpdatePeriodization: (BlockType, String, Int) -> Unit = { _, _, _ -> },
-    val onNumpadInput: (String) -> Unit = {},
-    val onNumpadBackspace: () -> Unit = {},
-    val onNumpadContextAdd: (ActiveInputTarget) -> Unit = {},
-    val onNumpadContextSub: (ActiveInputTarget) -> Unit = {},
-    val onNumpadNext: () -> Unit = {},
-    val onNumpadDone: () -> Unit = {}
-)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -209,7 +146,6 @@ fun ProgramBuilderScreen(
         }
     }
 
-    // Short confirmation duration; undoLastSave() preserved in VM for rollback.
     LaunchedEffect(Unit) {
         viewModel.saveSuccess.collect {
             haptic.perform(TouchRole.COMMIT)
@@ -313,7 +249,6 @@ fun ProgramBuilderContent(
     actions: ProgramBuilderActions,
     modifier: Modifier = Modifier
 ) {
-    // Arkets uge er den samme uge builderen står i — cyklus-ugen for (blok, uge-i-blok).
     val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
         CyclePlan.cycle[CyclePlan.currentWeekIndex(uiState.blockType, uiState.weekInBlock) ?: 0]
     }
@@ -338,7 +273,6 @@ fun ProgramBuilderContent(
     val listState = rememberLazyListState()
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
-    // Arkene lukkes ved første scroll, da brugeren scroller for at navigere i listen.
     LaunchedEffect(listState.isScrollInProgress) {
         if (listState.isScrollInProgress) {
             actions.onPeriodizationDismiss()
@@ -349,42 +283,30 @@ fun ProgramBuilderContent(
     val scope = rememberCoroutineScope()
 
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
-        val fromKeyStr = from.key as? String
-        val toKeyStr = to.key as? String
-        if (fromKeyStr != null && toKeyStr != null && fromKeyStr.startsWith("header_") && toKeyStr.startsWith(
-                "header_"
-            )
-        ) {
-            val fromDayId = fromKeyStr.removePrefix("header_").toLongOrNull()
-                ?: return@rememberReorderableLazyListState
-            val toDayId = toKeyStr.removePrefix("header_").toLongOrNull()
-                ?: return@rememberReorderableLazyListState
-            actions.onReorderDay(fromDayId, toDayId)
-        } else {
-            val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
-            val toId = to.key as? Long ?: return@rememberReorderableLazyListState
-            actions.onReorderExercise(fromId, toId)
-        }
+        val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
+        val toId = to.key as? Long ?: return@rememberReorderableLazyListState
+        actions.onReorderExercise(fromId, toId)
     }
 
     val haptic = LocalHapticFeedback.current
-    var openDayMenuId by remember { mutableStateOf<Long?>(null) }
+    val selectedDay = uiState.days.firstOrNull { it.id == uiState.expandedDayId }
+        ?: uiState.days.firstOrNull()
+    val showSaveFab = uiState.activeInput == null &&
+        (uiState.originalProgramId == null || uiState.isDirty || uiState.isSaving)
     LaunchedEffect(uiState.activeInput) {
         uiState.activeInput?.let { target ->
-            val headerIdx = dayHeaderIndex(
+            val cardIdx = exerciseCardIndex(
                 days = uiState.days,
-                expandedDayId = uiState.expandedDayId,
-                targetDayId = target.dayId
+                selectedDayId = selectedDay?.id,
+                targetSlotId = target.slotId
             )
-            if (headerIdx in 0 until listState.layoutInfo.totalItemsCount) {
-                listState.animateScrollToItem(headerIdx)
+            if (cardIdx in 0 until listState.layoutInfo.totalItemsCount) {
+                listState.animateScrollToItem(cardIdx)
             }
         }
     }
 
     if (showActiveSaveConfirm) {
-        // destructive = false: this one already used a plain Save rather than an error-tinted
-        // label, because saving a programme destroys nothing — the body says so outright.
         IronLogConfirmDialog(
             title = "Save changes to active program?",
             body = "Logged sets remain unchanged.",
@@ -400,7 +322,6 @@ fun ProgramBuilderContent(
     }
 
     if (deleteConfirmDayId != null) {
-        // BLD-02: Dialog names the specific day being deleted (P-01).
         val deleteDayName = uiState.days
             .find { it.id == deleteConfirmDayId }
             ?.name ?: "this day"
@@ -423,7 +344,6 @@ fun ProgramBuilderContent(
                 uiState.isEditMode -> "Editing"
                 else -> "New program"
             }
-            // BLD-06: "Saving…" state takes precedence over "Unsaved" during write-in-flight.
             val topSubtitle = buildString {
                 append(modeLabel)
                 when {
@@ -475,9 +395,7 @@ fun ProgramBuilderContent(
             }
         },
         floatingActionButton = {
-            val savePending =
-                uiState.originalProgramId == null || uiState.isDirty || uiState.isSaving
-            if (uiState.activeInput == null && uiState.expandedDayId == null && savePending) {
+            if (showSaveFab) {
                 IronLogExtendedFab(
                     expanded = fabExpanded,
                     onClick = {
@@ -526,9 +444,6 @@ fun ProgramBuilderContent(
                             )
                         }
                     },
-                    // BLD-03: follows the label rather than repeating it, so the saving state is
-                    // announced too — the spinner that replaces the check mark is the only other
-                    // signal, and it has no description of its own.
                     contentDescription = if (uiState.isSaving) "Saving program" else "Save program",
                     modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
                 )
@@ -538,15 +453,12 @@ fun ProgramBuilderContent(
         Box(modifier = Modifier.padding(innerPadding)) {
             val snackbarActive = snackbarHostState.currentSnackbarData != null
 
-            // 104dp reserves room for the FAB. With a day open there is no FAB, and reserving
-            // for it left a blank band under "Add Training Day" the size of a button that
-            // was not there.
             val numpadReserve = NumpadHeight + NumpadEchoHeight + 16.dp
             val bottomPadding = when {
                 uiState.activeInput != null -> numpadReserve
                 snackbarActive -> 160.dp
-                uiState.expandedDayId != null -> 24.dp
-                else -> 104.dp
+                showSaveFab -> 104.dp
+                else -> 24.dp
             }
 
             LazyColumn(
@@ -557,7 +469,6 @@ fun ProgramBuilderContent(
                 item(key = "program_name_input") {
                     val isNameError = uiState.programName.isBlank() && uiState.isDirty
 
-                    // PB9: Unified presentation for both create and edit modes using titled card.
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -614,7 +525,6 @@ fun ProgramBuilderContent(
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding, vertical = 4.dp)
                     ) {
-                        // FUS-8: Periodization value matches cockpit's Block Status; locale-explicit format.
                         val periodizationValue =
                             "${uiState.blockType.stripCode} · Wk ${uiState.weekInBlock} · " +
                                 "×${"%.2f".format(Locale.US, volumeWeek.multiplier)}"
@@ -649,15 +559,11 @@ fun ProgramBuilderContent(
                             }
                         }
 
-                        // 1dp, not 0.5dp: a half-dp line is sub-pixel on this device and
-                        // antialiases into the background, so it renders fainter than the token
-                        // says. See DividerHairline in Theme.kt.
                         HorizontalDivider(
                             thickness = 1.dp,
                             color = MaterialTheme.colorScheme.outlineVariant
                         )
 
-                        // MS-06: the row toggles directly; the old sheet duplicated this pill (owner 2026-08-13).
                         IronLogSettingRow(
                             icon = Icons.Default.Sync,
                             label = "Auto-update weights",
@@ -672,234 +578,133 @@ fun ProgramBuilderContent(
                         ) {
                             AutoSyncStatusPill(on = uiState.autoSyncTargets)
                         }
+                    }
+                }
 
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-
-                        // FUS-6: Planned Volume navigates to cockpit; displays weekly summary.
-                        IronLogSettingRow(
-                            icon = Icons.Default.BarChart,
-                            label = "Volume",
-                            onClick = {
+                item(key = "day_tabs") {
+                    DayTabsRow(
+                        days = uiState.days,
+                        selectedDayId = selectedDay?.id,
+                        onSelect = { dayId ->
+                            if (dayId != selectedDay?.id) {
                                 haptic.perform(TouchRole.TICK)
-                                actions.onOpenVolumeCockpit()
+                                actions.onToggleDayExpanded(dayId)
                             }
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = volumeSummary.displayValue,
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.Bold
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Icon(
-                                    Icons.Default.ChevronRight,
-                                    null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                uiState.days.forEachIndexed { index, day ->
-                    if (index > 0) {
-                        item(key = "day_spacer_${day.id}") {
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
-                    }
-
-                    stickyHeader(key = "header_${day.id}") {
-                        // Column labels part of this header so day title remains visible when pinned.
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.background)
-                        ) {
-                            Column {
-                                ReorderableItem(reorderableState, key = "header_${day.id}") { isDragging ->
-                                    val haptic = LocalHapticFeedback.current
-                                    LaunchedEffect(isDragging) {
-                                        if (isDragging) {
-                                            haptic.perform(TouchRole.GRAB)
-                                        }
-                                    }
-                                    val dayIndex = uiState.days.indexOfFirst { it.id == day.id }
-                                    val dayShape = MaterialTheme.shapes.large
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = ScreenPadding)
-                                            .clip(dayShape)
-                                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .background(if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent)
-                                                .semantics {
-                                                    customActions = listOfNotNull(
-                                                        if (dayIndex > 0) {
-                                                            CustomAccessibilityAction("Move ${day.name} up") {
-                                                                actions.onReorderDay(day.id, uiState.days[dayIndex - 1].id)
-                                                                true
-                                                            }
-                                                        } else null,
-                                                        if (dayIndex in 0 until uiState.days.lastIndex) {
-                                                            CustomAccessibilityAction("Move ${day.name} down") {
-                                                                actions.onReorderDay(day.id, uiState.days[dayIndex + 1].id)
-                                                                true
-                                                            }
-                                                        } else null
-                                                    )
-                                                }
-                                        ) {
-                                            DayHeader(
-                                                day = day,
-                                                isExpanded = uiState.expandedDayId == day.id,
-                                                dragHandleModifier = Modifier.longPressDraggableHandle(),
-                                                isMenuOpen = openDayMenuId == day.id,
-                                                onMenuOpen = { openDayMenuId = day.id },
-                                                onMenuDismiss = { openDayMenuId = null },
-                                                onToggle = {
-                                                    haptic.perform(TouchRole.TICK)
-                                                    actions.onToggleDayExpanded(day.id)
-                                                },
-                                                onNameChange = { actions.onUpdateDayName(day.id, it) },
-                                                onAddExercise = { actions.onAddExercise(day.id) },
-                                                onRemoveDay = { actions.onRequestDeleteDay(day.id) }
-                                            )
-                                        }
-                                    }
-                                }
-                                if (uiState.expandedDayId == day.id) {
-                                    TableHeader()
-                                }
-                            }
-                        }
-                    }
-
-                    if (uiState.expandedDayId == day.id) {
-                        items(day.exercises, key = { it.id }) { slot ->
-                            val slotIndex = day.exercises.indexOfFirst { it.id == slot.id }
-                            // Uniform RPE dimming requires >1 exercises with matching RPE.
-                            val uniformRpe = remember(day.exercises) {
-                                day.exercises.size > 1 &&
-                                        day.exercises.map { it.rpe }.distinct().size == 1
-                            }
-
-                            val onCellTap = remember(day.id, slot.id) {
-                                { field: SlotField ->
-                                    focusManager.clearFocus()
-                                    actions.onCellTapped(day.id, slot.id, field)
-                                }
-                            }
-                            val onSwipeStep = remember(day.id, slot.id) {
-                                { field: SlotField, delta: Int ->
-                                    actions.onSwipeStep(day.id, slot.id, field, delta)
-                                }
-                            }
-                            val onUpdatePreset = remember(day.id, slot.id) {
-                                { preset: ProgressionPreset ->
-                                    actions.onApplyPreset(day.id, slot.id, preset)
-                                }
-                            }
-                            val onRemove = remember(day.id, slot.id) {
-                                {
-                                    actions.onRemoveExercise(day.id, slot.id)
-                                }
-                            }
-                            val onSaveCustom = remember(day.id, slot.id) {
-                                { dayId: Long, slotId: Long, newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
-                                    actions.onApplyCustomStrategy(
-                                        dayId,
-                                        slotId,
-                                        newJson,
-                                        newRpe,
-                                        newReps,
-                                        newIncrement
-                                    )
-                                }
-                            }
-                            val onSaveNotes = remember(day.id, slot.id) {
-                                { notes: String? -> actions.onApplyNotes(day.id, slot.id, notes) }
-                            }
-
-                            val isFocused = uiState.activeInput?.slotId == slot.id
-                            val focusField = uiState.activeInput?.takeIf { it.slotId == slot.id }?.field
-
-                            ReorderableItem(reorderableState, key = slot.id) { isDragging ->
-                                val haptic = LocalHapticFeedback.current
-                                LaunchedEffect(isDragging) {
-                                    if (isDragging) {
-                                        haptic.perform(TouchRole.GRAB)
-                                    }
-                                }
-                                Box(
-                                    // BLD-07: an exercise row is never the menu's origin — the day
-                                    // lands on when the expanded day is the one being menued.
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(if (isDragging) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface)
-                                        .semantics {
-                                            customActions = listOfNotNull(
-                                                if (slotIndex > 0) {
-                                                    CustomAccessibilityAction("Move ${slot.exerciseName} up") {
-                                                        actions.onReorderExercise(slot.id, day.exercises[slotIndex - 1].id)
-                                                        true
-                                                    }
-                                                } else null,
-                                                if (slotIndex in 0 until day.exercises.lastIndex) {
-                                                    CustomAccessibilityAction("Move ${slot.exerciseName} down") {
-                                                        actions.onReorderExercise(slot.id, day.exercises[slotIndex + 1].id)
-                                                        true
-                                                    }
-                                                } else null
-                                            )
-                                        }
-                                ) {
-                                    ExerciseGridRow(
-                                        slot = slot,
-                                        dayId = day.id,
-                                        jsonParser = jsonParser,
-                                        dragHandleModifier = Modifier.longPressDraggableHandle(),
-                                        isFocused = isFocused,
-                                        focusField = focusField,
-                                        onCellTap = onCellTap,
-                                        dimRpe = uniformRpe,
-                                        onSwipeStep = onSwipeStep,
-                                        onUpdatePreset = onUpdatePreset,
-                                        onRemove = onRemove,
-                                        onSaveCustom = onSaveCustom,
-                                        onSaveNotes = onSaveNotes,
-                                        onFetchHistoryNotes = actions.onFetchHistoryNotes,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                item(key = "add_day_btn") {
-                    IronLogSecondaryButton(
-                        text = "Add Training Day",
-                        icon = Icons.Default.Add,
-                        onClick = {
+                        },
+                        onAddDay = {
                             haptic.perform(TouchRole.TICK)
                             actions.onAddDay()
                         },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding, vertical = 24.dp)
+                        onReorderDay = actions.onReorderDay,
+                        onRenameDay = actions.onUpdateDayName,
+                        onRequestDeleteDay = actions.onRequestDeleteDay,
+                        modifier = Modifier.padding(top = 4.dp)
                     )
+                }
+
+                item(key = "volume_card") {
+                    VolumeRotationCard(
+                        summary = volumeSummary,
+                        onOpen = {
+                            haptic.perform(TouchRole.TICK)
+                            actions.onOpenVolumeCockpit()
+                        },
+                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
+                    )
+                }
+
+                if (selectedDay != null) {
+                    items(selectedDay.exercises, key = { it.id }) { slot ->
+                        val slotIndex = selectedDay.exercises.indexOfFirst { it.id == slot.id }
+                        val onCellTap = remember(selectedDay.id, slot.id) {
+                            { field: SlotField ->
+                                focusManager.clearFocus()
+                                actions.onCellTapped(selectedDay.id, slot.id, field)
+                            }
+                        }
+                        val onSwipeStep = remember(selectedDay.id, slot.id) {
+                            { field: SlotField, delta: Int ->
+                                actions.onSwipeStep(selectedDay.id, slot.id, field, delta)
+                            }
+                        }
+                        val onUpdatePreset = remember(selectedDay.id, slot.id) {
+                            { preset: ProgressionPreset ->
+                                actions.onApplyPreset(selectedDay.id, slot.id, preset)
+                            }
+                        }
+                        val onSaveCustom = remember(selectedDay.id, slot.id) {
+                            { newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
+                                actions.onApplyCustomStrategy(
+                                    selectedDay.id, slot.id, newJson, newRpe, newReps, newIncrement
+                                )
+                            }
+                        }
+                        val onRemove = remember(selectedDay.id, slot.id) {
+                            { actions.onRemoveExercise(selectedDay.id, slot.id) }
+                        }
+                        val onSaveNotes = remember(selectedDay.id, slot.id) {
+                            { notes: String? -> actions.onApplyNotes(selectedDay.id, slot.id, notes) }
+                        }
+
+                        ReorderableItem(reorderableState, key = slot.id) { isDragging ->
+                            val dragHaptic = LocalHapticFeedback.current
+                            LaunchedEffect(isDragging) {
+                                if (isDragging) {
+                                    dragHaptic.perform(TouchRole.GRAB)
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = ScreenPadding, vertical = 4.dp)
+                                    .semantics {
+                                        customActions = listOfNotNull(
+                                            if (slotIndex > 0) {
+                                                CustomAccessibilityAction("Move ${slot.exerciseName} up") {
+                                                    actions.onReorderExercise(
+                                                        slot.id,
+                                                        selectedDay.exercises[slotIndex - 1].id
+                                                    )
+                                                    true
+                                                }
+                                            } else null,
+                                            if (slotIndex in 0 until selectedDay.exercises.lastIndex) {
+                                                CustomAccessibilityAction("Move ${slot.exerciseName} down") {
+                                                    actions.onReorderExercise(
+                                                        slot.id,
+                                                        selectedDay.exercises[slotIndex + 1].id
+                                                    )
+                                                    true
+                                                }
+                                            } else null
+                                        )
+                                    }
+                            ) {
+                                ExerciseSlotCard(
+                                    slot = slot,
+                                    jsonParser = jsonParser,
+                                    dragHandleModifier = Modifier.longPressDraggableHandle(),
+                                    onCellTap = onCellTap,
+                                    onSwipeStep = onSwipeStep,
+                                    onUpdatePreset = onUpdatePreset,
+                                    onSaveCustom = onSaveCustom,
+                                    onRemove = onRemove,
+                                    onSaveNotes = onSaveNotes,
+                                    onFetchHistoryNotes = actions.onFetchHistoryNotes
+                                )
+                            }
+                        }
+                    }
+                    item(key = "add_exercise") {
+                        AddExerciseButton(
+                            dayName = selectedDay.name,
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                actions.onAddExercise(selectedDay.id)
+                            },
+                            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
+                        )
+                    }
                 }
                 item(key = "validation_feedback") {
                     if (uiState.days.isEmpty() && uiState.isDirty) {
@@ -986,87 +791,17 @@ fun ProgramBuilderContent(
     }
 }
 
-/** Index of a day's sticky header in the LazyColumn for keypad auto-scroll. */
-private fun dayHeaderIndex(
+// Must mirror the item() order in ProgramBuilderContent: program_name_input, program_config,
+// day_tabs, volume_card, then the selected day's exercise cards.
+private const val ItemsBeforeExerciseCards = 4
+
+private fun exerciseCardIndex(
     days: List<WorkoutDayDraft>,
-    expandedDayId: Long?,
-    targetDayId: Long
+    selectedDayId: Long?,
+    targetSlotId: Long
 ): Int {
-    // Must mirror the item() order in ProgramBuilderContent: program_name_input,
-    // program_config, then per day day_spacer_* (i > 0), header_*, expanded exercise rows.
-    var index = 0
-    index++
-    index++
-    days.forEachIndexed { i, day ->
-        if (i > 0) index++
-        if (day.id == targetDayId) return index
-        index++
-        if (expandedDayId == day.id) {
-            index += day.exercises.size
-        }
-    }
-    return -1
+    val day = days.firstOrNull { it.id == selectedDayId } ?: return -1
+    val slotIndex = day.exercises.indexOfFirst { it.id == targetSlotId }
+    return if (slotIndex >= 0) ItemsBeforeExerciseCards + slotIndex else -1
 }
 
-internal data class VolumeSummary(
-    val rows: List<LedgerRow>,
-    val trainingDays: Int, val restDays: Int, val rotationDays: Int,
-    val totalPlannedSets: Int, val onTarget: Boolean, val teaser: String,
-    // FUS-6 (fusionsplan §3 fase 2): Volume-rækkens værdi — sammendraget af det cockpittet
-    // viser for samme uge (samme computeLedger-kilde). "baseline only" når intet er planlagt.
-    val displayValue: String
-)
-
-/** FUS-10: Maps draft types to ProgramVolumeInputs and computes ledger via domain. */
-internal fun buildVolumeSummary(
-    days: List<WorkoutDayDraft>,
-    rawBaselines: Map<MuscleGroup, Int>,
-    hidden: Set<MuscleGroup>,
-    restDaysRaw: Int,
-    week: CycleWeek
-): VolumeSummary {
-    val inputs = ProgramVolumeInputs(
-        // Tomme dage (endnu ingen øvelser) er ikke træningsdage — legacy talte
-        // exercises.isNotEmpty(); domænet tæller !isRestDay. Filteret holder de to ens,
-        // uden at misbruge restDaysInList (som ville vinde over restDaysPerRotation).
-        days = days.filter { it.exercises.isNotEmpty() }.mapIndexed { i, d ->
-            DayInput(d.id, d.name, i, isRestDay = false)
-        },
-        slots = days.flatMap { d -> d.exercises.map { s ->
-            SlotInput(
-                slotId = s.id, exerciseId = s.exerciseId, exerciseName = s.exerciseName,
-                primaryMuscles = s.primaryMuscles,
-                strategyJson = s.progressionStrategyJson, rpe = s.rpe,
-                declaredSets = s.sets.toIntOrNull() ?: 0, dayId = d.id
-            )
-        } },
-        restDaysPerRotation = restDaysRaw,
-        blockType = week.block,
-        weekInBlock = week.weekInBlock,
-        hiddenMuscles = hidden
-    )
-    val ledger = PlannedVolumeCalculator.computeLedger(inputs, rawBaselines, week)
-    // Visningstallene er arkets egne: "5 training + 3 rest" og teaseren. rotationDays kommer
-    // fra de SAMME inputs som rotationsfaktoren — etiket og regnestykke kan ikke skride fra
-    // hinanden (det gjorde de engang, og begge skærme var stille forkerte i samme retning).
-    val trainingDays = inputs.trainingDaysPerRotation
-    val rotationDays = RotationCalculator.rotationLength(
-        trainingDays = trainingDays,
-        restDaysPerRotation = restDaysRaw
-    )
-    val restDays = (rotationDays - trainingDays).coerceAtLeast(0)
-    val totalPlanned = ledger.sumOf { it.planned }
-    val alerts = ledger.filter { it.status != VolumeRowStatus.IN_BAND && it.planned > 0 }
-    val notTrained = ledger.filter { it.planned == 0 }
-    val onTarget = alerts.isEmpty() && notTrained.isEmpty()
-    val teaser = buildString {
-        append("$totalPlanned sets")
-        when {
-            alerts.isNotEmpty() -> append(" · ${alerts.size} off")
-            notTrained.isNotEmpty() -> append(" · ${notTrained.size} not trained")
-            else -> append(" · on target")
-        }
-    }
-    return VolumeSummary(ledger, trainingDays, restDays, rotationDays, totalPlanned, onTarget, teaser,
-        if (totalPlanned == 0) "0 sets · baseline only" else teaser)
-}
