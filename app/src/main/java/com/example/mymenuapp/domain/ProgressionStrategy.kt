@@ -15,6 +15,15 @@ sealed interface ProgressionStrategy {
         val backoffSetCount: Int = 2,
         val smallestIncrementKg: Float = 2.5f
     ) : ProgressionStrategy
+
+    @Serializable
+    @SerialName("DoubleProgression")
+    data class DoubleProgression(
+        val minReps: Int = 8,
+        val maxReps: Int = 12,
+        val targetRpe: Float = 8.0f,
+        val smallestIncrementKg: Float = 2.5f
+    ) : ProgressionStrategy
 }
 
 /**

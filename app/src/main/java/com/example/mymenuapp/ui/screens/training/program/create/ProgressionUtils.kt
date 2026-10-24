@@ -59,6 +59,7 @@ fun jsonToPreset(
     }
     return when (strategy) {
         is ProgressionStrategy.RpeAuto -> classifyRpeAuto(strategy, blockType, weekInBlock)
+        is ProgressionStrategy.DoubleProgression -> ProgressionPreset.CUSTOM
     }
 }
 
