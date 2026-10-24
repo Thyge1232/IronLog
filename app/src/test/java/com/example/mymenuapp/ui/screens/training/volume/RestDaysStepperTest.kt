@@ -36,25 +36,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Afløser `RestDaysSheetTest` (FUS-2). Arket blev erstattet af en inline stepper-række i
- * Zone 4, og de to tests der vogtede arkets discard-guard er slettet frem for vendt om:
- * mekanismen findes ikke længere. Belæg — `grep -rln "Discard changes?\|KEEP EDITING"
- * app/src/main/` rammer fire filer (`IronLogConfirmDialog`, `EditExerciseScreen`,
- * `WorkoutSessionComponents`, `CustomProgressionBottomSheet`), og INGEN af dem ligger på
- * rest-days-vejen; stepperen skriver direkte gennem `editorHost.setRestDaysPerRotation`.
- *
- * #VC-10-vagten er derimod bevaret — den overlevede flytningen fra RotationChips til arket
- * og overlever nu flytningen fra arket til rækken. Den måles skarpere end før: arkets test
- * sammenlignede chip-HØJDER som stedfortræder for "én linje"; her aflæses linjeantallet
- * direkte af `TextLayoutResult`.
- *
- * `[UMÅLT]` — selve stepper-TRYKKET drives ikke her. `RepeatablePressBox` med
- * contentDescription på boksen (ikke på ikon-childet) leverer måleligt intet trin under
- * Robolectric; efterprøvet i `VolumeCockpitSupplierSheetTest` for præcis denne widget-form.
- * Trin-matematikken (Auto ↔ 0-grænsen, klemning ved 7) sidder som inline lambdaer i
- * `VolumeCockpitScreen.kt:454-473` og er dermed utestet — kandidatfund, ikke bygget om her.
- */
+/** #VC-10: linjeantal aflæses af TextLayoutResult. Stepper-trykket drives ikke under
+ *  Robolectric (RepeatablePressBox, se VolumeCockpitSupplierSheetTest). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -97,7 +80,7 @@ class RestDaysStepperTest {
     ) {
         val targets = mockk<MuscleGroupTargetRepository>(relaxed = true)
         every { targets.getAllTargetsFlow() } returns flowOf(mapOf(MuscleGroup.CHEST to 10))
-        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle(), mockk(), mockk())
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(color = MaterialTheme.colorScheme.background) {

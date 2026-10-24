@@ -32,10 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * De to tilstande analysen fandt blinde vinkler i: loading (state == null — aldrig hvid
- * flade) og empty (alle muskler skjult — aldrig en tom liste uden forklaring).
- */
+/** Loading (state == null — aldrig hvid flade) og empty (alle muskler skjult). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -71,7 +68,7 @@ class VolumeCockpitStatesScreenshotTest {
     private fun setContent(dark: Boolean, host: FakeHost, allHidden: Boolean) {
         val targets = mockk<MuscleGroupTargetRepository>(relaxed = true)
         every { targets.getAllTargetsFlow() } returns flowOf(mapOf(MuscleGroup.CHEST to 10))
-        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle(), mockk(), mockk())
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {

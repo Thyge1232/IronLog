@@ -37,12 +37,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Fit-gate (layoutbudget-kontrakten): ved 360dp med worst-case-strenge (tre-leds mål +
- * "Under −25 %") og fontScale 1.3 skal rækken passe — nul ellipsis, nul overlap, nul wrap.
- * Den udfoldede leverandørrække må ALDRIG overskride skærmbredden (Clip = build-fejl, ikke et
- * kosmetisk valg).
- */
+/** Fit-gate: 360dp, worst-case-strenge, fontScale 1.3 → nul ellipsis/overlap/wrap;
+ *  udfoldet leverandørrække må aldrig overskride skærmbredden. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -81,7 +77,7 @@ class VolumeCockpitFitScreenshotTest {
         every { targets.getAllTargetsFlow() } returns flowOf(
             mapOf(MuscleGroup.CHEST to 10, MuscleGroup.QUADS to 10, MuscleGroup.BACK to 10)
         )
-        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle())
+        val vm = VolumeCockpitViewModel(targets, testDispatcher, SavedStateHandle(), mockk(), mockk())
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -117,11 +113,8 @@ class VolumeCockpitFitScreenshotTest {
     @Test
     fun `fit dark large font`() = capture("volume-cockpit-fit-dark-large-font", dark = true)
 
-    /** Fit-gaten selv: den udfoldede leverandørrække skal være fuldt målt inden for skærmen —
-     *  en afklippet leverandør (unclipped bounds > skærmbredde) fejler her. Kæde-/BAND-linjen
-     *  er fjernet fra LedgerRowView ved ejerens beslutning 2026-08-26; leverandørnavnet er nu
-     *  det bredeste indhold i en udfoldet række. useUnmergedTree: klikbare rækker merger ellers
-     *  deres tekst. */
+    /** Udfoldet leverandørrække skal ligge inden for skærmbredden (unclipped bounds).
+     *  useUnmergedTree: klikbare rækker merger ellers deres tekst. */
     @Test
     fun `the expanded supplier row never overflows the screen at worst case`() {
         setContent(dark = false)

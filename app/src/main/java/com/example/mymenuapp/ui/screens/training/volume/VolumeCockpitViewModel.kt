@@ -51,8 +51,8 @@ class VolumeCockpitViewModel @Inject constructor(
     private val targetsRepository: MuscleGroupTargetRepository,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
     private val savedStateHandle: SavedStateHandle,
-    private val analyticsRepository: AnalyticsRepository? = null,
-    private val timeSource: TimeSource? = null
+    private val analyticsRepository: AnalyticsRepository,
+    private val timeSource: TimeSource
 ) : ViewModel() {
 
     private val inputs = MutableStateFlow<ProgramVolumeInputs?>(null)
@@ -82,13 +82,12 @@ class VolumeCockpitViewModel @Inject constructor(
         actualsJob?.cancel()
         actualsJob = viewModelScope.launch {
             val programId = host.programId
-            val repository = analyticsRepository
-            val clock = timeSource
-            if (programId == null || repository == null || clock == null) {
+            if (programId == null) {
                 actualByMuscle.value = null
                 return@launch
             }
-            val today = Instant.ofEpochMilli(clock.wallClockMs())
+            val repository = analyticsRepository
+            val today = Instant.ofEpochMilli(timeSource.wallClockMs())
                 .atZone(ZoneId.systemDefault()).toLocalDate()
             val actuals: Flow<Map<MuscleGroup, Int>?> = combine(
                 inputs.filterNotNull(),

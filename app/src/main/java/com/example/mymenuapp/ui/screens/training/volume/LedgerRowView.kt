@@ -233,7 +233,7 @@ fun LedgerRowView(
                 )
                 if (actual != null) {
                     Text(
-                        text = "actual $actual",
+                        text = "last rotation $actual",
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontFamily = DataFontFamily,
                             fontFeatureSettings = "tnum"
