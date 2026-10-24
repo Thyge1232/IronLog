@@ -10,7 +10,7 @@
 | T1b | Roboto Flex variabel (`res/font`, GRAD −25 mørkt, vægte 500/650/800, `tnum`) + motion-tokens; **intet gammelt tilbage**: `DESIGN.md` omskrevet helt fra Fundament (ingen "Heavy Forge"-afsnit), Inter/JetBrains Mono slettet fra `res/font/` | `Fundament.dc.html` (typeskala, bevægelse, grundregler) | `Theme.kt`, `DESIGN.md`, `res/font/` | som T1a; `grep -rn "Inter\|JetBrains\|Heavy Forge\|DataFontFamily" app/src/main DESIGN.md` → 0 | T1a | [LUKKET 2026-10-25 — `337ad3b` + reviewer-fix `97b416e` (vægte 500/650/800 pr. bredde, labelLarge 14/20) + OptIn `8e3f772`; grep → 0; 75 goldens re-recordet `0ef1e94`] |
 | T2 | 4dp-gitter som regel i `designRules` | `Fundament.dc.html` (4dp-gitter) | `gradle/design-rules.gradle.kts` | mutation: `10.dp` i en skærmfil → `designRules` rød | T1a | [LUKKET 2026-10-25 — `aa3ac2d`; ratchet 72 linjer/29 filer; mutation `10.dp` → `designRules` rød, `rounded.md` 13dp → `checkDesignSync` rød] |
 | K1 | Træningskomponenter: sæt-celle (cirkel → firkant → cookie-9), ugestribe, timer-bar, muskelbar, Undo-snackbar | `C1-Today-v4`, `C1-Today-End`, `Fundament` (træningssemantik) | `ui/components/*.kt` + Roborazzi mørk/lys | nye goldens godkendt af ejer; `detect_antipatterns.py` 0 | T1b | [ÅBEN] |
-| K2 | Skeletter: ark, dialog, valg-chips, tom/indlæser | `C1-Sheet-*`, `C1-Dialog-*`, `C1-Log-Empty-*`, `C1-Log-Loading` | `ui/components/*.kt` + Roborazzi | som K1 | T1b | [ÅBEN] |
+| K2 | Skeletter: ark, dialog, valg-chips, tom/indlæser | `C1-Sheet-*`, `C1-Dialog-*`, `C1-Log-Empty-*`, `C1-Log-Loading` | `ui/components/*.kt` + Roborazzi | som K1 | T1b | [LUKKET 2026-10-25 — `fc51abc` + goldens `9d06d42`; chips/dialog/skelet/tom = tavlerne; 15 goldens AUTO-BESLUTTET (#28)] |
 | R1 | Del `WorkoutSessionViewModel.kt` (3.280 l.; 15 afhængigheder) efter ansvar: timer, input/numpad, undo, survey (`DATAFLOW-OG-RISICI.md:126`) | — | `ui/screens/training/log/*.kt` | ren flyt; `WorkoutSessionViewModelTest`/`WorkoutSessionPageTest` uændrede og grønne; hver fil < 800 l. | — | [LUKKET 2026-10-24 (R1a) — `cadf5b9` + skygningsfix `5cacac6`; VM 3.280 → 2.862] |
 | R2 | Del `ProgramBuilderViewModel.kt` (1.234 l.) | — | `ui/screens/training/program/create/*.kt` | som R1 | — | [LUKKET 2026-10-24 — `d2e5b27` + skygningsfix `5cacac6`; VM 1.234 → 995] |
 | R3 | Del `AiExportScreen.kt` (1.205 l.) og `AiExportViewModel.kt` (1.074 l.) | — | `ui/screens/analytics/*.kt` | som R1 | — | [LUKKET 2026-10-24 — `8251b84`; Screen 1.205 → 456, VM 1.074 → 972] |
@@ -22,20 +22,14 @@
 | S4 | Progress + AI export | `C1-Progress`, `C1-AI-Export`, `C1-AI-Export-Picker` | `ui/screens/analytics/**` | som S1 | K2, R3 | [ÅBEN] |
 | S5 | Settings, Backup, gendannelse | `C1-Settings`, `C1-Backup`, `C1-Dialog-Restore` | `ui/screens/settings/**` | som S1 | K2 | [ÅBEN] |
 
-**K2-plan (2026-10-25, mandat #28; ét Flash-spor `agents/k2-skeletter` fra `redesign`, ≤ ~400 l.):** ark/dialog-form og drag handle passer allerede (`Theme.kt:293-296`, `IronLogBottomSheet.kt:113-121`); trin:
-1. Valg-chips: valgt `secondaryContainer` + flueben, ikke-valgt transparent + `outline`-kant (#22; `C1-Log-Empty-Past`) — `ChipColors.kt:43-130`; kaldsteder uændrede.
-2. Dialog: ikon 48dp i `errorContainer` ved destruktiv, knapper 48dp (`C1-Dialog-Restore`) — `IronLogConfirmDialog.kt:46-120`.
-3. Skelet: `surface`-flader med kort-kant og tavlens radier (`C1-Log-Loading`) — `Skeleton.kt:41-145`; 300 ms-reglen (`Fundament` "Skelet") uændret.
-4. Tom: 72dp cirkel + `primaryContainer`-knap (`C1-Log-Empty-*`) — `EmptyStates.kt:39-92`.
-5. Goldens chips/tom/skelet mørk+lys i `IronLogSheetScreenshotTest.kt`. Accept: `detect_antipatterns.py` 0; fuld port efter fletning; nye/røde goldens = tavlen → `[AUTO-BESLUTTET]` (#28); mutation: chip-valgt → `primaryContainer` giver røde chip-goldens.
-Fravalg K2: raw `AlertDialog` i 4 skærmfiler og skærmspecifik brug (S1–S5); shimmer (`Skeleton.kt:30`).
-
 Fravalg: opvarmningssæt (beslutning 9); uden for C1: statistik pr. øvelse i Progress, Import AI-fanen, første kørsel uden program, restore-fejl.
 
 ## Åbne kandidater (kode)
 
 Tidligere runder: `docs/arkiv/2026-10-24/redesign-implementation_log-*.md`.
 
+- [ÅBEN] KANDIDAT 2026-10-25: K2 — chip-form er pill (`ChipColors.kt:121`); tavlerne er uenige (Library/Create-Exercise 12px, AI-Export/Custom-Progression 20px ved 40px højde) → ejerbeslutning.
+- [ÅBEN] KANDIDAT 2026-10-25: K2 — `ironLogSecondaryChipColors()` er identisk med `ironLogChipColors()` (`ChipColors.kt:57-69`), 0 kaldere i `app/src/main` (grep `ironLogSecondaryChipColors`) → fold sammen i S-runde.
 - [ÅBEN] KANDIDAT 2026-10-23: S3-01 er ikke dækket af en golden — `LocalBottomBarPadding` er 0dp i tests (`ui/components/LocalBottomBarPadding.kt:8`), så FAB-fejlen kunne ikke ses; screenshot med 80dp mangler.
 - [ÅBEN] KANDIDAT 2026-10-24: S — titler og `isBottomNavVisible` rettet i runde 2 (D2, A3); M3 `NavigationBar` 80dp ≠ målbilledets 64dp (se D3-posten nedenfor).
 - [ÅBEN] KANDIDAT 2026-10-24: "Progress"-titel hardkodet (`ProgressScreen.kt`); `AnalyticsScreen()` uden kaldere (strukturpunkt). (`formatSignedKg` rettet i runde 2 C2.) Delvist lukket 2026-10-24: `AnalyticsScreen.kt` slettet i runde 5 E (`003b1ed`, `0a558fc`); titlen står åben.
