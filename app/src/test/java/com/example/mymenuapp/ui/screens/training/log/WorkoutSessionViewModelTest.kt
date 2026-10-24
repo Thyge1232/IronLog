@@ -6,6 +6,8 @@ import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -57,6 +59,9 @@ class WorkoutSessionViewModelTest {
     private val timerManager = mockk<TimerManager>(relaxed = true)
     private val context = mockk<Context>(relaxed = true)
 
+    private val activeProgram = MutableStateFlow<ProgramTemplate?>(null)
+    private val completedWorkouts = MutableStateFlow<List<PlannedWorkout>>(emptyList())
+
     private lateinit var viewModel: WorkoutSessionViewModel
 
     /** Field-held so the finish test can put a page in the cache; see `WorkoutSessionPageTest`. */
@@ -90,10 +95,11 @@ class WorkoutSessionViewModelTest {
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
-        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns activeProgram
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { timerManager.timerState } returns MutableStateFlow(com.example.mymenuapp.domain.TimerState())
+        every { loggingRepository.getAllCompletedWorkouts() } returns completedWorkouts
         coEvery { loggingRepository.getNextScheduledDayId() } returns null
 
         viewModel = WorkoutSessionViewModel(
@@ -546,13 +552,18 @@ class WorkoutSessionViewModelTest {
     }
 
     @Test
-    fun `bottom nav visibility is toggleable, so the timer can hide it mid-session`() {
-        viewModel.setBottomNavVisible(false)
-        assertFalse(viewModel.isBottomNavVisible.value)
+    fun `a newly completed workout recomputes the next day template`() {
+        var nextDayId = 10L
+        coEvery { loggingRepository.getNextScheduledDayId() } answers { nextDayId }
+        activeProgram.value = ProgramTemplate(id = 7L, name = "Test Program", isActive = true)
+        settle()
+        assertEquals(10L, viewModel.state.value.nextDayTemplateId)
 
-        viewModel.setBottomNavVisible(true)
+        nextDayId = 20L
+        completedWorkouts.value = listOf(testWorkout(date = LocalDate.of(2026, 3, 4)))
+        settle()
 
-        assertTrue(viewModel.isBottomNavVisible.value)
+        assertEquals(20L, viewModel.state.value.nextDayTemplateId)
     }
 
     @Test

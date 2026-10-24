@@ -375,14 +375,6 @@ class WorkoutSessionViewModel @Inject constructor(
     val setDeletedEvent: Flow<SetUndoPayload> = _setDeletedEvent.receiveAsFlow()
 
     private val _state = MutableStateFlow(WorkoutSessionState(isLoading = true))
-    private val _isBottomNavVisible = MutableStateFlow(true)
-
-    /** Derived, not pushed via [setBottomNavVisible] (calendar overwrites it on every settle); manual "hide" wins.
-     *  [SharingStarted.Eagerly]: `WorkoutSessionViewModelTest` reads `.value` with no collector. */
-    val isBottomNavVisible: StateFlow<Boolean> =
-        combine(_isBottomNavVisible, _state) { manuallyVisible, s ->
-            manuallyVisible && !(s.isSessionFinished && s.sessionSummary != null)
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     private val loadGenerations = ConcurrentHashMap<LocalDate, AtomicLong>()
     private val toggleDbChannel = Channel<suspend () -> Unit>(capacity = Channel.UNLIMITED)
     private val _activeFocusTarget = MutableStateFlow<FocusTarget?>(null)
@@ -608,9 +600,6 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    fun setBottomNavVisible(visible: Boolean) {
-        _isBottomNavVisible.value = visible
-    }
     fun setEditCompletedSession(enabled: Boolean) {
         _state.update { it.copy(isEditingCompletedSession = enabled) }
     }
@@ -1281,7 +1270,10 @@ class WorkoutSessionViewModel @Inject constructor(
 
     private fun observeNextDayTemplate() {
         viewModelScope.launch(ioDispatcher) {
-            trainingProgramRepository.getActiveProgramFlow().collect { program ->
+            combine(
+                trainingProgramRepository.getActiveProgramFlow(),
+                loggingRepository.getAllCompletedWorkouts()
+            ) { program, _ -> program }.collect { program ->
                 if (program == null) return@collect
                 val nextId = loggingRepository.getNextScheduledDayId()
                 _state.update { it.copy(nextDayTemplateId = nextId) }
@@ -3007,7 +2999,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         programRepository.getProgramById(programId)
                     }
                     val isAutoSyncEnabled =
-                        activeProgram?.autoSyncTargets == true && workout.dayId > 0L
+                        activeProgram != null && workout.dayId > 0L
 
                     val templateSlots = if (isAutoSyncEnabled) {
                         programRepository.getSlotsForDay(workout.dayId)

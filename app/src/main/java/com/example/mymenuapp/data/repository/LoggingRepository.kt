@@ -15,6 +15,7 @@ import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -516,6 +517,9 @@ class LoggingRepository @Inject constructor(
     // ═══════════════════════════════════════════════════════════
     // NAVIGATION - Find næste dag i program rotation
     // ═══════════════════════════════════════════════════════════
+
+    fun getAllCompletedWorkouts(): Flow<List<PlannedWorkout>> =
+        workoutDao.getAllCompletedWorkouts()
 
     suspend fun getNextScheduledDayId(): Long? = withContext(ioDispatcher) {
         val activeProgram = programDao.getActiveProgram() ?: return@withContext null

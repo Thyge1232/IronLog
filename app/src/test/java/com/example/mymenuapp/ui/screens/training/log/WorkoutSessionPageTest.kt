@@ -96,6 +96,7 @@ class WorkoutSessionPageTest {
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { timerManager.timerState } returns MutableStateFlow(TimerState())
+        every { loggingRepository.getAllCompletedWorkouts() } returns flowOf(emptyList())
         coEvery { loggingRepository.getNextScheduledDayId() } returns null
 
         viewModel = WorkoutSessionViewModel(
@@ -880,8 +881,11 @@ class WorkoutSessionPageTest {
     }
 
     @Test
-    fun `auto-sync off leaves the program slots alone`() {
+    fun `a program saved with auto-sync off still gets its slots updated`() {
         givenActiveProgram(autoSyncTargets = false)
+        coEvery { programRepository.getSlotsForDay(1L) } returns listOf(
+            ExerciseSlot(id = 900L, workoutDayId = 1L, exerciseId = 10L, orderIndex = 0)
+        )
         observePages()
         pageLoader.givePage(
             testPage(
@@ -897,8 +901,9 @@ class WorkoutSessionPageTest {
         viewModel.finishWorkout(day, 7, 3, 6f)
         settle()
 
-        assertTrue(captureSlotUpdates().isEmpty())
-        coVerify(exactly = 0) { programRepository.getSlotsForDay(any()) }
+        val slotUpdate = captureSlotUpdates().single()
+        assertEquals(900L, slotUpdate.slotId)
+        assertEquals(102.5, slotUpdate.targetWeight!!, 0.001)
     }
 
     @Test
