@@ -83,13 +83,13 @@ class VolumeCockpitViewModel @Inject constructor(
         actualsJob?.cancel()
         actualsJob = viewModelScope.launch {
             val repository = analyticsRepository
-            val today = Instant.ofEpochMilli(timeSource.wallClockMs())
-                .atZone(ZoneId.systemDefault()).toLocalDate()
             host.programId
                 .flatMapLatest { programId ->
                     if (programId == null) {
                         flowOf<Map<MuscleGroup, Int>?>(null)
                     } else {
+                        val today = Instant.ofEpochMilli(timeSource.wallClockMs())
+                            .atZone(ZoneId.systemDefault()).toLocalDate()
                         val actuals: Flow<Map<MuscleGroup, Int>?> = combine(
                             inputs.filterNotNull(),
                             repository.getCompletedSessionDays(

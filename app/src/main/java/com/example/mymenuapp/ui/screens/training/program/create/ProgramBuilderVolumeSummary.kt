@@ -47,6 +47,7 @@ internal fun buildVolumeSummary(
     val trainingDays = inputs.trainingDaysPerRotation
     val rotationDays = RotationCalculator.rotationLength(
         trainingDays = trainingDays,
+        restDaysInList = inputs.restDaysInList,
         restDaysPerRotation = restDaysRaw
     )
     val restDays = (rotationDays - trainingDays).coerceAtLeast(0)
