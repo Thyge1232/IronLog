@@ -283,6 +283,11 @@ class ProgramBuilderViewModelTest {
     private fun setsOfFirstSlot(): String =
         viewModel.uiState.value.days.first().exercises.first().sets
 
+    private fun doubleProgressionOfFirstSlot(): ProgressionStrategy.DoubleProgression =
+        json.decodeFromString<ProgressionStrategy>(
+            viewModel.uiState.value.days.first().exercises.first().progressionStrategyJson!!
+        ) as ProgressionStrategy.DoubleProgression
+
     @Test
     fun `a back-off slot shows one set, because the rest of the row describes that one set`() {
         viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 1)
@@ -333,6 +338,49 @@ class ProgramBuilderViewModelTest {
         val slot = viewModel.uiState.value.days.first().exercises.first()
         assertEquals(ProgressionPreset.CUSTOM, slot.progressionPreset)
         assertEquals("still one top set, three back-offs on top", "1", slot.sets)
+    }
+
+    @Test
+    fun `choosing double progression stores a range around the slot's reps`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.DOUBLE_PROGRESSION)
+
+        val slot = viewModel.uiState.value.days.first().exercises.first()
+        assertEquals(ProgressionPreset.DOUBLE_PROGRESSION, slot.progressionPreset)
+        val strategy = doubleProgressionOfFirstSlot()
+        assertEquals(8, strategy.minReps)
+        assertEquals(12, strategy.maxReps)
+        assertEquals(slot.rpe.toFloat(), strategy.targetRpe)
+    }
+
+    @Test
+    fun `a range that puts min above max is ignored`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.DOUBLE_PROGRESSION)
+
+        viewModel.setDoubleProgressionRange(dayId, slotId, minReps = 10, maxReps = 8)
+
+        val strategy = doubleProgressionOfFirstSlot()
+        assertEquals(8, strategy.minReps)
+        assertEquals(12, strategy.maxReps)
+        assertEquals("8", viewModel.uiState.value.days.first().exercises.first().reps)
+    }
+
+    @Test
+    fun `a range edit moves the strategy and the reps column together`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.DOUBLE_PROGRESSION)
+
+        viewModel.setDoubleProgressionRange(dayId, slotId, minReps = 6, maxReps = 10)
+
+        val strategy = doubleProgressionOfFirstSlot()
+        assertEquals(6, strategy.minReps)
+        assertEquals(10, strategy.maxReps)
+        assertEquals("6", viewModel.uiState.value.days.first().exercises.first().reps)
     }
 
     @Test

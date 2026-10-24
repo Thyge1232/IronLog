@@ -77,6 +77,7 @@ internal fun ExerciseSlotCard(
     onCellTap: (SlotField) -> Unit,
     onSwipeStep: (SlotField, Int) -> Unit,
     onUpdatePreset: (ProgressionPreset) -> Unit,
+    onSetDoubleProgressionRange: (Int, Int) -> Unit,
     onSaveCustom: (String, String, String, Float) -> Unit,
     onRemove: () -> Unit,
     onSaveNotes: (String?) -> Unit,
@@ -110,6 +111,14 @@ internal fun ExerciseSlotCard(
             preview.size.takeIf { it > 0 } ?: strategy.backoffSetCount
         }?.takeIf { it > 0 }
     }
+
+    val doubleProgression = remember(slot.progressionStrategyJson) {
+        slot.progressionStrategyJson
+            ?.let { runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
+            as? ProgressionStrategy.DoubleProgression
+    }
+    val doubleMinReps = doubleProgression?.minReps ?: slot.reps.toIntOrNull() ?: 8
+    val doubleMaxReps = doubleProgression?.maxReps ?: doubleMinReps + 4
 
     Surface(
         onClick = { showEditSheet = true },
@@ -256,8 +265,11 @@ internal fun ExerciseSlotCard(
             equipment = equipmentText(slot),
             dayName = dayName,
             blockPreview = blockPreview,
+            minReps = doubleMinReps,
+            maxReps = doubleMaxReps,
+            onDoubleProgressionRange = onSetDoubleProgressionRange,
             onSelectPreset = { preset ->
-                showStrategySheet = false
+                if (preset != ProgressionPreset.DOUBLE_PROGRESSION) showStrategySheet = false
                 onUpdatePreset(preset)
             },
             onOpenCustom = {

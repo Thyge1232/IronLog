@@ -27,6 +27,23 @@ class ProgressionPresetResolutionTest {
     )
 
     @Test
+    fun `a double progression strategy resolves to its own preset`() {
+        val doubleJson = json.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12),
+        )
+
+        val inferred = jsonToPreset(
+            jsonParser = json,
+            json = doubleJson,
+            blockType = BlockType.ACCUMULATION,
+            weekInBlock = 1,
+        )
+
+        assertEquals(ProgressionPreset.DOUBLE_PROGRESSION, inferred)
+    }
+
+    @Test
     fun `stored column wins over what the strategy JSON looks like`() {
         // Accumulation wk1 JSON (RPE 7.0) still sitting on a slot while the program has moved to
         // Intensification wk2 (RPE 8.5). Inference calls this CUSTOM because the numbers no longer

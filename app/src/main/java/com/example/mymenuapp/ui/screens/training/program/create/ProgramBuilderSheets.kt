@@ -104,7 +104,10 @@ internal fun ProgressionStrategySheet(
     onDismiss: () -> Unit,
     equipment: String? = null,
     dayName: String? = null,
-    blockPreview: BlockDefaultPreview? = null
+    blockPreview: BlockDefaultPreview? = null,
+    minReps: Int = 8,
+    maxReps: Int = 12,
+    onDoubleProgressionRange: (Int, Int) -> Unit = { _, _ -> }
 ) {
     val haptic = LocalHapticFeedback.current
     var pendingOverwrite by remember { mutableStateOf<ProgressionPreset?>(null) }
@@ -161,6 +164,9 @@ internal fun ProgressionStrategySheet(
             GroupLabel("FIXED SCHEME · IGNORES THE BLOCK")
             FixedSchemeGroup(
                 currentPreset = currentPreset,
+                minReps = minReps,
+                maxReps = maxReps,
+                onRangeChange = onDoubleProgressionRange,
                 onPick = selectOrConfirm,
                 onOpenCustom = onOpenCustom
             )
@@ -335,6 +341,9 @@ private fun backoffLabel(config: WeekConfig): String =
 @Composable
 private fun FixedSchemeGroup(
     currentPreset: ProgressionPreset,
+    minReps: Int,
+    maxReps: Int,
+    onRangeChange: (Int, Int) -> Unit,
     onPick: (ProgressionPreset) -> Unit,
     onOpenCustom: () -> Unit
 ) {
@@ -365,6 +374,42 @@ private fun FixedSchemeGroup(
                     onPick(ProgressionPreset.STRAIGHT_SETS)
                 }
             )
+            FixedSchemeRow(
+                title = "Double progression",
+                description = "Reps $minReps–$maxReps · add weight at the top",
+                selected = currentPreset == ProgressionPreset.DOUBLE_PROGRESSION,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onPick(ProgressionPreset.DOUBLE_PROGRESSION)
+                }
+            )
+            if (currentPreset == ProgressionPreset.DOUBLE_PROGRESSION) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 32.dp, end = 12.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    IndustrialStepperCard(
+                        label = "Min reps",
+                        value = minReps.toString(),
+                        onDecrease = { onRangeChange(minReps - 1, maxReps) },
+                        onIncrease = { onRangeChange(minReps + 1, maxReps) },
+                        modifier = Modifier.weight(1f),
+                        decreaseEnabled = minReps > 1,
+                        increaseEnabled = minReps < maxReps
+                    )
+                    IndustrialStepperCard(
+                        label = "Max reps",
+                        value = maxReps.toString(),
+                        onDecrease = { onRangeChange(minReps, maxReps - 1) },
+                        onIncrease = { onRangeChange(minReps, maxReps + 1) },
+                        modifier = Modifier.weight(1f),
+                        decreaseEnabled = maxReps > minReps,
+                        increaseEnabled = maxReps < 30
+                    )
+                }
+            }
             FixedSchemeRow(
                 title = "Manual",
                 description = "Fixed weight and reps · no automatic change",

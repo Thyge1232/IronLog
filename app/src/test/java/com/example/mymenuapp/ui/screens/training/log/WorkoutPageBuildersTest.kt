@@ -169,6 +169,30 @@ class WorkoutPageBuildersTest {
         assertEquals("Deload Plan: 107.5×8 @8", display)
     }
 
+    @Test
+    fun `double progression with a known anchor shows the range and the weight`() {
+        val strategy = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8f)
+
+        val display = buildTargetDisplay(
+            nextWeight = null, nextReps = null, nextRpe = null,
+            prescribedWeight = 100.0, strategy = strategy, periodization = null
+        )
+
+        assertEquals("Plan: 100×8–12 @8", display)
+    }
+
+    @Test
+    fun `double progression without an anchor spells out the rep range`() {
+        val strategy = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8f)
+
+        val display = buildTargetDisplay(
+            nextWeight = null, nextReps = null, nextRpe = null,
+            prescribedWeight = null, strategy = strategy, periodization = null
+        )
+
+        assertEquals("8–12 reps @ 8", display)
+    }
+
     // ── adjustStrategyForBlock ──────────────────────────────────────────────
 
     private val storedStrategy = ProgressionStrategy.RpeAuto(

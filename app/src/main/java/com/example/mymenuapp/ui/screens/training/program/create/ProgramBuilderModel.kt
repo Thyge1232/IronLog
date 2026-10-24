@@ -35,6 +35,7 @@ class ProgramBuilderActions(
     val onCellTapped: (Long, Long, SlotField) -> Unit = { _, _, _ -> },
     val onSwipeStep: (Long, Long, SlotField, Int) -> Unit = { _, _, _, _ -> },
     val onApplyPreset: (Long, Long, ProgressionPreset) -> Unit = { _, _, _ -> },
+    val onSetDoubleProgressionRange: (Long, Long, Int, Int) -> Unit = { _, _, _, _ -> },
     val onRemoveExercise: (Long, Long) -> Unit = { _, _ -> },
     val onApplyCustomStrategy: (Long, Long, String, String, String, Float) -> Unit = { _, _, _, _, _, _ -> },
     val onApplyNotes: (Long, Long, String?) -> Unit = { _, _, _ -> },

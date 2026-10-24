@@ -215,6 +215,7 @@ fun ProgramBuilderScreen(
             onCellTapped = viewModel::onCellTapped,
             onSwipeStep = viewModel::onSwipeStep,
             onApplyPreset = viewModel::applyPreset,
+            onSetDoubleProgressionRange = viewModel::setDoubleProgressionRange,
             onRemoveExercise = viewModel::removeExerciseFromDay,
             onApplyCustomStrategy = viewModel::applyCustomStrategy,
             onApplyNotes = viewModel::applyNotes,
@@ -621,6 +622,13 @@ fun ProgramBuilderContent(
                                 actions.onApplyPreset(selectedDay.id, slot.id, preset)
                             }
                         }
+                        val onSetDoubleProgressionRange = remember(selectedDay.id, slot.id) {
+                            { min: Int, max: Int ->
+                                actions.onSetDoubleProgressionRange(
+                                    selectedDay.id, slot.id, min, max
+                                )
+                            }
+                        }
                         val onSaveCustom = remember(selectedDay.id, slot.id) {
                             { newJson: String, newRpe: String, newReps: String, newIncrement: Float ->
                                 actions.onApplyCustomStrategy(
@@ -684,6 +692,7 @@ fun ProgramBuilderContent(
                                     onCellTap = onCellTap,
                                     onSwipeStep = onSwipeStep,
                                     onUpdatePreset = onUpdatePreset,
+                                    onSetDoubleProgressionRange = onSetDoubleProgressionRange,
                                     onSaveCustom = onSaveCustom,
                                     onRemove = onRemove,
                                     onSaveNotes = onSaveNotes,
