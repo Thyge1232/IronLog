@@ -18,16 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
 
-/**
- * The program builder's planned-volume figures are the design-time half of a pair: the analytics
- * heatmap and the logging bar show what has actually been done over the same rotation. Both
- * halves have to be denominated the same way, or the two numbers cannot be read against each
- * other — which is exactly what went wrong before, in opposite directions.
- *
- * Siden 2026-08-23 er arket en ADAPTER over domænet (PlannedVolumeCalculator): disse tests
- * holder adapterens kontrakt — draft'erne ind, de samme planned/target/status ud som domænet
- * regner. `week` er en syntetisk CycleWeek så multiplikatoren kan sættes eksplicit pr. test.
- */
+// Arket er en adapter over domænet (PlannedVolumeCalculator); `week` er syntetisk.
 class VolumeSummaryTest {
 
     // Mirrors DatabaseModule's @Named("ironlog_json") provider — the polymorphic module is what
@@ -49,11 +40,7 @@ class VolumeSummaryTest {
     private fun day(name: String, vararg slots: ExerciseSlotDraft) =
         WorkoutDayDraft(name = name, exercises = slots.toList().toImmutableList())
 
-    /**
-     * A plain accessory — straight sets, no strategy. The preset is explicit because the
-     * ExerciseSlotDraft default (HIT_STANDARD) is a back-off progression and would change
-     * what the slot produces.
-     */
+    // Preset skal være eksplicit: ExerciseSlotDraft's default (HIT_STANDARD) laver back-offs.
     private fun slot(sets: Int, vararg muscles: MuscleGroup, rpe: String = "9.0") =
         ExerciseSlotDraft(
             exerciseId = 1L,
