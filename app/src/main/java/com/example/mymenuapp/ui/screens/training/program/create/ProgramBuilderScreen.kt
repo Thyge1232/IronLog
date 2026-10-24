@@ -28,11 +28,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,13 +55,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -205,7 +199,6 @@ fun ProgramBuilderScreen(
             onProgramNameChange = viewModel::onProgramNameChange,
             onNameEditEnd = viewModel::onNameEditEnd,
             onPeriodizationEditClick = viewModel::onPeriodizationEditClick,
-            onToggleAutoSync = viewModel::onToggleAutoSync,
             onOpenVolumeCockpit = viewModel::openVolumeCockpit,
             onToggleDayExpanded = viewModel::toggleDayExpanded,
             onUpdateDayName = viewModel::updateDayName,
@@ -228,6 +221,7 @@ fun ProgramBuilderScreen(
             onAddDay = viewModel::addDay,
             onPeriodizationDismiss = viewModel::onPeriodizationDismiss,
             onUpdatePeriodization = viewModel::updatePeriodization,
+            onAdvancePeriodization = viewModel::advancePeriodization,
             onNumpadInput = viewModel::onNumpadInput,
             onNumpadBackspace = viewModel::onNumpadBackspace,
             onNumpadContextAdd = viewModel::onNumpadContextAdd,
@@ -291,6 +285,19 @@ fun ProgramBuilderContent(
     val haptic = LocalHapticFeedback.current
     val selectedDay = uiState.days.firstOrNull { it.id == uiState.expandedDayId }
         ?: uiState.days.firstOrNull()
+    val followsBlock = remember(selectedDay) {
+        selectedDay?.let { day ->
+            val synced = day.exercises.filter {
+                it.progressionPreset == ProgressionPreset.BLOCK_DEFAULT
+            }
+            BlockSyncSummary(
+                syncedCount = synced.size,
+                totalCount = day.exercises.size,
+                dayName = day.name,
+                syncedExerciseNames = synced.map { it.exerciseName }
+            )
+        }
+    }
     val showSaveFab = uiState.activeInput == null &&
         (uiState.originalProgramId == null || uiState.isDirty || uiState.isSaving)
     LaunchedEffect(uiState.activeInput) {
@@ -558,26 +565,6 @@ fun ProgramBuilderContent(
                                 )
                             }
                         }
-
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant
-                        )
-
-                        IronLogSettingRow(
-                            icon = Icons.Default.Sync,
-                            label = "Auto-update weights",
-                            modifier = Modifier.semantics {
-                                role = Role.Switch
-                                toggleableState = ToggleableState(uiState.autoSyncTargets)
-                            },
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                actions.onToggleAutoSync(!uiState.autoSyncTargets)
-                            }
-                        ) {
-                            AutoSyncStatusPill(on = uiState.autoSyncTargets)
-                        }
                     }
                 }
 
@@ -682,6 +669,14 @@ fun ProgramBuilderContent(
                             ) {
                                 ExerciseSlotCard(
                                     slot = slot,
+                                    dayName = selectedDay.name,
+                                    blockPreview = BlockDefaultPreview(
+                                        blockType = uiState.blockType,
+                                        weekInBlock = uiState.weekInBlock,
+                                        topSetReps = slot.reps,
+                                        topSetRpe = uiState.blockType
+                                            .weekConfig(uiState.weekInBlock).baseRpe
+                                    ),
                                     jsonParser = jsonParser,
                                     dragHandleModifier = Modifier.longPressDraggableHandle(),
                                     onCellTap = onCellTap,
@@ -731,7 +726,9 @@ fun ProgramBuilderContent(
                     onDismiss = { actions.onPeriodizationDismiss() },
                     onSave = { blockType, scheme, week ->
                         actions.onUpdatePeriodization(blockType, scheme, week)
-                    }
+                    },
+                    onAdvance = { actions.onAdvancePeriodization() },
+                    followsBlock = followsBlock
                 )
             }
             AnimatedVisibility(

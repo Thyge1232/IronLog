@@ -70,6 +70,8 @@ import java.util.Locale
 @Composable
 internal fun ExerciseSlotCard(
     slot: ExerciseSlotDraft,
+    dayName: String?,
+    blockPreview: BlockDefaultPreview?,
     jsonParser: Json,
     dragHandleModifier: Modifier?,
     onCellTap: (SlotField) -> Unit,
@@ -251,6 +253,9 @@ internal fun ExerciseSlotCard(
         ProgressionStrategySheet(
             currentPreset = slot.progressionPreset,
             exerciseName = slot.exerciseName,
+            equipment = equipmentText(slot),
+            dayName = dayName,
+            blockPreview = blockPreview,
             onSelectPreset = { preset ->
                 showStrategySheet = false
                 onUpdatePreset(preset)

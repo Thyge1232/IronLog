@@ -74,6 +74,7 @@ private data class ProgramSnapshot(
     val autoSyncTargets: Boolean,
     val blockType: BlockType,
     val weekInBlock: Int,
+    val currentWeek: Int,
     val progressionScheme: String,
     val restDaysPerRotation: Int
 )
@@ -250,8 +251,8 @@ class ProgramBuilderViewModel @Inject constructor(
 
     private fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
         days = s.days, programName = s.programName, autoSyncTargets = s.autoSyncTargets,
-        blockType = s.blockType, weekInBlock = s.weekInBlock, progressionScheme = s.progressionScheme,
-        restDaysPerRotation = s.restDaysPerRotation
+        blockType = s.blockType, weekInBlock = s.weekInBlock, currentWeek = s.currentWeek,
+        progressionScheme = s.progressionScheme, restDaysPerRotation = s.restDaysPerRotation
     )
 
     private var lastRestDaysPushTime = 0L
@@ -286,7 +287,9 @@ class ProgramBuilderViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 days = snap.days, programName = snap.programName, autoSyncTargets = snap.autoSyncTargets,
-                blockType = snap.blockType, weekInBlock = snap.weekInBlock, progressionScheme = snap.progressionScheme,
+                blockType = snap.blockType, weekInBlock = snap.weekInBlock,
+                currentWeek = snap.currentWeek,
+                progressionScheme = snap.progressionScheme,
                 restDaysPerRotation = snap.restDaysPerRotation,
                 activeInput = null, isDirty = true, canSave = evaluateCanSave(snap.programName, snap.days)
             )
@@ -444,12 +447,6 @@ class ProgramBuilderViewModel @Inject constructor(
         finalizeUndo()
         pushUndo()
         _uiState.update { it.copy(activeInput = ActiveInputTarget(dayId, slotId, field)) }
-    }
-
-    fun onToggleAutoSync(enabled: Boolean) {
-        pushUndo()
-        _uiState.update { it.copy(autoSyncTargets = enabled, isDirty = true) }
-        triggerAutoSave()
     }
 
     fun onNumpadInput(value: String) {
@@ -683,6 +680,28 @@ class ProgramBuilderViewModel @Inject constructor(
         progressionScheme: String,
         weekInBlock: Int
     ) {
+        applyPeriodization(blockType, progressionScheme, weekInBlock, advance = false)
+    }
+
+    fun advancePeriodization() {
+        val state = _uiState.value
+        val nextWeek = state.weekInBlock + 1
+        val rollsOver = nextWeek > state.blockType.maxWeeks
+        val nextBlock = if (rollsOver) state.blockType.nextBlock() else state.blockType
+        applyPeriodization(
+            blockType = nextBlock,
+            progressionScheme = state.progressionScheme,
+            weekInBlock = if (rollsOver) 1 else nextWeek,
+            advance = true
+        )
+    }
+
+    private fun applyPeriodization(
+        blockType: BlockType,
+        progressionScheme: String,
+        weekInBlock: Int,
+        advance: Boolean
+    ) {
         // pushUndo makes week and block changes undoable.
         pushUndo()
         _uiState.update { state ->
@@ -707,7 +726,8 @@ class ProgramBuilderViewModel @Inject constructor(
                 showPeriodizationSheet = false,
                 isDirty = true,
                 days = updatedDays,
-                weekInBlock = safeWeekInBlock
+                weekInBlock = safeWeekInBlock,
+                currentWeek = if (advance) state.currentWeek + 1 else state.currentWeek
             )
         }
         triggerAutoSave()

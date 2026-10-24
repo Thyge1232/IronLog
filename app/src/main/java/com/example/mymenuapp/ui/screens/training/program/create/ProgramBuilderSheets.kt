@@ -436,6 +436,7 @@ fun ProgramPeriodizationSheet(
     current: ProgramPeriodization,
     onDismiss: () -> Unit,
     onSave: (BlockType, String, Int) -> Unit,
+    onAdvance: () -> Unit = {},
     followsBlock: BlockSyncSummary? = null
 ) {
     var editing by remember { mutableStateOf(false) }
@@ -566,11 +567,7 @@ fun ProgramPeriodizationSheet(
                         text = advanceLabel(current),
                         onClick = {
                             haptic.perform(TouchRole.COMMIT)
-                            onSave(
-                                current.nextBlockType,
-                                current.progressionScheme,
-                                current.nextWeekInBlock
-                            )
+                            onAdvance()
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = SheetSectionShape

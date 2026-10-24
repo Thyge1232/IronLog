@@ -231,6 +231,39 @@ class ProgramBuilderViewModelTest {
         assertTrue("rest days define the rotation; it has to persist", viewModel.uiState.value.isDirty)
     }
 
+    // ── advancing the block week ────────────────────────────────────
+
+    @Test
+    fun `advancing from week two moves the macro week forward`() {
+        viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 2)
+
+        viewModel.advancePeriodization()
+
+        assertEquals(3, viewModel.uiState.value.weekInBlock)
+        assertEquals(2, viewModel.uiState.value.currentWeek)
+    }
+
+    @Test
+    fun `advancing from the last week rolls into the next block`() {
+        viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 4)
+
+        viewModel.advancePeriodization()
+
+        assertEquals(BlockType.INTENSIFICATION, viewModel.uiState.value.blockType)
+        assertEquals(1, viewModel.uiState.value.weekInBlock)
+        assertEquals(2, viewModel.uiState.value.currentWeek)
+    }
+
+    @Test
+    fun `applying a block edit leaves the macro week where it is`() {
+        viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 2)
+        viewModel.advancePeriodization()
+
+        viewModel.updatePeriodization(BlockType.INTENSIFICATION, "RPE-based", weekInBlock = 2)
+
+        assertEquals(2, viewModel.uiState.value.currentWeek)
+    }
+
     // ── the Sets column follows the strategy that owns it ───────────
 
     private fun addBlockDefaultExercise(): Long {
