@@ -7,13 +7,13 @@ description: Argons faste vej fra en afleveret agents/<slug>-gren til main i Iro
 
 En builders aflevering er en påstand. Reglerne (frisk reviewer, reviewer-fordeling efter diff, ingen samtidig Gradle, compile efter hver fletning, goldens) står i `AGENTS.md` §3 og gentages ikke her.
 
-## 1. Mål grenen (Argon, én gren ad gangen)
+## 1. Mål runden (Argon, ét Gradle-kald efter fletning; ejer 2026-10-24)
 
-1. **Aflevering:** sidste `"type":"text"` i `oc-<slug>.jsonl`. Mangler den (fx `ECONNRESET` efter commit), mål grenen alligevel: `git log main..`, `git status --short`.
-2. **Ét Gradle-kald pr. gren (ejer 2026-10-24):** `./gradlew testDebugUnitTest --tests "<BerørtTest>" verifyRoborazziDebug --tests "<ScreenshotTest>" --continue -q` i worktreet (compile indgår); `verifyRoborazziDebug`-delen kun når grenen ændrer UI. Læs resultatet fra `app/build/test-results/testDebugUnitTest/TEST-*.xml` (tests/failures pr. klasse) og se `app/build/outputs/roborazzi/*_compare.png` (beskåret) før review — `testDebugUnitTest` alene sammenligner 0 pixler (runde 2: D3 viste kun én fane, fanget først i fuld port).
-3. **Mutation (kun domæne- og ViewModel-regler; UI-tekst og layout dækkes af test + golden, ejer 2026-10-24):** vend reglen i produktionskoden (`sed` på én linje), kør samme tests, forvent ≥ 1 rød, `git checkout -- <fil>` — kun med ren `git status` først (commit egne rettelser før mutation; runde 2 slettede en ucommittet rettelse). En mutation, der ikke giver rødt, er et fund: enten er testen tom, eller også var mutationen for svag. Prøv en mutation, der genskaber den gamle fejl.
-4. **Svækkede tests:** `git diff main..agents/<slug> -- '*Test.kt' | grep -nE '^-.*(assert|verify|expect)|^\+.*@(Ignore|Disabled)|^deleted file'`. Et hit uden begrundelse i afleveringen = afvis grenen.
-5. Små testfejl (kompilering, en test der ikke sætter den tilstand, reglen læser) retter Argon selv som egen commit på grenen (`AGENTS.md` §3 *Roller*: én lille rettelse).
+1. **Aflevering:** sidste `"type":"text"` i `oc-<slug>.jsonl`. Mangler den (fx `ECONNRESET` efter commit), mål grenen alligevel: `git log <base>..`, `git status --short`.
+2. **Ingen Gradle pr. gren:** reviewer spawnes direkte på afleveringen (§2); kompileringsfejl fanges af porten i §3.
+3. **Svækkede tests:** `git diff <base>..agents/<slug> -- '*Test.kt' | grep -nE '^-.*(assert|verify|expect)|^\+.*@(Ignore|Disabled)|^deleted file'`. Et hit uden begrundelse i afleveringen = afvis grenen.
+4. **Mutation (kun domæne- og ViewModel-regler) samlet efter fletning:** vend én linje pr. regel i alle berørte filer på én gang (ren `git status` først), kør `testDebugUnitTest --tests` for de vogtende testklasser i ét kald, forvent mindst én rød pr. regel i `TEST-*.xml`, derefter `git checkout -- <filer>`. En regel uden rød test er et fund.
+5. **Fælde:** `verifyRoborazziDebug --tests X` i samme kald som `testDebugUnitTest --tests Y` kører kun X (målt runde 4); brug den fulde port uden filter.
 
 ## 2. Frisk reviewer
 
@@ -21,8 +21,8 @@ Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt
 
 ## 3. Flet, port og hovedbøger
 
-1. `git merge --no-ff -q agents/<slug>` → `./gradlew compileDebugKotlin -q` → næste gren.
-2. Efter sidste fletning: `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` én gang, derefter skill `levering-og-efterproevning` §2 (hovedbøger, `baseline.md`, `START-HER.md`).
+1. `git merge --no-ff -q agents/<slug>` for alle reviewede grene.
+2. Derefter ét kald: `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue`; rød compile/test → Argon retter på målgrenen og kører igen; derefter mutationer (§1.4), derefter skill `levering-og-efterproevning` §2 (hovedbøger, `baseline.md`, `START-HER.md`).
 3. Ingen ændrede goldens, hvor ændring var ventet: find årsagen, før det kaldes grønt (fx `LocalBottomBarPadding` 0dp i tests).
 
 ## 3b. Flettekonflikter
