@@ -77,7 +77,10 @@ import kotlin.coroutines.cancellation.CancellationException
 
 
 enum class ChartPeriod(val weeks: Int, val label: String) {
-    LAST_4_WEEKS(4, "4 weeks"), LAST_3_MONTHS(12, "3 months"), LAST_YEAR(52, "1 year")
+    LAST_4_WEEKS(4, "4W"),
+    LAST_12_WEEKS(12, "12W"),
+    LAST_6_MONTHS(26, "6M"),
+    LAST_YEAR(52, "1Y")
 }
 
 data class MuscleHeatmapEntry(
@@ -110,7 +113,7 @@ data class AnalyticsUiState(
     val isLoading: Boolean = false,
     val rotation: RotationInfo = RotationInfo(),
     val selectedExerciseId: Long? = null,
-    val selectedPeriod: ChartPeriod = ChartPeriod.LAST_4_WEEKS,
+    val selectedPeriod: ChartPeriod = ChartPeriod.LAST_12_WEEKS,
     val availableExercises: List<ExerciseOption> = emptyList(),
     val recentPrs: List<PrRow> = emptyList(),
     val hasVolumeData: Boolean = false,
@@ -269,7 +272,7 @@ class AnalyticsViewModel @Inject constructor(
     val relativeStrengthModelProducer = CartesianChartModelProducer()
 
     // Every chart derives its x from this: Monday for week periods, first-of-month for yearly.
-    private fun windowStart(period: ChartPeriod): LocalDate {
+    internal fun windowStart(period: ChartPeriod): LocalDate {
         val base = LocalDate.now().minusWeeks(period.weeks.toLong())
         return if (period.weeks >= 52) base.withDayOfMonth(1)
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -277,7 +280,7 @@ class AnalyticsViewModel @Inject constructor(
 
 
     private val _selectedExercise = MutableStateFlow<Long?>(null)
-    private val _selectedPeriod = MutableStateFlow(ChartPeriod.LAST_4_WEEKS)
+    private val _selectedPeriod = MutableStateFlow(ChartPeriod.LAST_12_WEEKS)
     private val _kpiData = MutableStateFlow(AnalyticsKpiData())
     val kpiData: StateFlow<AnalyticsKpiData> = _kpiData.asStateFlow()
     private val _allExercises = MutableStateFlow<List<ExerciseOption>>(emptyList())

@@ -41,7 +41,7 @@ class RelativeStrengthCardScreenshotTest {
     val compose = createComposeRule()
 
     private val today = LocalDate.of(2026, 3, 30)          // a Monday
-    private val start = today.minusWeeks(12)               // ChartPeriod.LAST_3_MONTHS
+    private val start = today.minusWeeks(12)               // ChartPeriod.LAST_12_WEEKS
 
     /** Twelve weeks: weigh-ins, a four-week hole over the ceiling, then weigh-ins again. */
     private val weighIns: List<BodyweightReading> = buildList {
@@ -63,7 +63,7 @@ class RelativeStrengthCardScreenshotTest {
         points = sessions,
         weighIns = weighIns,
         startDate = start,
-        periodWeeks = ChartPeriod.LAST_3_MONTHS.weeks,
+        periodWeeks = ChartPeriod.LAST_12_WEEKS.weeks,
         today = today
     )
 
@@ -76,7 +76,7 @@ class RelativeStrengthCardScreenshotTest {
         points = listOf(sessions.first()),
         weighIns = weighIns,
         startDate = start,
-        periodWeeks = ChartPeriod.LAST_3_MONTHS.weeks,
+        periodWeeks = ChartPeriod.LAST_12_WEEKS.weeks,
         today = today
     )
 
@@ -93,7 +93,7 @@ class RelativeStrengthCardScreenshotTest {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 RelativeStrengthCard(
                     uiState = AnalyticsUiState(
-                        selectedPeriod = ChartPeriod.LAST_3_MONTHS,
+                        selectedPeriod = ChartPeriod.LAST_12_WEEKS,
                         relativeStrength = state
                     ),
                     relativeStrengthModelProducer = modelProducer,
