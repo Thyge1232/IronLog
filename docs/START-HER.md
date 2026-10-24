@@ -10,7 +10,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## Åbent / Næste handling
 
-1. **Ejer-review:** beslutning 18 (`docs/redesign/owner_decisions.md`, AUTO-BESLUTTET) + 6 re-recordede goldens; B1-kandidat: dobbelt progression uden `underPrescribed`-spærre (`implementation_log.md` på `redesign`, produktvalg).
+1. **B1-spærre (beslutning 19, `redesign` @ `534e605`):** `DoubleProgression` får RpeAuto's `underPrescribed`-spærre (`ProgressionEngine.kt:247-251`) → runde 7 (Flash), afventer "Go". Beslutning 18 + 6 goldens ejer-godkendt.
 2. **Telefonen (kræver ejerens ord, RD-R5):** installér redesign-appen → mål D3 64dp, B2 stepper-kort på 360dp, "Key lifts"-titel ved fontskala 1.3; backup → gendan i den nye app `[UMÅLT]`.
 3. Kodekandidater uden telefon: `AnalyticsViewModel` dag fryst ved VM-start + `LogBodyweightSheet.kt:111` vægur; kropsvægt kun med valgt øvelse; "Per side"-golden; fokusmarkering under numpad.
 4. Udskudt af ejer: Exercises-fanen/utegnede ark (målbillede v2; inspomcp.dev senere).
