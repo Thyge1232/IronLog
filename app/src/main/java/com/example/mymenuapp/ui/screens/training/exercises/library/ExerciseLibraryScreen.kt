@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
+import com.example.mymenuapp.nav.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -96,6 +97,7 @@ fun ExerciseLibraryScreen(
     isBatchAddMode: Boolean = false,
     savedExerciseName: String? = null,
     onConsumeSavedExercise: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     viewModel: ExerciseLibraryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -167,7 +169,8 @@ fun ExerciseLibraryScreen(
                 } else {
                     CompactIndustrialTopBar(
                         title = "Exercise Library",
-                        onBack = onBack
+                        onBack = onBack,
+                        actions = { SettingsTopBarAction(onClick = onOpenSettings) }
                     )
                 }
 

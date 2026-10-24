@@ -190,13 +190,6 @@ fun IronLogScaffold(navController: NavHostController) {
     }
     val hazeState = remember { HazeState() }
 
-    val isOnRootTab = currentDestination?.hierarchy?.any {
-        it.hasRoute(Screen.WorkoutUnified::class) ||
-            it.hasRoute(Screen.ProgramList::class) ||
-            it.hasRoute(Screen.ExerciseLibrary::class) ||
-            it.hasRoute(Screen.Analytics::class)
-    } == true
-
     val selectedTab = when {
         currentDestination?.hierarchy?.any {
             it.hasRoute(Screen.ProgramList::class) || it.hasRoute(Screen.ProgramOverview::class)
@@ -252,6 +245,7 @@ fun IronLogScaffold(navController: NavHostController) {
                     title = topTitle,
                     subtitle = topSubtitle,
                     actions = {
+                        SettingsTopBarAction(onClick = { navController.navigate(Screen.Settings) })
                         Box {
                             IconButton(
                                 onClick = { showTopBarMenu = true },
@@ -357,25 +351,10 @@ fun IronLogScaffold(navController: NavHostController) {
                                 // LX21: Backup & Restore findes i Settings under Data.
                             }
                         }
-                        SettingsTopBarAction(onClick = { navController.navigate(Screen.Settings) })
                     }
 
                 )
 
-            } else if (isOnRootTab) {
-                val title = when {
-                    currentDestination?.hasRoute(Screen.WorkoutUnified::class) == true -> "Today"
-                    currentDestination?.hasRoute(Screen.ProgramList::class) == true || currentDestination?.hasRoute(Screen.ProgramOverview::class) == true -> "Program"
-                    currentDestination?.hasRoute(Screen.ExerciseLibrary::class) == true || currentDestination?.hasRoute(Screen.EditExercise::class) == true -> "Exercises"
-                    currentDestination?.hasRoute(Screen.Analytics::class) == true || currentDestination?.hasRoute(Screen.AiExport::class) == true -> "Progress"
-                    else -> ""
-                }
-                CompactIndustrialTopBar(
-                    title = title,
-                    actions = {
-                        SettingsTopBarAction(onClick = { navController.navigate(Screen.Settings) })
-                    }
-                )
             }
         },
 
