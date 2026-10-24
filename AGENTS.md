@@ -97,7 +97,7 @@ Skill-listen og udløserne er skillenes `description` (Claude Code viser dem; ki
 ### Dokumentationsflow
 
 - **Luk hovedbogen i SAMME commit som rettelsen (`levering-og-efterproevning`):** enhver åben post i `docs/` opdateres i samme commit med et af de tre faste præfikser (så `bash tools/open-items.sh` kan parse dem): `[ÅBEN]`, `[AUTO-BESLUTTET — kræver ejer-review]` eller `[LUKKET <dato> — <hvorfor>]`. Når en runde eller handoff er lukket, arkiverer Argon den til `docs/arkiv/`.
-- **Én kilde pr. fakta, kun det der bruges (ejer 2026-10-22, 2026-10-23):** et faktum skrives ét sted i `docs/`, `AGENTS.md` eller en skill — også i briefs og skabeloner; andre steder henviser med `fil:linje`. En eksisterende post lukkes eller rettes frem for at skrive en ny. Fravalg dokumenteres kun, hvis en agent ellers ville bygge det. Intet dokumenteres, som ingen agent eller ejer læser.
+- **Skriv aldrig noget to gange; én kilde pr. fakta, kun det der bruges (ejer 2026-10-22, 2026-10-23, 2026-10-24):** et faktum skrives ét sted i `docs/`, `AGENTS.md` eller en skill — også i briefs, skabeloner og svar; andre steder henviser med `fil:linje` (linjeinterval ved lange dokumenter). En eksisterende post lukkes eller rettes frem for at skrive en ny. Fravalg dokumenteres kun, hvis en agent ellers ville bygge det. Intet dokumenteres, som ingen agent eller ejer læser.
 - **Rundens scope udvides ikke undervejs:** nye fund under bygning skrives som kandidatfund i `docs/<område>/implementation_log.md` og bygges ikke uden ejerbeslutning.
 
 ## 4. Det gør vi ikke
