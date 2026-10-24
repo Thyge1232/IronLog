@@ -137,7 +137,7 @@
 | Redesign gør synligt: blok/uge altid i Log, vurdering med begrundelse efter træning, hvilke slots der følger blokken | UI-runde, samme ViewModel-state |
 | Forfinelser kun med ja: dobbelt progression som ny `ProgressionStrategy`-variant (RpeAuto uændret), forslag om ugeskift | `[KRÆVER EJERBESLUTNING]` |
 
-### 5.7 Tillæg aktiv træning (`spor/spor3-log.md` §Tillæg, 15 fund LA-01…LA-15)
+### 5.7 Tillæg aktiv træning (`docs/arkiv/2026-10-24/redesign-spor/spor3-log.md` §Tillæg, 15 fund LA-01…LA-15)
 
 | ID | Argon-dom |
 |---|---|
