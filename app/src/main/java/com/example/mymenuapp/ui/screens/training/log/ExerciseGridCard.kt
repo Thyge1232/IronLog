@@ -42,10 +42,13 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.EquipmentType
+import com.example.mymenuapp.domain.PlateCalculator
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.RowChevron
@@ -53,6 +56,7 @@ import com.example.mymenuapp.ui.components.RowInstruction
 import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.program.create.tagLabel
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
 import com.example.mymenuapp.ui.theme.DataFontFamily
@@ -127,6 +131,34 @@ fun ExerciseGridCard(
         backoffTargetSuffix(item.progressionStrategy)
     }
     val targetRx = remember(item.targetDisplay) { item.targetDisplay?.removePrefix("→ ") }
+    // Same weight as buildTargetDisplay (WorkoutPageBuilders.kt), which the Target line shows.
+    val targetWeightKg = remember(item.exercise, item.progressionStrategy) {
+        val ex = item.exercise
+        val next = ex.nextSessionTargetWeight
+        if (next != null && next > 0.0 &&
+            ex.nextSessionTargetReps != null && ex.nextSessionTargetRpe != null
+        ) {
+            next
+        } else if (item.progressionStrategy is ProgressionStrategy.RpeAuto) {
+            ex.targetWeight?.takeIf { it > 0.0 }
+        } else {
+            null
+        }
+    }
+    val plateLine = remember(item.template?.equipment, targetWeightKg) {
+        if (item.template?.equipment != EquipmentType.BARBELL ||
+            targetWeightKg == null || targetWeightKg <= PlateCalculator.BAR_KG
+        ) {
+            null
+        } else {
+            val breakdown = PlateCalculator.calculate(targetWeightKg)
+            val plateText = breakdown.perSideKg.joinToString(" · ") { formatWeight(it) }
+            val remainderText = breakdown.remainderPerSideKg.takeIf { it > 0.0 }
+                ?.let { "+ ${formatWeight(it)} kg" }
+            "Per side " + listOfNotNull(plateText.takeIf { it.isNotEmpty() }, remainderText)
+                .joinToString(" ")
+        }
+    }
     val nextSessionDisplay = remember(
         isReadOnly, item.exercise.nextSessionTargetWeight, item.exercise.nextSessionTargetReps,
         item.exercise.nextSessionTargetRpe, item.sets
@@ -244,6 +276,15 @@ fun ExerciseGridCard(
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
                                     }
+                                }
+                                plateLine?.let { line ->
+                                    Text(
+                                        text = line,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }
@@ -446,7 +487,7 @@ fun ExerciseGridCard(
     }
 }
 
-private val rxStyle: androidx.compose.ui.text.TextStyle
+private val rxStyle: TextStyle
     @Composable get() = MaterialTheme.typography.bodySmall.copy(
         fontFamily = DataFontFamily,
         fontWeight = FontWeight.Bold,
