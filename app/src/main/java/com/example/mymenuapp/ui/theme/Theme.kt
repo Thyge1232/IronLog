@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -37,6 +38,7 @@ import com.example.mymenuapp.R
 
 // Roboto Flex: ét variabelt snit; TextStyle har ingen wdth-akse, så hver bredde er sin egen family
 // med kun wght 500/650/800 — en kalders FontWeight.Bold matcher 800 i stedet for falsk fed.
+@OptIn(ExperimentalTextApi::class)
 private fun robotoFlex(width: Int, grade: Int) = FontFamily(
     listOf(500, 650, 800).map { weight ->
         Font(
