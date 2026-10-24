@@ -4,15 +4,15 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## 0. Status ved sessionsskifte, 2026-10-24 (morgen)
 
-- **Stand & Worktrees:** `main` @ denne commit, 17 foran `origin/main`. `redesign` @ `e1b7c74` (`E:/ironlog-redesign`), ikke pushet. Ingen agent-worktrees (`rd5-*`, `rd6-*` ryddet).
-- **Testtal & Porte:** `redesign` @ `b38502d`: `tests=1048 suites=104`, `failures=0`, 0 røde goldens (73); `assembleDebug`, `verifyDesign`, `verifyRoborazziDebug` grønne i samme kald. `main` uændret (1101 / 106).
-- **Udført:** runde 5 (`9317657`: E `AnalyticsScreen.kt` slettet, A hviledag + cockpit-`programId`-Flow, B1/B2 dobbelt progression, C blokdom, D 4 kandidater; Argon-fix `e001211`); runde 6 (`e1b7c74`: F −5.118 l. død Progress-state, G key lifts "Edit" + "Log weight"); beslutning 18 + 6 goldens AUTO-BESLUTTET (`08359e9`, `b38502d`); Fase 0–runde 4 arkiveret (`docs/arkiv/2026-10-24/`).
+- **Stand & Worktrees:** `main` uændret i kode, 18 foran `origin/main`. `redesign` @ `4b2ad36` (`E:/ironlog-redesign`), ikke pushet. Runde 8 kører: `E:/ironlog-rd8-k` (`agents/rd8-k`), `E:/ironlog-rd8-l` (`agents/rd8-l`).
+- **Testtal & Porte:** `redesign` @ `56a501b`: `tests=1054 suites=104`, `failures=0`, 0 røde goldens (75); `assembleDebug`, `verifyDesign`, `verifyRoborazziDebug` grønne i samme kald; mutation H, I1, I3 røde. `main` uændret (1101 / 106).
+- **Udført:** runde 7 (H B1-spærre, I Progress-dato/kropsvægt, J fokuskant + per-side-golden; `fb78e5a`); beslutning 18 + 19 ejer; status pr. ID i `docs/redesign/redesign-grundlag.md` §6; S3-03 Log (`4b2ad36`, Argon-enkeltrettelse).
 
 ## Åbent / Næste handling
 
-1. **B1-spærre (beslutning 19, `redesign` @ `534e605`):** `DoubleProgression` får RpeAuto's `underPrescribed`-spærre (`ProgressionEngine.kt:247-251`) → runde 7 (Flash), afventer "Go". Beslutning 18 + 6 goldens ejer-godkendt.
+1. **Runde 8 (`implementation_log.md` §Runde 8 på `redesign`):** K `drainToggleDbChannel`-test, L dato fra `TimeSource` i analytics → review → flet → fuld port (S3-03-rettelsen kompileres her første gang) + mutation. Ejer-review: per-side-golden ×2 (`56a501b`, AUTO-BESLUTTET).
 2. **Telefonen (kræver ejerens ord, RD-R5):** installér redesign-appen → mål D3 64dp, B2 stepper-kort på 360dp, "Key lifts"-titel ved fontskala 1.3; backup → gendan i den nye app `[UMÅLT]`.
-3. Kodekandidater uden telefon: `AnalyticsViewModel` dag fryst ved VM-start + `LogBodyweightSheet.kt:111` vægur; kropsvægt kun med valgt øvelse; "Per side"-golden; fokusmarkering under numpad.
+3. Telefon/ejer fra grundlaget §6: LA-02/LA-03 (tommelfingerzone, 48dp ✓), LA-09 (hvile pr. øvelse, ejerbeslutning).
 4. Udskudt af ejer: Exercises-fanen/utegnede ark (målbillede v2; inspomcp.dev senere).
 
 ## Nye fælder
