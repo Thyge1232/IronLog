@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -446,7 +447,7 @@ fun ExerciseGridCard(
     }
 }
 
-private val rxStyle: androidx.compose.ui.text.TextStyle
+private val rxStyle: TextStyle
     @Composable get() = MaterialTheme.typography.bodySmall.copy(
         fontFamily = DataFontFamily,
         fontWeight = FontWeight.Bold,
