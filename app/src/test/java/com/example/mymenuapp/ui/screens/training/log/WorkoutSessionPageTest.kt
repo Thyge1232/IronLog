@@ -20,11 +20,13 @@ import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkConstructor
 import io.mockk.unmockkConstructor
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -215,6 +217,22 @@ class WorkoutSessionPageTest {
                     testExercise(
                         sets = listOf(
                             testSet(id = 1000L, weight = weight, reps = reps, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+    }
+
+    private fun givenPageWithTwoOpenSets() {
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, isCompleted = false),
+                            testSet(id = 1001L, setNumber = 2, isCompleted = false)
                         )
                     )
                 )
@@ -625,6 +643,37 @@ class WorkoutSessionPageTest {
         settle()
 
         assertTrue(page()!!.workout!!.isCompleted)
+    }
+
+    // The first write is held open, so the second toggle is still queued when finishWorkout starts.
+    @Test
+    fun `finishing writes a queued set toggle before it saves the workout`() {
+        observePages()
+        givenPageWithTwoOpenSets()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val firstWrite = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetCompleted(1000L, true) } coAnswers {
+            firstWrite.await()
+        }
+        viewModel.toggleSetCompleted(1000L, true, day)
+        settle()
+        viewModel.toggleSetCompleted(1001L, true, day)
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        firstWrite.complete(Unit)
+        settle()
+
+        coVerifyOrder {
+            loggingRepository.updateSetCompleted(1001L, true)
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
     }
 
     // isCompleted and targetDisplay must flip together; asserts the BRANCH ("✓"), not the format
@@ -1083,6 +1132,43 @@ class WorkoutSessionPageTest {
 
         assertEquals("one reload of the cached date", 1, pageLoader.loadedDates.count { it == day })
         assertEquals("Incline Press", page()!!.exercises.single().template!!.name)
+    }
+
+    // Same pending-toggle state as the finish test: the reload must not race the queued write.
+    @Test
+    fun `resuming reloads only after a queued set toggle is written`() {
+        observePages()
+        givenPageWithTwoOpenSets()
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        pageLoader.forgetLoads()
+
+        val firstWrite = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetCompleted(1000L, true) } coAnswers {
+            firstWrite.await()
+        }
+        viewModel.toggleSetCompleted(1000L, true, day)
+        settle()
+        viewModel.toggleSetCompleted(1001L, true, day)
+        settle()
+
+        viewModel.onResume()
+        settle()
+
+        assertEquals(
+            "the page must not reload before the queued toggle is written",
+            0, pageLoader.loadedDates.count { it == day }
+        )
+
+        firstWrite.complete(Unit)
+        settle()
+
+        coVerify(exactly = 1) { loggingRepository.updateSetCompleted(1001L, true) }
+        assertEquals(
+            "the reload lands after the write",
+            1, pageLoader.loadedDates.count { it == day }
+        )
     }
 
     // ═══════════════════════════════════════════════════════════
