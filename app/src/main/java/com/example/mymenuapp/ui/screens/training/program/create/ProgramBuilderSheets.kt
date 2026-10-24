@@ -53,7 +53,6 @@ import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
-import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.components.monoDigits
