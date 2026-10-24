@@ -71,7 +71,7 @@ internal fun IndustrialSectionCard(
                 ) {
                     Text(
                         title,
-                        // titleMedium defaults to Medium (500) jf. Inter typeskala.
+                        // titleMedium defaults to 500 jf. typeskalaen.
                         style = titleStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

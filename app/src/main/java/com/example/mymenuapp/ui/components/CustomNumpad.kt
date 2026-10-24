@@ -30,7 +30,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -257,10 +256,7 @@ private fun NumpadButton(
             // Én linje, softWrap = false med autoSize mod overflow ved lange labels.
             Text(
                 text = text,
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum"
-                ),
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = colors.content,
                 maxLines = 1,

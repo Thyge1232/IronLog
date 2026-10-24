@@ -56,7 +56,6 @@ import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.horizontalFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -241,10 +240,7 @@ fun CustomProgressionBottomSheet(
                                                 Text(
                                                     "%.1f".format(Locale.US, rpe),
                                                     fontWeight = if (strategy.targetRpe == rpe) FontWeight.Bold else FontWeight.Medium,
-                                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                                        fontFamily = DataFontFamily,
-                                                        fontFeatureSettings = "tnum"
-                                                    ),
+                                                    style = MaterialTheme.typography.bodyMedium,
                                                     maxLines = 1,
                                                     softWrap = false
                                                 )
@@ -309,10 +305,7 @@ fun CustomProgressionBottomSheet(
                                         Text(
                                             "-${((1 - pct) * 100).roundToInt()}%",
                                             fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontFamily = DataFontFamily,
-                                                fontFeatureSettings = "tnum"
-                                            )
+                                            style = MaterialTheme.typography.bodyMedium
                                         )
                                     }
                                 )
@@ -380,11 +373,7 @@ private fun PreviewRow(
 
         Text(
             volume,
-            style = MaterialTheme.typography.titleMedium.copy(
-                fontFamily = DataFontFamily,
-                fontFeatureSettings = "tnum",
-                fontWeight = FontWeight.Bold
-            ),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
         )
 
@@ -396,11 +385,7 @@ private fun PreviewRow(
         ) {
             Text(
                 detail,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold
-                ),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
             )

@@ -63,7 +63,6 @@ import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -317,11 +316,7 @@ fun MuscleTargetEditorSheet(
                                 }
                                 Text(
                                     baseline.toString(),
-                                    style = MaterialTheme.typography.titleLarge.copy(
-                                        fontFamily = DataFontFamily,
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.Bold
-                                    ),
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.widthIn(min = 40.dp)
                                 )

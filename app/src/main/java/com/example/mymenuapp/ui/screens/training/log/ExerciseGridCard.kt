@@ -59,7 +59,6 @@ import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.program.create.tagLabel
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.SignalRedOnTint
@@ -488,11 +487,7 @@ fun ExerciseGridCard(
 }
 
 private val rxStyle: TextStyle
-    @Composable get() = MaterialTheme.typography.bodySmall.copy(
-        fontFamily = DataFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontFeatureSettings = "tnum"
-    )
+    @Composable get() = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
 
 internal fun equipmentLabel(equipment: EquipmentType?, brand: String?): String? {
     val equipmentName = equipment?.name
@@ -576,11 +571,7 @@ private fun ExerciseSetCounterBadge(done: Int, total: Int, modifier: Modifier = 
             }
             Text(
                 text = "$done/$total",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = DataFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
-                ),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = contentColor
             )
         }

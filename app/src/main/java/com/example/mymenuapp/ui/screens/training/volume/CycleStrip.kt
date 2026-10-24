@@ -41,8 +41,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.ui.theme.CardHairline
-import com.example.mymenuapp.ui.components.monoDigits
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
@@ -146,11 +144,7 @@ fun CycleStrip(
             cycle.forEachIndexed { i, _ ->
                 Text(
                     text = "${i + 1}",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f),
@@ -191,11 +185,8 @@ fun CycleStrip(
                 border = BorderStroke(1.dp, CardHairline)
             ) {
                 Text(
-                    text = monoDigits("${selected.block.displayName} · Week\u00A0${selected.weekInBlock}\u00A0of\u00A0${selected.block.maxWeeks}"),
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    text = "${selected.block.displayName} · Week\u00A0${selected.weekInBlock}\u00A0of\u00A0${selected.block.maxWeeks}",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     maxLines = 2,

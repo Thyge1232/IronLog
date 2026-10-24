@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -126,22 +125,14 @@ internal fun BackoffSetsInfoDialog(
                     if (topWeight != null && topWeight > 0.0) {
                         Text(
                             "Top set   ${formatWeight(topWeight)} kg × $topReps @ $topRpe",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum",
-                                fontWeight = FontWeight.Bold
-                            ),
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     backoffs.forEach {
                         Text(
                             "Back-off  ${formatWeight(it.weight)} kg × ${it.reps} @ ${it.rpe}",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum",
-                                fontWeight = FontWeight.Bold
-                            ),
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -261,8 +252,6 @@ fun GridCell(
             },
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = DataFontFamily,
-                fontFeatureSettings = "tnum",
                 fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
                 color = when {
                     placeholderStyle -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -313,11 +302,7 @@ internal fun StackRoundChip(label: String) {
             Spacer(Modifier.width(3.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold
-                ),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = signalPalette(SignalRole.WARNING).onTint,
                 maxLines = 1
             )

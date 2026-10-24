@@ -47,7 +47,6 @@ import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.SheetContainer
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -272,10 +271,7 @@ fun ExerciseNotesSheet(
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 Text(
                                                     text = dateStr,
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontFamily = DataFontFamily,
-                                                        fontFeatureSettings = "tnum"
-                                                    ),
+                                                    style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.primary
                                                 )

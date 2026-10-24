@@ -46,7 +46,6 @@ import com.example.mymenuapp.domain.volume.VolumeChain
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.ui.components.displayName
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -151,11 +150,7 @@ private fun StatusPill(
             ) {
                 Text(
                     text = "0 sets",
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     textAlign = TextAlign.Center
@@ -179,11 +174,7 @@ private fun StatusPill(
         ) {
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontFamily = DataFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontFeatureSettings = "tnum"
-                ),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = palette.onTint,
                 maxLines = 1,
                 textAlign = TextAlign.Center,
@@ -234,10 +225,7 @@ fun LedgerRowView(
                 if (actual != null) {
                     Text(
                         text = "last rotation $actual",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontFamily = DataFontFamily,
-                            fontFeatureSettings = "tnum"
-                        ),
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1
                     )
@@ -255,11 +243,7 @@ fun LedgerRowView(
                     .semantics {
                         contentDescription = "${row.planned} of ${row.chain.target} sets"
                     },
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum",
-                    fontWeight = FontWeight.Bold
-                ),
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 maxLines = 1
@@ -319,10 +303,7 @@ fun LedgerRowView(
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = "${s.dayName} · ${s.countedSets}\u00A0${if (s.countedSets == 1) "set" else "sets"}",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = DataFontFamily,
-                                    fontFeatureSettings = "tnum"
-                                ),
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

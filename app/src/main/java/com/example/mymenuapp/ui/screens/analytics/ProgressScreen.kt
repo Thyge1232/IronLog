@@ -63,7 +63,6 @@ import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -312,10 +311,7 @@ private fun KeyLiftRow(pr: ActualRepPr, trend: KeyLiftE1rmTrend?) {
             )
             Text(
                 text = "${formatWeight(pr.weightKg)}\u00A0kg × ${pr.reps}",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = DataFontFamily,
-                    fontFeatureSettings = "tnum"
-                ),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
@@ -334,10 +330,7 @@ private fun KeyLiftRow(pr: ActualRepPr, trend: KeyLiftE1rmTrend?) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = formatE1rm(trend.latest),
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = DataFontFamily,
-                            fontFeatureSettings = "tnum"
-                        ),
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1
@@ -428,10 +421,7 @@ private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int) {
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "${formatWeight(pr.weight)} × ${pr.reps}",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1

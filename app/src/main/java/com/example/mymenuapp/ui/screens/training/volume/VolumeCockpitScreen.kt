@@ -96,7 +96,6 @@ import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.muscleShortCode
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -413,11 +412,7 @@ fun VolumeCockpitScreen(
                                         Text(
                                             text = "Zero volume (${zeroRows.size}) · " +
                                                     zeroRows.joinToString(" ") { muscleShortCode(it.muscle) },
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontFamily = DataFontFamily,
-                                                fontWeight = FontWeight.Bold,
-                                                fontFeatureSettings = "tnum"
-                                            ),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -535,11 +530,7 @@ fun VolumeCockpitScreen(
                                 }
                                 Text(
                                     text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = DataFontFamily,
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.Bold
-                                    ),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(horizontal = 6.dp)
@@ -567,11 +558,7 @@ fun VolumeCockpitScreen(
                         } else {
                             Text(
                                 text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontFamily = DataFontFamily,
-                                    fontFeatureSettings = "tnum",
-                                    fontWeight = FontWeight.Bold
-                                ),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -599,11 +586,7 @@ fun VolumeCockpitScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = "${s.rows.size} muscles",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = DataFontFamily,
-                                        fontFeatureSettings = "tnum",
-                                        fontWeight = FontWeight.Bold
-                                    ),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 if (editorHost != null) {
@@ -838,20 +821,14 @@ private fun KpiDashboard(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = "RPE\u00A0${week.baseRpe}",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontFamily = DataFontFamily,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
                 if (hasTargets) {
                     Text(
                         text = "${"%.2f".format(Locale.US, week.multiplier)}× baseline",
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontFamily = DataFontFamily,
-                            fontFeatureSettings = "tnum"
-                        ),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -911,11 +888,7 @@ private fun KpiDashboard(
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = "sets",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontFamily = DataFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFeatureSettings = "tnum"
-                            ),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 2.dp),
                             maxLines = 1,
@@ -937,11 +910,7 @@ private fun KpiDashboard(
                     ) {
                         Text(
                             text = deltaLabel,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
-                            ),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = signalPalette(role).onTint,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
@@ -950,10 +919,7 @@ private fun KpiDashboard(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = "Baseline W1: ${delta.week1Total}\u00A0sets",
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
-                            ),
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2
                         )

@@ -623,7 +623,7 @@ fun ProgramRow(
         // FIX-P01-A holds: heightIn floor plus IntrinsicSize.Min keep the anchor's fillMaxHeight valid.
         val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
         if (recency != null) {
-            RowStatus(recency)   // #2: prose i Inter, ikke mono (K13). structure-linjen forbliver RowSubtitle (allerede Inter).
+            RowStatus(recency)   // #2: prose, ikke mono. structure-linjen forbliver RowSubtitle.
         }
         Spacer(Modifier.height(6.dp))
     }

@@ -70,7 +70,6 @@ import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.ironLogAssistChipOutlineColors
 import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.ControlBorder
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -687,10 +686,7 @@ private fun AiActionItemCard(
                         }
                         Text(
                             text = annotatedDiff,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
-                            )
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
 
@@ -723,10 +719,7 @@ private fun AiActionItemCard(
                         }
                         Text(
                             text = annotatedSetsDiff,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
-                            )
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
 

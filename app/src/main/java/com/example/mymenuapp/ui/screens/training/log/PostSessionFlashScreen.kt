@@ -73,7 +73,6 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.theme.CardHairline
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
@@ -716,11 +715,7 @@ private fun KgDeltaChip(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium.copy(
-                fontFamily = DataFontFamily,
-                fontWeight = FontWeight.Bold,
-                fontFeatureSettings = "tnum"
-            ),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
             color = palette.onTint,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
@@ -784,11 +779,7 @@ private fun KpiBlock(
             ) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFamily = DataFontFamily,
-                        fontWeight = FontWeight.Black,
-                        fontFeatureSettings = "tnum"
-                    ),
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )
@@ -820,7 +811,7 @@ if (deltaText != null) {
         role = if (deltaPositive) SignalRole.SUCCESS else SignalRole.NEUTRAL
     )
 }
-            // LX25: bodySmall (12sp Inter) til sekundære annoteringer.
+            // LX25: bodySmall (13sp) til sekundære annoteringer.
             if (deltaCaption != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = deltaCaption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -873,7 +864,7 @@ private fun RpeStatusKpiBlock(
             Spacer(modifier = Modifier.height(8.dp))
             // UX-05: Viser tankestreg og forklarende tekst når ingen RPE er logget.
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
-                Text(deviationText, style = MaterialTheme.typography.headlineMedium.copy(fontFamily = DataFontFamily, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                Text(deviationText, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 if (hasRpeData && deviation != null) {
                     // UX-07: Enkel "RPE"-enhed ved siden af værdien for konsistent KPI-layout.
                     Spacer(modifier = Modifier.width(4.dp))

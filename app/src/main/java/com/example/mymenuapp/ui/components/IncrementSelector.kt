@@ -10,7 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
@@ -40,10 +39,7 @@ internal fun IncrementSelector(
                 label = {
                     Text(
                         text = "${fmtInc(inc)}\u00A0kg",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = DataFontFamily,
-                            fontFeatureSettings = "tnum"
-                        )
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
             )
@@ -55,10 +51,7 @@ internal fun IncrementSelector(
                 label = {
                     Text(
                         text = "${fmtInc(value)}\u00A0kg",
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontFamily = DataFontFamily,
-                            fontFeatureSettings = "tnum"
-                        )
+                        style = MaterialTheme.typography.labelLarge
                     )
                 }
             )

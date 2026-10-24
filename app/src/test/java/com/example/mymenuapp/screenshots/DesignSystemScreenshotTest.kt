@@ -33,9 +33,7 @@ import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.ControlBorder
 import com.example.mymenuapp.ui.theme.DividerHairline
-import com.example.mymenuapp.ui.theme.IronLogAxisLabel
 import com.example.mymenuapp.ui.theme.IronLogCellValue
-import com.example.mymenuapp.ui.theme.IronLogLabelMicro
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.LogoTile
 import com.example.mymenuapp.ui.theme.NeutralActionContainer
@@ -122,13 +120,7 @@ private fun Swatch(label: String, color: Color) {
     }
 }
 
-/**
- * The type scale, every named tier at once.
- *
- * Catches the failure `bodySmall` actually had: nine call sites asked for it, nothing defined it,
- * and they silently rendered in M3's default family — neither Inter nor JetBrains Mono. A missing
- * rung is invisible in a diff and obvious in a picture of the whole ladder.
- */
+/** Hele typeskalaen på én gang: en manglende trin ses ikke i en diff, men i et billede af stigen. */
 @Composable
 private fun TypeScale() {
     val s = MaterialTheme.typography
@@ -143,9 +135,7 @@ private fun TypeScale() {
         "labelLarge" to s.labelLarge,
         "labelMedium" to s.labelMedium,
         "labelSmall" to s.labelSmall,
-        "IronLogCellValue" to IronLogCellValue,
-        "IronLogAxisLabel" to IronLogAxisLabel,
-        "IronLogLabelMicro" to IronLogLabelMicro
+        "IronLogCellValue" to IronLogCellValue
     )
     Column {
         rows.forEach { (name, style) ->

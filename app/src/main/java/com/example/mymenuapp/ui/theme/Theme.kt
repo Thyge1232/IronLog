@@ -13,6 +13,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -24,26 +25,30 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.R
 
-
-
-val InterFontFamily = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold)
-)
-
-val DataFontFamily = FontFamily(
-    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
-    Font(R.font.jetbrains_mono_bold, FontWeight.Bold)
+// Roboto Flex: ét variabelt snit; TextStyle har ingen wdth-akse, så hver bredde er sin egen family
+// med kun wght 500/650/800 — en kalders FontWeight.Bold matcher 800 i stedet for falsk fed.
+private fun robotoFlex(width: Int, grade: Int) = FontFamily(
+    listOf(500, 650, 800).map { weight ->
+        Font(
+            R.font.roboto_flex,
+            weight = FontWeight(weight),
+            variationSettings = FontVariation.Settings(
+                FontVariation.weight(weight),
+                FontVariation.width(width.toFloat()),
+                FontVariation.grade(grade)
+            )
+        )
+    }
 )
 
 val WarningDark = Color(0xFFF5B83D)
@@ -148,158 +153,134 @@ private val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF30363F),
 )
 
-private val IronLogTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 48.sp,
-        lineHeight = 56.sp,
-        letterSpacing = (-0.5).sp
-    ),
-    displayMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 36.sp,
-        lineHeight = 44.sp,
-        letterSpacing = (-0.25).sp
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 28.sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 18.sp,
-        lineHeight = 26.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
-        lineHeight = 24.sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        fontFeatureSettings = "tnum"
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp
-    ),
-    // bodySmall: 12sp Inter til korte beskrivelser og metadata.
-    bodySmall = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
-        fontFeatureSettings = "tnum"
-    ),
-    labelSmall = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
-        fontFeatureSettings = "tnum"
+private fun ironLogTypography(grade: Int): Typography {
+    val text = robotoFlex(100, grade)
+    val label = text
+    val headline = robotoFlex(120, grade)
+    val headlineTight = robotoFlex(115, grade)
+    val activeCell = robotoFlex(118, grade)
+    val timer = robotoFlex(130, grade)
+    return Typography(
+        displayLarge = TextStyle(
+            fontFamily = timer,
+            fontWeight = FontWeight(800),
+            fontSize = 36.sp,
+            lineHeight = 40.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        displayMedium = TextStyle(
+            fontFamily = activeCell,
+            fontWeight = FontWeight(800),
+            fontSize = 24.sp,
+            lineHeight = 28.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        displaySmall = TextStyle(
+            fontFamily = headline,
+            fontWeight = FontWeight(650),
+            fontSize = 32.sp,
+            lineHeight = 40.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        headlineLarge = TextStyle(
+            fontFamily = headlineTight,
+            fontWeight = FontWeight(650),
+            fontSize = 28.sp,
+            lineHeight = 36.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        headlineMedium = TextStyle(
+            fontFamily = label,
+            fontWeight = FontWeight(650),
+            fontSize = 22.sp,
+            lineHeight = 28.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        headlineSmall = TextStyle(
+            fontFamily = label,
+            fontWeight = FontWeight(650),
+            fontSize = 20.sp,
+            lineHeight = 26.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        titleLarge = TextStyle(
+            fontFamily = text,
+            fontWeight = FontWeight(500),
+            fontSize = 18.sp,
+            lineHeight = 24.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        titleMedium = TextStyle(
+            fontFamily = text,
+            fontWeight = FontWeight(500),
+            fontSize = 16.sp,
+            lineHeight = 24.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        titleSmall = TextStyle(
+            fontFamily = label,
+            fontWeight = FontWeight(650),
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        bodyLarge = TextStyle(
+            fontFamily = text,
+            fontWeight = FontWeight(500),
+            fontSize = 16.sp,
+            lineHeight = 24.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        bodyMedium = TextStyle(
+            fontFamily = text,
+            fontWeight = FontWeight(500),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        bodySmall = TextStyle(
+            fontFamily = text,
+            fontWeight = FontWeight(500),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        labelLarge = TextStyle(
+            fontFamily = label,
+            fontWeight = FontWeight(650),
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        labelMedium = TextStyle(
+            fontFamily = label,
+            fontWeight = FontWeight(650),
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            fontFeatureSettings = "tnum"
+        ),
+        labelSmall = TextStyle(
+            fontFamily = label,
+            fontWeight = FontWeight(650),
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            letterSpacing = 0.04.em,
+            fontFeatureSettings = "tnum"
+        )
     )
-)
+}
 
-val IronLogDataLabel = TextStyle(
-    fontFamily = DataFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 12.sp,
-    lineHeight = 16.sp,
-    letterSpacing = 0.5.sp,
-    fontFeatureSettings = "tnum"
-)
+val IronLogHeroValue: TextStyle
+    @Composable get() = MaterialTheme.typography.displayMedium
 
-val IronLogDataBadge = TextStyle(
-    fontFamily = DataFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 11.sp,
-    lineHeight = 16.sp,
-    letterSpacing = 0.5.sp,
-    fontFeatureSettings = "tnum"
-)
+val IronLogCellValue: TextStyle
+    @Composable get() = MaterialTheme.typography.titleLarge
 
-val IronLogLabelMicro = TextStyle(
-    fontFamily = DataFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 8.sp,
-    lineHeight = 10.sp,
-    letterSpacing = 0.5.sp,
-    fontFeatureSettings = "tnum"
-)
+val IronLogDataLabel: TextStyle
+    @Composable get() = MaterialTheme.typography.labelMedium
 
-/** 13sp undertitel i sheet-header; mellem bodySmall og bodyMedium. */
-val IronLogSheetSubtitle = TextStyle(
-    fontFamily = InterFontFamily,
-    fontWeight = FontWeight.Normal,
-    fontSize = 13.sp,
-    lineHeight = 18.sp
-)
-
-// 12sp DataFontFamily til graf-akser mod genskin.
-val IronLogAxisLabel = TextStyle(
-    fontFamily = DataFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 12.sp,
-    lineHeight = 14.sp,
-    letterSpacing = 0.5.sp,
-    fontFeatureSettings = "tnum"
-)
-
-/** 18sp DataFontFamily til sæt-cellens værdier (kg, reps, RPE). */
-val IronLogCellValue = TextStyle(
-    fontFamily = DataFontFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 18.sp,
-    lineHeight = 24.sp,
-    fontFeatureSettings = "tnum"
-)
-
-// 24sp DataFontFamily hero-værdi til primære fokustal / KPI.
-val IronLogHeroValue = TextStyle(
-    fontFamily = DataFontFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 24.sp,
-    lineHeight = 26.sp,
-    fontFeatureSettings = "tnum"
-)
-
+val IronLogSheetSubtitle: TextStyle
+    @Composable get() = MaterialTheme.typography.bodyMedium
 
 private val IronLogShapes = androidx.compose.material3.Shapes(
     small = RoundedCornerShape(8.dp),
@@ -516,6 +497,7 @@ fun IronLogTheme(
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
+    val typography = remember(darkTheme) { ironLogTypography(if (darkTheme) -25 else 0) }
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -530,7 +512,7 @@ fun IronLogTheme(
     CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = IronLogTypography,
+            typography = typography,
             shapes = IronLogShapes,
             content = content
         )

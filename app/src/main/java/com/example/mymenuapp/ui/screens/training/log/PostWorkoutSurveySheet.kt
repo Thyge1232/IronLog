@@ -56,7 +56,6 @@ import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.theme.ControlBorder
-import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
@@ -164,10 +163,7 @@ fun PostWorkoutSurveyDialog(
                         Text(
                             text = if (incompleteSets == 1) "1 incomplete set"
                             else "$incompleteSets incomplete sets",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = DataFontFamily,
-                                fontFeatureSettings = "tnum"
-                            ),
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             color = SignalAmberOnTint
                         )
@@ -368,11 +364,7 @@ private fun SegmentedGridCell(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontFamily = DataFontFamily,
-                fontFeatureSettings = "tnum",
-                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
-            ),
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium),
             color = textColor
         )
     }
