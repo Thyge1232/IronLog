@@ -10,7 +10,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## Åbent / Næste handling
 
-1. **Ejer: fastlås v3?** Ved ja: kopiér artefakt v56 (`project/*.dc.html` + `canvas.json`) til `docs/redesign/handoffs/maalbillede-v3/` på `redesign` (nu v41) og skriv "fastlåst v56" i `owner_decisions.md`. Uden for scope-forslag: statistik pr. øvelse i Progress, Import AI-fanen, første kørsel uden program, restore-fejl.
+1. **v3 fastlåst** (`redesign` @ `8b65af4`, #26); skills `ui-builder`/`ux-review`/`ux-qa`/`canvas` peger på tavlerne som facit. Næste: T1 (punkt 4), derefter D1 komponenter (sæt-celle, ugestribe, timer-bar, muskelbar) og 4dp-spacing-regel i `designRules` — hver kræver "Go". Uden for scope-forslag: statistik pr. øvelse i Progress, Import AI-fanen, første kørsel uden program, restore-fejl.
 2. **`[ÅBEN]` owner_decisions #22** (Finish i ⋮, Start now): kræver ejer og `getNextScheduledDayId`-afklaring.
 3. **`[UMÅLT]` domæne:** tæller `ProgressionEngine` ikke-udførte øvelser som "Reps short", når et pas afsluttes før tid (review C2)?
 4. **Tema-runde T1** (kræver "Go"): M3-roller fra `Fundament.dc.html` → `Theme.kt` + `DESIGN.md` i samme commit.

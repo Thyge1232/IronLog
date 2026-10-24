@@ -15,7 +15,7 @@ Artefaktets type-instruktioner (vises ved `read`) gælder; her står kun det, Ir
 | Tokens, semantik og designregler | `project/Fundament.dc.html` — facit for farver og regler; et reviews hex-tabel er en påstand |
 | Data (program, datoer, vægte, muskeltal) | note `ds` "FÆLLES DATASÆT" i `canvas.json` |
 | Sæt-editorens adfærd | note `e1` i `canvas.json` |
-| Repo-kopi | `docs/redesign/handoffs/maalbillede-v3/` på gren `redesign` (ældre end canvasset; opdateres ved landing) |
+| Repo-kopi | `docs/redesign/handoffs/maalbillede-v3/` på gren `redesign` — fastlåst v56 (`owner_decisions.md` #26); ændring af canvasset kræver ejerbeslutning og kopieres hertil i samme commit |
 | Beslutninger | `docs/redesign/owner_decisions.md` |
 
 ## Arbejdsgang
