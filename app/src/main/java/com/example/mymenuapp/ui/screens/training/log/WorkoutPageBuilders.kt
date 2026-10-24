@@ -74,7 +74,7 @@ internal fun buildTargetDisplay(
     return null
 }
 
-internal data class SetRoleLabel(val title: String, val subtitle: String)
+data class SetRoleLabel(val title: String, val subtitle: String)
 
 internal fun setRoleLabel(setNumber: Int, strategy: ProgressionStrategy?): SetRoleLabel? {
     val backoff = strategy as? ProgressionStrategy.RpeAuto ?: return null
