@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ReadinessTone
 import com.example.mymenuapp.R
 
@@ -344,6 +345,10 @@ val SheetContainer: Color
 val SheetSectionContainer: Color
     @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
 
+/** Indlejret datapanel i en sektion: lys = variant (#F3F4F6), mørk = low (#1A1A1A). */
+val SheetInsetContainer: Color
+    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceVariant
+
 /** Dialogflade: lys = lowest, mørk = high (#262626). */
 val DialogContainer: Color
     @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
@@ -485,6 +490,28 @@ val SelectionBlueOnTintDark  = Color(0xFFBFDBFE) // blue-200 -> 8.10:1 on #1E3A5
 val SelectionBlueOnTint: Color
     @Composable
     get() = if (isDark) SelectionBlueOnTintDark else SelectionBlueOnTintLight
+
+// Blokfarver til periodiseringsbåndet (målbillede v1): 200-niveau lyst, 900-niveau mørkt.
+val BlockAccumulationLight = Color(0xFFBFDBFE)
+val BlockAccumulationDark = Color(0xFF1D4ED8)
+val BlockIntensificationLight = Color(0xFFFED7AA)
+val BlockIntensificationDark = Color(0xFF7C2D12)
+val BlockPeakLight = Color(0xFFFECACA)
+val BlockPeakDark = Color(0xFF7F1D1D)
+val BlockDeloadLight = Color(0xFFBBF7D0)
+val BlockDeloadDark = Color(0xFF14532D)
+
+@Composable
+fun blockAccent(block: BlockType): Color = when (block) {
+    BlockType.ACCUMULATION -> if (isDark) BlockAccumulationDark else BlockAccumulationLight
+    BlockType.INTENSIFICATION -> if (isDark) BlockIntensificationDark else BlockIntensificationLight
+    BlockType.PEAK -> if (isDark) BlockPeakDark else BlockPeakLight
+    BlockType.DELOAD -> if (isDark) BlockDeloadDark else BlockDeloadLight
+}
+
+/** Tekst på [blockAccent]; hvid på 900-niveau, kul på 200-niveau (≥6,7:1). */
+@Composable
+fun blockAccentContent(): Color = if (isDark) PureWhite else Charcoal
 
 
 // ═════════════════════════════════════════════════════════════════
