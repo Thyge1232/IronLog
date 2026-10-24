@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,10 +38,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -53,18 +56,19 @@ internal fun FinishWorkoutBar(
     applyNavigationPadding: Boolean = false
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .fillMaxWidth()
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
+            .padding(horizontal = ScreenPadding)
+            .height(52.dp)
     ) {
-        IronLogSecondaryButton(
+        IronLogPrimaryButton(
             text = "Finish workout",
             onClick = onFinish,
-            icon = Icons.Default.Done,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = ScreenPadding, vertical = 8.dp)
+                .height(52.dp),
+            shape = MaterialTheme.shapes.medium
         )
     }
 }
@@ -84,102 +88,73 @@ internal fun RestTimerBar(
     val ss = secondsRemaining % 60
     val timeText = String.format(Locale.US, "%d:%02d", mm, ss)
 
-    val presets = remember { listOf(60, 90, 120, 180, 240) }
-
     Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        color = MaterialTheme.colorScheme.surface,
         modifier = Modifier
             .fillMaxWidth()
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
+            .padding(horizontal = ScreenPadding)
+            .height(48.dp)
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(SecondaryActionHeight)
-                    .padding(horizontal = ScreenPadding),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Timer,
-                    contentDescription = "Rest timer",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = timeText,
-                    style = IronLogHeroValue,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.widthIn(min = 64.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                var presetMenuOpen by remember { mutableStateOf(false) }
-                Box {
-                    TimerPresetChip(
-                        label = String.format(Locale.US, "%d:%02d", selectedDuration / 60, selectedDuration % 60),
-                        selected = false,
-                        trailingCaret = true,
-                        onClick = { presetMenuOpen = true }
-                    )
-                    IronLogOverflowMenu(
-                        expanded = presetMenuOpen,
-                        onDismissRequest = { presetMenuOpen = false }
-                    ) {
-                        presets.forEach { preset ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = String.format(Locale.US, "%d:%02d", preset / 60, preset % 60),
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontFamily = DataFontFamily,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        fontWeight = if (selectedDuration == preset) FontWeight.Bold
-                                        else FontWeight.Normal
-                                    )
-                                },
-                                trailingIcon = if (selectedDuration == preset) {
-                                    {
-                                        Icon(
-                                            Lucide.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                } else null,
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    onPresetSelected(preset)
-                                    presetMenuOpen = false
-                                }
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                CompactTimerButton(
-                    label = "−30",
-                    onClick = {
-                        haptic.perform(TouchRole.TICK); onSub30()
-                    }
-                )
-                CompactTimerButton(
-                    label = "+30",
-                    onClick = {
-                        haptic.perform(TouchRole.TICK); onAdd30()
-                    }
-                )
-                CompactTimerButton(
-                    label = "Skip",
-                    secondary = true,
-                    onClick = {
-                        haptic.perform(TouchRole.TICK); onSkip()
-                    }
-                )
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                text = "Rest",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = timeText,
+                style = IronLogHeroValue.copy(
+                    fontSize = 24.sp,
+                    lineHeight = 26.sp,
+                    fontFamily = DataFontFamily,
+                    fontFeatureSettings = "tnum",
+                    fontWeight = FontWeight.Bold
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            RestTimerTextButton(
+                text = "+30 s",
+                onClick = { haptic.perform(TouchRole.TICK); onAdd30() }
+            )
+            RestTimerTextButton(
+                text = "Skip",
+                onClick = { haptic.perform(TouchRole.TICK); onSkip() }
+            )
         }
+    }
+}
+
+@Composable
+private fun RestTimerTextButton(
+    text: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = Color.Transparent,
+        modifier = Modifier
+            .height(40.dp)
+            .padding(horizontal = 12.dp)
+            .fillMaxHeight()
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            ),
+            color = MaterialTheme.colorScheme.primary
+        )
     }
 }
 
