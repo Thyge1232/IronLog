@@ -6,6 +6,8 @@ import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -38,11 +40,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * Covers the numpad / active-input path — the "tired brain" data entry that the whole
- * app is designed around. These functions operate purely on the active-input state, so
- * they are exercisable without standing up the full page cache (which requires a live DB).
- */
+/** Numpad/active-input paths operate on pure state, so they need no page cache or DB. */
 class WorkoutSessionViewModelTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -61,12 +59,12 @@ class WorkoutSessionViewModelTest {
     private val timerManager = mockk<TimerManager>(relaxed = true)
     private val context = mockk<Context>(relaxed = true)
 
+    private val activeProgram = MutableStateFlow<ProgramTemplate?>(null)
+    private val completedWorkouts = MutableStateFlow<List<PlannedWorkout>>(emptyList())
+
     private lateinit var viewModel: WorkoutSessionViewModel
 
-    /**
-     * Held rather than constructed inline, so the one test that needs a page in the cache can put
-     * one there. See `WorkoutSessionPageTest` for what this seam is for.
-     */
+    /** Field-held so the finish test can put a page in the cache; see `WorkoutSessionPageTest`. */
     private val pageLoader = FakeWorkoutPageLoader()
 
     /** Stands in for the screen; `scaffoldUiState` is `WhileSubscribed` and runs nothing alone. */
@@ -97,10 +95,11 @@ class WorkoutSessionViewModelTest {
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
-        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns activeProgram
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
         every { timerManager.timerState } returns MutableStateFlow(com.example.mymenuapp.domain.TimerState())
+        every { loggingRepository.getAllCompletedWorkouts() } returns completedWorkouts
         coEvery { loggingRepository.getNextScheduledDayId() } returns null
 
         viewModel = WorkoutSessionViewModel(
@@ -553,13 +552,18 @@ class WorkoutSessionViewModelTest {
     }
 
     @Test
-    fun `bottom nav visibility is toggleable, so the timer can hide it mid-session`() {
-        viewModel.setBottomNavVisible(false)
-        assertFalse(viewModel.isBottomNavVisible.value)
+    fun `a newly completed workout recomputes the next day template`() {
+        var nextDayId = 10L
+        coEvery { loggingRepository.getNextScheduledDayId() } answers { nextDayId }
+        activeProgram.value = ProgramTemplate(id = 7L, name = "Test Program", isActive = true)
+        settle()
+        assertEquals(10L, viewModel.state.value.nextDayTemplateId)
 
-        viewModel.setBottomNavVisible(true)
+        nextDayId = 20L
+        completedWorkouts.value = listOf(testWorkout(date = LocalDate.of(2026, 3, 4)))
+        settle()
 
-        assertTrue(viewModel.isBottomNavVisible.value)
+        assertEquals(20L, viewModel.state.value.nextDayTemplateId)
     }
 
     @Test
@@ -571,21 +575,7 @@ class WorkoutSessionViewModelTest {
         assertTrue(viewModel.state.value.isEditingCompletedSession)
     }
 
-    /**
-     * PSM-12, owner's form (A): the post-session report offers no way into editing or deleting.
-     *
-     * `finishWorkout` writes `workout.isCompleted = true` and `isSessionFinished = true` in the
-     * same function, and the scaffold's menu gated "Edit Sets" on the first of those. From the
-     * report that was two taps and a confirm to "Delete Workout" — on a screen that cannot show a
-     * single one of the sets it would remove — and `setEditCompletedSession(true)` does not clear
-     * `isSessionFinished`, so the report stayed up over the sets it had just unlocked.
-     *
-     * Asserted on the ViewModel, not on the menu: no device is involved, and a Compose menu test
-     * would prove the gate reads a flag rather than that the flag is right.
-     *
-     * No `runTest`, no `advanceUntilIdle` — CLAUDE.md rule 27. The date-rollover guard in `init`
-     * never completes under a virtual clock.
-     */
+    /** PSM-12: the report must not leave Edit Sets/Delete Workout reachable over the session it saved. */
     @Test
     fun `finishing a session does not leave the edit path open`() {
         val day = LocalDate.of(2026, 3, 4)

@@ -214,9 +214,6 @@ fun WorkoutCalendarScreen(
             exercises.any { expandedStates[it.clientId] == true }
         }
     }
-    LaunchedEffect(anyExpandedOnSettled) {
-        viewModel.setBottomNavVisible(!anyExpandedOnSettled)
-    }
 
     // LX2: numpad og udvidet kort skal kunne lukkes med BACK.
     val numpadOpen by remember(viewModel) {
