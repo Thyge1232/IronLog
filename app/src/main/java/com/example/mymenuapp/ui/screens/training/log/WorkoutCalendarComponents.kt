@@ -27,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.graphics.Color
 import com.composables.icons.lucide.CalendarPlus
 import com.composables.icons.lucide.Lucide
@@ -108,8 +106,7 @@ fun NoWorkoutContent(
 
 
 @Composable
-fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
-    val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
+fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, rotationDays: Int) {
     if (muscleVolumes.isEmpty()) return
 
     val scrollState = rememberScrollState()
@@ -126,12 +123,23 @@ fun RotationVolumeBar(viewModel: WorkoutSessionViewModel) {
             modifier = Modifier.padding(vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = "Weekly sets · after today's plan",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Weekly sets · after today's plan",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Rotation $rotationDays days",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val count = muscleVolumes.size
                 val spacing = 12.dp
