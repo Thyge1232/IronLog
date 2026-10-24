@@ -22,14 +22,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-/**
- * Screenshot tests for the LOG calendar: the date strip plus the swipeable per-day page holder.
- *
- * `WorkoutSessionScreen` already has goldens for the active session; this covers the calendar
- * container around it. The date is pinned so the golden does not move with the run day, and the
- * page is fixed through `testPage` — no `hiltViewModel`, no coroutines, so rule 27's midnight loop
- * in `WorkoutSessionViewModel` is never constructed.
- */
+// Dato og side er fastlåst (`testPage`); ingen hiltViewModel, så regel 27's midnatsloop konstrueres aldrig.
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -61,7 +54,6 @@ class WorkoutCalendarScreenshotTest {
                         activeInputFlow = remember { MutableStateFlow(null) },
                         activeFocusTarget = null,
                         expandedStates = expandedStates,
-                        stripsVisible = true,
                         isEditingCompletedSession = false,
                         uiCurrentPageDate = today,
                         onDateSelected = {},

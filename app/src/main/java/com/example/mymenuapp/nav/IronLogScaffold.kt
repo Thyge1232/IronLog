@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -23,9 +24,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
+import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,6 +64,7 @@ import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
+import com.example.mymenuapp.ui.theme.BottomNavBarHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -399,8 +401,7 @@ fun IronLogScaffold(navController: NavHostController) {
                     )
                 }
             }
-        },
-        floatingActionButton = { /* FAB fjernet */ }
+        }
     ) { innerPadding ->
         // Log (aktiv træning: footers, numpad) beholder fuld bundpadding; øvrige skærme tegner under baren.
         val onLog = currentDestination?.hierarchy?.any { it.hasRoute(Screen.WorkoutUnified::class) } == true
@@ -422,14 +423,13 @@ internal fun BottomNavBar(
     onTabClick: (BottomNavDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    NavigationBar(
-        modifier = modifier,
-        containerColor = Color.Transparent,
-        tonalElevation = 0.dp
+    ShortNavigationBar(
+        modifier = modifier.heightIn(min = BottomNavBarHeight),
+        containerColor = Color.Transparent
     ) {
         bottomNavItems.forEach { destination ->
             val isSelected = destination == selectedTab
-            NavigationBarItem(
+            ShortNavigationBarItem(
                 selected = isSelected,
                 onClick = { if (!isSelected) onTabClick(destination) },
                 icon = {
@@ -455,10 +455,10 @@ internal fun BottomNavBar(
                         )
                     )
                 },
-                colors = NavigationBarItemDefaults.colors(
+                colors = ShortNavigationBarItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.primary,
                     selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedIndicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )

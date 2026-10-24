@@ -439,7 +439,6 @@ fun WorkoutCalendarScreen(
                     activeInputFlow = viewModel.activeInput,
                     activeFocusTarget = activeFocusTarget,
                     expandedStates = expandedStates,
-                    stripsVisible = true,
                     isEditingCompletedSession = uiMeta.isEditingCompletedSession,
                     uiCurrentPageDate = uiMeta.currentPageDate,
                     onDateSelected = { selectedDate ->
@@ -550,7 +549,6 @@ fun WorkoutCalendarContent(
     activeInputFlow: StateFlow<ActiveInputTarget?>,
     activeFocusTarget: FocusTarget?,
     expandedStates: SnapshotStateMap<String, Boolean>,
-    stripsVisible: Boolean,
     isEditingCompletedSession: Boolean,
     uiCurrentPageDate: LocalDate,
     onDateSelected: (LocalDate) -> Unit,

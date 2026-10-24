@@ -168,7 +168,7 @@ fun ExerciseLibraryScreen(
                     )
                 } else {
                     CompactIndustrialTopBar(
-                        title = "Exercise Library",
+                        title = "Exercises",
                         onBack = onBack,
                         actions = { SettingsTopBarAction(onClick = onOpenSettings) }
                     )

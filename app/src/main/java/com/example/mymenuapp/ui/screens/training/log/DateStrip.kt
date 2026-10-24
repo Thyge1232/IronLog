@@ -35,11 +35,6 @@ import java.util.Locale
 
 private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 
-private const val DayTypeMaxChars = 7
-
-internal fun capDayTypeLabel(label: String, maxChars: Int = DayTypeMaxChars): String =
-    if (label.length > maxChars) label.take(maxChars) + "…" else label
-
 @Composable
 fun DateStrip(
     today: LocalDate,
