@@ -19,6 +19,7 @@ import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.RelativeStrengthCalculator
 import com.example.mymenuapp.domain.RelativeStrengthTrend
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.domain.TrainingFrequencyCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -43,7 +44,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import javax.inject.Named
@@ -64,6 +67,7 @@ data class KeyLiftE1rmTrend(val series: List<Float> = emptyList()) {
 }
 
 data class AnalyticsUiState(
+    val today: LocalDate,
     val isLoading: Boolean = false,
     val selectedPeriod: ChartPeriod = ChartPeriod.LAST_12_WEEKS,
     val availableExercises: List<ExerciseOption> = emptyList(),
@@ -121,12 +125,13 @@ class AnalyticsViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
     private val trainingProgramRepository: TrainingProgramRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
+    private val timeSource: TimeSource,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
 
-    private val _uiState = MutableStateFlow(AnalyticsUiState())
+    private val _uiState = MutableStateFlow(AnalyticsUiState(today = today()))
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
     // Every chart derives its x from this: Monday for week periods, first-of-month for yearly.
@@ -143,7 +148,7 @@ class AnalyticsViewModel @Inject constructor(
 
     // All-history PRs computed once; period narrowing happens in PrCalculator.recent.
     private val _allPrs = MutableStateFlow<List<PrCalculator.PrEvent>>(emptyList())
-    private val _today = MutableStateFlow(LocalDate.now())
+    private val _today = MutableStateFlow(_uiState.value.today)
 
     init {
         loadAvailableExercises()
@@ -449,11 +454,16 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
-    fun logBodyweight(weightKg: Double, date: LocalDate = LocalDate.now()) {
+    fun logBodyweight(weightKg: Double, date: LocalDate = today()) {
         viewModelScope.launch(ioDispatcher) {
             analyticsRepository.logBodyweight(date, weightKg)
         }
     }
+
+    private fun today(): LocalDate =
+        Instant.ofEpochMilli(timeSource.wallClockMs())
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
 
     private companion object {
         // Past about eight rows the list stops being readable at arm's length.

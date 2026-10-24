@@ -53,8 +53,8 @@ object BlockVerdictCalculator {
         }
 
         val compared = up + flat + down
+        if (compared == 0) return null
         val progress = when {
-            compared == 0 -> BlockProgress.HOLDING
             down * 2 >= compared -> BlockProgress.REGRESSING
             up > down && up * 2 > compared -> BlockProgress.PROGRESSING
             else -> BlockProgress.HOLDING

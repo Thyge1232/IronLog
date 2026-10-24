@@ -27,7 +27,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -54,6 +57,7 @@ import com.example.mymenuapp.nav.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
@@ -68,6 +72,7 @@ import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.signalRoleForDelta
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Sparkles
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
@@ -84,7 +89,10 @@ fun ProgressScreen(
         uiState = uiState,
         onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
         onNavigateToAiExport = onNavigateToAiExport,
-        onOpenSettings = onOpenSettings
+        onOpenSettings = onOpenSettings,
+        onKeyLiftPickerVisibilityChange = viewModel::toggleKeyLiftPicker,
+        onToggleKeyLiftPinned = viewModel::toggleKeyLiftPinned,
+        onLogBodyweight = viewModel::logBodyweight
     )
 }
 
@@ -94,7 +102,10 @@ internal fun ProgressContent(
     uiState: AnalyticsUiState,
     onSelectPeriod: (ChartPeriod) -> Unit,
     onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit,
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onKeyLiftPickerVisibilityChange: (Boolean) -> Unit = {},
+    onToggleKeyLiftPinned: (Long, Boolean) -> Unit = { _, _ -> },
+    onLogBodyweight: (Double, LocalDate) -> Unit = { _, _ -> }
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(uiState.errorMessage) {
@@ -143,7 +154,8 @@ internal fun ProgressContent(
                     KeyLiftsCard(
                         prs = uiState.keyLiftPrs,
                         trends = uiState.keyLiftE1rm,
-                        weeks = uiState.selectedPeriod.weeks
+                        weeks = uiState.selectedPeriod.weeks,
+                        onEditKeyLifts = { onKeyLiftPickerVisibilityChange(true) }
                     )
                 }
                 item { PersonalRecordsCard(prs = uiState.recentPrs, weeks = uiState.selectedPeriod.weeks) }
@@ -151,7 +163,9 @@ internal fun ProgressContent(
                     WholeBodyCard(
                         frequency = uiState.frequency,
                         relativeStrength = uiState.relativeStrength,
-                        hardSets = uiState.hardSets
+                        hardSets = uiState.hardSets,
+                        initialDate = uiState.today,
+                        onLogBodyweight = onLogBodyweight
                     )
                 }
                 item {
@@ -162,6 +176,14 @@ internal fun ProgressContent(
                     )
                 }
             }
+        }
+        if (uiState.isKeyLiftPickerVisible) {
+            KeyLiftPickerSheet(
+                exercises = uiState.availableExercises,
+                pinnedIds = uiState.pinnedKeyLiftIds,
+                onTogglePinned = onToggleKeyLiftPinned,
+                onDismiss = { onKeyLiftPickerVisibilityChange(false) }
+            )
         }
     }
 }
@@ -237,12 +259,25 @@ private fun LastBlockCard(verdict: BlockVerdict) {
 private fun KeyLiftsCard(
     prs: List<ActualRepPr>,
     trends: Map<Long, KeyLiftE1rmTrend>,
-    weeks: Int
+    weeks: Int,
+    onEditKeyLifts: () -> Unit
 ) {
     IndustrialSectionCard(
         title = "Key lifts",
         titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        trailing = { SectionCaption("e1RM · last $weeks weeks") }
+        trailing = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SectionCaption("e1RM · last $weeks weeks")
+                IronLogTertiaryButton(
+                    text = "Edit",
+                    onClick = onEditKeyLifts,
+                    contentPadding = PaddingValues(horizontal = 12.dp)
+                )
+            }
+        }
     ) {
         if (prs.isEmpty()) {
             EmptySectionText("No key lifts yet")
@@ -414,13 +449,23 @@ private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int) {
 private fun WholeBodyCard(
     frequency: TrainingFrequency?,
     relativeStrength: RelativeStrengthTrend,
-    hardSets: Int?
+    hardSets: Int?,
+    initialDate: LocalDate,
+    onLogBodyweight: (Double, LocalDate) -> Unit
 ) {
     val sessions = frequency?.takeIf { it.hasData }
     val weighIns = relativeStrength.weighInY
+    var showLogSheet by rememberSaveable { mutableStateOf(false) }
     IndustrialSectionCard(
         title = "Whole body",
-        titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+        titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+        trailing = {
+            IronLogTertiaryButton(
+                text = "Log weight",
+                onClick = { showLogSheet = true },
+                contentPadding = PaddingValues(horizontal = 12.dp)
+            )
+        }
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             KpiColumn(
@@ -445,6 +490,14 @@ private fun WholeBodyCard(
                 )
             }
         }
+    }
+    if (showLogSheet) {
+        LogBodyweightSheet(
+            latestBodyweight = weighIns.lastOrNull(),
+            initialDate = initialDate,
+            onDismiss = { showLogSheet = false },
+            onSave = onLogBodyweight
+        )
     }
 }
 

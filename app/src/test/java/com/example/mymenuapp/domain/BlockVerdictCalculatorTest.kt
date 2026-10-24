@@ -98,6 +98,17 @@ class BlockVerdictCalculatorTest {
     }
 
     @Test
+    fun `a completed block whose sets carry no week number has no verdict`() {
+        val rows = listOf(
+            set(1L, blockOneWeekOne, null, 1L, 100.0),
+            set(2L, blockOneWeekFour, null, 1L, 110.0),
+            inProgressBlock()
+        )
+
+        assertNull(BlockVerdictCalculator.calculate(rows, setOf(1L)))
+    }
+
+    @Test
     fun `a week reset with the same block type starts a new block`() {
         val rows = listOf(
             set(1L, blockOneWeekOne, 1, 1L, 100.0),
