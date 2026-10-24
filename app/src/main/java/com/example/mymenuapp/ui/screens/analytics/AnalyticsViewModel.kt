@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.computeEffectiveTarget
-import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -72,7 +71,6 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
@@ -81,7 +79,6 @@ import kotlin.coroutines.cancellation.CancellationException
 enum class ChartPeriod(val weeks: Int, val label: String) {
     LAST_4_WEEKS(4, "4 weeks"), LAST_3_MONTHS(12, "3 months"), LAST_YEAR(52, "1 year")
 }
-// Hjælpeklasse for at samle data
 
 data class MuscleHeatmapEntry(
     val muscleGroup: MuscleGroup,
