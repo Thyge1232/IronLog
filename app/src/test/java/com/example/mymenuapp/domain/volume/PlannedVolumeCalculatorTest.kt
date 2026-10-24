@@ -12,15 +12,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * T3 (D2/D4): kæde og target ser samme rotationsfaktor — asymmetri-regressionen.
- * T6 (D5): kreditering — primære muskler, fuldt sæt, heltal; tom liste → CORE.
- * Plus Gate2Port-adfærdstests (porten arver legacy-kroppens regler 1:1).
- */
+/** T3/T6/Gate2Port: rotationsfaktor, kreditering og legacy-portens 1:1-adfærd. */
 class PlannedVolumeCalculatorTest {
 
     // Samme konfiguration som DatabaseModule's @Named("ironlog_json") — strategi-fixtures
-    // skal kunne afkode tilbage til RpeAuto for at ligne det der faktisk ligger i databasen.
+    // skal kunne afkode tilbage til den gemte subtype for at ligne databasen.
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -28,6 +24,10 @@ class PlannedVolumeCalculatorTest {
         serializersModule = SerializersModule {
             polymorphic(ProgressionStrategy::class) {
                 subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer())
+                subclass(
+                    ProgressionStrategy.DoubleProgression::class,
+                    ProgressionStrategy.DoubleProgression.serializer()
+                )
             }
         }
     }
@@ -176,5 +176,18 @@ class PlannedVolumeCalculatorTest {
     fun `an unparseable rpe counts rather than silently vanishing`() {
         val rows = ledger(inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.QUADS), sets = 5, rpe = ""))))
         assertEquals(5, rows.first { it.muscle == MuscleGroup.QUADS }.planned)
+    }
+
+    @Test
+    fun `a double progression slot counts its declared sets`() {
+        val strategyJson = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.DoubleProgression(
+                minReps = 8, maxReps = 12, targetRpe = 8f, smallestIncrementKg = 2.5f
+            )
+        )
+        val rows = ledger(
+            inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.CHEST), sets = 4, rpe = "8.0", strategyJson = strategyJson)))
+        )
+        assertEquals(4, rows.first { it.muscle == MuscleGroup.CHEST }.planned)
     }
 }

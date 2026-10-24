@@ -76,6 +76,10 @@ object DatabaseModule {
         serializersModule = SerializersModule {
             polymorphic(ProgressionStrategy::class) {
                 subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer())
+                subclass(
+                    ProgressionStrategy.DoubleProgression::class,
+                    ProgressionStrategy.DoubleProgression.serializer()
+                )
             }
         }
     }

@@ -11,18 +11,8 @@ import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Ren funktion: inputs + rå baselines + valgt uge → ledger.
- * Rækkesæt: ALLE ikke-skjulte muskler (planned 0, tom leverandørliste ved fravær),
- * nøglet af muskel, stabilt under frysning.
- *
- * Kreditering (D5 — log-sidens regel, ordlyd adopteret):
- * primære muskler, fuldt sæt, heltal; tom primær-liste → CORE.
- *
- * Parse-cache: KUN parse, nøgle = strategi-JSON-strengen (strategyCache-
- * præcedensen). counted-sets er ren funktion af (parsed, preset, declaredSets)
- * og er ikke cachet.
- */
+/** Ren funktion: inputs + rå baselines + valgt uge → ledger; alle ikke-skjulte muskler får en række.
+ * Kreditering (D5): primære muskler, fuldt sæt, heltal; tom liste → CORE. Parse-cache kun på JSON. */
 object PlannedVolumeCalculator {
 
     // Spejl af DatabaseModule's @Named("ironlog_json") — det polymorfe modul er det der lader en
@@ -34,6 +24,10 @@ object PlannedVolumeCalculator {
         serializersModule = SerializersModule {
             polymorphic(ProgressionStrategy::class) {
                 subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer())
+                subclass(
+                    ProgressionStrategy.DoubleProgression::class,
+                    ProgressionStrategy.DoubleProgression.serializer()
+                )
             }
         }
     }
@@ -113,18 +107,8 @@ object PlannedVolumeCalculator {
             }
     }
 
-    /**
-     * [GATE 2-PORT] — countableSets fra ProgramBuilderScreen.kt:2597, 1:1, portet da gate 2
-     * lukkede (2026-08-23). Planens pseudokode nævnte isMainLift/scaleAccessorySets — den gren
-     * findes ikke i den nuværende krop: 2af01b1 fjernede accessories-skaleringen ("Alle presets
-     * betragtes nu som main lifts ... Volumen justeres manuelt af brugeren"), så basis-sæt
-     * tæller altid det cellen siger. Porten følger KODEN, ikke planens pseudokode; de tre
-     * legacy-tests der testede den fjernede skalering er opdateret til at fastholde den
-     * nuværende adfærd i samme runde.
-     *
-     * volumeMultiplier er død i legacy-kroppen (parametren blev aldrig brugt) og beholdes
-     * kun for signatur-paritet med countableSets — porten må ikke "forbedres".
-     */
+    /** [GATE 2-PORT] 1:1 fra ProgramBuilderScreen.kt:2597; basis-sæt tæller det cellen siger (2af01b1).
+     * volumeMultiplier er død i legacy-kroppen og beholdes kun for signatur-paritet. */
     internal fun countedSetsFor(
         slot: SlotInput,
         strategy: ProgressionStrategy?,

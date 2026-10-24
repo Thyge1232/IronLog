@@ -3041,40 +3041,53 @@ class WorkoutSessionViewModel @Inject constructor(
                                             ) as ProgressionStrategy
                                         }.getOrNull()
                                     }
-                                } as? ProgressionStrategy.RpeAuto ?: return@forEach
-
-                        // Same resolution as the display path, so shown and judged targets cannot drift.
-                        val preset = resolveProgressionPreset(
-                            jsonParser = jsonParser,
-                            storedPreset = exercise.progressionPreset,
-                            strategyJson = exercise.progressionStrategyJson,
-                            blockType = periodization?.blockType ?: BlockType.ACCUMULATION,
-                            weekInBlock = periodization?.weekInBlock ?: 1
-                        )
-
-                        val adjustedStrategy = adjustStrategyForBlock(
-                            rpeStrategy, periodization, preset
-                        )
+                                } ?: return@forEach
 
                         // The weight this session was prescribed at. Null is "unknown", which blocks
                         // nothing — a slot that never carried a weight must not stall progression.
                         val prescribedWeight = exercise.targetWeight?.takeIf { it > 0.0 }
 
-                        val isFailure = ProgressionEngine.isFailedSession(
-                            strategy = adjustedStrategy,
-                            sets = loggedSets,
-                            prescribedWeight = prescribedWeight,
-                        )
+                        val (nextTarget, newFailures) = when (rpeStrategy) {
+                            is ProgressionStrategy.DoubleProgression ->
+                                ProgressionEngine.calculateDoubleProgressionTarget(
+                                    strategy = rpeStrategy,
+                                    sets = loggedSets,
+                                    prescribedWeight = prescribedWeight,
+                                ) to 0
 
-                        val oldFailures = exercise.consecutiveFailures ?: 0
-                        val newFailures = if (isFailure) oldFailures + 1 else 0
+                            is ProgressionStrategy.RpeAuto -> {
+                                // Same resolution as the display path, so shown and judged targets cannot drift.
+                                val preset = resolveProgressionPreset(
+                                    jsonParser = jsonParser,
+                                    storedPreset = exercise.progressionPreset,
+                                    strategyJson = exercise.progressionStrategyJson,
+                                    blockType = periodization?.blockType ?: BlockType.ACCUMULATION,
+                                    weekInBlock = periodization?.weekInBlock ?: 1
+                                )
 
-                        val nextTarget = ProgressionEngine.calculateNextSessionTarget(
-                            strategy = adjustedStrategy,
-                            sets = loggedSets,
-                            failureStreak = oldFailures,
-                            prescribedWeight = prescribedWeight,
-                        )
+                                val adjustedStrategy = adjustStrategyForBlock(
+                                    rpeStrategy, periodization, preset
+                                )
+
+                                val isFailure = ProgressionEngine.isFailedSession(
+                                    strategy = adjustedStrategy,
+                                    sets = loggedSets,
+                                    prescribedWeight = prescribedWeight,
+                                )
+
+                                val oldFailures = exercise.consecutiveFailures ?: 0
+                                val newFailures = if (isFailure) oldFailures + 1 else 0
+
+                                ProgressionEngine.calculateNextSessionTarget(
+                                    strategy = adjustedStrategy,
+                                    sets = loggedSets,
+                                    failureStreak = oldFailures,
+                                    prescribedWeight = prescribedWeight,
+                                ) to newFailures
+                            }
+
+                            else -> return@forEach
+                        }
 
                         localTargetUpdates.add(
                             LoggingRepository.TargetUpdate(
