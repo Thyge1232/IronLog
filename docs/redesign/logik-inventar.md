@@ -24,7 +24,7 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 | REGRESS: alle styrende misser reps OG RPE > mål + 0,25 | `domain/ProgressionEngine.kt:155-157,210-224` | `ProgressionEngineTest` |
 | Ellers HOLD (blandet resultat) | `domain/ProgressionEngine.kt:220-224` | `ProgressionEngineTest` |
 | Næste vægt: PROGRESS = løftet vægt + spring; HOLD = ordineret vægt; REGRESS = ordineret vægt ved 1. fejl, −1 spring ved 2. fejl i træk; rundet ned til spring, mindst ét spring | `domain/ProgressionEngine.kt:265-315` | `ProgressionEngineTest` |
-| Fejl-tæller: +1 ved REGRESS, ellers 0 | `ui/screens/training/log/WorkoutSessionViewModel.kt:3199-3200`, `domain/ProgressionEngine.kt:317-322` | `ProgressionEngineTest` (motor); **fejl PR-02: tælleren arves ikke til ny session** (`data/repository/LoggingRepository.kt:418-429`) → Fase 0 spor C |
+| Fejl-tæller: +1 ved REGRESS, ellers 0 | `ui/screens/training/log/WorkoutSessionViewModel.kt:3199-3200`, `domain/ProgressionEngine.kt:317-322` | `ProgressionEngineTest` (motor); [LUKKET 2026-10-24 — PR-02 rettet: tælleren arves (`LoggingRepository.kt:419`), Fase 0 spor C] |
 
 ## 3. Ny session fra program
 
@@ -34,7 +34,7 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 | Sæt prefyldes med samme vægt/reps/RPE-mål (ejer justerer RPE pr. sæt, beslutning 2a) | `data/repository/LoggingRepository.kt:436-452` | `LoggingRepositoryTest:593` |
 | Med back-offs oprettes 1 sæt (topsæt); ellers `slot.targetSets` | `data/repository/LoggingRepository.kt:399` | `LoggingRepositoryTest:608,622` |
 | `volumeMultiplier` er parameter men ubrugt — sætantal skaleres ikke af blokken (ejer beslutning 3: behold) | `data/repository/LoggingRepository.kt:331,398-399` | `LoggingRepositoryTest:629` |
-| Næste programdag: to kilder (`nextWorkoutIndex` skrives kun ved backup-import; `getNextScheduledDayId` uden sortering/hviledagsfilter) — **fejl PR-04/LA-06** → Fase 0 spor C | `data/repository/UserPreferencesRepository.kt:184`, `data/local/ProgramDao.kt:187`, `WorkoutSessionViewModel.kt:1363-1373` | `LoggingRepositoryTest:85-127` (rotation, wrap); sortering/hviledage [UTESTET] |
+| Næste programdag: to kilder (`nextWorkoutIndex` skrives kun ved backup-import; `getNextScheduledDayId` uden sortering/hviledagsfilter) — [LUKKET 2026-10-24 — PR-04/LA-06 rettet: én kilde sorteret på `orderIndex` uden hviledage (`LoggingRepository.kt:524-541`), Fase 0 spor C] | `data/repository/UserPreferencesRepository.kt:184`, `data/local/ProgramDao.kt:187`, `WorkoutSessionViewModel.kt:1363-1373` | `LoggingRepositoryTest:85-127` (rotation, wrap); sortering/hviledage [UTESTET] |
 
 ## 4. Auto-sync
 
@@ -42,7 +42,7 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 |---|---|---|
 | Slået til: ved Finish skrives næste vægt i Kg-cellen på slots for den gennemførte dag (`workout.dayId`) i det aktive program | `ui/screens/training/log/WorkoutSessionViewModel.kt:3141-3148,3221-3233` | `WorkoutSessionPageTest:857,883` |
 | Samme øvelse flere gange på dagen: 1. forekomst ↔ 1. slot (sorteret på `orderIndex`), 2. ↔ 2. | `WorkoutSessionViewModel.kt:3150-3151,3221-3226` | `WorkoutSessionPageTest:905` |
-| Default for nye programmer: `false` (ejer beslutning 2b: altid til, toggle fjernes i redesign) | `data/models/ProgramDomain.kt:24` | — |
+| [LUKKET 2026-10-24 — 2b bygget i runde 2: auto-sync altid til, toggle fjernet; feltet læses ikke] | `WorkoutSessionViewModel.kt:3012` | — |
 
 ## 5. Periodisering (blokke)
 
@@ -64,13 +64,13 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 | Rotationsfaktor = rotationsdage / 7 (2 decimaler); rotationsdage = træningsdage + hviledage (hviledage i listen > `restDaysPerRotation` > 7 − træningsdage) | `domain/volume/RotationFactor.kt`, `domain/RotationCalculator.kt:200-212` | `RotationFactorTest`, `RotationCalculatorTest` |
 | Eksempel: baseline 14, 8-dages rotation, ACC uge 4 → 14 × 1,50 × 1,14 = 24 sæt pr. rotation | — | — |
 | Cockpit: plan pr. primær muskel = med back-off-strategi de genererede sæt (1 + back-offs), ellers erklærede sæt; kun topsættet skal nå RPE ≥ 7 (back-offs floores og tæller altid); strategiens `targetRpe` vinder over `slot.rpe` | `domain/volume/VolumeLedger.kt`, `domain/volume/PlannedVolumeCalculator.kt:134-152` | `PlannedVolumeCalculatorTest:133-176` (hviledag, back-offs, hård-sæt-grænse), `VolumeChainTest` |
-| **Fejl S3-03:** redigeringsarket regner med 7 dage, ikke rotationens længde | `ui/screens/training/volume/MuscleTargetEditorSheet.kt:224` | → Fase 0 spor E |
+| [LUKKET 2026-10-24 — S3-03: begge kaldere sender rotationens længde] | `VolumeCockpitScreen.kt:651`, `log/WorkoutCalendarScreen.kt:357` | — |
 
 ## 7. Finish workout (`WorkoutSessionViewModel.finishWorkout`, `:3062-3350`)
 
 | Trin | fil:linje | Test |
 |---|---|---|
-| 1. Tøm ventende sæt-gem (`drainToggleDbChannel`), nulstil sessionsstart | `:3070-3072` | `WorkoutSessionPageTest:795` (`clearSessionStart`); `drainToggleDbChannel` [UTESTET] |
+| 1. Tøm ventende sæt-gem (`drainToggleDbChannel`), nulstil sessionsstart | `:3070-3072` | `WorkoutSessionPageTest:795` (`clearSessionStart`); `drainToggleDbChannel`: `WorkoutSessionPageTest` "finishing writes a queued set toggle…", "resuming reloads only after…" (runde 8) |
 | 2. Pr. øvelse med gennemførte sæt: strategi + preset + blokuge → `adjustStrategyForBlock` → vurdering, fejl-tæller, næste mål | `:3157-3218` | `WorkoutSessionPageTest:808,833` (fejl-tæller +1 / nulstil, næste vægt) |
 | 3. Auto-sync-slot-opdateringer (se §4) | `:3219-3236` | `WorkoutSessionPageTest:857-905` |
 | 4. Opsummering: varighed, tonnage mod forrige pas på samme dag, RPE-præcision, PR'er, blok-PR'er (samme bloktype), ændring pr. løft | `:3240-3268`, `domain/AnalyticsCalculator.kt:56` | `AnalyticsCalculatorTest` |
@@ -87,3 +87,20 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 | Gendannelse tømmer og genindsætter alle tabeller i én transaktion uden kopi først (SYS-07) → Fase 0 spor F | `data/repository/BackupRepository.kt:114-129` |
 
 Testantal i kernefilerne: `ProgressionEngineTest` 31, `BlockTypeTest` 11, `ProgressionPresetResolutionTest` 6, `LoggingRepositoryTest` 26, `RotationCalculatorTest` 16, `RotationFactorTest` 6, `AnalyticsCalculatorTest` 30 (grep `@Test`, 2026-10-22). Tidligere nævnt "ca. 387" var alle `@Test` i filer, der refererer til motoren, ikke kernefilerne.
+
+## 9. Dækning i målbillede v3 (Argon 2026-10-24; `docs/redesign/handoffs/maalbillede-v3/`)
+
+| Regel | Tavle | Status |
+|---|---|---|
+| §1 presets (Block default, HIT, Straight, Manual, Custom) | Ark Progression | dækket |
+| §1 back-offs positionsbestemt (sæt 1 = top, derefter B-rækker ved 85 %, RPE top −2, min. 7) | Today, Log afsluttet, Builder ("1 top + 2 B") | dækket (mockdata rettet) |
+| §2 PROGRESS / HOLD / REGRESS, fejl-tæller | Post-session "Next time" | dækket; 2. fejl (−1 spring) ikke vist |
+| §3 startvægt (Kg-cellen vinder) | Builder viser kg; redigering = `ExerciseSlotEditSheet` | **ark ikke tegnet** |
+| §3 næste programdag (én kilde, uden hviledage) | Log fremtidig, tom fremtid | dækket; "Start now" er ny adfærd `[ÅBEN]` (owner_decisions #22) |
+| §4 auto-sync | Post-session "written to the program" | dækket |
+| §5 blokke 4/3/2/1 uger, ugekonfiguration | Ark Periodization, Cockpit, Builder, Today-chip | dækket (Intensification er 3 uger, rettet) |
+| §5 manuel ugefremrykning med bekræftelse | Post-session, ark Periodization, dialoger Advance (uge) og Advance (blok) | dækket |
+| §6 volumenmål (baseline × multiplier × rotationsfaktor) | Cockpit (mål · plan · sidste rotation), Today-muskelstribe, Builder | dækket |
+| §7 Finish: survey, opsummering, PR | Post-session, ark Session metrics | dækket |
+| §8 backup/gendannelse (kopi før restore, 6 nøgler) | Settings, Backup & Restore, dialog Restore | dækket |
+| Blok-PR'er pr. øvelse mod forrige blok af samme type vises på Post-Session ("Block bests"); fejl-tæller vises som "Second miss in a row lowers the weight one step"; auto-sync vises i Builder som "Updated by workout · was 100 kg" | `WorkoutSessionViewModel.kt:3141-3148,3221-3233`, `AnalyticsCalculator.kt:56` | `C1-Post-Session`, `C1-Builder` |

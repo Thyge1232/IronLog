@@ -10,13 +10,15 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## Åbent / Næste handling
 
-1. **v3 fastlåst** (`redesign` @ `8b65af4`, #26); skills `ui-builder`/`ux-review`/`ux-qa`/`canvas` peger på tavlerne som facit. Næste: T1 (punkt 4), derefter D1 komponenter (sæt-celle, ugestribe, timer-bar, muskelbar) og 4dp-spacing-regel i `designRules` — hver kræver "Go". Uden for scope-forslag: statistik pr. øvelse i Progress, Import AI-fanen, første kørsel uden program, restore-fejl.
+1. **Køreplan C1:** `docs/redesign/implementation_log.md` §Køreplan C1 (begreber: `owner_decisions.md` #27; facit #26). Punkt 1 er altid næste `[ÅBEN]`-række; hver række kræver "Go". I gang: T1a (`E:/ironlog-t1a-farver`, `agents/t1a-farver`, Flash) → frisk reviewer → fuld port; røde goldens tælles i `baseline.md` §3.
 2. **`[ÅBEN]` owner_decisions #22** (Finish i ⋮, Start now): kræver ejer og `getNextScheduledDayId`-afklaring.
 3. **`[UMÅLT]` domæne:** tæller `ProgressionEngine` ikke-udførte øvelser som "Reps short", når et pas afsluttes før tid (review C2)?
 4. **Tema-runde T1** (kræver "Go"): M3-roller fra `Fundament.dc.html` → `Theme.kt` + `DESIGN.md` i samme commit.
 5. PR-kort Progress 6M `[UMÅLT årsag]`; telefon LA-02/LA-03/LA-09 (`redesign-grundlag.md` §6).
 
 ## Nye fælder
+
+- Status kun her; `redesign`:`docs/START-HER.md` er en henvisning. `docs/redesign/` er spejlet fra `redesign` (`ffa7276`); ret kun på `redesign`, spejl med `git checkout redesign -- docs/redesign`.
 
 - `claude mcp add` i PowerShell: brug `claude.cmd mcp add <navn> -- cmd /c npx -y <pakke>` (shim sluger `--`); MCP-værktøjer (Inspo, Raven) indlæses først efter genstart.
 - WebFetch kan ikke læse m3.material.io (JS-app).

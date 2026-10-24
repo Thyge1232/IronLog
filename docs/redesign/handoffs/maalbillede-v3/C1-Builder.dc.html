@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Program Builder — C1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght,GRAD@8..144,25..151,100..1000,-200..150&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit}
+h1,h2{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{p.bg}}; color: {{p.text}}; font-family: 'Roboto Flex', sans-serif; font-variation-settings: 'GRAD' {{p.grad}}; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden; position: relative">
+  <header style="padding: 4px 16px 8px; display: flex; flex-direction: column; gap: 4px">
+    <a href="#" style="align-self: flex-start; height: 48px; margin-left: -12px; padding: 0 12px; display: flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 650; color: {{p.muted}}; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Programs</a>
+    <h1 style="font-size: 28px; font-weight: 650; font-stretch: 115%; letter-spacing: -0.01em">Push · Pull · Legs</h1>
+    <div style="display: flex; gap: 8px; align-items: center; padding-top: 4px">
+      <button aria-label="Periodization: Intensification week 1 of 3, open" style="height: 48px; display: flex; align-items: center"><span style="height: 32px; padding: 0 8px 0 12px; border-radius: 16px; background: {{p.timerBg}}; color: {{p.timerLabel}}; font-size: 13px; font-weight: 650; display: flex; align-items: center; gap: 4px">Intensification · week 1/3<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span></button>
+    </div>
+  </header>
+
+
+  <div role="group" aria-label="Day" style="margin: 8px 16px 12px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
+    <sc-for list="{{days}}" as="d" hint-placeholder-count="4">
+      <button aria-pressed="{{d.sel}}" style="height: 48px; box-sizing: border-box; border: {{d.bd}}; border-radius: {{d.r}}; background: {{d.bg}}; color: {{d.fg}}; font-size: 14px; font-weight: 650; display: flex; align-items: center; justify-content: center; gap: 4px"><sc-if value="{{d.selb}}" hint-placeholder-val="{{false}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if>{{d.name}}</button>
+    </sc-for>
+  </div>
+
+  <section style="margin: 0 16px 12px; padding: 8px 16px 12px; border-radius: 28px; background: {{p.surface}}; border: {{p.cardBorder}}; display: flex; flex-direction: column; gap: 8px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <h2 style="font-size: 16px; font-weight: 650">Volume per rotation</h2>
+      <a href="#" style="height: 48px; display: flex; align-items: center; font-size: 14px; font-weight: 650; color: {{p.link}}; text-decoration: none; gap: 2px">Open cockpit<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></a>
+    </div>
+    <sc-for list="{{vol}}" as="v" hint-placeholder-count="3">
+      <div style="display: grid; grid-template-columns: 72px minmax(0, 1fr) 88px; gap: 12px; align-items: center">
+        <span style="font-size: 14px">{{v.name}}</span>
+        <span style="height: 8px; border-radius: 4px; background: {{p.high}}; display: flex"><span style="width: {{v.pct}}; border-radius: 4px; background: {{v.fill}}"></span></span>
+        <span style="font-size: 14px; font-weight: 650; text-align: right">{{v.label}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <div style="margin: 0 16px; display: flex; flex-direction: column; gap: 4px">
+    <sc-for list="{{slots}}" as="s" hint-placeholder-count="4">
+      <div style="padding: 8px 16px; border-radius: {{s.r}}; background: {{p.surface}}; border: {{p.cardBorder}}; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+          <span style="font-size: 16px; font-weight: 650">{{s.name}}</span>
+          <span style="height: 24px; padding: 0 8px; border-radius: 8px; background: {{p.high}}; color: {{p.muted}}; font-size: 12px; font-weight: 650; display: flex; align-items: center; white-space: nowrap">{{s.preset}}</span>
+        </div>
+        <span style="font-size: 13px; color: {{p.muted}}">{{s.equip}} · <span style="color: {{p.text}}; font-weight: 650">{{s.rx}}</span></span>
+        <sc-if value="{{s.sync}}" hint-placeholder-val="{{false}}"><span style="display: flex; align-items: center; gap: 4px; font-size: 12px; color: {{p.muted}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>{{s.sync}}</span></sc-if>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="flex-grow: 1"></div>
+  <div style="position: absolute; right: 16px; bottom: 88px">
+    <button style="height: 56px; padding: 0 20px; border-radius: 16px; background: {{p.primary}}; color: {{p.onPrimary}}; font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.3)">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{p.onPrimary}}" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add exercise</button>
+  </div>
+  <nav style="height: 80px; flex-shrink: 0; background: {{p.surface}}; border: {{p.cardBorder}}; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); font-size: 12px; font-weight: 650">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+      <a href="#" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-decoration: none; color: {{t.fg}}">
+        <span style="width: 56px; height: 32px; border-radius: 16px; background: {{t.pill}}; display: flex; align-items: center; justify-content: center">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{t.fg}}" stroke-width="2" aria-hidden="true"><path d="{{t.d}}"></path></svg>
+        </span>{{t.label}}</a>
+    </sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["blue","blueLight"],"default":"blue"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var P = {
+      blue: { grad: -25, cardBorder: '0', outline: '#808A99', l1: '#0E2A4A', l1t: '#BFDCFF', l2: '#2A5C9E', l2t: '#FFFFFF', l3: '#4C9AFF', l3t: '#04203F', l4: '#30363F', l4t: '#E6E8EC', bg: '#121418', surface: '#1C2026', high: '#30363F', text: '#E6E8EC', muted: '#A3AAB5', primary: '#4C9AFF', onPrimary: '#04203F',
+        timerBg: '#2E3542', timerLabel: '#DCE4F0', link: '#4C9AFF', navPill: '#2E3542', ok: '#A3AAB5', warn: '#F5B83D' },
+      blueLight: { grad: 0, cardBorder: '1px solid #C3C8D0', outline: '#6F7787', l1: '#DCE9FF', l1t: '#0B3A80', l2: '#8DB4F0', l2t: '#0B2A5E', l3: '#1560D0', l3t: '#FFFFFF', l4: '#D5DBE3', l4t: '#14171C', bg: '#F9FAFB', surface: '#E6E9EE', high: '#D5DBE3', text: '#14171C', muted: '#555D6B', primary: '#1560D0', onPrimary: '#FFFFFF',
+        timerBg: '#D3DEEE', timerLabel: '#1A2433', link: '#1560D0', navPill: '#D3DEEE', ok: '#555D6B', warn: '#8A5A00' }
+    };
+    var p = P[this.props.variant ?? 'blue'] || P.blue;
+    var names = ['Push A', 'Pull A', 'Legs A', 'Rest'];
+    var days = names.map(function (n, i) {
+      var sel = n === 'Push A';
+      var r = i === 0 ? '24px 6px 6px 24px' : (i === 3 ? '6px 24px 24px 6px' : '6px');
+      return { name: n, sel: sel ? 'true' : 'false', r: r, bg: sel ? p.navPill : 'transparent', fg: n === 'Rest' ? p.muted : p.text, selb: sel, bd: '1px solid ' + (sel ? 'transparent' : p.outline) };
+    });
+    var tab = function (label, d, on) { return { label: label, d: d, fg: on ? p.text : p.muted, pill: on ? p.navPill : 'transparent' }; };
+    var bn = [['Accum.', 'l1'], ['Intens.', 'l2'], ['Peak', 'l3'], ['Deload', 'l4']];
+    var blocks = bn.map(function (x, i) { return { name: x[0], bg: i === 1 ? p.navPill : 'transparent', fg: p.text, bd: '1px solid ' + (i === 1 ? 'transparent' : p.outline), r: i === 0 ? '18px 6px 6px 18px' : (i === 3 ? '6px 18px 18px 6px' : '6px'), selb: i === 1 }; });
+    return {
+      p: p,
+      blocks: blocks,
+      days: days,
+      vol: [
+        { name: 'Chest', label: '9/8 · +1', pct: '100%', fill: p.ok },
+        { name: 'Shoulders', label: '3/6 · −3', pct: '50%', fill: p.ok },
+        { name: 'Triceps', label: '3/4 · −1', pct: '75%', fill: p.ok }
+      ],
+      slots: [
+        { name: 'Bench Press', equip: 'Barbell', rx: '1 top + 2 B @ 8 · 102.5 kg', sync: 'Updated by workout · was 100 kg', preset: 'Block sync', r: '20px 20px 6px 6px' },
+        { name: 'Incline DB Press', equip: 'Dumbbell', rx: '3 × 10 @ 8 · 34 kg', preset: 'Straight sets', r: '6px' },
+        { name: 'Cable Fly', equip: 'Cable', rx: '3 × 12 @ 8 · 25 kg', preset: 'Straight sets', r: '6px' },
+        { name: 'Triceps Pushdown', equip: 'Cable', rx: '3 × 12 @ 8 · 27.5 kg', preset: 'Straight sets', r: '6px 6px 20px 20px' }
+      ],
+      tabs: [
+        tab('Today', 'M2 12h2M20 12h2M4 8v8M20 8v8M7 6v12M17 6v12M7 12h10', false),
+        tab('Program', 'M4 5h16M4 12h16M4 19h10', true),
+        tab('Exercises', 'M4 19V5a1 1 0 0 1 1-1h4v16H5a1 1 0 0 1-1-1zM9 4h4v16H9M14 5l4-1 3 15-4 1z', false),
+        tab('Progress', 'M4 20V10M10 20V4M16 20v-7M22 20H2', false)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

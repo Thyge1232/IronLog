@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fundament C1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&amp;family=Roboto+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1F6FE5}a:hover{color:#0B3A80}
+h2{margin:0}
+</style>
+</helmet>
+<div style="width: 1330px; height: 2900px; box-sizing: border-box; padding: 48px; background: #F7F8FA; color: #14171C; font-family: 'Roboto Flex', sans-serif; display: flex; flex-direction: column; gap: 32px">
+
+  <section style="display: flex; flex-direction: column; gap: 16px">
+    <h2 style="font-size: 22px; font-weight: 700">Farveroller (M3) · C1 Slate &amp; Blue · seed #4C9AFF, neutral slate</h2>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+      <div style="padding: 16px; border-radius: 28px; background: #121418; display: flex; flex-direction: column; gap: 12px">
+        <span style="font-size: 14px; font-weight: 600; color: #E6E8EC">Mørkt (standard)</span>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{dark}}" as="c" hint-placeholder-count="36">
+            <div style="height: 56px; border-radius: 12px; padding: 8px; box-sizing: border-box; background: {{c.bg}}; color: {{c.fg}}; border: 1px solid #3A404A; display: flex; flex-direction: column; justify-content: space-between">
+              <span style="font-size: 12px; font-weight: 600">{{c.role}}</span>
+              <span style="font-family: 'Roboto Mono', monospace; font-size: 11px">{{c.bg}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+      <div style="padding: 16px; border-radius: 28px; background: #FFFFFF; border: 1px solid #C3C8D0; display: flex; flex-direction: column; gap: 12px">
+        <span style="font-size: 14px; font-weight: 600">Lyst</span>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{light}}" as="c" hint-placeholder-count="36">
+            <div style="height: 56px; border-radius: 12px; padding: 8px; box-sizing: border-box; background: {{c.bg}}; color: {{c.fg}}; border: 1px solid #C3C8D0; display: flex; flex-direction: column; justify-content: space-between">
+              <span style="font-size: 12px; font-weight: 600">{{c.role}}</span>
+              <span style="font-family: 'Roboto Mono', monospace; font-size: 11px">{{c.bg}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+    <span style="font-size: 13px; color: #555D6B">* = udvidet rolle (ikke i M3): warning*, activeCell* (primary 16 % mørk · 10 % lys). I tavlernes palette: p.surface = surfaceContainer, p.high = surfCont.High, p.pc = secondaryContainer, p.done = tertiary. Værdierne hardcodes som darkColorScheme()/lightColorScheme() i Theme.kt (ingen generering). surfaceTint = Transparent (ingen tonal overlay; dybde via surfCont.-trin). Kontrast målt med Raven.</span>
+  </section>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="font-size: 22px; font-weight: 700">Træningssemantik</h2>
+      <sc-for list="{{sem}}" as="s" hint-placeholder-count="8">
+        <div style="display: flex; gap: 12px; align-items: center">
+          <span style="width: 40px; height: 24px; border-radius: 8px; background: {{s.c}}; flex-shrink: 0; border: 1px solid #C3C8D0"></span>
+          <span style="font-size: 14px; line-height: 1.4"><b>{{s.k}}</b> — {{s.v}}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="font-size: 22px; font-weight: 700; padding-bottom: 4px">Typeskala · Roboto Flex</h2>
+      <sc-for list="{{type}}" as="t" hint-placeholder-count="10">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid #E3E7ED; padding-bottom: 4px">
+          <span style="font-size: {{t.size}}; font-weight: {{t.w}}; font-stretch: {{t.wd}}; line-height: 1.15; font-variant-numeric: tabular-nums">{{t.sample}}</span>
+          <span style="font-family: 'Roboto Mono', monospace; font-size: 11px; color: #555D6B; white-space: nowrap">{{t.spec}}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="font-size: 22px; font-weight: 700">Rum, form, bevægelse</h2>
+      <span style="font-size: 14px; font-weight: 600">Afstand (4dp-gitter)</span>
+      <div style="display: flex; gap: 8px; align-items: flex-end">
+        <sc-for list="{{space}}" as="s" hint-placeholder-count="7">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+            <span style="width: {{s.px}}; height: {{s.px}}; background: #C7DBFF; border-radius: 4px"></span>
+            <span style="font-family: 'Roboto Mono', monospace; font-size: 11px">{{s.v}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <span style="font-size: 14px; font-weight: 600">Hjørner</span>
+      <div style="display: flex; gap: 8px">
+        <sc-for list="{{radius}}" as="r" hint-placeholder-count="6">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+            <span style="width: 48px; height: 48px; background: #E3E7ED; border: 2px solid #1F6FE5; border-radius: {{r.px}}; box-sizing: border-box"></span>
+            <span style="font-family: 'Roboto Mono', monospace; font-size: 11px">{{r.v}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <span style="font-size: 13px; color: #555D6B; line-height: 1.5">6 indre led i knapgrupper · 8 chips og mærker · 12 sæt-celler · 16 knapper/FAB · 20 listeender · 28 kort · pill til periode-/dagvælger-ender. Sæt-flueben: cirkel (venter) → tom blød firkant med primary-kant (aktiv; tryk = færdig, intet flueben før sættet er logget) → cookie-9 (færdig), morph via graphics-shapes.</span>
+      <span style="font-size: 14px; font-weight: 600">Bevægelse (M3 standard motion scheme)</span>
+      <span style="font-size: 13px; color: #555D6B; line-height: 1.5">Spatial hurtig 0.9 / 1400 · standard 0.9 / 700 · effekter 1.0 / 1600 — al logning<br>Expressive-skemaet (fjedrende, ca. 0.6 / 800) kun til fejring: PR og afsluttet pas<br>Reduceret bevægelse (systemindstilling): formskift og fejring bliver øjeblikkelige</span>
+    </section>
+  </div>
+
+  <section style="display: flex; flex-direction: column; gap: 12px">
+    <h2 style="font-size: 22px; font-weight: 700">Grundregler</h2>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{rules}}" as="r" hint-placeholder-count="16">
+        <div style="padding: 16px; border-radius: 20px; background: #ECEEF2; display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 14px; font-weight: 700">{{r.k}}</span>
+          <span style="font-size: 13px; color: #555D6B; line-height: 1.45">{{r.v}}</span>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":2900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var D = '#E6E8EC', K = '#121418', W = '#FFFFFF', I = '#14171C';
+    var sw = function (role, bg, fg) { return { role: role, bg: bg, fg: fg }; };
+    return {
+      dark: [
+        sw('primary', '#4C9AFF', '#04203F'), sw('onPrimary', '#04203F', D), sw('primaryContainer', '#0E2A4A', '#BFDCFF'), sw('onPrimaryCont.', '#BFDCFF', K),
+        sw('secondary', '#B7C3D6', '#213041'), sw('onSecondary', '#213041', D), sw('secondaryCont.', '#2E3542', '#DCE4F0'), sw('onSecondaryCont.', '#DCE4F0', K),
+        sw('tertiary', '#34D399', '#032A1C'), sw('onTertiary', '#032A1C', D), sw('tertiaryCont.', '#0F3B2C', '#6EE7B7'), sw('onTertiaryCont.', '#6EE7B7', K),
+        sw('error', '#FFB4AB', '#690005'), sw('onError', '#690005', D), sw('errorContainer', '#93000A', '#FFDAD6'), sw('onErrorCont.', '#FFDAD6', K),
+        sw('surfCont.Lowest', '#0D0F12', D), sw('surface', '#121418', D), sw('surfCont.Low', '#171A1F', D), sw('surfContainer', '#1C2026', D),
+        sw('surfCont.High', '#262B33', D), sw('surfCont.Highest', '#30363F', D), sw('onSurface', '#E6E8EC', K), sw('onSurfVariant', '#A3AAB5', K),
+        sw('outline', '#808A99', K), sw('outlineVariant', '#3A404A', D), sw('inverseSurface', '#E6E8EC', K), sw('inversePrimary', '#1560D0', W),
+        sw('warning*', '#F5B83D', '#3D2A00'), sw('onWarning*', '#3D2A00', D), sw('warningCont.*', '#4A3800', '#FFE08A'), sw('onWarningCont.*', '#FFE08A', K),
+        sw('inverseOnSurf.', '#2A2F36', D), sw('surfaceDim', '#121418', D), sw('surfaceBright', '#363C45', D), sw('scrim', '#000000', D)
+      ],
+      light: [
+        sw('primary', '#1560D0', W), sw('onPrimary', '#FFFFFF', I), sw('primaryContainer', '#DCE9FF', '#0B3A80'), sw('onPrimaryCont.', '#0B3A80', W),
+        sw('secondary', '#4F5B6E', W), sw('onSecondary', '#FFFFFF', I), sw('secondaryCont.', '#D3DEEE', '#1A2433'), sw('onSecondaryCont.', '#1A2433', W),
+        sw('tertiary', '#0B7A53', W), sw('onTertiary', '#FFFFFF', I), sw('tertiaryCont.', '#C9F2E0', '#0B5A3D'), sw('onTertiaryCont.', '#0B5A3D', W),
+        sw('error', '#BA1A1A', W), sw('onError', '#FFFFFF', I), sw('errorContainer', '#FFDAD6', '#410002'), sw('onErrorCont.', '#410002', W),
+        sw('surfCont.Lowest', '#FFFFFF', I), sw('surface', '#F9FAFB', I), sw('surfCont.Low', '#F3F5F8', I), sw('surfContainer', '#E6E9EE', I),
+        sw('surfCont.High', '#DEE3EA', I), sw('surfCont.Highest', '#D5DBE3', I), sw('onSurface', '#14171C', W), sw('onSurfVariant', '#555D6B', W),
+        sw('outline', '#6F7787', W), sw('outlineVariant', '#C3C8D0', I), sw('inverseSurface', '#2A2F36', W), sw('inversePrimary', '#4C9AFF', K),
+        sw('warning*', '#8A5A00', W), sw('onWarning*', '#FFFFFF', I), sw('warningCont.*', '#FFE08A', '#2B1D00'), sw('onWarningCont.*', '#2B1D00', W),
+        sw('inverseOnSurf.', '#EEF1F5', I), sw('surfaceDim', '#D9DEE5', I), sw('surfaceBright', '#F9FAFB', I), sw('scrim', '#000000', W)
+      ],
+      sem: [
+        { c: '#4C9AFF', k: 'Fokus og interaktion', v: 'primary: aktivt sæt, timer, primær handling, link' },
+        { c: '#34D399', k: 'Færdigt sæt', v: 'tertiary: cookie-9 med flueben; positivt delta' },
+        { c: '#34D399', k: 'PR (ægte, all-time)', v: 'fyldt tertiary, 12-takket burst + fejring + haptik' },
+        { c: '#A3AAB5', k: 'Blok-bedste', v: 'stille chip "Block best"; ingen burst. Færdigt træningspas = cookie' },
+        { c: '#808A99', k: 'Misset (planlagt, ikke udført)', v: 'ring med skråstreg i outline; neutral, ikke rød' },
+        { c: '#A3AAB5', k: 'RPE vs plan', v: 'gennemsnitlig signeret afvigelse fra planlagt RPE (+0.2); "On plan" inden for dødzonen' },
+        { c: '#2E3542', k: 'Valgt fane, periode, dag, fasechip', v: 'secondaryContainer + flueben; ikke-valgte transparente med outline-kant' },
+        { c: '#F5B83D', k: 'Advarsel — kun reel risiko', v: 'warning* + ikon: spring over ProgressionEngine-grænse, misset reps 2 pas i træk. RPE over plan er neutral tekst (+1 vs plan)' },
+        { c: '#808A99', k: 'Afvigelse fra plan', v: 'neutral tekst, fx "−2,5 kg ift. plan" — RPE-regulering er ikke en fejl' },
+        { c: '#FFB4AB', k: 'Fejl, slet', v: 'error; tilbagegang vises neutralt, ikke rødt' },
+        { c: '#A3AAB5', k: 'Sættyper', v: 'B back-off · sprunget = overstreget i outline; swipe venstre på sæt-rækken giver Skip og Delete, begge fortrydes via snackbar (opvarmning uden for scope, beslutning 9)' },
+        { c: '#4C9AFF', k: 'Aktivt sæt vs. redigeret celle', v: 'aktivt sæt: activeCell-fyld + 24/800, ingen kant; blå 2px kant kun på cellen editoren redigerer' },
+        { c: '#A3AAB5', k: 'Muskelbar', v: 'fyldt = udført i rotationen · skraveret = dagens resterende planlagte sæt · målstreg (Cockpit) ved mål; link hedder altid Open cockpit ›' },
+        { c: '#808A99', k: 'Ugestribe', v: '✓ tertiary = gennemført · ◦ outline-ring = planlagt · — outline-streg = hviledag · ⊘ = misset; i dag har outline-ring om datoen, valgt dag secondaryContainer' },
+        { c: '#E6E8EC', k: 'Snackbar (Undo)', v: 'inverseSurface, tekst inverseOnSurface, handling Undo i inversePrimary; radius 12, 12dp over timer-baren (ellers over bundnavigationen), 5 s' },
+        { c: '#262B33', k: 'Timer-bar uden hvile', v: 'viser "Next: sæt 3 · 100 kg" + Start rest; samme højde, ingen layoutspring' },
+        { c: '#1C2026', k: 'Flader (ens i begge temaer)', v: 'baggrund surface · kort surfaceContainer · celler Highest · timer-bar High' },
+        { c: '#2E3542', k: 'Blokke', v: 'kun i Periodization-arket (Builderens blokchip åbner det); som dagvælgeren: nuværende blok secondaryContainer + flueben, øvrige transparente med outline-kant; rækkefølgen Accum. → Intens. → Peak → Deload bærer stigen. Accum./Intens. forkortes kun i 4-delt række og ugechip (Intens. 1/3); Deload altid fuldt.' }
+      ],
+      type: [
+        { sample: '1:42', size: '36px', w: 800, wd: '130%', spec: 'timer 36/40 · 800 · tnum' },
+        { sample: '100  6  8', size: '24px', w: 800, wd: '118%', spec: 'aktiv celle 24/28 · 800 · tnum' },
+        { sample: 'Push A', size: '32px', w: 650, wd: '120%', spec: 'headline 32/40 · 650' },
+        { sample: 'Push · Pull · Legs', size: '28px', w: 650, wd: '115%', spec: 'headline-S 28/36 · 650' },
+        { sample: 'Periodization', size: '22px', w: 650, wd: '100%', spec: 'title-L 22/28 · 650 · ark- og dialogtitler' },
+        { sample: 'Bench Press', size: '20px', w: 650, wd: '100%', spec: 'title 20/26 · 650' },
+        { sample: '100  6  8', size: '18px', w: 500, wd: '100%', spec: 'celle 18/24 · 500/650 · tnum' },
+        { sample: 'Body text', size: '16px', w: 500, wd: '100%', spec: 'body-L 16/24 · 500' },
+        { sample: 'Volume per rotation', size: '14px', w: 650, wd: '100%', spec: 'label-L 14/20 · 650' },
+        { sample: 'Barbell · 3 × 6 + B', size: '13px', w: 500, wd: '100%', spec: 'body-S 13/18 · 500' },
+        { sample: 'Today  Program', size: '12px', w: 650, wd: '100%', spec: 'label 12/16 · 650' },
+        { sample: 'FOLLOWS THE BLOCK', size: '12px', w: 650, wd: '100%', spec: 'overline 12/16 · 650 · +0,04em' }
+      ],
+      space: [4, 8, 12, 16, 24, 32, 48].map(function (v) { return { v: String(v), px: v + 'px' }; }),
+      radius: [6, 8, 12, 16, 20, 28, 24].map(function (v, i) { return { v: i === 6 ? 'pill' : String(v), px: v + 'px' }; }),
+      rules: [
+        { k: 'Én accent', v: 'Blå = fokus og interaktion. Valg (fane, filter, periode) bruger secondaryContainer.' },
+        { k: 'Grøn = fremgang', v: 'Færdig, PR og positivt delta. Tilbagegang neutral, aldrig rød.' },
+        { k: 'Kun M3-roller', v: 'Aldrig rå hex; pressed/disabled som alpha af en rolle. Udvidet: warning.' },
+        { k: 'Status aldrig kun farve', v: 'Form eller tekst bærer betydningen: cirkel/firkant/cookie, navngivne blokke, ikon på advarsel.' },
+        { k: 'Tommelzone', v: 'Handlinger under logning i nederste halvdel: timer-bar, sæt-knap til højre.' },
+        { k: 'Fortryd frem for bekræft', v: 'Ingen dialog under træning; slet og færdig fortrydes via snackbar. Dialog kun ved blokskifte (Start Peak) og gendannelse. Ingen manuelt ugeskifte i designet.' },
+        { k: 'Touch 48 / 56dp', v: '48dp minimum; 56dp på sæt færdigt, steppere, timer-knapper og FAB (flyder med ens skygge på alle skærme).' },
+        { k: 'Kontrast', v: 'Tekst 4,5:1; kg/reps/RPE ≥ 7:1 (undtagen færdige sæt, dæmpet med vilje: ≥ 4,5:1); stor tekst (≥ 24px / ≥ 18,66px fed) 3:1; ringe, ikoner og kanter ≥ 3:1 mod fladen (outline, aldrig outlineVariant).' },
+        { k: 'Næste sæt har højest kontrast', v: 'Færdige sæt dæmpes; aktivt sæt bredest og størst.' },
+        { k: 'Tal', v: 'Tabulære cifre; vægte kun 500 · 650 · 800; GRAD −25 i mørkt.' },
+        { k: 'Tonal mapping', v: 'Samme rolle pr. element i begge temaer; lyst: kort har 1px outlineVariant-kant mod genskin.' },
+        { k: '4dp-gitter', v: 'Afstand kun 4 · 8 · 12 · 16 · 24 · 32 · 48.' },
+        { k: 'Haptik', v: 'Kort tik ved sæt færdigt · dobbeltvibration når hvile slutter (også skærm slukket, via notifikation) · eget mønster ved PR.' },
+        { k: 'Input blokeres aldrig', v: 'Ingen animation eller overgang forsinker logning; aktivt sæt er fyldt og større, ikke kun anden kontur.' },
+        { k: 'Afvigelse er ikke fejl', v: 'Plan-afvigelse vises neutralt; advarsel kun ved reel risiko (belastningsgrænse, misset reps).' },
+        { k: 'Reduceret bevægelse', v: 'Følger systemindstillingen: formskift og PR-fejring bliver øjeblikkelige skift.' },
+        { k: 'Data er neutral', v: 'Søjler, grafer og sparklines i onSurfaceVariant; blå kun til fokus. Overskridelse er neutral tekst, aldrig farve.' },
+        { k: 'Valg', v: 'Enkeltvalg = pill (20dp), flervalg = 12dp med flueben. Valgt dag = secondaryContainer; i dag = outline-ring; misset = ring med skråstreg.' },
+        { k: 'Skelet', v: 'Vises først efter 300 ms (Room < 100 ms); ellers kun ved sync og AI. Samme layout som skærmen.' },
+        { k: 'Bundnavigation', v: 'Skærme inde i en fane (Builder, Cockpit) beholder den og fremhæver fanen man kom fra; globale skærme og fokusflows (Settings, Backup, sæt-editor) skjuler den.' },
+        { k: 'Muskelvolumen', v: 'Kun primær muskel tæller mod målet (1 sæt = 1 sæt); sekundære tæller ikke. Muskler: Chest · Back · Shoulders · Biceps · Triceps · Quads · Hamstrings · Glutes · Calves.' },
+        { k: 'Today ved scroll', v: 'Header, blokchip og ugestribe kollapser til én linje (Push A · dato) med outlineVariant-kant; scroll op viser dem igen.' },
+        { k: 'Bundpadding', v: 'Lister under flydende FAB eller timer-bar har bundpadding = elementets højde + 16dp, så sidste kort og Finish workout kan scrolles fri.' },
+        { k: 'PR-niveauer', v: 'Ægte all-time PR = burst + fejring + haptik. Blok-bedste = stille chip. Færdigt pas = cookie.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
