@@ -24,7 +24,7 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 | REGRESS: alle styrende misser reps OG RPE > mål + 0,25 | `domain/ProgressionEngine.kt:155-157,210-224` | `ProgressionEngineTest` |
 | Ellers HOLD (blandet resultat) | `domain/ProgressionEngine.kt:220-224` | `ProgressionEngineTest` |
 | Næste vægt: PROGRESS = løftet vægt + spring; HOLD = ordineret vægt; REGRESS = ordineret vægt ved 1. fejl, −1 spring ved 2. fejl i træk; rundet ned til spring, mindst ét spring | `domain/ProgressionEngine.kt:265-315` | `ProgressionEngineTest` |
-| Fejl-tæller: +1 ved REGRESS, ellers 0 | `ui/screens/training/log/WorkoutSessionViewModel.kt:3199-3200`, `domain/ProgressionEngine.kt:317-322` | `ProgressionEngineTest` (motor); **fejl PR-02: tælleren arves ikke til ny session** (`data/repository/LoggingRepository.kt:418-429`) → Fase 0 spor C |
+| Fejl-tæller: +1 ved REGRESS, ellers 0 | `ui/screens/training/log/WorkoutSessionViewModel.kt:3199-3200`, `domain/ProgressionEngine.kt:317-322` | `ProgressionEngineTest` (motor); [LUKKET 2026-10-24 — PR-02 rettet: tælleren arves (`LoggingRepository.kt:419`), Fase 0 spor C] |
 
 ## 3. Ny session fra program
 
@@ -34,7 +34,7 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 | Sæt prefyldes med samme vægt/reps/RPE-mål (ejer justerer RPE pr. sæt, beslutning 2a) | `data/repository/LoggingRepository.kt:436-452` | `LoggingRepositoryTest:593` |
 | Med back-offs oprettes 1 sæt (topsæt); ellers `slot.targetSets` | `data/repository/LoggingRepository.kt:399` | `LoggingRepositoryTest:608,622` |
 | `volumeMultiplier` er parameter men ubrugt — sætantal skaleres ikke af blokken (ejer beslutning 3: behold) | `data/repository/LoggingRepository.kt:331,398-399` | `LoggingRepositoryTest:629` |
-| Næste programdag: to kilder (`nextWorkoutIndex` skrives kun ved backup-import; `getNextScheduledDayId` uden sortering/hviledagsfilter) — **fejl PR-04/LA-06** → Fase 0 spor C | `data/repository/UserPreferencesRepository.kt:184`, `data/local/ProgramDao.kt:187`, `WorkoutSessionViewModel.kt:1363-1373` | `LoggingRepositoryTest:85-127` (rotation, wrap); sortering/hviledage [UTESTET] |
+| Næste programdag: to kilder (`nextWorkoutIndex` skrives kun ved backup-import; `getNextScheduledDayId` uden sortering/hviledagsfilter) — [LUKKET 2026-10-24 — PR-04/LA-06 rettet: én kilde sorteret på `orderIndex` uden hviledage (`LoggingRepository.kt:524-541`), Fase 0 spor C] | `data/repository/UserPreferencesRepository.kt:184`, `data/local/ProgramDao.kt:187`, `WorkoutSessionViewModel.kt:1363-1373` | `LoggingRepositoryTest:85-127` (rotation, wrap); sortering/hviledage [UTESTET] |
 
 ## 4. Auto-sync
 
@@ -42,7 +42,7 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 |---|---|---|
 | Slået til: ved Finish skrives næste vægt i Kg-cellen på slots for den gennemførte dag (`workout.dayId`) i det aktive program | `ui/screens/training/log/WorkoutSessionViewModel.kt:3141-3148,3221-3233` | `WorkoutSessionPageTest:857,883` |
 | Samme øvelse flere gange på dagen: 1. forekomst ↔ 1. slot (sorteret på `orderIndex`), 2. ↔ 2. | `WorkoutSessionViewModel.kt:3150-3151,3221-3226` | `WorkoutSessionPageTest:905` |
-| Default for nye programmer: `false` (ejer beslutning 2b: altid til, toggle fjernes i redesign) | `data/models/ProgramDomain.kt:24` | — |
+| [LUKKET 2026-10-24 — 2b bygget i runde 2: auto-sync altid til, toggle fjernet; feltet læses ikke] | `WorkoutSessionViewModel.kt:3012` | — |
 
 ## 5. Periodisering (blokke)
 
@@ -64,7 +64,7 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 | Rotationsfaktor = rotationsdage / 7 (2 decimaler); rotationsdage = træningsdage + hviledage (hviledage i listen > `restDaysPerRotation` > 7 − træningsdage) | `domain/volume/RotationFactor.kt`, `domain/RotationCalculator.kt:200-212` | `RotationFactorTest`, `RotationCalculatorTest` |
 | Eksempel: baseline 14, 8-dages rotation, ACC uge 4 → 14 × 1,50 × 1,14 = 24 sæt pr. rotation | — | — |
 | Cockpit: plan pr. primær muskel = med back-off-strategi de genererede sæt (1 + back-offs), ellers erklærede sæt; kun topsættet skal nå RPE ≥ 7 (back-offs floores og tæller altid); strategiens `targetRpe` vinder over `slot.rpe` | `domain/volume/VolumeLedger.kt`, `domain/volume/PlannedVolumeCalculator.kt:134-152` | `PlannedVolumeCalculatorTest:133-176` (hviledag, back-offs, hård-sæt-grænse), `VolumeChainTest` |
-| **Fejl S3-03:** redigeringsarket regner med 7 dage, ikke rotationens længde | `ui/screens/training/volume/MuscleTargetEditorSheet.kt:224` | → Fase 0 spor E |
+| [ÅBEN] **Fejl S3-03:** rettet i Cockpit (`VolumeCockpitScreen.kt:651`); Log-kalderen sender ingen `rotationDays` → 7 dage | `log/WorkoutCalendarScreen.kt:352-360` | → runde 8 |
 
 ## 7. Finish workout (`WorkoutSessionViewModel.finishWorkout`, `:3062-3350`)
 
