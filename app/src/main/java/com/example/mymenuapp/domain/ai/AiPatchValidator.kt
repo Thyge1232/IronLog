@@ -39,10 +39,28 @@ object AiPatchValidator {
                         return@forEachIndexed
                     }
 
+                    val requestedDay = rawAction.day?.takeIf { it.isNotBlank() }
+                    val day = requestedDay?.let { findDay(it, dayTemplates) }
+                    if (requestedDay != null && day == null) {
+                        unresolvableErrors.add("Could not find day '$requestedDay' for ADJUST_TARGET.")
+                        return@forEachIndexed
+                    }
+                    val slot = day?.let { resolvedDay ->
+                        context.exerciseSlots.firstOrNull {
+                            it.workoutDayId == resolvedDay.id && it.exerciseId == exercise.id
+                        }
+                    }
+                    if (day != null && slot == null) {
+                        unresolvableErrors.add("Could not find program slot for '${exercise.name}' on '${day.name}'.")
+                        return@forEachIndexed
+                    }
+
                     val currentPlanned = context.latestPlannedExercises[exercise.id]
                     validatedActions.add(
                         ValidatedAiAction.AdjustTarget(
                             id = actionId,
+                            slotId = slot?.id,
+                            dayId = slot?.workoutDayId,
                             exerciseId = exercise.id,
                             exerciseName = exercise.name,
                             currentTargetWeight = currentPlanned?.targetWeight,
@@ -70,6 +88,10 @@ object AiPatchValidator {
                     }
 
                     val day = findDay(rawAction.day, dayTemplates)
+                    if (!rawAction.day.isNullOrBlank() && day == null) {
+                        unresolvableErrors.add("Could not find day '${rawAction.day}' for ADJUST_SETS.")
+                        return@forEachIndexed
+                    }
                     val slot = if (day != null) {
                         context.exerciseSlots.firstOrNull { it.workoutDayId == day.id && it.exerciseId == exercise.id }
                     } else {
@@ -120,6 +142,10 @@ object AiPatchValidator {
                     }
 
                     val day = findDay(rawAction.day, dayTemplates)
+                    if (!rawAction.day.isNullOrBlank() && day == null) {
+                        unresolvableErrors.add("Could not find day '${rawAction.day}' for SWAP_EXERCISE.")
+                        return@forEachIndexed
+                    }
                     val slot = if (day != null) {
                         context.exerciseSlots.firstOrNull { it.workoutDayId == day.id && it.exerciseId == currentEx.id }
                     } else {
@@ -174,11 +200,15 @@ object AiPatchValidator {
 
     private fun findDay(query: String?, days: List<WorkoutDayTemplate>): WorkoutDayTemplate? {
         if (query.isNullOrBlank()) return days.firstOrNull()
+        return findDayOrNull(query, days)
+    }
+
+    private fun findDayOrNull(query: String, days: List<WorkoutDayTemplate>): WorkoutDayTemplate? {
         val norm = normalizeName(query)
         return days.firstOrNull {
             val dNorm = normalizeName(it.name)
             dNorm == norm || dNorm.contains(norm) || norm.contains(dNorm)
-        } ?: days.firstOrNull()
+        }
     }
 
     private fun normalizeName(str: String): String =
