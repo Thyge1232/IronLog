@@ -380,6 +380,7 @@ fun VolumeCockpitScreen(
                                 }
                                 LedgerRowView(
                                     row = row,
+                                    actual = s.actualByMuscle?.get(row.muscle),
                                     expanded = expanded == row.muscle,
                                     onToggle = {
                                         haptic.perform(TouchRole.TICK)
@@ -439,6 +440,7 @@ fun VolumeCockpitScreen(
                                                 }
                                                 LedgerRowView(
                                                     row = row,
+                                                    actual = s.actualByMuscle?.get(row.muscle),
                                                     expanded = expanded == row.muscle,
                                                     onToggle = {
                                                         haptic.perform(TouchRole.TICK)

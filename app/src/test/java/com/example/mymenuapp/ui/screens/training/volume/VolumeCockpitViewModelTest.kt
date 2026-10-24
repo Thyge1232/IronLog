@@ -2,8 +2,12 @@ package com.example.mymenuapp.ui.screens.training.volume
 
 import androidx.lifecycle.SavedStateHandle
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
+import com.example.mymenuapp.data.repository.MuscleVolumeStats
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.RotationSession
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.DayInput
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
@@ -13,6 +17,9 @@ import com.example.mymenuapp.testutil.MainDispatcherRule
 import com.example.mymenuapp.ui.components.displayName
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +45,14 @@ class VolumeCockpitViewModelTest {
     val mainDispatcherRule = MainDispatcherRule(testDispatcher)
 
     private val targetsRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
+    private val analyticsRepository = mockk<AnalyticsRepository>(relaxed = true)
+
+    private val today = LocalDate.of(2026, 1, 13)
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long =
+            today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
 
     @Before
     fun setUp() {
@@ -48,9 +63,14 @@ class VolumeCockpitViewModelTest {
     }
 
     private fun vm(handle: SavedStateHandle = SavedStateHandle()) =
-        VolumeCockpitViewModel(targetsRepository, testDispatcher, handle)
+        VolumeCockpitViewModel(
+            targetsRepository, testDispatcher, handle, analyticsRepository, timeSource
+        )
 
-    private class FakeHost(private val flow: Flow<ProgramVolumeInputs>) : VolumeCockpitHost {
+    private class FakeHost(
+        private val flow: Flow<ProgramVolumeInputs>,
+        override val programId: Long? = null
+    ) : VolumeCockpitHost {
         override val programInputs: Flow<ProgramVolumeInputs> = flow
     }
 
@@ -177,5 +197,41 @@ class VolumeCockpitViewModelTest {
             assertEquals(CyclePlan.cycle.first().multiplier, delta.week1Multiplier, 0f)
             assertEquals(delta.totalTargets - delta.week1Total, delta.setDelta)
         }
+    }
+
+    // ── Faktisk volumen: seneste afsluttede rotation (beslutning 6) ──────
+
+    @Test
+    fun `actual counts hard sets in the previous rotation only`() = runTest(testDispatcher) {
+        every { analyticsRepository.getCompletedSessionDays(42L, any()) } returns flowOf(
+            listOf(
+                RotationSession(LocalDate.of(2026, 1, 1), 1),
+                RotationSession(LocalDate.of(2026, 1, 3), 2),
+                RotationSession(LocalDate.of(2026, 1, 8), 1),
+                RotationSession(LocalDate.of(2026, 1, 10), 2)
+            )
+        )
+        every { analyticsRepository.getMuscleVolume(any(), any()) } answers {
+            val hardSets = if (firstArg<LocalDate>() == LocalDate.of(2026, 1, 1)) 6 else 3
+            flowOf(listOf(MuscleVolumeStats(MuscleGroup.CHEST, hardSets, hardSets, 0.0)))
+        }
+
+        val v = vm()
+        collect(v, backgroundScope)
+        v.bind(FakeHost(MutableStateFlow(sampleInputs()), programId = 42L))
+        advanceUntilIdle()
+
+        assertEquals(6, v.state.value!!.actualByMuscle?.get(MuscleGroup.CHEST))
+    }
+
+    @Test
+    fun `no program id means no actual volume`() = runTest(testDispatcher) {
+        val v = vm()
+        collect(v, backgroundScope)
+        v.bind(FakeHost(MutableStateFlow(sampleInputs())))
+        advanceUntilIdle()
+
+        assertNull(v.state.value!!.actualByMuscle)
+        verify(exactly = 0) { analyticsRepository.getCompletedSessionDays(any(), any()) }
     }
 }
