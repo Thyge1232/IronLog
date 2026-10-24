@@ -15,6 +15,8 @@ Runderne er arkiveret i `docs/arkiv/2026-10-24/redesign-implementation_log-fase0
 - [LUKKET 2026-10-24 — runde 7 J: golden `workout-session-per-side` ×2 (`56a501b`)] KANDIDAT 2026-10-24: B — ingen golden tegner "Per side"-linjen efter `e273a05` (fixturens Target-vægt opfylder ikke reps+RPE-betingelsen, `ExerciseGridCard.kt:134-147`).
 - [ÅBEN] KANDIDAT 2026-10-24: B2 — de to stepper-kort i progressionsarket side om side (`ProgramBuilderSheets.kt:386-411`) er ikke målt på 360dp (telefon, RD-R5).
 
+- [ÅBEN] KANDIDAT 2026-10-24 (fra grundlaget §6, arkiveret): beslutning 5 (Save-FAB ved nyt/`isDirty`) og 6 (Cockpit som egen rute) → S2; LA-02/LA-03 (tommelzone, `nav/ScaffoldBars.kt:53,90`) og LA-11 (delta-chip, Wk N/M) → S1, måles på telefon efter S1. Afgjort af C1: beslutning 1 (#25), 8 (#20), LA-09 (hvile pr. øvelse, standard i Settings; canvas-note `e1`).
+
 Runde 5–6 er arkiveret i `docs/arkiv/2026-10-24/redesign-implementation_log-runde5-6.md`.
 
 ## Runde 7 — B1-spærre, Progress-dato (Argon 2026-10-24, beslutning 19; ejer: "du tager beslutninger")
@@ -32,7 +34,7 @@ Spor H, I, J [LUKKET 2026-10-24 — opencode-go DeepSeek + 1 frisk Opus-reviewer
 - [ÅBEN] KANDIDAT 2026-10-24: I — `setupExerciseFilterFlow` bruger `today()` uden `_today` (`AnalyticsViewModel.kt:~395`, kun frekvenssortering); `LocalDate.now()` i `AiExportScreen.kt:241,801`, `CustomDateRangeSheet.kt:69`.
 - [ÅBEN] KANDIDAT 2026-10-24: J — `isActive` står efter callbacks (`ProgramBuilderExerciseCard.kt:86`), ikke projektets parameterrækkefølge.
 
-## Runde 8 — åbne fejl fra grundlagets status (Argon 2026-10-24; `redesign-grundlag.md` §6)
+## Runde 8 — åbne fejl fra grundlagets status (Argon 2026-10-24; `docs/arkiv/2026-10-24/redesign-grundlag.md` §6)
 
 Argon-enkeltrettelse: S3-03 Log-kalder sender `rotationDays` (`log/WorkoutCalendarScreen.kt:357`, værdi fra `:123`). K og L parallelt (ingen fælles filer).
 

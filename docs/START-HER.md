@@ -14,11 +14,11 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 2. **`[ÅBEN]` owner_decisions #22** (Finish i ⋮, Start now): kræver ejer og `getNextScheduledDayId`-afklaring.
 3. **`[UMÅLT]` domæne:** tæller `ProgressionEngine` ikke-udførte øvelser som "Reps short", når et pas afsluttes før tid (review C2)?
 4. **Tema-runde T1** (kræver "Go"): M3-roller fra `Fundament.dc.html` → `Theme.kt` + `DESIGN.md` i samme commit.
-5. PR-kort Progress 6M `[UMÅLT årsag]`; telefon LA-02/LA-03/LA-09 (`redesign-grundlag.md` §6).
+5. PR-kort Progress 6M `[UMÅLT årsag]`; telefon LA-02/LA-03/LA-11 (køreplan S1).
 
 ## Nye fælder
 
-- Status kun her; `redesign`:`docs/START-HER.md` er en henvisning. `docs/redesign/` er spejlet fra `redesign` (`ffa7276`); ret kun på `redesign`, spejl med `git checkout redesign -- docs/redesign`.
+- Status kun her; `redesign`:`docs/START-HER.md` er en henvisning. `docs/redesign/` er spejlet fra `redesign` (`bb57f46`); ret kun på `redesign`, spejl med `git checkout redesign -- docs/redesign`.
 
 - `claude mcp add` i PowerShell: brug `claude.cmd mcp add <navn> -- cmd /c npx -y <pakke>` (shim sluger `--`); MCP-værktøjer (Inspo, Raven) indlæses først efter genstart.
 - WebFetch kan ikke læse m3.material.io (JS-app).
