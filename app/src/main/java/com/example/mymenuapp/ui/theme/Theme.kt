@@ -345,10 +345,6 @@ val SheetContainer: Color
 val SheetSectionContainer: Color
     @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer
 
-/** Indlejret datapanel i en sektion: lys = variant (#F3F4F6), mørk = low (#1A1A1A). */
-val SheetInsetContainer: Color
-    @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surfaceVariant
-
 /** Dialogflade: lys = lowest, mørk = high (#262626). */
 val DialogContainer: Color
     @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLowest
@@ -493,7 +489,7 @@ val SelectionBlueOnTint: Color
 
 // Blokfarver til periodiseringsbåndet (målbillede v1): 200-niveau lyst, 900-niveau mørkt.
 val BlockAccumulationLight = Color(0xFFBFDBFE)
-val BlockAccumulationDark = Color(0xFF1D4ED8)
+val BlockAccumulationDark = SteelBlueDark
 val BlockIntensificationLight = Color(0xFFFED7AA)
 val BlockIntensificationDark = Color(0xFF7C2D12)
 val BlockPeakLight = Color(0xFFFECACA)

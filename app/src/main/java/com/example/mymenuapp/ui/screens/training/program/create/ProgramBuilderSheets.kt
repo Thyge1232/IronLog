@@ -72,7 +72,6 @@ import com.example.mymenuapp.ui.theme.DataFontFamily
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
 import com.example.mymenuapp.ui.theme.SheetContainer
-import com.example.mymenuapp.ui.theme.SheetInsetContainer
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -276,7 +275,7 @@ private fun BlockDefaultMetrics(preview: BlockDefaultPreview) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .background(SheetInsetContainer)
+            .background(SheetContainer)
             .padding(8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
