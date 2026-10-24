@@ -8,11 +8,11 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-10-24 | **1131** | 111 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `c023fc8`) | Argon efter runde 1 (S, T1, T2, B, P, G1, G2; +30 mod 1101); `failures=33` = 30 goldens (§3) + `ProgramBuilderSemanticsTest` preset→ark (P omdøbte arktitel; rettet, 6/6) + 2× `SQLITE_CANTOPEN` (`ExerciseLibrarySemanticsTest` stabil rød på alle `redesign`-træer, grøn på `main`; `day tab…` grøn isoleret); `assembleDebug`, `designRules`, `checkDesignSync` grønne; `results just now`. |
 | 2026-10-23 | **1101** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Argon efter Fase 0 spor C, F (+13: `LoggingRepositoryTest` +7, `WorkoutSessionPageTest` +1, `BackupRepositoryTest` +3, `UserPreferencesRepositoryTest` +2; `failures=0`, 0 ændrede goldens, `results just now`). |
 | 2026-10-23 | **1088** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Argon efter Fase 0 spor A, B, D, E (+10: `WorkoutSessionPageTest` +3, `AnalyticsViewModelTest` +2, `AiExportViewModelTest` +4, `MuscleTargetEditorSheetTest` +1; `failures=0`, 0 ændrede goldens, `results just now`). |
 | 2026-10-23 | **1078** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount` | Argon efter Fase 0 trin 0.2 (+17 karakteriseringstests: `BlockTypeTest` +1, `ProgressionEngineTest` +2, `LoggingRepositoryTest` +5, `WorkoutSessionPageTest` +9; `failures=0`, 0 ændrede goldens, `results just now`). |
 | 2026-10-22 | **1061** | 106 | `./gradlew verifyRoborazziDebug printTestCount` | Argon efter re-record af 68 goldens (ejer 2026-10-22: baseline før redesign-fase 0; `failures=0`, `results just now`). |
-| 2026-10-22 | **1061** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Argon efter SL runde 2 + MN-05 (+2 `MuscleTargetEditorSheetTest`; `failures=69` = 68 goldens §3 + 1 unit `QuickExercisePickerSheetTest` matcher → rettet, klassen grøn; `results just now`). |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
@@ -24,6 +24,7 @@ Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 10
 
 | Målt | Røde goldens | Kommando | Årsag | Re-record når |
 |---|---|---|---|---|
+| 2026-10-24 | **30** (15 ændrede / 70 + 15 nye uden golden) | `verifyRoborazziDebug` via fuld port på `redesign` @ `c023fc8` | runde 1 målbillede v1. Ændrede: analytics, exercise-library, program-builder (3), program-list (4), workout-calendar, workout-session-active (hver ×2 tema). Nye: nav-bottom/topbar (5), program-builder-edit-sheet (2), redesign-progression/periodization (4), progress-screen (2), workout-session-collapsed (2) | ejer godkender runde 1 (RD-R5/beslutning 11) |
 | 2026-10-22 | **0 / 70** | `./gradlew verifyRoborazziDebug` (`1061 tests, 0 failed`) | `recordRoborazziDebug` (test-JVM crashede efter skrivning af 68 PNG; verify grøn) | hver redesign-flade re-recordes, når dens runde er godkendt |
 | 2026-10-22 | **68 / 70** | `verifyDesign` via `testDebugUnitTest` (`1061 tests, 69 failed`, heraf 68 screenshot) | + SL runde 2 (sheet-skal bund-inset, `IronLogSheetScreenshotTest` 2 nye røde) + MN-05 menuflade | ingen planlagt — runde 2-QA/re-record droppet (ejer 2026-10-22) |
 | 2026-10-21 | **66 / 70** | `verifyDesign` via `testDebugUnitTest` (`1059 tests, 66 failed`; `sl-sheet-*` grønne) | UI-fase 1–4 + SL-løft fase A/B (sheet-/dialogskal på tværs af skærme) | slut-QA SL runde 2 (ejerbeslutning 2026-10-20/21) |

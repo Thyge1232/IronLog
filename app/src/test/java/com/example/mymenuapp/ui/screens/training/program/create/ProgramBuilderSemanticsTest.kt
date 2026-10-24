@@ -167,7 +167,7 @@ class ProgramBuilderSemanticsTest {
 
         compose.onNodeWithText("Block sync").performClick()
 
-        compose.onNodeWithText("Progression strategy").assertExists()
+        compose.onNode(hasText("Progression") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
     }
 
     @Test
