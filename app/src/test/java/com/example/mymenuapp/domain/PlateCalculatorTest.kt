@@ -44,4 +44,12 @@ class PlateCalculatorTest {
         assertEquals(listOf(25.0, 25.0, 10.0), breakdown.perSideKg)
         assertEquals(0.0, breakdown.remainderPerSideKg, 1e-9)
     }
+
+    @Test
+    fun `remainder is rounded so it prints without binary noise`() {
+        val breakdown = PlateCalculator.calculate(82.3)
+
+        assertEquals(listOf(25.0, 5.0), breakdown.perSideKg)
+        assertEquals(1.15, breakdown.remainderPerSideKg, 0.0)
+    }
 }

@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.domain.PlateCalculator
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.RowChevron
@@ -130,10 +131,19 @@ fun ExerciseGridCard(
         backoffTargetSuffix(item.progressionStrategy)
     }
     val targetRx = remember(item.targetDisplay) { item.targetDisplay?.removePrefix("→ ") }
-    val targetWeightKg = remember(
-        item.exercise.nextSessionTargetWeight, item.exercise.targetWeight
-    ) {
-        item.exercise.nextSessionTargetWeight?.takeIf { it > 0.0 } ?: item.exercise.targetWeight
+    // Same weight as buildTargetDisplay (WorkoutPageBuilders.kt), which the Target line shows.
+    val targetWeightKg = remember(item.exercise, item.progressionStrategy) {
+        val ex = item.exercise
+        val next = ex.nextSessionTargetWeight
+        if (next != null && next > 0.0 &&
+            ex.nextSessionTargetReps != null && ex.nextSessionTargetRpe != null
+        ) {
+            next
+        } else if (item.progressionStrategy is ProgressionStrategy.RpeAuto) {
+            ex.targetWeight?.takeIf { it > 0.0 }
+        } else {
+            null
+        }
     }
     val plateLine = remember(item.template?.equipment, targetWeightKg) {
         if (item.template?.equipment != EquipmentType.BARBELL ||

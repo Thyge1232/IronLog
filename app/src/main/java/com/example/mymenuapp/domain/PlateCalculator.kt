@@ -23,7 +23,8 @@ object PlateCalculator {
                 }
             }
         }
-        val remainderPerSideKg = remainingPerSideKg.takeIf { it > EPSILON } ?: 0.0
+        // Rounded: the UI prints it with formatWeight, which shows raw binary noise (0.39999…).
+        val remainderPerSideKg = (Math.round(remainingPerSideKg * 1000.0) / 1000.0).takeIf { it > EPSILON } ?: 0.0
         return PlateBreakdown(plates, remainderPerSideKg)
     }
 }
