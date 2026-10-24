@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Program Builder — C1</title>
+<title>Program Builder · light — C1</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -90,7 +90,7 @@ class Component extends DCLogic {
       blueLight: { grad: 0, cardBorder: '1px solid #C3C8D0', outline: '#6F7787', l1: '#DCE9FF', l1t: '#0B3A80', l2: '#8DB4F0', l2t: '#0B2A5E', l3: '#1560D0', l3t: '#FFFFFF', l4: '#D5DBE3', l4t: '#14171C', bg: '#F9FAFB', surface: '#E6E9EE', high: '#D5DBE3', text: '#14171C', muted: '#555D6B', primary: '#1560D0', onPrimary: '#FFFFFF',
         timerBg: '#D3DEEE', timerLabel: '#1A2433', link: '#1560D0', navPill: '#D3DEEE', ok: '#555D6B', warn: '#8A5A00' }
     };
-    var p = P[this.props.variant ?? 'blueLight'] || P.blue;
+    var p = P[this.props.variant ?? 'blueLight'] || P.blueLight;
     var names = ['Push', 'Pull', 'Legs', 'Rest'];
     var days = names.map(function (n, i) {
       var sel = n === 'Push';
@@ -110,9 +110,9 @@ class Component extends DCLogic {
         { name: 'Shoulders', label: '9/14 · −5', pct: '64%', fill: p.ok }
       ],
       slots: [
-        { name: 'Bench Press', equip: 'Barbell', rx: '1 top + 2 B @ 8 · 102.5 kg', sync: 'Updated by workout · was 100 kg', preset: 'Block default', r: '20px 20px 6px 6px' },
+        { name: 'Bench Press', equip: 'Barbell', rx: '1 top + 2 B @ 8 · 102.5 kg', sync: 'Updated by workout · was 100 kg', preset: 'Block sync', r: '20px 20px 6px 6px' },
         { name: 'Shoulder Press', equip: 'Dumbbell', rx: '3 × 10 @ 8 · 26 kg', preset: 'Straight sets', r: '6px' },
-        { name: 'Chest Press', equip: 'Machine · Hammer Strength', rx: '1 top + 2 B @ 9 · 60 kg', preset: 'HIT', r: '6px 6px 20px 20px' }
+        { name: 'Chest Press', equip: 'Machine · Hammer Strength', rx: '1 top + 2 B @ 9 · 60 kg', preset: 'HIT Standard', r: '6px 6px 20px 20px' }
       ],
       tabs: [
         tab('Today', 'M2 12h2M20 12h2M4 8v8M20 8v8M7 6v12M17 6v12M7 12h10', false),

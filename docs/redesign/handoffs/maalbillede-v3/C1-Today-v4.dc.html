@@ -28,6 +28,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     </button>
   </header>
 
+  <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column">
   <a href="#" aria-label="Muscle balance this rotation, open volume cockpit" style="text-decoration: none; color: inherit; margin: 0 16px 8px; padding: 8px 12px 8px; border-radius: 20px; background: {{p.surface}}; border: {{p.cardBorder}}; display: flex; flex-direction: column; gap: 4px; text-align: left; flex-shrink: 0">
     <span style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 650; color: {{p.muted}}"><span>Today's muscles · this rotation</span><span style="display: flex; align-items: center; gap: 2px">Cockpit<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></span></span>
     <span style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
@@ -70,7 +71,7 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
   <div style="margin: 12px 16px 0; display: flex; flex-direction: column; gap: 4px">
     <sc-for list="{{rest}}" as="e" hint-placeholder-count="2">
-      <div style="height: 64px; box-sizing: border-box; padding: 0 16px; border-radius: {{e.r}}; background: {{p.surface}}; border: {{p.cardBorder}}; display: flex; justify-content: space-between; align-items: center">
+      <div style="height: 56px; box-sizing: border-box; padding: 0 16px; border-radius: {{e.r}}; background: {{p.surface}}; border: {{p.cardBorder}}; display: flex; justify-content: space-between; align-items: center">
         <div style="display: flex; flex-direction: column; gap: 4px">
           <span style="font-size: 16px; font-weight: 650">{{e.name}}</span>
           <span style="font-size: 13px; color: {{p.muted}}">{{e.meta}}</span>
@@ -83,9 +84,10 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
     <button style="height: 48px; margin-top: 4px; border-radius: 24px; background: {{p.pc}}; color: {{p.onPc}}; font-size: 14px; font-weight: 650">Finish workout</button>
   </div>
 
+  </div>
   <div style="flex-grow: 1"></div>
   <div role="toolbar" aria-label="Rest timer" style="margin: 0 12px 12px; box-sizing: border-box; padding: 12px 8px 12px 16px; border-radius: 32px; background: {{p.toolbar}}; display: flex; flex-direction: column; gap: 8px">
-    <svg width="334" height="8" viewBox="0 0 334 8" role="img" aria-label="1 minute 42 seconds of 2 minutes 30 seconds left"><path d="{{wave}}" fill="none" stroke="{{p.primary}}" stroke-width="4" stroke-linecap="round"></path><path d="M150 4 H330" stroke="{{p.outline}}" stroke-width="4" stroke-linecap="round"></path></svg>
+    <svg width="334" height="8" viewBox="0 0 334 8" role="img" aria-label="1 minute 42 seconds of 2 minutes 30 seconds left"><path d="{{wave}}" fill="none" stroke="{{p.primary}}" stroke-width="4" stroke-linecap="round"></path><path d="M116 4 H330" stroke="{{p.outline}}" stroke-width="4" stroke-linecap="round"></path></svg>
     <div style="display: flex; align-items: center; gap: 8px">
     <span style="flex-grow: 1; font-size: 36px; font-weight: 800; font-stretch: 125%; line-height: 1; color: {{p.primary}}">1:42</span>
     <div style="display: flex; gap: 4px">
@@ -124,15 +126,15 @@ class Component extends DCLogic {
     };
     var cookie = poly(9, 0.09, 0), square = poly(4, 0.07, Math.PI), circle = poly(1, 0, 0);
     var w = [];
-    for (var x = 4; x <= 140; x += 2) w.push(x + ' ' + (4 + 2.5 * Math.sin(x / 5)).toFixed(2));
+    for (var x = 4; x <= 108; x += 2) w.push(x + ' ' + (4 + 2.5 * Math.sin(x / 5)).toFixed(2));
     var base = { h: '56px', ch: '48px', fs: '18px', wd: '100%', sz: 40, nfg: p.muted };
     var done = Object.assign({}, base, { cell: 'transparent', edge: '0', fg: p.muted, w: 500, shape: cookie, fill: p.done, fo: '0.16', ring: 'none', tick: p.done, label: 'Set done' });
     var act = Object.assign({}, base, { h: '56px', ch: '48px', fs: '24px', wd: '118%', sz: 48, nfg: p.primary, cell: p.activeCell, edge: '2px solid ' + p.primary, fg: p.text, w: 800, shape: square, fill: p.primary, fo: '1', ring: 'none', tick: p.onPrimary, label: 'Mark back-off set done' });
     var todo = Object.assign({}, base, { cell: p.high, edge: '0', fg: p.text, w: 650, shape: circle, fill: 'none', fo: '1', ring: p.outline, tick: 'none', label: 'Mark backoff set done' });
     var tab = function (label, d, on) { return { label: label, d: d, fg: on ? p.text : p.muted, pill: on ? p.navPill : 'transparent' }; };
-    var mus = [['Chest', 17, 2, 19], ['Shoulders', 9, 3, 14], ['Triceps', 14, 0, 14]].map(function (m) {
+    var mus = [['Chest', 13, 4, 19], ['Shoulders', 9, 0, 14], ['Triceps', 11, 3, 14]].map(function (m) {
       var a = Math.min(100, m[1] * 100 / m[3]), b = Math.min(100 - a, m[2] * 100 / m[3]);
-      return { n: m[0], a: a.toFixed(0) + '%', b: b.toFixed(0) + '%', t: m[1] + '/' + m[3], ok: m[1] >= m[3] };
+      return { n: m[0], a: a.toFixed(0) + '%', b: b.toFixed(0) + '%', t: (m[1] + m[2]) + '/' + m[3], ok: m[1] + m[2] >= m[3] };
     });
     return {
       p: p,
@@ -144,7 +146,9 @@ class Component extends DCLogic {
         Object.assign({ n: 'B', kg: '85', reps: '8', rpe: '7' }, act)
       ],
       rest: [
-        { name: 'Incline DB Press', meta: 'Dumbbell · 3 × 10 @ 8', prog: '0/3', r: '20px' }
+        { name: 'Incline DB Press', meta: 'Dumbbell · 3 × 10 @ 8', prog: '0/3', r: '20px 20px 6px 6px' },
+        { name: 'Cable Fly', meta: 'Cable · 3 × 12 @ 8', prog: '0/3', r: '6px' },
+        { name: 'Triceps Pushdown', meta: 'Cable · 3 × 12 @ 8', prog: '0/3', r: '6px 6px 20px 20px' }
       ],
       tabs: [
         tab('Today', 'M2 12h2M20 12h2M4 8v8M20 8v8M7 6v12M17 6v12M7 12h10', true),
