@@ -805,5 +805,7 @@ class AiReportEngineTest {
         assertTrue(prompt.contains("DIRECTIVE (ANTI-SLOP)"))
         assertTrue(prompt.contains("Prohibit all motivational fluff"))
         assertTrue(prompt.contains("data-driven"))
+        val targetExample = prompt.substringAfter("\"type\": \"ADJUST_TARGET\"").substringBefore("}")
+        assertTrue(targetExample.contains("\"day\":"))
     }
 }

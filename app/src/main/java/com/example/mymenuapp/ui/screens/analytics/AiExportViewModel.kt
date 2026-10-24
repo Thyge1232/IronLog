@@ -913,10 +913,18 @@ class AiExportViewModel @Inject constructor(
                     actionsToApply.forEach { action ->
                         when (action) {
                             is ValidatedAiAction.AdjustTarget -> {
-                                workoutDao.getOpenPlannedExercisesForExercise(action.exerciseId)
-                                    .forEach { plannedExercises.getOrPut(it.id) { it } }
-                                programDao.getActiveProgramSlotsForExercise(action.exerciseId)
-                                    .forEach { slots.getOrPut(it.id) { it } }
+                                val dayId = action.dayId
+                                val slotId = action.slotId
+                                if (dayId != null && slotId != null) {
+                                    workoutDao.getOpenPlannedExercisesForExerciseAndDay(action.exerciseId, dayId)
+                                        .forEach { plannedExercises.getOrPut(it.id) { it } }
+                                    programDao.getSlotById(slotId)?.let { slots.getOrPut(it.id) { it } }
+                                } else {
+                                    workoutDao.getOpenPlannedExercisesForExercise(action.exerciseId)
+                                        .forEach { plannedExercises.getOrPut(it.id) { it } }
+                                    programDao.getActiveProgramSlotsForExercise(action.exerciseId)
+                                        .forEach { slots.getOrPut(it.id) { it } }
+                                }
                             }
                             is ValidatedAiAction.AdjustSets -> programDao.getSlotById(action.slotId)
                                 ?.let { slots.getOrPut(it.id) { it } }
@@ -928,17 +936,34 @@ class AiExportViewModel @Inject constructor(
                     actionsToApply.forEach { action ->
                         when (action) {
                             is ValidatedAiAction.AdjustTarget -> {
-                                action.newTargetWeight?.let { weight ->
-                                    workoutDao.updateOpenPlannedExerciseWeight(action.exerciseId, weight)
-                                    programDao.updateActiveProgramSlotWeightByExerciseId(action.exerciseId, weight)
-                                }
-                                action.newTargetRpe?.let { rpe ->
-                                    workoutDao.updateOpenPlannedExerciseRpe(action.exerciseId, rpe)
-                                    programDao.updateActiveProgramSlotRpeByExerciseId(action.exerciseId, rpe)
-                                }
-                                action.newTargetReps?.let { reps ->
-                                    workoutDao.updateOpenPlannedExerciseReps(action.exerciseId, reps)
-                                    programDao.updateActiveProgramSlotRepsByExerciseId(action.exerciseId, reps)
+                                val dayId = action.dayId
+                                val slotId = action.slotId
+                                if (dayId != null && slotId != null) {
+                                    action.newTargetWeight?.let { weight ->
+                                        workoutDao.updateOpenPlannedExerciseWeightForDay(action.exerciseId, dayId, weight)
+                                        programDao.updateSlotWeightDirect(slotId, weight)
+                                    }
+                                    action.newTargetRpe?.let { rpe ->
+                                        workoutDao.updateOpenPlannedExerciseRpeForDay(action.exerciseId, dayId, rpe)
+                                        programDao.updateSlotRpeDirect(slotId, rpe)
+                                    }
+                                    action.newTargetReps?.let { reps ->
+                                        workoutDao.updateOpenPlannedExerciseRepsForDay(action.exerciseId, dayId, reps)
+                                        programDao.updateSlotRepsDirect(slotId, reps)
+                                    }
+                                } else {
+                                    action.newTargetWeight?.let { weight ->
+                                        workoutDao.updateOpenPlannedExerciseWeight(action.exerciseId, weight)
+                                        programDao.updateActiveProgramSlotWeightByExerciseId(action.exerciseId, weight)
+                                    }
+                                    action.newTargetRpe?.let { rpe ->
+                                        workoutDao.updateOpenPlannedExerciseRpe(action.exerciseId, rpe)
+                                        programDao.updateActiveProgramSlotRpeByExerciseId(action.exerciseId, rpe)
+                                    }
+                                    action.newTargetReps?.let { reps ->
+                                        workoutDao.updateOpenPlannedExerciseReps(action.exerciseId, reps)
+                                        programDao.updateActiveProgramSlotRepsByExerciseId(action.exerciseId, reps)
+                                    }
                                 }
                             }
                             is ValidatedAiAction.AdjustSets -> {

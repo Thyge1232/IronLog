@@ -498,6 +498,7 @@ class AiReportEngine @Inject constructor(
   "actions": [
     {
       "type": "ADJUST_TARGET",
+      "day": "Day name",
       "exercise": "Exercise name",
       "targetWeightKg": 97.5,
       "targetRpe": 8.0,
