@@ -4,13 +4,13 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## 0. Status ved sessionsskifte, 2026-10-24 (morgen)
 
-- **Stand & Worktrees:** `main` uændret i kode, 18 foran `origin/main`. `redesign` @ `4b2ad36` (`E:/ironlog-redesign`), ikke pushet. Runde 8 kører: `E:/ironlog-rd8-k` (`agents/rd8-k`), `E:/ironlog-rd8-l` (`agents/rd8-l`).
-- **Testtal & Porte:** `redesign` @ `56a501b`: `tests=1054 suites=104`, `failures=0`, 0 røde goldens (75); `assembleDebug`, `verifyDesign`, `verifyRoborazziDebug` grønne i samme kald; mutation H, I1, I3 røde. `main` uændret (1101 / 106).
-- **Udført:** runde 7 (H B1-spærre, I Progress-dato/kropsvægt, J fokuskant + per-side-golden; `fb78e5a`); beslutning 18 + 19 ejer; status pr. ID i `docs/redesign/redesign-grundlag.md` §6; S3-03 Log (`4b2ad36`, Argon-enkeltrettelse).
+- **Stand & Worktrees:** `main` uændret i kode. `redesign` @ `b506cd8` (`E:/ironlog-redesign`), ikke pushet. Ingen agent-worktrees.
+- **Testtal & Porte:** `redesign` @ `f6ecb7d`: `tests=1057 suites=104`, `failures=0`, 0 røde goldens (75); `assembleDebug`, `verifyDesign`, `verifyRoborazziDebug` grønne i samme kald; mutation runde 7 (3/3) og 8 (2/2) røde. `main` uændret (1101 / 106).
+- **Udført:** runde 7 (B1-spærre, Progress-dato, fokuskant, per-side-golden) og 8 (S3-03 Log, `drainToggleDbChannel`-test, dato fra `TimeSource` i analytics); status pr. ID i `docs/redesign/redesign-grundlag.md` §6.
 
 ## Åbent / Næste handling
 
-1. **Runde 8 (`implementation_log.md` §Runde 8 på `redesign`):** K `drainToggleDbChannel`-test, L dato fra `TimeSource` i analytics → review → flet → fuld port (S3-03-rettelsen kompileres her første gang) + mutation. Ejer-review: per-side-golden ×2 (`56a501b`, AUTO-BESLUTTET).
+1. **Ejer-review:** per-side-golden ×2 (`56a501b`, AUTO-BESLUTTET).
 2. **Telefonen (kræver ejerens ord, RD-R5):** installér redesign-appen → mål D3 64dp, B2 stepper-kort på 360dp, "Key lifts"-titel ved fontskala 1.3; backup → gendan i den nye app `[UMÅLT]`.
 3. Telefon/ejer fra grundlaget §6: LA-02/LA-03 (tommelfingerzone, 48dp ✓), LA-09 (hvile pr. øvelse, ejerbeslutning).
 4. Udskudt af ejer: Exercises-fanen/utegnede ark (målbillede v2; inspomcp.dev senere).
