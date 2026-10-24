@@ -136,7 +136,7 @@ class AnalyticsViewModel @Inject constructor(
 
     // Every chart derives its x from this: Monday for week periods, first-of-month for yearly.
     internal fun windowStart(period: ChartPeriod): LocalDate {
-        val base = LocalDate.now().minusWeeks(period.weeks.toLong())
+        val base = today().minusWeeks(period.weeks.toLong())
         return if (period.weeks >= 52) base.withDayOfMonth(1)
         else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     }
@@ -177,7 +177,7 @@ class AnalyticsViewModel @Inject constructor(
                 analyticsRepository.getSession1RMProgression(sel.exerciseId, sel.period.weeks + 1),
                 analyticsRepository.getBodyweightInRange(
                     sel.startDate.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
-                    LocalDate.now()
+                    today()
                 )
             ) { points, weighIns ->
                 RelativeStrengthCalculator.compute(
@@ -196,9 +196,8 @@ class AnalyticsViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun setupRpeAdherenceFlow() {
         _selectedPeriod.flatMapLatest { period ->
-            val today = LocalDate.now()
             val start = windowStart(period)
-            analyticsRepository.getRpeSamples(start, today)
+            analyticsRepository.getRpeSamples(start, today())
                 .map { samples ->
                     samples.count {
                         !it.date.isBefore(start) && HardSetConstants.isHardSet(it.actualRpe)
@@ -351,7 +350,7 @@ class AnalyticsViewModel @Inject constructor(
             try {
                 analyticsRepository.getBodyweightInRange(
                     LocalDate.of(2000, 1, 1),
-                    LocalDate.now().plusDays(1)
+                    today().plusDays(1)
                 ).collect { weighIns ->
                     val bests = runCatching { analyticsRepository.getSetRowsForPrs() }
                         .getOrDefault(emptyList())
@@ -399,7 +398,7 @@ class AnalyticsViewModel @Inject constructor(
             .filter { (all, _) -> all.isNotEmpty() }
             .debounce(300L)
             .flatMapLatest { (all, period) ->
-                val end = LocalDate.now()
+                val end = today()
                 val start = end.minusWeeks(period.weeks.toLong())
                 flow {
                     val frequencies = withContext(ioDispatcher) {
