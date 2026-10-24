@@ -7,7 +7,7 @@
 | ID | Trin | Facit (tavler) | Artefakt | Accept | Afh. | Status |
 |---|---|---|---|---|---|---|
 | T1a | M3-farveroller (2 × 36), warning*/activeCell*, hjørneradier | `Fundament.dc.html` | `ui/theme/Theme.kt`, `DESIGN.md`, `app/build.gradle.kts` (`checkDesignSync`) | `verifyDesign` grøn bortset fra goldens; røde goldens talt i `baseline.md` §3 | — | [I GANG agents/t1a-farver] |
-| T1b | Roboto Flex variabel (`res/font`, GRAD −25 mørkt, vægte 500/650/800, `tnum`) + motion-tokens | `Fundament.dc.html` (typeskala, bevægelse) | `Theme.kt`, `DESIGN.md`, `res/font/` | som T1a; `InterFontFamily`/`DataFontFamily` 0 kald | T1a | [ÅBEN] |
+| T1b | Roboto Flex variabel (`res/font`, GRAD −25 mørkt, vægte 500/650/800, `tnum`) + motion-tokens; **intet gammelt tilbage**: `DESIGN.md` omskrevet helt fra Fundament (ingen "Heavy Forge"-afsnit), Inter/JetBrains Mono slettet fra `res/font/` | `Fundament.dc.html` (typeskala, bevægelse, grundregler) | `Theme.kt`, `DESIGN.md`, `res/font/` | som T1a; `grep -rn "Inter\|JetBrains\|Heavy Forge\|DataFontFamily" app/src/main DESIGN.md` → 0 | T1a | [ÅBEN] |
 | T2 | 4dp-gitter som regel i `designRules` | `Fundament.dc.html` (4dp-gitter) | `gradle/design-rules.gradle.kts` | mutation: `10.dp` i en skærmfil → `designRules` rød | T1a | [ÅBEN] |
 | K1 | Træningskomponenter: sæt-celle (cirkel → firkant → cookie-9), ugestribe, timer-bar, muskelbar, Undo-snackbar | `C1-Today-v4`, `C1-Today-End`, `Fundament` (træningssemantik) | `ui/components/*.kt` + Roborazzi mørk/lys | nye goldens godkendt af ejer; `detect_antipatterns.py` 0 | T1b | [ÅBEN] |
 | K2 | Skeletter: ark, dialog, valg-chips, tom/indlæser | `C1-Sheet-*`, `C1-Dialog-*`, `C1-Log-Empty-*`, `C1-Log-Loading` | `ui/components/*.kt` + Roborazzi | som K1 | T1b | [ÅBEN] |
