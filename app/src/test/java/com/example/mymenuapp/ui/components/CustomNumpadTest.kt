@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.components
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -78,11 +80,16 @@ class CustomNumpadTest {
         var echoHeight = 0.dp
         var fontScale = 0f
         compose.setContent {
-            IronLogTheme {
-                echoHeight = NumpadEchoHeight
-                fontScale = LocalDensity.current.fontScale
-                Surface(color = MaterialTheme.colorScheme.background) {
-                    CustomNumpad(config = defaultConfig())
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = density.density, fontScale = 1.5f)
+            ) {
+                IronLogTheme {
+                    echoHeight = NumpadEchoHeight
+                    fontScale = LocalDensity.current.fontScale
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        CustomNumpad(config = defaultConfig())
+                    }
                 }
             }
         }
