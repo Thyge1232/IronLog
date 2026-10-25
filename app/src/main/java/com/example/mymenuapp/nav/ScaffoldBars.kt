@@ -4,10 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -98,96 +98,89 @@ internal fun RestTimerBar(
             shape = TimerBarShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                .padding(horizontal = 12.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "Rest",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = scheme.onSurfaceVariant
-                )
-                RestTimerProgress(
-                    progress = elapsed,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Box(
+                    contentAlignment = Alignment.CenterStart,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable(onClickLabel = "Change rest interval") { presetMenuOpen = true }
                 ) {
-                    Box(
-                        contentAlignment = Alignment.CenterStart,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(56.dp)
-                            .clickable(onClickLabel = "Change rest interval") { presetMenuOpen = true }
+                    Text(
+                        text = timeText,
+                        style = MaterialTheme.typography.displayLarge,
+                        color = scheme.primary
+                    )
+                    IronLogOverflowMenu(
+                        expanded = presetMenuOpen,
+                        onDismissRequest = { presetMenuOpen = false }
                     ) {
-                        Text(
-                            text = timeText,
-                            style = MaterialTheme.typography.displayLarge,
-                            color = scheme.primary
-                        )
-                        IronLogOverflowMenu(
-                            expanded = presetMenuOpen,
-                            onDismissRequest = { presetMenuOpen = false }
-                        ) {
-                            presets.forEach { preset ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = String.format(Locale.US, "%d:%02d", preset / 60, preset % 60),
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (selectedDuration == preset) FontWeight.Bold
-                                            else FontWeight.Normal
+                        presets.forEach { preset ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = String.format(Locale.US, "%d:%02d", preset / 60, preset % 60),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (selectedDuration == preset) FontWeight.Bold
+                                        else FontWeight.Normal
+                                    )
+                                },
+                                trailingIcon = if (selectedDuration == preset) {
+                                    {
+                                        Icon(
+                                            Lucide.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
                                         )
-                                    },
-                                    trailingIcon = if (selectedDuration == preset) {
-                                        {
-                                            Icon(
-                                                Lucide.Check,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    } else null,
-                                    onClick = {
-                                        haptic.perform(TouchRole.TICK)
-                                        onPresetSelected(preset)
-                                        presetMenuOpen = false
                                     }
-                                )
-                            }
+                                } else null,
+                                onClick = {
+                                    haptic.perform(TouchRole.TICK)
+                                    onPresetSelected(preset)
+                                    presetMenuOpen = false
+                                }
+                            )
                         }
                     }
+                }
+                RestTimerProgress(
+                    progress = elapsed,
+                    modifier = Modifier.weight(1f)
+                )
+                RestTimerActionButton(
+                    text = "−30",
+                    container = Color.Transparent,
+                    content = scheme.primary,
+                    shape = MaterialTheme.shapes.small,
+                    horizontalPadding = 8.dp,
+                    onClick = { haptic.perform(TouchRole.TICK); onSub30() }
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     RestTimerActionButton(
-                        text = "−30 s",
-                        container = Color.Transparent,
-                        content = scheme.primary,
-                        shape = MaterialTheme.shapes.small,
+                        text = "+30",
+                        container = scheme.secondaryContainer,
+                        content = scheme.onSecondaryContainer,
+                        shape = timerActionShape(roundStart = true),
                         horizontalPadding = 12.dp,
-                        onClick = { haptic.perform(TouchRole.TICK); onSub30() }
+                        onClick = { haptic.perform(TouchRole.TICK); onAdd30() }
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        RestTimerActionButton(
-                            text = "+30 s",
-                            container = scheme.secondaryContainer,
-                            content = scheme.onSecondaryContainer,
-                            shape = timerActionShape(roundStart = true),
-                            horizontalPadding = 14.dp,
-                            onClick = { haptic.perform(TouchRole.TICK); onAdd30() }
-                        )
-                        RestTimerActionButton(
-                            text = "Skip",
-                            container = scheme.primary,
-                            content = scheme.onPrimary,
-                            shape = timerActionShape(roundStart = false),
-                            horizontalPadding = 16.dp,
-                            onClick = { haptic.perform(TouchRole.TICK); onSkip() }
-                        )
-                    }
+                    RestTimerActionButton(
+                        text = "Skip",
+                        container = scheme.primary,
+                        content = scheme.onPrimary,
+                        shape = timerActionShape(roundStart = false),
+                        horizontalPadding = 16.dp,
+                        onClick = { haptic.perform(TouchRole.TICK); onSkip() }
+                    )
                 }
             }
         }
@@ -208,7 +201,7 @@ private fun RestTimerActionButton(
         shape = shape,
         color = container,
         contentColor = content,
-        modifier = Modifier.height(56.dp)
+        modifier = Modifier.heightIn(min = 48.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,

@@ -114,7 +114,9 @@ data class ScaffoldUiState(
     /** Day type for the top bar, read from the page's own workout, not [dayLabels]. */
     val currentPageDayType: String? = null,
     /** PSM-12: the report covers the page; `setEditCompletedSession(true)` does not clear this. */
-    val isSessionFinished: Boolean = false
+    val isSessionFinished: Boolean = false,
+    /** Owner #35: an expanded card hides the bottom bar, date strip and muscle bar. */
+    val isExerciseCardExpanded: Boolean = false
 ) {
     /** PSM-12 (A): no session-editing action while the report is up; asserted by JVM test. */
     val canEditSets: Boolean get() = isCurrentPageCompleted && !isSessionFinished

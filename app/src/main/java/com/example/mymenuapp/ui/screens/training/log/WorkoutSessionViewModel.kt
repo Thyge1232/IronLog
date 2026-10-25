@@ -210,18 +210,20 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
+    private val _exerciseCardExpanded = MutableStateFlow(false)
+
     // Third stream, so editing changes re-emit the scaffold state.
     val scaffoldUiState: StateFlow<ScaffoldUiState> =
         combine(
             _state.map { it.currentPageDate }.distinctUntilChanged(),
             _state.map { it.pageCache to it.activeProgramPeriodization }
                 .distinctUntilChanged(),
-            // PSM-12 rides along on the editing stream rather than adding a fifth source: both
-            // are single booleans off the same state, and they change on the same transition.
+            // PSM-12 rides along on the editing stream; both change on the same transition.
             _state.map { it.isEditingCompletedSession to it.isSessionFinished }
                 .distinctUntilChanged(),
-            _reactiveToday
-        ) { currentPageDate, (cache, periodization), (editing, finished), today ->
+            _reactiveToday,
+            _exerciseCardExpanded
+        ) { currentPageDate, (cache, periodization), (editing, finished), today, expanded ->
             val page = cache[currentPageDate]
             ScaffoldUiState(
                 hasActiveWorkout = page != null && page.workout != null &&
@@ -234,13 +236,19 @@ class WorkoutSessionViewModel @Inject constructor(
                 currentPageDate = currentPageDate,
                 currentPageIsToday = currentPageDate == today,
                 // Top bar reads the page's own dayType: today's session is not completed yet.
-                currentPageDayType = page?.workout?.dayType
+                currentPageDayType = page?.workout?.dayType,
+                isExerciseCardExpanded = expanded
             )
         }.distinctUntilChanged().stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = ScaffoldUiState()
         )
+
+    fun setExerciseCardExpanded(expanded: Boolean) {
+        _exerciseCardExpanded.value = expanded
+    }
+
     private var deleteExerciseJob: Job? = null
 
     private val _muscleVolumes = MutableStateFlow<ImmutableList<MuscleVolume>>(persistentListOf())
