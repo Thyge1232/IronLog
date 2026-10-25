@@ -98,7 +98,7 @@ internal fun RestTimerBar(
             shape = TimerBarShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp)
+                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
         ) {
             Column(
                 modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),

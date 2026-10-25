@@ -119,11 +119,11 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>) {
         border = if (dark) null else BorderStroke(1.dp, CardHairline),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = ScreenPadding, end = ScreenPadding, top = 4.dp, bottom = 12.dp)
+            .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier
