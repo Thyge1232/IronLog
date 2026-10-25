@@ -5,14 +5,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -54,7 +58,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronLeft
@@ -88,9 +91,11 @@ internal fun DayTabsRow(
     modifier: Modifier = Modifier
 ) {
     val segmentCount = days.size + 1
+    val scrollState = rememberScrollState()
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .horizontalScroll(scrollState)
             .padding(horizontal = ScreenPadding, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -106,15 +111,13 @@ internal fun DayTabsRow(
                 onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } },
                 onRename = { name -> onRenameDay(day.id, name) },
                 onToggleRestDay = { onToggleRestDay(day.id) },
-                onDelete = { onRequestDeleteDay(day.id) },
-                modifier = Modifier.weight(1f)
+                onDelete = { onRequestDeleteDay(day.id) }
             )
         }
         AddDayTab(
             onClick = onAddDay,
             shape = segmentShape(days.size, segmentCount),
-            isFirst = days.isEmpty(),
-            modifier = Modifier.weight(1f)
+            isFirst = days.isEmpty()
         )
     }
 }
@@ -140,12 +143,12 @@ private fun DayTab(
     onMoveForward: () -> Unit,
     onRename: (String) -> Unit,
     onToggleRestDay: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    onDelete: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
     var showRename by rememberSaveable { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val colors = MaterialTheme.colorScheme
     val contentColor = when {
         day.isRestDay -> colors.onSurfaceVariant
@@ -153,9 +156,15 @@ private fun DayTab(
         else -> colors.onSurface
     }
 
+    LaunchedEffect(isSelected) {
+        if (isSelected) bringIntoViewRequester.bringIntoView()
+    }
+
     Box(
-        modifier = modifier
-            .height(48.dp)
+        modifier = Modifier
+            .bringIntoViewRequester(bringIntoViewRequester)
+            .widthIn(min = 48.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (isSelected) colors.secondaryContainer else Color.Transparent)
             .then(if (isSelected) Modifier else Modifier.border(1.dp, colors.outline, shape))
@@ -177,7 +186,7 @@ private fun DayTab(
                     } else null
                 )
             }
-            .padding(horizontal = 4.dp),
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -197,8 +206,7 @@ private fun DayTab(
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 1
             )
         }
         IronLogOverflowMenu(
@@ -309,14 +317,14 @@ private fun DayTab(
 private fun AddDayTab(
     onClick: () -> Unit,
     shape: Shape,
-    isFirst: Boolean,
-    modifier: Modifier = Modifier
+    isFirst: Boolean
 ) {
     val outline = MaterialTheme.colorScheme.outline
     val dash = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 8f)) }
     Box(
-        modifier = modifier
-            .height(48.dp)
+        modifier = Modifier
+            .widthIn(min = 48.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .clickable(onClick = onClick)
             .drawBehind {
@@ -338,7 +346,8 @@ private fun AddDayTab(
                     )
                 }
                 drawPath(path, outline, style = Stroke(width = stroke, pathEffect = dash))
-            },
+            }
+            .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
