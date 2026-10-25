@@ -296,6 +296,7 @@ fun TrainingProgramListScreen(
                 items(activePrograms + inactivePrograms, key = { it.program.id }) { summary ->
                     ProgramCard(
                         summary = summary,
+                        modifier = Modifier.animateItem(),
                         isMenuOpen = openMenuForId == summary.program.id,
                         onMenuOpen = { openMenuForId = summary.program.id },
                         onMenuDismiss = { openMenuForId = null },
@@ -477,7 +478,8 @@ private fun ProgramCard(
     onActivate: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
-    onStartWorkout: (Long) -> Unit
+    onStartWorkout: (Long) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     val active = summary.program.isActive
@@ -491,7 +493,7 @@ private fun ProgramCard(
     val meta = remember(summary) { programMeta(summary) }
     val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
 
-    IndustrialSectionCard(modifier = Modifier.padding(horizontal = ScreenPadding)) {
+    IndustrialSectionCard(modifier = modifier.padding(horizontal = ScreenPadding)) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
