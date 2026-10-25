@@ -39,9 +39,9 @@ En plan er en **arbejdsordre**: en session eller subagent uden denne samtale ska
 5. **Skriv eksplicit hvad planen IKKE gør (fravalg).**
    - Navngiv nærliggende fristelser, som bevidst holdes ude af scope, med én linjes begrundelse (så `ui-builder`/`domain-builder` ikke udvider runden undervejs).
 
-6. **Slut med NÆSTE HANDLING — og afvent brugerens `"Go"`.**
+6. **Slut med NÆSTE HANDLING — og afvent brugerens `"Go"`** (under stående mandat #28/#29 udføres næste handling straks).
    - Planen slutter med ét konkret næste skridt (oprettelse af worktree og subagent-brief efter **`docs/arkitektur/SKABELONER.md` §1** på maks. 25 linjer uden kodestumper i prompten: **Argon** (Agent-værktøjet) til review/QA, **Flash** (opencode; `AGENTS.md` *Subagenter og modeller*) til al implementering i `ui-builder`, `domain-builder` og `testing`).
-   - Ingen produktionskode skrives før brugeren har givet `"Go"`.
+   - Ingen produktionskode skrives før brugeren har givet `"Go"` — undtagen køreplansrækker under #28/#29.
 
 ## Må ikke
 

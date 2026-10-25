@@ -30,7 +30,7 @@ Skill-listen og udløserne er skillenes `description` (Claude Code viser dem; ki
 
 ### Roller, ansvar og nul AI-prosa
 
-- **Brugeren** sætter retning, prioriterer og giver eksplicit `"Go"` før ny implementation.
+- **Brugeren** sætter retning, prioriterer og giver eksplicit `"Go"` før ny implementation; under stående mandat (`docs/redesign/owner_decisions.md` #28/#29) kører køreplanen uden `"Go"` og uden stop.
 - **Argon = Claude Opus (orkestrator med ansvar / den ledende session; hovedsessionen i Claude Code er altid Argon)** planlægger (`planlaegning`), briefer, reviewer (`ux-review`, `ux-qa`), efterprøver leverancer (`laeg-agentarbejde-ind`), kører de tre porte sekventielt i hovedtræet og lander på `main`. Den skriver **aldrig** produktionskode eller adfærdsændringer i hovedtråden — kun hovedbøger (`docs/`), kommentarer og bevist død kode (med grep-søgningen citeret). En enkelt lille rettelse, der ikke kan bære en subagent-koldstart, er eneste undtagelse.
 - **Pragmatisk før overkompliceret (regel 26):** mindste ændring der opfylder acceptkriteriet. Ingen ekstra parametre, abstraktioner eller hjælpefunktioner til én kalder. Brug projektets importerede biblioteker (`Haze` til glassmorphism/blur, `androidx.graphics:graphics-shapes` til polygoner/morphing, `icons-lucide` til ikoner, `Turbine` til Flow-tests) frem for at kode dem fra bunden. Ingen unødig prosa i UI-copy (undertitler kun når rækkens navn ikke forklarer adfærden).
 - **Nul AI-prosa & Kommentar-sanering (0–3 linjer MAX):**

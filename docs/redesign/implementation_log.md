@@ -2,7 +2,7 @@
 
 ## Køreplan C1 (målbillede v3, fastlåst #26)
 
-Én runde = 1–2 rækker; hver række kræver ejer-"Go" og lukkes i samme commit som fletningen (`levering-og-efterproevning`). Facit = tavlerne i `handoffs/maalbillede-v3/`; afvigelse = kandidatfund. Ingen ny logik (RD-R1/R2); mutation pr. S-række: ingen logik ændret.
+Én runde = 1–2 rækker; rækkerne køres under mandat #28/#29 uden ejer-"Go" og lukkes i samme commit som fletningen (`levering-og-efterproevning`). Facit = tavlerne i `handoffs/maalbillede-v3/`; afvigelse = kandidatfund. Ingen ny logik (RD-R1/R2); mutation pr. S-række: ingen logik ændret.
 
 | ID | Trin | Facit (tavler) | Artefakt | Accept | Afh. | Status |
 |---|---|---|---|---|---|---|
