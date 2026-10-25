@@ -72,7 +72,7 @@ import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.NumpadConfig
-import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
@@ -677,7 +677,7 @@ fun ProgramBuilderContent(
                     val exerciseSlot = day?.exercises?.find { it.id == active.slotId }
                     val weightInc = exerciseSlot?.preferredIncrementKg ?: 2.5f
                     val step = when (active.field) {
-                        SlotField.WEIGHT -> formatWeight(weightInc.toDouble())
+                        SlotField.WEIGHT -> fmtInc(weightInc)
                         SlotField.SETS, SlotField.REPS -> "1"
                         SlotField.RPE -> "0.5"
                     }

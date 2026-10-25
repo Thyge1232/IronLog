@@ -47,6 +47,7 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.onWarning
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import kotlin.math.abs
@@ -124,10 +125,11 @@ private fun DeltaLabel(planned: Int, target: Int) {
 fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val target = row.chain.target
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    val bandColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    val bandColor = MaterialTheme.colorScheme.outline
     val fill = MaterialTheme.colorScheme.onSurfaceVariant
     val overFill = signalPalette(SignalRole.WARNING).base
     val tick = MaterialTheme.colorScheme.onSurface
+    val tickOnWarning = onWarning
 
     Canvas(
         modifier = modifier
@@ -178,6 +180,15 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
                 end = Offset(targetX, top + barHeight + 3.dp.toPx()),
                 strokeWidth = 2.dp.toPx()
             )
+            if (fillWidth > targetX) {
+                // 3:1-kravet: onSurface måler 1,45:1 mod WarningDark; onWarning 7,72:1.
+                drawLine(
+                    color = tickOnWarning,
+                    start = Offset(targetX, top),
+                    end = Offset(targetX, top + barHeight),
+                    strokeWidth = 2.dp.toPx()
+                )
+            }
         }
     }
 }

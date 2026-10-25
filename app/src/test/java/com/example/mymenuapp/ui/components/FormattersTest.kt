@@ -26,6 +26,21 @@ class FormattersTest {
     }
 
     @Test
+    fun `editable weight input drops the separator so the text parses back`() {
+        assertEquals("1,000", formatWeight(1_000.0))
+        assertEquals("1000", formatWeightInput(1_000.0))
+        assertEquals("1000.5", formatWeightInput(1_000.5))
+        assertEquals(1000.0, "1000".toDoubleOrNull()!!, 0.0)
+    }
+
+    @Test
+    fun `increment keeps its decimals and never a thousands separator`() {
+        assertEquals("1.25", fmtInc(1.25f))
+        assertEquals("2.5", fmtInc(2.5f))
+        assertEquals("1000", fmtInc(1_000f))
+    }
+
+    @Test
     fun `weight drops the trailing zero and groups thousands with Locale US`() {
         assertEquals("7,243", formatWeight(7_243.0))
         assertEquals("1,240.5", formatWeight(1_240.5))
