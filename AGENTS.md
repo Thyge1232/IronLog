@@ -5,6 +5,7 @@ Kun projektregler, der gælder på tværs af skills. Alt skill-specifikt står i
 ## 1. Indgang
 
 **Læs `docs/START-HER.md` (tilstanden), denne fil (reglerne), `docs/arkitektur/WORKFLOW.md` (workflow og dokumenttabel), `docs/arkitektur/PROJEKTKORT.md` (koden) og din skill.**
+
 ## 2. Skills
 
 Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er ufravigeligt ved hvert faseskift — at følge en skill "fra hukommelsen" tæller ikke. Mangler sessionen `Skill`-værktøjet, læses `.agents/skills/<navn>/SKILL.md` fra disk. Hvert svar, der afslutter et faseskift, slutter med `Skills: <valgt> · fravalgt: <navn (grund)>`.
