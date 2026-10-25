@@ -60,6 +60,7 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.SetStatus
 import com.example.mymenuapp.ui.components.SetStatusShape
 import com.example.mymenuapp.ui.components.formatCount
+import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -151,7 +152,7 @@ fun PostSessionFlashScreen(
                             .fillMaxWidth()
                             .heightIn(min = SecondaryActionHeight),
                         colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            contentColor = TextBlue
                         )
                     ) {
                         Text(
@@ -195,8 +196,8 @@ fun PostSessionFlashScreen(
             String.format(Locale.US, "%d:%02d", summary.durationMinutes / 60, summary.durationMinutes % 60)
         }
         val durationUnit = if (summary.durationMinutes < 60) "min" else "h"
-        val durationFootnote = summary.durationDeltaMinutes?.takeIf { it != 0L }?.let { d ->
-            "${if (d > 0) "+" else "−"}${abs(d)}\u00A0min"
+        val durationFootnote = summary.durationDeltaMinutes?.takeIf { it != 0L }?.let {
+            durationDeltaText(it)
         }
         val volumeFootnote = remember(summary) {
             if (summary.volumeDeltaKg == null) null else buildString {
@@ -208,7 +209,7 @@ fun PostSessionFlashScreen(
                     ratio > 1.0f / PARTIAL_SESSION_VOLUME_RATIO -> " · last was shorter"
                     else -> {
                         val pct = ((ratio - 1.0) * 100).roundToInt()
-                        if (pct == 0) "" else " · ${if (pct > 0) "+" else "−"}${abs(pct)}%"
+                        if (pct == 0) "" else " · ${if (pct > 0) "+" else "−"}${formatPercent(abs(pct))}"
                     }
                 })
             }
@@ -225,11 +226,7 @@ fun PostSessionFlashScreen(
             abs(rpeDeviation) < 0.001f -> "±0.0"
             else -> formatSignedRpeDev(rpeDeviation)
         }
-        val rpeFootnote = if (summary.hasRpeData) {
-            "${summary.rpeCompliancePercent}% of sets on plan"
-        } else {
-            "no RPE logged"
-        }
+        val rpeFootnote = if (summary.hasRpeData) null else "no RPE logged"
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -245,12 +242,12 @@ fun PostSessionFlashScreen(
             verticalArrangement = Arrangement.Top
         ) {
             SetStatusShape(
-                status = SetStatus.Done,
+                status = sessionBadge(summary.totalCompletedSets),
                 modifier = Modifier.size(48.dp)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                "Workout complete",
+                sessionHeadline(summary.totalCompletedSets),
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
@@ -303,6 +300,9 @@ fun PostSessionFlashScreen(
                     StatTile(
                         label = "Sets",
                         value = summary.totalCompletedSets.toString(),
+                        footnote = if (summary.hasRpeData) {
+                            "${formatPercent(summary.rpeCompliancePercent)} of sets on plan"
+                        } else null,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
@@ -490,24 +490,6 @@ fun PostSessionFlashScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                } else {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "No sets completed — nothing was recorded.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 when {
@@ -639,6 +621,17 @@ private fun KgDeltaChip(
 }
 
 private fun formatTonnage(v: Double): String = formatCount(v.roundToInt())
+
+// 0 sæt er ikke en fuldført session: neutral badge og "No sets recorded" (UI-21).
+internal fun sessionHeadline(totalSets: Int): String =
+    if (totalSets > 0) "Workout complete" else "No sets recorded"
+
+internal fun sessionBadge(totalSets: Int): SetStatus =
+    if (totalSets > 0) SetStatus.Done else SetStatus.Planned
+
+// Basen er forrige samme-dags session (AnalyticsCalculator.kt:200), ikke planen (UI-13).
+internal fun durationDeltaText(minutes: Long): String =
+    "vs same workout ${if (minutes > 0) "+" else "−"}${abs(minutes)} min"
 
 @Composable
 private fun StatTile(

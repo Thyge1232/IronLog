@@ -41,12 +41,16 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.domain.volume.Supplier
+import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import com.example.mymenuapp.ui.theme.signalPalette
 import kotlin.math.abs
+import kotlin.math.min
 
 /** Tavlens listeender: 20dp i top/bund, 6dp som inderste radius, 4dp mellem rækkerne. */
 internal fun ledgerTileShape(isFirst: Boolean, isLast: Boolean): Shape {
@@ -115,12 +119,14 @@ private fun DeltaLabel(planned: Int, target: Int) {
     }
 }
 
-/** Målstregen ligger fast på 80 %; skalaen er target × 1,25, så et mål aldrig rammer kanten. */
+/** Målstregen ligger fast på target; skalaen er target × 1,25, så et mål aldrig rammer kanten. */
 @Composable
 fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val target = row.chain.target
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val bandColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val fill = MaterialTheme.colorScheme.onSurfaceVariant
+    val overFill = signalPalette(SignalRole.WARNING).base
     val tick = MaterialTheme.colorScheme.onSurface
 
     Canvas(
@@ -138,25 +144,49 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
             cornerRadius = radius
         )
         if (target > 0) {
-            val fillWidth = (row.planned / (target * 1.25f)).coerceIn(0f, 1f) * size.width
-            if (fillWidth > 0f) {
+            val scale = target * VOLUME_BAR_SCALE
+            val band = VolumeTolerance.band(target)
+            val bandLeft = (band.first / scale).coerceIn(0f, 1f) * size.width
+            val bandRight = (band.last / scale).coerceIn(0f, 1f) * size.width
+            drawRoundRect(
+                color = bandColor,
+                topLeft = Offset(bandLeft, top),
+                size = Size(bandRight - bandLeft, barHeight),
+                cornerRadius = radius
+            )
+            val targetX = size.width / VOLUME_BAR_SCALE
+            val fillWidth = volumeBarFillFraction(row.planned, target) * size.width
+            val withinTarget = min(fillWidth, targetX)
+            if (withinTarget > 0f) {
                 drawRoundRect(
                     color = fill,
                     topLeft = Offset(0f, top),
-                    size = Size(fillWidth, barHeight),
+                    size = Size(withinTarget, barHeight),
                     cornerRadius = radius
                 )
             }
-            val x = size.width * 0.8f
+            if (fillWidth > targetX) {
+                drawRoundRect(
+                    color = overFill,
+                    topLeft = Offset(targetX, top),
+                    size = Size(fillWidth - targetX, barHeight)
+                )
+            }
             drawLine(
                 color = tick,
-                start = Offset(x, top - 3.dp.toPx()),
-                end = Offset(x, top + barHeight + 3.dp.toPx()),
+                start = Offset(targetX, top - 3.dp.toPx()),
+                end = Offset(targetX, top + barHeight + 3.dp.toPx()),
                 strokeWidth = 2.dp.toPx()
             )
         }
     }
 }
+
+internal const val VOLUME_BAR_SCALE = 1.25f
+
+/** Fyldets andel af sporet; over target rager det forbi målstregen på 0,8 (DS-02). */
+internal fun volumeBarFillFraction(planned: Int, target: Int): Float =
+    if (target <= 0) 0f else (planned / (target * VOLUME_BAR_SCALE)).coerceIn(0f, 1f)
 
 @Composable
 fun LedgerRowView(

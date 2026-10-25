@@ -73,6 +73,7 @@ import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
+import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
@@ -80,13 +81,14 @@ import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.formatMultiplier
-import com.example.mymenuapp.ui.components.muscleShortCode
+import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -513,8 +515,7 @@ private fun VolumeLedger(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Zero volume (${zeroRows.size}) · " +
-                                    zeroRows.joinToString(" ") { muscleShortCode(it.muscle) },
+                                text = zeroVolumeSummary(zeroRows.size),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
@@ -569,7 +570,7 @@ private fun InBandLine(s: VolumeCockpitViewModel.CockpitState) {
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = if (s.inBandCount == 1) "1 muscle in band" else "${s.inBandCount} muscles in band",
+                text = inBandSummary(s.inBandCount),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -583,13 +584,13 @@ private fun InBandLine(s: VolumeCockpitViewModel.CockpitState) {
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = "0 muscles in band",
+                text = inBandSummary(0),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = warnPalette.onTint
             )
         } else {
             Text(
-                text = "0 muscles in band",
+                text = inBandSummary(0),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
             )
@@ -754,3 +755,13 @@ private fun RestDaysCard(
         }
     }
 }
+
+// "In band" er tolerancebåndet fra VolumeTolerance, ikke et skøn (UX-11).
+internal fun inBandSummary(count: Int): String {
+    val muscles = if (count == 1) "1 muscle" else "$count muscles"
+    val tolerance = formatPercent((VolumeTolerance.FACTOR * 100).roundToInt())
+    return "$muscles in band (±$tolerance of target)"
+}
+
+internal fun zeroVolumeSummary(count: Int): String =
+    if (count == 1) "1 muscle with no volume" else "$count muscles with no volume"

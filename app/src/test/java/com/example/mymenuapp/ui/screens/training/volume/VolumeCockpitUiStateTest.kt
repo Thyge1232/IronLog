@@ -113,26 +113,26 @@ class VolumeCockpitUiStateTest {
     fun `kpi cards show block status and total targets`() {
         setContent(weekIndex = 0)   // ACC u. 1: uge 1 ER referencen → ingen baseline linje
         compose.onNodeWithText("Block Status").assertIsDisplayed()
-        compose.onNodeWithText("RPE\u00A07.0").assertIsDisplayed()
+        compose.onNodeWithText("RPE\u00A0@7").assertIsDisplayed()
         compose.onNodeWithText("Total Targets").assertIsDisplayed()
         compose.onNodeWithText("24 / 100").assertIsDisplayed()
         compose.onAllNodesWithText("sets").onFirst().assertIsDisplayed()
         compose.onNodeWithText("−76\u00A0sets").assertIsDisplayed()
         // uge 1 er referencen — der er ingen baseline linje at vise mod sig selv
-        compose.onNodeWithText("Baseline W1", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Week 1 target", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun `selecting another week shows the baseline reference line and updated badge`() {
         setContent(weekIndex = 0)
         // uge 1 ER referencen — ingen baseline linje før "Next week"-klikket
-        compose.onNodeWithText("Baseline W1", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Week 1 target", substring = true).assertDoesNotExist()
 
         compose.onNodeWithContentDescription("Next week").performClick()
         // uge 2 (index 1, ×1.25): planned 24 / target 111, delta -87
         compose.onNodeWithText("24 / 111").assertIsDisplayed()
         compose.onNodeWithText("−87\u00A0sets").assertIsDisplayed()
-        compose.onNodeWithText("Baseline W1: 100\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("Week 1 target: 100\u00A0sets").assertIsDisplayed()
     }
 
     // ── Rækkerne ─────────────────────────────────────────────────────────
@@ -152,7 +152,7 @@ class VolumeCockpitUiStateTest {
         // Assert delta FØR videre scroll: LazyColumn'en disposer rækker uden for vinduet.
         compose.onAllNodesWithText("−8 sets", useUnmergedTree = true)
             .onFirst().assertExists()
-        compose.onNodeWithText("1 muscle in band").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1 muscle in band (±20% of target)").performScrollTo().assertIsDisplayed()
     }
 
     // Kæde-/BAND-linjen er fjernet fra LedgerRowView ved ejerens beslutning 2026-08-26.
@@ -172,7 +172,7 @@ class VolumeCockpitUiStateTest {
     @Test
     fun `zero rows collapse into one group line`() {
         setContent()
-        compose.onNodeWithText("Zero volume (9) ·", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("9 muscles with no volume", substring = true).assertIsDisplayed()
         compose.onAllNodesWithText("0 sets").assertCountEquals(0)
     }
 
@@ -243,7 +243,7 @@ class VolumeCockpitUiStateTest {
     fun `both secondary tap targets are at least 48dp tall`() {
         setContent(editorHost = RecordingEditorHost())
 
-        val zeroGroup = compose.onNodeWithText("Zero volume (9) ·", substring = true)
+        val zeroGroup = compose.onNodeWithText("9 muscles with no volume", substring = true)
             .getUnclippedBoundsInRoot()
         assertTrue("ZERO VOLUME-linjen måler ${zeroGroup.height}", zeroGroup.height.value >= 48f)
 
@@ -259,7 +259,7 @@ class VolumeCockpitUiStateTest {
         setContent()
         compose.onNodeWithText("24 / 126").assertIsDisplayed()
         compose.onNodeWithText("−102\u00A0sets").assertIsDisplayed()
-        compose.onNodeWithText("Baseline W1: 100\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("Week 1 target: 100\u00A0sets").assertIsDisplayed()
     }
 
     /** Samme pille ved 393dp: der er plads til den fulde reference, så den forkortes ikke. */
@@ -269,6 +269,6 @@ class VolumeCockpitUiStateTest {
         setContent()
         compose.onNodeWithText("24 / 126").assertIsDisplayed()
         compose.onNodeWithText("−102\u00A0sets").assertIsDisplayed()
-        compose.onNodeWithText("Baseline W1: 100\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("Week 1 target: 100\u00A0sets").assertIsDisplayed()
     }
 }

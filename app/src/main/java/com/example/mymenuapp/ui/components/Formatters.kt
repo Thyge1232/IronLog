@@ -68,22 +68,6 @@ internal fun formatSignedKg(v: Double): String {
     return "$sign$magnitude KG"
 }
 
-// Kurateret 3-tegn-kode pr. muskel; exhaustive when tvinger kode for ny MuscleGroup.
-// BACK = "BCK" ("BAC" læses som et andet ord); øvrige = first-3 (uændret output).
-internal fun muscleShortCode(muscle: MuscleGroup): String = when (muscle) {
-    MuscleGroup.CHEST -> "CHE"
-    MuscleGroup.BACK -> "BCK"
-    MuscleGroup.SHOULDERS -> "SHO"
-    MuscleGroup.BICEPS -> "BIC"
-    MuscleGroup.TRICEPS -> "TRI"
-    MuscleGroup.QUADS -> "QUA"
-    MuscleGroup.HAMSTRINGS -> "HAM"
-    MuscleGroup.GLUTES -> "GLU"
-    MuscleGroup.CALVES -> "CAL"
-    MuscleGroup.CORE -> "COR"
-    MuscleGroup.FOREARMS -> "FOR"
-}
-
 /** "CHEST" → "Chest" — display-label. Regel 28: eksplicit Locale. */
 internal fun MuscleGroup.displayName(): String =
     name.lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }

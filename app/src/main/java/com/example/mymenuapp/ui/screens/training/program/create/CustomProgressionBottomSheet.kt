@@ -46,6 +46,8 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.horizontalFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
@@ -273,7 +275,7 @@ fun CustomProgressionBottomSheet(
                                     backoffChipBounds[pct] = left to (left + coords.size.width)
                                 },
                                 label = {
-                                    Text("${(pct * 100).roundToInt()} %")
+                                    Text(formatPercent(pct * 100))
                                 }
                             )
                         }
@@ -306,18 +308,18 @@ fun CustomProgressionBottomSheet(
                     PreviewRow(
                         label = "Top set",
                         value = buildString {
-                            append("1 × ${strategy.targetReps} @ ${rpeText(strategy.targetRpe)}")
+                            append("1 × ${strategy.targetReps} ${formatRpeTarget(strategy.targetRpe)}")
                             if (topWeight != null) append(" · ${formatWeight(topWeight)} kg")
                         }
                     )
                     PreviewRow(
                         label = "Back-offs",
                         value = if (backoff != null) {
-                            "${strategy.backoffSetCount} × ${backoff.reps} @ ${rpeText(backoff.rpe)} · ${formatWeight(backoff.weight)} kg"
+                            "${strategy.backoffSetCount} × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${formatWeight(backoff.weight)} kg"
                         } else {
-                            "${strategy.backoffSetCount} × ${strategy.targetReps} @ " +
-                                "${rpeText(ProgressionEngine.backoffRpe(strategy.targetRpe))} · " +
-                                "${(strategy.backoffPercentage * 100).roundToInt()} %"
+                            "${strategy.backoffSetCount} × ${strategy.targetReps} " +
+                                "${formatRpeTarget(ProgressionEngine.backoffRpe(strategy.targetRpe))} · " +
+                                formatPercent(strategy.backoffPercentage * 100)
                         }
                     )
                 }

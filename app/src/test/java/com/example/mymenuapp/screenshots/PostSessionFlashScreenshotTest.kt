@@ -164,6 +164,8 @@ class PostSessionFlashScreenshotTest {
             compose.onNodeWithText(label, useUnmergedTree = true).assertExists()
         }
         compose.onNodeWithText("57", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("vs same workout +3 min", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("83% of sets on plan", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("WORKOUT COMPLETE", useUnmergedTree = true).assertCountEquals(0)
     }
 
@@ -206,8 +208,10 @@ class PostSessionFlashScreenshotTest {
     fun `post session report with no completed sets`() {
         capture("post-session-report-no-sets", dark = false, state = noSets)
 
-        compose.onNodeWithText("No sets completed — nothing was recorded.", useUnmergedTree = true)
-            .assertExists()
+        compose.onNodeWithText("No sets recorded", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Workout complete", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("No sets completed — nothing was recorded.", useUnmergedTree = true)
+            .assertCountEquals(0)
         compose.onAllNodesWithText(
             "Nothing to compare against yet — this session sets the baseline",
             useUnmergedTree = true

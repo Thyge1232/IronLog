@@ -24,4 +24,36 @@ class FormattersTest {
     fun `negative value keeps the true minus after rounding`() {
         assertEquals("−1.3 KG", formatSignedKg(-1.26))
     }
+
+    @Test
+    fun `weight drops the trailing zero and groups thousands with Locale US`() {
+        assertEquals("7,243", formatWeight(7_243.0))
+        assertEquals("1,240.5", formatWeight(1_240.5))
+        assertEquals("1.25", formatWeight(1.25))
+        assertEquals("82", formatWeight(82.0))
+    }
+
+    @Test
+    fun `percent has no space and no trailing zero`() {
+        assertEquals("83%", formatPercent(83))
+        assertEquals("12.5%", formatPercent(12.5))
+        assertEquals("8%", formatPercent(8.0f))
+    }
+
+    @Test
+    fun `RPE is at-sign plus the number, integer when whole`() {
+        assertEquals("@8", formatRpeTarget(8.0f))
+        assertEquals("@8.5", formatRpeTarget(8.5f))
+    }
+
+    @Test
+    fun `count groups thousands with Locale US`() {
+        assertEquals("3,400", formatCount(3_400))
+    }
+
+    @Test
+    fun `multiplier keeps two decimals so 1_05 does not print as 1_0`() {
+        assertEquals("1.40", formatMultiplier(1.4f))
+        assertEquals("1.05", formatMultiplier(1.05f))
+    }
 }

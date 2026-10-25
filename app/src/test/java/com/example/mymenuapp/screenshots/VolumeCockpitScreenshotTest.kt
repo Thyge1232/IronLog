@@ -3,6 +3,7 @@ package com.example.mymenuapp.screenshots
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -95,6 +96,17 @@ class VolumeCockpitScreenshotTest {
 
     @Test
     fun `volume cockpit dark`() = capture("volume-cockpit-dark", dark = true)
+
+    @Test
+    fun `cockpit names the band tolerance and the zero volume count`() {
+        setContent(dark = false)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("2 muscles in band (±20% of target)", useUnmergedTree = true)
+            .assertExists()
+        compose.onNodeWithText("1 muscle with no volume", useUnmergedTree = true)
+            .assertExists()
+    }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
     @Test

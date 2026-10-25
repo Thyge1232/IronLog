@@ -7,11 +7,12 @@ import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import java.util.Locale
 
 // Loader and ViewModel must agree: `isCompleted` picks this over [buildTargetDisplay].
 internal fun completedSummary(sets: List<SetInput>): String? {
@@ -65,7 +66,7 @@ internal fun buildTargetDisplay(
         // two different numbers. Without it, "reps" has to spell out what the bare figure is.
         val plan = prescribedWeight?.takeIf { it > 0.0 }
             ?.let { "${formatWeight(it)}×${strategy.targetReps} @${formatRpe(strategy.targetRpe)}" }
-            ?: "${strategy.targetReps} reps @ ${formatRpe(strategy.targetRpe)}"
+            ?: "${strategy.targetReps} reps ${formatRpeTarget(strategy.targetRpe)}"
         return "${if (isDeload) "Deload " else ""}Plan: $plan"
     }
     if (strategy is ProgressionStrategy.DoubleProgression) {
@@ -75,7 +76,7 @@ internal fun buildTargetDisplay(
         return if (anchor != null) {
             "${deloadPrefix}Plan: ${formatWeight(anchor)}×$range @${formatRpe(strategy.targetRpe)}"
         } else {
-            "${deloadPrefix}$range reps @ ${formatRpe(strategy.targetRpe)}"
+            "${deloadPrefix}$range reps ${formatRpeTarget(strategy.targetRpe)}"
         }
     }
     return null
@@ -91,7 +92,7 @@ internal fun setRoleLabel(setNumber: Int, strategy: ProgressionStrategy?): SetRo
     } else {
         SetRoleLabel(
             title = "Back-off",
-            subtitle = "set $setNumber · ${backoffPercentText(backoff.backoffPercentage)} %"
+            subtitle = "set $setNumber · ${formatPercent(backoff.backoffPercentage * 100)}"
         )
     }
 }
@@ -100,11 +101,8 @@ internal fun backoffTargetSuffix(strategy: ProgressionStrategy?): String? {
     val backoff = strategy as? ProgressionStrategy.RpeAuto ?: return null
     if (backoff.backoffSetCount <= 0) return null
     return "· then ${backoff.backoffSetCount} back-offs at " +
-        "${backoffPercentText(backoff.backoffPercentage)} %"
+        formatPercent(backoff.backoffPercentage * 100)
 }
-
-private fun backoffPercentText(percentage: Float): String =
-    String.format(Locale.US, "%.0f", percentage * 100)
 
 // Only BLOCK_DEFAULT bends to the week; CUSTOM and named presets are the lifter's choice (rule 24).
 internal fun adjustStrategyForBlock(
