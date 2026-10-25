@@ -71,7 +71,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | **Indhold** | `WorkoutSessionScreen.kt:61` (kaldes fra `WorkoutCalendarScreen.kt:713`, kun ved `"ACTIVE"`) |
 | **Komponenter** | `WorkoutSessionComponents.kt` (202 l. — `EmptyStateLayout`, `BackupAgeLine`), `PostSessionFlashScreen.kt` (914 l. — `PostSessionFlashScreen`), `ExerciseNotesSheet.kt` (337 l. — `ExerciseNotesSheet`), `PostWorkoutSurveySheet.kt` (390 l. — `PostWorkoutSurveyDialog`), `ExerciseGridCard.kt` (447 l. — `ExerciseGridCard`, `ExerciseSetCounterBadge`), `WorkoutSetRowComponents.kt` (536 l. — `UnifiedSetRow`, `SwipeAdjustCell`, `SetActionPill`), `WorkoutCalendarComponents.kt`, `DateStrip.kt` |
 | **Ark** | `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `MuscleTargetEditorSheet` (hostes her — filen bor i volume-pakken siden FUS-1), `TemplatePickerBottomSheet` (i `WorkoutCalendarComponents.kt:194`) |
-| **ViewModel** | `WorkoutSessionViewModel.kt` (2.650 l., **15 injicerede afhængigheder**; state i `WorkoutSessionState.kt`, rene funktioner i `WorkoutSessionLogic.kt`, sæt-persistens i `WorkoutSetUpdates.kt`, side-cache/uiMeta i `WorkoutSessionViewSupport.kt`) |
+| **ViewModel** | `WorkoutSessionViewModel.kt` (3.438 l., **15 injicerede afhængigheder**) |
 | **Sideindlæsning** | `WorkoutPageLoader.kt` — `interface` + `DefaultWorkoutPageLoader`, bundet i `di/PageLoaderModule.kt` |
 | **Byggere / caches** | `WorkoutPageBuilders.kt`, `PageSupportCaches.kt` (5 caches, delt mellem loader og VM) |
 | **Repositories** | `LoggingRepository`, `WorkoutRepository`, `ExerciseRepository`, `ProgramRepository`, `TrainingProgramRepository`, `MuscleGroupTargetRepository`, `AnalyticsRepository`, `UserPreferencesRepository` |
@@ -84,7 +84,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Rute** | Ingen egen — fuldskærms-overlay fra builderen (`uiState.showVolumeCockpit`). Feature-flaget `volumeCockpitEnabled` er slettet (FUS-9a) — cockpittet åbnes altid |
-| **Skærm** | `ui/screens/training/volume/VolumeCockpitScreen.kt` (756 l. + `VolumeCockpitPanels.kt` (358 l. — KPI, info-dialog, sæt-ark; S2) + `CycleStrip.kt`, `LedgerRowView.kt`, `RestDaysValue.kt`, `MuscleTargetEditorSheet.kt` — flyttet hertil FUS-1 og hostet af skærmen; `BaselinesFold.kt` og `RestDaysSheet.kt` slettet FUS-9b / FUS-2) |
+| **Skærm** | `ui/screens/training/volume/VolumeCockpitScreen.kt` (970 l. + `CycleStrip.kt`, `LedgerRowView.kt`, `RestDaysValue.kt`, `MuscleTargetEditorSheet.kt` — flyttet hertil FUS-1 og hostet af skærmen; `BaselinesFold.kt` og `RestDaysSheet.kt` slettet FUS-9b / FUS-2) |
 | **ViewModel** | `VolumeCockpitViewModel` (`@HiltViewModel`, SavedStateHandle-persisted view-state: uge/mode/expanded — fold/surface/frozen slettet FUS-9b) |
 | **Hosts** | `domain/volume/VolumeCockpitHost` (læsning: `programInputs: Flow<ProgramVolumeInputs>`) + `ui/.../volume/VolumeCockpitEditorHost` (valgfri builder-evner: rest days, baselines/targets, uge — `setProgramWeekIndex`, `updateSlotSets` m.fl.) — implementeret af `ProgramBuilderViewModel` |
 | **Domain** | `domain/volume/` (8 filer): `PlannedVolumeCalculator` (ledger + Gate2Port), `EffectiveWeeklyTarget` (target-funktionen, D1-delegation), `RotationFactor`, `VolumeTolerance` (band), `VolumeChain` (+fabrik), `CyclePlan`, `VolumeLedger` (inputs), `VolumeCockpitHost` |
@@ -96,7 +96,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` (629 l.) → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
-| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (837 l.) + `ProgramBuilderHeader.kt` (237 l. — header, navnefelt, periode-chip; S2) + `ProgramBuilderGridAndSheets.kt` (285 l.) + `ProgramBuilderSheets.kt` (982 l. — `ProgressionStrategySheet`, `ProgramPeriodizationSheet`, blokskifte-dialog) → `ProgramBuilderViewModel.kt` (995 l.) |
+| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (1.092 l.) + `ProgramBuilderDayHeader.kt` (227 l. — `DayHeader`) + `ProgramBuilderGridAndSheets.kt` (714 l. — `ExerciseGridRow`, `GridCell`, `BackoffSetsInfoDialog`) + `ProgramBuilderSheets.kt` (487 l. — `ProgressionStrategySheet`, `ProgramPeriodizationSheet`) → `ProgramBuilderViewModel.kt` (1.169 l.) |
 | **`programId = -1L`** | betyder "nyt program" — `NavHost` kalder `resetForNewProgram()`, ellers `loadProgram(id)` (`TrainingProgramNavHost.kt:88-93`) |
 | **Progression** | `ProgressionUtils.kt` — `resolveProgressionPreset`, `createBlockDefaultJsonForWeek`, `createHitStandardJson`, `createStraightSetsJson`. **Bruges også fra log-pakken** |
 | **Ark** | `CustomProgressionBottomSheet.kt` (418 l.), `ProgramPeriodizationSheet` (i `ProgramBuilderSheets.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
@@ -106,19 +106,19 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 
 | | |
 |---|---|
-| **Skærm** | `ProgressScreen.kt` (rute `Screen.Analytics`; `AnalyticsScreen.kt` slettet runde 5) + `LogBodyweightSheet.kt` (Whole body "Log weight") + `KeyLiftPickerSheet.kt` (Key lifts "Edit") |
-| **ViewModel** | `AnalyticsViewModel.kt` (471 l., 7 afhængigheder inkl. `TimeSource`; død state slettet runde 6) — dækket af `AnalyticsViewModelTest` |
-| **Domain** | `AnalyticsCalculator`, `PrCalculator`, `StrengthTrend`, `RelativeStrength`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `BlockVerdictCalculator`, `AxisScale`, `HardSetConstants` |
-| **Data** | `AnalyticsRepository` (439 l.) → `AnalyticsDao` (495 l., næsten kun `@Query` med projektioner) |
+| **Skærm** | `AnalyticsScreen.kt` (2.372 l.) + `AnalyticsHeaderAndKpiComponents.kt` + `LogBodyweightSheet.kt` + `KeyLiftPickerSheet.kt` |
+| **ViewModel** | `AnalyticsViewModel.kt` (1.243 l., 8 afhængigheder) — dækket af `AnalyticsViewModelTest` (`BlockOutcomeLoader` fjernet i `f8dfec5`) |
+| **Domain** | `AnalyticsCalculator`, `PrCalculator`, `OneRmTrendCalculator`, `StrengthTrend`, `ReadinessAdvisor`, `ReadinessTrend`, `WellnessSignal`, `FormGapCalculator`, `RelativeStrength`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`, `SessionDurationCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `BlockOutcome` (kun `NBSP`), `AxisScale`, `HardSetConstants` |
+| **Data** | `AnalyticsRepository` (920 l.) → `AnalyticsDao` (780 l., næsten kun `@Query` med projektioner) |
 | **Diagrammer** | Vico (`com.patrykandpatrick.vico:compose-m3:2.1.3`) |
-| **Tests** | Domain-testene ovenfor + `AnalyticsViewModelTest`, `AnalyticsAccessibilityTest`, `BlockVerdictCalculatorTest`, `AnalyticsRepositoryTest` + Roborazzi `ProgressScreen`-klasser |
+| **Tests** | Domain-testene ovenfor + `AnalyticsViewModelTest`, `AnalyticsAccessibilityTest`, `OverallCardTest`, `AnalyticsRepositoryTest` + Roborazzi-klasser (`AnalyticsScreenScreenshotTest`, `OverallCardScreenshotTest`, `RelativeStrengthCardScreenshotTest`, `ReadinessLegendScreenshotTest`, `LargeFontWrapScreenshotTest`) |
 
 ### AI-EKSPORT (fra Analytics og Settings — **ikke** en fane)
 
 | | |
 |---|---|
 | **Rute** | `Screen.AiExport(programId)` — kaldes altid med `-1L` fra begge kaldssteder |
-| **Skærm/VM** | `AiExportScreen.kt` (456 l.) + `AiExportSections.kt` (777 l.) + `AiExportUiState.kt` + `FullPromptSheet.kt` + `CustomDateRangeSheet.kt` + `AiExportExercisePickerSheet.kt` + `MetricHelpSheet.kt` → `AiExportViewModel.kt` (670 l., **11 afhængigheder**; `loadData`-beregning i `AiExportDataLoader.kt`) |
+| **Skærm/VM** | `AiExportScreen.kt` (1.193 l.) + `FullPromptSheet.kt` + `CustomDateRangeSheet.kt` + `AiExportExercisePickerSheet.kt` + `MetricHelpSheet.kt` → `AiExportViewModel.kt` (987 l., **11 afhængigheder**) |
 | **Prompt** | `domain/ai/AiReportEngine.kt` (988 l.) + `ExportConfig.kt` + `AiReportInputs.kt` |
 | **Retur-vej** | Modellens svar indsættes som tekst → `domain/ai/AiPatchParser` → `AiPatchValidator` → `ValidatedAiPatch` |
 | **Udgang** | Clipboard + `Intent` (`ExportEvent.CopyAndOpenChatGpt` / `…Gemini` / `SharePrompt`) — **appen kalder ingen AI-API** |
@@ -246,11 +246,11 @@ forhindrer appen i at starte. `MigrationTest` er den eneste beskyttelse, og den 
 
 ## 5. Øvrige lag
 
-**`domain/` (35 filer inkl. `domain/ai/` og `domain/volume/`, heraf 21 i rodpakken) — rent, ingen Android-import undtagen `TimerManager`.**
+**`domain/` (36 filer inkl. `domain/ai/` og `domain/volume/`, heraf 25 i rodpakken) — rent, ingen Android-import undtagen `TimerManager`.**
 Overvejende `object` med rene funktioner: `ProgressionEngine`, `AnalyticsCalculator`, `PrCalculator`,
-`OneRMCalculator`, `SetMetricsCalculator`, `RotationCalculator`,
-`RelativeStrength`, `StrengthTrend`, `BlockVerdictCalculator`, `WorkCapacityCalculator`, `TrainingFrequencyCalculator`,
-`RpeAdherenceCalculator`, `ActualRepPrCalculator`,
+`OneRMCalculator`, `SetMetricsCalculator`, `RotationCalculator`, `ReadinessAdvisor`, `ReadinessTrend`, `WellnessSignal`,
+`FormGapCalculator`, `RelativeStrength`, `StrengthTrend`, `BlockOutcome` (kun `NBSP`), `WorkCapacityCalculator`, `TrainingFrequencyCalculator`,
+`SessionDurationCalculator`, `RpeAdherenceCalculator`, `ActualRepPrCalculator`, `OneRmTrendCalculator`,
 `AxisScale`, `HardSetConstants`, samt `domain/ai/` (`AiPatchDomain`, `AiPatchParser`, `AiPatchValidator`) og `domain/volume/` (8 filer).
 Undtagelser: `TimerManager` (klasse med egen `CoroutineScope`, `@Inject`), `TimeSource` (interface),
 `ProgressionStrategy` (sealed interface), `BlockType`/`WeekConfig` (periodiseringsregler).
@@ -348,11 +348,11 @@ frem for `libs.*` (Room, DataStore, Vico, reorderable, hilt-navigation-compose).
 
 ---
 
-## 9. Struktur (mapper og kode; Argon ejer, `AGENTS.md` §1)
+## 9. Struktur (mapper og kode; Orkestratoren ejer, `AGENTS.md` §1)
 
 **Mapper:** repo-roden har kun build-filer og `AGENTS.md`/`DESIGN.md`/`PRODUCT.md`; scripts ligger i `tools/`. `docs/<skærm>/` har kun hovedbøgerne (`owner_decisions`, `implementation_log`, `qa-report`, `review-evidence`) + undermapperne `handoffs/`, `screenshots/`, `dumps/` — ingen løse billeder eller XML. Tværgående komponent-handoffs: `docs/komponenter/handoffs/`. Én mappe pr. skærm (genbrug eksisterende navn). Udtrukne Compose-filer ligger i skærmens egen pakke; fælles komponenter i `ui/components/`.
 
-**Kode:** mappe = `package` (ingen afvigelser); filnavn = `PascalCase.kt` uden mellemrum; `data/` har ingen Compose/ViewModels, `domain/` ingen Android-/Compose-imports (motorer som `AiReportEngine` hører i `domain/`), `ui/screens/<skærm>/` har skærmen, dens ViewModel og udtrukne sektioner, `ui/components/` kun komponenter brugt af ≥ 2 skærme. Argon tjekker strukturen ved hver fletning og retter afvigelser som ren flyt-commit.
+**Kode:** mappe = `package` (ingen afvigelser); filnavn = `PascalCase.kt` uden mellemrum; `data/` har ingen Compose/ViewModels, `domain/` ingen Android-/Compose-imports (motorer som `AiReportEngine` hører i `domain/`), `ui/screens/<skærm>/` har skærmen, dens ViewModel og udtrukne sektioner, `ui/components/` kun komponenter brugt af ≥ 2 skærme. Orkestratoren tjekker strukturen ved hver fletning og retter afvigelser som ren flyt-commit.
 
 ## Vedligeholdelse
 

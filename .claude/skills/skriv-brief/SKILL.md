@@ -40,4 +40,4 @@ En brief er den eneste kontekst subagenten får. Hvert token i den betales igen 
 - Bede om "rapport over hvad du gjorde" uden henvisning til et svarformat.
 - Sende screenshots eller hele billeder; beskær først (`ui-measure`).
 - Bede en subagent læse `AGENTS.md`: Claude-subagenter og opencode indlæser den selv. Henvis til et afsnit ved navn, når et krav skal pege på en regel.
-- Bede revieweren genkøre målinger, briefen allerede citerer (`Målt af Argon`).
+- Bede revieweren genkøre målinger, briefen allerede citerer (`Målt af Orkestratoren`).

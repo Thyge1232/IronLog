@@ -37,7 +37,7 @@ while IFS= read -r l; do printf '  %s\n' "$l"; hits=$((hits+1)); done < <(
   grep -rnE "^\| *[A-Za-z0-9./ -]+ *\| *(FAIL|RISK|CANNOT VERIFY|PARTIAL)" "${ACTIVE_LEDGER_FILES[@]}" 2>/dev/null \
     | grep -v "LUKKET" | cut -c1-160)
 
-section "Token-budget: Aktive filer over linjeloft (Argons arkiveringspligt)"
+section "Token-budget: Aktive filer over linjeloft (Orkestatorens arkiveringspligt)"
 budget_warnings=0
 check_cap() {
   local file="$1" max="$2"

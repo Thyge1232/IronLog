@@ -1,6 +1,6 @@
 # Logik-inventar — progression, periodisering, volumen, Finish (RD-R2, RD-R3)
 
-Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, stikprøve 10 regler (opencode DeepSeek, 7/10; 3 rettet og efterprøvet af Argon), alle `[UMÅLT]` erstattet af test `fil:linje` eller `[UTESTET]` (trin 0.1). Version 3 (2026-10-23, trin 0.2): 17 karakteriseringstests; tilbage `[UTESTET]`: PR-04-sortering (spor C), `drainToggleDbChannel`. Trin 0.2 skriver karakteriseringstests for `[UTESTET]`. Teststier relative til `app/src/test/java/com/example/mymenuapp/`; kodestier relative til `app/src/main/java/com/example/mymenuapp/`.
+Version 2 (Orkestratoren 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, stikprøve 10 regler (opencode DeepSeek, 7/10; 3 rettet og efterprøvet af Orkestratoren), alle `[UMÅLT]` erstattet af test `fil:linje` eller `[UTESTET]` (trin 0.1). Version 3 (2026-10-23, trin 0.2): 17 karakteriseringstests; tilbage `[UTESTET]`: PR-04-sortering (spor C), `drainToggleDbChannel`. Trin 0.2 skriver karakteriseringstests for `[UTESTET]`. Teststier relative til `app/src/test/java/com/example/mymenuapp/`; kodestier relative til `app/src/main/java/com/example/mymenuapp/`.
 
 ## 1. Progressionsstrategi (pr. slot)
 
@@ -88,7 +88,7 @@ Version 2 (Argon 2026-10-22, `main` @ `94a9aeb`): linjer i §7 efterprøvet, sti
 
 Testantal i kernefilerne: `ProgressionEngineTest` 31, `BlockTypeTest` 11, `ProgressionPresetResolutionTest` 6, `LoggingRepositoryTest` 26, `RotationCalculatorTest` 16, `RotationFactorTest` 6, `AnalyticsCalculatorTest` 30 (grep `@Test`, 2026-10-22). Tidligere nævnt "ca. 387" var alle `@Test` i filer, der refererer til motoren, ikke kernefilerne.
 
-## 9. Dækning i målbillede v3 (Argon 2026-10-24; `docs/redesign/handoffs/maalbillede-v3/`)
+## 9. Dækning i målbillede v3 (Orkestratoren 2026-10-24; `docs/redesign/handoffs/maalbillede-v3/`)
 
 | Regel | Tavle | Status |
 |---|---|---|

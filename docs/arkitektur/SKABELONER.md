@@ -4,7 +4,7 @@
 
 ---
 
-## 1. Subagent-Brief (`Argon → Flash` via opencode, maks. 25 linjer)
+## 1. Subagent-Brief (`Orkestratoren → Flash` via opencode, maks. 25 linjer)
 
 Giv **stier og linjenumre**, aldrig kodeuddrag eller lange forklaringer i prompten:
 
@@ -36,7 +36,7 @@ Samling og token-standarder: skill `skriv-brief`. Briefens første linje henvise
 
 ---
 
-## 2. Subagent-Aflevering (`Flash → Argon`, maks. 20 linjer; én linje pr. punkt)
+## 2. Subagent-Aflevering (`Flash → Orkestratoren`, maks. 20 linjer; én linje pr. punkt)
 
 Ingen indledning eller afslutning uden for disse 4 punkter:
 
@@ -118,13 +118,13 @@ Kun tabeller og målte tal (`ui-measure`). Ingen kodeblokke, ingen essays:
 
 ---
 
-## 7. Reviewer-Brief (`Argon → frisk reviewer`: ny `opencode run`-session, maks. 20 linjer)
+## 7. Reviewer-Brief (`Orkestratoren → frisk reviewer`: ny `opencode run`-session, maks. 20 linjer)
 
 ```markdown
 Læs først .agents/skills/review-gren/SKILL.md (base <hash>, builder-hash <hash>).
 Grene (<kun test | UI | domæne>; formål: <1 sætning + ID'er>):
 - `<worktree>` / `agents/<slug>`: `<filer>` (<+N tests / ændring>).
-Målt af Argon (gentag ikke): compile grøn; `<TestKlasse>` <N> grønne; mutation af <regel> gav <N> røde; detect_antipatterns <OK | hits>.
+Målt af Orkestratoren (gentag ikke): compile grøn; `<TestKlasse>` <N> grønne; mutation af <regel> gav <N> røde; detect_antipatterns <OK | hits>.
 Facit: <tavle/handoff:linjer>.
 Grenens egne risici (ud over skillens faste tjek):
 1. <fx test asserter reglen og ikke `any()`>.
@@ -134,7 +134,7 @@ Aflevering: §8.
 
 ---
 
-## 8. Review-Dom (`frisk reviewer → Argon`, maks. 15 linjer)
+## 8. Review-Dom (`frisk reviewer → Orkestratoren`, maks. 15 linjer)
 
 ```markdown
 | Gren | Dom | Rettelse (commit) | KRÆVER GRADLE |
@@ -162,7 +162,7 @@ Aflevering ≤ 30 linjer: tabel `# | Punkt | Kode OK | Beskrivelse OK | Test OK 
 
 ---
 
-## 10. Status til ejeren (Argon → ejer; ≤ 6 linjer eller én tabel)
+## 10. Status til ejeren (Orkestratoren → ejer; ≤ 6 linjer eller én tabel)
 
 ```markdown
 | Spor/gren | Status | Målt |

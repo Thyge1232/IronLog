@@ -24,7 +24,7 @@ Kør hver rolle som en subagent, der som sin første handling invokerer sin skil
 | PLAN, IMPLEMENT, FIX | "Invokér skill `ui-builder`, og kør derefter ..." | `.agents/skills/ui-builder/` |
 | QA | "Invokér skill `ux-qa`, og kør derefter ..." | `.agents/skills/ux-qa/` |
 
-Brug en subagent med isoleret kontekst (`ux-review` og `ux-qa` på **Argon** (`Model: "inherit"` / `"pro"`), al implementering i `ui-builder`, `domain-builder` og `testing` på **Flash** (`Model: "flash"`)). Det er subagenten der giver den koldstart hele
+Brug en subagent med isoleret kontekst (`ux-review` og `ux-qa` på **Orkestratoren** (`Model: "inherit"` / `"pro"`), al implementering i `ui-builder`, `domain-builder` og `testing` på **Flash** (`Model: "flash"`)). Det er subagenten der giver den koldstart hele
 pipelinen bygger på — den starter uden din kontekst, så alt hvad den skal vide, skal stå på disk
 eller i prompten. Giv den **stier, ikke uddrag.**
 

@@ -123,7 +123,8 @@ en dræbt proces kan genskabe både hviletimer og sessionens starttidspunkt.
 
 | Komponent | Hvorfor det er centralt |
 |---|---|
-| `WorkoutSessionViewModel.kt` (2.650 l., **15 afhængigheder**, 59 offentlige funktioner) | Ejer hele LOG-skærmen: sidecache, aktivt input, numpad, timer, survey, undo, reorder, kopiering. Rører du dens konstruktør, brækker `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest` og `IronLogScaffold.kt:103` |
+| `WorkoutSessionViewModel.kt` (3.438 l., **15 afhængigheder**, 59 offentlige funktioner) | Ejer hele LOG-skærmen: sidecache, aktivt input, numpad, timer, survey, undo, reorder, kopiering. Rører du dens konstruktør, brækker `WorkoutSessionViewModelTest`, `WorkoutSessionPageTest` og `IronLogScaffold.kt:103` |
+| `AnalyticsScreen.kt` (3.765 l.) | Projektets største fil. `AnalyticsViewModel` (1.243 l., 8 afhængigheder) dækkes af `AnalyticsViewModelTest` |
 | `LoggingRepository` (694 l.) | Alle skrivninger til en session. Seks `db.withTransaction`-blokke. Brugt af 2 VM'er + loaderen |
 | `AnalyticsRepository` (920 l.) + `AnalyticsDao` (780 l.) | Alle tal på Whole Body OG i AI-eksporten. `IMPORT_CUTOFF = 2026-04-23` gælder hver forespørgsel der kræver `isCompleted` |
 | `di/DatabaseModule.kt` | Databasen, 6 DAO'er og `@Named("ironlog_json") Json`. `Json`-konfigurationen bestemmer, om `progressionStrategyJson` overhovedet kan afkodes |
@@ -144,7 +145,9 @@ Adskilt i **fakta** (målt) og **inferens** (min tolkning).
 **Lagbrud: `domain/` importerer opad.**
 `domain/AnalyticsCalculator.kt:3` importerer `ui.screens.training.log.ExerciseWithSets` — en
 UI-model. Da `WorkoutSessionViewModel` samtidig bruger `AnalyticsCalculator`, er der en ægte
-tovejsafhængighed mellem de to filer. Kotlin tillader det inden for ét modul —
+tovejsafhængighed mellem de to filer. Tilsvarende importerer `domain/ReadinessAdvisor.kt:3`
+`StagnationStatus`/`StagnationTrigger`/`StagnationReading`, der er erklæret i
+`data/repository/AnalyticsRepository.kt` (`domain/BlockOutcome.kt` blev reduceret til `NBSP` i `f8dfec5`). Kotlin tillader det inden for ét modul —
 det ville brække med det samme, hvis `domain` blev et selvstændigt Gradle-modul.
 
 **ViewModel springer repository-laget over.**
@@ -223,7 +226,8 @@ Rangeret efter forholdet mellem risiko og indsats. **Ingen af dem er en byggeopg
 4. **Beslut om `firebase-ai` skal blive.** Enten er den planlagt (skriv det ned), eller også er
    den en ubrugt afhængighed i APK'en.
 5. ~~**Giv `AnalyticsViewModel` en testklasse.**~~ *(Udført: `AnalyticsViewModelTest.kt` tilføjet i `a2a4c3e`/`bc5110f`).*
-6. ~~**Flyt `StagnationStatus`/…**~~ *(Udgået: typerne slettet i runde 6 F, `9f066c8`).*
+6. **Flyt `StagnationStatus`/`StagnationTrigger`/`StagnationReading` til `domain/`** — så peger
+   `domain` ikke længere ind i `data.repository`. Rent flyt af erklæringer.
 7. **Flyt de tre fejlplacerede filer** så pakke og mappe stemmer. Kosmetisk, men det er den
    faldgrube der koster mest tid for en agent der søger på sti.
 

@@ -68,7 +68,7 @@
 | S046 | `copy-history-expanded-light.png` | Copy workout — udvidet | Vise udvidet session | Visuelt identisk med S045 | S045 | **Filerne er byte-identiske (SHA256); udvidet tilstand kan ikke vurderes.** |
 | S047 | `backup-age-line-light.png` | Backup-statuslinje | Vise backup-urgens | RECENT/DUE/OVERDUE/CRITICAL/NEVER, "Last backup X days ago", BACK UP | S020, S041 | God eskalering via tekst + farve; ikke farve alene. |
 | S048 | `configure-volume-footer-light.png` | Weekly set targets | Justere sætmål pr. muskel | Muskelrækker med eye-ikon, baseline → target, steppers, forklaring, Undo/Save all | S027, S037 | Eye-ikonets funktion og on/off-state er uklar. Meget teksttung footer. |
-| S049 | `volume-cockpit-light.png` | Volume cockpit — udfyldt | Følge volumen pr. muskel og blok | Cycle & block, 10-dages bar chart, uge-vælger, Block Status, Total Targets, Volume ledger, Zero volume, Rest days | S027, S050–S054 | Stærkeste udtryk for produktets instrumentidentitet. Jargon og tal-logik kræver forklaring. |
+| S049 | `volume-cockpit-light.png` | Volume cockpit — udfyldt | Følge volumen pr. muskel og blok | Cycle & block, 10-dages bar chart, uge-vælger, Block Status, Total Targets, Volume ledger, Zero volume, Rest days | S027, S050–S054 | Stærkeste udtryk for produktets instrumentidentitet. Jorkestratoren og tal-logik kræver forklaring. |
 | S050 | `volume-cockpit-empty-light.png` | Volume cockpit — tom | Håndtere ingen synlige muskler | 7-dages rotation, Block ×1.10, "No volume targets until muscles are added", "No muscles visible — Unhide muscles", Rest days Auto | S048, S049 | Modstridende forklaring (tilføj vs. unhide) og ingen direkte handling. |
 | S051 | `volume-cockpit-fit-light.png` | Volume cockpit — over/under target | Vise fit-tilstand | Back 21/16 "+5 above target", Chest 12/16, Total Targets 49/126 | S049 | Over-target vises som fuld bar + grå tekst; ikke visuelt distinkt fra "fuldført". |
 | S052 | `volume-cockpit-light-large-font.png` | Volume cockpit — stor tekst | Teste tekstskalering | Samme som S049 med større typografi; uge-pillen wrapper til to linjer | S049 | Holder generelt; kræver fuld skærmtest for chart, steppere og zero-volume-række. |
@@ -639,6 +639,6 @@ Indtil da fungerer dette register som den konsoliderede syntese. De vigtigste tv
 
 1. **Identitet:** Appen har en troværdig "træningsinstrument"-identitet i volume cockpit, progress og rapporten, men kerne-sessionen og de generiske lister er monokrome og skabelonprægede.
 2. **Hierarki:** FAB-overlap, svage tomheds-CTAs, dæmpede programtitler i dark og blandede selected states svækker fokus.
-3. **Sprog:** Stærk domæneterminologi (e1RM, hard sets, block, RPE) men også jargon og uforklarede tal ("in band", 126 vs. 140, BCK BIC…).
+3. **Sprog:** Stærk domæneterminologi (e1RM, hard sets, block, RPE) men også jorkestratoren og uforklarede tal ("in band", 126 vs. 140, BCK BIC…).
 4. **System:** Dark er en reel re-mapping, men primærknapper, selektionsfarver, tekstfelter og talformatering er ikke standardiseret.
 5. **Bevar:** Scallop-badge, rest-timer, sætstatus, cockpit, large-font, AI review-før-apply, destruktive dialoger og backup-urgens.

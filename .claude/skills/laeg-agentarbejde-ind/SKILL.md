@@ -1,13 +1,13 @@
 ---
 name: laeg-agentarbejde-ind
-description: Argons faste vej fra en afleveret agents/<slug>-gren til main i IronLog — mål grenen (compile, berørte tests, mutation), frisk Flash-reviewer der selv retter småfejl, sekventiel fletning med compile, fuld port og oprydning. Brug HVER gang en subagent melder færdig, ved "land det", "flet agentgrenen" eller før git merge --no-ff agents/<slug>.
+description: Orkestatorens faste vej fra en afleveret agents/<slug>-gren til main i IronLog — mål grenen (compile, berørte tests, mutation), frisk Flash-reviewer der selv retter småfejl, sekventiel fletning med compile, fuld port og oprydning. Brug HVER gang en subagent melder færdig, ved "land det", "flet agentgrenen" eller før git merge --no-ff agents/<slug>.
 ---
 
-# Læg agentarbejde ind (IronLog, Argon)
+# Læg agentarbejde ind (IronLog, Orkestratoren)
 
 En builders aflevering er en påstand. Reglerne (frisk reviewer, reviewer-fordeling efter diff, ingen samtidig Gradle, compile efter hver fletning, goldens) står i `AGENTS.md` §3 og gentages ikke her.
 
-## 1. Mål runden (Argon, ét Gradle-kald efter fletning; ejer 2026-10-24)
+## 1. Mål runden (Orkestratoren, ét Gradle-kald efter fletning; ejer 2026-10-24)
 
 1. **Aflevering:** sidste `"type":"text"` i `oc-<slug>.jsonl`. Mangler den (fx `ECONNRESET` efter commit), mål grenen alligevel: `git log <base>..`, `git status --short`.
 2. **Ingen Gradle pr. gren:** reviewer spawnes direkte på afleveringen (§2); kompileringsfejl fanges af porten i §3.
@@ -22,7 +22,7 @@ Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt
 ## 3. Flet, port og hovedbøger
 
 1. `git merge --no-ff -q agents/<slug>` for alle reviewede grene.
-2. Derefter ét kald: `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue`; rød compile/test → Argon retter på målgrenen og kører igen; derefter mutationer (§1.4), derefter skill `levering-og-efterproevning` §2 (hovedbøger, `baseline.md`, `START-HER.md`).
+2. Derefter ét kald: `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue`; rød compile/test → Orkestratoren retter på målgrenen og kører igen; derefter mutationer (§1.4), derefter skill `levering-og-efterproevning` §2 (hovedbøger, `baseline.md`, `START-HER.md`).
 3. Nye og ændrede goldens beskæres og ses før optagelse (`ui-measure`/PIL): K1 havde sæt-cellen tegnet uden for lærredet, PASS fra to reviewere, kun fanget visuelt.
 4. Ingen ændrede goldens, hvor ændring var ventet: find årsagen, før det kaldes grønt (fx `LocalBottomBarPadding` 0dp i tests).
 

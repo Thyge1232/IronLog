@@ -14,7 +14,7 @@ Kilde: `docs/redesign/ux-review-register.md` (53 fund: ID 2, GEN 2, UI 21, UX 13
 | Gennemførte sæt (UI-02) | Koden dæmper allerede; fejlen er light-kontrast | `WorkoutSetRowComponents.kt:445,453` |
 | Feltfamilier (DS-04/DS-10) | **Reel** — tre familier | `IronLogTextField.kt:73`, `ProgramBuilderHeader.kt:110,126` |
 | Testhul | **Reelt** — `copy-history-expanded-*` er byte-identisk med `copy-history-*` | `app/src/test/screenshots/` |
-| Testtal/goldens | Arvet fra `START-HER.md`: 1112/110 @ `19083f9`, 127 goldens — ikke målt af Argon i denne session | `docs/baseline.md` |
+| Testtal/goldens | Arvet fra `START-HER.md`: 1112/110 @ `19083f9`, 127 goldens — ikke målt af Orkestratoren i denne session | `docs/baseline.md` |
 
 ## 2. Spor
 

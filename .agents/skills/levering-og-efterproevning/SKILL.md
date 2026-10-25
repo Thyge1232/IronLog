@@ -1,9 +1,9 @@
 ---
 name: levering-og-efterproevning
-description: Argons afslutning af en runde i IronLog — fuld port én gang, målt testtal, kontrafaktisk kontrol, hovedbøger og baseline i samme commit, faktapåstande slået op i docs/. Brug HVER gang en opgave eller runde meldes færdig til ejeren.
+description: Orkestatorens afslutning af en runde i IronLog — fuld port én gang, målt testtal, kontrafaktisk kontrol, hovedbøger og baseline i samme commit, faktapåstande slået op i docs/. Brug HVER gang en opgave eller runde meldes færdig til ejeren.
 ---
 
-# Levering og efterprøvning (IronLog, Argon)
+# Levering og efterprøvning (IronLog, Orkestratoren)
 
 En runde er færdig, når en læser uden samtalen kan se, hvad der blev valgt og fravalgt, hvilken kommando beviser det, og at hovedbøgerne passer. Porte, goldens, kommentarloft og commit-regler: `AGENTS.md` §3 (gentages ikke).
 
