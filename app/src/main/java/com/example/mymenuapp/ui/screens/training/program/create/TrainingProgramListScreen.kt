@@ -85,7 +85,7 @@ import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
-import com.example.mymenuapp.ui.components.LoadingArea
+import com.example.mymenuapp.ui.components.ProgramListSkeleton
 import com.example.mymenuapp.ui.components.formatRecencyBucket
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.theme.DialogShape
@@ -236,33 +236,39 @@ fun TrainingProgramListScreen(
             ProgramHeader(onBack = onBack, onOpenSettings = onOpenSettings)
         },
         floatingActionButton = {
-            IronLogExtendedFab(
-                expanded = fabExpanded,
-                onClick = {
-                    haptic.perform(TouchRole.COMMIT)
-                    onCreateNewProgram()
-                },
-                text = {
-                    Text(
-                        "Create program",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                },
-                icon = {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                },
-                contentDescription = "Create program",
-                modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
-            )
+            if (uiState.programs.isNotEmpty()) {
+                IronLogExtendedFab(
+                    expanded = fabExpanded,
+                    onClick = {
+                        haptic.perform(TouchRole.COMMIT)
+                        onCreateNewProgram()
+                    },
+                    text = {
+                        Text(
+                            "Create program",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    contentDescription = "Create program",
+                    modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
+                )
+            }
         }
     ) { innerPadding ->
         if (uiState.isLoading) {
-            LoadingArea(modifier = Modifier.fillMaxSize(), label = "Loading programs")
+            ProgramListSkeleton(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            )
         } else if (uiState.programs.isEmpty()) {
             EmptyStateCompact(
                 title = "No programs created",
@@ -504,6 +510,7 @@ private fun ProgramCard(
                     Text(
                         text = summary.program.name,
                         style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )

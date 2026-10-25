@@ -1,6 +1,9 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
@@ -22,13 +25,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-/**
- * Screenshot tests for TrainingProgramListScreen (#UX-02).
- *
- * Covers:
- * - Empty state (first run with no programs created) in Light and Dark mode.
- * - Populated state (active hero card and inactive cards with recency sorting) in Light and Dark mode.
- */
+/** Programlistens tomme, fyldte og indlæsende tilstand i lys og mørk. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -83,6 +80,11 @@ class ProgramListScreenshotTest {
         isLoading = false
     )
 
+    private val loadingState = TrainingProgramListUiState(
+        programs = emptyList(),
+        isLoading = true
+    )
+
     private fun render(dark: Boolean, state: TrainingProgramListUiState) {
         val viewModel = mockk<TrainingProgramListViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(state)
@@ -113,6 +115,21 @@ class ProgramListScreenshotTest {
     @Test
     fun `program list empty dark`() =
         capture("program-list-empty-dark", dark = true, state = emptyState)
+
+    @Test
+    fun `program list empty has one create entry`() {
+        render(dark = false, state = emptyState)
+        compose.onAllNodesWithText("Create program").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Create program").assertCountEquals(0)
+    }
+
+    @Test
+    fun `program list loading light`() =
+        capture("program-list-loading-light", dark = false, state = loadingState)
+
+    @Test
+    fun `program list loading dark`() =
+        capture("program-list-loading-dark", dark = true, state = loadingState)
 
     @Test
     fun `program list populated light`() =

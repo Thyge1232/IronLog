@@ -120,7 +120,16 @@ fun TrainingProgramNavHost(
                         Screen.AiExport(programId = -1L, weeks = weeks, keyLiftIds = exerciseIds)
                     )
                 },
-                onOpenSettings = { navController.navigate(Screen.Settings) }
+                onOpenSettings = { navController.navigate(Screen.Settings) },
+                onNavigateToLog = {
+                    navController.navigate(Screen.WorkoutUnified) {
+                        popUpTo(navController.graph.findStartDestination().id) {
+                            saveState = true
+                        }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
+                }
             )
         }
 
