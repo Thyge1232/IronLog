@@ -1,6 +1,6 @@
 ---
 name: review-gren
-description: Frisk review og rettelse af én eller to afleverede agents/<slug>-grene i IronLog — diff mod builderens commit, faste tjek for UI, logik, flytning og tests, småfejl rettes og committes selv, dom efter SKABELONER §8. Brug HVER gang du er startet som frisk reviewer (Flash via opencode eller Opus) på en builders gren.
+description: Frisk review og rettelse af én eller to afleverede agents/<slug>-grene i IronLog — diff mod builderens commit, faste tjek for UI, logik, flytning og tests, småfejl rettes og committes selv, dom efter SKABELONER §8. Brug HVER gang du er startet som frisk Flash-reviewer (ny opencode-session) på en builders gren.
 ---
 
 # Review af en agentgren (IronLog, frisk reviewer)
