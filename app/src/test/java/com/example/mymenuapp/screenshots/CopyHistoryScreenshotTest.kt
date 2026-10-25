@@ -74,14 +74,14 @@ class CopyHistoryScreenshotTest {
     @Test
     fun `copy history expanded light`() {
         show(dark = false)
-        compose.onNodeWithText("Fri 16 Oct · Push A").performClick()
+        compose.onNodeWithText("Fri, Oct 16 · Push A").performClick()
         capture("copy-history-expanded-light")
     }
 
     @Test
     fun `copy history expanded dark`() {
         show(dark = true)
-        compose.onNodeWithText("Fri 16 Oct · Push A").performClick()
+        compose.onNodeWithText("Fri, Oct 16 · Push A").performClick()
         capture("copy-history-expanded-dark")
     }
 }
