@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -113,6 +114,7 @@ fun UnifiedSetRow(
         showFocus -> SetStatus.Active
         else -> SetStatus.Planned
     }
+    val interactionSource = remember { MutableInteractionSource() }
 
     Row(
         modifier = Modifier
@@ -219,15 +221,10 @@ fun UnifiedSetRow(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(CheckColumnWidth)
-                .clip(status.clipShape())
                 .clickable(
                     enabled = !isReadOnly,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(
-                        bounded = true,
-                        color = if (isDeleteMode) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.primary
-                    ),
+                    interactionSource = interactionSource,
+                    indication = null,
                     onClick = {
                         if (isDeleteMode) {
                             haptic.perform(TouchRole.COMMIT)
@@ -237,6 +234,15 @@ fun UnifiedSetRow(
                             currentOnToggleCompleted(!currentIsCompleted)
                         }
                     }
+                )
+                .clip(status.clipShape())
+                .indication(
+                    interactionSource = interactionSource,
+                    indication = ripple(
+                        bounded = true,
+                        color = if (isDeleteMode) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.primary
+                    )
                 )
                 .semantics {
                     role = Role.Button
