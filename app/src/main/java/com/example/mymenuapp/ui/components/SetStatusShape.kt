@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -135,7 +136,10 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
             val ratio = lerpFloat(from.sizeRatio(), to.sizeRatio(), progress.value)
             val radius = size.minDimension * ShapeRadiusRatio * ratio
             val stroke = size.minDimension * ShapeStrokeRatio * ratio / radius
-            withTransform({ scale(radius, radius, center) }) {
+            withTransform({
+                translate(center.x, center.y)
+                scale(radius, radius, Offset.Zero)
+            }) {
                 drawPath(path, fill)
                 drawPath(path, ring, style = Stroke(width = stroke))
             }
