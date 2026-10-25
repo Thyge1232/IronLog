@@ -5,10 +5,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodes
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
@@ -72,6 +76,55 @@ class ExerciseLibrarySemanticsTest {
         }
 
         compose.onNodeWithContentDescription("More options for Barbell Bench Press").assertIsDisplayed()
+    }
+
+    private fun renderLibrary(state: ExerciseLibraryUiState) {
+        val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(state)
+        every { viewModel.selectedIds } returns MutableStateFlow<Set<Long>>(emptySet())
+        every { viewModel.selectionMode } returns MutableStateFlow(false)
+        every { viewModel.searchQuery } returns MutableStateFlow("")
+        every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
+        every { viewModel.deleteConfirmId } returns MutableStateFlow<Long?>(null)
+
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ExerciseLibraryScreen(
+                        onBack = {},
+                        onExerciseClick = {},
+                        onBatchAdd = {},
+                        onAddExerciseClick = {},
+                        viewModel = viewModel
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `empty library has exactly one create exercise entry`() {
+        renderLibrary(ExerciseLibraryUiState(isLoading = false))
+
+        compose.onNodeWithText("No exercises yet").assertExists()
+        compose.onAllNodes(hasText("Create exercise") or hasContentDescription("Create exercise"))
+            .assertCountEquals(1)
+    }
+
+    @Test
+    fun `populated library has exactly one create exercise entry`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        compose.onAllNodes(hasText("Create exercise") or hasContentDescription("Create exercise"))
+            .assertCountEquals(1)
+        compose.onNodeWithText("No exercises yet").assertDoesNotExist()
     }
 
     @Test

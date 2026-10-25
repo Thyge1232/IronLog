@@ -132,6 +132,28 @@ fun ExerciseLibraryScreen(
         }
     }
 
+    // A filter that matches nothing is not an empty library; the lifter had to guess
+    // which of four controls to undo from a message that named none of them.
+    val hasFilters = uiState.filterMuscle != null ||
+            uiState.filterEquipmentType != null ||
+            uiState.filterFavoritesOnly ||
+            searchQuery.isNotBlank()
+
+    // LB1: favourites-on with nothing favourited is neither an empty filter nor an empty library;
+    // the honest state says where the star lives (each row's ⋮ menu).
+    val favouritesUnstarted = uiState.filterFavoritesOnly &&
+            uiState.favoriteIds.isEmpty() &&
+            uiState.filterMuscle == null &&
+            uiState.filterEquipmentType == null &&
+            searchQuery.isBlank()
+
+    // Samme mønster som programlisten: FAB skjules, når midten selv tilbyder oprettelse.
+    val showsEmptyCreateCta = !uiState.isLoading &&
+            !uiState.loadFailed &&
+            uiState.groupedExercises.isEmpty() &&
+            !hasFilters &&
+            !favouritesUnstarted
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
@@ -272,7 +294,7 @@ fun ExerciseLibraryScreen(
             }
         },
         floatingActionButton = {
-            if (!selectionMode) {
+            if (!selectionMode && !showsEmptyCreateCta) {
                 IronLogExtendedFab(
                     expanded = fabExpanded,
                     onClick = onAddExerciseClick,
@@ -328,21 +350,6 @@ fun ExerciseLibraryScreen(
                     modifier = Modifier.align(Alignment.Center)
                 )
             } else if (uiState.groupedExercises.isEmpty()) {
-                // A filter that matches nothing is not an empty library; the lifter had to guess
-                // which of four controls to undo from a message that named none of them.
-                val hasFilters = uiState.filterMuscle != null ||
-                        uiState.filterEquipmentType != null ||
-                        uiState.filterFavoritesOnly ||
-                        searchQuery.isNotBlank()
-
-                // LB1: favourites-on with nothing favourited is neither an empty filter nor an
-                // empty library; the honest state says where the star lives (each row's ⋮ menu).
-                val favouritesUnstarted = uiState.filterFavoritesOnly &&
-                        uiState.favoriteIds.isEmpty() &&
-                        uiState.filterMuscle == null &&
-                        uiState.filterEquipmentType == null &&
-                        searchQuery.isBlank()
-
                 if (favouritesUnstarted) {
                     EmptyStateCompact(
                         title = "No favourites yet",

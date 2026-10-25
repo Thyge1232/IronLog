@@ -2,6 +2,7 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -198,6 +199,25 @@ class ProgressScreenScreenshotTest {
     }
 
     @Test
+    fun `progress initial load shows skeleton instead of empty state`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(emptyState.copy(isLoading = true)) }
+        }
+        compose.onNodeWithContentDescription("Loading progress").assertExists()
+        compose.onNodeWithText("No progress yet").assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress refresh keeps data and shows indicator`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState.copy(isLoading = true)) }
+        }
+        compose.onNodeWithContentDescription("Refreshing progress").assertExists()
+        compose.onNodeWithText("Key lifts").assertExists()
+        compose.onNodeWithText("No progress yet").assertDoesNotExist()
+    }
+
+    @Test
     fun `progress loading light`() = capture(
         "progress-screen-loading-light",
         dark = false,
@@ -209,6 +229,20 @@ class ProgressScreenScreenshotTest {
         "progress-screen-loading-dark",
         dark = true,
         state = emptyState.copy(isLoading = true)
+    )
+
+    @Test
+    fun `progress refresh light`() = capture(
+        "progress-screen-refresh-light",
+        dark = false,
+        state = uiState.copy(isLoading = true)
+    )
+
+    @Test
+    fun `progress refresh dark`() = capture(
+        "progress-screen-refresh-dark",
+        dark = true,
+        state = uiState.copy(isLoading = true)
     )
 
     @Test

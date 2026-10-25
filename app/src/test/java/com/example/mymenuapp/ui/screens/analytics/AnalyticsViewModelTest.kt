@@ -20,12 +20,14 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -85,11 +87,30 @@ class AnalyticsViewModelTest {
         val vm = createVm()
         dispatcher.scheduler.runCurrent()
 
-        // loadAvailableExercises flipper isLoading true -> false i finally. Kommer vi hertil uden
-        // en kastet exception, har hele init-pipelinen (alle setup*-flows) samlet tomme data.
+        // isLoading kvitteres først, når hard sets og frequency har emitteret; begge emitter tomt her.
         assertFalse(vm.uiState.value.isLoading)
         assertNull(vm.uiState.value.errorMessage)
         assertEquals(ChartPeriod.LAST_12_WEEKS, vm.uiState.value.selectedPeriod)
+    }
+
+    @Test
+    fun `stays loading until hard sets have emitted`() {
+        every { analyticsRepository.getRpeSamples(any(), any()) } returns emptyFlow()
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `stays loading until frequency has emitted`() {
+        every { analyticsRepository.getSessionsPerDay(any(), any()) } returns emptyFlow()
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(vm.uiState.value.isLoading)
     }
 
     @Test
