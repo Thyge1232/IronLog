@@ -148,7 +148,7 @@ class ProgramBuilderSemanticsTest {
 
         compose.onNodeWithText("Squat").performClick()
 
-        compose.onNodeWithText("Prescription").assertExists()
+        compose.onNodeWithText("Notes").assertExists()
     }
 
     @Test

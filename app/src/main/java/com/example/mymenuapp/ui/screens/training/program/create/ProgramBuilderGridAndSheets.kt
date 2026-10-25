@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -33,37 +33,31 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.BaselineShift
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SignalRole
-import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import kotlin.math.roundToInt
 
-internal val CellTouchInset = 4.dp
-internal val MinTouchTarget = 48.dp
 internal val StatusChipShape = RoundedCornerShape(50)
 
 @Composable
@@ -149,17 +143,15 @@ internal fun BackoffSetsInfoDialog(
 }
 
 @Composable
-fun GridCell(
+internal fun SheetFieldCell(
+    label: String,
     value: String,
-    isFocused: Boolean,
-    modifier: Modifier = Modifier,
+    shape: Shape,
     onClick: () -> Unit,
-    onSwipeStep: ((Int) -> Unit)? = null,
-    placeholderStyle: Boolean = false,
-    dimmed: Boolean = false,
+    modifier: Modifier = Modifier,
     locked: Boolean = false,
-    marker: String? = null,
-    enabled: Boolean = !locked
+    placeholder: Boolean = false,
+    onSwipeStep: ((Int) -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
@@ -168,98 +160,80 @@ fun GridCell(
     var lastStep by remember { mutableIntStateOf(0) }
     var isDragging by remember { mutableStateOf(false) }
     val updatedOnSwipeStep by rememberUpdatedState(onSwipeStep)
+    val colors = MaterialTheme.colorScheme
+    val contentColor = if (locked || placeholder) colors.onSurfaceVariant else colors.onSurface
 
-    val shape = MaterialTheme.shapes.small
-    val cellBackground = when {
-        isFocused -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-        enabled -> MaterialTheme.colorScheme.surfaceContainerHigh
-        else -> Color.Transparent
-    }
-
-    Box(
+    Column(
         modifier = modifier
-            .height(MinTouchTarget)
-            .background(cellBackground, shape)
-            .then(
-                if (isFocused) {
-                    Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
+            .height(SetRowHeight)
+            .clip(shape)
+            .background(if (locked) colors.surfaceContainerHighest else Color.Transparent)
+            .then(if (locked) Modifier else Modifier.border(1.dp, colors.outline, shape))
+            .clickable(enabled = !isDragging) { onClick() }
+            .semantics {
+                contentDescription = if (locked) {
+                    "$label $value, set by the progression strategy. Opens an explanation."
                 } else {
-                    Modifier
+                    "$label $value, editable"
                 }
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(horizontal = CellTouchInset)
-                .clickable(enabled = enabled || locked) {
-                    if (!isDragging) onClick()
-                }
-                .semantics {
-                    contentDescription = if (locked) {
-                        "$value sets, set by the progression strategy. Opens an explanation."
-                    } else {
-                        "$value, editable"
-                    }
-                }
-                .pointerInput(locked) {
-                    if (locked) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { onClick() },
-                            onDrag = { change, _ -> change.consume() }
-                        )
-                        return@pointerInput
-                    }
-                    if (updatedOnSwipeStep == null) return@pointerInput
+            }
+            .pointerInput(locked) {
+                if (locked) {
                     detectDragGesturesAfterLongPress(
-                        onDragStart = {
-                            haptic.perform(TouchRole.GRAB)
-                            totalDrag = 0f
-                            lastStep = 0
-                            isDragging = true
-                        },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            totalDrag += dragAmount.y
-                            val steps = (-totalDrag / dragStepThresholdPx).toInt()
-                            if (steps != lastStep) {
-                                val delta = steps - lastStep
-                                lastStep = steps
-                                updatedOnSwipeStep?.invoke(delta)
-                                haptic.perform(TouchRole.TICK)
-                            }
-                        },
-                        onDragEnd = { isDragging = false },
-                        onDragCancel = { isDragging = false }
+                        onDragStart = { onClick() },
+                        onDrag = { change, _ -> change.consume() }
                     )
+                    return@pointerInput
                 }
-        )
-        val markerColor = TextBlue
-        Text(
-            text = buildAnnotatedString {
-                append(value)
-                if (marker != null) {
-                    withStyle(
-                        SpanStyle(
-                            color = markerColor,
-                            // design-rules:allow K13-fontsize — superscript marker sized to base glyph.
-                            fontSize = 10.sp,
-                            baselineShift = BaselineShift.Superscript
-                        )
-                    ) { append(marker) }
-                }
+                if (updatedOnSwipeStep == null) return@pointerInput
+                detectDragGesturesAfterLongPress(
+                    onDragStart = {
+                        haptic.perform(TouchRole.GRAB)
+                        totalDrag = 0f
+                        lastStep = 0
+                        isDragging = true
+                    },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        totalDrag += dragAmount.y
+                        val steps = (-totalDrag / dragStepThresholdPx).toInt()
+                        if (steps != lastStep) {
+                            val delta = steps - lastStep
+                            lastStep = steps
+                            updatedOnSwipeStep?.invoke(delta)
+                            haptic.perform(TouchRole.TICK)
+                        }
+                    },
+                    onDragEnd = { isDragging = false },
+                    onDragCancel = { isDragging = false }
+                )
             },
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Normal,
-                color = when {
-                    placeholderStyle -> MaterialTheme.colorScheme.onSurfaceVariant
-                    locked -> MaterialTheme.colorScheme.onSurfaceVariant
-                    dimmed && !isFocused -> MaterialTheme.colorScheme.onSurfaceVariant
-                    else -> MaterialTheme.colorScheme.onSurface
-                }
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            if (locked) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = colors.onSurfaceVariant,
+                    modifier = Modifier.size(12.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant
             )
+        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+            color = contentColor,
+            maxLines = 1
         )
     }
 }
