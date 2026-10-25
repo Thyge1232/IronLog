@@ -2,7 +2,7 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via `opencode run` (skill `skriv-brief` §Opencode). Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-25 (autonom kæde, S4 landet; kæden står på kvote)
+## 0. Status ved sessionsskifte, 2026-10-25 (autonom kæde, S4 landet; næste K1)
 
 - **Stand & Worktrees:** `main` @ denne commit (ikke pushet). `redesign` @ `ac78bf6f` (`E:/ironlog-redesign`, ikke pushet). Ingen agent-worktrees. Mapperester til manuel sletning: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`.
 - **Testtal & Porte:** `redesign` @ `ef33df3`: fuld port `tests=1084 suites=107`; compile, `assembleDebug`, `verifyDesign` grønne; `verifyRoborazziDebug` 15 røde (S4) → re-record `79f2874` → samme port `failures=0`. `main` 1101/106 (uændret kode).
@@ -10,7 +10,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## Åbent / Næste handling
 
-1. **Køreplan C1 (#28 + #29):** T1a–R3b, K2, S3, S4, S5 er lukket. Tilbage: K1 og S1 (Opus-tunge, venter til ugekvoten er nulstillet, #28) → S2 (kræver K1). Ingen række kan startes før kvoten er nulstillet.
+1. **Køreplan C1 (#28 + #29):** T1a–R3b, K2, S3, S4, S5 er lukket. Næste runde = **K1** (træningskomponenter; kræver T1b — lukket), derefter S1 (K1, K2, R1) → S2 (K1, K2, R2). Kvote-ventereglen er slettet (ejer 2026-10-25, #28).
 2. **Ejer-review:** 75 goldens (`0ef1e94`) + 15 (`9d06d42`) + 23 (`46039ee`) + 15 (`79f2874`); #29 (chip-form pill), #30, #31; `[AUTO-BESLUTTET]` #22 og 4 foreslåede rettelser (#8, #20, #21, #22). Blokerer ikke køreplanen.
 3. **`[UMÅLT]` domæne:** tæller `ProgressionEngine` ikke-udførte øvelser som "Reps short", når et pas afsluttes før tid (review C2)?
 4. PR-kort Progress 6M `[UMÅLT årsag]`; telefon LA-02/LA-03/LA-11 (køreplan S1).
