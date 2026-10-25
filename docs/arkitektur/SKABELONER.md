@@ -38,6 +38,8 @@ Samling og token-standarder: skill `skriv-brief`. Briefens første linje henvise
 
 ## 2. Subagent-Aflevering (`Flash → Orkestratoren`, maks. 20 linjer; én linje pr. punkt)
 
+En aflevering over 20 linjer er ugyldig og sendes igen forkortet; Orkestratoren læser kun de sidste ~1.200 tegn af en leverance.
+
 Ingen indledning eller afslutning uden for disse 4 punkter:
 
 ```markdown
