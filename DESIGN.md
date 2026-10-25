@@ -208,6 +208,7 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 - **`activeCell`:** `primary` med 16 % alfa i mørkt tema og 10 % i lyst.
 - **Blokke:** `primaryContainer` (Accumulation), `warningContainer` (Intensification), `errorContainer` (Peak), `tertiaryContainer` (Deload).
 - **Tonal mapping:** samme rolle pr. element i begge temaer; lyst tema giver kort en 1px `outlineVariant`-kant mod genskin.
+- **`onPrimary` pr. tema (DS-08):** hvid på `primary` i lyst tema (5,81:1) og `#04203F` i mørkt (5,74:1); begge ≥ 4,5:1, og snackbar (4,73:1) samt sekundær grå (5,20–7,88:1) er målt og uændret.
 
 ## Typography
 Én variabel font: `app/src/main/res/font/roboto_flex.ttf` (Roboto Flex). Vægtene er **kun 500, 650 og 800**; bredden (`wdth`) følger typeskalaen, og `GRAD` er **−25 i mørkt tema** — typografien bygges pr. tema i `IronLogTheme`, fordi `TextStyle` ikke har nogen `wdth`/`GRAD`-akse. Hver bredde er én `FontFamily` med netop de tre vægte, så `FontWeight.Bold`/`Black` hos en kalder matcher 800 og `SemiBold` 650 — aldrig syntetisk fed. Alle rækker har `fontFeatureSettings = "tnum"`.
