@@ -14,7 +14,10 @@ import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
+import com.example.mymenuapp.ui.screens.training.log.AdjustType
 import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
+import com.example.mymenuapp.ui.screens.training.log.FocusTarget
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionScreen
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -291,7 +294,9 @@ class WorkoutSessionScreenshotTest {
         dark: Boolean,
         state: WorkoutPageState,
         isToday: Boolean = true,
-        expandedClientId: String? = "ex_squat_1"
+        expandedClientId: String? = "ex_squat_1",
+        activeFocusTarget: FocusTarget? = null,
+        activeInput: ActiveInputTarget? = null
     ) {
         compose.setContent {
             val expandedStates = remember {
@@ -305,8 +310,8 @@ class WorkoutSessionScreenshotTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     WorkoutSessionScreen(
                         pageState = state,
-                        activeInputFlow = remember { MutableStateFlow(null) },
-                        activeFocusTarget = null,
+                        activeInputFlow = remember { MutableStateFlow(activeInput) },
+                        activeFocusTarget = activeFocusTarget,
                         isToday = isToday,
                         onCellTap = { _, _, _, _ -> },
                         onEmptyAction = {},
@@ -336,6 +341,34 @@ class WorkoutSessionScreenshotTest {
     @Test
     fun `workout session active light`() =
         capture("workout-session-active-light", dark = false, state = activePageState, isToday = true)
+
+    @Test
+    fun `workout session editing dark`() = capture(
+        "workout-session-editing-dark",
+        dark = true,
+        state = activePageState,
+        activeFocusTarget = FocusTarget(exerciseId = 1L, setNumber = 2, reveal = false),
+        activeInput = ActiveInputTarget(
+            exerciseId = 1L,
+            setId = 1002L,
+            type = AdjustType.WEIGHT,
+            currentValue = "140"
+        )
+    )
+
+    @Test
+    fun `workout session editing light`() = capture(
+        "workout-session-editing-light",
+        dark = false,
+        state = activePageState,
+        activeFocusTarget = FocusTarget(exerciseId = 1L, setNumber = 2, reveal = false),
+        activeInput = ActiveInputTarget(
+            exerciseId = 1L,
+            setId = 1002L,
+            type = AdjustType.WEIGHT,
+            currentValue = "140"
+        )
+    )
 
     @Test
     fun `workout session collapsed dark`() =

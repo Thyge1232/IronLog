@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.EquipmentType
@@ -54,13 +55,12 @@ import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.components.RowInstruction
 import com.example.mymenuapp.ui.components.RowMeta
-import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.program.create.tagLabel
+import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
 import com.example.mymenuapp.ui.theme.HighlightAlpha
-import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.SignalRedOnTint
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -72,7 +72,8 @@ import com.composables.icons.lucide.Trash2
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 
-private val CardPadding = 12.dp
+private val CardPadding = 16.dp
+private val CardEndPadding = 8.dp
 
 @Composable
 fun ExerciseGridCard(
@@ -196,7 +197,8 @@ fun ExerciseGridCard(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = SheetSectionShape,
+        shape = MaterialTheme.shapes.large,
+        shadowElevation = CardShadowElevation,
         color = if (isDragging) MaterialTheme.colorScheme.primaryContainer
         else if (showRowMenu) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
             .compositeOver(MaterialTheme.colorScheme.surfaceContainer)
@@ -217,19 +219,23 @@ fun ExerciseGridCard(
                     .then(dragHandleModifier ?: Modifier)
                     .padding(
                         start = CardPadding,
-                        end = CardPadding,
-                        top = if (isExpanded) 12.dp else 0.dp,
+                        end = CardEndPadding,
+                        top = if (isExpanded) 16.dp else 0.dp,
                         bottom = if (isExpanded) 8.dp else 0.dp
                     ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row {
-                        RowTitle(
+                        Text(
                             text = exerciseName,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .weight(1f, fill = false)
                                 .alignByBaseline()
@@ -237,8 +243,7 @@ fun ExerciseGridCard(
                         equipmentTag?.let {
                             Text(
                                 text = " · $it",
-                                style = MaterialTheme.typography.bodySmall
-                                    .copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -261,7 +266,7 @@ fun ExerciseGridCard(
                                     Text(
                                         text = rx,
                                         style = rxStyle,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -404,7 +409,7 @@ fun ExerciseGridCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = CardPadding, end = CardPadding, bottom = 12.dp),
+                        .padding(start = CardPadding, end = CardEndPadding, bottom = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(SetGridGap)
                 ) {
                     Row(
@@ -413,7 +418,11 @@ fun ExerciseGridCard(
                             .semantics { heading() },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        SetGridHeaderLabel("SET", Modifier.width(SetLabelColumnWidth))
+                        SetGridHeaderLabel(
+                            "SET",
+                            Modifier.width(SetLabelColumnWidth),
+                            textAlign = TextAlign.Start
+                        )
                         Spacer(Modifier.width(SetGridGap))
                         SetGridHeaderLabel("KG", Modifier.weight(1f))
                         Spacer(Modifier.width(SetGridGap))
@@ -487,7 +496,7 @@ fun ExerciseGridCard(
 }
 
 private val rxStyle: TextStyle
-    @Composable get() = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
+    @Composable get() = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold)
 
 internal fun equipmentLabel(equipment: EquipmentType?, brand: String?): String? {
     val equipmentName = equipment?.name
@@ -520,7 +529,7 @@ private fun ExerciseNoteLine(note: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 2.dp),
+            .padding(top = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -557,7 +566,7 @@ private fun ExerciseSetCounterBadge(done: Int, total: Int, modifier: Modifier = 
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .padding(horizontal = 8.dp, vertical = 4.dp)
                 .clearAndSetSemantics { contentDescription = "$done of $total sets logged" }
         ) {
             if (icon != null) {

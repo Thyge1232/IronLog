@@ -66,20 +66,21 @@ import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.SetCellShape
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.activeCell
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.StateFlow
 
 internal val SetLabelColumnWidth = 72.dp
-internal val SetGridGap = 6.dp
+internal val SetGridGap = 8.dp
 internal val CheckColumnWidth = 56.dp
 internal val SetActionPillMinWidth = 144.dp
 
 @Composable
-fun SetGridHeaderLabel(text: String, modifier: Modifier) {
+fun SetGridHeaderLabel(text: String, modifier: Modifier, textAlign: TextAlign = TextAlign.Center) {
     Text(
         text,
         modifier,
-        textAlign = TextAlign.Center,
+        textAlign = textAlign,
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -115,16 +116,16 @@ fun UnifiedSetRow(
         else -> SetStatus.Planned
     }
     val interactionSource = remember { MutableInteractionSource() }
+    val labelColor = when {
+        isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant
+        showFocus -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.onSurface
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(SetRowHeight)
-            .then(
-                if (showFocus && !isCompleted) Modifier
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), MaterialTheme.shapes.medium)
-                else Modifier
-            ),
+            .height(SetRowHeight),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -137,7 +138,7 @@ fun UnifiedSetRow(
                         text = setRole.title,
                         textAlign = TextAlign.Center,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = labelColor,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 1
                     )
@@ -153,9 +154,10 @@ fun UnifiedSetRow(
                 Text(
                     text = "${set.setNumber}",
                     textAlign = TextAlign.Center,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.bodyLarge
+                    fontWeight = FontWeight.SemiBold,
+                    color = labelColor,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1
                 )
             }
         }
@@ -171,6 +173,7 @@ fun UnifiedSetRow(
             step = weightIncrement,
             targetValue = targetWeight,
             isReadOnly = isReadOnly,
+            isRowActive = showFocus,
             onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },
             onTap = { onCellTap(AdjustType.WEIGHT, weightText) }
         )
@@ -193,6 +196,7 @@ fun UnifiedSetRow(
                 )
             },
             isReadOnly = isReadOnly,
+            isRowActive = showFocus,
             onTap = { onCellTap(AdjustType.REPS, repsText) }
         )
         Spacer(Modifier.width(SetGridGap))
@@ -214,6 +218,7 @@ fun UnifiedSetRow(
                 )
             },
             isReadOnly = isReadOnly,
+            isRowActive = showFocus,
             onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
         )
         Spacer(Modifier.width(SetGridGap))
@@ -330,7 +335,8 @@ fun SwipeAdjustCell(
     maxValue: Double = if (adjustType == AdjustType.REPS) 100.0 else 500.0,
     onCommit: (Double) -> Unit,
     onTap: () -> Unit,
-    isReadOnly: Boolean = false
+    isReadOnly: Boolean = false,
+    isRowActive: Boolean = false
 ) {
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val isActive = activeInput?.setId == setId && activeInput?.type == adjustType
@@ -362,14 +368,17 @@ fun SwipeAdjustCell(
     }
     val effectiveMax = if (adjustType == AdjustType.RPE) 10.0 else maxValue
     val cellShape = SetCellShape
+    val isEditing = isActive || (isRowActive && !isCompleted)
     val cellModifier = when {
         isActive -> Modifier
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), cellShape)
-            .border(1.5.dp, MaterialTheme.colorScheme.primary, cellShape)
-        !isReadOnly -> Modifier
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, cellShape)
-        else -> Modifier
+            .background(activeCell, cellShape)
+            .border(2.dp, MaterialTheme.colorScheme.primary, cellShape)
+        isEditing -> Modifier
+            .background(activeCell, cellShape)
+        isCompleted || isReadOnly -> Modifier
             .background(Color.Transparent, cellShape)
+        else -> Modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, cellShape)
     }
 
     Box(
@@ -422,17 +431,19 @@ fun SwipeAdjustCell(
                     }
                 )
             }
-            .padding(vertical = 2.dp)
             .then(cellModifier)
             .clip(cellShape)
     ) {
         Text(
             text = displayText,
-            style = IronLogCellValue.copy(
-                fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.Bold
+            style = if (isEditing) MaterialTheme.typography.displayMedium
+            else IronLogCellValue.copy(
+                fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.SemiBold
             ),
             color = when {
                 showPlaceholder -> MaterialTheme.colorScheme.onSurface.copy(alpha = PlaceholderAlpha)
+                isEditing -> MaterialTheme.colorScheme.onSurface
+                isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant
                 else -> MaterialTheme.colorScheme.onSurface
             },
             maxLines = 1,
