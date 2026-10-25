@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -31,33 +33,35 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
-import androidx.compose.ui.graphics.Color
 import com.composables.icons.lucide.CalendarPlus
+import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
-import com.example.mymenuapp.ui.components.IronLogBottomSheet
-import com.example.mymenuapp.ui.components.IronLogSheetSection
-import com.example.mymenuapp.ui.theme.SheetContainer
-import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.displayName
-import com.example.mymenuapp.ui.theme.TouchRole
-import com.example.mymenuapp.ui.theme.perform
-import androidx.compose.ui.semantics.contentDescription
 // LX20: delt scrollAwareFadeEdges fra ui/components/FadeEdges.kt; kaldet sætter absolut bredde.
 // Se docs/arkiv/2026-08-09/ledgers/modelsheet-loggings/implementation_log.md (LX20).
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.IronLogDataLabel
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.volumeRampColor
+import com.example.mymenuapp.ui.theme.SheetContainer
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import java.time.LocalDate
@@ -68,10 +72,6 @@ const val PAGER_PAGE_COUNT = 2000
 const val PAGER_CENTER = 1000
 
 
-
-
-
-// Tilføj import hvis manglende: import androidx.compose.material.icons.filled.Today
 @Composable
 fun NoWorkoutContent(
     date: LocalDate,
@@ -106,44 +106,58 @@ fun NoWorkoutContent(
 
 
 @Composable
-fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, rotationDays: Int) {
+fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>) {
     if (muscleVolumes.isEmpty()) return
 
     val scrollState = rememberScrollState()
-    val surface = MaterialTheme.colorScheme.surface
+    val container = MaterialTheme.colorScheme.surfaceContainer
+    val dark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
 
     Surface(
-        color = surface,
-        shape = RoundedCornerShape(12.dp),
+        color = container,
+        shape = RoundedCornerShape(20.dp),
+        border = if (dark) null else BorderStroke(1.dp, CardHairline),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = ScreenPadding, end = ScreenPadding, top = 4.dp, bottom = 12.dp)
+            .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Weekly sets · after today's plan",
+                    text = "Today's muscles · this rotation",
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = "Rotation $rotationDays days",
+                Row(
                     modifier = Modifier.padding(start = 8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Open cockpit",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
+                    )
+                    Icon(
+                        imageVector = Lucide.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                 val count = muscleVolumes.size
@@ -161,7 +175,7 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, rotationDays: 
                     modifier = Modifier
                         .fillMaxWidth()
                         .scrollAwareFadeEdges(
-                            surface,
+                            container,
                             scrollState.canScrollBackward,
                             scrollState.canScrollForward,
                             fadeWidth = 12.dp
@@ -185,7 +199,7 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, rotationDays: 
                                 Text(
                                     text = vol.muscleGroup.displayName(),
                                     style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
+                                    fontWeight = FontWeight(650),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -204,7 +218,7 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>, rotationDays: 
                                     .fillMaxWidth()
                                     .height(6.dp)
                                     .clip(RoundedCornerShape(3.dp)),
-                                color = volumeRampColor(progress),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                             )
                         }

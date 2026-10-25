@@ -56,7 +56,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.DayLabel
-import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.ui.components.LoadingArea
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ButtonDefaults
@@ -444,7 +443,6 @@ fun WorkoutCalendarScreen(
                     isEditingCompletedSession = uiMeta.isEditingCompletedSession,
                     uiCurrentPageDate = uiMeta.currentPageDate,
                     muscleVolumes = muscleVolumes,
-                    rotationDays = rotationDays,
                     onDateSelected = { selectedDate ->
                         val targetPage =
                             PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
@@ -575,7 +573,6 @@ fun WorkoutCalendarContent(
     onAddExercise: (LocalDate) -> Unit,
     onFetchHistoryNotes: suspend (Long, LocalDate) -> List<Pair<String, String>>,
     muscleVolumes: ImmutableList<MuscleVolume> = persistentListOf(),
-    rotationDays: Int = RotationCalculator.DEFAULT_LENGTH_DAYS,
 ) {
     val haptic = LocalHapticFeedback.current
     Column(modifier = Modifier.fillMaxSize()) {
@@ -587,7 +584,7 @@ fun WorkoutCalendarContent(
             onSelectedDateTapped = onSelectedDateTapped,
             modifier = Modifier.fillMaxWidth()
         )
-        RotationVolumeBar(muscleVolumes = muscleVolumes, rotationDays = rotationDays)
+        RotationVolumeBar(muscleVolumes = muscleVolumes)
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.weight(1f),

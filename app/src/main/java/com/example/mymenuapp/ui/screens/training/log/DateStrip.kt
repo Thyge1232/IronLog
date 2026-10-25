@@ -1,17 +1,20 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,9 +25,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Ban
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SignalGreenOnTint
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.time.DayOfWeek
@@ -46,17 +51,18 @@ fun DateStrip(
     val weekStart = selectedDate.with(DayOfWeek.MONDAY)
     val weekDates = (0..6).map { weekStart.plusDays(it.toLong()) }
     val haptic = LocalHapticFeedback.current
+    val scheme = MaterialTheme.colorScheme
 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp)
     ) {
         weekDates.forEach { date ->
             val isSelected = date == selectedDate
             val isToday = date == today
-            val (bgColor, textColor, dotColor) = resolveColors(isSelected, dayLabels[date])
+            val dayLabel = dayLabels[date]
+            val isMissed = date.isBefore(today) && dayLabel != null && !dayLabel.isCompleted
 
             Surface(
                 onClick = {
@@ -68,56 +74,73 @@ fun DateStrip(
                     }
                 },
                 shape = RoundedCornerShape(12.dp),
-                color = bgColor,
-                border = if (isToday && !isSelected) {
-                    BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                } else null,
+                color = Color.Transparent,
                 modifier = Modifier.weight(1f)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp),
+                        .heightIn(min = 74.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
                 ) {
                     Text(
                         text = date.format(DATE_STRIP_DAY_FORMATTER),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = textColor
-                    )
-                    Text(
-                        text = date.dayOfMonth.toString(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = textColor
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant
                     )
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(4.dp)
-                            .background(dotColor, CircleShape)
-                    )
+                            .size(40.dp)
+                            .background(
+                                if (isSelected) scheme.secondaryContainer else Color.Transparent,
+                                CircleShape
+                            )
+                            .then(
+                                if (isToday) Modifier.border(2.dp, scheme.outline, CircleShape)
+                                else Modifier
+                            )
+                    ) {
+                        Text(
+                            text = date.dayOfMonth.toString(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight(650),
+                            color = if (isSelected) scheme.onSecondaryContainer else scheme.onSurface
+                        )
+                    }
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.height(14.dp)
+                    ) {
+                        when {
+                            dayLabel == null -> Box(
+                                modifier = Modifier
+                                    .width(10.dp)
+                                    .height(2.dp)
+                                    .background(scheme.outline, RoundedCornerShape(1.dp))
+                            )
+                            dayLabel.isCompleted -> Icon(
+                                imageVector = Lucide.Check,
+                                contentDescription = null,
+                                tint = scheme.tertiary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            isMissed -> Icon(
+                                imageVector = Lucide.Ban,
+                                contentDescription = null,
+                                tint = scheme.outline,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            else -> Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .border(2.dp, scheme.outline, CircleShape)
+                            )
+                        }
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun resolveColors(
-    isSelected: Boolean,
-    dayLabel: DayLabel?
-): Triple<Color, Color, Color> {
-    val scheme = MaterialTheme.colorScheme
-    val dot = when {
-        dayLabel == null -> Color.Transparent
-        isSelected -> scheme.onPrimary
-        dayLabel.isCompleted -> SignalGreenOnTint
-        else -> scheme.onSurfaceVariant
-    }
-    return when {
-        isSelected -> Triple(scheme.primary, scheme.onPrimary, dot)
-        dayLabel == null -> Triple(Color.Transparent, scheme.onSurfaceVariant, dot)
-        else -> Triple(Color.Transparent, scheme.onSurface, dot)
     }
 }

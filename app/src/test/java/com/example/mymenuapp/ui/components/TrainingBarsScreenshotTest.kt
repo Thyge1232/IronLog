@@ -1,0 +1,113 @@
+package com.example.mymenuapp.ui.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.DayLabel
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.nav.RestTimerBar
+import com.example.mymenuapp.ui.screens.training.log.DateStrip
+import com.example.mymenuapp.ui.screens.training.log.MuscleVolume
+import com.example.mymenuapp.ui.screens.training.log.RotationVolumeBar
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.collections.immutable.persistentListOf
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class TrainingBarsScreenshotTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val today = LocalDate.of(2026, 10, 23)
+
+    private fun capture(name: String, dark: Boolean, content: @Composable () -> Unit) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    content()
+                }
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Test
+    fun `date strip light`() = capture("k1-datestrip-light", dark = false) { DateStripSample() }
+
+    @Test
+    fun `date strip dark`() = capture("k1-datestrip-dark", dark = true) { DateStripSample() }
+
+    @Test
+    fun `rest timer light`() = capture("k1-resttimer-light", dark = false) { RestTimerSample() }
+
+    @Test
+    fun `rest timer dark`() = capture("k1-resttimer-dark", dark = true) { RestTimerSample() }
+
+    @Test
+    fun `muscle bar light`() = capture("k1-musclebar-light", dark = false) { MuscleBarSample() }
+
+    @Test
+    fun `muscle bar dark`() = capture("k1-musclebar-dark", dark = true) { MuscleBarSample() }
+
+    @Composable
+    private fun DateStripSample() {
+        DateStrip(
+            today = today,
+            selectedDate = today,
+            dayLabels = mapOf(
+                today.minusDays(4) to DayLabel(dayType = "Push A", isCompleted = true),
+                today.minusDays(3) to DayLabel(dayType = "Pull A", isCompleted = false),
+                today.minusDays(1) to DayLabel(dayType = "Legs A", isCompleted = false),
+                today to DayLabel(dayType = "Push B", isCompleted = false)
+            ),
+            onDateSelected = {}
+        )
+    }
+
+    @Composable
+    private fun RestTimerSample() {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Spacer(Modifier.weight(1f))
+            RestTimerBar(
+                secondsRemaining = 102,
+                selectedDuration = 150,
+                onPresetSelected = {},
+                onSub30 = {},
+                onAdd30 = {},
+                onSkip = {}
+            )
+        }
+    }
+
+    @Composable
+    private fun MuscleBarSample() {
+        Column(modifier = Modifier.fillMaxSize()) {
+            RotationVolumeBar(
+                muscleVolumes = persistentListOf(
+                    MuscleVolume(muscleGroup = MuscleGroup.CHEST, hardSetsDone = 2, weeklyTarget = 8),
+                    MuscleVolume(muscleGroup = MuscleGroup.TRICEPS, hardSetsDone = 4, weeklyTarget = 4),
+                    MuscleVolume(muscleGroup = MuscleGroup.BACK, hardSetsDone = 6, weeklyTarget = 12),
+                    MuscleVolume(muscleGroup = MuscleGroup.QUADS, hardSetsDone = 10, weeklyTarget = 10)
+                )
+            )
+        }
+    }
+}
