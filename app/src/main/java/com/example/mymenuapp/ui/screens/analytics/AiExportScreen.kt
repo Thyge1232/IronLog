@@ -14,16 +14,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -292,9 +289,9 @@ fun AiExportScreenContent(
         snackbarHost = {
             SnackbarHost(
                 snackbarHostState,
-                modifier = Modifier
-                    .padding(bottom = 16.dp + LocalBottomBarPadding.current)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
+                modifier = Modifier.padding(
+                    bottom = if (selectedStudioTab == 0) 16.dp else 16.dp + LocalBottomBarPadding.current
+                )
             )
         },
         topBar = {
@@ -562,17 +559,19 @@ private fun PromptExportBar(
     onGemini: () -> Unit,
     onChatGpt: () -> Unit
 ) {
+    val appBarPadding = LocalBottomBarPadding.current
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
         modifier = Modifier
+            .padding(bottom = appBarPadding)
             .fillMaxWidth()
             .footerTopEdge()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
+                .then(if (appBarPadding > 0.dp) Modifier else Modifier.navigationBarsPadding())
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
