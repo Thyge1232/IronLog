@@ -79,7 +79,7 @@ internal val SetActionPillMinWidth = 144.dp
 private val NextSetMarkerWidth = 3.dp
 private val NextSetMarkerHeight = 32.dp
 
-/** Læses af tests; markøren er ren form, så teksten bærer betydningen for skærmlæseren. */
+/** Markøren har ingen synlig tekst; denne label er dens eneste semantik (læses også af tests). */
 internal const val NextSetMarkerDescription = "Next set"
 
 /** Aktiv-felt-tilstanden (24sp, tint og ring) kræver et åbent input; næste-sæt-markøren er ren rækkeflade. */
