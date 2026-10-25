@@ -2,11 +2,13 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.ui.screens.settings.SettingsScreen
 import com.example.mymenuapp.ui.screens.settings.SettingsUiState
 import com.example.mymenuapp.ui.screens.settings.SettingsViewModel
@@ -34,7 +36,13 @@ class SettingsScreenshotTest {
     private fun setContent(dark: Boolean) {
         val viewModel = mockk<SettingsViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(
-            SettingsUiState(lastBackupAt = 1_755_400_000_000L)
+            SettingsUiState(
+                restTimerSeconds = 120,
+                isTimerSoundEnabled = false,
+                isTimerBeepEnabled = true,
+                themeMode = ThemeMode.DARK,
+                lastBackupAt = 1_792_756_800_000L
+            )
         )
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
@@ -61,14 +69,22 @@ class SettingsScreenshotTest {
     @Test
     fun `settings dark`() = capture("settings-dark", dark = true)
 
-    /** Clickable rows merge semantics and report the row origin; both compared rows are bare. */
     @Test
-    fun `the About row's left edge matches the rows inside the cards`() {
+    fun `the theme choices are 48dp and the selected mode is marked`() {
+        setContent(dark = true)
+
+        val dark = compose.onNodeWithText("Dark")
+        dark.assertIsSelected()
+        assertEquals(48f, dark.getUnclippedBoundsInRoot().height.value, 0.5f)
+    }
+
+    @Test
+    fun `the section labels share the screen margin`() {
         setContent(dark = false)
 
-        val about = compose.onNodeWithText("IronLog").getUnclippedBoundsInRoot().left
-        val inCard = compose.onNodeWithText("Beep when rest ends").getUnclippedBoundsInRoot().left
+        val appearance = compose.onNodeWithText("APPEARANCE").getUnclippedBoundsInRoot().left
+        val data = compose.onNodeWithText("DATA").getUnclippedBoundsInRoot().left
 
-        assertEquals(inCard.value, about.value, 0.5f)
+        assertEquals(appearance.value, data.value, 0.5f)
     }
 }
