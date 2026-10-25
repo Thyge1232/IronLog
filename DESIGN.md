@@ -30,6 +30,7 @@ colors:
   dark-outline-variant: "#3A404A"
   dark-inverse-surface: "#E6E8EC"
   dark-inverse-primary: "#1560D0"
+  dark-navigation-blue: "#9DBAD8"
   dark-warning: "#F5B83D"
   dark-on-warning: "#3D2A00"
   dark-warning-container: "#4A3800"
@@ -66,6 +67,7 @@ colors:
   light-outline-variant: "#C3C8D0"
   light-inverse-surface: "#2A2F36"
   light-inverse-primary: "#4C9AFF"
+  light-navigation-blue: "#2F5A86"
   light-warning: "#8A5A00"
   light-on-warning: "#FFFFFF"
   light-warning-container: "#FFE08A"
@@ -200,8 +202,8 @@ Fire bindinger gælder hele systemet: **én blå hue i to mætninger** (handling
 
 ## Colors
 Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColorScheme()`/`darkColorScheme()`.
-- **To blå roller (ejerordre #37):** `primary` = primær handling med **fuld mætning** (lys `#1560D0`, mørk `#4C9AFF`); `navigationBlue` = navigation og aktiv/valgt tilstand, **dæmpet** (lys `#2F5A86`, mørk `#9DBAD8`). Knap, FAB og CTA er `primary`; fane, aktiv række og navigation er `navigationBlue`. Rollerne må ikke byttes.
-- **Målt kontrast (WCAG 2.1):** `navigationBlue` som tekst/ikon 6,86:1 mod `surface` og 5,15:1 mod `surfaceContainerHighest` (lys), 9,17:1 / 6,06:1 (mørk) — ≥ 4,5:1. `primary` som flade 5,56:1 mod `surface` (lys) og 6,47:1 (mørk) — ≥ 3:1; tekst på `primary` er `onPrimary` 5,81:1 (lys) / 5,74:1 (mørk).
+- **To blå roller (ejerordre #37):** `primary` = primær handling med **fuld mætning** (lys `#1560D0`, mørk `#4C9AFF`); `navigationBlue` = navigation og aktiv/valgt tilstand, **dæmpet** (lys `#2F5A86`, mørk `#9DBAD8`). Knap, FAB og CTA er `primary`; navigation er `navigationBlue` (`IronLogScaffold.kt:468-469`). Fane og aktiv række er ikke wired endnu. Rollerne må ikke byttes.
+- **Målt kontrast (WCAG 2.1):** `navigationBlue` som tekst/ikon 6,86:1 mod `surface` og 5,15:1 mod `surfaceContainerHighest` (lys), 9,17:1 / 6,06:1 (mørk) — ≥ 4,5:1. `primary` som flade 5,56:1 mod `surface` (lys) og 6,47:1 (mørk) — ≥ 3:1; tekst på `primary` er `onPrimary` 5,81:1 (lys) / 5,74:1 (mørk); `navigationBlue` på `primaryContainer`-indikatoren i bundbjælken måler 5,86:1 (lys) / 7,21:1 (mørk).
 - **`activeCell`:** `primary` med 10 % (lys) / 16 % (mørk) alfa som flade bag det aktive inputfelt — ikke en tekstrolle; `onSurface` på fladen måler 11,38:1 (lys) / 7,84:1 (mørk). Selve tinten er kun 1,13:1 / 1,27:1 mod cellens bund, så betydningen bæres af 2dp `primary`-kanten (`WorkoutSetRowComponents.kt:375`, 4,17:1 / 4,27:1 mod `surfaceContainerHighest`) og må aldrig være tinten alene.
 - **Grøn = fremgang:** `tertiary` = færdigt sæt, PR og positivt delta; tilbagegang vises neutralt, aldrig rødt.
 - **Advarsel og fejl:** `warning`/`warningContainer` (udvidet rolle) kun ved reel risiko; `error`/`errorContainer` til fejl og slet.
@@ -261,8 +263,8 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
   | Trin | Token | dp | M3-slot | Må bruges til | Forbrugseksempel |
   |---|---|---|---|---|---|
   | Gruppe/kort | `GroupShape` | 16 | `shapes.large` | kort, sektionsrammer, listecontainere | `IndustrialSectionCard.kt:47` |
-  | Handling/knap | `ActionShape` | 12 | `shapes.medium` | knapper, FAB, steppere | `IronLogButtons.kt:56` |
-  | Input/celle | `InputShape` | 8 | `shapes.small`, `shapes.extraSmall`, `SetCellShape` | sæt-celler, chips, mærker, inputfelter (M3-standard; `IronLogTextField` vælger selv `shapes.medium`) | `WorkoutSetRowComponents.kt:369` |
+  | Handling/knap | `ActionShape` | 12 | `shapes.medium` | knapper, FAB, stepperknapper | `IronLogButtons.kt:56` |
+  | Input/celle | `InputShape` | 8 | `shapes.small`, `shapes.extraSmall`, `SetCellShape` | sæt-celler, chips, mærker, inputfelter (`IronLogTextField` vælger selv `shapes.medium`) | `WorkoutSetRowComponents.kt:369` |
 
 - **Forbrugsregel:** vælg trinnet efter funktion, ikke efter størrelse. En indlejret container bruger trinnet under den ydre (overlay 28 → gruppe 16 → handling 12 → input 8), og en knap arver aldrig gruppens trin.
 - **Overlay (fjerde, separat trin):** `SheetShape`/`DialogShape` 28 og `TimerBarShape` 32; `IronLogCompactShape` 6 er kun indre led i knapgrupper, `PillShape` 999 kun periode-/dagvælger.
