@@ -346,11 +346,6 @@ private fun ExerciseSlotEditSheet(
     onRemove: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val subtitle = listOfNotNull(
-        dayName?.takeIf { it.isNotBlank() },
-        equipmentText(slot),
-        blockLabel
-    ).joinToString(" · ").takeIf { it.isNotEmpty() }
     val lockedSetsValue = backoffCount?.let { "${slot.sets} + $it B" } ?: slot.sets
     val stepLabel = formatWeight(slot.preferredIncrementKg.toDouble())
 
@@ -359,14 +354,16 @@ private fun ExerciseSlotEditSheet(
         header = {
             IronLogSheetHeader(
                 onClose = onDismiss,
-                subtitle = subtitle,
                 closeContentDescription = "Close ${slot.exerciseName}"
             ) {
-                Text(
-                    text = slot.exerciseName,
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.semantics { heading() }
-                )
+                Column {
+                    Text(
+                        text = slot.exerciseName,
+                        style = MaterialTheme.typography.headlineMedium,
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    SheetContextLines(dayName, equipmentText(slot))
+                }
             }
         },
         footer = {

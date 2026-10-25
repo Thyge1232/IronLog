@@ -9,10 +9,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -70,6 +72,7 @@ import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -95,30 +98,50 @@ internal fun DayTabsRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(scrollState)
             .padding(horizontal = ScreenPadding, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        days.forEachIndexed { index, day ->
-            DayTab(
-                day = day,
-                isSelected = day.id == selectedDayId,
-                canMoveBack = index > 0,
-                canMoveForward = index < days.lastIndex,
-                shape = segmentShape(index, segmentCount),
-                onSelect = { onSelect(day.id) },
-                onMoveBack = { days.getOrNull(index - 1)?.let { onReorderDay(day.id, it.id) } },
-                onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } },
-                onRename = { name -> onRenameDay(day.id, name) },
-                onToggleRestDay = { onToggleRestDay(day.id) },
-                onDelete = { onRequestDeleteDay(day.id) }
+        if (days.isEmpty()) {
+            AddDayTab(
+                onClick = onAddDay,
+                shape = segmentShape(0, segmentCount),
+                isFirst = true
+            )
+        } else {
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .scrollAwareFadeEdges(
+                        color = MaterialTheme.colorScheme.background,
+                        canScrollLeft = scrollState.canScrollBackward,
+                        canScrollRight = scrollState.canScrollForward
+                    )
+                    .horizontalScroll(scrollState),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                days.forEachIndexed { index, day ->
+                    DayTab(
+                        day = day,
+                        isSelected = day.id == selectedDayId,
+                        canMoveBack = index > 0,
+                        canMoveForward = index < days.lastIndex,
+                        shape = segmentShape(index, segmentCount),
+                        onSelect = { onSelect(day.id) },
+                        onMoveBack = { days.getOrNull(index - 1)?.let { onReorderDay(day.id, it.id) } },
+                        onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } },
+                        onRename = { name -> onRenameDay(day.id, name) },
+                        onToggleRestDay = { onToggleRestDay(day.id) },
+                        onDelete = { onRequestDeleteDay(day.id) }
+                    )
+                }
+            }
+            Spacer(Modifier.width(4.dp))
+            AddDayTab(
+                onClick = onAddDay,
+                shape = segmentShape(days.size, segmentCount),
+                isFirst = false
             )
         }
-        AddDayTab(
-            onClick = onAddDay,
-            shape = segmentShape(days.size, segmentCount),
-            isFirst = days.isEmpty()
-        )
     }
 }
 

@@ -1,13 +1,11 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -22,19 +20,20 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.screens.training.volume.VolumeBar
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
-import com.example.mymenuapp.ui.theme.PillShape
 
 @Composable
 internal fun VolumeRotationCard(
@@ -94,9 +93,8 @@ internal fun VolumeRotationCard(
 
 @Composable
 private fun MuscleVolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
-    val target = row.chain.target.coerceAtLeast(1)
-    val progress = (row.planned.toFloat() / target).coerceIn(0f, 1f)
     val delta = row.planned - row.chain.target
+    val onTarget = row.planned > 0 && delta == 0
     val label = when {
         delta > 0 -> "${row.planned}/${row.chain.target} · +$delta"
         delta < 0 -> "${row.planned}/${row.chain.target} · −${-delta}"
@@ -113,30 +111,38 @@ private fun MuscleVolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.width(72.dp)
         )
-        Box(
+        VolumeBar(
+            row = row,
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = 12.dp)
-                .height(8.dp)
-                .clip(PillShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-        ) {
-            if (progress > 0f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(progress)
-                        .fillMaxHeight()
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant)
-                )
-            }
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-            modifier = Modifier.width(88.dp)
         )
+        Row(
+            modifier = Modifier.width(100.dp),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onTarget) {
+                Icon(
+                    imageVector = Lucide.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = if (onTarget) {
+                    MaterialTheme.colorScheme.tertiary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                textAlign = TextAlign.End,
+                maxLines = 1
+            )
+        }
     }
 }

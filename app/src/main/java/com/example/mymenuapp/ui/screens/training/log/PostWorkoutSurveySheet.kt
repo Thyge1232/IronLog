@@ -146,23 +146,28 @@ fun PostWorkoutSurveyDialog(
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.padding(top = 8.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = SignalAmberOnTint,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(8.dp))
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = SignalAmberOnTint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (incompleteSets == 1) "1 incomplete set"
+                                else "$incompleteSets incomplete sets",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = SignalAmberOnTint
+                            )
+                        }
                         Text(
-                            text = if (incompleteSets == 1) "1 incomplete set"
-                            else "$incompleteSets incomplete sets",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = SignalAmberOnTint
+                            text = "Incomplete sets stay in the log but count as neither hard sets nor volume.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SignalAmberOnTint,
+                            modifier = Modifier.padding(top = 2.dp)
                         )
                     }
                 }
