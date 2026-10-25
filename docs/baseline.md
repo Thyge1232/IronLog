@@ -8,11 +8,11 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-10-25 | **1107** | 110 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `5fd9245`), derefter samme port @ `7c6af6e` | Argon efter runde S2 (−1: cockpit −2, builder +1); `failures=26` = alle goldens, 0 efter re-record, `results just now` |
 | 2026-10-25 | **1108** | 110 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `8bda433`) | Argon efter runde S1 (+14: 12 screenshot, 2 semantik); før re-record `failures=36` = 34 goldens + 2 CopyHistory-test (rettet); `failures=0`, `results just now` |
 | 2026-10-25 | **1094** | 109 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `6142a46`) | Argon efter runde K1 (+10 screenshot); compile-fix `da76f34`, form-fix `a1e68cf`; 16 goldens optaget, `failures=0`, `results just now` |
 | 2026-10-25 | **1084** | 107 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `ef33df3`), derefter samme port @ `79f2874` | Argon efter runde S4 (+10 screenshot); `failures=15` = alle goldens, 0 efter re-record, `results just now` |
 | 2026-10-25 | **1074** | 107 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `cf0e8ce` + import-fix), derefter `verifyRoborazziDebug printTestCount` @ `46039ee` | Argon efter runde S3/S5 (+11 tests: 10 screenshot, 1 semantik); `failures=23` = alle goldens, 0 efter re-record, `results just now` |
-| 2026-10-25 | **1063** | 104 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `fc51abc`), derefter `verifyRoborazziDebug printTestCount` @ `9d06d42` | Argon efter runde K2 (+6 screenshot); `failures=15` = alle goldens, 0 efter re-record, `results just now` |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
@@ -24,6 +24,7 @@ Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 10
 
 | Målt | Røde goldens | Kommando | Årsag | Re-record når |
 |---|---|---|---|---|
+| 2026-10-25 | **0 / 125** — [AUTO-BESLUTTET — kræver ejer-review] 24 ændrede + 2 nye optaget `7c6af6e` (#28) | fuld port på `redesign` @ `7c6af6e` | S2: programliste, builder, slot-ark, nyt program, progressions-/periodiseringsark, cockpit, muskelmål | — |
 | 2026-10-25 | **0 / 123** — [AUTO-BESLUTTET — kræver ejer-review] 24 ændrede + 12 nye optaget `8bda433` (#28) | fuld port på `redesign` @ `8bda433` | S1: Today/Log, sæt-rækker/numpad, efter træning, survey, kopiér historik | — |
 | 2026-10-25 | **0 / 111** — [AUTO-BESLUTTET — kræver ejer-review] 6 ændrede + 10 nye optaget `6142a46` (#28) | fuld port på `redesign` @ `6142a46` | K1: sæt-statusform, Undo-snackbar, ugestribe, timer-bar, muskelbar; Today/sæt-rækker | — |
 | 2026-10-25 | **0 / 101** — [AUTO-BESLUTTET — kræver ejer-review] 5 ændrede + 10 nye optaget `79f2874` (#28) | fuld port på `redesign` @ `ef33df3` | S4: Progress, kropsvægt-/key-lift-ark, AI export, AI-picker, import-faner (segment-faner, headlineMedium) | — |

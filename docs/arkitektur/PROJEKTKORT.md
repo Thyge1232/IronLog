@@ -84,7 +84,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Rute** | Ingen egen — fuldskærms-overlay fra builderen (`uiState.showVolumeCockpit`). Feature-flaget `volumeCockpitEnabled` er slettet (FUS-9a) — cockpittet åbnes altid |
-| **Skærm** | `ui/screens/training/volume/VolumeCockpitScreen.kt` (970 l. + `CycleStrip.kt`, `LedgerRowView.kt`, `RestDaysValue.kt`, `MuscleTargetEditorSheet.kt` — flyttet hertil FUS-1 og hostet af skærmen; `BaselinesFold.kt` og `RestDaysSheet.kt` slettet FUS-9b / FUS-2) |
+| **Skærm** | `ui/screens/training/volume/VolumeCockpitScreen.kt` (756 l. + `VolumeCockpitPanels.kt` (358 l. — KPI, info-dialog, sæt-ark; S2) + `CycleStrip.kt`, `LedgerRowView.kt`, `RestDaysValue.kt`, `MuscleTargetEditorSheet.kt` — flyttet hertil FUS-1 og hostet af skærmen; `BaselinesFold.kt` og `RestDaysSheet.kt` slettet FUS-9b / FUS-2) |
 | **ViewModel** | `VolumeCockpitViewModel` (`@HiltViewModel`, SavedStateHandle-persisted view-state: uge/mode/expanded — fold/surface/frozen slettet FUS-9b) |
 | **Hosts** | `domain/volume/VolumeCockpitHost` (læsning: `programInputs: Flow<ProgramVolumeInputs>`) + `ui/.../volume/VolumeCockpitEditorHost` (valgfri builder-evner: rest days, baselines/targets, uge — `setProgramWeekIndex`, `updateSlotSets` m.fl.) — implementeret af `ProgramBuilderViewModel` |
 | **Domain** | `domain/volume/` (8 filer): `PlannedVolumeCalculator` (ledger + Gate2Port), `EffectiveWeeklyTarget` (target-funktionen, D1-delegation), `RotationFactor`, `VolumeTolerance` (band), `VolumeChain` (+fabrik), `CyclePlan`, `VolumeLedger` (inputs), `VolumeCockpitHost` |
@@ -96,7 +96,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | | |
 |---|---|
 | **Liste** | `Screen.ProgramList` → `TrainingProgramListScreen.kt` (629 l.) → `TrainingProgramListViewModel` → `TrainingProgramRepository` → `ProgramDao` |
-| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (1.092 l.) + `ProgramBuilderDayHeader.kt` (227 l. — `DayHeader`) + `ProgramBuilderGridAndSheets.kt` (714 l. — `ExerciseGridRow`, `GridCell`, `BackoffSetsInfoDialog`) + `ProgramBuilderSheets.kt` (487 l. — `ProgressionStrategySheet`, `ProgramPeriodizationSheet`) → `ProgramBuilderViewModel.kt` (1.169 l.) |
+| **Builder** | `Screen.ProgramOverview(programId)` → `ProgramBuilderScreen.kt` (837 l.) + `ProgramBuilderHeader.kt` (237 l. — header, navnefelt, periode-chip; S2) + `ProgramBuilderGridAndSheets.kt` (285 l.) + `ProgramBuilderSheets.kt` (982 l. — `ProgressionStrategySheet`, `ProgramPeriodizationSheet`, blokskifte-dialog) → `ProgramBuilderViewModel.kt` (995 l.) |
 | **`programId = -1L`** | betyder "nyt program" — `NavHost` kalder `resetForNewProgram()`, ellers `loadProgram(id)` (`TrainingProgramNavHost.kt:88-93`) |
 | **Progression** | `ProgressionUtils.kt` — `resolveProgressionPreset`, `createBlockDefaultJsonForWeek`, `createHitStandardJson`, `createStraightSetsJson`. **Bruges også fra log-pakken** |
 | **Ark** | `CustomProgressionBottomSheet.kt` (418 l.), `ProgramPeriodizationSheet` (i `ProgramBuilderSheets.kt`); `MuscleTargetEditorSheet` hostes ikke længere her — den bor i cockpittet (FUS-3/WP7) |
