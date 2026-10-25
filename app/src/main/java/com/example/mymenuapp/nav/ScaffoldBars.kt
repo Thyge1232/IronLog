@@ -1,10 +1,11 @@
 package com.example.mymenuapp.nav
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -31,7 +32,6 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -70,91 +70,117 @@ internal fun RestTimerBar(
     applyNavigationPadding: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
+    val scheme = MaterialTheme.colorScheme
     val timeText = String.format(Locale.US, "%d:%02d", secondsRemaining / 60, secondsRemaining % 60)
+    val elapsed = if (selectedDuration > 0) {
+        ((selectedDuration - secondsRemaining).toFloat() / selectedDuration).coerceIn(0f, 1f)
+    } else 0f
     val presets = remember { listOf(60, 90, 120, 180, 240) }
     var presetMenuOpen by remember { mutableStateOf(false) }
 
     Surface(
-        color = MaterialTheme.colorScheme.background,
+        color = scheme.background,
         modifier = Modifier
             .fillMaxWidth()
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(12.dp),
+            color = scheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(32.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = ScreenPadding, end = ScreenPadding, top = 8.dp)
-                .height(48.dp)
         ) {
-            Row(
-                modifier = Modifier.padding(start = 16.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
                     text = "Rest",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = scheme.onSurfaceVariant
                 )
                 Box(
                     contentAlignment = Alignment.CenterStart,
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable(onClickLabel = "Change rest interval") { presetMenuOpen = true }
+                        .fillMaxWidth()
+                        .height(8.dp)
                 ) {
-                    Text(
-                        text = timeText,
-                        style = IronLogHeroValue,
-                        color = MaterialTheme.colorScheme.onSurface
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .background(scheme.outline, RoundedCornerShape(2.dp))
                     )
-                    IronLogOverflowMenu(
-                        expanded = presetMenuOpen,
-                        onDismissRequest = { presetMenuOpen = false }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(elapsed)
+                            .height(4.dp)
+                            .background(scheme.primary, RoundedCornerShape(2.dp))
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.CenterStart,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                            .clickable(onClickLabel = "Change rest interval") { presetMenuOpen = true }
                     ) {
-                        presets.forEach { preset ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = String.format(Locale.US, "%d:%02d", preset / 60, preset % 60),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = if (selectedDuration == preset) FontWeight.Bold
-                                        else FontWeight.Normal
-                                    )
-                                },
-                                trailingIcon = if (selectedDuration == preset) {
-                                    {
-                                        Icon(
-                                            Lucide.Check,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
+                        Text(
+                            text = timeText,
+                            style = MaterialTheme.typography.displayLarge,
+                            color = scheme.primary
+                        )
+                        IronLogOverflowMenu(
+                            expanded = presetMenuOpen,
+                            onDismissRequest = { presetMenuOpen = false }
+                        ) {
+                            presets.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = String.format(Locale.US, "%d:%02d", preset / 60, preset % 60),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = if (selectedDuration == preset) FontWeight.Bold
+                                            else FontWeight.Normal
                                         )
+                                    },
+                                    trailingIcon = if (selectedDuration == preset) {
+                                        {
+                                            Icon(
+                                                Lucide.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    } else null,
+                                    onClick = {
+                                        haptic.perform(TouchRole.TICK)
+                                        onPresetSelected(preset)
+                                        presetMenuOpen = false
                                     }
-                                } else null,
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    onPresetSelected(preset)
-                                    presetMenuOpen = false
-                                }
-                            )
+                                )
+                            }
                         }
                     }
+                    RestTimerTextButton(
+                        text = "−30 s",
+                        onClick = { haptic.perform(TouchRole.TICK); onSub30() }
+                    )
+                    RestTimerTextButton(
+                        text = "+30 s",
+                        onClick = { haptic.perform(TouchRole.TICK); onAdd30() }
+                    )
+                    RestTimerTextButton(
+                        text = "Skip",
+                        onClick = { haptic.perform(TouchRole.TICK); onSkip() }
+                    )
                 }
-                RestTimerTextButton(
-                    text = "−30 s",
-                    onClick = { haptic.perform(TouchRole.TICK); onSub30() }
-                )
-                RestTimerTextButton(
-                    text = "+30 s",
-                    onClick = { haptic.perform(TouchRole.TICK); onAdd30() }
-                )
-                RestTimerTextButton(
-                    text = "Skip",
-                    onClick = { haptic.perform(TouchRole.TICK); onSkip() }
-                )
             }
         }
     }
@@ -169,7 +195,7 @@ private fun RestTimerTextButton(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
         color = Color.Transparent,
-        modifier = Modifier.height(40.dp)
+        modifier = Modifier.height(56.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,
