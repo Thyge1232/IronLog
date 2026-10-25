@@ -211,7 +211,7 @@ internal fun SupplierSetEditorSheet(
 
 @Composable
 internal fun KpiDashboard(
-    week: com.example.mymenuapp.domain.volume.CycleWeek,
+    week: CycleWeek,
     delta: VolumeCockpitViewModel.DeltaLine?,
     totalPlanned: Int,
     totalTargets: Int,
@@ -255,7 +255,7 @@ internal fun KpiDashboard(
                     )
                 }
                 if (week.block == BlockType.PEAK || week.block == BlockType.DELOAD) {
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(8.dp))
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = RoundedCornerShape(50)
@@ -264,7 +264,7 @@ internal fun KpiDashboard(
                             text = if (week.block == BlockType.PEAK) "Taper" else "Deload",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = SelectionBlueOnTint,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -310,7 +310,7 @@ internal fun KpiDashboard(
                             text = "sets",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 2.dp),
+                            modifier = Modifier.padding(bottom = 4.dp),
                             maxLines = 1,
                             softWrap = false
                         )
@@ -332,11 +332,11 @@ internal fun KpiDashboard(
                             text = deltaLabel,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = signalPalette(role).onTint,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                     if (!isFirstWeek && delta != null) {
-                        Spacer(Modifier.height(2.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = "Baseline W1: ${delta.week1Total}\u00A0sets",
                             style = MaterialTheme.typography.bodySmall,

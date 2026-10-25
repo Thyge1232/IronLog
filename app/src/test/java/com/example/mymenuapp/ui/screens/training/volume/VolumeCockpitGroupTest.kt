@@ -102,7 +102,7 @@ class VolumeCockpitGroupTest {
         // LazyColumn-kortet virtualiserer ikke her (Column), men viewporten kan — mindst én
         // enkeltrække skal vise "0/9"-brøken og "0 sets"-pillen.
         compose.onAllNodesWithText("0 sets")[0].assertIsDisplayed()
-        compose.onAllNodesWithText("0/9", substring = true, useUnmergedTree = true)[0]
+        compose.onAllNodesWithText("0 / 9", substring = true, useUnmergedTree = true)[0]
             .performScrollTo().assertIsDisplayed()
     }
 }
