@@ -22,16 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The settings screen had no golden at all, so `verifyDesign` was blind to it — which is how the
- * About row could be reshaped with all three gates green.
- *
- * What it guards is the left edge. That row's own history is a misalignment: S4 found it as a
- * hand-rolled Row starting 78 px left of the rows above it. Taking its card away on 2026-08-21 put
- * the same hazard back, because the card was what supplied the 16 dp.
- *
- * `lastBackupAt` is pinned, or the Backup row's date moves every day and the image never matches.
- */
+/** Settings i begge temaer; `lastBackupAt` er pinnet, så datoen ikke flytter sig. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -70,18 +61,7 @@ class SettingsScreenshotTest {
     @Test
     fun `settings dark`() = capture("settings-dark", dark = true)
 
-    /**
-     * The measurement the golden cannot make on its own: the About row's left edge against the
-     * card rows'. Removing the card removed the 16 dp that produced this alignment, so the
-     * assertion names what would break rather than leaving it to a reader of the PNG.
-     *
-     * Compared against "Beep when rest ends" and not against a clickable row: a clickable row
-     * MERGES its semantics, so onNodeWithText returns the Row for those and the bare Text for the
-     * others. Measured, after that mistake failed this test once: the clickable rows report 32.0
-     * dp (the row origin) and the unclickable ones 60.36 dp (origin + 18 dp icon + 10 dp spacer).
-     * Both rows here put the same icon and spacer in front of the label, so equal label edges
-     * mean equal row origins.
-     */
+    /** Clickable rows merge semantics and report the row origin; both compared rows are bare. */
     @Test
     fun `the About row's left edge matches the rows inside the cards`() {
         setContent(dark = false)
