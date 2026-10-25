@@ -66,6 +66,7 @@ import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -521,7 +522,7 @@ private fun WholeBodyStats(
         if (weighIns.isNotEmpty()) {
             KpiTile(
                 label = "Bodyweight",
-                value = String.format(Locale.US, "%.1f", weighIns.last()),
+                value = formatComputedKg(weighIns.last().toDouble()),
                 sub = bodyweightSub(weighIns),
                 modifier = Modifier.weight(1f),
                 onClick = { showLogSheet = true }
@@ -642,7 +643,7 @@ private fun bodyweightSub(weighIns: List<Float>): String =
 private fun formatE1rm(value: Float): String = String.format(Locale.US, "%.0f", value)
 
 private fun formatSignedDelta(delta: Float): String {
-    val magnitude = String.format(Locale.US, "%.1f", abs(delta))
+    val magnitude = formatComputedKg(abs(delta).toDouble())
     return when {
         magnitude == "0.0" -> "±0"
         delta > 0f -> "+$magnitude"

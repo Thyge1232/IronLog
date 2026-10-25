@@ -104,5 +104,8 @@ class VolumeCockpitGroupTest {
         compose.onAllNodesWithText("0 sets")[0].performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("0 / 9", substring = true, useUnmergedTree = true)[0]
             .performScrollTo().assertIsDisplayed()
+        // Fulde muskelnavne, ikke de gamle tre-bogstavskoder (UI-15). Biceps har 0 planlagte sæt.
+        compose.onAllNodesWithText("Biceps", useUnmergedTree = true)[0]
+            .performScrollTo().assertIsDisplayed()
     }
 }

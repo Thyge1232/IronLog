@@ -102,9 +102,10 @@ class VolumeCockpitScreenshotTest {
         setContent(dark = false)
         compose.waitForIdle()
 
+        // CHEST 16 og QUADS 12 ligger i båndet 12–20; de øvrige 9 muskler har 0 planlagte sæt.
         compose.onNodeWithText("2 muscles in band (±20% of target)", useUnmergedTree = true)
             .assertExists()
-        compose.onNodeWithText("1 muscle with no volume", useUnmergedTree = true)
+        compose.onNodeWithText("9 muscles with no volume", useUnmergedTree = true)
             .assertExists()
     }
 

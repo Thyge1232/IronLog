@@ -38,8 +38,16 @@ class VolumeStatusLabelTest {
         assertEquals("0 muscles in band (±20% of target)", inBandSummary(0))
     }
 
-    @Test fun `the target is baseline times block times rotation for one muscle`() {
-        assertEquals(126, EffectiveWeeklyTarget.effective(100, 100, 1.4f, 0.9f).target)
+    @Test fun `et per-muskel-mål er baseline gange blok gange rotation`() {
+        val r = EffectiveWeeklyTarget.effective(100, 100, 1.4f, 0.9f)
+        assertEquals(126, r.target)
+        assertEquals(EffectiveWeeklyTarget.ClampVerdict.NONE, r.clampVerdict)
+    }
+
+    @Test fun `loft og gulv gør summen af mål til andet end baseline gange blok`() {
+        // UX-11: "×1,40× baseline" er ikke en gyldig udledning af totalen — hver muskel clampes.
+        assertEquals(36, EffectiveWeeklyTarget.effective(40, 40, 1.4f, 1.0f).target)
+        assertEquals(2, EffectiveWeeklyTarget.effective(1, 1, 1.0f, 1.0f).target)
     }
 
     @Test fun `over target fill passes the tick and under stops before it`() {

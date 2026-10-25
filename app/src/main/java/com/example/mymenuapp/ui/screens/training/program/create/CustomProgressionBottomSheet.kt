@@ -47,6 +47,7 @@ import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.horizontalFadeEdges
@@ -224,7 +225,7 @@ fun CustomProgressionBottomSheet(
                     items = RPE_PRESETS,
                     selected = setOf(strategy.targetRpe),
                     onSelect = { rpe -> strategy = strategy.copy(targetRpe = rpe) },
-                    label = { rpeText(it) }
+                    label = { formatRpe(it) }
                 )
             }
             Row(

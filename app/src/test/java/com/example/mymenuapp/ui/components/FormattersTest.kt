@@ -52,6 +52,19 @@ class FormattersTest {
     }
 
     @Test
+    fun `a stored RPE string follows the same at-sign rule`() {
+        assertEquals("@9", formatRpeText("9.0"))
+        assertEquals("@8.5", formatRpeText("8.5"))
+        assertEquals("n/a", formatRpeText("n/a"))
+    }
+
+    @Test
+    fun `computed kg keeps one decimal instead of database precision`() {
+        assertEquals("123.3", formatComputedKg(123.333))
+        assertEquals("137.5", formatComputedKg(137.5))
+    }
+
+    @Test
     fun `multiplier keeps two decimals so 1_05 does not print as 1_0`() {
         assertEquals("1.40", formatMultiplier(1.4f))
         assertEquals("1.05", formatMultiplier(1.05f))

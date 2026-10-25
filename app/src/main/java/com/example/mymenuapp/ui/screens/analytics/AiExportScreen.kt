@@ -663,5 +663,5 @@ private fun segmentShape(index: Int, count: Int): RoundedCornerShape = RoundedCo
     bottomStart = if (index == 0) PillShape.bottomStart else IronLogCompactShape.bottomStart
 )
 
-private fun tokenLabel(tokenCount: Int): String =
+internal fun tokenLabel(tokenCount: Int): String =
     "Prompt · ≈ ${formatCount(tokenCount)} tokens"

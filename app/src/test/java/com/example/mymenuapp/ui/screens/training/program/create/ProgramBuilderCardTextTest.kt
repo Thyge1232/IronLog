@@ -16,7 +16,7 @@ class ProgramBuilderCardTextTest {
             weight = "26"
         )
 
-        assertEquals("3 × 10 @ 8 · 26 kg", prescriptionText(slot, backoffCount = null))
+        assertEquals("3 × 10 @8 · 26 kg", prescriptionText(slot, backoffCount = null))
     }
 
     @Test
@@ -29,7 +29,7 @@ class ProgramBuilderCardTextTest {
             weight = "100"
         )
 
-        assertEquals("1 × 5 + 2 back-offs @ 7.5 · 100 kg", prescriptionText(slot, backoffCount = 2))
+        assertEquals("1 × 5 + 2 back-offs @7.5 · 100 kg", prescriptionText(slot, backoffCount = 2))
     }
 
     @Test
@@ -42,7 +42,7 @@ class ProgramBuilderCardTextTest {
             weight = "130"
         )
 
-        assertEquals("1 × 5 + 1 back-off @ 8.5 · 130 kg", prescriptionText(slot, backoffCount = 1))
+        assertEquals("1 × 5 + 1 back-off @8.5 · 130 kg", prescriptionText(slot, backoffCount = 1))
     }
 
     @Test
@@ -55,7 +55,33 @@ class ProgramBuilderCardTextTest {
             weight = ""
         )
 
-        assertEquals("3 × 8 @ 8", prescriptionText(slot, backoffCount = null))
+        assertEquals("3 × 8 @8", prescriptionText(slot, backoffCount = null))
+    }
+
+    @Test
+    fun `a stored one-decimal RPE renders as the same rule`() {
+        val slot = ExerciseSlotDraft(
+            exerciseId = 1L,
+            sets = "3",
+            reps = "5",
+            rpe = "8.0",
+            weight = ""
+        )
+
+        assertEquals("3 × 5 @8", prescriptionText(slot, backoffCount = null))
+    }
+
+    @Test
+    fun `a blank RPE leaves the at-sign out`() {
+        val slot = ExerciseSlotDraft(
+            exerciseId = 1L,
+            sets = "3",
+            reps = "8",
+            rpe = "",
+            weight = ""
+        )
+
+        assertEquals("3 × 8", prescriptionText(slot, backoffCount = null))
     }
 
     @Test

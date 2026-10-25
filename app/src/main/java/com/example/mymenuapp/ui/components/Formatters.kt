@@ -16,6 +16,9 @@ internal fun fmtInc(v: Float): String =
 // % uden mellemrum, RPE som @8 / @8.5. Alle flader læser disse funktioner.
 internal fun formatWeight(v: Double): String =
     String.format(Locale.US, "%,.3f", v).trimEnd('0').trimEnd('.')
+
+/** Beregnet kg (e1RM, trend): én decimal — regel 29 forbyder [formatWeight] på beregnede tal. */
+internal fun formatComputedKg(v: Double): String = String.format(Locale.US, "%.1f", v)
 internal fun formatCount(v: Int): String = String.format(Locale.US, "%,d", v)
 internal fun formatMultiplier(v: Float): String = String.format(Locale.US, "%.2f", v)
 internal fun formatPercent(v: Int): String = "$v%"
@@ -25,6 +28,10 @@ internal fun formatPercent(v: Double): String =
 internal fun formatRpe(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(Locale.US, v)
 internal fun formatRpeTarget(v: Float): String = "@${formatRpe(v)}"
+
+/** Lagret RPE-tekst ("9.0"/"8.5") → "@9"/"@8.5"; ikke-numerisk tekst vises uændret. */
+internal fun formatRpeText(raw: String): String =
+    raw.trim().toFloatOrNull()?.let(::formatRpeTarget) ?: raw
 
 internal fun formatPeriodizationTag(displayName: String, weekInBlock: Int): String =
     "$displayName · Wk $weekInBlock"

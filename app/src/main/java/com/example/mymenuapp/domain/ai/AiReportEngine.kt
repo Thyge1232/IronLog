@@ -14,6 +14,7 @@ import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
+import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatWeight
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
@@ -300,7 +301,7 @@ class AiReportEngine @Inject constructor(
                         w.workout.sleepQuality?.let { "Sleep: $it/5" },
                         w.workout.lifeStress?.let { "Stress: $it/5" },
                         w.workout.sessionFatigueRating?.let { "Session RPE: $it/10" },
-                        // AC6: post-session, unfasted. .fmt() pins Locale.US (rule 28).
+                        // AC6: post-session, unfasted. formatWeight pins Locale.US (rule 28).
                         w.workout.bodyweightKg?.let { "Bodyweight: ${formatWeight(it)} kg (post-session, unfasted)" }
                     )
                     if (parts.isNotEmpty()) {
@@ -355,11 +356,11 @@ class AiReportEngine @Inject constructor(
                                 val e1rm =
                                     OneRMCalculator.estimate1RM(set.weight, set.reps, set.rpe)
                                 val e1rmStr = when {
-                                    set.rpe != null -> " (e1RM: ${formatWeight(e1rm)})"
+                                    set.rpe != null -> " (e1RM: ${formatComputedKg(e1rm)})"
                                     // No RPE was logged, so estimate1RM assumed zero reps in
                                     // reserve — that is RPE 10, not 9. The label used to claim 9
                                     // while the arithmetic said 10.
-                                    set.reps in 5..12 -> " (e1RM: ${formatWeight(e1rm)} assumes RPE10)"
+                                    set.reps in 5..12 -> " (e1RM: ${formatComputedKg(e1rm)} assumes RPE10)"
                                     else -> ""
                                 }
                                 val rpeDisplay = set.rpe?.let(::formatRpeTarget) ?: "N/A"
@@ -371,8 +372,8 @@ class AiReportEngine @Inject constructor(
                                 val (weight, reps, rpe) = key
                                 val e1rm = OneRMCalculator.estimate1RM(weight, reps, rpe)
                                 val e1rmStr = when {
-                                    rpe != null -> " (e1RM: ${formatWeight(e1rm)})"
-                                    reps in 5..12 -> " (e1RM: ${formatWeight(e1rm)} assumes RPE10)"
+                                    rpe != null -> " (e1RM: ${formatComputedKg(e1rm)})"
+                                    reps in 5..12 -> " (e1RM: ${formatComputedKg(e1rm)} assumes RPE10)"
                                     else -> ""
                                 }
                                 val prefix = if (list.size > 1) "${list.size}x " else ""
@@ -644,7 +645,7 @@ class AiReportEngine @Inject constructor(
                 // Under four sessions the window collapses to first-vs-last; emit no verdict.
                 if (edge < MIN_ENDPOINT_SESSIONS) {
                     builder.appendLine(
-                        "- $name: ${formatWeight(firstVal)} → ${formatWeight(lastVal)} kg " +
+                        "- $name: ${formatComputedKg(firstVal)} → ${formatComputedKg(lastVal)} kg " +
                                 "(${plural(daily.size, "session")} — too few to call a trend; " +
                                 "needs ${MIN_ENDPOINT_SESSIONS * 2}+)" +
                                 consistencyFlag
@@ -661,13 +662,13 @@ class AiReportEngine @Inject constructor(
                 }
 
                 builder.appendLine(
-                    "- $name: ${formatWeight(firstVal)} → ${formatWeight(lastVal)} kg " +
-                            "$arrow (${formatWeight(diff)} kg, ${formatPercent(pct)}) " +
+                    "- $name: ${formatComputedKg(firstVal)} → ${formatComputedKg(lastVal)} kg " +
+                            "$arrow (${formatComputedKg(diff)} kg, ${formatPercent(pct)}) " +
                             "[mean of first $edge vs last $edge of ${daily.size} sessions]" +
                             consistencyFlag
                 )
             } else if (daily.size == 1) {
-                builder.appendLine("- $name: ${formatWeight(daily.first().value)} kg (single data point, no trend yet)")
+                builder.appendLine("- $name: ${formatComputedKg(daily.first().value)} kg (single data point, no trend yet)")
             }
         }
         builder.appendLine()

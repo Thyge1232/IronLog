@@ -52,6 +52,7 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.formatRpeText
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -586,8 +587,9 @@ internal fun prescriptionText(slot: ExerciseSlotDraft, backoffCount: Int?): Stri
         val backOffs = if (backoffCount == 1) "back-off" else "back-offs"
         "${slot.sets} × ${slot.reps} + $backoffCount $backOffs"
     } else "${slot.sets} × ${slot.reps}"
+    val rpe = slot.rpe.takeIf { it.isNotBlank() }?.let { " ${formatRpeText(it)}" }.orEmpty()
     val load = slot.weight.takeIf { it.isNotBlank() }?.let { "$it kg" }
-    return listOfNotNull("$sets @ ${slot.rpe}", load).joinToString(" · ")
+    return listOfNotNull("$sets$rpe", load).joinToString(" · ")
 }
 
 internal fun equipmentText(slot: ExerciseSlotDraft): String? {

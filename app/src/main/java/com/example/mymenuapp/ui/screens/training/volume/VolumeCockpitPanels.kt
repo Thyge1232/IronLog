@@ -348,4 +348,3 @@ internal fun KpiDashboard(
         }
     }
 }
-
