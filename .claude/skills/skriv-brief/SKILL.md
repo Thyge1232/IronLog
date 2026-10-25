@@ -38,8 +38,6 @@ En brief er den eneste kontekst subagenten får. Hvert token i den betales igen 
 
 - Indsætte samtaleresuméer, begrundelser eller historik — kun det agenten skal handle på.
 - Bede om "rapport over hvad du gjorde" uden henvisning til et svarformat.
-- Henvise til et `docs/`-commit, der er nyere end worktreens startcommit. Register, plan og beslutninger skal være committet **før** worktrees oprettes, ellers kan agenten ikke læse filen (målt 2026-10-25: to reviewere måtte hente `ux-review-sprints.md` fra `redesign`).
-- Bede en builder måle kontrast: `ui-measure` er Orkestratorens. Briefen citerer de målte tal, og builderen må ikke påstå nye.
 - Sende screenshots eller hele billeder; beskær først (`ui-measure`).
 - Bede en subagent læse `AGENTS.md`: Claude-subagenter og opencode indlæser den selv. Henvis til et afsnit ved navn, når et krav skal pege på en regel.
 - Bede revieweren genkøre målinger, briefen allerede citerer (`Målt af Orkestratoren`).
