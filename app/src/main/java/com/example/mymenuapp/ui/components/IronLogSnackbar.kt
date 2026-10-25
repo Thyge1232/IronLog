@@ -23,7 +23,7 @@ fun IronLogSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modif
 fun IronLogSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
     Snackbar(
         snackbarData = data,
-        modifier = modifier.padding(horizontal = ScreenPadding, bottom = 12.dp),
+        modifier = modifier.padding(start = ScreenPadding, end = ScreenPadding, bottom = 12.dp),
         shape = SetCellShape,
         containerColor = MaterialTheme.colorScheme.inverseSurface,
         contentColor = MaterialTheme.colorScheme.inverseOnSurface,

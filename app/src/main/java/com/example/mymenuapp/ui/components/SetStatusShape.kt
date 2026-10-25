@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp as lerpColor
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp as lerpFloat
 import androidx.graphics.shapes.CornerRounding
@@ -64,16 +67,18 @@ private fun SetStatus.amplitude(): Float = when (this) {
 }
 
 // Klipper interaktionen til formen; radius dækker ringens streg og kronblade, så formen ikke beskæres.
-internal fun SetStatus.clipShape(): Shape = Shape { size, _, _ ->
-    val ratio = sizeRatio()
-    val drawn = size.minDimension * ShapeRadiusRatio * ratio
-    val strokeHalf = size.minDimension * ShapeStrokeRatio * ratio / 2f
-    val radius = drawn * (1f + amplitude()) + strokeHalf * 2f
-    val matrix = Matrix().apply {
-        setScale(radius, radius)
-        postTranslate(size.width / 2f, size.height / 2f)
+internal fun SetStatus.clipShape(): Shape = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val ratio = sizeRatio()
+        val drawn = size.minDimension * ShapeRadiusRatio * ratio
+        val strokeHalf = size.minDimension * ShapeStrokeRatio * ratio / 2f
+        val radius = drawn * (1f + amplitude()) + strokeHalf * 2f
+        val matrix = Matrix().apply {
+            setScale(radius, radius)
+            postTranslate(size.width / 2f, size.height / 2f)
+        }
+        return Outline.Generic(polygon().transformed(matrix).toPath().asComposePath())
     }
-    Outline.Generic(polygon().transformed(matrix).toPath().asComposePath())
 }
 
 private fun SetStatus.polygon(): RoundedPolygon = when (this) {
