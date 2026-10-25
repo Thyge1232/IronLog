@@ -24,12 +24,12 @@ Giv **stier og linjenumre**, aldrig kodeuddrag eller lange forklaringer i prompt
 - **Aflevering:** Commit med eksplicitte filstier og svar præcis i 4-felts skabelonen (`SKABELONER.md` §2, ≤ 30 linjer).
 ```
 
-Samling og token-standarder: skill `skriv-brief`. Rækkefølge i beskeden: skill-tekst → brief → §1b (fast præfiks først for prompt-cache).
+Samling og token-standarder: skill `skriv-brief`. Briefens første linje henviser til skill-filen og §1b; de kopieres ikke ind.
 
 ### 1b. Fællesblok (ordret ens for alle parallelle agenter i en runde; kun henvisninger, udfyld `<hash>`)
 
 ```markdown
-- **Startcommit:** `main` @ `<hash>`. Arbejd kun i dette worktree; `docs/` røres ikke.
+- **Startcommit:** står i briefens første linje. Arbejd kun i dette worktree; `docs/` røres ikke.
 - **Regler (`AGENTS.md` §3 er indlæst; gentages ikke her):** *Nul AI-prosa & Kommentar-sanering*, *Eksplicitte filstier ved commit*, *Ingen samtidige Gradle-kørsler* (kun `python tools/detect_antipatterns.py <absolutte stier>`), *ViewModel- og Room-testfælder*; frosne filer: `docs/redesign/owner_decisions.md` RD-R2.
 - **Aflevering:** `docs/arkitektur/SKABELONER.md` §2.
 ```
@@ -118,7 +118,7 @@ Kun tabeller og målte tal (`ui-measure`). Ingen kodeblokke, ingen essays:
 
 ---
 
-## 7. Reviewer-Brief (`Argon → frisk Argon` via Agent-værktøjet, `model: opus` | `sonnet` ved rene testgrene, maks. 20 linjer)
+## 7. Reviewer-Brief (`Argon → frisk Argon` via Agent-værktøjet `model: opus`, eller ny `opencode run`-session ved test-/docs-/flyttegrene (`AGENTS.md` *Subagenter og modeller*), maks. 20 linjer)
 
 ```markdown
 Rolle: frisk Argon-reviewer & fixer (`AGENTS.md` er indlæst; læs den ikke igen). Læs kun diffen og de linjer, tjekkene nævner.
