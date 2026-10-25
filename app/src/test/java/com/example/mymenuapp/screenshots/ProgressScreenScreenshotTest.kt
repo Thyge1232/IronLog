@@ -2,6 +2,7 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.ActualRepPr
@@ -186,6 +187,29 @@ class ProgressScreenScreenshotTest {
     @Test
     fun `progress empty dark`() =
         capture("progress-screen-empty-dark", dark = true, state = emptyState)
+
+    @Test
+    fun `progress empty shows one way forward`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(emptyState) }
+        }
+        compose.onNodeWithText("Log a workout").assertExists()
+        compose.onNodeWithText("Ask the coach", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress loading light`() = capture(
+        "progress-screen-loading-light",
+        dark = false,
+        state = emptyState.copy(isLoading = true)
+    )
+
+    @Test
+    fun `progress loading dark`() = capture(
+        "progress-screen-loading-dark",
+        dark = true,
+        state = emptyState.copy(isLoading = true)
+    )
 
     @Test
     fun `bodyweight sheet light`() =

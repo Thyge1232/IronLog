@@ -25,7 +25,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -58,14 +57,17 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.TrendingUp
 import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
+import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.components.ProgressSkeleton
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -85,6 +87,7 @@ import kotlin.math.abs
 fun ProgressScreen(
     onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit = { _, _ -> },
     onOpenSettings: () -> Unit = {},
+    onNavigateToLog: () -> Unit = {},
     viewModel: AnalyticsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -98,6 +101,7 @@ fun ProgressScreen(
         onSelectPeriod = { viewModel.onEvent(AnalyticsEvent.SelectPeriod(it)) },
         onNavigateToAiExport = onNavigateToAiExport,
         onOpenSettings = onOpenSettings,
+        onNavigateToLog = onNavigateToLog,
         onKeyLiftPickerVisibilityChange = viewModel::toggleKeyLiftPicker,
         onToggleKeyLiftPinned = viewModel::toggleKeyLiftPinned,
         onLogBodyweight = viewModel::logBodyweight
@@ -111,6 +115,7 @@ internal fun ProgressContent(
     onSelectPeriod: (ChartPeriod) -> Unit,
     onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit,
     onOpenSettings: () -> Unit = {},
+    onNavigateToLog: () -> Unit = {},
     onKeyLiftPickerVisibilityChange: (Boolean) -> Unit = {},
     onToggleKeyLiftPinned: (Long, Boolean) -> Unit = { _, _ -> },
     onLogBodyweight: (Double, LocalDate) -> Unit = { _, _ -> }
@@ -119,6 +124,11 @@ internal fun ProgressContent(
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
     }
+    val hasProgressData = uiState.keyLiftPrs.isNotEmpty() ||
+        uiState.recentPrs.isNotEmpty() ||
+        (uiState.hardSets ?: 0) > 0 ||
+        uiState.frequency?.hasData == true ||
+        uiState.relativeStrength.hasData
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -130,12 +140,30 @@ internal fun ProgressContent(
         },
         topBar = { ProgressHeader(onOpenSettings = onOpenSettings) }
     ) { innerPadding ->
-        Column(Modifier.fillMaxSize().padding(innerPadding)) {
-            if (uiState.isLoading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+        when {
+            uiState.isLoading && !hasProgressData -> ProgressSkeleton(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(top = ScreenPadding)
+            )
+
+            !hasProgressData -> EmptyStateCompact(
+                title = "No progress yet",
+                subtitle = "Log a workout and your key lifts, records and volume show up here.",
+                icon = Lucide.TrendingUp,
+                actionLabel = "Log a workout",
+                onAction = onNavigateToLog,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+                    .padding(horizontal = ScreenPadding)
+            )
+
+            else -> LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
                 contentPadding = PaddingValues(
                     start = ScreenPadding,
                     end = ScreenPadding,
