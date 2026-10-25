@@ -1,0 +1,55 @@
+package com.example.mymenuapp.ui.screens.training.program.create
+
+import androidx.compose.runtime.Composable
+import com.composables.icons.lucide.CalendarArrowUp
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import kotlin.math.roundToInt
+
+@Composable
+internal fun AdvancePeriodizationDialog(
+    current: ProgramPeriodization,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    IronLogConfirmDialog(
+        title = "${advanceLabel(current)}?",
+        body = advanceBody(current),
+        confirmLabel = advanceConfirmLabel(current),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        dismissLabel = if (current.isLastWeekInBlock) "Change block…" else "Change week…",
+        destructive = false,
+        icon = Lucide.CalendarArrowUp
+    )
+}
+
+internal fun advanceLabel(current: ProgramPeriodization): String =
+    if (current.isLastWeekInBlock) {
+        "Advance to ${current.nextBlockType.displayName} week 1"
+    } else {
+        "Advance to week ${current.nextWeekInBlock}"
+    }
+
+private fun advanceConfirmLabel(current: ProgramPeriodization): String =
+    if (current.isLastWeekInBlock) {
+        "Start ${current.nextBlockType.displayName}"
+    } else {
+        "Advance"
+    }
+
+// Samme tekst for uge- og blokskifte; kun øvelser på blok-strategien ændres (docs/redesign/owner_decisions.md #36).
+private fun advanceBody(current: ProgramPeriodization): String {
+    val next = current.nextBlockType.weekConfig(current.nextWeekInBlock)
+    val backoffs = if (next.backoffSets == 0) {
+        "no back-offs"
+    } else {
+        "${next.backoffSets} × ${(next.backoffPercent * 100).roundToInt()} % back-offs"
+    }
+    return "Completes ${current.blockType.displayName} (week ${current.weekInBlock}) and begins " +
+        "${current.nextBlockType.displayName} (week ${current.nextWeekInBlock}). Only exercises on the " +
+        "block scheme change: volume ×${decimalText(current.weekConfig.volumeMultiplier)} → " +
+        "×${decimalText(next.volumeMultiplier)}, top-set RPE ${rpeText(current.weekConfig.baseRpe)} → " +
+        "${rpeText(next.baseRpe)}, $backoffs. HIT, straight sets and manual keep their own scheme."
+}

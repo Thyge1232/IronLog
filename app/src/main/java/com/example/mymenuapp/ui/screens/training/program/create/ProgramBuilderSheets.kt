@@ -53,7 +53,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.CalendarArrowUp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
@@ -128,15 +127,20 @@ internal fun ProgressionStrategySheet(
                     haptic.perform(TouchRole.TICK)
                     onDismiss()
                 },
-                subtitle = listOfNotNull(exerciseName, equipment, dayName)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" · "),
                 closeContentDescription = "Close progression"
             ) {
-                Text(
-                    "Progression",
-                    modifier = Modifier.semantics { heading() }
-                )
+                Column {
+                    Text(
+                        "Progression",
+                        modifier = Modifier.semantics { heading() }
+                    )
+                    SheetContextLines(
+                        listOfNotNull(exerciseName, equipment)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · "),
+                        dayName
+                    )
+                }
             }
         }
     ) {
@@ -207,6 +211,23 @@ internal fun SheetGroupLabel(text: String) {
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
+}
+
+// To korte linjer, aldrig "·"-delt: én linje afkortes med "…" i arket (UX-06).
+@Composable
+internal fun SheetContextLines(vararg lines: String?) {
+    val visible = lines.filterNotNull().filter { it.isNotBlank() }
+    if (visible.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        visible.forEach { line ->
+            Text(
+                text = line,
+                style = IronLogSheetSubtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+    }
 }
 
 @Composable
@@ -629,13 +650,8 @@ fun ProgramPeriodizationSheet(
                     IronLogPrimaryButton(
                         text = advanceLabel(current),
                         onClick = {
-                            if (current.isLastWeekInBlock) {
-                                haptic.perform(TouchRole.TICK)
-                                showAdvanceDialog = true
-                            } else {
-                                haptic.perform(TouchRole.COMMIT)
-                                onAdvance()
-                            }
+                            haptic.perform(TouchRole.TICK)
+                            showAdvanceDialog = true
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = SheetSectionShape
@@ -660,42 +676,21 @@ fun ProgramPeriodizationSheet(
         }
     }
     if (showAdvanceDialog) {
-        IronLogConfirmDialog(
-            title = "Start ${current.nextBlockType.displayName}?",
-            body = advanceBody(current),
-            confirmLabel = "Start ${current.nextBlockType.displayName}",
+        AdvancePeriodizationDialog(
+            current = current,
             onConfirm = {
                 showAdvanceDialog = false
                 onAdvance()
             },
-            onDismiss = { showAdvanceDialog = false },
-            destructive = false,
-            icon = Lucide.CalendarArrowUp
+            onDismiss = {
+                showAdvanceDialog = false
+                editing = true
+            }
         )
     }
 }
 
-private fun advanceLabel(current: ProgramPeriodization): String =
-    if (current.isLastWeekInBlock) {
-        "Advance to ${current.nextBlockType.displayName} week 1"
-    } else {
-        "Advance to week ${current.nextWeekInBlock}"
-    }
-
-private fun advanceBody(current: ProgramPeriodization): String {
-    val next = current.nextBlockType.weekConfig(current.nextWeekInBlock)
-    val backoffs = if (next.backoffSets == 0) {
-        "no back-offs"
-    } else {
-        "${next.backoffSets} × ${(next.backoffPercent * 100).roundToInt()} % back-offs"
-    }
-    return "Completes ${current.blockType.displayName} (week ${current.weekInBlock}) and begins " +
-        "${current.nextBlockType.displayName} (week ${current.nextWeekInBlock}). All exercises change: " +
-        "volume ×${decimalText(current.weekConfig.volumeMultiplier)} → ×${decimalText(next.volumeMultiplier)}, " +
-        "top-set RPE ${rpeText(current.weekConfig.baseRpe)} → ${rpeText(next.baseRpe)}, $backoffs."
-}
-
-private fun decimalText(value: Float): String = "%.2f".format(Locale.US, value)
+internal fun decimalText(value: Float): String = "%.2f".format(Locale.US, value)
 
 internal fun rpeText(value: Float): String =
     if (value % 1f == 0f) value.roundToInt().toString() else "%.1f".format(Locale.US, value)
