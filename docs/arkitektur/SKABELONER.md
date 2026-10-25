@@ -118,7 +118,7 @@ Kun tabeller og målte tal (`ui-measure`). Ingen kodeblokke, ingen essays:
 
 ---
 
-## 7. Reviewer-Brief (`Argon → frisk Argon` via Agent-værktøjet, `model: opus` | `sonnet` ved rene testgrene, maks. 20 linjer)
+## 7. Reviewer-Brief (`Argon → frisk Argon` via Agent-værktøjet `model: opus`, eller ny `opencode run`-session ved test-/docs-/flyttegrene (`AGENTS.md` *Subagenter og modeller*), maks. 20 linjer)
 
 ```markdown
 Rolle: frisk Argon-reviewer & fixer (`AGENTS.md` er indlæst; læs den ikke igen). Læs kun diffen og de linjer, tjekkene nævner.
