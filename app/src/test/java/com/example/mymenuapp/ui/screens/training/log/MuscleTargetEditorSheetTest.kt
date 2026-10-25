@@ -1,9 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -58,7 +58,7 @@ class MuscleTargetEditorSheetTest {
     fun `the effective number is computed from the sheet's own baseline`() {
         show()
 
-        compose.onNodeWithText("Baseline 12 → 18 in Accumulation").assertExists()
+        compose.onNodeWithText("Baseline 12 → 18 sets").assertExists()
     }
 
     /** S3-03: an eight-day rotation must land on the same number the cockpit's ledger shows. */
@@ -68,7 +68,7 @@ class MuscleTargetEditorSheetTest {
 
         val cockpit = computeEffectiveTarget(MuscleGroup.CHEST, 12, 1.5f, rotationDays = 8)
         assertEquals(21, cockpit)
-        compose.onNodeWithText("Baseline 12 → $cockpit in Accumulation").assertExists()
+        compose.onNodeWithText("Baseline 12 → $cockpit sets").assertExists()
     }
 
     @Test
@@ -90,8 +90,8 @@ class MuscleTargetEditorSheetTest {
         compose.mainClock.advanceTimeByFrame()
 
         // 13 × 1.50 = 19.5, rounded up. onSaveTargets was never called.
-        compose.onNodeWithText("Baseline 13 → 20 in Accumulation").assertExists()
-        compose.onNodeWithText("Baseline 12 → 18 in Accumulation").assertDoesNotExist()
+        compose.onNodeWithText("Baseline 13 → 20 sets").assertExists()
+        compose.onNodeWithText("Baseline 12 → 18 sets").assertDoesNotExist()
     }
 
     /** A null multiplier leaves the baseline unscaled, so the row keeps its plain line. */
@@ -102,20 +102,22 @@ class MuscleTargetEditorSheetTest {
         compose.onNodeWithText("Baseline 12\u00A0sets/week").assertExists()
     }
 
-    /** The label names the number, so its centre must match the number's centre, not the stepper edge. */
+    /** The board centres the number between the two steppers, so the gaps must stay equal. */
     @Test
-    fun `the Weekly label is centred over the number it names`() {
+    fun `the baseline number is centred between the steppers`() {
         show()
 
-        // CHEST is the first row. Its baseline is 12, which no default uses, so the stepper's
-        // own number is unambiguous — same reason the fixture picked 12 in the first place.
-        val label = compose.onAllNodesWithText("Weekly")[0].getUnclippedBoundsInRoot()
+        // CHEST is the first row and its baseline 12 is no muscle's default, so "12" is the stepper.
+        val decrease = compose.onAllNodesWithContentDescription("Decrease Chest")[0]
+            .getUnclippedBoundsInRoot()
+        val increase = compose.onAllNodesWithContentDescription("Increase Chest")[0]
+            .getUnclippedBoundsInRoot()
         val value = compose.onNodeWithText("12").getUnclippedBoundsInRoot()
 
-        val labelCentre = ((label.left + label.right) / 2f).value
-        val valueCentre = ((value.left + value.right) / 2f).value
-
-        assertEquals(valueCentre, labelCentre, 1f)
+        val steppersCentre = ((decrease.left + decrease.right) / 2f +
+            (increase.left + increase.right) / 2f) / 2f
+        val valueCentre = (value.left + value.right) / 2f
+        assertEquals(steppersCentre.value, valueCentre.value, 1f)
     }
 
     /** Baselines hold only CHEST; the other muscles open at their defaults, which is not a change. */
@@ -125,7 +127,8 @@ class MuscleTargetEditorSheetTest {
         show(onDismiss = { dismissed = true })
 
         compose.onNodeWithText("Weekly set targets").assertExists()
-        compose.onNodeWithText("Undo changes").assertDoesNotExist()
+        // Undo changes holds the footer slot but is dead until the sheet is dirty.
+        compose.onNodeWithText("Undo changes").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Close weekly set targets").performClick()
 
         assertTrue(dismissed)

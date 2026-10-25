@@ -8,6 +8,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
@@ -109,7 +111,7 @@ class RestDaysStepperTest {
     fun `Auto viser den resolvede vaerdi paa raekken`() {
         setContent(restDays = -1, trainingDays = 4, editorHost = FakeEditorHost())
 
-        compose.onNodeWithText("Rest days").assertIsDisplayed()
+        compose.onAllNodesWithText("Rest days").onFirst().assertIsDisplayed()
         compose.onNodeWithText("Auto · 3").assertIsDisplayed()
     }
 

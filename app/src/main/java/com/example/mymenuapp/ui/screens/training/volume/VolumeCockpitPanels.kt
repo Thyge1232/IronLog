@@ -1,0 +1,358 @@
+package com.example.mymenuapp.ui.screens.training.volume
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.volume.CycleWeek
+import com.example.mymenuapp.domain.volume.Supplier
+import com.example.mymenuapp.ui.components.IndustrialStepperCard
+import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSheetFooter
+import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.theme.DialogShape
+import com.example.mymenuapp.ui.theme.IronLogHeroValue
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
+import com.example.mymenuapp.ui.theme.SheetContainer
+import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.perform
+import com.example.mymenuapp.ui.theme.signalPalette
+import com.composables.icons.lucide.CircleHelp
+import com.composables.icons.lucide.Dumbbell
+import com.composables.icons.lucide.Lucide
+import java.util.Locale
+
+@Composable
+internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = DialogShape,
+        containerColor = SheetContainer,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onDismiss()
+                },
+                modifier = Modifier.heightIn(min = SecondaryActionHeight)
+            ) {
+                Text("Close", fontWeight = FontWeight.Bold)
+            }
+        },
+        icon = {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Lucide.CircleHelp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        },
+        title = {
+            Text(
+                text = "Volume target calculation",
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.semantics { heading() }
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Weekly muscle targets are computed from your baseline values scaled by the active training block and your rotation schedule:",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Target = Baseline × Block\u00A0Multiplier × Rotation\u00A0Factor",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val bullets = listOf(
+                        "Baseline" to "Configured per muscle under Baselines.",
+                        "Block multiplier" to "Progression intensity based on current cycle week.",
+                        "Rotation factor" to "Accounts for training vs. rest days in your split.",
+                        "Band" to "Acceptable volume tolerance around the target load."
+                    )
+                    bullets.forEach { (label, desc) ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "• ",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                        append(label)
+                                        append(": ")
+                                    }
+                                    append(desc)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SupplierSetEditorSheet(
+    supplier: Supplier,
+    onUpdateSets: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var currentSets by remember(supplier) { mutableIntStateOf(supplier.countedSets) }
+    val haptic = LocalHapticFeedback.current
+
+    IronLogBottomSheet(
+        onDismissRequest = onDismiss,
+        header = {
+            IronLogSheetHeader(
+                onClose = onDismiss,
+                icon = Lucide.Dumbbell,
+                subtitle = supplier.dayName,
+                closeContentDescription = "Close set editor"
+            ) {
+                Text(
+                    text = supplier.exerciseName,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        footer = {
+            IronLogSheetFooter(
+                primaryText = "Done",
+                onPrimaryClick = {
+                    haptic.perform(TouchRole.COMMIT)
+                    onDismiss()
+                }
+            )
+        }
+    ) {
+        Spacer(Modifier.height(16.dp))
+        IndustrialStepperCard(
+            label = "Planned sets",
+            value = currentSets.toString(),
+            onDecrease = {
+                if (currentSets > 1) {
+                    currentSets--
+                    onUpdateSets(currentSets)
+                }
+            },
+            onIncrease = {
+                currentSets++
+                onUpdateSets(currentSets)
+            },
+            decreaseEnabled = currentSets > 1
+        )
+    }
+}
+
+@Composable
+internal fun KpiDashboard(
+    week: CycleWeek,
+    delta: VolumeCockpitViewModel.DeltaLine?,
+    totalPlanned: Int,
+    totalTargets: Int,
+    hasTargets: Boolean,
+    isFirstWeek: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Block Status",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "RPE\u00A0${week.baseRpe}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                if (hasTargets) {
+                    Text(
+                        text = "${"%.2f".format(Locale.US, week.multiplier)}× baseline",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (week.block == BlockType.PEAK || week.block == BlockType.DELOAD) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = if (week.block == BlockType.PEAK) "Taper" else "Deload",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = SelectionBlueOnTint,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = "Total Targets",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                if (hasTargets) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        modifier = Modifier.semantics(mergeDescendants = true) {
+                            contentDescription = "$totalPlanned of $totalTargets sets"
+                        }
+                    ) {
+                        Text(
+                            text = "$totalPlanned / $totalTargets",
+                            style = IronLogHeroValue,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Visible,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = 14.sp,
+                                maxFontSize = IronLogHeroValue.fontSize
+                            ),
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "sets",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    val diff = totalPlanned - totalTargets
+                    val deltaLabel = when {
+                        diff == 0 -> "On target"
+                        diff > 0 -> "+$diff\u00A0sets"
+                        else -> "−${-diff}\u00A0sets"
+                    }
+                    val role = if (diff in -1..1) SignalRole.SUCCESS else SignalRole.NEUTRAL
+                    Surface(
+                        // NEUTRAL-tint = surfaceVariant = kortets fyld i light (1,00:1).
+                        color = if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.surfaceContainerHigh else signalPalette(role).tint,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Text(
+                            text = deltaLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = signalPalette(role).onTint,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                    if (!isFirstWeek && delta != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Baseline W1: ${delta.week1Total}\u00A0sets",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "No volume targets until muscles are added",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}

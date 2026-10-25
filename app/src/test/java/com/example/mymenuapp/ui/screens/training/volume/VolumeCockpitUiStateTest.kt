@@ -5,8 +5,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.height
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -119,7 +116,7 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("RPE\u00A07.0").assertIsDisplayed()
         compose.onNodeWithText("Total Targets").assertIsDisplayed()
         compose.onNodeWithText("24 / 100").assertIsDisplayed()
-        compose.onNodeWithText("sets").assertIsDisplayed()
+        compose.onAllNodesWithText("sets").onFirst().assertIsDisplayed()
         compose.onNodeWithText("−76\u00A0sets").assertIsDisplayed()
         // uge 1 er referencen — der er ingen baseline linje at vise mod sig selv
         compose.onNodeWithText("Baseline W1", substring = true).assertDoesNotExist()
@@ -141,19 +138,19 @@ class VolumeCockpitUiStateTest {
     // ── Rækkerne ─────────────────────────────────────────────────────────
 
     @Test
-    fun `rows show muscle name fraction and status pill`() {
+    fun `rows show muscle name fraction and delta`() {
         setContent()   // ACC u. 3 — target 16
         // Rækkerne ligger på fold-grænsen i LazyColumn'en — scroll til hver assertion,
-        // ellers falder pillen (yderst til højre) uden for viewporten.
+        // ellers er rækken uden for viewporten.
         compose.onNodeWithText("Chest").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("16/16").assertIsDisplayed()
-        compose.onAllNodesWithText("On target").onFirst().assertIsDisplayed()   // rækken merger pillen
+        compose.onNodeWithText("16 / 16").assertIsDisplayed()
+        compose.onAllNodesWithText("On target").onFirst().assertIsDisplayed()   // rækken viser delta-linjen
         compose.onNodeWithText("Quads").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("8/16").assertIsDisplayed()
-        // Kortet er højere end viewporten — række og pille kan ikke altid være synlige
+        compose.onNodeWithText("8 / 16").assertIsDisplayed()
+        // Kortet er højere end viewporten — række og delta kan ikke altid være synlige
         // samtidig; eksistens er kravet her, visning hører til goldens. Minus-tegn-agnostisk.
-        // Assert pillen FØR videre scroll: LazyColumn'en disposer rækker uden for vinduet.
-        compose.onAllNodesWithText("Behind", substring = true, useUnmergedTree = true)
+        // Assert delta FØR videre scroll: LazyColumn'en disposer rækker uden for vinduet.
+        compose.onAllNodesWithText("−8 sets", useUnmergedTree = true)
             .onFirst().assertExists()
         compose.onNodeWithText("1 muscle in band").performScrollTo().assertIsDisplayed()
     }

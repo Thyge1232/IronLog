@@ -1,18 +1,23 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import com.example.mymenuapp.nav.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.CaseSensitive
+import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,28 +26,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.example.mymenuapp.ui.components.EmptyStateCompact
@@ -56,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -63,29 +71,26 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
-import com.example.mymenuapp.ui.components.LoadingArea
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogTextField
-import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
-import com.example.mymenuapp.ui.components.GroupedCardItem
-import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
-import com.example.mymenuapp.ui.components.IronLogRow
-import com.example.mymenuapp.ui.components.RowEmphasis
-import com.example.mymenuapp.ui.components.RowStatus
-import com.example.mymenuapp.ui.components.RowSubtitle
-import com.example.mymenuapp.ui.components.RowTitle
-import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.IronLogTextField
+import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.formatRecencyBucket
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -94,12 +99,30 @@ import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-// P-07: null date returns null so the row omits the line instead of rendering a placeholder.
-// PR-12: bucketing lives in formatRecencyBucket; "Trained today" stays a full sentence here.
 private fun formatRecency(lastTrainedDate: LocalDate?): String? {
     if (lastTrainedDate == null) return null
     val days = ChronoUnit.DAYS.between(lastTrainedDate, LocalDate.now())
     return if (days <= 0L) "Trained today" else "Last trained ${formatRecencyBucket(days)}"
+}
+
+/** "8-day rotation · 3 training days · Intensification week 1/3" — tavlens ordlyd. */
+private fun programMeta(summary: ProgramSummary): String {
+    val rotationDays = RotationCalculator.rotationLength(
+        trainingDays = summary.daysCount,
+        restDaysPerRotation = summary.program.restDaysPerRotation
+    )
+    val block = BlockType.fromString(summary.program.blockType)
+    return buildString {
+        append(rotationDays)
+        append("-day rotation · ")
+        append(summary.daysCount)
+        append(if (summary.daysCount == 1) " training day · " else " training days · ")
+        append(block.displayName)
+        append(" week ")
+        append(summary.program.weekInBlock)
+        append('/')
+        append(block.maxWeeks)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,10 +142,10 @@ fun TrainingProgramListScreen(
     val listState = rememberLazyListState()
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
-    // Transient view state: dies with this composition, not with the programs it controls.
+    // Transient: dies with this composition, not with the programs it controls.
     var openMenuForId by remember { mutableStateOf<Long?>(null) }
 
-    // An open row menu is anchored to the screen, not the row, so it closes on the first scroll.
+    // The row menu is anchored to the screen, so the first scroll closes it.
     LaunchedEffect(listState.isScrollInProgress) {
         if (listState.isScrollInProgress) {
             openMenuForId = null
@@ -144,7 +167,7 @@ fun TrainingProgramListScreen(
     }
 
     if (uiState.showDeleteConfirmForId != null) {
-        // The menu names its program but closes on Delete; the dialog must carry the name onward.
+        // The menu names its program but closes on Delete; the dialog carries the name onward.
         val deleteName = uiState.programs
             .find { it.program.id == uiState.showDeleteConfirmForId }
             ?.program?.name ?: "this program"
@@ -163,8 +186,7 @@ fun TrainingProgramListScreen(
         val activateName = uiState.programs
             .find { it.program.id == uiState.showActivateConfirmForId }
             ?.program?.name ?: "this program"
-        // destructive = false: activating loses nothing. This dialog already tinted its confirm
-        // with `primary` rather than `error`, so it was the one already saying so.
+        // Activating loses nothing, so the dialog keeps the primary tint on its confirm.
         IronLogConfirmDialog(
             title = "Switch active program?",
             body = "Switch to \"$activateName\"? Calendar will update to new schedule.",
@@ -177,7 +199,7 @@ fun TrainingProgramListScreen(
         )
     }
 
-    // P-13: rename in a dialog keeps the list and scroll position instead of opening ProgramBuilderScreen.
+    // Rename in a dialog keeps the list and scroll position instead of opening the builder.
     val renameId = uiState.showRenameForId
     if (renameId != null) {
         val currentName = uiState.programs
@@ -211,11 +233,7 @@ fun TrainingProgramListScreen(
             }
         },
         topBar = {
-            CompactIndustrialTopBar(
-                title = "Program",
-                onBack = onBack,
-                actions = { SettingsTopBarAction(onClick = onOpenSettings) }
-            )
+            ProgramHeader(onBack = onBack, onOpenSettings = onOpenSettings)
         },
         floatingActionButton = {
             IronLogExtendedFab(
@@ -226,7 +244,7 @@ fun TrainingProgramListScreen(
                 },
                 text = {
                     Text(
-                        "Create Program",
+                        "Create program",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -238,7 +256,7 @@ fun TrainingProgramListScreen(
                         modifier = Modifier.size(20.dp)
                     )
                 },
-                contentDescription = "Create Program",
+                contentDescription = "Create program",
                 modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
             )
         }
@@ -249,7 +267,7 @@ fun TrainingProgramListScreen(
             EmptyStateCompact(
                 title = "No programs created",
                 icon = Icons.Default.FitnessCenter,
-                actionLabel = "Create Program",
+                actionLabel = "Create program",
                 onAction = onCreateNewProgram,
                 modifier = Modifier
                     .fillMaxSize()
@@ -258,8 +276,7 @@ fun TrainingProgramListScreen(
         } else {
             val (activePrograms, unsortedInactive) = uiState.programs.partition { it.program.isActive }
 
-            // LST-05: inactive programs sort most recently trained first, never-trained last by name.
-            // remember(unsortedInactive): the sort must not rerun when openMenuForId recomposes.
+            // Inactive programs sort most recently trained first, never-trained last by name.
             val inactivePrograms = remember(unsortedInactive) {
                 unsortedInactive.sortedWith(
                     compareBy<ProgramSummary> { it.lastTrainedDate == null }
@@ -273,99 +290,91 @@ fun TrainingProgramListScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
-                contentPadding = PaddingValues(bottom = 96.dp + LocalBottomBarPadding.current)
+                contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp + LocalBottomBarPadding.current),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (activePrograms.isNotEmpty()) {
-                    stickyHeader(key = "active_header") {
-                        // P-05: section headers are static text, so they use onSurface, not the action hue.
-                        IronLogGroupHeader(
-                            title = "Active",
-                            labelColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    itemsIndexed(
-                        items = activePrograms,
-                        key = { _, summary -> summary.program.id }
-                    ) { index, summary ->
-                        GroupedCardItem(index = index, count = activePrograms.size, modifier = Modifier.animateItem()) {
-                            ProgramRow(
-                                summary = summary,
-                                isMenuOpen = openMenuForId == summary.program.id,
-                                onMenuOpen = { openMenuForId = summary.program.id },
-                                onMenuDismiss = { openMenuForId = null },
-                                onEdit = {
-                                    viewModel.onEvent(
-                                        TrainingProgramListEvent.OnEditProgram(summary.program.id)
-                                    )
-                                },
-                                onActivate = {
-                                    viewModel.onEvent(
-                                        TrainingProgramListEvent.OnActivateProgram(summary.program.id)
-                                    )
-                                },
-                                onRename = {
-                                    viewModel.onEvent(
-                                        TrainingProgramListEvent.OnRequestRenameProgram(summary.program.id)
-                                    )
-                                },
-                                onDelete = {
-                                    viewModel.onEvent(
-                                        TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
-                                    )
-                                },
-                                onStartWorkout = { programId -> onStartWorkout(programId) }
+                items(activePrograms + inactivePrograms, key = { it.program.id }) { summary ->
+                    ProgramCard(
+                        summary = summary,
+                        modifier = Modifier.animateItem(),
+                        isMenuOpen = openMenuForId == summary.program.id,
+                        onMenuOpen = { openMenuForId = summary.program.id },
+                        onMenuDismiss = { openMenuForId = null },
+                        onEdit = {
+                            viewModel.onEvent(
+                                TrainingProgramListEvent.OnEditProgram(summary.program.id)
                             )
-                        }
-                    }
+                        },
+                        onActivate = {
+                            viewModel.onEvent(
+                                TrainingProgramListEvent.OnActivateProgram(summary.program.id)
+                            )
+                        },
+                        onRename = {
+                            viewModel.onEvent(
+                                TrainingProgramListEvent.OnRequestRenameProgram(summary.program.id)
+                            )
+                        },
+                        onDelete = {
+                            viewModel.onEvent(
+                                TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
+                            )
+                        },
+                        onStartWorkout = { programId -> onStartWorkout(programId) }
+                    )
                 }
+            }
+        }
+    }
+}
 
-                if (inactivePrograms.isNotEmpty()) {
-                    item(key = "section_divider") {
-                        Spacer(Modifier.height(16.dp))
+@Composable
+private fun ProgramHeader(
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = 8.dp,
+                top = 16.dp,
+                end = 8.dp,
+                bottom = 8.dp
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Text(
+            text = "Program",
+            style = MaterialTheme.typography.displaySmall,
+            modifier = Modifier.weight(1f)
+        )
+        Box {
+            IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    contentDescription = "More options",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Settings") },
+                    leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
+                    onClick = {
+                        showMenu = false
+                        onOpenSettings()
                     }
-                    stickyHeader(key = "inactive_header") {
-                        // P-05/P-04: neutral "Inactive" label, deliberately without count — the badge
-                        // would be blue static text. Paired with "Active" above.
-                        IronLogGroupHeader(
-                            title = "Inactive",
-                            labelColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    itemsIndexed(
-                        items = inactivePrograms,
-                        key = { _, summary -> summary.program.id }
-                    ) { index, summary ->
-                        GroupedCardItem(index = index, count = inactivePrograms.size, modifier = Modifier.animateItem()) {
-                            ProgramRow(
-                                summary = summary,
-                                isMenuOpen = openMenuForId == summary.program.id,
-                                onMenuOpen = { openMenuForId = summary.program.id },
-                                onMenuDismiss = { openMenuForId = null },
-                                onEdit = {
-                                    viewModel.onEvent(
-                                        TrainingProgramListEvent.OnEditProgram(summary.program.id)
-                                    )
-                                },
-                                onActivate = {
-                                    viewModel.onEvent(
-                                        TrainingProgramListEvent.OnActivateProgram(summary.program.id)
-                                    )
-                                },
-                                onRename = {
-                                    viewModel.onEvent(
-                                        TrainingProgramListEvent.OnRequestRenameProgram(summary.program.id)
-                                    )
-                                },
-                                onDelete = {
-                                    viewModel.onEvent(
-                                        TrainingProgramListEvent.OnRequestDeleteProgram(summary.program.id)
-                                    )
-                                },
-                                onStartWorkout = { programId -> onStartWorkout(programId) }
-                            )
-                        }
-                    }
-                }
+                )
             }
         }
     }
@@ -389,9 +398,7 @@ private fun RenameProgramDialog(
             )
         )
     }
-    // Constraint frem for fejlbesked (Norman): knappen er død ved tomt eller
-    // kun-whitespace navn i stedet for at fejle bagefter. ViewModel'en holder
-    // den samme invariant uafhængigt af denne knap.
+    // The button is dead on a blank name instead of failing afterwards; the ViewModel keeps the same invariant.
     val canConfirm = fieldValue.text.isNotBlank()
 
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -414,9 +421,7 @@ private fun RenameProgramDialog(
             IronLogTextField(
                 value = fieldValue,
                 onValueChange = { fieldValue = it },
-                // Et programnavn er én linje; Done frem for et newline, så
-                // tastaturets bekræft-tast gør det samme som knappen og
-                // dialogen kan lukkes enhåndigt uden at flytte tommelen.
+                // One line: Done confirms instead of inserting a newline, so the dialog closes one-handed.
                 singleLine = true,
                 label = { Text("Program name") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -460,11 +465,9 @@ private fun RenameProgramDialog(
     )
 }
 
-// P-01: shared row minimum; IronLogRow uses heightIn, so the ⋮ anchor must fill the actual height.
-private val ProgramRowMinHeight = 64.dp
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProgramRow(
+private fun ProgramCard(
     summary: ProgramSummary,
     isMenuOpen: Boolean,
     onMenuOpen: () -> Unit,
@@ -473,61 +476,159 @@ fun ProgramRow(
     onActivate: () -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
-    onStartWorkout: (Long) -> Unit
+    onStartWorkout: (Long) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val active = summary.program.isActive
+    val days = remember(summary.dayNames) {
+        summary.dayNames
+            ?.split(", ")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?: emptyList()
+    }
+    val meta = remember(summary) { programMeta(summary) }
+    val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
 
-    IronLogRow(
-        // FIX-P01-A: IntrinsicSize.Min binds the row height so fillMaxHeight() on the ⋮ anchor measures the real row.
-        modifier = Modifier.height(IntrinsicSize.Min),
-        accentBar = summary.program.isActive,
-        showDivider = false,
-        minHeight = ProgramRowMinHeight,
-        // P-01: the origin row carries RowEmphasis.Focused while its menu is open (FIX-P02-A: param).
-        emphasis = if (isMenuOpen) RowEmphasis.Focused else RowEmphasis.Normal,
-        onClick = onEdit,
-        trailing = {
-            Spacer(Modifier.width(8.dp))
-            // #1: active row's Continue is the screen's only solid primary (56dp, K14).
-            if (summary.program.isActive) {
-                IronLogPrimaryButton(
-                    text = "Continue",
-                    onClick = {
-                        haptic.perform(TouchRole.COMMIT)
-                        onStartWorkout(summary.program.id)
-                    },
-                    icon = Icons.Default.PlayArrow,
-                    contentPadding = PaddingValues(horizontal = 16.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-            }
-            // #5: RowTrailingIconButton is the 48dp hit-rect; the glyph stays 20dp (K16).
-            // P-01/FIX-P01-A: fillMaxHeight anchors the menu below the real row, Center keeps ⋮ in place.
-            Box(
-                modifier = Modifier.fillMaxHeight(),
-                contentAlignment = Alignment.Center
+    IndustrialSectionCard(modifier = modifier.padding(horizontal = ScreenPadding)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                RowTrailingIconButton(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onMenuOpen()
-                    },
-                    icon = Icons.Default.MoreVert,
-                    contentDescription = "More options for ${summary.program.name}"
-                )
-                IronLogOverflowMenu(
-                    expanded = isMenuOpen,
-                    onDismissRequest = onMenuDismiss,
-                    header = summary.program.name,
-                    offset = DpOffset(0.dp, 4.dp)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (!summary.program.isActive) {
+                    Text(
+                        text = summary.program.name,
+                        style = MaterialTheme.typography.headlineSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
+                    )
+                    if (recency != null) {
+                        Text(
+                            text = recency,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                }
+                Spacer(Modifier.width(8.dp))
+                ProgramStatusPill(active = active)
+            }
+
+            if (days.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    days.forEach { day ->
+                        DayChip(name = day)
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (active) {
+                    IronLogPrimaryButton(
+                        text = "Continue",
+                        onClick = {
+                            haptic.perform(TouchRole.COMMIT)
+                            onStartWorkout(summary.program.id)
+                        },
+                        icon = Icons.Default.PlayArrow,
+                        height = SecondaryActionHeight,
+                        shape = PillShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    IronLogTertiaryButton(
+                        text = "Edit program",
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            onEdit()
+                        },
+                        shape = PillShape,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    IronLogPrimaryButton(
+                        text = "Activate",
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            onActivate()
+                        },
+                        height = SecondaryActionHeight,
+                        shape = PillShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        ),
+                        contentPadding = PaddingValues(horizontal = 20.dp)
+                    )
+                    Spacer(Modifier.weight(1f))
+                }
+                Box(contentAlignment = Alignment.Center) {
+                    IconButton(
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            onMenuOpen()
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            contentDescription = "More options for ${summary.program.name}",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    IronLogOverflowMenu(
+                        expanded = isMenuOpen,
+                        onDismissRequest = onMenuDismiss,
+                        header = summary.program.name,
+                        offset = DpOffset(0.dp, 4.dp)
+                    ) {
+                        if (!active) {
+                            DropdownMenuItem(
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                text = { Text("Activate") },
+                                leadingIcon = {
+                                    Icon(
+                                        Lucide.Check,
+                                        null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                },
+                                onClick = {
+                                    haptic.perform(TouchRole.TICK)
+                                    onMenuDismiss()
+                                    onActivate()
+                                }
+                            )
+                        }
                         DropdownMenuItem(
                             modifier = Modifier.heightIn(min = 48.dp),
-                            text = { Text("Activate") },
+                            text = { Text("Edit program") },
                             leadingIcon = {
                                 Icon(
-                                    Lucide.Check,
+                                    Lucide.SlidersHorizontal,
                                     null,
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(18.dp)
@@ -536,95 +637,119 @@ fun ProgramRow(
                             onClick = {
                                 haptic.perform(TouchRole.TICK)
                                 onMenuDismiss()
-                                onActivate()
+                                onEdit()
+                            }
+                        )
+                        DropdownMenuItem(
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            text = { Text("Rename") },
+                            leadingIcon = {
+                                Icon(
+                                    Lucide.CaseSensitive,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onMenuDismiss()
+                                onRename()
+                            }
+                        )
+                        // 12dp above and below separates the constructive from the destructive group.
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                        DropdownMenuItem(
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            leadingIcon = {
+                                Icon(
+                                    Lucide.Trash2,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                haptic.perform(TouchRole.REJECT)
+                                onDelete()
+                                onMenuDismiss()
                             }
                         )
                     }
-                    // LST-03: the row click opens the builder; name it in the menu so it is a shortcut.
-                    // Tune, not Edit: the pencil is Rename below; this adjusts the program itself.
-                    DropdownMenuItem(
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        text = { Text("Edit program") },
-                        leadingIcon = {
-                            Icon(
-                                Lucide.SlidersHorizontal,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            onMenuDismiss()
-                            onEdit()
-                        }
-                    )
-                    // P-13: Rename takes the slot on both row types, giving the menu a non-destructive purpose.
-                    DropdownMenuItem(
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        text = { Text("Rename") },
-                        leadingIcon = {
-                            Icon(
-                                Lucide.CaseSensitive,
-                                null,
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            onMenuDismiss()
-                            onRename()
-                        }
-                    )
-                    // P-02: 12dp above and below separates the constructive from the destructive group.
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
-                    DropdownMenuItem(
-                        // P-02: eksplicit gulv, så begge punkter er lige høje og
-                        // ≥48dp-kravet overlever en M3-opgradering.
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
-                        leadingIcon = {
-                            Icon(
-                                Lucide.Trash2,
-                                null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        onClick = {
-                            haptic.perform(TouchRole.REJECT)
-                            onDelete()
-                            onMenuDismiss()
-                        }
-                    )
                 }
             }
         }
-    ) {
-        // 6dp + spacedBy(2dp) = 8dp luft over/under teksten; kun her, så Library/builder-rækker ikke vokser.
-        Spacer(Modifier.height(6.dp))
-        RowTitle(
-            text = summary.program.name,
-            maxLines = 2,
-            fontWeight = if (summary.program.isActive) FontWeight.Bold else FontWeight.Medium
-        )
-        val structure = remember(summary.daysCount, summary.exerciseCount) {
-            buildString {
-                append(summary.daysCount)
-                append(if (summary.daysCount == 1) "\u00A0day" else "\u00A0days")
-                append(" · ")
-                append(summary.exerciseCount)
-                append(if (summary.exerciseCount == 1) "\u00A0exercise" else "\u00A0exercises")
+    }
+}
+
+@Composable
+private fun ProgramStatusPill(active: Boolean) {
+    if (active) {
+        Surface(
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(28.dp)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Lucide.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = "Active",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
             }
         }
-        RowSubtitle(structure)
-        // P-07: rows without history get no status line; the freed space shortens the row.
-        // FIX-P01-A holds: heightIn floor plus IntrinsicSize.Min keep the anchor's fillMaxHeight valid.
-        val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
-        if (recency != null) {
-            RowStatus(recency)   // #2: prose, ikke mono. structure-linjen forbliver RowSubtitle.
+    } else {
+        Surface(
+            color = Color.Transparent,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Box(
+                modifier = Modifier
+                    .height(28.dp)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Inactive",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
-        Spacer(Modifier.height(6.dp))
+    }
+}
+
+@Composable
+private fun DayChip(name: String) {
+    Box(
+        modifier = Modifier
+            .height(28.dp)
+            .background(
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                shape = RoundedCornerShape(8.dp)
+            )
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = name,
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
