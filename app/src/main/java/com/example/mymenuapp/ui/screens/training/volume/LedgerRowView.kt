@@ -69,11 +69,7 @@ internal fun LedgerTile(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = shape,
-        color = if (dark) {
-            MaterialTheme.colorScheme.surfaceContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest
-        },
+        color = MaterialTheme.colorScheme.surfaceContainer,
         border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(content = content)

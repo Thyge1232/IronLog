@@ -100,8 +100,8 @@ class VolumeCockpitGroupTest {
 
         compose.onNodeWithText("Zero volume (9) ·", substring = true).performClick()
         // LazyColumn-kortet virtualiserer ikke her (Column), men viewporten kan — mindst én
-        // enkeltrække skal vise "0/9"-brøken og "0 sets"-pillen.
-        compose.onAllNodesWithText("0 sets")[0].assertIsDisplayed()
+        // enkeltrække skal vise "0 / 9"-brøken og "0 sets"-deltaen.
+        compose.onAllNodesWithText("0 sets")[0].performScrollTo().assertIsDisplayed()
         compose.onAllNodesWithText("0 / 9", substring = true, useUnmergedTree = true)[0]
             .performScrollTo().assertIsDisplayed()
     }
