@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +68,33 @@ fun LoadingArea(
     ) {
         CircularProgressIndicator(
             modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
+/** Log-sidens form under indlæsning; topbar og datostribe er allerede tegnet. */
+@Composable
+fun WorkoutPageSkeleton(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(ScreenPadding)
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = "Loading workout"
+            },
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        SkeletonBox(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(300.dp),
+            shape = MaterialTheme.shapes.large
+        )
+        SkeletonBox(
+            modifier = Modifier.size(40.dp),
+            shape = CircleShape
         )
     }
 }

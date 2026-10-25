@@ -56,7 +56,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.DayLabel
-import com.example.mymenuapp.ui.components.LoadingArea
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.graphics.Color
@@ -64,6 +63,7 @@ import com.composables.icons.lucide.CalendarX2
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.WorkoutPageSkeleton
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -435,8 +435,8 @@ fun WorkoutCalendarScreen(
                     pageToDate = pageToDate,
                     dayLabels = dayLabels,
                     pageCache = pageCache,
-                    programName = uiMeta.activeProgramPeriodization?.programName,
                     nextDayTemplateId = uiMeta.nextDayTemplateId,
+                    rotationDays = rotationDays,
                     activeInputFlow = viewModel.activeInput,
                     activeFocusTarget = activeFocusTarget,
                     expandedStates = expandedStates,
@@ -546,8 +546,8 @@ fun WorkoutCalendarContent(
     pageToDate: (Int) -> LocalDate,
     dayLabels: Map<LocalDate, DayLabel>,
     pageCache: Map<LocalDate, WorkoutPageState>,
-    programName: String?,
     nextDayTemplateId: Long?,
+    rotationDays: Int,
     activeInputFlow: StateFlow<ActiveInputTarget?>,
     activeFocusTarget: FocusTarget?,
     expandedStates: SnapshotStateMap<String, Boolean>,
@@ -584,7 +584,9 @@ fun WorkoutCalendarContent(
             onSelectedDateTapped = onSelectedDateTapped,
             modifier = Modifier.fillMaxWidth()
         )
-        RotationVolumeBar(muscleVolumes = muscleVolumes)
+        if (pageToDate(pagerState.currentPage) == today) {
+            RotationVolumeBar(muscleVolumes = muscleVolumes)
+        }
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.weight(1f),
@@ -635,15 +637,14 @@ fun WorkoutCalendarContent(
                 label = "pageContent"
             ) { mode ->
                 when (mode) {
-                    "LOADING" -> LoadingArea(
-                        modifier = Modifier.fillMaxSize(),
-                        label = "Loading workout"
-                    )
+                    "LOADING" -> WorkoutPageSkeleton(modifier = Modifier.fillMaxSize())
 
                     "PAST_EMPTY" -> NoWorkoutContent(
                         date = pageDate,
                         isToday = pageIsToday,
-                        programName = programName,
+                        isFuture = false,
+                        plannedDayType = dayLabels[pageDate]?.dayType,
+                        rotationDays = rotationDays,
                         onStart = {
                             val templateId = nextDayTemplateId
                             if (templateId != null) {
@@ -660,7 +661,9 @@ fun WorkoutCalendarContent(
                     "FUTURE_EMPTY" -> NoWorkoutContent(
                         date = pageDate,
                         isToday = pageIsToday,
-                        programName = programName,
+                        isFuture = true,
+                        plannedDayType = null,
+                        rotationDays = rotationDays,
                         onStart = { onBuildScratch(pageDate) },
                         onImportFromProgram = { onImportFromProgram(pageDate) },
                         onCopyFromHistory = { onCopyFromHistory(pageDate) },

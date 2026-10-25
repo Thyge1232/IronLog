@@ -8,12 +8,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.DayLabel
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.ui.screens.training.log.MuscleVolume
 import com.example.mymenuapp.ui.screens.training.log.PAGER_CENTER
 import com.example.mymenuapp.ui.screens.training.log.PAGER_PAGE_COUNT
 import com.example.mymenuapp.ui.screens.training.log.WorkoutCalendarContent
+import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.testPage
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
@@ -35,10 +41,24 @@ class WorkoutCalendarScreenshotTest {
 
     private val pageCache = mapOf(fixedDate to testPage(fixedDate))
 
-    private fun capture(name: String, dark: Boolean) {
+    private val rotationMuscles = persistentListOf(
+        MuscleVolume(muscleGroup = MuscleGroup.CHEST, hardSetsDone = 2, weeklyTarget = 8),
+        MuscleVolume(muscleGroup = MuscleGroup.TRICEPS, hardSetsDone = 4, weeklyTarget = 4)
+    )
+
+    private fun capture(
+        name: String,
+        dark: Boolean,
+        dayOffset: Int = 0,
+        cache: Map<LocalDate, WorkoutPageState> = pageCache,
+        labels: Map<LocalDate, DayLabel> = emptyMap(),
+        volumes: ImmutableList<MuscleVolume> = rotationMuscles
+    ) {
         compose.setContent {
             val today = fixedDate
-            val pagerState = rememberPagerState(initialPage = PAGER_CENTER) { PAGER_PAGE_COUNT }
+            val pagerState = rememberPagerState(initialPage = PAGER_CENTER + dayOffset) {
+                PAGER_PAGE_COUNT
+            }
             val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
 
             IronLogTheme(darkTheme = dark) {
@@ -47,10 +67,10 @@ class WorkoutCalendarScreenshotTest {
                         today = today,
                         pagerState = pagerState,
                         pageToDate = { page -> today.plusDays((page - PAGER_CENTER).toLong()) },
-                        dayLabels = emptyMap(),
-                        pageCache = pageCache,
-                        programName = null,
+                        dayLabels = labels,
+                        pageCache = cache,
                         nextDayTemplateId = null,
+                        rotationDays = 8,
                         activeInputFlow = remember { MutableStateFlow(null) },
                         activeFocusTarget = null,
                         expandedStates = expandedStates,
@@ -74,7 +94,8 @@ class WorkoutCalendarScreenshotTest {
                         onSaveNotes = { _, _, _ -> },
                         onReorder = { _, _ -> },
                         onAddExercise = {},
-                        onFetchHistoryNotes = { _, _ -> emptyList() }
+                        onFetchHistoryNotes = { _, _ -> emptyList() },
+                        muscleVolumes = volumes
                     )
                 }
             }
@@ -87,4 +108,68 @@ class WorkoutCalendarScreenshotTest {
 
     @Test
     fun `workout calendar dark`() = capture("workout-calendar-dark", dark = true)
+
+    @Test
+    fun `workout calendar empty past light`() = capture(
+        "workout-calendar-empty-past-light",
+        dark = false,
+        dayOffset = -2,
+        cache = mapOf(
+            fixedDate.minusDays(2) to WorkoutPageState.empty(fixedDate.minusDays(2))
+        ),
+        labels = mapOf(fixedDate.minusDays(2) to DayLabel(dayType = "Legs A", isCompleted = false)),
+        volumes = persistentListOf()
+    )
+
+    @Test
+    fun `workout calendar empty past dark`() = capture(
+        "workout-calendar-empty-past-dark",
+        dark = true,
+        dayOffset = -2,
+        cache = mapOf(
+            fixedDate.minusDays(2) to WorkoutPageState.empty(fixedDate.minusDays(2))
+        ),
+        labels = mapOf(fixedDate.minusDays(2) to DayLabel(dayType = "Legs A", isCompleted = false)),
+        volumes = persistentListOf()
+    )
+
+    @Test
+    fun `workout calendar empty future light`() = capture(
+        "workout-calendar-empty-future-light",
+        dark = false,
+        dayOffset = 2,
+        cache = mapOf(
+            fixedDate.plusDays(2) to WorkoutPageState.empty(fixedDate.plusDays(2))
+        ),
+        volumes = persistentListOf()
+    )
+
+    @Test
+    fun `workout calendar empty future dark`() = capture(
+        "workout-calendar-empty-future-dark",
+        dark = true,
+        dayOffset = 2,
+        cache = mapOf(
+            fixedDate.plusDays(2) to WorkoutPageState.empty(fixedDate.plusDays(2))
+        ),
+        volumes = persistentListOf()
+    )
+
+    @Test
+    fun `workout calendar loading light`() = capture(
+        "workout-calendar-loading-light",
+        dark = false,
+        dayOffset = 2,
+        cache = emptyMap(),
+        volumes = persistentListOf()
+    )
+
+    @Test
+    fun `workout calendar loading dark`() = capture(
+        "workout-calendar-loading-dark",
+        dark = true,
+        dayOffset = 2,
+        cache = emptyMap(),
+        volumes = persistentListOf()
+    )
 }
