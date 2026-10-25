@@ -6,22 +6,27 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class CustomNumpadTest {
 
@@ -70,24 +75,30 @@ class CustomNumpadTest {
     @Test
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.5f)
     fun `echo-striben klipper ikke ved fontScale 1_5`() {
-        var lineHeight = 0.dp
+        var echoHeight = 0.dp
+        var fontScale = 0f
         compose.setContent {
             IronLogTheme {
-                lineHeight = with(LocalDensity.current) {
-                    MaterialTheme.typography.displayLarge.lineHeight.toDp()
-                }
+                echoHeight = NumpadEchoHeight
+                fontScale = LocalDensity.current.fontScale
                 Surface(color = MaterialTheme.colorScheme.background) {
                     CustomNumpad(config = defaultConfig())
                 }
             }
         }
 
+        assertEquals("fontScale skal vaere 1,5 i denne test", 1.5f, fontScale)
         assertTrue(
-            "fontScale 1,5 skal give hoejere lineHeight end den gamle faste 48dp-stribe, var $lineHeight",
-            lineHeight > 48.dp
+            "echo-striben skal vokse ud over den gamle faste 48dp-stribe, var $echoHeight",
+            echoHeight > 48.dp
         )
-        compose.onNodeWithText("102.5", useUnmergedTree = true)
-            .assertHeightIsAtLeast(lineHeight - 0.5.dp)
+        val valueNode = compose.onNodeWithText("102.5", useUnmergedTree = true)
+        val value = layoutOf(valueNode)
+        assertFalse("echo-vaerdien blev klippet horisontalt", value.isLineEllipsized(0))
+        assertTrue(
+            "echo-vaerdien ${valueNode.getUnclippedBoundsInRoot().height} maa ikke vaere hoejere end striben $echoHeight",
+            valueNode.getUnclippedBoundsInRoot().height <= echoHeight
+        )
     }
 
     @Test

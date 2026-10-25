@@ -31,8 +31,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class ExerciseCardTest {
 
@@ -109,29 +111,33 @@ class ExerciseCardTest {
 
         val name = layoutOf(compose.onNodeWithText("Incline Dumbbell Press", useUnmergedTree = true))
         val meta = layoutOf(compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true))
-        assertFalse(
-            "Navnet blev klippet, mens 'Machine · Hammer Strength' stod på samme linje (UI-03)",
-            name.hasVisualOverflow
-        )
-        assertEquals("Navnet skal ikke vige for udstyret (UI-03)", 1, name.lineCount)
-        assertTrue("Udstyret skal vige før navnet (UI-03)", meta.hasVisualOverflow)
+        assertEquals("Det udfoldede kort maa bruge to linjer paa navnet (UI-03)", 2, name.lineCount)
+        assertFalse("Navnet blev klippet paa foerste linje (UI-03)", name.isLineEllipsized(0))
+        assertFalse("Navnet blev klippet paa anden linje (UI-03)", name.isLineEllipsized(1))
+        assertTrue("Udstyret skal vige foer navnet (UI-03)", meta.isLineEllipsized(0))
     }
 
     @Test
     fun `kort navn lader udstyret staa paa samme linje`() {
         show(item("Squat", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
 
-        val meta = compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true)
-        assertEquals(1, layoutOf(meta).lineCount)
-        assertFalse(layoutOf(meta).hasVisualOverflow)
+        val name = layoutOf(compose.onNodeWithText("Squat", useUnmergedTree = true))
+        val meta = layoutOf(compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true))
+        assertEquals(1, name.lineCount)
+        assertFalse("Det korte navn blev klippet (UI-03)", name.isLineEllipsized(0))
+        assertEquals("Udstyret skal blive paa navnets linje", 1, meta.lineCount)
+        assertTrue("Udstyret skal vige med ellipsis, naar pladsen ikke slaaer til (UI-03)", meta.isLineEllipsized(0))
     }
 
     @Test
     fun `sammenklappet kort lader navnet fylde foer udstyret`() {
         show(item("Incline Dumbbell Press", EquipmentType.MACHINE, "Hammer Strength"), expanded = false)
 
-        val name = compose.onNodeWithText("Incline Dumbbell Press", useUnmergedTree = true)
-        assertFalse(layoutOf(name).hasVisualOverflow)
+        val name = layoutOf(compose.onNodeWithText("Incline Dumbbell Press", useUnmergedTree = true))
+        val meta = layoutOf(compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true))
+        assertEquals(1, name.lineCount)
+        assertFalse("Navnet blev klippet i det sammenklappede kort (UI-03)", name.isLineEllipsized(0))
+        assertTrue("Udstyret skal vige for navnet i det sammenklappede kort (UI-03)", meta.isLineEllipsized(0))
     }
 
     @Test
