@@ -644,7 +644,7 @@ class WorkoutSessionViewModelTest {
             )
         )
 
-        // B's strategy parses on purpose: only the completed-set guard can keep it out.
+        // The unperformed exercise's strategy parses on purpose: only the completed-set guard keeps it out.
         fun exerciseWithStrategy(plannedId: Long, isCompleted: Boolean): ExerciseWithSets {
             val built = testExercise(
                 plannedId = plannedId,
