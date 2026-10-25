@@ -1,20 +1,31 @@
 package com.example.mymenuapp.ui.screens.backup
 
-import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,10 +33,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
@@ -33,18 +47,21 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LoadingArea
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
+import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.composables.icons.lucide.Database
+import com.composables.icons.lucide.Download
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.TriangleAlert
+import com.composables.icons.lucide.Upload
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// Rule 28: the pattern is numeric, but ofPattern defaults to the phone's locale for the chronology.
 private val BACKUP_FILE_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.US)
 
-/** BK-03: datoen alene gentager sig hele dagen, så to eksporter ramte samme fil. */
 internal fun backupFileName(now: LocalDateTime): String =
     "ironlog-backup-${now.format(BACKUP_FILE_STAMP)}.json"
 
@@ -66,23 +83,13 @@ fun BackupScreen(
     ) { uri -> if (uri != null) pendingRestoreUri = uri }
 
     LaunchedEffect(uiState.message) {
-        // P19: Long, not the default Short. This one channel carries both "Backup saved" and
-        // a failed restore, and the app's rule for the latter is already written at
-        // dbSyncError: a message saying work was NOT saved must outlast a glance.
         uiState.message?.let {
             snackbarHostState.showSnackbar(message = it, duration = SnackbarDuration.Long)
         }
     }
 
     if (pendingRestoreUri != null) {
-        // P11: this screen sat outside every pattern sweep (it lives in data/backup/).
-        // The app's single most destructive confirm was also the last raw AlertDialog of
-        // its shape — and the only confirm without the shared component's haptic.
-        IronLogConfirmDialog(
-            title = "Restore backup?",
-            body = "Restore will overwrite current database with backup file. Current data replaced.",
-            confirmLabel = "Restore",
-            icon = Lucide.Database,
+        RestoreConfirmDialog(
             onConfirm = {
                 val uri = pendingRestoreUri
                 pendingRestoreUri = null
@@ -94,36 +101,159 @@ fun BackupScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(bottom = LocalBottomBarPadding.current)) },
-        topBar = { CompactIndustrialTopBar(title = "Backup & Restore", onBack = onBack) }
+        snackbarHost = {
+            SnackbarHost(
+                snackbarHostState,
+                Modifier.padding(bottom = LocalBottomBarPadding.current)
+            )
+        },
+        topBar = {
+            CompactIndustrialTopBar(
+                title = "Backup & Restore",
+                titleStyle = MaterialTheme.typography.headlineMedium,
+                onBack = onBack
+            )
+        }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(ScreenPadding),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = ScreenPadding, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            BackupCard(
+                icon = Lucide.Download,
+                iconBackground = MaterialTheme.colorScheme.secondaryContainer,
+                iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
+                title = "Back up",
+                subtitle = "Saves everything to one file"
+            ) {
+                IronLogPrimaryButton(
+                    onClick = { backupLauncher.launch(backupFileName(LocalDateTime.now())) },
+                    enabled = !uiState.isWorking,
+                    height = PrimaryActionHeight,
+                    shape = PillShape,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Back up now",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            BackupCard(
+                icon = Lucide.Upload,
+                iconBackground = MaterialTheme.colorScheme.surfaceContainerHighest,
+                iconTint = MaterialTheme.colorScheme.onSurface,
+                title = "Restore",
+                subtitle = "Replaces all data on this phone"
+            ) {
+                Text(
+                    text = "A copy of the current data is saved before anything is replaced. Settings are restored with your data.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                IronLogTertiaryButton(
+                    onClick = { restoreLauncher.launch(arrayOf("application/json", "*/*")) },
+                    enabled = !uiState.isWorking,
+                    height = PrimaryActionHeight,
+                    shape = PillShape,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Restore from file",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
             Text(
-                "Back up training data to a JSON file. Restore replaces current database.",
+                text = "Included: workouts, sets, programs, exercises, muscle targets and your settings.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
             )
-            IronLogPrimaryButton(
-                text = "Backup Data",
-                onClick = { backupLauncher.launch(backupFileName(LocalDateTime.now())) },
-                enabled = !uiState.isWorking,
-                modifier = Modifier.fillMaxWidth()
-            )
-            IronLogTertiaryButton(
-                onClick = { restoreLauncher.launch(arrayOf("application/json", "*/*")) },
-                enabled = !uiState.isWorking,
-                modifier = Modifier.fillMaxWidth(),
-                height = SecondaryActionHeight
-            ) { Text("Restore from File", fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp) }
+
             if (uiState.isWorking) {
                 LoadingArea(modifier = Modifier.fillMaxWidth(), label = "Working")
             }
+        }
+    }
+}
+
+@Composable
+internal fun RestoreConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    IronLogConfirmDialog(
+        title = "Restore from file?",
+        body = "All workouts, programs and exercises on this phone are replaced by the file. A copy of the current data is saved first.",
+        confirmLabel = "Restore",
+        icon = Lucide.TriangleAlert,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+private fun BackupCard(
+    icon: ImageVector,
+    iconBackground: Color,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val dark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(iconBackground),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            content()
         }
     }
 }
