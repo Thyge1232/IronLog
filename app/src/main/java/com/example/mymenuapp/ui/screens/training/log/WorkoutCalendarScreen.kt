@@ -584,7 +584,7 @@ fun WorkoutCalendarContent(
             onSelectedDateTapped = onSelectedDateTapped,
             modifier = Modifier.fillMaxWidth()
         )
-        if (pageToDate(pagerState.currentPage) == today) {
+        if (pageToDate(pagerState.settledPage) == today) {
             RotationVolumeBar(muscleVolumes = muscleVolumes)
         }
         HorizontalPager(
