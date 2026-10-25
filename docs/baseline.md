@@ -8,11 +8,11 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-10-25 | **1094** | 109 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `6142a46`) | Argon efter runde K1 (+10 screenshot); compile-fix `da76f34`, form-fix `a1e68cf`; 16 goldens optaget, `failures=0`, `results just now` |
 | 2026-10-25 | **1084** | 107 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `ef33df3`), derefter samme port @ `79f2874` | Argon efter runde S4 (+10 screenshot); `failures=15` = alle goldens, 0 efter re-record, `results just now` |
 | 2026-10-25 | **1074** | 107 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `cf0e8ce` + import-fix), derefter `verifyRoborazziDebug printTestCount` @ `46039ee` | Argon efter runde S3/S5 (+11 tests: 10 screenshot, 1 semantik); `failures=23` = alle goldens, 0 efter re-record, `results just now` |
 | 2026-10-25 | **1063** | 104 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `fc51abc`), derefter `verifyRoborazziDebug printTestCount` @ `9d06d42` | Argon efter runde K2 (+6 screenshot); `failures=15` = alle goldens, 0 efter re-record, `results just now` |
 | 2026-10-25 | **1057** | 104 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` (gren `redesign` @ `0ef1e94`) | Argon efter runde T1b/T2/R1b/R3b (±0 tests); `failures=0` efter re-record af 75 goldens, `results just now` |
-| 2026-10-24 | **1057** | 104 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` (gren `redesign` @ `5cacac6`) | Argon efter runde T1a/R1a/R2/R3 (±0 tests); `failures=75` = alle 75 goldens (C1-farver), 0 logikfejl, `results just now` |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
@@ -24,6 +24,7 @@ Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 10
 
 | Målt | Røde goldens | Kommando | Årsag | Re-record når |
 |---|---|---|---|---|
+| 2026-10-25 | **0 / 111** — [AUTO-BESLUTTET — kræver ejer-review] 6 ændrede + 10 nye optaget `6142a46` (#28) | fuld port på `redesign` @ `6142a46` | K1: sæt-statusform, Undo-snackbar, ugestribe, timer-bar, muskelbar; Today/sæt-rækker | — |
 | 2026-10-25 | **0 / 101** — [AUTO-BESLUTTET — kræver ejer-review] 5 ændrede + 10 nye optaget `79f2874` (#28) | fuld port på `redesign` @ `ef33df3` | S4: Progress, kropsvægt-/key-lift-ark, AI export, AI-picker, import-faner (segment-faner, headlineMedium) | — |
 | 2026-10-25 | **0 / 91** — [AUTO-BESLUTTET — kræver ejer-review] 13 ændrede + 10 nye optaget `46039ee` (#28) | fuld port på `redesign` @ `cf0e8ce` | S3/S5: bibliotek, opret øvelse, brand, Picker, Settings, Backup, gendannelse; delt FAB/søgefelt (Programs, Builder, `sl-sheet`) | — |
 | 2026-10-25 | **0 / 81** — [AUTO-BESLUTTET — kræver ejer-review] 9 ændrede + 6 nye optaget `9d06d42` (#28) | fuld port på `redesign` @ `fc51abc` | K2: chips `secondaryContainer`/outline, dialog-ikon 48dp, skelet/tom-flader | — |
