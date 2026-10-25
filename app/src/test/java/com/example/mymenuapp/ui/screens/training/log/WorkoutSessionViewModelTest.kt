@@ -18,6 +18,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -627,6 +628,70 @@ class WorkoutSessionViewModelTest {
         val afterDismiss = viewModel.scaffoldUiState.value
         assertTrue("Edit Sets comes back off the report", afterDismiss.canEditSets)
         assertTrue("and so does Delete Workout, behind it", afterDismiss.canDeleteWorkout)
+    }
+
+    @Test
+    fun `finishing skips an exercise with no completed sets when writing target updates`() {
+        val day = LocalDate.of(2026, 3, 4)
+        val strategyJson = Json { ignoreUnknownKeys = true }.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.RpeAuto(
+                targetRpe = 7f,
+                targetReps = 5,
+                backoffPercentage = 0f,
+                backoffSetCount = 0,
+                smallestIncrementKg = 2.5f
+            )
+        )
+
+        // The unperformed exercise's strategy parses on purpose: only the completed-set guard keeps it out.
+        fun exerciseWithStrategy(plannedId: Long, isCompleted: Boolean): ExerciseWithSets {
+            val built = testExercise(
+                plannedId = plannedId,
+                sets = listOf(
+                    testSet(
+                        id = plannedId * 10,
+                        plannedExerciseId = plannedId,
+                        weight = 100.0,
+                        reps = 5,
+                        rpe = 7f,
+                        isCompleted = isCompleted
+                    )
+                )
+            )
+            return built.copy(
+                exercise = built.exercise.copy(progressionStrategyJson = strategyJson)
+            )
+        }
+
+        collectors.launch { viewModel.pageCacheFlow.collect {} }
+        collectors.launch { viewModel.scaffoldUiState.collect {} }
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    exerciseWithStrategy(plannedId = 100L, isCompleted = true),
+                    exerciseWithStrategy(plannedId = 200L, isCompleted = false)
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, sleep = 7, stress = 3, fatigueRating = 6f)
+        settle()
+
+        val captured = mutableListOf<List<LoggingRepository.TargetUpdate>>()
+        coVerify {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = any(), sleep = any(), stress = any(), fatigueRating = any(),
+                bodyweightKg = any(), targetUpdates = capture(captured), slotUpdates = any(),
+                durationMinutes = any(), blockType = any(), weekInBlock = any(),
+                sessionStartedAt = any()
+            )
+        }
+        assertEquals(listOf(100L), captured.single().map { it.plannedExerciseId })
     }
 
     @Test

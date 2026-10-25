@@ -193,6 +193,30 @@ class ProgressionEngineTest {
         )
     }
 
+    @Test
+    fun `an exercise with only unperformed sets changes neither target nor failure count`() {
+        val sets = listOf(
+            set(1, weight = 100.0, reps = 0, rpe = null, completed = false),
+            set(2, weight = 100.0, reps = 0, rpe = null, completed = false),
+        )
+
+        assertEquals(
+            SessionVerdict.HOLD,
+            ProgressionEngine.evaluateSession(defaultStrategy, sets, prescribedWeight = 100.0)
+        )
+        assertFalse(ProgressionEngine.isFailedSession(defaultStrategy, sets, prescribedWeight = 100.0))
+
+        val next = ProgressionEngine.calculateNextSessionTarget(
+            strategy = defaultStrategy,
+            sets = sets,
+            failureStreak = 2,
+            prescribedWeight = 100.0
+        )
+        // 0.0 = ingen historik (ProgressionEngine.kt:309); WorkoutSessionViewModel.kt:2398
+        // springer øvelsen over, så værdien når aldrig databasen.
+        assertEquals(0.0, next.weight, 0.0)
+    }
+
     // ── a set with no RPE cannot be measured ────────────────────────────────
 
     @Test
