@@ -1,4 +1,4 @@
----
+﻿---
 name: IronLog
 description: High-precision strength training tracker with industrial ergonomics
 colors:
@@ -30,7 +30,6 @@ colors:
   dark-outline-variant: "#3A404A"
   dark-inverse-surface: "#E6E8EC"
   dark-inverse-primary: "#1560D0"
-  dark-navigation-blue: "#9DBAD8"
   dark-warning: "#F5B83D"
   dark-on-warning: "#3D2A00"
   dark-warning-container: "#4A3800"
@@ -67,7 +66,6 @@ colors:
   light-outline-variant: "#C3C8D0"
   light-inverse-surface: "#2A2F36"
   light-inverse-primary: "#4C9AFF"
-  light-navigation-blue: "#2F5A86"
   light-warning: "#8A5A00"
   light-on-warning: "#FFFFFF"
   light-warning-container: "#FFE08A"
