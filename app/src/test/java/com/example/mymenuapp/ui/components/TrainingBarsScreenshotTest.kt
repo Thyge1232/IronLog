@@ -106,8 +106,7 @@ class TrainingBarsScreenshotTest {
                     MuscleVolume(muscleGroup = MuscleGroup.TRICEPS, hardSetsDone = 4, weeklyTarget = 4),
                     MuscleVolume(muscleGroup = MuscleGroup.BACK, hardSetsDone = 6, weeklyTarget = 12),
                     MuscleVolume(muscleGroup = MuscleGroup.QUADS, hardSetsDone = 10, weeklyTarget = 10)
-                ),
-                rotationDays = 3
+                )
             )
         }
     }

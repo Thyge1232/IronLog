@@ -243,7 +243,7 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 
 ## Spacing & radius
 - **4dp-gitter:** afstand kun `4 · 8 · 12 · 16 · 24 · 32 · 48`; `ScreenPadding = 16.dp` horisontalt på primære skærme.
-- **Hjørner:** `6` (indre led i knapgrupper, `IronLogCompactShape`), `8` (chips og mærker, `shapes.small`), `12` (sæt-celler, `SetCellShape`), `16` (knapper/FAB og sektioner, `shapes.medium`, `SheetSectionShape`), `20` (listeender), `28` (kort, `shapes.large`, `SheetShape`, `DialogShape`) og `pill` (`PillShape` til periode-/dagvælger-ender).
+- **Hjørner:** `6` (indre led i knapgrupper, `IronLogCompactShape`), `8` (chips og mærker, `shapes.small`), `12` (sæt-celler, `SetCellShape`), `16` (knapper/FAB og sektioner, `shapes.medium`, `SheetSectionShape`), `20` (listeender og muskelbar), `28` (kort, `shapes.large`, `SheetShape`, `DialogShape`), `32` (hviletimer-bar, `TimerBarShape`) og `pill` (`PillShape` til periode-/dagvælger-ender).
 - **Touch:** ydre hit-box minimum `48.dp`; `56.dp` på sæt færdigt, steppere, timer-knapper og FAB (`SetRowHeight = 56.dp`, `SecondaryActionHeight = 48.dp`), mens det visuelle indre felt holdes kompakt (`CellHeight = 44.dp`, `ChipMinHeight = 38.dp`).
 - **Bundpadding:** lister under flydende FAB eller timer-bar har bundpadding = elementets højde + `16.dp`.
 
