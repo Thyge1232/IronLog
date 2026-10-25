@@ -117,9 +117,8 @@ fun UnifiedSetRow(
     }
     val interactionSource = remember { MutableInteractionSource() }
     val labelColor = when {
-        isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant
         showFocus -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.onSurface
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Row(
@@ -368,6 +367,7 @@ fun SwipeAdjustCell(
     }
     val effectiveMax = if (adjustType == AdjustType.RPE) 10.0 else maxValue
     val cellShape = SetCellShape
+    val interactionSource = remember { MutableInteractionSource() }
     val isEditing = isActive || (isRowActive && !isCompleted)
     val cellModifier = when {
         isActive -> Modifier
@@ -387,8 +387,8 @@ fun SwipeAdjustCell(
             .fillMaxHeight()
             .clickable(
                 enabled = !isReadOnly,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = true),
+                interactionSource = interactionSource,
+                indication = null,
                 onClick = { currentOnTap() }
             )
             .semantics {
@@ -433,13 +433,20 @@ fun SwipeAdjustCell(
             }
             .then(cellModifier)
             .clip(cellShape)
+            .indication(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = true)
+            )
     ) {
         Text(
             text = displayText,
-            style = if (isEditing) MaterialTheme.typography.displayMedium
-            else IronLogCellValue.copy(
-                fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.SemiBold
-            ),
+            style = when {
+                isEditing -> MaterialTheme.typography.displayMedium
+                isCompleted -> IronLogCellValue
+                else -> IronLogCellValue.copy(
+                    fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.SemiBold
+                )
+            },
             color = when {
                 showPlaceholder -> MaterialTheme.colorScheme.onSurface.copy(alpha = PlaceholderAlpha)
                 isEditing -> MaterialTheme.colorScheme.onSurface

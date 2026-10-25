@@ -347,9 +347,9 @@ class WorkoutSessionScreenshotTest {
         "workout-session-editing-dark",
         dark = true,
         state = activePageState,
-        activeFocusTarget = FocusTarget(exerciseId = 1L, setNumber = 2, reveal = false),
+        activeFocusTarget = FocusTarget(exerciseId = 101L, setNumber = 2, reveal = false),
         activeInput = ActiveInputTarget(
-            exerciseId = 1L,
+            exerciseId = 101L,
             setId = 1002L,
             type = AdjustType.WEIGHT,
             currentValue = "140"
@@ -361,9 +361,9 @@ class WorkoutSessionScreenshotTest {
         "workout-session-editing-light",
         dark = false,
         state = activePageState,
-        activeFocusTarget = FocusTarget(exerciseId = 1L, setNumber = 2, reveal = false),
+        activeFocusTarget = FocusTarget(exerciseId = 101L, setNumber = 2, reveal = false),
         activeInput = ActiveInputTarget(
-            exerciseId = 1L,
+            exerciseId = 101L,
             setId = 1002L,
             type = AdjustType.WEIGHT,
             currentValue = "140"
