@@ -59,6 +59,7 @@ import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.SetStatus
 import com.example.mymenuapp.ui.components.SetStatusShape
+import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -637,8 +638,7 @@ private fun KgDeltaChip(
     }
 }
 
-private fun formatTonnage(v: Double): String =
-    String.format(Locale.US, "%,d", v.roundToInt())
+private fun formatTonnage(v: Double): String = formatCount(v.roundToInt())
 
 @Composable
 private fun StatTile(

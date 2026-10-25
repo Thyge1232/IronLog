@@ -50,6 +50,7 @@ import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -62,7 +63,6 @@ import com.example.mymenuapp.ui.theme.signalPalette
 import com.composables.icons.lucide.CircleHelp
 import com.composables.icons.lucide.Dumbbell
 import com.composables.icons.lucide.Lucide
-import java.util.Locale
 
 @Composable
 internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
@@ -247,7 +247,7 @@ internal fun KpiDashboard(
                 )
                 if (hasTargets) {
                     Text(
-                        text = "${"%.2f".format(Locale.US, week.multiplier)}× baseline",
+                        text = "${formatMultiplier(week.multiplier)}× baseline",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

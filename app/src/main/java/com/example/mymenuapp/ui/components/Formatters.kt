@@ -11,10 +11,20 @@ import java.util.Locale
 
 internal fun fmtInc(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else v.toString()
+
+// Talregel for UI og eksport (Locale.US): vægt uden efterfølgende nul og med komma som tusindtal,
+// % uden mellemrum, RPE som @8 / @8.5. Alle flader læser disse funktioner.
 internal fun formatWeight(v: Double): String =
-    if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+    String.format(Locale.US, "%,.3f", v).trimEnd('0').trimEnd('.')
+internal fun formatCount(v: Int): String = String.format(Locale.US, "%,d", v)
+internal fun formatMultiplier(v: Float): String = String.format(Locale.US, "%.2f", v)
+internal fun formatPercent(v: Int): String = "$v%"
+internal fun formatPercent(v: Float): String = formatPercent(v.toDouble())
+internal fun formatPercent(v: Double): String =
+    String.format(Locale.US, "%.1f", v).trimEnd('0').trimEnd('.') + "%"
 internal fun formatRpe(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(Locale.US, v)
+internal fun formatRpeTarget(v: Float): String = "@${formatRpe(v)}"
 
 internal fun formatPeriodizationTag(displayName: String, weekInBlock: Int): String =
     "$displayName · Wk $weekInBlock"

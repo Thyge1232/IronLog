@@ -79,6 +79,7 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.RepeatablePressBox
+import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.muscleShortCode
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -86,7 +87,6 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -337,7 +337,7 @@ private fun CycleBlockCard(
             )
             StatColumn(
                 label = "Block ×",
-                value = "%.2f".format(Locale.US, s.week.multiplier),
+                value = formatMultiplier(s.week.multiplier),
                 modifier = Modifier.weight(1f)
             )
         }
