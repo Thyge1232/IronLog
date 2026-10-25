@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -27,7 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// Goldens must stay date-free: pin "Saved HH:mm" via ProgramBuilderUiState.lastSavedText.
+// Goldens must stay date-free: the builder renders no clock or date, only Saving… while a save runs.
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -111,6 +112,19 @@ class ProgramBuilderScreenshotTest {
 
     private val emptyState = ProgramBuilderUiState()
 
+    private val newProgramState = ProgramBuilderUiState(
+        programName = "Upper / Lower",
+        days = persistentListOf(
+            WorkoutDayDraft(id = 1L, name = "Upper A", exercises = persistentListOf()),
+            WorkoutDayDraft(id = 2L, name = "Lower A", exercises = persistentListOf())
+        ),
+        expandedDayId = 1L,
+        originalProgramId = null,
+        canSave = true,
+        isDirty = true,
+        restDaysPerRotation = 2
+    )
+
     private fun capture(name: String, dark: Boolean, state: ProgramBuilderUiState) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
@@ -144,7 +158,7 @@ class ProgramBuilderScreenshotTest {
                 }
             }
         }
-        compose.onNodeWithText("Bench Press").performClick()
+        compose.onNodeWithText("Bench Press").performScrollTo().performClick()
         compose.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/$name.png")
     }
@@ -160,6 +174,14 @@ class ProgramBuilderScreenshotTest {
     @Test
     fun `program builder empty light`() =
         capture("program-builder-empty-light", dark = false, state = emptyState)
+
+    @Test
+    fun `program builder new program light`() =
+        capture("program-builder-new-light", dark = false, state = newProgramState)
+
+    @Test
+    fun `program builder new program dark`() =
+        capture("program-builder-new-dark", dark = true, state = newProgramState)
 
     @Test
     fun `program builder edit sheet light`() =

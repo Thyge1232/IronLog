@@ -1,19 +1,19 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -23,7 +23,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,9 +34,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -49,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Dumbbell
@@ -79,33 +87,45 @@ internal fun DayTabsRow(
     onRequestDeleteDay: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val listState = rememberLazyListState()
-    LazyRow(
-        state = listState,
-        modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = ScreenPadding, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val segmentCount = days.size + 1
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        itemsIndexed(days, key = { _, day -> "tab_${day.id}" }) { index, day ->
+        days.forEachIndexed { index, day ->
             DayTab(
                 day = day,
                 isSelected = day.id == selectedDayId,
                 canMoveBack = index > 0,
                 canMoveForward = index < days.lastIndex,
+                shape = segmentShape(index, segmentCount),
                 onSelect = { onSelect(day.id) },
                 onMoveBack = { days.getOrNull(index - 1)?.let { onReorderDay(day.id, it.id) } },
                 onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } },
                 onRename = { name -> onRenameDay(day.id, name) },
                 onToggleRestDay = { onToggleRestDay(day.id) },
-                onDelete = { onRequestDeleteDay(day.id) }
+                onDelete = { onRequestDeleteDay(day.id) },
+                modifier = Modifier.weight(1f)
             )
         }
-        item(key = "add_day") {
-            AddDayTab(onClick = onAddDay)
-        }
+        AddDayTab(
+            onClick = onAddDay,
+            shape = segmentShape(days.size, segmentCount),
+            isFirst = days.isEmpty(),
+            modifier = Modifier.weight(1f)
+        )
     }
 }
+
+// Dagvælger-ender er pill (24dp ved 48dp højde) og indre led deler 6dp-kanten (DESIGN.md §Spacing & radius).
+private fun segmentShape(index: Int, count: Int): Shape = RoundedCornerShape(
+    topStart = if (index == 0) 24.dp else 6.dp,
+    bottomStart = if (index == 0) 24.dp else 6.dp,
+    topEnd = if (index == count - 1) 24.dp else 6.dp,
+    bottomEnd = if (index == count - 1) 24.dp else 6.dp
+)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -114,20 +134,31 @@ private fun DayTab(
     isSelected: Boolean,
     canMoveBack: Boolean,
     canMoveForward: Boolean,
+    shape: Shape,
     onSelect: () -> Unit,
     onMoveBack: () -> Unit,
     onMoveForward: () -> Unit,
     onRename: (String) -> Unit,
     onToggleRestDay: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var showMenu by remember { mutableStateOf(false) }
     var showRename by rememberSaveable { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
+    val colors = MaterialTheme.colorScheme
+    val contentColor = when {
+        day.isRestDay -> colors.onSurfaceVariant
+        isSelected -> colors.onSecondaryContainer
+        else -> colors.onSurface
+    }
 
     Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
+        modifier = modifier
+            .height(48.dp)
+            .clip(shape)
+            .background(if (isSelected) colors.secondaryContainer else Color.Transparent)
+            .then(if (isSelected) Modifier else Modifier.border(1.dp, colors.outline, shape))
             .combinedClickable(
                 role = Role.Tab,
                 onClick = onSelect,
@@ -145,36 +176,30 @@ private fun DayTab(
                         true
                     } else null
                 )
-            },
+            }
+            .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
-            shape = PillShape,
-            color = when {
-                isSelected && day.isRestDay -> MaterialTheme.colorScheme.surfaceContainerHigh
-                isSelected -> MaterialTheme.colorScheme.primary
-                else -> Color.Transparent
-            },
-            contentColor = when {
-                day.isRestDay -> MaterialTheme.colorScheme.onSurfaceVariant
-                isSelected -> MaterialTheme.colorScheme.onPrimary
-                else -> MaterialTheme.colorScheme.onSurface
-            },
-            border = if (isSelected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.height(40.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Box(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = day.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            if (isSelected) {
+                Icon(
+                    imageVector = Lucide.Check,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(16.dp)
                 )
             }
+            Text(
+                text = day.name,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         IronLogOverflowMenu(
             expanded = showMenu,
@@ -281,29 +306,58 @@ private fun DayTab(
 }
 
 @Composable
-private fun AddDayTab(onClick: () -> Unit) {
+private fun AddDayTab(
+    onClick: () -> Unit,
+    shape: Shape,
+    isFirst: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val outline = MaterialTheme.colorScheme.outline
+    val dash = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 8f)) }
     Box(
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = modifier
+            .height(48.dp)
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .drawBehind {
+                val stroke = 1.dp.toPx()
+                val lead = if (isFirst) 24.dp.toPx() else 6.dp.toPx()
+                val tail = 24.dp.toPx()
+                val path = Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = stroke / 2f,
+                            top = stroke / 2f,
+                            right = size.width - stroke / 2f,
+                            bottom = size.height - stroke / 2f,
+                            topLeftCornerRadius = CornerRadius(lead),
+                            topRightCornerRadius = CornerRadius(tail),
+                            bottomRightCornerRadius = CornerRadius(tail),
+                            bottomLeftCornerRadius = CornerRadius(lead)
+                        )
+                    )
+                }
+                drawPath(path, outline, style = Stroke(width = stroke, pathEffect = dash))
+            },
         contentAlignment = Alignment.Center
     ) {
-        Surface(
-            onClick = onClick,
-            shape = PillShape,
-            color = Color.Transparent,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.height(40.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Box(
-                modifier = Modifier.size(40.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = "Add training day",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.Default.Add,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = "Add day",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1
+            )
         }
     }
 }

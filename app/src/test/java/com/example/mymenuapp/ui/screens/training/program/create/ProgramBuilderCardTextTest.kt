@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import com.example.mymenuapp.data.models.MuscleGroup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -63,16 +62,5 @@ class ProgramBuilderCardTextTest {
         assertEquals("Barbell", equipmentText(barbell))
 
         assertNull(equipmentText(ExerciseSlotDraft(exerciseId = 1L)))
-    }
-
-    @Test
-    fun `primary muscles join with a middle dot`() {
-        val slot = ExerciseSlotDraft(
-            exerciseId = 1L,
-            primaryMuscles = listOf(MuscleGroup.CHEST, MuscleGroup.TRICEPS)
-        )
-
-        assertEquals("Chest · Triceps", muscleText(slot))
-        assertNull(muscleText(ExerciseSlotDraft(exerciseId = 1L)))
     }
 }

@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Save
 import com.composables.icons.lucide.Trash2
@@ -9,30 +8,25 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -40,6 +34,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,8 +47,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -61,40 +54,37 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.volume.CyclePlan
-import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.nav.Screen
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
-import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
-import com.example.mymenuapp.ui.components.IronLogSettingRow
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
-import com.example.mymenuapp.ui.theme.PlaceholderAlpha
+import com.example.mymenuapp.ui.theme.PillShape
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SignalRole
-import com.example.mymenuapp.ui.theme.signalPalette
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
-import java.util.Locale
 
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -299,14 +289,18 @@ fun ProgramBuilderContent(
             )
         }
     }
-    val showSaveFab = uiState.activeInput == null &&
-        (uiState.originalProgramId == null || uiState.isDirty || uiState.isSaving)
+    val showSaveFab = uiState.activeInput == null && uiState.isEditMode &&
+        (uiState.isDirty || uiState.isSaving)
+    val showCreateBar = !uiState.isEditMode && uiState.activeInput == null
+    val hasExercises = remember(uiState.days) { uiState.days.any { it.exercises.isNotEmpty() } }
+    val exerciseCardOffset = 1 + if (hasExercises) 1 else 0
     LaunchedEffect(uiState.activeInput) {
         uiState.activeInput?.let { target ->
             val cardIdx = exerciseCardIndex(
                 days = uiState.days,
                 selectedDayId = selectedDay?.id,
-                targetSlotId = target.slotId
+                targetSlotId = target.slotId,
+                offset = exerciseCardOffset
             )
             if (cardIdx in 0 until listState.layoutInfo.totalItemsCount) {
                 listState.animateScrollToItem(cardIdx)
@@ -343,55 +337,66 @@ fun ProgramBuilderContent(
         )
     }
 
+    // Save is the only path that discards a pending debounce; the FAB and the new-program bar share it.
+    val onSaveClick: () -> Unit = {
+        when {
+            uiState.isSaving -> Unit
+            uiState.canSave -> {
+                if (uiState.originalIsActive && uiState.isDirty) {
+                    showActiveSaveConfirm = true
+                } else {
+                    haptic.perform(TouchRole.COMMIT)
+                    actions.onSaveProgramFinal()
+                }
+            }
+            else -> {
+                haptic.perform(TouchRole.REJECT)
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = if (uiState.programName.isBlank())
+                            "Name your program before saving"
+                        else "Add at least one training day",
+                        duration = SnackbarDuration.Short
+                    )
+                }
+            }
+        }
+    }
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            val modeLabel = when {
-                uiState.isEditMode && uiState.originalIsActive -> "Editing active program"
-                uiState.isEditMode -> "Editing"
-                else -> "New program"
-            }
-            val topSubtitle = buildString {
-                append(modeLabel)
-                when {
-                    uiState.lastSavedText == SavingLabel -> append(" · $SavingLabel")
-                    uiState.isDirty -> append(" · Unsaved")
-                    uiState.lastSavedText.isNotEmpty() -> append(" · ${uiState.lastSavedText}")
-                }
-            }
-            CompactIndustrialTopBar(
-                title = "Program Builder",
-                subtitle = topSubtitle,
-                subtitleColor = if (uiState.isDirty) {
-                    signalPalette(SignalRole.WARNING).onTint
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
+            ProgramBuilderHeader(
+                uiState = uiState,
+                canUndo = canUndo,
                 onBack = actions.onBack,
-                actions = {
-                    if (canUndo) {
-                        IconButton(
-                            onClick = {
-                                haptic.perform(TouchRole.COMMIT)
-                                actions.onUndo()
-                            },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Undo,
-                                contentDescription = "Undo",
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
+                onUndo = {
+                    haptic.perform(TouchRole.COMMIT)
+                    actions.onUndo()
+                },
+                onNameChange = actions.onProgramNameChange,
+                onNameEditEnd = actions.onNameEditEnd,
+                onPeriodizationClick = {
+                    haptic.perform(TouchRole.TICK)
+                    actions.onPeriodizationEditClick()
                 }
             )
+        },
+        bottomBar = {
+            if (showCreateBar) {
+                ProgramBuilderSaveBar(
+                    isSaving = uiState.isSaving,
+                    onClick = onSaveClick
+                )
+            }
         },
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = 80.dp + LocalBottomBarPadding.current)
+                modifier = Modifier.padding(
+                    bottom = LocalBottomBarPadding.current + if (showCreateBar) 0.dp else 80.dp
+                )
             ) { data ->
                 Snackbar(
                     snackbarData = data,
@@ -403,58 +408,61 @@ fun ProgramBuilderContent(
             }
         },
         floatingActionButton = {
-            if (showSaveFab) {
-                IronLogExtendedFab(
-                    expanded = fabExpanded,
-                    onClick = {
-                        when {
-                            uiState.isSaving -> Unit
-                            uiState.canSave -> {
-                                if (uiState.originalIsActive && uiState.isDirty) {
-                                    showActiveSaveConfirm = true
-                                } else {
-                                    haptic.perform(TouchRole.COMMIT)
-                                    actions.onSaveProgramFinal()
-                                }
-                            }
-                            else -> {
-                                haptic.perform(TouchRole.REJECT)
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        message = if (uiState.programName.isBlank())
-                                            "Name your program before saving"
-                                        else "Add at least one training day",
-                                        duration = SnackbarDuration.Short
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    text = {
-                        Text(
-                            if (uiState.isSaving) "Saving…" else "Save program",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    },
-                    icon = {
-                        if (uiState.isSaving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = SelectionBlueOnTint,
-                                strokeWidth = 2.dp
+            if (uiState.activeInput == null) {
+                if (showSaveFab) {
+                    IronLogExtendedFab(
+                        expanded = fabExpanded,
+                        onClick = onSaveClick,
+                        text = {
+                            Text(
+                                if (uiState.isSaving) SavingLabel else "Save program",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold
                             )
-                        } else {
+                        },
+                        icon = {
+                            if (uiState.isSaving) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = SelectionBlueOnTint,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        },
+                        contentDescription = if (uiState.isSaving) "Saving program" else "Save program",
+                        modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
+                    )
+                } else if (selectedDay != null && selectedDay.exercises.isNotEmpty()) {
+                    IronLogExtendedFab(
+                        expanded = fabExpanded,
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            actions.onAddExercise(selectedDay.id)
+                        },
+                        text = {
+                            Text(
+                                "Add exercise",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        },
+                        icon = {
                             Icon(
-                                imageVector = Icons.Default.Check,
+                                imageVector = Icons.Default.Add,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp)
                             )
-                        }
-                    },
-                    contentDescription = if (uiState.isSaving) "Saving program" else "Save program",
-                    modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
-                )
+                        },
+                        contentDescription = "Add exercise to ${selectedDay.name}",
+                        modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
+                    )
+                }
             }
         }
     ) { innerPadding ->
@@ -474,97 +482,6 @@ fun ProgramBuilderContent(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomPadding + LocalBottomBarPadding.current)
             ) {
-                item(key = "program_name_input") {
-                    val isNameError = uiState.programName.isBlank() && uiState.isDirty
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding, vertical = 8.dp)
-                    ) {
-                        BasicTextField(
-                            value = uiState.programName,
-                            onValueChange = actions.onProgramNameChange,
-                            textStyle = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onFocusChanged { if (!it.isFocused) actions.onNameEditEnd() }
-                                .semantics {
-                                    contentDescription = if (uiState.programName.isBlank()) "Program name"
-                                                        else "Program name: ${uiState.programName}"
-                                },
-                            decorationBox = { innerTextField ->
-                                Box(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentAlignment = Alignment.CenterStart
-                                ) {
-                                    if (uiState.programName.isEmpty()) {
-                                        Text(
-                                            text = "Program Name",
-                                            style = MaterialTheme.typography.headlineLarge.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PlaceholderAlpha)
-                                            )
-                                        )
-                                    }
-                                    innerTextField()
-                                }
-                            }
-                        )
-                        if (isNameError) {
-                            Text(
-                                text = "Program name required",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
-                            )
-                        }
-                    }
-                }
-
-                item(key = "program_config") {
-                    val weekConfig = uiState.blockType.weekConfig(uiState.weekInBlock)
-                    IndustrialSectionCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = ScreenPadding, vertical = 4.dp)
-                    ) {
-                        val periodizationValue =
-                            "${uiState.blockType.stripCode} · Wk ${uiState.weekInBlock} · " +
-                                "×${"%.2f".format(Locale.US, volumeWeek.multiplier)}"
-                        IronLogSettingRow(
-                            icon = Icons.Default.Timeline,
-                            label = "Periodization",
-                            subtitle = periodizationValue,
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                actions.onPeriodizationEditClick()
-                            }
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "RPE ${weekConfig.baseRpe}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "Edit block",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
                 item(key = "day_tabs") {
                     DayTabsRow(
                         days = uiState.days,
@@ -583,22 +500,36 @@ fun ProgramBuilderContent(
                         onRenameDay = actions.onUpdateDayName,
                         onToggleRestDay = actions.onToggleRestDay,
                         onRequestDeleteDay = actions.onRequestDeleteDay,
-                        modifier = Modifier.padding(top = 4.dp)
+                        modifier = Modifier.padding(bottom = 8.dp)
                     )
                 }
 
-                item(key = "volume_card") {
-                    VolumeRotationCard(
-                        summary = volumeSummary,
-                        onOpen = {
-                            haptic.perform(TouchRole.TICK)
-                            actions.onOpenVolumeCockpit()
-                        },
-                        modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
-                    )
+                if (hasExercises) {
+                    item(key = "volume_card") {
+                        VolumeRotationCard(
+                            summary = volumeSummary,
+                            onOpen = {
+                                haptic.perform(TouchRole.TICK)
+                                actions.onOpenVolumeCockpit()
+                            },
+                            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
+                        )
+                    }
                 }
 
                 if (selectedDay != null) {
+                    if (selectedDay.exercises.isEmpty()) {
+                        item(key = "empty_day") {
+                            EmptyDayCard(
+                                dayName = selectedDay.name,
+                                onAddExercise = {
+                                    haptic.perform(TouchRole.TICK)
+                                    actions.onAddExercise(selectedDay.id)
+                                },
+                                modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
+                            )
+                        }
+                    }
                     items(selectedDay.exercises, key = { it.id }) { slot ->
                         val slotIndex = selectedDay.exercises.indexOfFirst { it.id == slot.id }
                         val onCellTap = remember(selectedDay.id, slot.id) {
@@ -692,20 +623,12 @@ fun ProgramBuilderContent(
                                     onRemove = onRemove,
                                     onSaveNotes = onSaveNotes,
                                     onFetchHistoryNotes = actions.onFetchHistoryNotes,
-                                    isActive = uiState.activeInput?.slotId == slot.id
+                                    isActive = uiState.activeInput?.slotId == slot.id,
+                                    index = slotIndex,
+                                    count = selectedDay.exercises.size
                                 )
                             }
                         }
-                    }
-                    item(key = "add_exercise") {
-                        AddExerciseButton(
-                            dayName = selectedDay.name,
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                actions.onAddExercise(selectedDay.id)
-                            },
-                            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
-                        )
                     }
                 }
                 item(key = "validation_feedback") {
@@ -795,17 +718,110 @@ fun ProgramBuilderContent(
     }
 }
 
-// Must mirror the item() order in ProgramBuilderContent: program_name_input, program_config,
-// day_tabs, volume_card, then the selected day's exercise cards.
-private const val ItemsBeforeExerciseCards = 4
 
+@Composable
+private fun ProgramBuilderSaveBar(
+    isSaving: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = LocalBottomBarPadding.current)
+            .padding(horizontal = ScreenPadding)
+            .padding(top = 8.dp, bottom = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = "Saved as inactive · switch to it in Programs",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        IronLogPrimaryButton(
+            onClick = onClick,
+            height = PrimaryActionHeight,
+            shape = PillShape,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = if (isSaving) SavingLabel else "Save program",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EmptyDayCard(
+    dayName: String,
+    onAddExercise: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "$dayName has no exercises yet",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Add exercises, then set progression per exercise.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Surface(
+                onClick = onAddExercise,
+                shape = PillShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.padding(top = 4.dp).height(SecondaryActionHeight)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Add exercise",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Must mirror the item() order in ProgramBuilderContent: day_tabs, the volume card (when the
+// program has exercises) and then the selected day's cards.
 private fun exerciseCardIndex(
     days: List<WorkoutDayDraft>,
     selectedDayId: Long?,
-    targetSlotId: Long
+    targetSlotId: Long,
+    offset: Int
 ): Int {
     val day = days.firstOrNull { it.id == selectedDayId } ?: return -1
     val slotIndex = day.exercises.indexOfFirst { it.id == targetSlotId }
-    return if (slotIndex >= 0) ItemsBeforeExerciseCards + slotIndex else -1
+    return if (slotIndex >= 0) offset + slotIndex else -1
 }
 
