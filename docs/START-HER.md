@@ -2,18 +2,18 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via `opencode run` (skill `skriv-brief` §Opencode). Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-25 (autonom kæde, K1 landet; næste S1)
+## 0. Status ved sessionsskifte, 2026-10-25 (autonom kæde, S1 landet; næste S2)
 
-- **Stand & Worktrees:** `main` @ denne commit (ikke pushet). `redesign` @ `7d059a1` (`E:/ironlog-redesign`, ikke pushet). Ingen agent-worktrees. Mapperester til manuel sletning: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`.
-- **Testtal & Porte:** `redesign` @ `6142a46`: fuld port `tests=1094 suites=109 failures=0`; compile, `assembleDebug`, `verifyDesign`, `verifyRoborazziDebug` grønne efter re-record af 16 goldens. `main` 1101/106 (uændret kode).
-- **Udført:** K1 (`9a6f5ee`, `7492ea8`; Argon-fix `da76f34` compile, `a1e68cf` form uden for lærredet); scope #32. Reviewer = Flash på alle grene (`AGENTS.md` *Subagenter og modeller*, ejer 2026-10-25); skill `review-gren` ny.
+- **Stand & Worktrees:** `main` @ denne commit (ikke pushet). `redesign` @ `6859981` (`E:/ironlog-redesign`, ikke pushet). Ingen agent-worktrees. Mapperester til manuel sletning: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`.
+- **Testtal & Porte:** `redesign` @ `8bda433`: fuld port `tests=1108 suites=110 failures=0`; compile, `assembleDebug`, `verifyDesign`, `verifyRoborazziDebug` grønne efter re-record af 36 goldens. `main` 1101/106 (uændret kode).
+- **Udført:** S1 i 3 spor (`4442019` Today/Log, `fd12c03` sæt/numpad, `8f61040` efter træning/survey/kopi/notifikation); Flash-review PASS ×3 med 6 rettelser; Argon-fix compile-import + CopyHistory-test; #33; måling af Flash-reviewer (`implementation_log.md` MÅLING S1).
 
 ## Åbent / Næste handling
 
-1. **Køreplan C1 (#28 + #29):** T1a–R3b, K1, K2, S3, S4, S5 lukket. Næste = **S1** (Today/Log; K1-kandidater i `docs/redesign/implementation_log.md` "K1 → S1"), derefter S2.
-2. **Ejer-review:** 75 goldens (`0ef1e94`) + 15 (`9d06d42`) + 23 (`46039ee`) + 15 (`79f2874`) + 16 (`6142a46`); #29 (chip-form pill), #30, #31, #32; `[AUTO-BESLUTTET]` #22 og 4 foreslåede rettelser (#8, #20, #21, #22). Blokerer ikke køreplanen.
+1. **Køreplan C1 (#28 + #29):** alle rækker lukket undtagen **S2** (Program: liste, Builder, SlotEdit, Cockpit, ark, muskelmål, nyt program, blokskifte; kræver K1, K2, R2 — lukket). `ProgramBuilderScreen.kt` 811 l.
+2. **Ejer-review:** goldens `0ef1e94` (75), `9d06d42` (15), `46039ee` (23), `79f2874` (15), `6142a46` (16), `8bda433` (36); #29–#33; `[AUTO-BESLUTTET]` #22 og 4 foreslåede rettelser (#8, #20, #21, #22). Ejer-spørgsmål effort: `#max` beholdt; MÅLING S1 er grundlaget.
 3. **`[UMÅLT]` domæne:** tæller `ProgressionEngine` ikke-udførte øvelser som "Reps short", når et pas afsluttes før tid (review C2)?
-4. PR-kort Progress 6M `[UMÅLT årsag]`; telefon LA-02/LA-03/LA-11 (køreplan S1).
+4. PR-kort Progress 6M `[UMÅLT årsag]`; telefon LA-02/LA-03/LA-11 kan nu måles (S1 landet; `run-ironlog`).
 
 ## Nye fælder
 
