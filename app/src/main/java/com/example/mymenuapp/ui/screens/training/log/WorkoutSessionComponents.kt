@@ -173,8 +173,8 @@ internal fun BackupAgeLine(
             style = MaterialTheme.typography.labelSmall,
             color = when (age) {
                 BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
-                BackupAge.OVERDUE -> signalPalette(SignalRole.WARNING).onTint
-                else -> signalPalette(SignalRole.DANGER).onTint
+                BackupAge.OVERDUE -> signalPalette(SignalRole.WARNING).base
+                else -> signalPalette(SignalRole.DANGER).base
             },
             modifier = Modifier.weight(1f)
         )

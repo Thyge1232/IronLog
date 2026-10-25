@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material3.Icon
@@ -75,6 +76,18 @@ internal val SetLabelColumnWidth = 72.dp
 internal val SetGridGap = 8.dp
 internal val CheckColumnWidth = 56.dp
 internal val SetActionPillMinWidth = 144.dp
+private val NextSetMarkerWidth = 3.dp
+private val NextSetMarkerHeight = 32.dp
+
+/** Læses af tests; markøren er ren form, så teksten bærer betydningen for skærmlæseren. */
+internal const val NextSetMarkerDescription = "Next set"
+
+/** Aktiv-felt-tilstanden (24sp, tint og ring) kræver et åbent input; næste-sæt-markøren er ren rækkeflade. */
+internal fun setRowStatus(isCompleted: Boolean, isEditing: Boolean): SetStatus = when {
+    isCompleted -> SetStatus.Done
+    isEditing -> SetStatus.Active
+    else -> SetStatus.Planned
+}
 
 @Composable
 fun SetGridHeaderLabel(text: String, modifier: Modifier, textAlign: TextAlign = TextAlign.Center) {
@@ -89,7 +102,7 @@ fun SetGridHeaderLabel(text: String, modifier: Modifier, textAlign: TextAlign = 
 
 @Composable
 fun UnifiedSetRow(
-    isFocused: Boolean = false,
+    isNextSet: Boolean = false,
     set: SetInput,
     activeInputFlow: StateFlow<ActiveInputTarget?>,
     onToggleCompleted: (Boolean) -> Unit,
@@ -105,20 +118,19 @@ fun UnifiedSetRow(
     setRole: SetRoleLabel? = null
 ) {
     val haptic = LocalHapticFeedback.current
+    val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val weightText = remember(set.weight) { formatWeight(set.weight) }
     val repsText = remember(set.reps) { set.reps.toString() }
     val isCompleted = set.isCompleted
     val currentOnToggleCompleted by rememberUpdatedState(onToggleCompleted)
     val currentIsCompleted by rememberUpdatedState(isCompleted)
-    val showFocus = isFocused && !isReadOnly && !isDeleteMode
-    val status = when {
-        isCompleted -> SetStatus.Done
-        showFocus -> SetStatus.Active
-        else -> SetStatus.Planned
-    }
+    val isEditable = !isReadOnly && !isDeleteMode
+    val isEditing = isEditable && activeInput?.setId == set.id
+    val showNextSetMarker = isNextSet && !isCompleted && isEditable
+    val status = setRowStatus(isCompleted = isCompleted, isEditing = isEditing)
     val interactionSource = remember { MutableInteractionSource() }
     val labelColor = when {
-        showFocus -> MaterialTheme.colorScheme.primary
+        isEditing || showNextSetMarker -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -132,6 +144,16 @@ fun UnifiedSetRow(
             contentAlignment = Alignment.Center,
             modifier = Modifier.width(SetLabelColumnWidth)
         ) {
+            if (showNextSetMarker) {
+                Spacer(
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .width(NextSetMarkerWidth)
+                        .height(NextSetMarkerHeight)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        .semantics { contentDescription = NextSetMarkerDescription }
+                )
+            }
             if (setRole != null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
@@ -173,7 +195,7 @@ fun UnifiedSetRow(
             step = weightIncrement,
             targetValue = targetWeight,
             isReadOnly = isReadOnly,
-            isRowActive = showFocus,
+            isRowActive = isEditing,
             onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },
             onTap = { onCellTap(AdjustType.WEIGHT, weightText) }
         )
@@ -196,7 +218,7 @@ fun UnifiedSetRow(
                 )
             },
             isReadOnly = isReadOnly,
-            isRowActive = showFocus,
+            isRowActive = isEditing,
             onTap = { onCellTap(AdjustType.REPS, repsText) }
         )
         Spacer(Modifier.width(SetGridGap))
@@ -218,7 +240,7 @@ fun UnifiedSetRow(
                 )
             },
             isReadOnly = isReadOnly,
-            isRowActive = showFocus,
+            isRowActive = isEditing,
             onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
         )
         Spacer(Modifier.width(SetGridGap))

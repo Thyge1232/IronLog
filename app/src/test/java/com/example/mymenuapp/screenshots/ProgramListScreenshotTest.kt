@@ -93,7 +93,6 @@ class ProgramListScreenshotTest {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 TrainingProgramListScreen(
-                    onBack = {},
                     onNavigateToProgramBuilder = {},
                     onCreateNewProgram = {},
                     onStartWorkout = {},
@@ -121,6 +120,13 @@ class ProgramListScreenshotTest {
         render(dark = false, state = emptyState)
         compose.onAllNodesWithText("Create program").assertCountEquals(1)
         compose.onAllNodesWithContentDescription("Create program").assertCountEquals(0)
+    }
+
+    @Test
+    fun `program list root tab has no back affordance`() {
+        render(dark = false, state = populatedState)
+        compose.onAllNodesWithText("Program").assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Back").assertCountEquals(0)
     }
 
     @Test
