@@ -1,28 +1,36 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,7 +46,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -48,30 +56,26 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Settings
 import com.example.mymenuapp.domain.ActualRepPr
-import com.example.mymenuapp.domain.BlockProgress
-import com.example.mymenuapp.domain.BlockVerdict
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
-import com.example.mymenuapp.nav.SettingsTopBarAction
-import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
-import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.CardHairline
+import com.example.mymenuapp.ui.components.CardShadowElevation
+import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.formatRpe
-import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SignalRole
-import com.example.mymenuapp.ui.theme.TouchRole
-import com.example.mymenuapp.ui.theme.perform
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.signalRoleForDelta
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Sparkles
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -124,12 +128,7 @@ internal fun ProgressContent(
                 Modifier.padding(bottom = LocalBottomBarPadding.current)
             )
         },
-        topBar = {
-            CompactIndustrialTopBar(
-                title = "Progress",
-                actions = { SettingsTopBarAction(onClick = onOpenSettings) }
-            )
-        }
+        topBar = { ProgressHeader(onOpenSettings = onOpenSettings) }
     ) { innerPadding ->
         Column(Modifier.fillMaxSize().padding(innerPadding)) {
             if (uiState.isLoading) {
@@ -140,19 +139,15 @@ internal fun ProgressContent(
                 contentPadding = PaddingValues(
                     start = ScreenPadding,
                     end = ScreenPadding,
-                    top = 4.dp,
                     bottom = ScreenPadding + LocalBottomBarPadding.current
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
-                    PeriodSegments(
+                    PeriodChips(
                         selected = uiState.selectedPeriod,
                         onSelect = onSelectPeriod
                     )
-                }
-                uiState.blockVerdict?.let { verdict ->
-                    item { LastBlockCard(verdict) }
                 }
                 item {
                     KeyLiftsCard(
@@ -164,7 +159,7 @@ internal fun ProgressContent(
                 }
                 item { PersonalRecordsCard(prs = uiState.recentPrs, weeks = uiState.selectedPeriod.weeks) }
                 item {
-                    WholeBodyCard(
+                    WholeBodyStats(
                         frequency = uiState.frequency,
                         relativeStrength = uiState.relativeStrength,
                         hardSets = uiState.hardSets,
@@ -192,70 +187,101 @@ internal fun ProgressContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PeriodSegments(selected: ChartPeriod, onSelect: (ChartPeriod) -> Unit) {
-    val haptic = LocalHapticFeedback.current
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        ChartPeriod.entries.forEachIndexed { index, period ->
-            SegmentedButton(
-                selected = period == selected,
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onSelect(period)
-                },
-                shape = SegmentedButtonDefaults.itemShape(index, ChartPeriod.entries.size)
-            ) {
-                Text(text = period.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun ProgressHeader(onOpenSettings: () -> Unit) {
+    var showMenu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = ScreenPadding, top = 16.dp, end = ScreenPadding, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = "Progress",
+            style = MaterialTheme.typography.displaySmall,
+            modifier = Modifier.weight(1f)
+        )
+        Box {
+            IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = "More options",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Settings") },
+                    leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
+                    onClick = {
+                        showMenu = false
+                        onOpenSettings()
+                    }
+                )
             }
         }
     }
 }
 
-private val BlockProgress.label: String
-    get() = when (this) {
-        BlockProgress.PROGRESSING -> "Progressing"
-        BlockProgress.HOLDING -> "Holding"
-        BlockProgress.REGRESSING -> "Regressing"
+@Composable
+private fun PeriodChips(selected: ChartPeriod, onSelect: (ChartPeriod) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        ChartPeriod.entries.forEach { period ->
+            IronLogFilterChip(
+                selected = period == selected,
+                onClick = { onSelect(period) },
+                minHeight = SecondaryActionHeight,
+                modifier = Modifier.weight(1f),
+                label = { Text(text = period.label, maxLines = 1) }
+            )
+        }
     }
+}
 
 @Composable
-private fun LastBlockCard(verdict: BlockVerdict) {
-    val role = when (verdict.progress) {
-        BlockProgress.PROGRESSING -> SignalRole.SUCCESS
-        BlockProgress.HOLDING -> SignalRole.NEUTRAL
-        BlockProgress.REGRESSING -> SignalRole.DANGER
-    }
-    IndustrialSectionCard(
-        title = "Last block",
-        titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+private fun ProgressCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
+            null
+        } else {
+            BorderStroke(1.dp, CardHairline)
+        },
+        shadowElevation = CardShadowElevation
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                text = verdict.progress.label,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = signalPalette(role).base
-            )
-            Text(
-                text = "${verdict.blockType.displayName} · ${verdict.sessionCount} sessions · " +
-                    "${verdict.weekCount} weeks",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "${verdict.up} up · ${verdict.flat} flat · ${verdict.down} down",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            verdict.averageRpe?.let { rpe ->
-                Text(
-                    text = "avg RPE ${formatRpe(rpe)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        Column(modifier = Modifier.padding(16.dp), content = content)
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, caption: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.alignByBaseline()
+        )
+        Text(
+            text = caption,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.alignByBaseline()
+        )
     }
 }
 
@@ -266,30 +292,24 @@ private fun KeyLiftsCard(
     weeks: Int,
     onEditKeyLifts: () -> Unit
 ) {
-    IndustrialSectionCard(
-        title = "Key lifts",
-        titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        trailing = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SectionCaption("e1RM · last $weeks weeks")
-                IronLogTertiaryButton(
-                    text = "Edit",
-                    onClick = onEditKeyLifts,
-                    contentPadding = PaddingValues(horizontal = 12.dp)
+    ProgressCard {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionHeader(
+                title = "Key lifts",
+                caption = "e1RM · change over $weeks weeks",
+                modifier = Modifier.clickable(
+                    role = Role.Button,
+                    onClickLabel = "Edit key lifts",
+                    onClick = onEditKeyLifts
                 )
+            )
+            if (prs.isEmpty()) {
+                EmptySectionText("No key lifts yet")
+            } else {
+                prs.forEach { pr ->
+                    KeyLiftRow(pr = pr, trend = trends[pr.exerciseId])
+                }
             }
-        }
-    ) {
-        if (prs.isEmpty()) {
-            EmptySectionText("No key lifts yet")
-            return@IndustrialSectionCard
-        }
-        prs.forEachIndexed { index, pr ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            KeyLiftRow(pr, trends[pr.exerciseId])
         }
     }
 }
@@ -297,54 +317,60 @@ private fun KeyLiftsCard(
 @Composable
 private fun KeyLiftRow(pr: ActualRepPr, trend: KeyLiftE1rmTrend?) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
                 text = pr.exerciseName,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${formatWeight(pr.weightKg)}\u00A0kg × ${pr.reps}",
+                text = "top set ${formatWeight(pr.weightKg)} × ${pr.reps}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
         }
         if (trend != null && trend.series.isNotEmpty()) {
-            Spacer(Modifier.width(8.dp))
             E1rmSparkline(
                 series = trend.series,
                 modifier = Modifier.width(96.dp).height(32.dp)
             )
-            Spacer(Modifier.width(8.dp))
             Column(
                 modifier = Modifier.width(72.dp),
-                horizontalAlignment = Alignment.End
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(verticalAlignment = Alignment.Bottom) {
+                Row {
                     Text(
                         text = formatE1rm(trend.latest),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier.alignByBaseline()
                     )
                     Text(
                         text = " kg",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight(500),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier.alignByBaseline()
                     )
                 }
                 Text(
-                    text = formatE1rmDelta(trend.delta),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                    text = "${formatSignedDelta(trend.delta)} kg",
+                    style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     color = signalPalette(signalRoleForDelta(trend.delta.toDouble())).base,
                     maxLines = 1
@@ -356,7 +382,7 @@ private fun KeyLiftRow(pr: ActualRepPr, trend: KeyLiftE1rmTrend?) {
 
 @Composable
 private fun E1rmSparkline(series: List<Float>, modifier: Modifier = Modifier) {
-    val strokeColor = MaterialTheme.colorScheme.primary
+    val strokeColor = MaterialTheme.colorScheme.onSurfaceVariant
     val description = "e1RM ${formatE1rm(series.first())} to ${formatE1rm(series.last())} kg"
     Canvas(modifier.semantics { contentDescription = description }) {
         val minValue = series.minOrNull() ?: return@Canvas
@@ -394,54 +420,76 @@ private fun E1rmSparkline(series: List<Float>, modifier: Modifier = Modifier) {
 
 @Composable
 private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int) {
-    IndustrialSectionCard(
-        title = "Personal records",
-        titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        trailing = { SectionCaption("new e1RM bests · last $weeks weeks") }
-    ) {
-        if (prs.isEmpty()) {
-            EmptySectionText("No PRs recorded in period")
-            return@IndustrialSectionCard
-        }
-        prs.forEachIndexed { index, pr ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = pr.exerciseName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "${formatWeight(pr.weight)} × ${pr.reps}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = pr.date.format(PROGRESS_DATE_FORMAT),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    maxLines = 1,
-                    modifier = Modifier.width(48.dp)
-                )
+    ProgressCard {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SectionHeader(title = "New records", caption = "best set · last $weeks weeks")
+            if (prs.isEmpty()) {
+                EmptySectionText("No PRs recorded in period")
+            } else {
+                prs.forEach { pr -> RecordRow(pr) }
             }
         }
     }
 }
 
 @Composable
-private fun WholeBodyCard(
+private fun RecordRow(pr: PrRow) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RecordBadge()
+        Text(
+            text = pr.exerciseName,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = "${formatWeight(pr.weight)} × ${pr.reps}",
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+        Text(
+            text = pr.date.format(PROGRESS_DATE_FORMAT),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            modifier = Modifier.width(48.dp)
+        )
+    }
+}
+
+@Composable
+private fun RecordBadge() {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.tertiary,
+        modifier = Modifier.semantics { contentDescription = "Personal record" }
+    ) {
+        Box(
+            modifier = Modifier.size(28.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "PR",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onTertiary,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun WholeBodyStats(
     frequency: TrainingFrequency?,
     relativeStrength: RelativeStrengthTrend,
     hardSets: Int?,
@@ -451,39 +499,33 @@ private fun WholeBodyCard(
     val sessions = frequency?.takeIf { it.hasData }
     val weighIns = relativeStrength.weighInY
     var showLogSheet by rememberSaveable { mutableStateOf(false) }
-    IndustrialSectionCard(
-        title = "Whole body",
-        titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-        trailing = {
-            IronLogTertiaryButton(
-                text = "Log weight",
-                onClick = { showLogSheet = true },
-                contentPadding = PaddingValues(horizontal = 12.dp)
-            )
-        }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KpiColumn(
-                label = "Sessions",
-                value = sessions?.sessions?.toString() ?: "—",
-                sub = sessions?.takeIf { !it.tooShortToRate }
-                    ?.let { String.format(Locale.US, "%.1f / week", it.sessionsPerWeek) },
-                modifier = Modifier.weight(1f)
+        KpiTile(
+            label = "Sessions",
+            value = sessions?.sessions?.toString() ?: "—",
+            sub = sessions?.takeIf { !it.tooShortToRate }
+                ?.let { String.format(Locale.US, "%.1f / week", it.sessionsPerWeek) },
+            modifier = Modifier.weight(1f)
+        )
+        KpiTile(
+            label = "Hard sets",
+            value = hardSets?.toString() ?: "—",
+            sub = "RPE ≥ ${formatRpe(HardSetConstants.RPE_THRESHOLD)}",
+            modifier = Modifier.weight(1f)
+        )
+        if (weighIns.isNotEmpty()) {
+            KpiTile(
+                label = "Bodyweight",
+                value = String.format(Locale.US, "%.1f", weighIns.last()),
+                sub = bodyweightSub(weighIns),
+                modifier = Modifier.weight(1f),
+                onClick = { showLogSheet = true }
             )
-            KpiColumn(
-                label = "Hard sets",
-                value = hardSets?.toString() ?: "—",
-                sub = "RPE ≥ ${formatRpe(HardSetConstants.RPE_THRESHOLD)}",
-                modifier = Modifier.weight(1f)
-            )
-            if (weighIns.isNotEmpty()) {
-                KpiColumn(
-                    label = "Bodyweight",
-                    value = String.format(Locale.US, "%.1f", weighIns.last()),
-                    sub = bodyweightSub(weighIns),
-                    modifier = Modifier.weight(1f)
-                )
-            }
         }
     }
     if (showLogSheet) {
@@ -497,35 +539,64 @@ private fun WholeBodyCard(
 }
 
 @Composable
-private fun KpiColumn(
+private fun KpiTile(
     label: String,
     value: String,
     sub: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
-    Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
-        )
-        if (sub != null) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
+            null
+        } else {
+            BorderStroke(1.dp, CardHairline)
+        },
+        shadowElevation = CardShadowElevation
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onClick != null) {
+                        Modifier.clickable(
+                            role = Role.Button,
+                            onClickLabel = "Log bodyweight",
+                            onClick = onClick
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
             Text(
-                text = sub,
-                style = MaterialTheme.typography.bodySmall,
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Text(
+                text = value,
+                style = MaterialTheme.typography.displayMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            if (sub != null) {
+                Text(
+                    text = sub,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight(500),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -537,22 +608,22 @@ private fun CoachCta(
     onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit
 ) {
     IronLogPrimaryButton(
-        text = "Ask the coach about these $weeks weeks",
         onClick = { onNavigateToAiExport(weeks, keyLiftPrs.map { it.exerciseId }) },
-        icon = Lucide.Sparkles,
         modifier = Modifier.fillMaxWidth(),
-        shape = PillShape
-    )
-}
-
-@Composable
-private fun SectionCaption(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1
-    )
+        height = SecondaryActionHeight,
+        shape = PillShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        )
+    ) {
+        Text(
+            text = "Ask the coach about these $weeks weeks",
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 @Composable
@@ -566,11 +637,11 @@ private fun EmptySectionText(text: String) {
 }
 
 private fun bodyweightSub(weighIns: List<Float>): String =
-    if (weighIns.size >= 2) formatSignedKg((weighIns.last() - weighIns.first()).toDouble()) else "kg"
+    if (weighIns.size >= 2) "kg · ${formatSignedDelta(weighIns.last() - weighIns.first())}" else "kg"
 
 private fun formatE1rm(value: Float): String = String.format(Locale.US, "%.0f", value)
 
-private fun formatE1rmDelta(delta: Float): String {
+private fun formatSignedDelta(delta: Float): String {
     val magnitude = String.format(Locale.US, "%.1f", abs(delta))
     return when {
         magnitude == "0.0" -> "±0"

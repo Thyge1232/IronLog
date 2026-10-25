@@ -9,11 +9,16 @@ import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsUiState
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
+import com.example.mymenuapp.ui.screens.analytics.ExerciseOption
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftE1rmTrend
+import com.example.mymenuapp.ui.screens.analytics.KeyLiftPickerSheet
+import com.example.mymenuapp.ui.screens.analytics.LogBodyweightSheet
 import com.example.mymenuapp.ui.screens.analytics.PrRow
 import com.example.mymenuapp.ui.screens.analytics.ProgressContent
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,6 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
 /** Dates are pinned so the PR column never renders a different day twice. */
+@OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -110,21 +116,61 @@ class ProgressScreenScreenshotTest {
         )
     )
 
+    private val emptyState = AnalyticsUiState(
+        selectedPeriod = ChartPeriod.LAST_12_WEEKS,
+        today = today
+    )
+
+    private val exercises = listOf(
+        ExerciseOption(id = 1L, name = "Bench Press", equipment = "Barbell"),
+        ExerciseOption(id = 2L, name = "Back Squat", equipment = "Barbell"),
+        ExerciseOption(id = 4L, name = "Barbell Row", equipment = "Barbell"),
+        ExerciseOption(id = 5L, name = "Incline DB Press", equipment = "Dumbbell", brand = "Hammer Strength")
+    )
+
     @Composable
-    private fun Content() {
+    private fun Content(state: AnalyticsUiState) {
         ProgressContent(
-            uiState = uiState,
+            uiState = state,
             onSelectPeriod = {},
             onNavigateToAiExport = { _, _ -> },
             onOpenSettings = {}
         )
     }
 
-    private fun capture(name: String, dark: Boolean) {
+    private fun capture(name: String, dark: Boolean, state: AnalyticsUiState = uiState) {
         compose.setContent {
-            IronLogTheme(darkTheme = dark) { Content() }
+            IronLogTheme(darkTheme = dark) { Content(state) }
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    private fun captureSheet(name: String, dark: Boolean, sheet: @Composable () -> Unit) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) { sheet() }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Composable
+    private fun BodyweightSample() {
+        LogBodyweightSheet(
+            latestBodyweight = 82.4f,
+            today = today,
+            onDismiss = {},
+            onSave = { _, _ -> }
+        )
+    }
+
+    @Composable
+    private fun KeyLiftPickerSample() {
+        KeyLiftPickerSheet(
+            exercises = exercises,
+            pinnedIds = setOf(1L, 2L),
+            onTogglePinned = { _, _ -> },
+            onDismiss = {}
+        )
     }
 
     @Test
@@ -132,4 +178,28 @@ class ProgressScreenScreenshotTest {
 
     @Test
     fun `progress dark`() = capture("progress-screen-dark", dark = true)
+
+    @Test
+    fun `progress empty light`() =
+        capture("progress-screen-empty-light", dark = false, state = emptyState)
+
+    @Test
+    fun `progress empty dark`() =
+        capture("progress-screen-empty-dark", dark = true, state = emptyState)
+
+    @Test
+    fun `bodyweight sheet light`() =
+        captureSheet("progress-bodyweight-sheet-light", dark = false) { BodyweightSample() }
+
+    @Test
+    fun `bodyweight sheet dark`() =
+        captureSheet("progress-bodyweight-sheet-dark", dark = true) { BodyweightSample() }
+
+    @Test
+    fun `key lift picker light`() =
+        captureSheet("progress-keylift-picker-light", dark = false) { KeyLiftPickerSample() }
+
+    @Test
+    fun `key lift picker dark`() =
+        captureSheet("progress-keylift-picker-dark", dark = true) { KeyLiftPickerSample() }
 }

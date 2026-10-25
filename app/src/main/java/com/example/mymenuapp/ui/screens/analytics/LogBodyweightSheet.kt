@@ -1,17 +1,17 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -193,10 +194,8 @@ fun LogBodyweightSheet(
                     }
 
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = SecondaryActionHeight),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val steppers = listOf(-1.0, -0.1, 0.1, 1.0)
@@ -204,32 +203,30 @@ fun LogBodyweightSheet(
                             val label = if (step > 0) "+${String.format(Locale.US, "%.1f", step)}" else String.format(Locale.US, "%.1f", step)
                             val stepMagnitude = String.format(Locale.US, "%.1f", kotlin.math.abs(step))
                             val description = if (step > 0) "Increase bodyweight by $stepMagnitude kg" else "Decrease bodyweight by $stepMagnitude kg"
-                            Box(
+                            IronLogTertiaryButton(
+                                onClick = {
+                                    weightKg = ((weightKg + step) * 10.0).roundToLong() / 10.0
+                                    if (weightKg < 20.0) weightKg = 20.0
+                                    if (weightKg > 300.0) weightKg = 300.0
+                                    haptic.perform(TouchRole.TICK)
+                                },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = SecondaryActionHeight),
-                                contentAlignment = Alignment.Center
+                                    .semantics { contentDescription = description },
+                                height = SecondaryActionHeight,
+                                shape = PillShape,
+                                border = BorderStroke(0.dp, Color.Transparent),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                                contentPadding = PaddingValues(horizontal = 4.dp)
                             ) {
-                                IronLogTertiaryButton(
-                                    onClick = {
-                                        weightKg = ((weightKg + step) * 10.0).roundToLong() / 10.0
-                                        if (weightKg < 20.0) weightKg = 20.0
-                                        if (weightKg > 300.0) weightKg = 300.0
-                                        haptic.perform(TouchRole.TICK)
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .semantics { contentDescription = description },
-                                    height = 36.dp,
-                                    shape = PillShape,
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        maxLines = 1
-                                    )
-                                }
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
