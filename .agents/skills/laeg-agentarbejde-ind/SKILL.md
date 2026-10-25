@@ -23,7 +23,8 @@ Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt
 
 1. `git merge --no-ff -q agents/<slug>` for alle reviewede grene.
 2. Derefter ét kald: `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue`; rød compile/test → Argon retter på målgrenen og kører igen; derefter mutationer (§1.4), derefter skill `levering-og-efterproevning` §2 (hovedbøger, `baseline.md`, `START-HER.md`).
-3. Ingen ændrede goldens, hvor ændring var ventet: find årsagen, før det kaldes grønt (fx `LocalBottomBarPadding` 0dp i tests).
+3. Nye og ændrede goldens beskæres og ses før optagelse (`ui-measure`/PIL): K1 havde sæt-cellen tegnet uden for lærredet, PASS fra to reviewere, kun fanget visuelt.
+4. Ingen ændrede goldens, hvor ændring var ventet: find årsagen, før det kaldes grønt (fx `LocalBottomBarPadding` 0dp i tests).
 
 ## 3b. Flettekonflikter
 

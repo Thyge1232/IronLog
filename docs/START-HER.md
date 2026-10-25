@@ -2,16 +2,16 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via `opencode run` (skill `skriv-brief` §Opencode). Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-25 (autonom kæde, S4 landet; næste K1)
+## 0. Status ved sessionsskifte, 2026-10-25 (autonom kæde, K1 landet; næste S1)
 
-- **Stand & Worktrees:** `main` @ denne commit (ikke pushet). `redesign` @ `ac78bf6f` (`E:/ironlog-redesign`, ikke pushet). Ingen agent-worktrees. Mapperester til manuel sletning: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`.
-- **Testtal & Porte:** `redesign` @ `ef33df3`: fuld port `tests=1084 suites=107`; compile, `assembleDebug`, `verifyDesign` grønne; `verifyRoborazziDebug` 15 røde (S4) → re-record `79f2874` → samme port `failures=0`. `main` 1101/106 (uændret kode).
-- **Udført:** S4 Progress `0bee03d` + AI export `ef33df3`, begge review PASS (fix `2e89351`, `67ca79c`); 15 goldens `[AUTO-BESLUTTET — kræver ejer-review]` (`baseline.md` §3); #31 ("Last block" udgået); hovedbøger `ac78bf6`.
+- **Stand & Worktrees:** `main` @ denne commit (ikke pushet). `redesign` @ `7d059a1` (`E:/ironlog-redesign`, ikke pushet). Ingen agent-worktrees. Mapperester til manuel sletning: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`.
+- **Testtal & Porte:** `redesign` @ `6142a46`: fuld port `tests=1094 suites=109 failures=0`; compile, `assembleDebug`, `verifyDesign`, `verifyRoborazziDebug` grønne efter re-record af 16 goldens. `main` 1101/106 (uændret kode).
+- **Udført:** K1 (`9a6f5ee`, `7492ea8`; Argon-fix `da76f34` compile, `a1e68cf` form uden for lærredet); scope #32. Reviewer = Flash på alle grene (`AGENTS.md` *Subagenter og modeller*, ejer 2026-10-25); skill `review-gren` ny.
 
 ## Åbent / Næste handling
 
-1. **Køreplan C1 (#28 + #29):** T1a–R3b, K2, S3, S4, S5 er lukket. Næste runde = **K1** (træningskomponenter; kræver T1b — lukket), derefter S1 (K1, K2, R1) → S2 (K1, K2, R2). Kvote-ventereglen er slettet (ejer 2026-10-25, #28).
-2. **Ejer-review:** 75 goldens (`0ef1e94`) + 15 (`9d06d42`) + 23 (`46039ee`) + 15 (`79f2874`); #29 (chip-form pill), #30, #31; `[AUTO-BESLUTTET]` #22 og 4 foreslåede rettelser (#8, #20, #21, #22). Blokerer ikke køreplanen.
+1. **Køreplan C1 (#28 + #29):** T1a–R3b, K1, K2, S3, S4, S5 lukket. Næste = **S1** (Today/Log; K1-kandidater i `docs/redesign/implementation_log.md` "K1 → S1"), derefter S2.
+2. **Ejer-review:** 75 goldens (`0ef1e94`) + 15 (`9d06d42`) + 23 (`46039ee`) + 15 (`79f2874`) + 16 (`6142a46`); #29 (chip-form pill), #30, #31, #32; `[AUTO-BESLUTTET]` #22 og 4 foreslåede rettelser (#8, #20, #21, #22). Blokerer ikke køreplanen.
 3. **`[UMÅLT]` domæne:** tæller `ProgressionEngine` ikke-udførte øvelser som "Reps short", når et pas afsluttes før tid (review C2)?
 4. PR-kort Progress 6M `[UMÅLT årsag]`; telefon LA-02/LA-03/LA-11 (køreplan S1).
 
@@ -19,7 +19,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 - `FontVariation`/`Font(variationSettings=)` kræver `@OptIn(ExperimentalTextApi::class)` (compile-fejl; reviewer påstod modsat, runde T1b).
 - `git worktree remove --force` sletter selv mappen; `rm -rf /e/ironlog-<x>` blokeres → ejeren sletter `E:\ironlog-sl-shell`, `E:\ironlog-datestrip` (uden `.git`).
-- Reviewere uden Gradle overser skygning efter flytning (2 compile-fejl runde T1a/R): skygningstjek i `laeg-agentarbejde-ind` §2. `git diff --color-moved` kræver `--color-moved-ws=allow-indentation-change` for at se flyttede medlemmer.
+- Reviewere uden Gradle overser skygning efter flytning (2 compile-fejl runde T1a/R): skygningstjek i skill `review-gren` §2. Begge K1-reviewere overså også en compile-fejl og en usynlig form → goldens ses før optagelse (`laeg-agentarbejde-ind` §3). `git diff --color-moved` kræver `--color-moved-ws=allow-indentation-change` for at se flyttede medlemmer.
 - `opencode run` med `MSYS_NO_PATHCONV=1` fejler (`Failed to change directory`); brug kun den variabel til `opencode api`.
 - Besked til en `idle`-session vækker den; skriv kun til `busy`-sessioner (skill `overlevering`).
 
