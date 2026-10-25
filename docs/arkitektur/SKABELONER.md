@@ -121,16 +121,14 @@ Kun tabeller og målte tal (`ui-measure`). Ingen kodeblokke, ingen essays:
 ## 7. Reviewer-Brief (`Argon → frisk reviewer`: ny `opencode run`-session; Opus kun efter `AGENTS.md` *Subagenter og modeller*, maks. 20 linjer)
 
 ```markdown
-Rolle: frisk reviewer & fixer (`AGENTS.md` er indlæst; læs den ikke igen). Læs kun diffen og de linjer, tjekkene nævner.
+Læs først .agents/skills/review-gren/SKILL.md (base <hash>, builder-hash <hash>).
 Grene (<kun test | UI | domæne>; formål: <1 sætning + ID'er>):
 - `<worktree>` / `agents/<slug>`: `<filer>` (<+N tests / ændring>).
 Målt af Argon (gentag ikke): compile grøn; `<TestKlasse>` <N> grønne; mutation af <regel> gav <N> røde; detect_antipatterns <OK | hits>.
-Tjek pr. gren (`git diff main...agents/<slug>`):
-1. Kun tildelte filer (sammenlign med Mandat).
-2. <Specifik risiko 1, fx test asserter reglen og ikke `any()`>.
-3. <Specifik risiko 2, fx kontrast i begge temaer med `uimeasure.py`>.
-4. `python tools/detect_antipatterns.py <absolutte stier>` → 0 hits; kendte hits: `<fil:linje>`.
-Ret konkrete fejl SELV på grenen (`git add <fil>`, commit med `Co-Authored-By`). Ændret kode → skriv `KRÆVER GRADLE: <TestKlasse>`.
+Facit: <tavle/handoff:linjer>.
+Grenens egne risici (ud over skillens faste tjek):
+1. <fx test asserter reglen og ikke `any()`>.
+2. <fx nyt token, død parameter>.
 Aflevering: §8.
 ```
 
