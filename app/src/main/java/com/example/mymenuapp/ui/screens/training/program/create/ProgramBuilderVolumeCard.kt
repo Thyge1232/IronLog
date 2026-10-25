@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +31,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 
 @Composable
@@ -43,6 +47,11 @@ internal fun VolumeRotationCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
+            null
+        } else {
+            BorderStroke(1.dp, CardHairline)
+        },
         shadowElevation = CardShadowElevation
     ) {
         Column(

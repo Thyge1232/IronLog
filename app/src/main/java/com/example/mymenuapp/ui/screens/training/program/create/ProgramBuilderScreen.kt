@@ -7,7 +7,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +76,8 @@ import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
+import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
@@ -291,6 +295,9 @@ fun ProgramBuilderContent(
     }
     val showSaveFab = uiState.activeInput == null && uiState.isEditMode &&
         (uiState.isDirty || uiState.isSaving)
+    val showAddFab = uiState.activeInput == null && !showSaveFab &&
+        selectedDay != null && selectedDay.exercises.isNotEmpty()
+    val fabVisible = showSaveFab || showAddFab
     val showCreateBar = !uiState.isEditMode && uiState.activeInput == null
     val hasExercises = remember(uiState.days) { uiState.days.any { it.exercises.isNotEmpty() } }
     val exerciseCardOffset = 1 + if (hasExercises) 1 else 0
@@ -408,61 +415,59 @@ fun ProgramBuilderContent(
             }
         },
         floatingActionButton = {
-            if (uiState.activeInput == null) {
-                if (showSaveFab) {
-                    IronLogExtendedFab(
-                        expanded = fabExpanded,
-                        onClick = onSaveClick,
-                        text = {
-                            Text(
-                                if (uiState.isSaving) SavingLabel else "Save program",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.ExtraBold
+            if (showSaveFab) {
+                IronLogExtendedFab(
+                    expanded = fabExpanded,
+                    onClick = onSaveClick,
+                    text = {
+                        Text(
+                            if (uiState.isSaving) SavingLabel else "Save program",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    },
+                    icon = {
+                        if (uiState.isSaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                color = SelectionBlueOnTint,
+                                strokeWidth = 2.dp
                             )
-                        },
-                        icon = {
-                            if (uiState.isSaving) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    color = SelectionBlueOnTint,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        },
-                        contentDescription = if (uiState.isSaving) "Saving program" else "Save program",
-                        modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
-                    )
-                } else if (selectedDay != null && selectedDay.exercises.isNotEmpty()) {
-                    IronLogExtendedFab(
-                        expanded = fabExpanded,
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            actions.onAddExercise(selectedDay.id)
-                        },
-                        text = {
-                            Text(
-                                "Add exercise",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        },
-                        icon = {
+                        } else {
                             Icon(
-                                imageVector = Icons.Default.Add,
+                                imageVector = Icons.Default.Check,
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp)
                             )
-                        },
-                        contentDescription = "Add exercise to ${selectedDay.name}",
-                        modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
-                    )
-                }
+                        }
+                    },
+                    contentDescription = if (uiState.isSaving) "Saving program" else "Save program",
+                    modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
+                )
+            } else if (showAddFab && selectedDay != null) {
+                IronLogExtendedFab(
+                    expanded = fabExpanded,
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        actions.onAddExercise(selectedDay.id)
+                    },
+                    text = {
+                        Text(
+                            "Add exercise",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    },
+                    contentDescription = "Add exercise to ${selectedDay.name}",
+                    modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
+                )
             }
         }
     ) { innerPadding ->
@@ -473,7 +478,7 @@ fun ProgramBuilderContent(
             val bottomPadding = when {
                 uiState.activeInput != null -> numpadReserve
                 snackbarActive -> 160.dp
-                showSaveFab -> 104.dp
+                fabVisible -> 104.dp
                 else -> 24.dp
             }
 
@@ -765,7 +770,12 @@ private fun EmptyDayCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
+            null
+        } else {
+            BorderStroke(1.dp, CardHairline)
+        }
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),

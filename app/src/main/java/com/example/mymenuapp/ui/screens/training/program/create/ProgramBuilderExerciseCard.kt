@@ -38,6 +38,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.GripVertical
 import com.composables.icons.lucide.Lucide
@@ -320,12 +321,12 @@ private fun slotCardShape(index: Int, count: Int): Shape = RoundedCornerShape(
     bottomEnd = if (index == count - 1) 20.dp else 6.dp
 )
 
-// Samme gruppering som kortene, men med pill-ender (24dp ved 56dp højde).
-private fun fieldCellShape(index: Int, count: Int): Shape = RoundedCornerShape(
-    topStart = if (index == 0) 24.dp else 6.dp,
-    bottomStart = if (index == 0) 24.dp else 6.dp,
-    topEnd = if (index == count - 1) 24.dp else 6.dp,
-    bottomEnd = if (index == count - 1) 24.dp else 6.dp
+// Felt-celler har 24dp-ender, stepperne 28dp (pill ved 56dp) — DESIGN.md §Spacing & radius.
+private fun fieldCellShape(index: Int, count: Int, end: Dp = 24.dp): Shape = RoundedCornerShape(
+    topStart = if (index == 0) end else 6.dp,
+    bottomStart = if (index == 0) end else 6.dp,
+    topEnd = if (index == count - 1) end else 6.dp,
+    bottomEnd = if (index == count - 1) end else 6.dp
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -473,7 +474,7 @@ private fun ProgressionButton(preset: ProgressionPreset, onClick: () -> Unit) {
             onClick()
         },
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -519,7 +520,7 @@ private fun WeightStepperRow(
     ) {
         StepperButton(
             text = "−$stepLabel",
-            shape = fieldCellShape(0, 3),
+            shape = fieldCellShape(0, 3, end = 28.dp),
             onClick = {
                 haptic.perform(TouchRole.TICK)
                 onStep(-1)
@@ -544,7 +545,7 @@ private fun WeightStepperRow(
         }
         StepperButton(
             text = "+$stepLabel",
-            shape = fieldCellShape(2, 3),
+            shape = fieldCellShape(2, 3, end = 28.dp),
             onClick = {
                 haptic.perform(TouchRole.TICK)
                 onStep(1)
