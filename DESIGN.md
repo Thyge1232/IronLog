@@ -1,4 +1,4 @@
-﻿---
+---
 name: IronLog
 description: High-precision strength training tracker with industrial ergonomics
 colors:

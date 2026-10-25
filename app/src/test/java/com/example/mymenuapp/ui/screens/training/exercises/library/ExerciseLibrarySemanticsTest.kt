@@ -1,4 +1,4 @@
-﻿package com.example.mymenuapp.ui.screens.training.exercises.library
+package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
