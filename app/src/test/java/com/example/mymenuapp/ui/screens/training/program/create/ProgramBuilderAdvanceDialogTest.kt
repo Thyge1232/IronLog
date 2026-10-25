@@ -81,7 +81,7 @@ class ProgramBuilderAdvanceDialogTest {
 
         compose.onNodeWithText("Advance to Intensification week 1?").assertExists()
         compose.onNodeWithText("Only exercises on the block scheme change", substring = true).assertExists()
-        compose.onNodeWithText("HIT, straight sets and manual keep their own scheme", substring = true).assertExists()
+        compose.onNodeWithText("HIT, straight sets, manual, custom and double progression keep their own scheme", substring = true).assertExists()
         compose.onNodeWithText("All exercises change", substring = true).assertDoesNotExist()
     }
 

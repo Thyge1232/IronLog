@@ -111,12 +111,12 @@ internal fun DayTabsRow(
             Row(
                 modifier = Modifier
                     .weight(1f, fill = false)
-                    .horizontalScroll(scrollState)
                     .scrollAwareFadeEdges(
                         color = MaterialTheme.colorScheme.background,
                         canScrollLeft = scrollState.canScrollBackward,
                         canScrollRight = scrollState.canScrollForward
-                    ),
+                    )
+                    .horizontalScroll(scrollState),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 days.forEachIndexed { index, day ->

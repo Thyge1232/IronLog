@@ -51,5 +51,6 @@ private fun advanceBody(current: ProgramPeriodization): String {
         "${current.nextBlockType.displayName} (week ${current.nextWeekInBlock}). Only exercises on the " +
         "block scheme change: volume ×${decimalText(current.weekConfig.volumeMultiplier)} → " +
         "×${decimalText(next.volumeMultiplier)}, top-set RPE ${rpeText(current.weekConfig.baseRpe)} → " +
-        "${rpeText(next.baseRpe)}, $backoffs. HIT, straight sets and manual keep their own scheme."
+        "${rpeText(next.baseRpe)}, $backoffs. HIT, straight sets, manual, custom and double " +
+        "progression keep their own scheme."
 }

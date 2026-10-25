@@ -213,7 +213,7 @@ internal fun SheetGroupLabel(text: String) {
     )
 }
 
-// To korte linjer, aldrig "·"-delt: én linje afkortes med "…" i arket (UX-06).
+// Dag og udstyr står på hver sin linje, aldrig "·"-delt (docs/redesign/ux-review-register.md UX-06).
 @Composable
 internal fun SheetContextLines(vararg lines: String?) {
     val visible = lines.filterNotNull().filter { it.isNotBlank() }
