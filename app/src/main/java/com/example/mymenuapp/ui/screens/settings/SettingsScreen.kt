@@ -1,33 +1,31 @@
 package com.example.mymenuapp.ui.screens.settings
 
-import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.SaveAlt
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,24 +35,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
-import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogSettingRow
-import com.example.mymenuapp.ui.components.RowChevron
-import java.util.Locale
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.theme.IronLogCompactShape
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import java.util.Locale
 
-/** Det ene sted der svarer på "hvad kan jeg ændre?" (AC4). Fravalg: barbell weight, muscle targets (AC9). */
+/** Settings er fanerod; derfor ingen tilbagepil. */
 @Composable
 fun SettingsScreen(
     onNavigateToBackup: () -> Unit,
@@ -67,185 +72,329 @@ fun SettingsScreen(
     val haptic = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxSize()) {
-        // Tab-rod: ingen tilbagepil, der er intet at pop'e.
-        CompactIndustrialTopBar(title = "Settings")
+        CompactIndustrialTopBar(
+            title = "Settings",
+            titleStyle = MaterialTheme.typography.headlineMedium
+        )
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(ScreenPadding)
-                .padding(bottom = LocalBottomBarPadding.current),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            IndustrialSectionCard(title = "Appearance") {
-                var themeMenuOpen by remember { mutableStateOf(false) }
-                IronLogSettingRow(
-                    // S2: fulgte ikke tilstanden, så lyst tema viste en måne ved siden af
-                    // ordet "Light". BrightnessAuto for SYSTEM frem for PhoneAndroid, der
-                    // siger "telefon" og ikke "følg telefonen".
-                    icon = when (state.themeMode) {
-                        ThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
-                        ThemeMode.LIGHT -> Icons.Default.LightMode
-                        ThemeMode.DARK -> Icons.Default.DarkMode
-                    },
-                    label = "Theme",
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        themeMenuOpen = true
-                    }
-                ) {
-                    ThemePicker(
-                        current = state.themeMode,
-                        expanded = themeMenuOpen,
-                        onDismiss = { themeMenuOpen = false },
-                        onSelect = { viewModel.setThemeMode(it); themeMenuOpen = false }
-                    )
-                }
-            }
-
-            IndustrialSectionCard(title = "Rest Timer") {
-                var restMenuOpen by remember { mutableStateOf(false) }
-                IronLogSettingRow(
-                    icon = Icons.Default.Timer,
-                    label = "Default rest",
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        restMenuOpen = true
-                    }
-                ) {
-                    ValuePicker(
-                        current = state.restTimerSeconds.toDouble(),
-                        options = REST_OPTIONS,
-                        label = { formatRest(it.toInt()) },
-                        expanded = restMenuOpen,
-                        onDismiss = { restMenuOpen = false },
-                        onSelect = { viewModel.setRestTimerSeconds(it.toInt()); restMenuOpen = false }
-                    )
-                }
-                // S3: den ene række der IKKE er klikbar i hele bredden. Ejerens afgørelse:
-                // en kontakt der kan rammes langt fra selve kontakten, kan slås om ved et
-                // fejltryk midt i en session, og lyden opdages først når den mangler.
-                IronLogSettingRow(
-                    icon = Icons.Default.VolumeUp,
-                    label = "Duck music when rest ends"
-                ) {
-                    Switch(
-                        checked = state.isTimerSoundEnabled,
-                        onCheckedChange = {
-                            haptic.perform(TouchRole.TICK)
-                            viewModel.setTimerSoundEnabled(it)
-                        },
-                        // S1: labelen er en søskende, ikke et barn, så kontakten havde intet
-                        // navn. De to pickere løses af rækkeklikket; det kan denne ikke.
-                        modifier = Modifier.semantics {
-                            contentDescription = "Duck music when rest ends"
-                        }
-                    )
-                }
-                // Ikke klikbar i hele bredden, af samme grund som rækken ovenfor (S3).
-                IronLogSettingRow(
-                    icon = Icons.Default.NotificationsActive,
-                    label = "Beep when rest ends"
-                ) {
-                    Switch(
-                        checked = state.isTimerBeepEnabled,
-                        onCheckedChange = {
-                            haptic.perform(TouchRole.TICK)
-                            viewModel.setTimerBeepEnabled(it)
-                        },
-                        modifier = Modifier.semantics {
-                            contentDescription = "Beep when rest ends"
-                        }
-                    )
-                }
-            }
-
-            IndustrialSectionCard(title = "Data") {
-                IronLogSettingRow(
-                    icon = Icons.Default.SaveAlt,
-                    label = "Backup & Restore",
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onNavigateToBackup()
-                    }
-                ) {
-                    // B2. Datoen for seneste backup er den eneste information skærmen giver, som løfteren ikke selv kan udlede.
-                    Text(
-                        text = formatLastBackup(state.lastBackupAt),
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = if (state.lastBackupAt == null) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        }
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    RowChevron(expanded = false)
-                }
-                IronLogSettingRow(
-                    icon = Icons.Default.Memory,
-                    label = "AI export",
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onNavigateToAiExport()
-                    }
-                ) { RowChevron(expanded = false) }
-            }
-
-            // S4: én statisk linje, derfor ingen kort. 16 dp vandret = kortenes indre polstring.
-            IronLogSettingRow(
-                icon = Icons.Default.Info,
-                label = "IronLog",
-                modifier = Modifier.padding(horizontal = 16.dp)
+            Column(
+                modifier = Modifier.padding(horizontal = ScreenPadding),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
+                SettingsSection("APPEARANCE") {
+                    SettingsCard {
+                        Column(
+                            modifier = Modifier.padding(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = 12.dp,
+                                bottom = 16.dp
+                            )
+                        ) {
+                            Text(
+                                text = "Theme",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            ThemeModeSelector(
+                                current = state.themeMode,
+                                onSelect = { viewModel.setThemeMode(it) },
+                                modifier = Modifier.padding(top = 12.dp)
+                            )
+                        }
+                    }
+                }
+
+                SettingsSection("REST TIMER") {
+                    SettingsCard {
+                        var restMenuOpen by remember { mutableStateOf(false) }
+                        IronLogSettingRow(
+                            label = "Default rest",
+                            subtitle = "Used when an exercise has no own rest",
+                            titleStyle = MaterialTheme.typography.titleMedium,
+                            subtitleStyle = MaterialTheme.typography.bodyMedium,
+                            minHeight = 64.dp,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                restMenuOpen = true
+                            }
+                        ) {
+                            RestValuePicker(
+                                currentSeconds = state.restTimerSeconds,
+                                options = REST_OPTIONS,
+                                expanded = restMenuOpen,
+                                onDismiss = { restMenuOpen = false },
+                                onSelect = {
+                                    viewModel.setRestTimerSeconds(it)
+                                    restMenuOpen = false
+                                }
+                            )
+                        }
+                        IronLogSettingRow(
+                            label = "Beep when rest ends",
+                            titleStyle = MaterialTheme.typography.titleMedium,
+                            subtitleStyle = MaterialTheme.typography.bodyMedium,
+                            minHeight = 64.dp,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        ) {
+                            Switch(
+                                checked = state.isTimerBeepEnabled,
+                                onCheckedChange = {
+                                    haptic.perform(TouchRole.TICK)
+                                    viewModel.setTimerBeepEnabled(it)
+                                },
+                                thumbContent = if (state.isTimerBeepEnabled) {
+                                    {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null,
+                                modifier = Modifier.semantics {
+                                    contentDescription = "Beep when rest ends"
+                                }
+                            )
+                        }
+                        IronLogSettingRow(
+                            label = "Duck music when rest ends",
+                            titleStyle = MaterialTheme.typography.titleMedium,
+                            subtitleStyle = MaterialTheme.typography.bodyMedium,
+                            minHeight = 64.dp,
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        ) {
+                            Switch(
+                                checked = state.isTimerSoundEnabled,
+                                onCheckedChange = {
+                                    haptic.perform(TouchRole.TICK)
+                                    viewModel.setTimerSoundEnabled(it)
+                                },
+                                thumbContent = if (state.isTimerSoundEnabled) {
+                                    {
+                                        Icon(
+                                            Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null,
+                                modifier = Modifier.semantics {
+                                    contentDescription = "Duck music when rest ends"
+                                }
+                            )
+                        }
+                    }
+                }
+
+                SettingsSection("DATA") {
+                    SettingsCard {
+                        IronLogSettingRow(
+                            label = "Backup & Restore",
+                            subtitle = state.lastBackupAt
+                                ?.let { "Last backup ${formatLastBackup(it)}" }
+                                ?: "No backup yet",
+                            titleStyle = MaterialTheme.typography.titleMedium,
+                            subtitleStyle = MaterialTheme.typography.bodyMedium,
+                            minHeight = 64.dp,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onNavigateToBackup()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Lucide.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IronLogSettingRow(
+                            label = "AI Coach Studio",
+                            subtitle = "Build a report prompt from your data",
+                            titleStyle = MaterialTheme.typography.titleMedium,
+                            subtitleStyle = MaterialTheme.typography.bodyMedium,
+                            minHeight = 64.dp,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onNavigateToAiExport()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Lucide.ChevronRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            Box(Modifier.height(16.dp))
+        }
+
+        Text(
+            text = "IronLog $appVersion · closed test",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = 24.dp + LocalBottomBarPadding.current
+                )
+        )
+    }
+}
+
+@Composable
+private fun SettingsSection(label: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp)
+        )
+        content()
+    }
+}
+
+@Composable
+private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
+    val dark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(content = content)
+    }
+}
+
+@Composable
+private fun ThemeModeSelector(
+    current: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    Row(
+        modifier = modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        ThemeMode.entries.forEachIndexed { index, mode ->
+            val selected = mode == current
+            val shape = segmentShape(index, ThemeMode.entries.size)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .then(
+                        if (selected) {
+                            Modifier.background(MaterialTheme.colorScheme.secondaryContainer, shape)
+                        } else {
+                            Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape)
+                        }
+                    )
+                    .clip(shape)
+                    .selectable(
+                        selected = selected,
+                        role = Role.RadioButton,
+                        onClick = {
+                            haptic.perform(TouchRole.TICK)
+                            onSelect(mode)
+                        }
+                    )
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
                 Text(
-                    text = appVersion,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = mode.label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
                 )
             }
         }
     }
 }
 
+private fun segmentShape(index: Int, count: Int): RoundedCornerShape {
+    val inner = IronLogCompactShape
+    return RoundedCornerShape(
+        topStart = if (index == 0) PillShape.topStart else inner.topStart,
+        topEnd = if (index == count - 1) PillShape.topEnd else inner.topEnd,
+        bottomEnd = if (index == count - 1) PillShape.bottomEnd else inner.bottomEnd,
+        bottomStart = if (index == 0) PillShape.bottomStart else inner.bottomStart
+    )
+}
 
-/** Kompakt "vælg én"-kontrol til trailing slot (LX32); [expanded] ejes af rækken (S3). */
 @Composable
-private fun ValuePicker(
-    current: Double,
-    options: List<Double>,
-    label: (Double) -> String,
+private fun RestValuePicker(
+    currentSeconds: Int,
+    options: List<Int>,
     expanded: Boolean,
     onDismiss: () -> Unit,
-    onSelect: (Double) -> Unit
+    onSelect: (Int) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     Box {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = label(current),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.width(2.dp))
-            Icon(
-                imageVector = Icons.Default.ArrowDropDown,
-                // Dekoration nu. "Change" var et navn fordi caret'en var kontrollen.
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
+        Box(
+            modifier = Modifier
+                .height(48.dp)
+                .clip(PillShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = formatRest(currentSeconds),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    text = " · Change",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+            }
         }
         DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
             options.forEach { option ->
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = label(option),
+                            text = formatRest(option),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     },
@@ -254,58 +403,7 @@ private fun ValuePicker(
                         onSelect(option)
                     },
                     trailingIcon = {
-                        // A menu has no fill to show selection with, so the current value is
-                        // marked rather than merely listed.
-                        if (option == current) {
-                            Icon(
-                                Icons.Default.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                )
-            }
-        }
-    }
-}
-
-/** Som [ValuePicker], over en enum; bevidst ikke generisk. */
-@Composable
-private fun ThemePicker(
-    current: ThemeMode,
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-    onSelect: (ThemeMode) -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    Box {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = current.label,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(Modifier.width(2.dp))
-            Icon(
-                imageVector = Icons.Default.ArrowDropDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-            ThemeMode.entries.forEach { mode ->
-                DropdownMenuItem(
-                    text = { Text(mode.label) },
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onSelect(mode)
-                    },
-                    trailingIcon = {
-                        if (mode == current) {
+                        if (option == currentSeconds) {
                             Icon(
                                 Icons.Default.Check,
                                 contentDescription = null,
@@ -327,18 +425,14 @@ private val ThemeMode.label: String
         ThemeMode.DARK -> "Dark"
     }
 
-/** Eksplicit `Locale.US` (regel 28). */
 private fun formatRest(seconds: Int): String =
     String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
 
-/** Dato frem for "3 days ago": en relativ frase læses som beroligelse. */
-private fun formatLastBackup(epochMillis: Long?): String {
-    if (epochMillis == null) return "Never"
+private fun formatLastBackup(epochMillis: Long): String {
     val date = java.time.Instant.ofEpochMilli(epochMillis)
         .atZone(java.time.ZoneId.systemDefault())
         .toLocalDate()
     return date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
 }
 
-private val REST_OPTIONS = listOf(60.0, 90.0, 120.0, 180.0, 240.0, 300.0)
-
+private val REST_OPTIONS = listOf(60, 90, 120, 180, 240, 300)
