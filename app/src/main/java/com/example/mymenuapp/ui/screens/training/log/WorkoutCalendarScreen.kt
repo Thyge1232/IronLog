@@ -218,6 +218,12 @@ fun WorkoutCalendarScreen(
             exercises.any { expandedStates[it.clientId] == true }
         }
     }
+    LaunchedEffect(anyExpandedOnSettled) {
+        viewModel.setExerciseCardExpanded(anyExpandedOnSettled)
+    }
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.setExerciseCardExpanded(false) }
+    }
 
     // LX2: numpad og udvidet kort skal kunne lukkes med BACK.
     val numpadOpen by remember(viewModel) {
@@ -443,6 +449,7 @@ fun WorkoutCalendarScreen(
                     isEditingCompletedSession = uiMeta.isEditingCompletedSession,
                     uiCurrentPageDate = uiMeta.currentPageDate,
                     muscleVolumes = muscleVolumes,
+                    hideDateChrome = anyExpandedOnSettled,
                     onDateSelected = { selectedDate ->
                         val targetPage =
                             PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
@@ -573,18 +580,21 @@ fun WorkoutCalendarContent(
     onAddExercise: (LocalDate) -> Unit,
     onFetchHistoryNotes: suspend (Long, LocalDate) -> List<Pair<String, String>>,
     muscleVolumes: ImmutableList<MuscleVolume> = persistentListOf(),
+    hideDateChrome: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     Column(modifier = Modifier.fillMaxSize()) {
-        DateStrip(
-            today = today,
-            selectedDate = pageToDate(pagerState.currentPage),
-            dayLabels = dayLabels,
-            onDateSelected = onDateSelected,
-            onSelectedDateTapped = onSelectedDateTapped,
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (pageToDate(pagerState.settledPage) == today) {
+        AnimatedVisibility(visible = !hideDateChrome) {
+            DateStrip(
+                today = today,
+                selectedDate = pageToDate(pagerState.currentPage),
+                dayLabels = dayLabels,
+                onDateSelected = onDateSelected,
+                onSelectedDateTapped = onSelectedDateTapped,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) == today) {
             RotationVolumeBar(muscleVolumes = muscleVolumes)
         }
         HorizontalPager(

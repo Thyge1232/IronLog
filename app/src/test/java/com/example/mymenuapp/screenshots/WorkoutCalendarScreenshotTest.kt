@@ -52,14 +52,21 @@ class WorkoutCalendarScreenshotTest {
         dayOffset: Int = 0,
         cache: Map<LocalDate, WorkoutPageState> = pageCache,
         labels: Map<LocalDate, DayLabel> = emptyMap(),
-        volumes: ImmutableList<MuscleVolume> = rotationMuscles
+        volumes: ImmutableList<MuscleVolume> = rotationMuscles,
+        hideChrome: Boolean = false
     ) {
         compose.setContent {
             val today = fixedDate
             val pagerState = rememberPagerState(initialPage = PAGER_CENTER + dayOffset) {
                 PAGER_PAGE_COUNT
             }
-            val expandedStates = remember { mutableStateMapOf<String, Boolean>() }
+            val expandedStates = remember {
+                mutableStateMapOf<String, Boolean>().apply {
+                    if (hideChrome) {
+                        cache[fixedDate]?.exercises?.forEach { put(it.clientId, true) }
+                    }
+                }
+            }
 
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -95,7 +102,8 @@ class WorkoutCalendarScreenshotTest {
                         onReorder = { _, _ -> },
                         onAddExercise = {},
                         onFetchHistoryNotes = { _, _ -> emptyList() },
-                        muscleVolumes = volumes
+                        muscleVolumes = volumes,
+                        hideDateChrome = hideChrome
                     )
                 }
             }
@@ -171,5 +179,19 @@ class WorkoutCalendarScreenshotTest {
         dayOffset = 2,
         cache = emptyMap(),
         volumes = persistentListOf()
+    )
+
+    @Test
+    fun `workout calendar expanded light`() = capture(
+        "workout-calendar-expanded-light",
+        dark = false,
+        hideChrome = true
+    )
+
+    @Test
+    fun `workout calendar expanded dark`() = capture(
+        "workout-calendar-expanded-dark",
+        dark = true,
+        hideChrome = true
     )
 }

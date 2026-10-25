@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.EquipmentType
@@ -420,8 +419,7 @@ fun ExerciseGridCard(
                     ) {
                         SetGridHeaderLabel(
                             "SET",
-                            Modifier.width(SetLabelColumnWidth),
-                            textAlign = TextAlign.Start
+                            Modifier.width(SetLabelColumnWidth)
                         )
                         Spacer(Modifier.width(SetGridGap))
                         SetGridHeaderLabel("KG", Modifier.weight(1f))

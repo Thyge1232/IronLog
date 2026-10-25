@@ -13,7 +13,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -132,7 +135,8 @@ fun IronLogScaffold(navController: NavHostController) {
     val showBottomBar = when {
         isOnEditExercise -> false
         isOnBuilderGraph -> !builderNavHidden
-        else -> true
+        // Owner #35: an expanded exercise card gives the space to the log grid.
+        else -> !scaffoldState.isExerciseCardExpanded
     }
 
 
@@ -379,7 +383,7 @@ fun IronLogScaffold(navController: NavHostController) {
                         applyNavigationPadding = !showBottomBar
                     )
                 }
-                if (showBottomBar) {
+                AnimatedVisibility(visible = showBottomBar) {
                     BottomNavBar(
                         selectedTab = selectedTab,
                         onTabClick = { destination ->
@@ -404,12 +408,17 @@ fun IronLogScaffold(navController: NavHostController) {
         // Log (aktiv træning: footers, numpad) beholder fuld bundpadding; øvrige skærme tegner under baren.
         val onLog = currentDestination?.hierarchy?.any { it.hasRoute(Screen.WorkoutUnified::class) } == true
         val navPadding = if (onLog) innerPadding else PaddingValues(top = innerPadding.calculateTopPadding())
+        // Owner #35: the bottom bar can be animated away; the system inset still applies.
+        val navInsetFloor = if (onLog) {
+            (WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() -
+                innerPadding.calculateBottomPadding()).coerceAtLeast(0.dp)
+        } else 0.dp
         CompositionLocalProvider(
             LocalBottomBarPadding provides if (onLog) 0.dp else innerPadding.calculateBottomPadding()
         ) {
             TrainingProgramNavHost(
                 navController = navController,
-                modifier = Modifier.hazeSource(hazeState).padding(navPadding)
+                modifier = Modifier.hazeSource(hazeState).padding(navPadding).padding(bottom = navInsetFloor)
             )
         }
     }
