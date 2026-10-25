@@ -28,7 +28,7 @@ Fravalg: opvarmningssæt (beslutning 9); uden for C1: statistik pr. øvelse i Pr
 
 Tidligere runder: `docs/arkiv/2026-10-24/redesign-implementation_log-*.md`.
 
-- [ÅBEN] KANDIDAT 2026-10-25: K2 — chip-form er pill (`ChipColors.kt:121`); tavlerne er uenige (Library/Create-Exercise 12px, AI-Export/Custom-Progression 20px ved 40px højde) → ejerbeslutning.
+- [LUKKET 2026-10-25 — pill, owner_decisions #29] KANDIDAT 2026-10-25: K2 — chip-form er pill (`ChipColors.kt:121`); tavlerne er uenige (Library/Create-Exercise 12px, AI-Export/Custom-Progression 20px ved 40px højde) → ejerbeslutning.
 - [ÅBEN] KANDIDAT 2026-10-25: K2 — `ironLogSecondaryChipColors()` er identisk med `ironLogChipColors()` (`ChipColors.kt:57-69`), 0 kaldere i `app/src/main` (grep `ironLogSecondaryChipColors`) → fold sammen i S-runde.
 - [ÅBEN] KANDIDAT 2026-10-23: S3-01 er ikke dækket af en golden — `LocalBottomBarPadding` er 0dp i tests (`ui/components/LocalBottomBarPadding.kt:8`), så FAB-fejlen kunne ikke ses; screenshot med 80dp mangler.
 - [ÅBEN] KANDIDAT 2026-10-24: S — titler og `isBottomNavVisible` rettet i runde 2 (D2, A3); M3 `NavigationBar` 80dp ≠ målbilledets 64dp (se D3-posten nedenfor).
