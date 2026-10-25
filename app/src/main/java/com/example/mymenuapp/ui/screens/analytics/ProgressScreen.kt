@@ -78,6 +78,7 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.signalRoleForDelta
 import java.time.LocalDate
@@ -401,6 +402,7 @@ private fun KeyLiftRow(pr: ActualRepPr, trend: KeyLiftE1rmTrend?) {
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
+                val deltaRole = signalRoleForDelta(trend.delta.toDouble())
                 Row {
                     Text(
                         text = formatE1rm(trend.latest),
@@ -423,7 +425,11 @@ private fun KeyLiftRow(pr: ActualRepPr, trend: KeyLiftE1rmTrend?) {
                     text = "${formatSignedDelta(trend.delta)} kg",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = signalPalette(signalRoleForDelta(trend.delta.toDouble())).base,
+                    color = if (deltaRole == SignalRole.SUCCESS) {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    } else {
+                        signalPalette(deltaRole).base
+                    },
                     maxLines = 1
                 )
             }

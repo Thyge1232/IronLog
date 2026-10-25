@@ -106,7 +106,7 @@ private fun DeltaLabel(planned: Int, target: Int) {
             Text(
                 text = volumeDeltaLabel(planned, target),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.tertiary,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
                 maxLines = 1
             )
         }

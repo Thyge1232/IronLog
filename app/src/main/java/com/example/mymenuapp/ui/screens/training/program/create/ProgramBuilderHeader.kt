@@ -125,6 +125,10 @@ internal fun ProgramBuilderHeader(
 }
 
 @Composable
+internal fun programNamePlaceholderColor(): Color =
+    MaterialTheme.colorScheme.onSurface.copy(alpha = PlaceholderAlpha)
+
+@Composable
 private fun ProgramNameField(
     name: String,
     isCreate: Boolean,
@@ -176,8 +180,7 @@ private fun ProgramNameField(
                         Text(
                             text = "Program Name",
                             style = textStyle,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                .copy(alpha = PlaceholderAlpha)
+                            color = programNamePlaceholderColor()
                         )
                     }
                     innerTextField()
