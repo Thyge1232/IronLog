@@ -184,6 +184,12 @@ fun QuickExercisePickerSheet(
                 val muscleScrollState = rememberScrollState()
                 val muscleCanLeft by remember { derivedStateOf { muscleScrollState.canScrollBackward } }
                 val muscleCanRight by remember { derivedStateOf { muscleScrollState.canScrollForward } }
+                Text(
+                    text = "Muscle",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
+                )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -194,7 +200,7 @@ fun QuickExercisePickerSheet(
                             fadeFraction = 0.08f
                         )
                         .horizontalScroll(muscleScrollState)
-                        .padding(vertical = 8.dp),
+                        .padding(bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     tabs.forEachIndexed { index, muscleGroup ->
@@ -222,6 +228,12 @@ fun QuickExercisePickerSheet(
                     val equipScrollState = rememberScrollState()
                     val equipCanLeft by remember { derivedStateOf { equipScrollState.canScrollBackward } }
                     val equipCanRight by remember { derivedStateOf { equipScrollState.canScrollForward } }
+                    Text(
+                        text = "Equipment",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp)
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -232,7 +244,7 @@ fun QuickExercisePickerSheet(
                                 fadeFraction = 0.08f
                             )
                             .horizontalScroll(equipScrollState)
-                            .padding(vertical = 8.dp),
+                            .padding(bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         IronLogFilterChip(
@@ -275,10 +287,12 @@ fun QuickExercisePickerSheet(
                 ) { page ->
                     val muscleGroup = tabs.getOrNull(page) ?: return@HorizontalPager
                     val allExercises = exercises[muscleGroup] ?: emptyList<ExerciseDao.ExerciseWithMeta>()
-                    val filteredExercises = remember(allExercises, selectedEquipment) {
+                    val filteredExercises = remember(allExercises, selectedEquipment, isSwapMode, replacing) {
                         val equipFilter = selectedEquipment
-                        if (equipFilter == null) allExercises
-                        else allExercises.filter { it.exercise.equipment == equipFilter }
+                        allExercises.filter { meta ->
+                            (!isSwapMode || meta.exercise.id != replacing?.id) &&
+                                (equipFilter == null || meta.exercise.equipment == equipFilter)
+                        }
                     }
                     if (filteredExercises.isEmpty()) {
                         Box(

@@ -180,7 +180,6 @@ fun PostWorkoutSurveyDialog(
                     sleep = it; haptic.perform(TouchRole.TICK)
                 },
                 display = { it.toString() },
-                criticalCondition = { it <= 2 },
                 startLabel = "Poor",
                 endLabel = "Good"
             )
@@ -192,7 +191,6 @@ fun PostWorkoutSurveyDialog(
                     stress = it; haptic.perform(TouchRole.TICK)
                 },
                 display = { it.toString() },
-                criticalCondition = { it >= 4 },
                 startLabel = "Low",
                 endLabel = "High"
             )
@@ -204,7 +202,7 @@ fun PostWorkoutSurveyDialog(
                     rpe = it; haptic.perform(TouchRole.TICK)
                 },
                 display = { formatRpe(it) },
-                criticalCondition = { it >= 9f },
+                selectedNote = { if (it == 10f) "Max effort" else null },
                 startLabel = "Light",
                 endLabel = "Maximal"
             )
@@ -246,7 +244,7 @@ fun <T> SegmentedGridRow(
     selectedValue: T?,
     onValueChange: (T?) -> Unit,
     display: (T) -> String,
-    criticalCondition: (T) -> Boolean = { false },
+    selectedNote: (T) -> String? = { null },
     startLabel: String? = null,
     endLabel: String? = null
 ) {
@@ -271,7 +269,6 @@ fun <T> SegmentedGridRow(
                 SegmentedGridCell(
                     text = display(option),
                     isSelected = selectedValue == option,
-                    isCritical = criticalCondition(option),
                     shape = when {
                         index == 0 -> RoundedCornerShape(
                             topStart = 24.dp,
@@ -311,6 +308,15 @@ fun <T> SegmentedGridRow(
                 )
             }
         }
+        val note = selectedValue?.let(selectedNote)
+        if (note != null) {
+            Text(
+                text = note,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
+            )
+        }
     }
 }
 
@@ -318,22 +324,13 @@ fun <T> SegmentedGridRow(
 private fun SegmentedGridCell(
     text: String,
     isSelected: Boolean,
-    isCritical: Boolean,
     shape: Shape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val bgColor = when {
-        isSelected && isCritical -> signalPalette(SignalRole.WARNING).tint
-        isSelected -> MaterialTheme.colorScheme.primaryContainer
-        else -> Color.Transparent
-    }
-    val textColor = when {
-        isSelected && isCritical -> signalPalette(SignalRole.WARNING).onTint
-        isSelected -> SelectionBlueOnTint
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+    val bgColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val textColor = if (isSelected) SelectionBlueOnTint else MaterialTheme.colorScheme.onSurface
     Box(
         modifier = modifier
             .height(SecondaryActionHeight)
@@ -357,7 +354,7 @@ private fun SegmentedGridCell(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            if (isSelected && !isCritical) {
+            if (isSelected) {
                 Icon(
                     imageVector = Lucide.Check,
                     contentDescription = null,

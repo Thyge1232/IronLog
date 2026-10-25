@@ -3,6 +3,7 @@ package com.example.mymenuapp.screenshots
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
@@ -38,6 +39,7 @@ class EditExerciseScreenshotTest {
         equipment = EquipmentType.MACHINE,
         brand = "Hammer Strength",
         preferredIncrementKg = 5.0f,
+        originalPreferredIncrementKg = 2.5f,
         originalIsCustom = true
     )
 
@@ -69,6 +71,13 @@ class EditExerciseScreenshotTest {
 
     @Test
     fun `edit exercise dark`() = capture("edit-exercise-dark", dark = true)
+
+    @Test
+    fun `edit exercise shows the brand default and the override`() {
+        render(dark = false)
+
+        compose.onNodeWithText("Brand default 2.5 kg · Override 5 kg").assertExists()
+    }
 
     @Test
     fun `create exercise light`() = capture(

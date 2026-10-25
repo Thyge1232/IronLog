@@ -73,6 +73,37 @@ class EditExerciseViewModelTest {
         assertEquals(setOf(MuscleGroup.TRICEPS), state.secondaryMuscles)
         assertFalse(state.originalIsCustom)
         assertEquals(2.5f, state.preferredIncrementKg, 0f)
+        assertEquals(2.5f, state.originalPreferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `changing the weight step keeps the loaded value as the brand default`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        viewModel.loadExercise(5L)
+
+        viewModel.setPreferredIncrement(5f)
+
+        val state = viewModel.uiState.value
+        assertEquals(5f, state.preferredIncrementKg, 0f)
+        assertEquals(2.5f, state.originalPreferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `an equipment default becomes the baseline instead of an override`() {
+        viewModel.setEquipment(EquipmentType.DUMBBELL)
+
+        assertEquals(2f, viewModel.uiState.value.originalPreferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `switching equipment replaces a stale baseline with the new default`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        viewModel.loadExercise(5L)
+        viewModel.setPreferredIncrement(5f)
+
+        viewModel.setEquipment(EquipmentType.DUMBBELL)
+
+        assertEquals(2f, viewModel.uiState.value.originalPreferredIncrementKg, 0f)
     }
 
     @Test

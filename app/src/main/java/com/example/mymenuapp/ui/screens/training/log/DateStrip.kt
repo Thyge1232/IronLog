@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Ban
@@ -75,7 +77,9 @@ fun DateStrip(
                 },
                 shape = RoundedCornerShape(12.dp),
                 color = Color.Transparent,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { selected = isSelected }
             ) {
                 Column(
                     modifier = Modifier
@@ -84,10 +88,13 @@ fun DateStrip(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
                 ) {
+                    // Se docs/redesign/owner_decisions.md #22 og ux-review-register UI-14: valgt = flade + flueben,
+                    // i dag = "Today"-label; ingen outline-ring, så de to kan læses uden legend.
                     Text(
-                        text = date.format(DATE_STRIP_DAY_FORMATTER),
+                        text = if (isToday) "Today" else date.format(DATE_STRIP_DAY_FORMATTER),
                         style = MaterialTheme.typography.labelMedium,
-                        color = scheme.onSurfaceVariant
+                        fontWeight = if (isToday) FontWeight.Bold else null,
+                        color = if (isToday) scheme.primary else scheme.onSurfaceVariant
                     )
                     Box(
                         contentAlignment = Alignment.Center,
@@ -97,10 +104,6 @@ fun DateStrip(
                                 if (isSelected) scheme.secondaryContainer else Color.Transparent,
                                 CircleShape
                             )
-                            .then(
-                                if (isToday) Modifier.border(2.dp, scheme.outline, CircleShape)
-                                else Modifier
-                            )
                     ) {
                         Text(
                             text = date.dayOfMonth.toString(),
@@ -108,6 +111,22 @@ fun DateStrip(
                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight(650),
                             color = if (isSelected) scheme.onSecondaryContainer else scheme.onSurface
                         )
+                        if (isSelected) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(16.dp)
+                                    .background(scheme.primary, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Lucide.Check,
+                                    contentDescription = null,
+                                    tint = scheme.onPrimary,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        }
                     }
                     Box(
                         contentAlignment = Alignment.Center,

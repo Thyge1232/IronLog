@@ -287,7 +287,7 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 5. **Input blokeres aldrig:** ingen animation eller overgang forsinker logning.
 6. **Afvigelse er ikke fejl:** plan-afvigelse vises neutralt; advarsel kun ved reel risiko (belastningsgrænse, misset reps).
 7. **Data er neutral:** søjler, grafer og sparklines i `onSurfaceVariant`; blå kun til fokus. Overskridelse er neutral tekst, aldrig farve.
-8. **Valg:** enkeltvalg = pill (20dp), flervalg = 12dp med flueben. Valgt dag = `secondaryContainer`; i dag = `outline`-ring; misset = ring med skråstreg.
+8. **Valg:** enkeltvalg = pill (20dp), flervalg = 12dp med flueben. Valgt dag = `secondaryContainer`-flade + 16dp `primary`-flueben; i dag = fed `primary` "Today"-label; misset = `Ban`-ikon i `outline`; ingen outline-ring (`DateStrip.kt:93-129,148-153`).
 9. **Skelet:** vises først efter 300 ms; samme layout som skærmen.
 10. **Bundnavigation:** skærme inde i en fane beholder den og fremhæver fanen man kom fra; globale skærme og fokusflows skjuler den.
 11. **Haptik:** kort tik ved sæt færdigt, dobbeltvibration når hvile slutter, eget mønster ved PR — altid via `TouchRole`, aldrig rå `HapticFeedbackType`.

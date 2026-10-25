@@ -25,6 +25,8 @@ data class EditExerciseUiState(
     val equipment: EquipmentType? = null,
     val brand: String = "",
     val preferredIncrementKg: Float = 2.5f,
+    /** Værdien øvelsen kom med; forskel fra [preferredIncrementKg] = bevidst override. */
+    val originalPreferredIncrementKg: Float = 2.5f,
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
     val isSaving: Boolean = false,
@@ -60,6 +62,7 @@ class EditExerciseViewModel @Inject constructor(
                         equipment = exercise.equipment,
                         brand = exercise.brand ?: "",
                         preferredIncrementKg = exercise.preferredIncrementKg,
+                        originalPreferredIncrementKg = exercise.preferredIncrementKg,
                         originalIsCustom = exercise.isCustom,
                         isDirty = false, showDiscardDialog = false,
                         showValidationErrors = false,
@@ -157,6 +160,8 @@ class EditExerciseViewModel @Inject constructor(
         current.copy(
             equipment = newType,
             preferredIncrementKg = newInc,
+            originalPreferredIncrementKg = newType?.defaultIncrementKg()
+                ?: current.originalPreferredIncrementKg,
             brand = newBrand,
             isDirty = true
         )

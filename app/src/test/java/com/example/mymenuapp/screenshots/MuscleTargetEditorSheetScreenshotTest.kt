@@ -1,6 +1,8 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
@@ -26,7 +28,7 @@ class MuscleTargetEditorSheetScreenshotTest {
     val compose = createComposeRule()
 
     // Baselines pinned (not getDefaultTarget) so a default change cannot redraw the golden.
-    private fun show(dark: Boolean) {
+    private fun show(dark: Boolean, hiddenMuscles: Set<MuscleGroup> = setOf(MuscleGroup.CALVES)) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 MuscleTargetEditorSheet(
@@ -36,7 +38,7 @@ class MuscleTargetEditorSheetScreenshotTest {
                         MuscleGroup.SHOULDERS to 10,
                         MuscleGroup.QUADS to 10
                     ),
-                    hiddenMuscles = setOf(MuscleGroup.CALVES),
+                    hiddenMuscles = hiddenMuscles,
                     activeBlock = BlockType.ACCUMULATION,
                     volumeMultiplier = 1.2f,
                     onDismiss = {},
@@ -57,5 +59,12 @@ class MuscleTargetEditorSheetScreenshotTest {
     fun `configure volume footer dark`() {
         show(dark = true)
         captureScreenRoboImage("src/test/screenshots/configure-volume-footer-dark.png")
+    }
+
+    @Test
+    fun `hidden muscle switch reads as off`() {
+        show(dark = false, hiddenMuscles = setOf(MuscleGroup.CHEST))
+
+        compose.onNodeWithContentDescription("Show Chest on volume bar").assertIsOff()
     }
 }
