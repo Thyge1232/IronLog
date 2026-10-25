@@ -25,6 +25,7 @@ Kode: `app/src/main/java/com/example/mymenuapp/` (`data/local/`, `data/repositor
 4. **Review:** frisk session med `review-gren`, dom pr. §8; den retter småfejl selv på grenen.
 5. **Land:** `laeg-agentarbejde-ind` — mål diff, flet sekventielt på `redesign`, ryd worktrees.
 6. **Port:** `levering-og-efterproevning` — ét Gradle-kald, triage lag for lag; røde goldens via `golden-godkendelse`; `baseline.md` og hovedbøger i samme commit.
+
 7. **Afslut:** `overlevering` + `/clear`; `retro` når runden er landet.
 ## 3. Skills
 
