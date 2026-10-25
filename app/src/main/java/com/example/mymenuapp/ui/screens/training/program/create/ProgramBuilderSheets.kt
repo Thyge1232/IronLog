@@ -1,4 +1,4 @@
-﻿package com.example.mymenuapp.ui.screens.training.program.create
+package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
