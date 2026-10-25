@@ -87,10 +87,8 @@ private const val COMPARISON_CAPTION = "vs same workout"
 private const val PARTIAL_SESSION_VOLUME_RATIO = 0.5f
 private const val RPE_DEVIATION_DEADBAND = 0.25f
 
-// PSM-18: Luft under hero-kortet med loft for at bevare synlighed.
 private val PostSessionGapCap = 8.dp
 
-            // PSM-18: Centreret arrangement med 24dp loft (AC-18b).
 private fun centeredWithGapCap(maxGap: Dp): Arrangement.Vertical =
     object : Arrangement.Vertical {
         override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
@@ -153,7 +151,6 @@ fun PostSessionFlashScreen(
         bottomBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-            // P26: Hairline + shadow adskiller foden fra scrollende indhold.
                 shadowElevation = 8.dp,
                 modifier = Modifier.fillMaxWidth().footerTopEdge()
             ) {
@@ -168,14 +165,12 @@ fun PostSessionFlashScreen(
                         onBackup = onNavigateToBackup,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
-                    // UX-01: FINISH bærer primær vægt; Export er sekundær utility-knap.
                     IronLogPrimaryButton(
                         text = "Done",
                         onClick = onDone,
                         modifier = Modifier.fillMaxWidth(),
                         height = PrimaryActionHeight
                     )
-                    // UX-03: Neutral onSurface farve så Export ikke ligner afslutning.
                     TextButton(
                         onClick = onExport,
                         modifier = Modifier
@@ -195,7 +190,6 @@ fun PostSessionFlashScreen(
             }
         }
     ) { paddingValues ->
-        // #1 + #6: Fælles faseklassifikation for PR-note, statuschip og volumenændring.
         val isNonTestingPhase = activePeriodization?.blockType?.let {
             it == BlockType.ACCUMULATION || it == BlockType.INTENSIFICATION
         } == true
@@ -203,8 +197,6 @@ fun PostSessionFlashScreen(
             summary.topBlockLiftName else summary.topLiftName
         val heroDelta = if (isNonTestingPhase && summary.topBlockLiftDelta != null)
             summary.topBlockLiftDelta else summary.topLiftDelta
-        // PSM-18: same condition the hero-card "if" below tests. False means the card renders
-        // nothing and the periodization card is the last thing on screen.
         val heroCardPresent = summary.totalCompletedSets > 0 && heroName != null && heroDelta != null
         Column(
             modifier = Modifier
@@ -215,17 +207,12 @@ fun PostSessionFlashScreen(
                     start = SheetPadding,
                     end = SheetPadding,
                     top = 24.dp,
-        // PSM-18: 24dp luft ved hero-kort; 16dp i fallback uden hero.
                     bottom = if (heroCardPresent) 24.dp else 8.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
-            // PSM-18: unchanged (Arrangement.Top) whenever the hero card is present — AC-18b.
             verticalArrangement = if (heroCardPresent) Arrangement.Top
             else centeredWithGapCap(PostSessionGapCap)
         ) {
-            // UX-06: the "SESSION REPORT" eyebrow is gone. Two stacked headers said one thing —
-            // and the scaffold's top bar already names the session on this same screen, so it was
-            // the third label above the fold before any data appeared.
             Text(
                 "WORKOUT COMPLETE",
                 style = MaterialTheme.typography.headlineMedium,
@@ -237,7 +224,6 @@ fun PostSessionFlashScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // isNonTestingPhase is hoisted above the Scaffold content Column (PSM-18).
                 val prFootnote = if (summary.prsBroken == 0) {
                     if (isNonTestingPhase) "expected this phase" else "none this session"
                 } else null
@@ -251,7 +237,6 @@ fun PostSessionFlashScreen(
                         append(COMPARISON_CAPTION)
                         val prev = summary.previousSessionTonnage
                         val ratio = if (prev != null && prev > 0.0) summary.totalTonnage / prev else 1.0
-                        // Viser volumenretning uden overfortolkning; holder 2 linjer.
                         append(when {
                             ratio < PARTIAL_SESSION_VOLUME_RATIO -> " · shorter session"
                             ratio > 1.0f / PARTIAL_SESSION_VOLUME_RATIO -> " · last was shorter"
@@ -267,7 +252,6 @@ fun PostSessionFlashScreen(
                 val durationDeltaText = summary.durationDeltaMinutes?.takeIf { it != 0L }?.let { d ->
                     "${if (d > 0) "+" else "−"}${kotlin.math.abs(d)}\u00A0MIN"
                 }
-                // #8-rest: lifts the headline did not surface (rep-gated in calculator).
                 val otherLifts = remember(summary) {
                     summary.liftDeltas.filterNot {
                         it.name == summary.topLiftName &&
@@ -282,7 +266,6 @@ fun PostSessionFlashScreen(
                         label = "Duration",
                         value = summary.durationMinutes.toString(),
                         unit = "MIN",
-                        // Neutral chip for varighed: ændring i tid er fakta, ikke succes/fejl.
                         deltaText = durationDeltaText,
                         deltaPositive = false,
                         deltaCaption = durationDeltaText?.let { COMPARISON_CAPTION },
@@ -306,7 +289,6 @@ fun PostSessionFlashScreen(
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
-                    // IntrinsicSize.Max sikrer at vertikal divider kan udfylde højden.
                 Row(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -324,7 +306,6 @@ fun PostSessionFlashScreen(
                         unit = "",
                         highlight = (if (showBlockPRs) summary.blockPRsBroken else summary.prsBroken) > 0,
                         footnote = when {
-                        // UX-06: Viser eksplicit caption også ved 0 PRs for visuel balance.
                             showBlockPRs && summary.blockPRsBroken == 0 -> "none in ${activePeriodization?.blockType?.displayName}"
                             showBlockPRs -> "in ${activePeriodization?.blockType?.displayName}"
                             !showBlockPRs && summary.prsBroken == 0 -> prFootnote
@@ -333,7 +314,6 @@ fun PostSessionFlashScreen(
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
-                // UX-04 / Post-session polish: info banner placed below the complete 2x2 grid.
                 if (
                     activePeriodization?.blockType?.expectsLowerVolume == true &&
                     (summary.volumeDeltaKg ?: 0.0) < 0.0
@@ -342,8 +322,6 @@ fun PostSessionFlashScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
                     ) {
-                        // H2-#2: decorative icon (no onClick, no contentDescription) -> 24dp
-                        // visual signifier, 8dp of air. Unchanged from the in-tile version.
                         Icon(
                             Icons.Default.Info,
                             contentDescription = null,
@@ -360,25 +338,15 @@ fun PostSessionFlashScreen(
                 }
             }
                 Spacer(modifier = Modifier.height(24.dp))
-// ── 3. PERFORMANCE ──
-                // isNonTestingPhase, heroName, heroDelta and heroCardPresent are all hoisted
-                // above the Scaffold content Column (PSM-18 needs heroCardPresent before then).
 
-        // PSM-06: Hero-kortets overskrift matcher PR-typen (all-time vs block).
                 if (heroCardPresent) {
-                    val hero = heroName      // non-null copies — a smart cast does not survive
-                    val delta = heroDelta    // the crossing into IndustrialSectionCard's lambda
+                    val hero = heroName
+                    val delta = heroDelta
                     IndustrialSectionCard {
-                        // Primær header: Block PR i non-testing, All-Time i testing
-                        // blockName rather than a smart cast on activePeriodization: hoisting
-                        // isNonTestingPhase out of this lambda took the smart cast with it.
                         val blockName = activePeriodization?.blockType?.displayName
                         val primaryTitle = if (isNonTestingPhase && blockName != null && summary.topBlockLiftName != null) {
                             "e1RM vs $blockName Best"
                         } else {
-                            // PSM-19: no period after "vs" — matches the block-name branch above,
-                            // which is the one already photographed and approved across three
-                            // rounds without comment.
                             "e1RM vs All-Time Best"
                         }
 
@@ -386,31 +354,22 @@ fun PostSessionFlashScreen(
                             color = TextBlue,
                             fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
 
-                    // All-time linjen følger samme løft som hero-kortet for konsistens.
                         val allTimeForHero = remember(summary, hero) {
                             summary.liftDeltas.firstOrNull { it.name == hero }
                         }
-                    // PSM-11: Korrekt delta mod hhv. blok- og all-time-baseline.
                         val blockBestIsAllTimeBest = allTimeForHero != null &&
                                 formatSignedKg(delta) == formatSignedKg(allTimeForHero.deltaKg)
-                        // PSM-11: "Block best, not all-time." names the basis NOT used, and it
-                        // cannot stand over a line saying the two bases are the same one. When
-                        // they differ it is unchanged.
                         if (isNonTestingPhase && !blockBestIsAllTimeBest) {
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                    // Forklarende note når hero er blok-PR men under all-time rekord.
                                 text = "Block best, not all-time.",
-                                style = MaterialTheme.typography.bodyMedium, // H2-#3: var labelSmall
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
 
-                        // Colour and background come from KgDeltaChip, the string from
-                        // formatSignedKg (P22) — the sign rule, including "no sign at zero",
-                        // now lives beside its RPE sibling instead of in three copies here.
                         val selectionReason = when {
                             delta > 0.0 && isNonTestingPhase -> "New block PR"
                             delta > 0.0 -> "Top gain"
@@ -436,24 +395,18 @@ fun PostSessionFlashScreen(
                                 )
                                 Text(hero, style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    // Basis gentages ikke i chippen for at undgå tekstombrydning.
                             }
-                    // Genbruger lokal primitiv uden unødig boxing.
                             KgDeltaChip(
                                 text = deltaText,
                                 role = if (delta > 0.0) SignalRole.SUCCESS else SignalRole.NEUTRAL
                             )
                         }
 
-                        // Sekundær sammenligning (all-time i non-testing, block i testing)
-// H1-#1 + H2-#5-fallback: divider + forklarende label gør øvelsesreferencerne
-// entydige uden datamodel-ændring; delta får samme chip-form som øvrige kg-deltaer.
                         if (isNonTestingPhase && allTimeForHero != null) {
                             Spacer(modifier = Modifier.height(12.dp))
                             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(modifier = Modifier.height(8.dp))
                             if (blockBestIsAllTimeBest) {
-                    // PSM-11: Markerer når all-time og blok-rekord falder sammen.
                                 Text(
                                     text = "Block best is also the all-time best.",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -472,9 +425,6 @@ fun PostSessionFlashScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        // Not "All-time: <lift>": the section label directly above
-                                        // already says "same lift", and the hero names it. Three
-                                        // mentions of one exercise inside one card.
                                         text = "vs all-time best",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -483,7 +433,6 @@ fun PostSessionFlashScreen(
                                     )
                                     KgDeltaChip(
                                         text = formatSignedKg(allTimeForHero.deltaKg),
-                    // Positiv PR-delta vises altid med succes-signal.
                                         role = if (allTimeForHero.deltaKg > 0.0) SignalRole.SUCCESS
                                         else SignalRole.NEUTRAL
                                     )
@@ -491,8 +440,6 @@ fun PostSessionFlashScreen(
                             }
                         }
 
-                        // The KPI tile counts every block PR; showing only the hero left the rest
-                        // unaccounted for — "Block PRs 3" against a single named lift.
                         val otherBlockPRs = remember(summary, hero) {
                             summary.blockLiftDeltas.filter { it.deltaKg > 0.0 && it.name != hero }
                         }
@@ -501,7 +448,6 @@ fun PostSessionFlashScreen(
                             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                    // UX-08: Tydelig PR-tæller og mærkat adskilt fra blok-PRs.
                                 text = otherBlockPRs.size.let { n ->
                                     val block = activePeriodization?.blockType?.displayName ?: "block"
                                     if (n == 1) "Another $block PR" else "$n more $block PRs"
@@ -517,7 +463,6 @@ fun PostSessionFlashScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                // UX-02: bodyMedium sikrer tilstrækkelig tekststørrelse og kontrast.
                                         text = lift.name,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -533,7 +478,6 @@ fun PostSessionFlashScreen(
                         }
                     }
                 } else if (summary.totalCompletedSets > 0) {
-                // UX-11: Eksplicit tekst ved manglende sammenligningsgrundlag.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
@@ -552,7 +496,6 @@ fun PostSessionFlashScreen(
                         )
                     }
                 } else {
-            // PSM-17: Empty state når session lukkes uden gennemførte sæt.
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
@@ -571,26 +514,18 @@ fun PostSessionFlashScreen(
                         )
                     }
                 }
-                // ── 4. STATUS ZONE (#14): always renders, never a dead slab ──
                 Spacer(modifier = Modifier.height(16.dp))
                 when {
                     isToday && activePeriodization != null -> IndustrialSectionCard {
-            // LX27: Undgår gentagelse af programnavn fra top-baren.
                         Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Spacer(modifier = Modifier.height(12.dp))
                         if (isLastSessionInWeek) {
-                            // #2 (P3): advance is SECONDARY (outlined), never a parallel filled/tonal
-                            // primary competing with DONE. #1: 56dp (post-heavy-set motoric degradation),
-                            // guarded by the confirm dialog above, haptic on trigger.
                             IronLogTertiaryButton(
                                 onClick = {
                                     haptic.perform(TouchRole.TICK)
                                     showAdvanceConfirm = true
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                // 56dp, not the tier's 48dp default: #1 — post-heavy-set motoric
-                                // degradation. Outlined rather than filled so it never competes
-                                // with DONE, which is the #2 (P3) decision this button carries.
                                 height = PrimaryActionHeight,
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
@@ -598,7 +533,6 @@ fun PostSessionFlashScreen(
                                 Text(
                                     text = if (activePeriodization.isLastWeekInBlock) "Start ${activePeriodization.nextBlockType.displayName}"
                                     else "Advance to Week ${activePeriodization.nextWeekInBlock}",
-            // PSM-N3: 18sp bold sikrer overholdelse af WCAG kontrastkrav.
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.5.sp,
@@ -609,11 +543,8 @@ fun PostSessionFlashScreen(
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                             Spacer(modifier = Modifier.height(8.dp))
-                            // #2: helper sentence replaced by icon+text status chip (meaning via icon+text, not reading)
                             ReportStatusChip(icon = Icons.AutoMirrored.Filled.ArrowForward, text = "Advances program")
                         } else {
-                            // #1 (A2): not the last session of the week -> NO tappable advance. Read-only
-                            // recognition chip (Surface, no onClick -> no ripple/clickable affordance).
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
                                 shape = RoundedCornerShape(50),
@@ -626,7 +557,6 @@ fun PostSessionFlashScreen(
                                     Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-            // Inkluderer igangværende session i ugetæller før transaktions-commit.
                                         text = "session $effectiveDone of $weekSessionsTotal",
 
                                         style = MaterialTheme.typography.labelSmall,
@@ -635,7 +565,6 @@ fun PostSessionFlashScreen(
                                     )
                                 }
                             }
-            // PSM-16: Ingen trailing spacer mod uønsket dobbelt bundluft.
                         }
                     }
 
@@ -643,8 +572,6 @@ fun PostSessionFlashScreen(
                         Text(
                             "Status",
                             style = MaterialTheme.typography.labelSmall,
-                            // P15: TextBlue is the kicker colour (H2-#4); primary was drift —
-                            // this card and Periodization sat 70 lines apart with two colours.
                             color = TextBlue,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
@@ -687,7 +614,6 @@ fun PostSessionFlashScreen(
                         )
                     }
                 }
-            // PSM-18: Spacer justeret for at forhindre unødig forskydning.
                 if (heroCardPresent) {
                     Spacer(modifier = Modifier.height(24.dp))
                 }
@@ -695,11 +621,6 @@ fun PostSessionFlashScreen(
         }
     }
 
-
-
-            // RPE indtastes via numpad med halve trin.
-
-            // #10: SSOT for kg-delta-chips: positiv = success, neutral = surfaceVariant.
 @Composable
 private fun KgDeltaChip(
     text: String,
@@ -722,11 +643,9 @@ private fun KgDeltaChip(
     }
 }
 
-// VOL-01 (K2): round, do not truncate.
 private fun formatTonnage(v: Double): String =
     String.format(Locale.US, "%,d", v.roundToInt())
 
-            // #15: PR-status markeres med succesfarve frem for markeringsfarve.
 @Composable
 private fun KpiBlock(
     label: String,
@@ -747,7 +666,6 @@ private fun KpiBlock(
         modifier = modifier
     )
     {
-            // PSM-07: Lodret centrering af indhold i den lavere flise.
         Column(
             modifier = Modifier
                 .fillMaxHeight()
@@ -761,16 +679,13 @@ private fun KpiBlock(
             ) {
                 Text(
                     label,
-                    style = MaterialTheme.typography.labelMedium, // H2-#3: min 12sp
+                    style = MaterialTheme.typography.labelMedium,
                     color = if (highlight) signalPalette(SignalRole.SUCCESS).onTint else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.5.sp,
                     maxLines = 1
                 )
             }
-            // PSM-07: no weighted spacer here. This one is the whole finding — it put half the
-            // tile's slack between the label and the number, so the number's position depended
-            // on how much content happened to sit below it.
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -795,23 +710,17 @@ private fun KpiBlock(
                     )
                 }
             }
-            // LX24: Fodnote præciserer om beregning gælder alle sæt eller topsæt.
             if (footnote != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = footnote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
-            // H1-#4: kg-delta i standard containerform (shapes.medium, tnum).
 if (deltaText != null) {
     Spacer(modifier = Modifier.height(6.dp))
-    // Deliberately NOT signalRoleForDelta: a fall here is usually the block doing its job,
-    // and the comment above has forbidden the error colour for it since this tile was built.
-    // Negative reads neutral, and the caller explains why in deltaCaption / contextNote.
     KgDeltaChip(
         text = deltaText,
         role = if (deltaPositive) SignalRole.SUCCESS else SignalRole.NEUTRAL
     )
 }
-            // LX25: bodySmall (13sp) til sekundære annoteringer.
             if (deltaCaption != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(text = deltaCaption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -820,8 +729,6 @@ if (deltaText != null) {
         }
     }
 }
-// #2: icon+text status chip. Plain Surface (NOT clickable) -> no ripple, no
-// button affordance; meaning carried by icon + text, never color alone (S10).
 @Composable
 private fun ReportStatusChip(icon: ImageVector, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -830,7 +737,6 @@ private fun ReportStatusChip(icon: ImageVector, text: String) {
         Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
-
 
 @Composable
 private fun RpeStatusKpiBlock(
@@ -859,14 +765,11 @@ private fun RpeStatusKpiBlock(
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            // PSM-09: Ensartet casing ("RPE Match") på tværs af KPI-fliser.
             Text("RPE Match", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1)
             Spacer(modifier = Modifier.height(8.dp))
-            // UX-05: Viser tankestreg og forklarende tekst når ingen RPE er logget.
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
                 Text(deviationText, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                 if (hasRpeData && deviation != null) {
-                    // UX-07: Enkel "RPE"-enhed ved siden af værdien for konsistent KPI-layout.
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = "RPE",
@@ -878,7 +781,6 @@ private fun RpeStatusKpiBlock(
                     )
                 }
             }
-            // UX-10: Statuslinje placeret under værdien svarende til delta-chippen.
             if (hasRpeData && deviation != null) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -888,11 +790,7 @@ private fun RpeStatusKpiBlock(
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
-            // LX28: Præciserer andel af sæt på plan som supplement til gennemsnitlig afvigelse.
             Text(
-                // UX-05: "—" here was the third dash. The tile has no number to qualify in this
-                // state, so the slot says why rather than repeating that there is nothing.
-                // "this session" dropped: the whole screen is one session.
                 if (hasRpeData) "$matchPercent% of sets on plan" else "no RPE logged",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

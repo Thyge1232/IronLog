@@ -122,8 +122,6 @@ fun CopyHistoryBottomSheet(
     }
 }
 
-
-
 /** S5: `today` er parameter, så ugegrænsen kan testes og ikke fryser i remember. Uge starter mandag. */
 internal fun groupSessionsByRecency(
     sessions: List<PlannedWorkout>,
@@ -160,7 +158,6 @@ private fun SessionRow(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                // #5-rest: hele rækken er target (≥56dp); indre COPY-knap fanger selv sit tap.
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
@@ -222,8 +219,6 @@ private fun SessionRow(
                         .padding(horizontal = 12.dp)
                         .padding(bottom = 12.dp)
                 ) {
-                    // This one carried no height at all and rendered at Material's ~40dp,
-                    // below the 48dp floor the rest of the app targets.
                     IronLogPrimaryButton(
                         text = targetDate?.let {
                             "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"

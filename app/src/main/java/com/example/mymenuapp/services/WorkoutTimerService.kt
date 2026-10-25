@@ -42,7 +42,6 @@ class WorkoutTimerService : Service() {
     private var isSoundEnabled = true
     private var isBeepEnabled = false
 
-    // ✅ AUDIO FOCUS: Muter musik kortvarigt ved timer-udløb (ingen alarm-lyd)
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var hasAudioFocus = false
@@ -52,10 +51,6 @@ class WorkoutTimerService : Service() {
         private const val NOTIFICATION_ID = 142
         private const val CHANNEL_ID = "workout_timer_channel"
         private const val MUTE_DURATION_MS = 2500L
-        // Volumen er en PROCENTDEL af alarm-stream'ens volumen, ikke en absolut størrelse, så
-        // 100 er blot "alt hvad alarm-skyderen tillader". Tre korte bip frem for ét langt:
-        // loftet er telefonens, og gentagelse er det eneste der er tilbage at skrue på.
-        // Hele sekvensen er ~960 ms og ligger dermed inde i duckingens 2500 ms.
         private const val BEEP_VOLUME = 100
         private const val BEEP_COUNT = 3
         private const val BEEP_DURATION_MS = 200
@@ -76,12 +71,10 @@ class WorkoutTimerService : Service() {
 
         createNotificationChannel()
 
-        // ✅ TIMER-FINISHED: Muter musik kortvarigt via audio focus — INGEN alarm-lyd
         serviceScope.launch {
             timerManager.onTimerFinished.collect {
                 if (isSoundEnabled) {
                     if (requestAudioFocus()) {
-                        // ✅ Genoptag musik automatisk efter kort pause
                         serviceScope.launch {
                             delay(MUTE_DURATION_MS)
                             abandonAudioFocus()
@@ -89,8 +82,6 @@ class WorkoutTimerService : Service() {
                     }
                 }
 
-                // Efter fokus-anmodningen, så bippet lander i det hul duckingen laver.
-                // De to indstillinger er uafhængige: bip uden ducking spiller oven i musikken.
                 if (isBeepEnabled) playBeep()
 
                 updateNotification(0, appInForeground = timerManager.appInForeground.value)
@@ -110,12 +101,8 @@ class WorkoutTimerService : Service() {
         }
     }
 
-    /**
-     * ToneGenerator frem for MediaPlayer/Ringtone: ingen lydfil at pakke, og ingen afhængighed
-     * af hvilken notifikationslyd telefonen tilfældigvis har valgt. Den bygges og frigives per
-     * bip — konstruktøren kaster hvis lydhardwaren er optaget, og en instans holdt i servicens
-     * levetid ville reservere en audio-session for et bip hvert par minutter.
-     */
+    // ToneGenerator bygges og frigives per bip: en delt instans ville reservere en audio-session
+    // hvert par minutter, og konstruktøren kaster, hvis lydhardwaren er optaget.
     private fun playBeep() {
         runCatching {
             val tone = ToneGenerator(AudioManager.STREAM_ALARM, BEEP_VOLUME)
@@ -126,13 +113,12 @@ class WorkoutTimerService : Service() {
                         delay(BEEP_DURATION_MS + BEEP_GAP_MS)
                     }
                 } finally {
-                    tone.release()   // delay() kaster ved cancel og springer ellers release over
+                    tone.release()
                 }
             }
         }.onFailure { Log.w(TAG, "Beep failed", it) }
     }
 
-    // ✅ AUDIO FOCUS: Request transient kontrol (pauser/ducker musik)
     private fun requestAudioFocus(): Boolean {
         if (hasAudioFocus) return true
 
@@ -146,15 +132,12 @@ class WorkoutTimerService : Service() {
             .setOnAudioFocusChangeListener { focusChange ->
                 when (focusChange) {
                     AudioManager.AUDIOFOCUS_LOSS -> {
-                        // Permanent tab (f.eks. opkald) — stop timeren
                         abandonAudioFocus()
                         timerManager.stopTimer()
                     }
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                        // Midlertidigt tab — intet at gøre (vi afspiller ikke lyd)
                     }
                     AudioManager.AUDIOFOCUS_GAIN -> {
-                        // Generhvervet focus — intet at gøre
                     }
                 }
             }
@@ -166,7 +149,6 @@ class WorkoutTimerService : Service() {
         return hasAudioFocus
     }
 
-    // ✅ AUDIO FOCUS: Frigiv kontrol (musik genoptager)
     private fun abandonAudioFocus() {
         if (!hasAudioFocus) return
         audioFocusRequest?.let { request ->
@@ -216,7 +198,6 @@ class WorkoutTimerService : Service() {
         }
     }
 
-
     private fun updateNotification(seconds: Int, appInForeground: Boolean) {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(NOTIFICATION_ID, buildNotification(seconds, appInForeground))
@@ -227,9 +208,6 @@ class WorkoutTimerService : Service() {
         } else {
             "Time's up!"
         }
-        // TIMER = A: foreground (in-app bar visible) -> no numeric text, so the tray
-        // never duplicates the bar's countdown. Background/locked -> the live number,
-        // which is the only countdown the lifter can see there.
         val contentText = when {
             appInForeground && seconds > 0 -> "Active"
             appInForeground -> ""

@@ -78,7 +78,6 @@ fun PostWorkoutSurveyDialog(
     incompleteSets: Int = 0
 ) {
     val haptic = LocalHapticFeedback.current
-    // Ubesvaret skala persisteres som null; halvskrevet bodyweight bliver aldrig et tal.
     var sleep by rememberSaveable { mutableStateOf<Int?>(null) }
     var stress by rememberSaveable { mutableStateOf<Int?>(null) }
     var rpe by rememberSaveable { mutableStateOf<Float?>(null) }
@@ -95,7 +94,6 @@ fun PostWorkoutSurveyDialog(
             icon = Lucide.ClipboardX
         )
     }
-    // Veto i confirmValueChange fanger scrim-tap, før skuffen lukker.
     val surveySheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { value ->
@@ -334,7 +332,6 @@ private fun SegmentedGridCell(
     }
     val textColor = when {
         isSelected && isCritical -> signalPalette(SignalRole.WARNING).onTint
-        // SelectionBlueOnTint, ikke primary: 4,24:1 lyst / 3,13:1 mørkt på denne flade.
         isSelected -> SelectionBlueOnTint
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
