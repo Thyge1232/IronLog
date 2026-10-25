@@ -1,6 +1,6 @@
 ---
 name: laeg-agentarbejde-ind
-description: Argons faste vej fra en afleveret agents/<slug>-gren til main i IronLog — mål grenen (compile, berørte tests, mutation), frisk Opus-reviewer der selv retter småfejl, sekventiel fletning med compile, fuld port og oprydning. Brug HVER gang en subagent melder færdig, ved "land det", "flet agentgrenen" eller før git merge --no-ff agents/<slug>.
+description: Argons faste vej fra en afleveret agents/<slug>-gren til main i IronLog — mål grenen (compile, berørte tests, mutation), frisk Flash-reviewer der selv retter småfejl, sekventiel fletning med compile, fuld port og oprydning. Brug HVER gang en subagent melder færdig, ved "land det", "flet agentgrenen" eller før git merge --no-ff agents/<slug>.
 ---
 
 # Læg agentarbejde ind (IronLog, Argon)

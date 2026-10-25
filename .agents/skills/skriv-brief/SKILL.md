@@ -1,6 +1,6 @@
 ---
 name: skriv-brief
-description: Skriv en token-økonomisk brief til en subagent i IronLog (Flash via opencode eller frisk reviewer (Flash via opencode; Opus via Agent-værktøjet efter AGENTS.md)) — fast præfiks først, kun fil:linje, læsebudget, én opgave, stopbetingelse og fast afleveringsformat. Brug HVER gang en subagent skal startes, også ved stikprøver, reviews og genstart efter fejl.
+description: Skriv en token-økonomisk brief til en subagent i IronLog (Flash-builder eller frisk Flash-reviewer, begge via opencode) — fast præfiks først, kun fil:linje, læsebudget, én opgave, stopbetingelse og fast afleveringsformat. Brug HVER gang en subagent skal startes, også ved stikprøver, reviews og genstart efter fejl.
 ---
 
 # Skriv brief (IronLog)
