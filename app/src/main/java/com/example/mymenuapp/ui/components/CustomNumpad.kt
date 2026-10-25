@@ -17,7 +17,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -239,7 +238,6 @@ private fun NumpadButton(
     text: String,
     modifier: Modifier = Modifier,
     role: NumpadKeyRole = NumpadKeyRole.DIGIT,
-    shape: Shape = ActionShape,
     /** P25: ContentDescription for taster som ⌫ der ikke er selvforklarende tekst. */
     contentLabel: String? = null,
     onClick: () -> Unit
@@ -264,7 +262,7 @@ private fun NumpadButton(
                 if (contentLabel != null) Modifier.semantics { contentDescription = contentLabel }
                 else Modifier
             ),
-        shape = shape,
+        shape = ActionShape,
         color = colors.container
     ) {
         Box(contentAlignment = Alignment.Center) {

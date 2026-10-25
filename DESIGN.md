@@ -265,7 +265,7 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
   |---|---|---|---|---|---|
   | Gruppe/kort | `GroupShape` | 16 | `shapes.large` | kort, sektionsrammer, listecontainere | `IndustrialSectionCard.kt:47` |
   | Handling/knap | `ActionShape` | 12 | `shapes.medium` | knapper, FAB, stepperknapper | `IronLogButtons.kt:56` |
-  | Input/celle | `InputShape` | 8 | `shapes.small`, `shapes.extraSmall`, `SetCellShape` | sæt-celler, chips, mærker, inputfelter (`IronLogTextField` vælger selv `shapes.medium`) | `WorkoutSetRowComponents.kt:369` |
+  | Input/celle | `InputShape` | 8 | `shapes.small`, `shapes.extraSmall`, `SetCellShape` | sæt-celler, chips, mærker, inputfelter (`IronLogTextField.kt:71,114`) | `WorkoutSetRowComponents.kt:369` |
 
 - **Forbrugsregel:** vælg trinnet efter funktion, ikke efter størrelse. En indlejret container bruger trinnet under den ydre (overlay 28 → gruppe 16 → handling 12 → input 8), og en knap arver aldrig gruppens trin.
 - **Overlay (fjerde, separat trin):** `SheetShape`/`DialogShape` 28 og `TimerBarShape` 32; `IronLogCompactShape` 6 er kun indre led i knapgrupper, `PillShape` 999 kun periode-/dagvælger.
@@ -273,7 +273,7 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 - **Bundpadding:** lister under flydende FAB eller timer-bar har bundpadding = elementets højde + `16.dp`.
 
 ## Elevation, tonale flader og overlays
-- **Tonale flader frem for 1dp-kasserammer:** kort, taster og inputfelter adskilles i mørkt tema via tonen, i lyst tema via tonen + `CardShadowElevation`: `surfaceContainerLow` → `surfaceContainer` → `surfaceContainerHigh`. Synlig kant (`primary` / `ControlBorder`) kun på det aktive/fokuserede felt.
+- **Tonale flader frem for 1dp-kasserammer:** kort, taster og inputfelter adskilles i mørkt tema via tonen, i lyst tema via tonen + `CardShadowElevation`: `surfaceContainerLow` → `surfaceContainer` → `surfaceContainerHigh`. Synlig kant (`primary` / `ControlBorderStroke`) på det aktive/fokuserede felt og på de dæmpede timerhandlinger (`ScaffoldBars.kt:170,179`).
 - **Kortskygge (`CardShadowElevation`):** `2.dp` i lyst tema, `0.dp` i mørkt. `GroupedCardItem` klipper skyggen ved rækkegrænsen (ingen sømme).
 - **Menuflade (`MenuBorder`):** `IronLogOverflowMenu` har 16dp hjørner; mørkt: `surfaceContainerHighest` uden kant; lyst: `surfaceContainer` + `1dp outline` + skygge.
 - **Sticky bars og floating overlays:** `Haze` (`1.5.4`) med subtil surface-tint og `1dp` hairline, så indhold kan scrolle under top-bar, hviletimer og bund-bar uden at stjæle plads.
