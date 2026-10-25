@@ -21,11 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The edit screen had no golden. The state is a populated custom exercise so every section that
- * can render does: name, muscles (primary + secondaries), equipment, and the advanced brand/
- * increment block, which the screen auto-expands when a brand or non-default increment is set.
- */
+/** Populated custom exercise: name, equipment, brand/increment and muscles all render. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -45,15 +41,15 @@ class EditExerciseScreenshotTest {
         originalIsCustom = true
     )
 
-    private fun render(dark: Boolean) {
+    private fun render(dark: Boolean, exerciseId: Long = 42L, state: EditExerciseUiState = editState) {
         val viewModel = mockk<EditExerciseViewModel>(relaxed = true)
-        every { viewModel.uiState } returns MutableStateFlow(editState)
+        every { viewModel.uiState } returns MutableStateFlow(state)
 
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     EditExerciseScreen(
-                        exerciseId = 42L,
+                        exerciseId = exerciseId,
                         onBack = {},
                         onSaved = {},
                         viewModel = viewModel
@@ -63,8 +59,8 @@ class EditExerciseScreenshotTest {
         }
     }
 
-    private fun capture(name: String, dark: Boolean) {
-        render(dark = dark)
+    private fun capture(name: String, dark: Boolean, exerciseId: Long = 42L, state: EditExerciseUiState = editState) {
+        render(dark = dark, exerciseId = exerciseId, state = state)
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
@@ -73,4 +69,20 @@ class EditExerciseScreenshotTest {
 
     @Test
     fun `edit exercise dark`() = capture("edit-exercise-dark", dark = true)
+
+    @Test
+    fun `create exercise light`() = capture(
+        "create-exercise-light",
+        dark = false,
+        exerciseId = -1L,
+        state = EditExerciseUiState(isLoading = false)
+    )
+
+    @Test
+    fun `create exercise dark`() = capture(
+        "create-exercise-dark",
+        dark = true,
+        exerciseId = -1L,
+        state = EditExerciseUiState(isLoading = false)
+    )
 }

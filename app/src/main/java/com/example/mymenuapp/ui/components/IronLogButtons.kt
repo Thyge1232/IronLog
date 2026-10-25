@@ -43,7 +43,6 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
-import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.TextBlue
 
 
@@ -276,10 +275,11 @@ internal fun IronLogExtendedFab(
         icon = icon,
         onClick = onClick,
         expanded = expanded,
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = SelectionBlueOnTint,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        shape = MaterialTheme.shapes.medium,
         modifier = modifier
-            .height(SecondaryActionHeight)
+            .height(PrimaryActionHeight)
             .clearAndSetSemantics {
                 this.contentDescription = label
                 this.role = Role.Button
