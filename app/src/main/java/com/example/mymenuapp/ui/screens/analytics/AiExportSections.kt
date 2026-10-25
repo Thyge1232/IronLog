@@ -65,6 +65,8 @@ import com.example.mymenuapp.ui.components.IronLogRemovableChip
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
+import com.example.mymenuapp.ui.components.formatRpeTarget
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.ControlBorder
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -538,39 +540,35 @@ private fun AiActionItemCard(
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        val diffItems = mutableListOf<Triple<String, String, String>>()
-                        action.newTargetWeight?.let { newW ->
-                            val oldW = action.currentTargetWeight?.let { "${it}\u00A0kg" } ?: "−"
-                            diffItems.add(Triple("Target: ", oldW, "${newW}\u00A0kg"))
-                        }
-                        action.newTargetReps?.let { newR ->
-                            val oldR = action.currentTargetReps?.toString() ?: "−"
-                            diffItems.add(Triple("Reps: ", oldR, "$newR"))
-                        }
-                        action.newTargetRpe?.let { newR ->
-                            val oldR = action.currentTargetRpe?.let { "@$it" } ?: "−"
-                            diffItems.add(Triple("RPE: ", oldR, "@$newR"))
-                        }
-
-                        val annotatedDiff = buildAnnotatedString {
-                            diffItems.forEachIndexed { index, (prefix, oldVal, newVal) ->
-                                if (index > 0) {
+                        val diffItems = targetDiffItems(
+                            currentWeight = action.currentTargetWeight,
+                            newWeight = action.newTargetWeight,
+                            currentReps = action.currentTargetReps,
+                            newReps = action.newTargetReps,
+                            currentRpe = action.currentTargetRpe,
+                            newRpe = action.newTargetRpe
+                        )
+                        if (diffItems.isNotEmpty()) {
+                            val annotatedDiff = buildAnnotatedString {
+                                diffItems.forEachIndexed { index, (prefix, oldVal, newVal) ->
+                                    if (index > 0) {
+                                        withStyle(SpanStyle(color = mutedColor)) {
+                                            append(" · ")
+                                        }
+                                    }
                                     withStyle(SpanStyle(color = mutedColor)) {
-                                        append(" · ")
+                                        append("$prefix$oldVal ➔ ")
+                                    }
+                                    withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
+                                        append(newVal)
                                     }
                                 }
-                                withStyle(SpanStyle(color = mutedColor)) {
-                                    append("$prefix$oldVal ➔ ")
-                                }
-                                withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
-                                    append(newVal)
-                                }
                             }
+                            Text(
+                                text = annotatedDiff,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
-                        Text(
-                            text = annotatedDiff,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
                     }
 
                     is ValidatedAiAction.AdjustSets -> {
@@ -590,20 +588,22 @@ private fun AiActionItemCard(
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        val oldUnit = if (action.currentSets == 1) "set" else "sets"
-                        val newUnit = if (action.newSets == 1) "set" else "sets"
-                        val annotatedSetsDiff = buildAnnotatedString {
-                            withStyle(SpanStyle(color = mutedColor)) {
-                                append("Volume: ${action.currentSets}\u00A0$oldUnit ➔ ")
+                        if (action.currentSets != action.newSets) {
+                            val oldUnit = if (action.currentSets == 1) "set" else "sets"
+                            val newUnit = if (action.newSets == 1) "set" else "sets"
+                            val annotatedSetsDiff = buildAnnotatedString {
+                                withStyle(SpanStyle(color = mutedColor)) {
+                                    append("Volume: ${action.currentSets}\u00A0$oldUnit ➔ ")
+                                }
+                                withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
+                                    append("${action.newSets}\u00A0$newUnit")
+                                }
                             }
-                            withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
-                                append("${action.newSets}\u00A0$newUnit")
-                            }
+                            Text(
+                                text = annotatedSetsDiff,
+                                style = MaterialTheme.typography.bodyMedium
+                            )
                         }
-                        Text(
-                            text = annotatedSetsDiff,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
                     }
 
                     is ValidatedAiAction.SwapExercise -> {
@@ -648,6 +648,38 @@ private fun AiActionItemCard(
                 }
             }
         }
+    }
+}
+
+/** Kun felter der faktisk ændres; uændrede værdier er støj i en anbefalet diff (UI-16). */
+internal fun targetDiffItems(
+    currentWeight: Double?,
+    newWeight: Double?,
+    currentReps: Int?,
+    newReps: Int?,
+    currentRpe: Float?,
+    newRpe: Float?
+): List<Triple<String, String, String>> = buildList {
+    if (newWeight != null && newWeight != currentWeight) {
+        add(
+            Triple(
+                "Target: ",
+                currentWeight?.let { "${formatWeight(it)} kg" } ?: "−",
+                "${formatWeight(newWeight)} kg"
+            )
+        )
+    }
+    if (newReps != null && newReps != currentReps) {
+        add(Triple("Reps: ", currentReps?.toString() ?: "−", "$newReps"))
+    }
+    if (newRpe != null && newRpe != currentRpe) {
+        add(
+            Triple(
+                "RPE: ",
+                currentRpe?.let(::formatRpeTarget) ?: "−",
+                formatRpeTarget(newRpe)
+            )
+        )
     }
 }
 

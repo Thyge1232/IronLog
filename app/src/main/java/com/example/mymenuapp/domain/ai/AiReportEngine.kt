@@ -9,7 +9,13 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RpeAdherence
 import com.example.mymenuapp.domain.RpeAdherenceCalculator
 import java.time.temporal.ChronoUnit
+import com.example.mymenuapp.ui.components.formatMultiplier
+import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
+import com.example.mymenuapp.ui.components.formatComputedKg
+import com.example.mymenuapp.ui.components.formatWeight
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -113,9 +119,9 @@ class AiReportEngine @Inject constructor(
             parts += if (isPrescription) {
                 "top set then ${strategy.backoffSetCount} back-off" +
                         (if (strategy.backoffSetCount == 1) "" else "s") +
-                        " at $pct% / RPE ${backoffRpe.fmt()}"
+                        " at ${formatPercent(pct)} / RPE ${formatRpe(backoffRpe)}"
             } else {
-                "sets after the first are programmed back-offs at ~$pct% / RPE ${backoffRpe.fmt()}"
+                "sets after the first are programmed back-offs at ~${formatPercent(pct)} / RPE ${formatRpe(backoffRpe)}"
             }
         }
         return if (parts.isEmpty()) "" else " [${parts.joinToString(" · ")}]"
@@ -146,11 +152,9 @@ class AiReportEngine @Inject constructor(
     }
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
-    private fun Double.fmt() = String.format(java.util.Locale.US, "%.1f", this)
-    private fun Float.fmt() = String.format(java.util.Locale.US, "%.1f", this)
 
-    /** Two decimals: Intensification 1.05 otherwise prints "1.0". */
-    private fun Float.fmtMultiplier() = String.format(java.util.Locale.US, "%.2f", this)
+    /** Sæt-tal er ikke vægt: de beholder én decimal (fx "12.0 sets"). */
+    private fun Double.fmt() = String.format(java.util.Locale.US, "%.1f", this)
 
     fun generatePrompt(
         workouts: List<WorkoutWithExercisesAndSetsManual>,
@@ -214,7 +218,7 @@ class AiReportEngine @Inject constructor(
             weeklyVolume.toSortedMap().forEach { (key, data) ->
                 val year = key / 100
                 val week = key % 100
-                val rpeInfo = data.avgRpe?.let { " (Avg RPE: ${it.fmt()})" } ?: ""
+                val rpeInfo = data.avgRpe?.let { " (Avg RPE: ${formatRpe(it)})" } ?: ""
                 // Union of both roles: a muscle trained only as a secondary would otherwise
                 // vanish from the week entirely, and the model would read that as untrained.
                 val muscles = (data.muscleVolumes.keys + data.secondaryVolumes.keys)
@@ -240,7 +244,7 @@ class AiReportEngine @Inject constructor(
                     val targetPart = baselineTarget?.let { " / target $it" } ?: ""
                     // Percentage on primary sets only — the population the target describes.
                     val compliancePart = if (baselineTarget != null && baselineTarget > 0) {
-                        " (${((vol / baselineTarget) * 100).roundToInt()}%)"
+                        " (${formatPercent(((vol / baselineTarget) * 100).roundToInt())})"
                     } else ""
                     val sec = data.secondaryVolumes[muscle] ?: 0.0
                     val secondaryPart = if (sec > 0.0) " +${sec.fmt()} sec" else ""
@@ -286,7 +290,7 @@ class AiReportEngine @Inject constructor(
                         // week's target. It used to say so and then never print one, sending the
                         // model after a number the document did not contain.
                         val scaling = weekNo?.let {
-                            " (volume ×${block.weekConfig(it).volumeMultiplier.fmtMultiplier()})"
+                            " (volume ×${formatMultiplier(block.weekConfig(it).volumeMultiplier)})"
                         } ?: ""
                         builder.appendLine(" > Block: ${block.displayName}$week$scaling")
                     }
@@ -297,8 +301,8 @@ class AiReportEngine @Inject constructor(
                         w.workout.sleepQuality?.let { "Sleep: $it/5" },
                         w.workout.lifeStress?.let { "Stress: $it/5" },
                         w.workout.sessionFatigueRating?.let { "Session RPE: $it/10" },
-                        // AC6: post-session, unfasted. .fmt() pins Locale.US (rule 28).
-                        w.workout.bodyweightKg?.let { "Bodyweight: ${it.fmt()} kg (post-session, unfasted)" }
+                        // AC6: post-session, unfasted. formatWeight pins Locale.US (rule 28).
+                        w.workout.bodyweightKg?.let { "Bodyweight: ${formatWeight(it)} kg (post-session, unfasted)" }
                     )
                     if (parts.isNotEmpty()) {
                         builder.appendLine(" > Recovery: ${parts.joinToString(", ")}")
@@ -329,7 +333,7 @@ class AiReportEngine @Inject constructor(
                         val coverage =
                             if (adh.rated < adh.total) " · ${adh.rated}/${adh.total} sets rated" else ""
                         builder.appendLine(
-                            " > RPE adherence: ${adh.percent}% on-target " +
+                            " > RPE adherence: ${formatPercent(adh.percent)} on-target " +
                                     "(${adh.onTarget}/${adh.rated} rated sets)$coverage$devPart"
                         )
                     }
@@ -352,15 +356,15 @@ class AiReportEngine @Inject constructor(
                                 val e1rm =
                                     OneRMCalculator.estimate1RM(set.weight, set.reps, set.rpe)
                                 val e1rmStr = when {
-                                    set.rpe != null -> " (e1RM: ${e1rm.fmt()})"
+                                    set.rpe != null -> " (e1RM: ${formatComputedKg(e1rm)})"
                                     // No RPE was logged, so estimate1RM assumed zero reps in
                                     // reserve — that is RPE 10, not 9. The label used to claim 9
                                     // while the arithmetic said 10.
-                                    set.reps in 5..12 -> " (e1RM: ${e1rm.fmt()} assumes RPE10)"
+                                    set.reps in 5..12 -> " (e1RM: ${formatComputedKg(e1rm)} assumes RPE10)"
                                     else -> ""
                                 }
-                                val rpeDisplay = set.rpe?.fmt() ?: "N/A"
-                                "${set.weight.fmt()}kg×${set.reps} @$rpeDisplay$e1rmStr"
+                                val rpeDisplay = set.rpe?.let(::formatRpeTarget) ?: "N/A"
+                                "${formatWeight(set.weight)} kg × ${set.reps} $rpeDisplay$e1rmStr"
                             }
                         } else {
                             val grouped = validSets.groupBy { Triple(it.weight, it.reps, it.rpe) }
@@ -368,13 +372,13 @@ class AiReportEngine @Inject constructor(
                                 val (weight, reps, rpe) = key
                                 val e1rm = OneRMCalculator.estimate1RM(weight, reps, rpe)
                                 val e1rmStr = when {
-                                    rpe != null -> " (e1RM: ${e1rm.fmt()})"
-                                    reps in 5..12 -> " (e1RM: ${e1rm.fmt()} assumes RPE10)"
+                                    rpe != null -> " (e1RM: ${formatComputedKg(e1rm)})"
+                                    reps in 5..12 -> " (e1RM: ${formatComputedKg(e1rm)} assumes RPE10)"
                                     else -> ""
                                 }
                                 val prefix = if (list.size > 1) "${list.size}x " else ""
-                                val rpeDisplay = rpe?.fmt() ?: "N/A"
-                                "$prefix${weight.fmt()}kg×$reps @$rpeDisplay$e1rmStr"
+                                val rpeDisplay = rpe?.let(::formatRpeTarget) ?: "N/A"
+                                "$prefix${formatWeight(weight)} kg × $reps $rpeDisplay$e1rmStr"
                             }
                         }
                         builder.append(setStrings.joinToString(", "))
@@ -410,9 +414,9 @@ class AiReportEngine @Inject constructor(
                     slot.progressionPreset,
                     isPrescription = true
                 )
-                val rpe = slot.rpe?.let { " @${it.fmt()}" } ?: ""
+                val rpe = slot.rpe?.let { " ${formatRpeTarget(it)}" } ?: ""
                 val weight = slot.weightKg?.takeIf { it > 0.0 }?.let {
-                    " · ${it.fmt()}kg" + if (slot.weightIsProgressed) " (computed)" else ""
+                    " · ${formatWeight(it)} kg" + if (slot.weightIsProgressed) " (computed)" else ""
                 } ?: " · weight not set"
                 builder.appendLine(
                     "- ${slot.exerciseName}$note: ${slot.sets}×${slot.reps}$rpe$weight"
@@ -641,7 +645,7 @@ class AiReportEngine @Inject constructor(
                 // Under four sessions the window collapses to first-vs-last; emit no verdict.
                 if (edge < MIN_ENDPOINT_SESSIONS) {
                     builder.appendLine(
-                        "- $name: ${firstVal.fmt()} → ${lastVal.fmt()}kg " +
+                        "- $name: ${formatComputedKg(firstVal)} → ${formatComputedKg(lastVal)} kg " +
                                 "(${plural(daily.size, "session")} — too few to call a trend; " +
                                 "needs ${MIN_ENDPOINT_SESSIONS * 2}+)" +
                                 consistencyFlag
@@ -654,17 +658,17 @@ class AiReportEngine @Inject constructor(
                 val arrow = when {
                     pct >= band -> "↑ PROG"
                     pct <= -band -> "↓ REGRESS"
-                    else -> "→ PLATEAU (within ±${band.fmt()}% noise)"
+                    else -> "→ PLATEAU (within ±${formatPercent(band)} noise)"
                 }
 
                 builder.appendLine(
-                    "- $name: ${firstVal.fmt()} → ${lastVal.fmt()}kg " +
-                            "$arrow (${diff.fmt()}kg, ${pct.fmt()}%) " +
+                    "- $name: ${formatComputedKg(firstVal)} → ${formatComputedKg(lastVal)} kg " +
+                            "$arrow (${formatComputedKg(diff)} kg, ${formatPercent(pct)}) " +
                             "[mean of first $edge vs last $edge of ${daily.size} sessions]" +
                             consistencyFlag
                 )
             } else if (daily.size == 1) {
-                builder.appendLine("- $name: ${daily.first().value.fmt()}kg (single data point, no trend yet)")
+                builder.appendLine("- $name: ${formatComputedKg(daily.first().value)} kg (single data point, no trend yet)")
             }
         }
         builder.appendLine()
@@ -700,7 +704,7 @@ class AiReportEngine @Inject constructor(
 
         builder.appendLine("### DATA QUALITY")
         builder.appendLine("- Manual sets logged: $totalSets")
-        builder.appendLine("- Sets with RPE: $setsWithRpe/$totalSets ($rpePercent%)")
+        builder.appendLine("- Sets with RPE: $setsWithRpe/$totalSets (${formatPercent(rpePercent)})")
 
         if (rpePercent < 70 && totalSets > 5) {
             builder.appendLine("⚠ WARNING: Low RPE coverage. e1RM estimates are unreliable for sets without RPE.")

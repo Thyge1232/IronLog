@@ -73,6 +73,7 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
@@ -83,7 +84,6 @@ import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.util.Locale
 
 
 internal val METRIC_TYPES = MetricType.entries
@@ -663,7 +663,5 @@ private fun segmentShape(index: Int, count: Int): RoundedCornerShape = RoundedCo
     bottomStart = if (index == 0) PillShape.bottomStart else IronLogCompactShape.bottomStart
 )
 
-private fun tokenLabel(tokenCount: Int): String {
-    val count = "%,d".format(Locale.US, tokenCount).replace(',', '\u00A0')
-    return "Prompt · ≈ $count tokens"
-}
+internal fun tokenLabel(tokenCount: Int): String =
+    "Prompt · ≈ ${formatCount(tokenCount)} tokens"

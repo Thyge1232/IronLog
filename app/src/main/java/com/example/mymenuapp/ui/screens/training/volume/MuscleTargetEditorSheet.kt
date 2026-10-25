@@ -64,6 +64,7 @@ import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -149,7 +150,7 @@ fun MuscleTargetEditorSheet(
             append(activeBlock.displayName)
             if (volumeMultiplier != null) {
                 append(" · ×")
-                append("%.2f".format(Locale.US, volumeMultiplier))
+                append(formatMultiplier(volumeMultiplier))
             }
         }
     } else {
@@ -301,7 +302,7 @@ fun MuscleTargetEditorSheet(
             text = buildString {
                 if (activeBlock != null && volumeMultiplier != null) {
                     append("Baseline × ")
-                    append("%.2f".format(Locale.US, volumeMultiplier))
+                    append(formatMultiplier(volumeMultiplier))
                     append(" in ")
                     append(activeBlock.displayName)
                     append(", rounded to whole sets per rotation. ")

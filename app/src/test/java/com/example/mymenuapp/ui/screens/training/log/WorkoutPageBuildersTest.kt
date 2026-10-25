@@ -54,7 +54,7 @@ class WorkoutPageBuildersTest {
 
         val display = buildTargetDisplay(0.0, 5, 8f, strategy = strategy, periodization = null)
 
-        assertEquals("Plan: 6 reps @ 8", display)
+        assertEquals("Plan: 6 reps @8", display)
     }
 
     @Test
@@ -67,7 +67,7 @@ class WorkoutPageBuildersTest {
         // Weight known, reps not: progression stores all three or none, so this is a corrupt row.
         val display = buildTargetDisplay(100.0, null, 8f, strategy = strategy, periodization = null)
 
-        assertEquals("Plan: 6 reps @ 8", display)
+        assertEquals("Plan: 6 reps @8", display)
     }
 
     @Test
@@ -103,7 +103,7 @@ class WorkoutPageBuildersTest {
         val display = buildTargetDisplay(null, null, null, strategy = strategy, periodization = null)!!
 
         assertTrue("no comma may appear in '$display'", ',' !in display)
-        assertEquals("Plan: 8 reps @ 7.5", display)
+        assertEquals("Plan: 8 reps @7.5", display)
     }
 
     // ── the anchor on the plan line ─────────────────────────────────────────
@@ -132,7 +132,7 @@ class WorkoutPageBuildersTest {
             prescribedWeight = null, strategy = rpeAuto, periodization = null
         )
 
-        assertEquals("Plan: 8 reps @ 8", display)
+        assertEquals("Plan: 8 reps @8", display)
     }
 
     @Test
@@ -142,7 +142,7 @@ class WorkoutPageBuildersTest {
             prescribedWeight = 0.0, strategy = rpeAuto, periodization = null
         )
 
-        assertEquals("Plan: 8 reps @ 8", display)
+        assertEquals("Plan: 8 reps @8", display)
     }
 
     @Test
@@ -190,7 +190,7 @@ class WorkoutPageBuildersTest {
             prescribedWeight = null, strategy = strategy, periodization = null
         )
 
-        assertEquals("8–12 reps @ 8", display)
+        assertEquals("8–12 reps @8", display)
     }
 
     // ── adjustStrategyForBlock ──────────────────────────────────────────────

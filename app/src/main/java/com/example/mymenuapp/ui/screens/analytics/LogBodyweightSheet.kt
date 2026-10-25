@@ -41,6 +41,7 @@ import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -71,7 +72,7 @@ fun LogBodyweightSheet(
         )
     }
     val latestSummary = if (latestBodyweight != null && latestBodyweight > 0f) {
-        "Latest: ${String.format(Locale.US, "%.1f", latestBodyweight)} kg"
+        "Latest: ${formatComputedKg(latestBodyweight.toDouble())} kg"
     } else null
 
     IronLogBottomSheet(
@@ -180,7 +181,7 @@ fun LogBodyweightSheet(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = String.format(Locale.US, "%.1f", weightKg),
+                            text = formatComputedKg(weightKg),
                             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -200,8 +201,8 @@ fun LogBodyweightSheet(
                     ) {
                         val steppers = listOf(-1.0, -0.1, 0.1, 1.0)
                         steppers.forEach { step ->
-                            val label = if (step > 0) "+${String.format(Locale.US, "%.1f", step)}" else String.format(Locale.US, "%.1f", step)
-                            val stepMagnitude = String.format(Locale.US, "%.1f", kotlin.math.abs(step))
+                            val label = if (step > 0) "+${formatComputedKg(step)}" else formatComputedKg(step)
+                            val stepMagnitude = formatComputedKg(kotlin.math.abs(step))
                             val description = if (step > 0) "Increase bodyweight by $stepMagnitude kg" else "Decrease bodyweight by $stepMagnitude kg"
                             IronLogTertiaryButton(
                                 onClick = {

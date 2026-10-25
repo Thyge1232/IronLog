@@ -11,10 +11,27 @@ import java.util.Locale
 
 internal fun fmtInc(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else v.toString()
+
+// Talregel for UI og eksport (Locale.US): vægt uden efterfølgende nul og med komma som tusindtal,
+// % uden mellemrum, RPE som @8 / @8.5. Alle flader læser disse funktioner.
 internal fun formatWeight(v: Double): String =
-    if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+    String.format(Locale.US, "%,.3f", v).trimEnd('0').trimEnd('.')
+
+/** Beregnet kg (e1RM, trend): én decimal — regel 29 forbyder [formatWeight] på beregnede tal. */
+internal fun formatComputedKg(v: Double): String = String.format(Locale.US, "%.1f", v)
+internal fun formatCount(v: Int): String = String.format(Locale.US, "%,d", v)
+internal fun formatMultiplier(v: Float): String = String.format(Locale.US, "%.2f", v)
+internal fun formatPercent(v: Int): String = "$v%"
+internal fun formatPercent(v: Float): String = formatPercent(v.toDouble())
+internal fun formatPercent(v: Double): String =
+    String.format(Locale.US, "%.1f", v).trimEnd('0').trimEnd('.') + "%"
 internal fun formatRpe(v: Float): String =
     if (v % 1.0f == 0.0f) v.toInt().toString() else "%.1f".format(Locale.US, v)
+internal fun formatRpeTarget(v: Float): String = "@${formatRpe(v)}"
+
+/** Lagret RPE-tekst ("9.0"/"8.5") → "@9"/"@8.5"; ikke-numerisk tekst vises uændret. */
+internal fun formatRpeText(raw: String): String =
+    raw.trim().toFloatOrNull()?.let(::formatRpeTarget) ?: raw
 
 internal fun formatPeriodizationTag(displayName: String, weekInBlock: Int): String =
     "$displayName · Wk $weekInBlock"
@@ -56,22 +73,6 @@ internal fun formatSignedKg(v: Double): String {
         else -> "−"
     }
     return "$sign$magnitude KG"
-}
-
-// Kurateret 3-tegn-kode pr. muskel; exhaustive when tvinger kode for ny MuscleGroup.
-// BACK = "BCK" ("BAC" læses som et andet ord); øvrige = first-3 (uændret output).
-internal fun muscleShortCode(muscle: MuscleGroup): String = when (muscle) {
-    MuscleGroup.CHEST -> "CHE"
-    MuscleGroup.BACK -> "BCK"
-    MuscleGroup.SHOULDERS -> "SHO"
-    MuscleGroup.BICEPS -> "BIC"
-    MuscleGroup.TRICEPS -> "TRI"
-    MuscleGroup.QUADS -> "QUA"
-    MuscleGroup.HAMSTRINGS -> "HAM"
-    MuscleGroup.GLUTES -> "GLU"
-    MuscleGroup.CALVES -> "CAL"
-    MuscleGroup.CORE -> "COR"
-    MuscleGroup.FOREARMS -> "FOR"
 }
 
 /** "CHEST" → "Chest" — display-label. Regel 28: eksplicit Locale. */

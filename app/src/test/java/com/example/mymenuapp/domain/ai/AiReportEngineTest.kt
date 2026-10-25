@@ -356,7 +356,7 @@ class AiReportEngineTest {
         // have to invent the prescription it was commenting on.
         assertTrue(prompt.contains("NEXT SESSION"))
         assertTrue(prompt.contains("Day: Upper 1 - Strength"))
-        assertTrue(prompt.contains("Bench Press: 1×3 @8.5 · 137.5kg (computed)"))
+        assertTrue(prompt.contains("Bench Press: 1×3 @8.5 · 137.5 kg (computed)"))
         // Not "(progressed)": the flag means the app worked out a number, not that the
         // number went up. A held prescription carries it too.
         assertFalse(prompt.contains("(progressed)"))
@@ -375,7 +375,7 @@ class AiReportEngineTest {
         // The slot's stored weight only tracks progression when auto-sync is on, so presenting it
         // as the computed target would be the export claiming more than it knows.
         assertFalse(prompt.contains("(computed)"))
-        assertTrue(prompt.contains("Lateral Raise: 3×12 @8.0 · 35.0kg"))
+        assertTrue(prompt.contains("Lateral Raise: 3×12 @8 · 35 kg"))
     }
 
     @Test
@@ -389,7 +389,7 @@ class AiReportEngineTest {
         )
 
         assertTrue(prompt.contains("weight not set"))
-        assertFalse(prompt.contains("0.0kg"))
+        assertFalse(prompt.contains("· 0 kg"))
     }
 
     // ── rotation windows ────────────────────────────────────────────────────

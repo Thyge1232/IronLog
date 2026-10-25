@@ -24,8 +24,8 @@ class SetRoleLabelTest {
 
     @Test
     fun `every later set is a back-off at the strategy percentage`() {
-        assertEquals(SetRoleLabel("Back-off", "set 2 · 85 %"), setRoleLabel(2, backoff))
-        assertEquals(SetRoleLabel("Back-off", "set 3 · 85 %"), setRoleLabel(3, backoff))
+        assertEquals(SetRoleLabel("Back-off", "set 2 · 85%"), setRoleLabel(2, backoff))
+        assertEquals(SetRoleLabel("Back-off", "set 3 · 85%"), setRoleLabel(3, backoff))
     }
 
     @Test
@@ -38,12 +38,12 @@ class SetRoleLabelTest {
     @Test
     fun `the percentage is a whole number in the English number system`() {
         val ninety = backoff.copy(backoffPercentage = 0.9f)
-        assertEquals("set 2 · 90 %", setRoleLabel(2, ninety)!!.subtitle)
+        assertEquals("set 2 · 90%", setRoleLabel(2, ninety)!!.subtitle)
     }
 
     @Test
     fun `the target suffix names the count and the percentage`() {
-        assertEquals("· then 2 back-offs at 85 %", backoffTargetSuffix(backoff))
+        assertEquals("· then 2 back-offs at 85%", backoffTargetSuffix(backoff))
         assertNull(backoffTargetSuffix(backoff.copy(backoffSetCount = 0)))
         assertNull(backoffTargetSuffix(null))
     }

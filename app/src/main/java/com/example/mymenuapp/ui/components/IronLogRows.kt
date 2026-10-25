@@ -371,7 +371,7 @@ internal fun RowTrailingIconButton(
 }
 
 @Composable
-internal fun RowInstruction(text: String) {           // log-kort targetDisplay ("→ 140×5 @8.0")
+internal fun RowInstruction(text: String) {           // log-kort targetDisplay ("→ 140×5 @8")
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,

@@ -1,4 +1,4 @@
-package com.example.mymenuapp.ui.screens.training.program.create
+﻿package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -69,6 +69,10 @@ import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.formatMultiplier
+import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.CardShadowElevation
@@ -83,8 +87,6 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import kotlinx.coroutines.delay
-import java.util.Locale
-import kotlin.math.roundToInt
 
 /** Blokuge-data til Block default-kortet; udelades når kalderen ikke har blokken ved hånden. */
 @Immutable
@@ -318,7 +320,7 @@ private fun BlockDefaultMetrics(preview: BlockDefaultPreview) {
             )
             Metric(
                 label = "Top set",
-                value = "${preview.topSetReps} @ ${rpeText(preview.topSetRpe)}",
+                value = "${preview.topSetReps} ${formatRpeTarget(preview.topSetRpe)}",
                 valueStyle = valueStyle,
                 modifier = Modifier.weight(1f)
             )
@@ -357,7 +359,7 @@ private fun Metric(
 
 private fun backoffLabel(config: WeekConfig): String =
     if (config.backoffSets > 0) {
-        "${config.backoffSets} × ${(config.backoffPercent * 100).roundToInt()} %"
+        "${config.backoffSets} × ${formatPercent(config.backoffPercent * 100)}"
     } else {
         "—"
     }
@@ -375,7 +377,7 @@ private fun FixedSchemeGroup(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FixedSchemeRow(
             title = "HIT Standard",
-            description = "Top set @ RPE 9 · 2 back-offs at −15 %",
+            description = "Top set @ RPE 9 · 2 back-offs at −15%",
             selected = currentPreset == ProgressionPreset.HIT_STANDARD,
             onClick = {
                 haptic.perform(TouchRole.TICK)
@@ -690,11 +692,6 @@ fun ProgramPeriodizationSheet(
     }
 }
 
-internal fun decimalText(value: Float): String = "%.2f".format(Locale.US, value)
-
-internal fun rpeText(value: Float): String =
-    if (value % 1f == 0f) value.roundToInt().toString() else "%.1f".format(Locale.US, value)
-
 private fun followsBlockText(summary: BlockSyncSummary): String {
     val names = summary.syncedExerciseNames.filter { it.isNotBlank() }
     val scope = when {
@@ -828,13 +825,13 @@ private fun PeriodizationDetail(
             ) {
                 Metric(
                     label = "Volume target",
-                    value = "×${decimalText(config.volumeMultiplier)}",
+                    value = "×${formatMultiplier(config.volumeMultiplier)}",
                     valueStyle = valueStyle,
                     modifier = Modifier.weight(1f)
                 )
                 Metric(
                     label = "Top-set RPE",
-                    value = rpeText(config.baseRpe),
+                    value = formatRpe(config.baseRpe),
                     valueStyle = valueStyle,
                     modifier = Modifier.weight(1f)
                 )
@@ -906,7 +903,7 @@ private fun WeekPreview(
         Column(modifier = Modifier.padding(16.dp)) {
             PreviewRow(
                 label = "Target RPE",
-                value = "%.1f".format(Locale.US, previewConfig.baseRpe),
+                value = formatRpe(previewConfig.baseRpe),
                 isPrimary = true
             )
             HorizontalDivider(
@@ -916,12 +913,12 @@ private fun WeekPreview(
             )
             PreviewRow(
                 label = "Volume",
-                value = "${(previewConfig.volumeMultiplier * 100).roundToInt()}% (${previewConfig.volumeMultiplier}×)",
+                value = "${formatPercent(previewConfig.volumeMultiplier * 100)} (${formatMultiplier(previewConfig.volumeMultiplier)}×)",
                 isPrimary = false
             )
             Text(
                 text = if (blockType == BlockType.DELOAD) "50% volume multiplier · 0 back-offs · recovery week"
-                else "${(previewConfig.volumeMultiplier * 100).roundToInt()}% volume multiplier (${previewConfig.volumeMultiplier}× baseline)",
+                else "${formatPercent(previewConfig.volumeMultiplier * 100)} volume multiplier (${formatMultiplier(previewConfig.volumeMultiplier)}× baseline)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, start = 4.dp)
@@ -936,7 +933,7 @@ private fun WeekPreview(
                     label = "Backoffs",
                     value = "${previewConfig.backoffSets} " +
                             "${if (previewConfig.backoffSets == 1) "backoff" else "backoffs"} " +
-                            "@ −${((1 - previewConfig.backoffPercent) * 100).roundToInt()}% (${(previewConfig.backoffPercent * 100).roundToInt()}% load)",
+                            "−${formatPercent((1 - previewConfig.backoffPercent) * 100)} (${formatPercent(previewConfig.backoffPercent * 100)} load)",
                     isPrimary = false
                 )
             }

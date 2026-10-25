@@ -46,6 +46,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.PillShape
@@ -108,7 +110,7 @@ internal fun BackoffSetsInfoDialog(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (backoffs.isEmpty()) {
                     Text(
-                        "$count × $percent% of the top set",
+                        "$count × ${formatPercent(percent)} of the top set",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontFeatureSettings = "tnum",
                             fontWeight = FontWeight.Bold
@@ -118,14 +120,14 @@ internal fun BackoffSetsInfoDialog(
                     // Top set listed first so the tapped number is explained alongside backoffs.
                     if (topWeight != null && topWeight > 0.0) {
                         Text(
-                            "Top set   ${formatWeight(topWeight)} kg × $topReps @ $topRpe",
+                            "Top set   ${formatWeight(topWeight)} kg × $topReps ${formatRpeTarget(topRpe)}",
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     backoffs.forEach {
                         Text(
-                            "Back-off  ${formatWeight(it.weight)} kg × ${it.reps} @ ${it.rpe}",
+                            "Back-off  ${formatWeight(it.weight)} kg × ${it.reps} ${formatRpeTarget(it.rpe)}",
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

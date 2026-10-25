@@ -50,6 +50,7 @@ import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -62,7 +63,6 @@ import com.example.mymenuapp.ui.theme.signalPalette
 import com.composables.icons.lucide.CircleHelp
 import com.composables.icons.lucide.Dumbbell
 import com.composables.icons.lucide.Lucide
-import java.util.Locale
 
 @Composable
 internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
@@ -108,7 +108,7 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Weekly muscle targets are computed from your baseline values scaled by the active training block and your rotation schedule:",
+                    text = "Weekly muscle targets are computed from your baseline values scaled by the active training block and your rotation schedule, then rounded to whole sets (2–36 per muscle):",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -125,7 +125,8 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                         "Baseline" to "Configured per muscle under Baselines.",
                         "Block multiplier" to "Progression intensity based on current cycle week.",
                         "Rotation factor" to "Accounts for training vs. rest days in your split.",
-                        "Band" to "Acceptable volume tolerance around the target load."
+                        "Band" to "In band means the planned sets are within ±20% of the target, with each edge rounded outward to a whole set.",
+                        "Total targets" to "The sum of the per-muscle targets listed in the ledger."
                     )
                     bullets.forEach { (label, desc) ->
                         Row(modifier = Modifier.fillMaxWidth()) {
@@ -240,20 +241,11 @@ internal fun KpiDashboard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "RPE\u00A0${week.baseRpe}",
+                    text = "RPE\u00A0${formatRpe(week.baseRpe)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
                 )
-                if (hasTargets) {
-                    Text(
-                        text = "${"%.2f".format(Locale.US, week.multiplier)}× baseline",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
                 if (week.block == BlockType.PEAK || week.block == BlockType.DELOAD) {
                     Spacer(Modifier.height(8.dp))
                     Surface(
@@ -338,7 +330,7 @@ internal fun KpiDashboard(
                     if (!isFirstWeek && delta != null) {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Baseline W1: ${delta.week1Total}\u00A0sets",
+                            text = "Week 1 target: ${delta.week1Total}\u00A0sets",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2

@@ -1,7 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
+import com.example.mymenuapp.domain.volume.EffectiveWeeklyTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VolumeStatusLabelTest {
@@ -24,5 +26,33 @@ class VolumeStatusLabelTest {
         for (t in 2..36) for (p in 0..60) {
             assertFalse(volumeDeltaLabel(p, t).contains('-'))
         }
+    }
+
+    @Test fun `zero volume row names the count instead of three letter codes`() {
+        assertEquals("9 muscles with no volume", zeroVolumeSummary(9))
+        assertEquals("1 muscle with no volume", zeroVolumeSummary(1))
+    }
+
+    @Test fun `in band names the tolerance in words`() {
+        assertEquals("2 muscles in band (±20%, rounded outward)", inBandSummary(2))
+        assertEquals("0 muscles in band (±20%, rounded outward)", inBandSummary(0))
+    }
+
+    @Test fun `et per-muskel-mål er baseline gange blok gange rotation`() {
+        val r = EffectiveWeeklyTarget.effective(100, 100, 1.4f, 0.9f)
+        assertEquals(126, r.target)
+        assertEquals(EffectiveWeeklyTarget.ClampVerdict.NONE, r.clampVerdict)
+    }
+
+    @Test fun `loft og gulv gør summen af mål til andet end baseline gange blok`() {
+        // UX-11: "×1,40× baseline" er ikke en gyldig udledning af totalen — hver muskel clampes.
+        assertEquals(36, EffectiveWeeklyTarget.effective(40, 40, 1.4f, 1.0f).target)
+        assertEquals(2, EffectiveWeeklyTarget.effective(1, 1, 1.0f, 1.0f).target)
+    }
+
+    @Test fun `over target fill passes the tick and under stops before it`() {
+        assertTrue(volumeBarFillFraction(19, 16) > 0.8f)
+        assertTrue(volumeBarFillFraction(12, 16) < 0.8f)
+        assertEquals(1f, volumeBarFillFraction(40, 16))
     }
 }
