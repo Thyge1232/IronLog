@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
@@ -760,17 +761,20 @@ private fun PeriodizationBand(current: ProgramPeriodization) {
     }
 }
 
+// C1-Sheet-Periodization: pille-ender 20dp (halv højde) på striben, indersider 6dp.
+private val BandEdgeCorner = CornerSize(20.dp)
+
 private fun bandSegmentShape(index: Int, count: Int): RoundedCornerShape = when (index) {
     0 -> RoundedCornerShape(
-        topStart = SheetSectionShape.topStart,
+        topStart = BandEdgeCorner,
         topEnd = IronLogCompactShape.topEnd,
         bottomEnd = IronLogCompactShape.bottomEnd,
-        bottomStart = SheetSectionShape.bottomStart
+        bottomStart = BandEdgeCorner
     )
     count - 1 -> RoundedCornerShape(
         topStart = IronLogCompactShape.topStart,
-        topEnd = SheetSectionShape.topEnd,
-        bottomEnd = SheetSectionShape.bottomEnd,
+        topEnd = BandEdgeCorner,
+        bottomEnd = BandEdgeCorner,
         bottomStart = IronLogCompactShape.bottomStart
     )
     else -> IronLogCompactShape
