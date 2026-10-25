@@ -36,6 +36,7 @@ internal fun IronLogConfirmDialog(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    onDismissRequest: () -> Unit = onDismiss,
     dismissLabel: String = "Cancel",
     destructive: Boolean = true,
     emphasiseDismiss: Boolean = false,
@@ -44,7 +45,7 @@ internal fun IronLogConfirmDialog(
     val haptic = LocalHapticFeedback.current
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = onDismissRequest,
         shape = DialogShape,
         containerColor = DialogContainer,
         icon = if (icon != null) {
@@ -57,7 +58,7 @@ internal fun IronLogConfirmDialog(
                 modifier = Modifier.semantics { heading() }
             )
         },
-        text = { Text(body) },
+        text = { Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant) },
         confirmButton = {
             IronLogPrimaryButton(
                 text = confirmLabel,
