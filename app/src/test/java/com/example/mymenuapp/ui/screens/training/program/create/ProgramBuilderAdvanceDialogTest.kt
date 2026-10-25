@@ -57,7 +57,7 @@ class ProgramBuilderAdvanceDialogTest {
         compose.onNodeWithText("Advance to week 2?").assertExists()
         compose.onNodeWithText("volume ×1.10 → ×1.25", substring = true).assertExists()
         compose.onNodeWithText("top-set RPE 7 → 7.5", substring = true).assertExists()
-        compose.onNodeWithText("2 × 85 % back-offs", substring = true).assertExists()
+        compose.onNodeWithText("2 × 85% back-offs", substring = true).assertExists()
         assertFalse("ugen må ikke være anvendt før bekræftelse", confirmed)
 
         compose.onNodeWithText("Advance").performSemanticsAction(SemanticsActions.OnClick)
