@@ -39,8 +39,8 @@ class VolumeStatusLabelTest {
     }
 
     @Test fun `et per-muskel-mål er baseline gange blok gange rotation`() {
-        val r = EffectiveWeeklyTarget.effective(100, 100, 1.4f, 0.9f)
-        assertEquals(126, r.target)
+        val r = EffectiveWeeklyTarget.effective(20, 20, 1.4f, 0.9f)
+        assertEquals(25, r.target)
         assertEquals(EffectiveWeeklyTarget.ClampVerdict.NONE, r.clampVerdict)
     }
 
