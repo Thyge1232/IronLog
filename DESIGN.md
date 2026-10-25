@@ -205,7 +205,7 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 - **`activeCell`:** `primary` med 10 % (lys) / 16 % (mørk) alfa som flade bag det aktive inputfelt — ikke en tekstrolle; `onSurface` på fladen måler 11,38:1 (lys) / 7,84:1 (mørk). Selve tinten er kun 1,13:1 / 1,27:1 mod cellens bund, så betydningen bæres af 2dp `primary`-kanten (`WorkoutSetRowComponents.kt:375`, 4,17:1 / 4,27:1 mod `surfaceContainerHighest`) og må aldrig være tinten alene.
 - **Grøn = fremgang:** `tertiary` = færdigt sæt, PR og positivt delta; tilbagegang vises neutralt, aldrig rødt.
 - **Advarsel og fejl:** `warning`/`warningContainer` (udvidet rolle) kun ved reel risiko; `error`/`errorContainer` til fejl og slet.
-- **Signaltekst på `surface` = `signalPalette(role).base`:** `base` er tekstrollen (målt 10,37:1 WARNING / 10,86:1 DANGER mørk, 5,67:1 / 6,18:1 lys, alle ≥ 4,5:1); `onTint` er forbeholdt tekst på `tint`-fladen og læses som hvid i mørkt tema (`WorkoutSessionComponents.kt:181-182`).
+- **Signaltekst på `surface` = `signalPalette(role).base`:** `base` er tekstrollen (målt 10,37:1 WARNING / 10,86:1 DANGER mørk, 5,67:1 / 6,18:1 lys, alle ≥ 4,5:1); `onTint` er forbeholdt tekst på `tint`-fladen (`Theme.kt:414-419`).
 - **Flader:** baggrund = `surface`; kort = `surfaceContainer`; sæt-celler = `surfaceContainerHighest`; timer-bar = `surfaceContainerHigh`; `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene.
 - **Kanter:** `outline` til ringe, ikoner og kanter (≥ 3:1 mod fladen); `outlineVariant` kun til hairline-adskillelse.
 - **`activeCell`:** `primary` med 16 % alfa i mørkt tema og 10 % i lyst.
