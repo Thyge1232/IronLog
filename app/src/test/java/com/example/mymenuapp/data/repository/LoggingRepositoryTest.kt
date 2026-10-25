@@ -769,4 +769,35 @@ class LoggingRepositoryTest {
         coVerify(exactly = 1) { programDao.updateSlotWeightDirect(11L, 105.0) }
         coVerify(exactly = 1) { programDao.updateSlotWeightDirect(12L, null) }
     }
+
+    @Test
+    fun `an exercise with no completed sets keeps its target and failure count on early finish`() = runTest {
+        coEvery {
+            workoutDao.markWorkoutCompleteWithSurvey(42L, 7, 3, 6.5f, null, null, null, null, null)
+        } just Runs
+        val written = mutableListOf<LoggingRepository.TargetUpdate>()
+        coEvery { workoutDao.updateNextSessionTargets(any(), any(), any(), any(), any(), any()) } coAnswers {
+            written += LoggingRepository.TargetUpdate(
+                plannedExerciseId = firstArg(),
+                weight = secondArg(),
+                reps = thirdArg(),
+                rpe = fourthArg(),
+                failures = fifthArg(),
+            )
+        }
+
+        repository.completeWorkoutAndProgressTargets(
+            workoutId = 42L,
+            sleep = 7,
+            stress = 3,
+            fatigueRating = 6.5f,
+            targetUpdates = listOf(LoggingRepository.TargetUpdate(1L, 105.0, 6, 7.5f, 1))
+        )
+
+        assertEquals(listOf(1L), written.map { it.plannedExerciseId })
+        assertEquals(105.0, written.single().weight, 0.0)
+        assertEquals(1, written.single().failures)
+        // Række 2 (100.0 / 2 failures) blev aldrig udført: intet skriv må røre dens mål eller tæller.
+        coVerify(exactly = 0) { workoutDao.updateNextSessionTargets(2L, any(), any(), any(), any(), any()) }
+    }
 }
