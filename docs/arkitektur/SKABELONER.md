@@ -4,7 +4,7 @@
 
 ---
 
-## 1. Subagent-Brief (`Argon → Flash` via opencode eller Agent-værktøjet, maks. 25 linjer)
+## 1. Subagent-Brief (`Argon → Flash` via opencode, maks. 25 linjer)
 
 Giv **stier og linjenumre**, aldrig kodeuddrag eller lange forklaringer i prompten:
 
@@ -118,7 +118,7 @@ Kun tabeller og målte tal (`ui-measure`). Ingen kodeblokke, ingen essays:
 
 ---
 
-## 7. Reviewer-Brief (`Argon → frisk reviewer`: ny `opencode run`-session; Opus kun efter `AGENTS.md` *Subagenter og modeller*, maks. 20 linjer)
+## 7. Reviewer-Brief (`Argon → frisk reviewer`: ny `opencode run`-session, maks. 20 linjer)
 
 ```markdown
 Læs først .agents/skills/review-gren/SKILL.md (base <hash>, builder-hash <hash>).
