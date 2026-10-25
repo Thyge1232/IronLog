@@ -1,6 +1,6 @@
 # Status ved sessionsskifte (`overlevering`)
 
-Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via `opencode run` (skill `skriv-brief` §Opencode). Alle faste regler og stier står i `AGENTS.md`.
+Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Argon = orkestratoren = DeepSeek i en interaktiv opencode-session (ejer 2026-10-25; `AGENTS.md` *Subagenter og modeller*); builders og reviewere = nye `opencode run`-sessioner (skill `skriv-brief` §Opencode); skills læses fra `.agents/skills/<navn>/SKILL.md`. Alle faste regler og stier står i `AGENTS.md`.
 
 ## 0. Status ved sessionsskifte, 2026-10-25 (C2 landet; næste: ejer-test → oprydning)
 
@@ -19,6 +19,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 
 ## Nye fælder
 
+- `[UMÅLT]` opencode-Argon: `skriv-brief` §Opencode forudsætter Claude Codes `run_in_background` + færdig-notifikation; fra opencode måles først, hvordan et `opencode run`-spor køres i baggrunden og følges (`python tools/oc-watch.py`).
 - Flash-`testing` skrev en tautologisk repository-test og ugyldige MockK-kald (`fourthArg`, `import io.mockk.capture`): kør testklassen + én mutation før review. Xiaomi: `installDebug` kræver "Installér via USB" + tryk på telefonen. Python/PIL tager ikke `/c/...`-stier → brug `C:/...`.
 - `FontVariation`/`Font(variationSettings=)` kræver `@OptIn(ExperimentalTextApi::class)` (compile-fejl; reviewer påstod modsat, runde T1b).
 - `git worktree remove --force` sletter selv mappen; `rm -rf /e/ironlog-<x>` blokeres → ejeren sletter `E:\ironlog-sl-shell`, `E:\ironlog-datestrip` (uden `.git`).
@@ -27,7 +28,6 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Ar
 - Besked til en `idle`-session vækker den; skriv kun til `busy`-sessioner (skill `overlevering`).
 - Status kun her; `redesign`:`docs/START-HER.md` er en henvisning. `docs/redesign/` er spejlet fra `redesign` (`bb57f46`); ret kun på `redesign`, spejl med `git checkout redesign -- docs/redesign`.
 
-- Canvas-arbejde: skill `canvas` (konflikt ved publish, render-kontrol).
 - `opencode api` fra Git Bash: `export MSYS_NO_PATHCONV=1`; forældede worktrees fjernes med `opencode api worktree.refresh -d '{"projectID":"<id>"}'`.
 - `redesign` har `applicationId` `com.example.ironlog.redesign`; data via backup → "Restore from File".
 - opencode `Background service failed to start` (`database is locked`): stop processen, næste `opencode run` starter en ny.
