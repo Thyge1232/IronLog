@@ -1,0 +1,144 @@
+package com.example.mymenuapp.ui.screens.training.log
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.EquipmentType
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class ExerciseCardTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun item(name: String, equipment: EquipmentType, brand: String?) = ExerciseWithSets(
+        clientId = "ex_1",
+        exercise = PlannedExercise(
+            id = 101L,
+            exerciseId = 1L,
+            workoutId = 10L,
+            order = 0,
+            targetSets = 1,
+            targetReps = 8,
+            targetWeight = 100.0
+        ),
+        template = Exercise(
+            id = 1L,
+            name = name,
+            isCustom = false,
+            equipment = equipment,
+            brand = brand
+        ),
+        sets = persistentListOf(
+            SetInput(
+                id = 1001L,
+                plannedExerciseId = 101L,
+                setNumber = 1,
+                weight = 100.0,
+                reps = 8,
+                volume = 800.0,
+                estimated1RM = 127.0
+            )
+        ),
+        targetDisplay = "→ 100×8 @8"
+    )
+
+    private fun show(card: ExerciseWithSets, expanded: Boolean) {
+        compose.setContent {
+            IronLogTheme {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.padding(horizontal = 16.dp)) {
+                        ExerciseGridCard(
+                            item = card,
+                            activeFocusTarget = null,
+                            isExpanded = expanded,
+                            onToggleExpand = {},
+                            activeInputFlow = remember { MutableStateFlow<ActiveInputTarget?>(null) },
+                            onCellTap = { _, _, _, _ -> },
+                            onLogSet = { _, _ -> },
+                            onUpdateSet = { _, _, _, _ -> },
+                            onSwap = {},
+                            onAddSet = {},
+                            onDeleteSet = {},
+                            onDeleteExercise = {},
+                            onSaveNotes = {}
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun layoutOf(node: SemanticsNodeInteraction): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        return results.first()
+    }
+
+    @Test
+    fun `langt navn klippes ikke for at holde paa udstyret`() {
+        show(item("Incline Dumbbell Press", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
+
+        val name = compose.onNodeWithText("Incline Dumbbell Press", useUnmergedTree = true)
+        assertFalse(
+            "Navnet blev klippet, mens 'Machine · Hammer Strength' stod på samme linje (UI-03)",
+            layoutOf(name).hasVisualOverflow
+        )
+    }
+
+    @Test
+    fun `kort navn lader udstyret staa paa samme linje`() {
+        show(item("Squat", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
+
+        val meta = compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true)
+        assertEquals(1, layoutOf(meta).lineCount)
+        assertFalse(layoutOf(meta).hasVisualOverflow)
+    }
+
+    @Test
+    fun `sammenklappet kort lader navnet fylde foer udstyret`() {
+        show(item("Incline Dumbbell Press", EquipmentType.MACHINE, "Hammer Strength"), expanded = false)
+
+        val name = compose.onNodeWithText("Incline Dumbbell Press", useUnmergedTree = true)
+        assertFalse(layoutOf(name).hasVisualOverflow)
+    }
+
+    @Test
+    fun `Remove Sets er mindst 48dp og skifter til Done i slette-tilstand`() {
+        show(item("Squat", EquipmentType.BARBELL, null), expanded = true)
+
+        compose.onNodeWithText("Add Set").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Remove Sets")
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        compose.onNodeWithText("Done").assertHeightIsAtLeast(48.dp).assertIsDisplayed()
+        compose.onNodeWithText("Remove Sets").assertDoesNotExist()
+    }
+}

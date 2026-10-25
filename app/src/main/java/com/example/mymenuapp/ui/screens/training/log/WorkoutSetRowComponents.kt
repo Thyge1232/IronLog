@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -283,7 +284,8 @@ fun SetActionPill(
     icon: ImageVector,
     tint: Color,
     onClick: () -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    container: Color = MaterialTheme.colorScheme.surfaceContainerHigh
 ) {
     val haptic = LocalHapticFeedback.current
     val content = if (enabled) tint else tint.copy(alpha = 0.38f)
@@ -294,7 +296,7 @@ fun SetActionPill(
         },
         enabled = enabled,
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = container,
         border = null,
         modifier = Modifier
             .defaultMinSize(minHeight = 48.dp)
@@ -369,17 +371,18 @@ fun SwipeAdjustCell(
     val cellShape = SetCellShape
     val interactionSource = remember { MutableInteractionSource() }
     val isEditing = isActive || (isRowActive && !isCompleted)
-    val cellModifier = when {
-        isActive -> Modifier
-            .background(activeCell, cellShape)
-            .border(2.dp, MaterialTheme.colorScheme.primary, cellShape)
-        isEditing -> Modifier
-            .background(activeCell, cellShape)
-        isCompleted || isReadOnly -> Modifier
-            .background(Color.Transparent, cellShape)
-        else -> Modifier
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, cellShape)
-    }
+    val visual = setCellVisual(
+        isEditing = isEditing,
+        isCompleted = isCompleted,
+        isReadOnly = isReadOnly,
+        showPlaceholder = showPlaceholder
+    )
+    val cellModifier = Modifier
+        .background(visual.container, cellShape)
+        .then(
+            if (isActive) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, cellShape)
+            else Modifier
+        )
 
     Box(
         contentAlignment = Alignment.Center,
@@ -440,21 +443,45 @@ fun SwipeAdjustCell(
     ) {
         Text(
             text = displayText,
-            style = when {
-                isEditing -> MaterialTheme.typography.displayMedium
-                isCompleted -> IronLogCellValue
-                else -> IronLogCellValue.copy(
-                    fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.SemiBold
-                )
-            },
-            color = when {
-                showPlaceholder -> MaterialTheme.colorScheme.onSurface.copy(alpha = PlaceholderAlpha)
-                isEditing -> MaterialTheme.colorScheme.onSurface
-                isCompleted -> MaterialTheme.colorScheme.onSurfaceVariant
-                else -> MaterialTheme.colorScheme.onSurface
-            },
+            style = visual.style,
+            color = visual.color,
             maxLines = 1,
             softWrap = false
         )
     }
+}
+
+internal data class SetCellVisual(
+    val style: TextStyle,
+    val color: Color,
+    val container: Color
+)
+
+@Composable
+internal fun setCellVisual(
+    isEditing: Boolean,
+    isCompleted: Boolean,
+    isReadOnly: Boolean,
+    showPlaceholder: Boolean
+): SetCellVisual {
+    val scheme = MaterialTheme.colorScheme
+    val style = when {
+        isEditing -> MaterialTheme.typography.displayMedium
+        isCompleted -> IronLogCellValue
+        else -> IronLogCellValue.copy(
+            fontWeight = if (showPlaceholder) FontWeight.Normal else FontWeight.SemiBold
+        )
+    }
+    val color = when {
+        showPlaceholder -> scheme.onSurface.copy(alpha = PlaceholderAlpha)
+        isEditing -> scheme.onSurface
+        isCompleted -> scheme.onSurfaceVariant
+        else -> scheme.onSurface
+    }
+    val container = when {
+        isEditing -> activeCell
+        isCompleted || isReadOnly -> Color.Transparent
+        else -> scheme.surfaceContainerHighest
+    }
+    return SetCellVisual(style = style, color = color, container = container)
 }
