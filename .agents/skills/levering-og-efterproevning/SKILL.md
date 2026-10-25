@@ -35,3 +35,5 @@ Derefter `bash tools/open-items.sh` (linjelofter) og commit efter `SKABELONER.md
 ## 3. Til ejeren
 
 Status efter `SKABELONER.md` §10. Hver forklaring eller beslutning fra samtalen, der skal overleve sessionen, findes med `grep` i `docs/` før "alt er skrevet ned".
+
+**Under mandat #28/#29 slutter runden ikke med et spørgsmål til ejeren:** samme tur kører skill `overlevering` inkl. trin 6 (kæden sendes videre). Et svar, der anbefaler overlevering eller spørger "skal jeg fortsætte?", er et brud (K1 2026-10-25: kæden stod stille, til ejeren spurgte).
