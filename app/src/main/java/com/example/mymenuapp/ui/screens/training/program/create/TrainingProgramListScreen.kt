@@ -330,7 +330,7 @@ fun TrainingProgramListScreen(
 
 @Composable
 private fun ProgramHeader(
-    onBack: (() -> Unit)?,
+    onBack: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -338,21 +338,19 @@ private fun ProgramHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                start = if (onBack == null) ScreenPadding else 8.dp,
+                start = 8.dp,
                 top = 16.dp,
                 end = 8.dp,
                 bottom = 8.dp
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
+                modifier = Modifier.size(22.dp)
+            )
         }
         Text(
             text = "Program",

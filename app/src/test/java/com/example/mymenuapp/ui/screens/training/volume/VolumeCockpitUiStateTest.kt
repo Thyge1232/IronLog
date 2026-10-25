@@ -138,13 +138,13 @@ class VolumeCockpitUiStateTest {
     // ── Rækkerne ─────────────────────────────────────────────────────────
 
     @Test
-    fun `rows show muscle name fraction and status pill`() {
+    fun `rows show muscle name fraction and delta`() {
         setContent()   // ACC u. 3 — target 16
         // Rækkerne ligger på fold-grænsen i LazyColumn'en — scroll til hver assertion,
-        // ellers falder pillen (yderst til højre) uden for viewporten.
+        // ellers er rækken uden for viewporten.
         compose.onNodeWithText("Chest").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("16 / 16").assertIsDisplayed()
-        compose.onAllNodesWithText("On target").onFirst().assertIsDisplayed()   // rækken merger delta-linjen
+        compose.onAllNodesWithText("On target").onFirst().assertIsDisplayed()   // rækken viser delta-linjen
         compose.onNodeWithText("Quads").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("8 / 16").assertIsDisplayed()
         // Kortet er højere end viewporten — række og delta kan ikke altid være synlige

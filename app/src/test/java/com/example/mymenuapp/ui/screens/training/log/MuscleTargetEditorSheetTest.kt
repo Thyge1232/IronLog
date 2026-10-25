@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -99,6 +100,24 @@ class MuscleTargetEditorSheetTest {
         show(block = null, multiplier = null)
 
         compose.onNodeWithText("Baseline 12\u00A0sets/week").assertExists()
+    }
+
+    /** The board centres the number between the two steppers, so the gaps must stay equal. */
+    @Test
+    fun `the baseline number is centred between the steppers`() {
+        show()
+
+        // CHEST is the first row and its baseline 12 is no muscle's default, so "12" is the stepper.
+        val decrease = compose.onAllNodesWithContentDescription("Decrease Chest")[0]
+            .getUnclippedBoundsInRoot()
+        val increase = compose.onAllNodesWithContentDescription("Increase Chest")[0]
+            .getUnclippedBoundsInRoot()
+        val value = compose.onNodeWithText("12").getUnclippedBoundsInRoot()
+
+        val steppersCentre = ((decrease.left + decrease.right) / 2f +
+            (increase.left + increase.right) / 2f) / 2f
+        val valueCentre = (value.left + value.right) / 2f
+        assertEquals(steppersCentre.value, valueCentre.value, 1f)
     }
 
     /** Baselines hold only CHEST; the other muscles open at their defaults, which is not a change. */

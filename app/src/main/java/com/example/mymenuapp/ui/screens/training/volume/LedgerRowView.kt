@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -38,6 +37,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.ui.components.displayName
@@ -47,7 +48,7 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlin.math.abs
 
-/** Tavlens listeender: 20dp i top/bund, 6dp mellem rækkerne. */
+/** Tavlens listeender: 20dp i top/bund, 6dp som inderste radius, 4dp mellem rækkerne. */
 internal fun ledgerTileShape(isFirst: Boolean, isLast: Boolean): Shape {
     val edge = 20.dp
     val inner = 6.dp
@@ -91,7 +92,7 @@ private fun DeltaLabel(planned: Int, target: Int) {
     if (planned > 0 && planned == target) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                imageVector = Icons.Default.Check,
+                imageVector = Lucide.Check,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier.size(14.dp)
