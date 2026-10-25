@@ -25,21 +25,21 @@ class CustomNumpadTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun show() {
+    private fun defaultConfig() = NumpadConfig(
+        echoLabel = "KG",
+        echoValue = "102.5",
+        echoContext = "Bench Press · Set 2",
+        onKeyPress = {},
+        onBackspace = {},
+        onNext = {},
+        onDone = {}
+    )
+
+    private fun show(config: NumpadConfig = defaultConfig()) {
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    CustomNumpad(
-                        config = NumpadConfig(
-                            echoLabel = "KG",
-                            echoValue = "102.5",
-                            echoContext = "Bench Press · Set 2",
-                            onKeyPress = {},
-                            onBackspace = {},
-                            onNext = {},
-                            onDone = {}
-                        )
-                    )
+                    CustomNumpad(config = config)
                 }
             }
         }
@@ -65,12 +65,20 @@ class CustomNumpadTest {
     }
 
     @Test
-    fun `handlingerne er entydige`() {
+    fun `standardhandlingerne er neutrale`() {
         show()
 
-        compose.onNodeWithText("Next set").assertIsDisplayed()
+        compose.onNodeWithText("Next").assertIsDisplayed()
         compose.onNodeWithText("Done").assertIsDisplayed()
+        compose.onAllNodesWithText("Next set").assertCountEquals(0)
         compose.onAllNodesWithText("NEXT").assertCountEquals(0)
         compose.onAllNodesWithText("DONE").assertCountEquals(0)
+    }
+
+    @Test
+    fun `log-fladen kan kalde naeste handling naeste saet`() {
+        show(defaultConfig().copy(nextLabel = "Next set"))
+
+        compose.onNodeWithText("Next set").assertIsDisplayed()
     }
 }

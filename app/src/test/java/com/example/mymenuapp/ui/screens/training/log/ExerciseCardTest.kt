@@ -26,6 +26,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -106,11 +107,14 @@ class ExerciseCardTest {
     fun `langt navn klippes ikke for at holde paa udstyret`() {
         show(item("Incline Dumbbell Press", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
 
-        val name = compose.onNodeWithText("Incline Dumbbell Press", useUnmergedTree = true)
+        val name = layoutOf(compose.onNodeWithText("Incline Dumbbell Press", useUnmergedTree = true))
+        val meta = layoutOf(compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true))
         assertFalse(
             "Navnet blev klippet, mens 'Machine · Hammer Strength' stod på samme linje (UI-03)",
-            layoutOf(name).hasVisualOverflow
+            name.hasVisualOverflow
         )
+        assertEquals("Navnet skal ikke vige for udstyret (UI-03)", 1, name.lineCount)
+        assertTrue("Udstyret skal vige før navnet (UI-03)", meta.hasVisualOverflow)
     }
 
     @Test

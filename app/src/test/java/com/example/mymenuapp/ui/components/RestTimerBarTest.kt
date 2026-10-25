@@ -41,7 +41,7 @@ class RestTimerBarTest {
     }
 
     @Test
-    fun `minus 30 og plus 30 har samme affordance og DESIGN-hoejde`() {
+    fun `minus 30 og plus 30 har samme hoejde og er klikbare`() {
         show()
 
         val minus = compose.onNodeWithText("−30").assertHeightIsAtLeast(56.dp).assertHasClickAction()

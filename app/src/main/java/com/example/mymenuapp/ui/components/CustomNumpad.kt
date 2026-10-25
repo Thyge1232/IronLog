@@ -56,7 +56,8 @@ data class NumpadConfig(
     val echoContext: String? = null,
     val showNextButton: Boolean = true,
     val showDoneButton: Boolean = true,
-    val nextLabel: String = "Next set",
+    /** Neutral: builder NEXT goes to the next field, not the next set (UI-04). */
+    val nextLabel: String = "Next",
     val doneLabel: String = "Done",
     val onKeyPress: (String) -> Unit,
     val onBackspace: () -> Unit,
