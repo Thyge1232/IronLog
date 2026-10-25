@@ -16,7 +16,7 @@ En plan er en **arbejdsordre**: en session eller subagent uden denne samtale ska
    - Opdel status i tre lister: **Kører** (`fil:linje` + kaldsvej fra skærmen og ned), **Målt** (testtal fra `docs/baseline.md`, portstatus), **Vides ikke / `[UMÅLT]`**.
    - **Færdig når:** tabellen `Område | Status | fil:linje | Kommando/kilde` er udfyldt, og relevante `owner_decisions.md`-poster er citeret.
 
-2. **Del i faser og trin efter afhængigheder.**
+2. **Del i faser og trin efter afhængigheder.** Højst **3 spor pr. bølge**; flere fund fordeles på de samme tre grene. (Målt 2026-10-25: 7 spor gav 7 reviewere, 2 merge-konflikter og en ekstra fix-runde for samme kode.)
    - Én fase = ét formål i én sætning UDEN *"og"*.
    - Hvert trin har fire faste felter:
      - **Artefakt:** eksakte filstier (`Fil.kt`, testklasse, hovedbog) — *"undersøgt"* er ikke et artefakt.
