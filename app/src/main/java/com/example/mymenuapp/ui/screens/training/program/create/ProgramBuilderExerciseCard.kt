@@ -52,7 +52,7 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
-import com.example.mymenuapp.ui.components.formatComputedKg
+import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.formatRpeText
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -348,7 +348,7 @@ private fun ExerciseSlotEditSheet(
 ) {
     val haptic = LocalHapticFeedback.current
     val lockedSetsValue = backoffCount?.let { "${slot.sets} + $it B" } ?: slot.sets
-    val stepLabel = formatComputedKg(slot.preferredIncrementKg.toDouble())
+    val stepLabel = fmtInc(slot.preferredIncrementKg)
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,

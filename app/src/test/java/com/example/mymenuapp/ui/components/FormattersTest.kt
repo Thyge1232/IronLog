@@ -34,6 +34,13 @@ class FormattersTest {
     }
 
     @Test
+    fun `increment keeps its decimals and never a thousands separator`() {
+        assertEquals("1.25", fmtInc(1.25f))
+        assertEquals("2.5", fmtInc(2.5f))
+        assertEquals("1000", fmtInc(1_000f))
+    }
+
+    @Test
     fun `weight drops the trailing zero and groups thousands with Locale US`() {
         assertEquals("7,243", formatWeight(7_243.0))
         assertEquals("1,240.5", formatWeight(1_240.5))
