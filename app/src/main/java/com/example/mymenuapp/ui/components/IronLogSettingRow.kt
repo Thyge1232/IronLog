@@ -15,18 +15,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 
 /** Én grammatik for en indstilling: ikon, label, undertitel og en trailing-slot. */
 @Composable
 internal fun IronLogSettingRow(
-    icon: ImageVector,
+    icon: ImageVector? = null,
     label: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    titleStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+    subtitleStyle: TextStyle = MaterialTheme.typography.bodySmall,
+    minHeight: Dp = SecondaryActionHeight,
     onClickLabel: String? = null,
     onClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit
@@ -34,7 +39,7 @@ internal fun IronLogSettingRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = SecondaryActionHeight)
+            .heightIn(min = minHeight)
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
@@ -45,17 +50,19 @@ internal fun IronLogSettingRow(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.width(10.dp))
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyMedium,
+                style = titleStyle,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
@@ -64,7 +71,7 @@ internal fun IronLogSettingRow(
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = subtitleStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
