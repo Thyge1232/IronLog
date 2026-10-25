@@ -33,6 +33,7 @@ import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.navigationBlue
 import com.example.mymenuapp.ui.theme.perform
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -116,13 +117,13 @@ fun DateStrip(
                                 modifier = Modifier
                                     .align(Alignment.TopEnd)
                                     .size(16.dp)
-                                    .background(scheme.primary, CircleShape),
+                                    .background(navigationBlue, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Lucide.Check,
                                     contentDescription = null,
-                                    tint = scheme.onPrimary,
+                                    tint = scheme.surface,
                                     modifier = Modifier.size(12.dp)
                                 )
                             }

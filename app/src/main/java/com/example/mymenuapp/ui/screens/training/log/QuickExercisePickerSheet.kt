@@ -294,6 +294,8 @@ fun QuickExercisePickerSheet(
                                 (equipFilter == null || meta.exercise.equipment == equipFilter)
                         }
                     }
+                    val onlyReplacing = isSwapMode && allExercises.isNotEmpty() &&
+                        allExercises.all { it.exercise.id == replacing?.id }
                     if (filteredExercises.isEmpty()) {
                         Box(
                             modifier = Modifier.fillMaxSize(),
@@ -304,6 +306,8 @@ fun QuickExercisePickerSheet(
                                     searchQuery.isNotBlank() -> "No matches in ${
                                         muscleGroup.name.replace("_", " ")
                                     }"
+
+                                    onlyReplacing -> "${replacing?.name} is the only exercise in this group"
 
                                     selectedEquipment != null -> "No ${
                                         selectedEquipment?.name?.replace("_", " ")?.lowercase()

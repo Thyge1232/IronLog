@@ -13,6 +13,7 @@ import com.example.mymenuapp.ui.screens.training.log.QuickExercisePickerSheet
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -52,21 +53,22 @@ class QuickExercisePickerScreenshotTest {
         lastReps = lastReps
     )
 
+    private fun chestRows() = persistentListOf(
+        exercise(1, "Bench Press", EquipmentType.BARBELL, 97.5, 6),
+        exercise(2, "Incline DB Press", EquipmentType.DUMBBELL, 34.0, 10),
+        exercise(3, "Cable Fly", EquipmentType.CABLE, 20.0, 12),
+        exercise(4, "Chest Press", EquipmentType.MACHINE, 60.0, 10, brand = "Hammer Strength"),
+        exercise(5, "Dips", EquipmentType.BODYWEIGHT)
+    )
+
     private fun show(
         dark: Boolean,
         selectedIds: ImmutableSet<Long> = persistentSetOf(1L, 2L),
         isSwapMode: Boolean = false,
-        replacing: Exercise? = null
+        replacing: Exercise? = null,
+        rows: ImmutableList<ExerciseDao.ExerciseWithMeta> = chestRows()
     ) {
-        val exercises = persistentMapOf(
-            MuscleGroup.CHEST to persistentListOf(
-                exercise(1, "Bench Press", EquipmentType.BARBELL, 97.5, 6),
-                exercise(2, "Incline DB Press", EquipmentType.DUMBBELL, 34.0, 10),
-                exercise(3, "Cable Fly", EquipmentType.CABLE, 20.0, 12),
-                exercise(4, "Chest Press", EquipmentType.MACHINE, 60.0, 10, brand = "Hammer Strength"),
-                exercise(5, "Dips", EquipmentType.BODYWEIGHT)
-            )
-        )
+        val exercises = persistentMapOf(MuscleGroup.CHEST to rows)
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 QuickExercisePickerSheet(
@@ -96,6 +98,29 @@ class QuickExercisePickerScreenshotTest {
     fun `picker dark`() {
         show(dark = true)
         captureScreenRoboImage("src/test/screenshots/picker-dark.png")
+    }
+
+    @Test
+    fun `picker only replaced light`() {
+        onlyReplaced(dark = false)
+        captureScreenRoboImage("src/test/screenshots/picker-only-replaced-light.png")
+    }
+
+    @Test
+    fun `picker only replaced dark`() {
+        onlyReplaced(dark = true)
+        captureScreenRoboImage("src/test/screenshots/picker-only-replaced-dark.png")
+    }
+
+    private fun onlyReplaced(dark: Boolean) {
+        val replaced = exercise(1, "Bench Press", EquipmentType.BARBELL, 97.5, 6)
+        show(
+            dark = dark,
+            selectedIds = persistentSetOf(),
+            isSwapMode = true,
+            replacing = replaced.exercise,
+            rows = persistentListOf(replaced)
+        )
     }
 
     @Test
