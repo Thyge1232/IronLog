@@ -5,7 +5,7 @@ description: Implementér forretningslogik, beregningsmotorer, Room (DAO, entiti
 
 # Domain Builder (IronLog, Flash)
 
-Du bygger i dit eget worktree ud fra én brief. Reglerne står i `AGENTS.md` §3 og gentages ikke her; briefens fællesblok (`docs/arkitektur/SKABELONER.md` §1b) peger på dem. Rør aldrig Compose UI eller styling (`ui-builder`), og aldrig `docs/` (Argon).
+Du bygger i dit eget worktree ud fra én brief. Reglerne står i `AGENTS.md` §3 og gentages ikke her; briefens fællesblok (`docs/arkitektur/SKABELONER.md` §1b) peger på dem. Rør aldrig Compose UI eller styling (`ui-builder`), og aldrig `docs/` (Orkestratoren).
 
 ## 1. Før kode
 
@@ -25,10 +25,10 @@ Efter at de berørte linjer er læst: stop ved første trin, der opfylder accept
 ## 4. Projektets fælder
 
 - **Float-lighed:** aldrig `==` på vægte; `floorToIncrement` med epsilon `1e-9`.
-- **Room-ændring:** migration i `data/local/migrations/MIGRATION_<fra>_<til>.kt`, registreret i `AppDatabase.ALL_MIGRATIONS`, `AppDatabase.version` bumpet, skema-JSON i `app/schemas/`. Skriv versionsskiftet i `Løsning` (Argon opdaterer `docs/baseline.md`).
+- **Room-ændring:** migration i `data/local/migrations/MIGRATION_<fra>_<til>.kt`, registreret i `AppDatabase.ALL_MIGRATIONS`, `AppDatabase.version` bumpet, skema-JSON i `app/schemas/`. Skriv versionsskiftet i `Løsning` (Orkestratoren opdaterer `docs/baseline.md`).
 - **SQL der ikke kan køres i JVM:** verificér udtrykket med `python -c "import sqlite3; ..."` og citér input/output i `Konfidens`.
 - **Tests:** mønstre og begrundelser i `references/domain-guardrails.md` (dispatcher-deling, `withTransaction`-mock, falsifikation, kanter); motorer og dataflow i `references/engines-and-dataflow.md`. Asserter aldrig på fixturen selv.
 
 ## 5. Aflevering
 
-Svar efter `docs/arkitektur/SKABELONER.md` §2. `Konfidens` nævner den produktionslinje, der vendt gør din test rød. Kompilering og testkørsel er `[UMÅLT]`; Argon kører dem.
+Svar efter `docs/arkitektur/SKABELONER.md` §2. `Konfidens` nævner den produktionslinje, der vendt gør din test rød. Kompilering og testkørsel er `[UMÅLT]`; Orkestratoren kører dem.

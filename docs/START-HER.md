@@ -1,12 +1,12 @@
 # Status ved sessionsskifte (`overlevering`)
 
-Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Argon = orkestratoren = DeepSeek i en interaktiv opencode-session (ejer 2026-10-25; `AGENTS.md` *Subagenter og modeller*); builders og reviewere = nye `opencode run`-sessioner (skill `skriv-brief` §Opencode); skills læses fra `.agents/skills/<navn>/SKILL.md`. Alle faste regler og stier står i `AGENTS.md`.
+Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Orkestratoren = den ledende session (roller og modeller: `AGENTS.md` *Subagenter og modeller*); builders og reviewere = nye `opencode run`-sessioner (skill `skriv-brief` §Opencode); skills læses fra `.agents/skills/<navn>/SKILL.md`. Alle faste regler og stier står i `AGENTS.md`.
 
 ## 0. Status ved sessionsskifte, 2026-10-25 (C2 landet; næste: ejer-test → oprydning)
 
 - **Stand & Worktrees:** `main` @ denne commit, `redesign` @ `54b559a` (ingen pushet). Ingen agent-worktrees. Mapperester til manuel sletning: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`, `E:/ironlog-t-afbrudt` (sti for lang). Goldens-kopi til ejeren: `E:/ironlog-goldens` (mørk/lys/andet, stand `19083f9`).
 - **Testtal & Porte:** `redesign` @ `19083f9`: `tests=1112 suites=110 failures=0`; compile, `assembleDebug`, `verifyDesign`, `verifyRoborazziDebug` grønne efter 19 re-recordede goldens. `main` 1101/106 (uændret kode).
-- **Udført:** C2 (#35) landet: `c2-log` (udvidet kort skjuler bundbar/ugestribe, kompakt timer, SET-kolonne), `c2-builder` (fulde dagnavne, back-off-tekst, bibliotek uden muskler; Argon-fix `8064a38` efter reviewer-misforståelse), `t-afbrudt` (uudført øvelse ændrer hverken mål eller tæller; mutation → 1 rød); #36 ejer-interview.
+- **Udført:** C2 (#35) landet: `c2-log` (udvidet kort skjuler bundbar/ugestribe, kompakt timer, SET-kolonne), `c2-builder` (fulde dagnavne, back-off-tekst, bibliotek uden muskler; orkestratorrettelse `8064a38` efter reviewer-misforståelse), `t-afbrudt` (uudført øvelse ændrer hverken mål eller tæller; mutation → 1 rød); #36 ejer-interview.
 
 ## Åbent / Næste handling
 
@@ -19,7 +19,7 @@ Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Argon = orkestratore
 
 ## Nye fælder
 
-- `[UMÅLT]` opencode-Argon: `skriv-brief` §Opencode forudsætter Claude Codes `run_in_background` + færdig-notifikation; fra opencode måles først, hvordan et `opencode run`-spor køres i baggrunden og følges (`python tools/oc-watch.py`).
+- `[UMÅLT]` opencode-orkestratoren: `skriv-brief` §Opencode forudsætter Claude Codes `run_in_background` + færdig-notifikation; fra opencode måles først, hvordan et `opencode run`-spor køres i baggrunden og følges (`python tools/oc-watch.py`).
 - Flash-`testing` skrev en tautologisk repository-test og ugyldige MockK-kald (`fourthArg`, `import io.mockk.capture`): kør testklassen + én mutation før review. Xiaomi: `installDebug` kræver "Installér via USB" + tryk på telefonen. Python/PIL tager ikke `/c/...`-stier → brug `C:/...`.
 - `FontVariation`/`Font(variationSettings=)` kræver `@OptIn(ExperimentalTextApi::class)` (compile-fejl; reviewer påstod modsat, runde T1b).
 - `git worktree remove --force` sletter selv mappen; `rm -rf /e/ironlog-<x>` blokeres → ejeren sletter `E:\ironlog-sl-shell`, `E:\ironlog-datestrip` (uden `.git`).

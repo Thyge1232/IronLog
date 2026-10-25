@@ -28,4 +28,4 @@ Du har ingen kontekst ud over briefen (`docs/arkitektur/SKABELONER.md` §7). Bui
 - FAIL kun ved fundamentalt forfejlet arkitektur eller svækkede tests.
 
 ## 4. Aflevering
-`SKABELONER.md` §8. Skriv alle fund ud med `fil:linje` (også rettede), så Argon kan sammenligne.
+`SKABELONER.md` §8. Skriv alle fund ud med `fil:linje` (også rettede), så Orkestratoren kan sammenligne.

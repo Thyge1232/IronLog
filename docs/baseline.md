@@ -4,15 +4,15 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 ## 1. Unit- og Screenshot-tests (`./gradlew printTestCount`)
 
-- **Parallel-regel:** En subagent på en gren skriver kun sin delta (`+N` / `-N`); **Argon** måler og skriver det absolutte tal på `main` efter merge og `./gradlew testDebugUnitTest printTestCount` (`results just now`).
+- **Parallel-regel:** En subagent på en gren skriver kun sin delta (`+N` / `-N`); **Orkestratoren** måler og skriver det absolutte tal på `main` efter merge og `./gradlew testDebugUnitTest printTestCount` (`results just now`).
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
-| 2026-10-23 | **1101** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Argon efter Fase 0 spor C, F (+13: `LoggingRepositoryTest` +7, `WorkoutSessionPageTest` +1, `BackupRepositoryTest` +3, `UserPreferencesRepositoryTest` +2; `failures=0`, 0 ændrede goldens, `results just now`). |
-| 2026-10-23 | **1088** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Argon efter Fase 0 spor A, B, D, E (+10: `WorkoutSessionPageTest` +3, `AnalyticsViewModelTest` +2, `AiExportViewModelTest` +4, `MuscleTargetEditorSheetTest` +1; `failures=0`, 0 ændrede goldens, `results just now`). |
-| 2026-10-23 | **1078** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount` | Argon efter Fase 0 trin 0.2 (+17 karakteriseringstests: `BlockTypeTest` +1, `ProgressionEngineTest` +2, `LoggingRepositoryTest` +5, `WorkoutSessionPageTest` +9; `failures=0`, 0 ændrede goldens, `results just now`). |
-| 2026-10-22 | **1061** | 106 | `./gradlew verifyRoborazziDebug printTestCount` | Argon efter re-record af 68 goldens (ejer 2026-10-22: baseline før redesign-fase 0; `failures=0`, `results just now`). |
-| 2026-10-22 | **1061** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Argon efter SL runde 2 + MN-05 (+2 `MuscleTargetEditorSheetTest`; `failures=69` = 68 goldens §3 + 1 unit `QuickExercisePickerSheetTest` matcher → rettet, klassen grøn; `results just now`). |
+| 2026-10-23 | **1101** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren efter Fase 0 spor C, F (+13: `LoggingRepositoryTest` +7, `WorkoutSessionPageTest` +1, `BackupRepositoryTest` +3, `UserPreferencesRepositoryTest` +2; `failures=0`, 0 ændrede goldens, `results just now`). |
+| 2026-10-23 | **1088** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren efter Fase 0 spor A, B, D, E (+10: `WorkoutSessionPageTest` +3, `AnalyticsViewModelTest` +2, `AiExportViewModelTest` +4, `MuscleTargetEditorSheetTest` +1; `failures=0`, 0 ændrede goldens, `results just now`). |
+| 2026-10-23 | **1078** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount` | Orkestratoren efter Fase 0 trin 0.2 (+17 karakteriseringstests: `BlockTypeTest` +1, `ProgressionEngineTest` +2, `LoggingRepositoryTest` +5, `WorkoutSessionPageTest` +9; `failures=0`, 0 ændrede goldens, `results just now`). |
+| 2026-10-22 | **1061** | 106 | `./gradlew verifyRoborazziDebug printTestCount` | Orkestratoren efter re-record af 68 goldens (ejer 2026-10-22: baseline før redesign-fase 0; `failures=0`, `results just now`). |
+| 2026-10-22 | **1061** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren efter SL runde 2 + MN-05 (+2 `MuscleTargetEditorSheetTest`; `failures=69` = 68 goldens §3 + 1 unit `QuickExercisePickerSheetTest` matcher → rettet, klassen grøn; `results just now`). |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
