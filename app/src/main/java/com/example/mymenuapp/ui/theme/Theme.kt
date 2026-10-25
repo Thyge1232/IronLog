@@ -74,10 +74,18 @@ val warningContainer: Color
 val onWarningContainer: Color
     @Composable get() = if (isDark) OnWarningContainerDark else OnWarningContainerLight
 
+// Navigation og aktiv/valgt tilstand er dæmpet blå (docs/redesign/owner_decisions.md #37).
+val NavigationBlueLight = Color(0xFF2F5A86)
+val NavigationBlueDark = Color(0xFF9DBAD8)
+
+val navigationBlue: Color
+    @Composable get() = if (isDark) NavigationBlueDark else NavigationBlueLight
+
 val activeCell: Color
     @Composable get() = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.10f)
 
 private val LightColorScheme = lightColorScheme(
+    // Primær handling = fuld mætning (docs/redesign/owner_decisions.md #37).
     primary = Color(0xFF1560D0),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFDCE9FF),
@@ -117,6 +125,7 @@ private val LightColorScheme = lightColorScheme(
 )
 
 private val DarkColorScheme = darkColorScheme(
+    // Primær handling = fuld mætning (docs/redesign/owner_decisions.md #37).
     primary = Color(0xFF4C9AFF),
     onPrimary = Color(0xFF04203F),
     primaryContainer = Color(0xFF0E2A4A),
@@ -284,17 +293,23 @@ val IronLogDataLabel: TextStyle
 val IronLogSheetSubtitle: TextStyle
     @Composable get() = MaterialTheme.typography.bodyMedium
 
+// Tre funktionelle radietrin: gruppe 16, handling 12, input 8 (DESIGN.md §Spacing & radius).
+val GroupShape = RoundedCornerShape(16.dp)
+val ActionShape = RoundedCornerShape(12.dp)
+val InputShape = RoundedCornerShape(8.dp)
+
 private val IronLogShapes = androidx.compose.material3.Shapes(
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(28.dp)
+    extraSmall = InputShape,
+    small = InputShape,
+    medium = ActionShape,
+    large = GroupShape
 )
 
 val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 val DialogShape = RoundedCornerShape(28.dp)
 val PillShape = RoundedCornerShape(999.dp)
-val SheetSectionShape = RoundedCornerShape(16.dp)
-val SetCellShape = RoundedCornerShape(12.dp)
+val SheetSectionShape = GroupShape
+val SetCellShape = InputShape
 val TimerBarShape = RoundedCornerShape(32.dp)
 val SheetGutter = 20.dp
 
