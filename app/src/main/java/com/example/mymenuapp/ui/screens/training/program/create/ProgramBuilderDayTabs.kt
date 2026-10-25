@@ -143,8 +143,7 @@ private fun DayTab(
     onMoveForward: () -> Unit,
     onRename: (String) -> Unit,
     onToggleRestDay: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier
+    onDelete: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
     var showRename by rememberSaveable { mutableStateOf(false) }
@@ -162,7 +161,7 @@ private fun DayTab(
     }
 
     Box(
-        modifier = modifier
+        modifier = Modifier
             .bringIntoViewRequester(bringIntoViewRequester)
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
@@ -318,13 +317,12 @@ private fun DayTab(
 private fun AddDayTab(
     onClick: () -> Unit,
     shape: Shape,
-    isFirst: Boolean,
-    modifier: Modifier = Modifier
+    isFirst: Boolean
 ) {
     val outline = MaterialTheme.colorScheme.outline
     val dash = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 8f)) }
     Box(
-        modifier = modifier
+        modifier = Modifier
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
             .clip(shape)

@@ -156,10 +156,14 @@ fun ExerciseLibraryRow(
     } else meta.exercise.name
 
     val metaLabel = if (variantOf == null) {
-        listOfNotNull(
-            meta.exercise.equipment?.displayName(),
-            meta.exercise.brand?.takeIf { it.isNotBlank() }
-        ).joinToString(" · ").ifEmpty { null }
+        (
+            listOfNotNull(
+                meta.exercise.equipment?.displayName(),
+                meta.exercise.brand?.takeIf { it.isNotBlank() }
+            ) +
+                meta.exercise.primaryMuscles.map { it.displayName() } +
+                meta.exercise.secondaryMuscles.map { it.displayName() }
+            ).joinToString(" · ").ifEmpty { null }
     } else null
 
     val rowModifier = if (variantOf != null) {
