@@ -582,7 +582,10 @@ private fun StepperButton(
 }
 
 internal fun prescriptionText(slot: ExerciseSlotDraft, backoffCount: Int?): String {
-    val sets = if (backoffCount != null) "1 + $backoffCount" else "${slot.sets} × ${slot.reps}"
+    val sets = if (backoffCount != null) {
+        val backOffs = if (backoffCount == 1) "back-off" else "back-offs"
+        "${slot.sets} × ${slot.reps} + $backoffCount $backOffs"
+    } else "${slot.sets} × ${slot.reps}"
     val load = slot.weight.takeIf { it.isNotBlank() }?.let { "$it kg" }
     return listOfNotNull("$sets @ ${slot.rpe}", load).joinToString(" · ")
 }

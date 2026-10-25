@@ -29,7 +29,20 @@ class ProgramBuilderCardTextTest {
             weight = "100"
         )
 
-        assertEquals("1 + 2 @ 7.5 · 100 kg", prescriptionText(slot, backoffCount = 2))
+        assertEquals("1 × 5 + 2 back-offs @ 7.5 · 100 kg", prescriptionText(slot, backoffCount = 2))
+    }
+
+    @Test
+    fun `a single back-off is written in the singular`() {
+        val slot = ExerciseSlotDraft(
+            exerciseId = 1L,
+            sets = "1",
+            reps = "5",
+            rpe = "8.5",
+            weight = "130"
+        )
+
+        assertEquals("1 × 5 + 1 back-off @ 8.5 · 130 kg", prescriptionText(slot, backoffCount = 1))
     }
 
     @Test
