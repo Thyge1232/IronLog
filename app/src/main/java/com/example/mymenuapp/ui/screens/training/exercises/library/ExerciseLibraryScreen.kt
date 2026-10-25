@@ -1,13 +1,12 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
-import com.example.mymenuapp.nav.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,15 +23,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,12 +65,13 @@ import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
+import com.example.mymenuapp.ui.components.IronLogSheetSearchField
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
-import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
@@ -84,6 +83,7 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.composables.icons.lucide.Filter
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Settings
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -167,41 +167,22 @@ fun ExerciseLibraryScreen(
                         }
                     )
                 } else {
-                    CompactIndustrialTopBar(
-                        title = "Exercises",
-                        onBack = onBack,
-                        actions = { SettingsTopBarAction(onClick = onOpenSettings) }
+                    LibraryHeader(
+                        onBack = onBack.takeIf { isBatchAddMode },
+                        onOpenSettings = onOpenSettings
                     )
                 }
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surface)
                         .padding(horizontal = ScreenPadding, vertical = 8.dp)
                 ) {
-                    // #11: søg = skærmens primære anker, ≥56dp.
-                    IronLogTextField(
+                    IronLogSheetSearchField(
                         value = searchQuery,
                         onValueChange = viewModel::onSearchQueryChanged,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = PrimaryActionHeight),
-                        emphasizedBorder = true,
-                        placeholder = {
-                            Text(
-                                "Search exercise library",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        leadingIcon = { Icon(Icons.Default.Search, null) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear search")
-                                }
-                            }
-                        }
+                        placeholder = "Search exercises",
+                        height = PrimaryActionHeight
                     )
                     Spacer(Modifier.height(8.dp))
                     LazyRow(
@@ -210,13 +191,13 @@ fun ExerciseLibraryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .scrollAwareFadeEdges(
-                                MaterialTheme.colorScheme.surface,
+                                MaterialTheme.colorScheme.background,
                                 canScrollLeft,
                                 canScrollRight
                             )
                     ) {
                         item {
-                            val muscleLabel = uiState.filterMuscle?.displayName() ?: "All"
+                            val muscleLabel = uiState.filterMuscle?.displayName() ?: "All muscles"
                             IronLogFilterChip(
                                 selected = uiState.filterMuscle != null,
                                 onClick = {
@@ -230,7 +211,7 @@ fun ExerciseLibraryScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                 },
-                                label = { Text("Muscle: $muscleLabel") }
+                                label = { Text(muscleLabel) }
                             )
                         }
                         item {
@@ -244,7 +225,7 @@ fun ExerciseLibraryScreen(
                                     Icon(
                                         if (uiState.filterFavoritesOnly) Icons.Default.Star else Icons.Default.StarBorder,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(18.dp)
                                     )
                                 },
                                 label = { Text("Favorites") }
@@ -288,20 +269,17 @@ fun ExerciseLibraryScreen(
                         }
                     }
                 }
-                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
             }
         },
         floatingActionButton = {
             if (!selectionMode) {
-                // #10: tonal FAB (primaryContainer), konsistent med MY PROGRAMS.
                 IronLogExtendedFab(
                     expanded = fabExpanded,
                     onClick = onAddExerciseClick,
                     text = {
                         Text(
-                            "Create Exercise",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold
+                            "Create exercise",
+                            style = MaterialTheme.typography.labelLarge
                         )
                     },
                     icon = {
@@ -311,7 +289,7 @@ fun ExerciseLibraryScreen(
                             modifier = Modifier.size(20.dp)
                         )
                     },
-                    contentDescription = "Create Exercise",
+                    contentDescription = "Create exercise",
                     modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
                 )
             }
@@ -508,5 +486,59 @@ fun ExerciseLibraryScreen(
             },
             onDismiss = { viewModel.closeBrandPicker() }
         )
+    }
+}
+
+@Composable
+private fun LibraryHeader(
+    onBack: (() -> Unit)?,
+    onOpenSettings: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                start = if (onBack == null) ScreenPadding else 8.dp,
+                top = 16.dp,
+                end = 8.dp,
+                bottom = 8.dp
+            ),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+        Text(
+            text = "Exercises",
+            style = MaterialTheme.typography.displaySmall,
+            modifier = Modifier.weight(1f)
+        )
+        Box {
+            IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.Default.MoreVert,
+                    contentDescription = "More options",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Settings") },
+                    leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
+                    onClick = {
+                        showMenu = false
+                        onOpenSettings()
+                    }
+                )
+            }
+        }
     }
 }

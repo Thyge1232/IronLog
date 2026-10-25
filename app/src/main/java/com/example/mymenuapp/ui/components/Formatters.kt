@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.components
 
 import com.example.mymenuapp.data.local.ExerciseDao
+import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import java.time.Instant
 import java.time.LocalDate
@@ -75,4 +76,8 @@ internal fun muscleShortCode(muscle: MuscleGroup): String = when (muscle) {
 
 /** "CHEST" → "Chest" — display-label. Regel 28: eksplicit Locale. */
 internal fun MuscleGroup.displayName(): String =
+    name.lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+
+/** "MACHINE" → "Machine" — display-label. Regel 28: eksplicit Locale. */
+internal fun EquipmentType.displayName(): String =
     name.lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }

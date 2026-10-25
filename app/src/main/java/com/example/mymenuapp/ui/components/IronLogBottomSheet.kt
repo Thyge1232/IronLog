@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
@@ -210,20 +211,21 @@ internal fun IronLogSelectableRow(
     }
 }
 
-/** Søgefelt i sheet: 48dp pill på sektionsfyld, uden kant; ryd-knap når feltet har tekst. */
+/** Søgefelt: pill på surfaceContainerHighest uden kant; ryd-knap når feltet har tekst. */
 @Composable
 internal fun IronLogSheetSearchField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search"
+    placeholder: String = "Search",
+    height: Dp = SecondaryActionHeight
 ) {
     val colors = MaterialTheme.colorScheme
-    val fieldColor = SheetSectionContainer
+    val fieldColor = colors.surfaceContainerHighest
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth().height(48.dp),
+        modifier = modifier.fillMaxWidth().height(height),
         textStyle = MaterialTheme.typography.bodyMedium.copy(color = colors.onSurface),
         singleLine = true,
         cursorBrush = SolidColor(colors.primary),

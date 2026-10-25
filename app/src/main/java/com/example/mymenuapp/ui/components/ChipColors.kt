@@ -54,20 +54,6 @@ internal fun ironLogChipColors(): SelectableChipColors =
         disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
-@Composable
-internal fun ironLogSecondaryChipColors(): SelectableChipColors =
-    FilterChipDefaults.filterChipColors(
-        containerColor = Color.Transparent,
-        labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-        selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        selectedTrailingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        disabledSelectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-
 // Fluebenet ejes af komponenten: kaldesteder må kun sende leadingIcon til ikoner, der ikke er et flueben.
 private val ChipCheckIconSize = 18.dp
 

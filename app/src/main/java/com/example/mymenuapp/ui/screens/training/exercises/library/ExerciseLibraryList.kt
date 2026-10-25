@@ -20,10 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenuItem
@@ -56,7 +53,6 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import java.util.Locale
 import androidx.compose.foundation.lazy.LazyListScope
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -160,15 +156,14 @@ fun ExerciseLibraryRow(
     } else meta.exercise.name
 
     val metaLabel = if (variantOf == null) {
-        meta.exercise.equipment?.let { equip ->
-            val equipName =
-                equip.name.replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase(Locale.ENGLISH) }
-            buildString {
-                append(equipName)
+        (
+            listOfNotNull(
+                meta.exercise.equipment?.displayName(),
                 meta.exercise.brand?.takeIf { it.isNotBlank() }
-                    ?.let { brand -> append(" · $brand") }
-            }
-        }
+            ) +
+                meta.exercise.primaryMuscles.map { it.displayName() } +
+                meta.exercise.secondaryMuscles.map { it.displayName() }
+            ).joinToString(" · ").ifEmpty { null }
     } else null
 
     val rowModifier = if (variantOf != null) {
@@ -383,7 +378,7 @@ private fun FlatVariantGroupRow(
     isSingleSelect: Boolean,
     onClick: () -> Unit
 ) {
-    val equipName = group.equipment?.name?.replace("_", " ")?.lowercase()?.replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+    val equipName = group.equipment?.displayName()
     val brandsPart = if (equipName != null) "$equipName · ${group.variants.size}\u00A0brands"
     else "${group.variants.size}\u00A0brands"
     val subtitle = if (selectedCount > 0) "$brandsPart · $selectedCount\u00A0selected" else brandsPart
