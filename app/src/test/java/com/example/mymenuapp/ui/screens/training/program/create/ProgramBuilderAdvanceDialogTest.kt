@@ -118,6 +118,25 @@ class ProgramBuilderAdvanceDialogTest {
     }
 
     @Test
+    fun `change block opens editing from the periodization sheet`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramPeriodizationSheet(
+                    current = weekOne.copy(weekInBlock = 4),
+                    onDismiss = {},
+                    onSave = { _, _, _ -> }
+                )
+            }
+        }
+
+        compose.onNodeWithText("Advance to Intensification week 1").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Change block…").performSemanticsAction(SemanticsActions.OnClick)
+
+        compose.onNodeWithText("Advance to Intensification week 1?").assertDoesNotExist()
+        compose.onNodeWithText("Apply block").assertExists()
+    }
+
+    @Test
     fun `block rollover changes only exercises on the block scheme`() {
         show(weekOne.copy(weekInBlock = 4))
 
