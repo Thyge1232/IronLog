@@ -686,6 +686,9 @@ fun ProgramPeriodizationSheet(
             },
             onDismiss = {
                 showAdvanceDialog = false
+            },
+            onEdit = {
+                showAdvanceDialog = false
                 editing = true
             }
         )

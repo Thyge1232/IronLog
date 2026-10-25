@@ -13,14 +13,16 @@ import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 internal fun AdvancePeriodizationDialog(
     current: ProgramPeriodization,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit
 ) {
     IronLogConfirmDialog(
         title = "${advanceLabel(current)}?",
         body = advanceBody(current),
         confirmLabel = advanceConfirmLabel(current),
         onConfirm = onConfirm,
-        onDismiss = onDismiss,
+        onDismiss = onEdit,
+        onDismissRequest = onDismiss,
         dismissLabel = if (current.isLastWeekInBlock) "Change block…" else "Change week…",
         destructive = false,
         icon = Lucide.CalendarArrowUp
@@ -49,8 +51,12 @@ private fun advanceBody(current: ProgramPeriodization): String {
     } else {
         "${next.backoffSets} × ${formatPercent(next.backoffPercent * 100)} back-offs"
     }
-    return "Completes ${current.blockType.displayName} (week ${current.weekInBlock}) and begins " +
-        "${current.nextBlockType.displayName} (week ${current.nextWeekInBlock}). Only exercises on the " +
+    val nextWeek = if (current.isLastWeekInBlock) {
+        "${current.nextBlockType.displayName} week ${current.nextWeekInBlock}"
+    } else {
+        "week ${current.nextWeekInBlock}"
+    }
+    return "${current.blockType.displayName} week ${current.weekInBlock} → $nextWeek. Only exercises on the " +
         "block scheme change: volume ×${formatMultiplier(current.weekConfig.volumeMultiplier)} → " +
         "×${formatMultiplier(next.volumeMultiplier)}, top-set RPE ${formatRpe(current.weekConfig.baseRpe)} → " +
         "${formatRpe(next.baseRpe)}, $backoffs. HIT, straight sets, manual, custom and double " +
