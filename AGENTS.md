@@ -47,19 +47,19 @@ Skill-listen og udløserne er skillenes `description` (Claude Code viser dem; ki
 - **Stram kommunikation via `docs/arkitektur/SKABELONER.md`:**
   - **Brief (§1, §7, §9; skill `skriv-brief`):** kun filstier og linjeintervaller (`Fil.kt:120-160`), aldrig rå kodeblokke; regler og lofter henvises til, gentages ikke.
   - **Aflevering (§2 / `levering-og-efterproevning`; review-dom §8):** kun skabelonens faste felter; lofterne står i skabelonens overskrift.
-- **Ingen fletning uden frisk reviewer (`laeg-agentarbejde-ind`, `ux-qa`):** hver `agents/<slug>`-gren reviewes af en NY Argon-subagent med ren kontekst, der selv retter og committer konkrete småfejl på grenen; kun fundamentalt forfejlet arkitektur afvises.
+- **Ingen fletning uden frisk reviewer (`laeg-agentarbejde-ind`, `ux-qa`):** hver `agents/<slug>`-gren reviewes af en NY reviewer-session med ren kontekst (model: *Subagenter og modeller*), der selv retter og committer konkrete småfejl på grenen; kun fundamentalt forfejlet arkitektur afvises.
 - **Reviewere fordeles efter målt diff (`git diff --stat main..agents/<slug>`):** grene samles, så hver frisk reviewer får ≤ ~800 ændrede linjer (typisk 2 grene, < ~100k tokens); en gren > ~600 linjer får egen reviewer. Hver gren reviewes stadig mod sin egen diff og committes på sin egen gren.
 - **Eksplicitte filstier ved commit (regel 18, 25):** brug aldrig `git add -u`, `git add -A` eller `/commit`-plugins. Kør altid `git diff --cached --name-status` før `git commit`. Ved afvist push: kør `git reflog` før nyt forsøg (regel 19b).
 
 ### Subagenter og modeller
 
-- **3-leddet pipeline (Argon Plan → Flash Build → Frisk Argon Review & Fix).** Regler og briefs nævner rollen; modellen står kun i tabellen:
+- **3-leddet pipeline (Argon Plan → Flash Build → Frisk Review & Fix).** Regler og briefs nævner rollen; modellen står kun i tabellen:
 
   | Rolle | Model i dag | Startes med | Ansvar |
   |---|---|---|---|
   | **Argon** (hovedsessionen) | Claude Opus (Claude Code) | brugeren | plan, briefs (`≤ 25 linjer`), worktrees, Gradle-porte i hovedtræet, fletning til `main` |
   | **Flash** (builder) | `opencode/deepseek-v4.1-flash-free#max` (ejer 2026-10-22); gratisgrænse → `opencode-go/deepseek-v4.1-flash` på saldoen (Go *Extra Usage*), intet loft på parallelle spor; ingen Nemotron (ejer 2026-10-24), ingen Sonnet-fallback (ejer 2026-10-23); Argon bygger aldrig selv | `opencode run` (`skriv-brief`) | al implementering, kommentar-sanering, tests, megafil-opdeling (`ui-builder`, `domain-builder`, `testing`) i eget worktree |
-  | **Frisk Argon** (reviewer & fixer) | Claude Opus ved UI mod tavlerne (K/S-rækker) og logik; Flash-modellen i ny opencode-session (aldrig builderens), når grenen kun ændrer tests, docs eller er ren flytning (køreplan R-rækker: ≤ ~100 ikke-flyttede linjer målt med `git diff --color-moved`, ingen af dem logik) (ejer 2026-10-25); `opslag` (Haiku) til søgning. | Agent-værktøjet (`model: opus`, baggrund) eller `opencode run` (brief §7) | uafhængig QA (`laeg-agentarbejde-ind`, `ux-qa`); retter og committer konkrete fejl selv på `agents/<slug>` |
+  | **Frisk reviewer** (reviewer & fixer) | Flash-modellen i ny opencode-session (aldrig builderens) på alle grene (ejer 2026-10-25, måling K1); Claude Opus kun når Flash-dommen er selvmodsigende, FAIL, eller grenen ændrer domænelogik uden rød mutation; `opslag` (Haiku) til søgning | `opencode run` (brief §7); Opus via Agent-værktøjet (`model: opus`, baggrund) | uafhængig QA (`laeg-agentarbejde-ind`, `ux-qa`); retter og committer konkrete fejl selv på `agents/<slug>` |
 
 - **Opencode:** kommando, flag, opfølgning med `-s` og afleveringsformat i skill `skriv-brief` §Opencode. Ingen text-del eller et svar uden de faste felter = ikke afleveret; rate-limit/kvote → samme session fortsættes med `-s <id> -m <fallback-model>` i samme worktree (Flash-rækken); gratiskvoten deles af parallelle spor.
   - **DeepSeek-output er en påstand:** samme friske Argon-review og fulde port efter fletning som enhver Flash-leverance.

@@ -118,10 +118,10 @@ Kun tabeller og målte tal (`ui-measure`). Ingen kodeblokke, ingen essays:
 
 ---
 
-## 7. Reviewer-Brief (`Argon → frisk Argon` via Agent-værktøjet `model: opus`, eller ny `opencode run`-session ved test-/docs-/flyttegrene (`AGENTS.md` *Subagenter og modeller*), maks. 20 linjer)
+## 7. Reviewer-Brief (`Argon → frisk reviewer`: ny `opencode run`-session; Opus kun efter `AGENTS.md` *Subagenter og modeller*, maks. 20 linjer)
 
 ```markdown
-Rolle: frisk Argon-reviewer & fixer (`AGENTS.md` er indlæst; læs den ikke igen). Læs kun diffen og de linjer, tjekkene nævner.
+Rolle: frisk reviewer & fixer (`AGENTS.md` er indlæst; læs den ikke igen). Læs kun diffen og de linjer, tjekkene nævner.
 Grene (<kun test | UI | domæne>; formål: <1 sætning + ID'er>):
 - `<worktree>` / `agents/<slug>`: `<filer>` (<+N tests / ændring>).
 Målt af Argon (gentag ikke): compile grøn; `<TestKlasse>` <N> grønne; mutation af <regel> gav <N> røde; detect_antipatterns <OK | hits>.
@@ -136,7 +136,7 @@ Aflevering: §8.
 
 ---
 
-## 8. Review-Dom (`frisk Argon → Argon`, maks. 15 linjer)
+## 8. Review-Dom (`frisk reviewer → Argon`, maks. 15 linjer)
 
 ```markdown
 | Gren | Dom | Rettelse (commit) | KRÆVER GRADLE |
