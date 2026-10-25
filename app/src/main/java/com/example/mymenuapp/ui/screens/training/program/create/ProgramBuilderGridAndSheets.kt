@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
@@ -255,7 +256,7 @@ internal fun stackRoundWarning(
     val misaligned = rem > 1e-4f && (increment - rem) > 1e-4f
     if (!misaligned) return null
     val rounded = (w / increment).roundToInt() * increment
-    return "≈ ${formatWeight(rounded.toDouble())} kg"
+    return "≈ ${formatComputedKg(rounded.toDouble())} kg"
 }
 
 @Composable

@@ -19,7 +19,7 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
-import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.formatWeightInput
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitEditorHost
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.SimpleDateFormat
@@ -508,7 +508,7 @@ class ProgramBuilderViewModel @Inject constructor(
                     val current = slot.weight.toFloatOrNull() ?: 0f
                     val newWeight = (current + step).coerceAtLeast(0f)
                     val rounded = (newWeight * 100).roundToInt() / 100f
-                    slot.copy(weight = formatWeight(rounded.toDouble()))
+                    slot.copy(weight = formatWeightInput(rounded.toDouble()))
                 }
                 SlotField.RPE -> {
                     val current = slot.rpe.toFloatOrNull() ?: 8.0f

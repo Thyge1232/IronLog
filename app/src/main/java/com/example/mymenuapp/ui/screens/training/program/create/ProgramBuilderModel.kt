@@ -13,7 +13,7 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.volume.DayInput
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.SlotInput
-import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.formatWeightInput
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.collections.immutable.ImmutableList
@@ -291,7 +291,7 @@ internal fun buildDayDrafts(
             equipment = exercise?.equipment?.name,
             sets = slot.targetSets.toString(),
             reps = slot.targetReps.toString(),
-            weight = slot.targetWeight?.let { formatWeight(it) } ?: "",
+            weight = slot.targetWeight?.let { formatWeightInput(it) } ?: "",
             rpe = slot.targetRpe?.toString() ?: "%.1f".format(
                 Locale.US, blockType.weekConfig(weekInBlock).baseRpe
             ),

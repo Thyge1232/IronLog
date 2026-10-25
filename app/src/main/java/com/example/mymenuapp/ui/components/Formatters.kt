@@ -17,6 +17,10 @@ internal fun fmtInc(v: Float): String =
 internal fun formatWeight(v: Double): String =
     String.format(Locale.US, "%,.3f", v).trimEnd('0').trimEnd('.')
 
+/** Redigerbart vægtfelt: samme decimaler som [formatWeight], men uden tusindseparator, så teksten kan parses tilbage. */
+internal fun formatWeightInput(v: Double): String =
+    String.format(Locale.US, "%.3f", v).trimEnd('0').trimEnd('.')
+
 /** Beregnet kg (e1RM, trend): én decimal — regel 29 forbyder [formatWeight] på beregnede tal. */
 internal fun formatComputedKg(v: Double): String = String.format(Locale.US, "%.1f", v)
 internal fun formatCount(v: Int): String = String.format(Locale.US, "%,d", v)
