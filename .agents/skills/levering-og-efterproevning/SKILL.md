@@ -37,3 +37,12 @@ Derefter `bash tools/open-items.sh` (linjelofter) og commit efter `SKABELONER.md
 Status efter `SKABELONER.md` §10. Hver forklaring eller beslutning fra samtalen, der skal overleve sessionen, findes med `grep` i `docs/` før "alt er skrevet ned".
 
 **Under mandat #28/#29 slutter runden ikke med et spørgsmål til ejeren:** samme tur kører skill `overlevering` inkl. trin 6 (kæden sendes videre). Et svar, der anbefaler overlevering eller spørger "skal jeg fortsætte?", er et brud (K1 2026-10-25: kæden stod stille, til ejeren spurgte).
+
+## Rød port — triage-rækkefølge
+
+1. **compile** (ssembleDebug) — ret koden, kør ikke videre.
+2. **unit-tests** — klassificér: testforventning (ret testen) eller adfærd (ret koden).
+3. **goldens** — kun pixel-fejl; se golden-godkendelse.
+4. **design-/agent-gates** (checkDesignSync, checkAgentRulesSync) — ret kilden, aldrig gaten.
+
+Ret ét lag ad gangen. En rød port må ikke citeres som grøn, og et nyt fuldt kald før næste lag er spildt.

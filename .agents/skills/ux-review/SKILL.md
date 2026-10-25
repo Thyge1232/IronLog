@@ -36,14 +36,7 @@ Du er Senior UX/UI-auditor med speciale i præstationsidræt, styrkeløft ("træ
 
 ## 2. Telefonen og ADB-evidens (`run-ironlog`)
 
-Enheden er ejerens fysiske telefon med live træningshistorik (`AGENTS.md` §4 pkt. 1–3):
-- **Spørg før tryk/scroll:** `screencap` og `uiautomator dump` er rene læsninger, men navigation, scroll og tryk kræver ejerens eksplicitte ja til hele capture-serien på én gang. Stil skærmen tilbage bagefter.
-- **Forbudt på enheden:** Kør aldrig `connectedAndroidTest`, afinstallér aldrig appen, tænd aldrig TalkBack (`touch_exploration_enabled`), og slå **aldrig** Wi-Fi eller mobildata fra via `adb shell svc`.
-- **Hent al evidens i én samlet runde før analysen:**
-  - `adb exec-out screencap -p > docs/<skærmnavn>/screenshots/<skærm>-<tilstand>-foer.png` (kør redirect fra Git Bash, aldrig PowerShell `>`).
-  - `MSYS_NO_PATHCONV=1 adb shell uiautomator dump /sdcard/d.xml && MSYS_NO_PATHCONV=1 adb pull /sdcard/d.xml docs/<skærmnavn>/dumps/dump-<tilstand>.xml && adb shell rm /sdcard/d.xml`.
-  - **Temaskift:** appens `ThemeMode` (`UserPreferencesRepository.kt:38`) er `SYSTEM` som standard; skift med `adb shell cmd uimode night yes|no`, læs udgangsværdien med `adb shell cmd uimode night` først og sæt den tilbage bagefter. Er `ThemeMode` låst til LIGHT/DARK, skiftes i appens Settings (kræver ja).
-  - Verificér med `md5sum`, at to tilstandsbilleder ikke er identiske, og konvertér bounds til dp via `adb shell wm density` (`dp = px / (density / 160)`, typisk `440 dpi` = `2,75 px/dp`).
+Enheden er ejerens fysiske telefon med live træningshistorik. Spørg om lov før tryk/scroll, hent al evidens i én runde, og skift tema via `adb shell cmd uimode night`. De præcise kommandoer og forbehold står i `REFERENCE-adb.md` i denne mappe.
 
 ## 3. Målinger frem for skøn (`ui-measure`)
 
@@ -69,10 +62,7 @@ En påstand om kontrast, afstand eller størrelse er kun gyldig, når den er **m
 
 ## 5. Målbillede (før handoffen)
 
-Defekt-tabellen alene giver forsigtige token-justeringer. Før handoffen skrives, lægges en retning:
-1. 3–5 linjers designintention pr. flade (hvad skal være primært, hvad skal trædes tilbage, hvilken karakter) ud fra opgavegennemgangen.
-2. **Visuelt målbillede:** HTML-mockup (Artifact) af de 2–3 mest repræsentative flader, før/efter side om side, begge temaer, med appens rigtige tokens og rigtige data fra screenshots/dumps. Informationstætheden er den samme som før.
-3. Ejeren godkender eller retter målbilledet; først da skrives handoffen. Målbilledet er acceptkriteriet for `ui-builder` og `ux-qa` på linje med action-tabellen og linkes i handoffens header.
+Defekt-tabellen alene giver forsigtige token-justeringer. Læg en retning — designintention, visuelt målbillede i begge temaer, og ejerens godkendelse — efter `REFERENCE-maalbillede.md` i denne mappe. Målbilledet er acceptkriteriet for `ui-builder` og `ux-qa`.
 
 ## 6. Leverance (`handoffs/<skærmnavn>-handoff.md` + `review-evidence.md`)
 
