@@ -8,6 +8,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SetCellShape
 
@@ -22,7 +23,7 @@ fun IronLogSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modif
 fun IronLogSnackbar(data: SnackbarData, modifier: Modifier = Modifier) {
     Snackbar(
         snackbarData = data,
-        modifier = modifier.padding(horizontal = ScreenPadding),
+        modifier = modifier.padding(horizontal = ScreenPadding, bottom = 12.dp),
         shape = SetCellShape,
         containerColor = MaterialTheme.colorScheme.inverseSurface,
         contentColor = MaterialTheme.colorScheme.inverseOnSurface,

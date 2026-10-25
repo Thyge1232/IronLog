@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.ui.components.SetStatus
 import com.example.mymenuapp.ui.components.SetStatusShape
+import com.example.mymenuapp.ui.components.clipShape
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.IronLogCellValue
@@ -107,6 +108,11 @@ fun UnifiedSetRow(
     val currentOnToggleCompleted by rememberUpdatedState(onToggleCompleted)
     val currentIsCompleted by rememberUpdatedState(isCompleted)
     val showFocus = isFocused && !isReadOnly && !isDeleteMode
+    val status = when {
+        isCompleted -> SetStatus.Done
+        showFocus -> SetStatus.Active
+        else -> SetStatus.Planned
+    }
 
     Row(
         modifier = Modifier
@@ -213,6 +219,7 @@ fun UnifiedSetRow(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(CheckColumnWidth)
+                .clip(status.clipShape())
                 .clickable(
                     enabled = !isReadOnly,
                     interactionSource = remember { MutableInteractionSource() },
@@ -252,11 +259,7 @@ fun UnifiedSetRow(
                 )
             } else {
                 SetStatusShape(
-                    status = when {
-                        isCompleted -> SetStatus.Done
-                        showFocus -> SetStatus.Active
-                        else -> SetStatus.Planned
-                    },
+                    status = status,
                     modifier = Modifier.fillMaxSize()
                 )
             }
