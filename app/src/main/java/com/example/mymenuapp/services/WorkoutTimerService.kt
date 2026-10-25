@@ -17,6 +17,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.example.mymenuapp.R
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -203,15 +204,12 @@ class WorkoutTimerService : Service() {
         nm.notify(NOTIFICATION_ID, buildNotification(seconds, appInForeground))
     }
     private fun buildNotification(seconds: Int, appInForeground: Boolean): Notification {
-        val timeString = if (seconds > 0) {
-            String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
+        // I forgrunden bærer appens egen bjælke tallet; trækbeskeden må ikke gentage det.
+        val contentText = if (seconds > 0) {
+            val clock = String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
+            if (appInForeground) "Rest" else "Rest · $clock"
         } else {
-            "Time's up!"
-        }
-        val contentText = when {
-            appInForeground && seconds > 0 -> "Active"
-            appInForeground -> ""
-            else -> timeString
+            "Rest over"
         }
         val addPendingIntent = PendingIntent.getService(
             this, 1,
@@ -224,13 +222,13 @@ class WorkoutTimerService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(if (seconds > 0) "Rest Timer" else "Rest finished")
+            .setContentTitle("IronLog")
             .setContentText(contentText)
-            .setSmallIcon(android.R.drawable.ic_menu_today)
+            .setSmallIcon(R.drawable.ic_rest_timer)
             .setOnlyAlertOnce(true)
             .setOngoing(seconds > 0)
             .addAction(android.R.drawable.ic_input_add, "+30s", addPendingIntent)
-            .addAction(android.R.drawable.ic_media_next, "Skip", skipPendingIntent)
+            .addAction(android.R.drawable.ic_media_next, "Skip rest", skipPendingIntent)
             .build()
     }
 

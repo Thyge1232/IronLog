@@ -1,13 +1,10 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.composables.icons.lucide.CalendarArrowUp
 import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -27,12 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Remove
 import com.example.mymenuapp.ui.theme.perform
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,7 +36,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,16 +44,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.domain.AnalyticsCalculator
@@ -70,38 +57,30 @@ import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.SetStatus
+import com.example.mymenuapp.ui.components.SetStatusShape
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.theme.CardShadowElevation
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetPadding
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
-import com.example.mymenuapp.ui.theme.signalRoleForDelta
 import com.example.mymenuapp.ui.theme.TouchRole
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val COMPARISON_CAPTION = "vs same workout"
 private const val PARTIAL_SESSION_VOLUME_RATIO = 0.5f
 private const val RPE_DEVIATION_DEADBAND = 0.25f
-
-private val PostSessionGapCap = 8.dp
-
-private fun centeredWithGapCap(maxGap: Dp): Arrangement.Vertical =
-    object : Arrangement.Vertical {
-        override fun Density.arrange(totalSize: Int, sizes: IntArray, outPositions: IntArray) {
-            val consumedSize = sizes.fold(0) { a, b -> a + b }
-            val leftover = (totalSize - consumedSize).coerceAtLeast(0)
-            val bottomGap = leftover.coerceAtMost(maxGap.roundToPx())
-            var current = leftover - bottomGap
-            sizes.forEachIndexed { index, size ->
-                outPositions[index] = current
-                current += size
-            }
-        }
-    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -150,26 +129,20 @@ fun PostSessionFlashScreen(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
-                shadowElevation = 8.dp,
-                modifier = Modifier.fillMaxWidth().footerTopEdge()
+                color = MaterialTheme.colorScheme.background,
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = ScreenPadding)
+                        .padding(top = 8.dp, bottom = 24.dp)
                 ) {
                     BackupAgeLine(
                         lastBackupAt = lastBackupAt,
                         onBackup = onNavigateToBackup,
                         modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                    IronLogPrimaryButton(
-                        text = "Done",
-                        onClick = onDone,
-                        modifier = Modifier.fillMaxWidth(),
-                        height = PrimaryActionHeight
                     )
                     TextButton(
                         onClick = onExport,
@@ -186,6 +159,13 @@ fun PostSessionFlashScreen(
                             fontWeight = FontWeight.Bold
                         )
                     }
+                    IronLogPrimaryButton(
+                        text = "Done",
+                        onClick = onDone,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = PrimaryActionHeight,
+                        shape = PillShape
+                    )
                 }
             }
         }
@@ -198,94 +178,114 @@ fun PostSessionFlashScreen(
         val heroDelta = if (isNonTestingPhase && summary.topBlockLiftDelta != null)
             summary.topBlockLiftDelta else summary.topLiftDelta
         val heroCardPresent = summary.totalCompletedSets > 0 && heroName != null && heroDelta != null
+        val sessionDate = remember(summary.sessionStartedAt) {
+            summary.sessionStartedAt?.let {
+                Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
+                    .format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))
+            }
+        }
+        val subtitle = listOfNotNull(
+            activePeriodization?.programName?.takeIf { isToday && it.isNotBlank() },
+            sessionDate
+        ).joinToString(" · ")
+        val durationValue = if (summary.durationMinutes < 60) {
+            summary.durationMinutes.toString()
+        } else {
+            String.format(Locale.US, "%d:%02d", summary.durationMinutes / 60, summary.durationMinutes % 60)
+        }
+        val durationUnit = if (summary.durationMinutes < 60) "min" else "h"
+        val durationFootnote = summary.durationDeltaMinutes?.takeIf { it != 0L }?.let { d ->
+            "${if (d > 0) "+" else "−"}${abs(d)}\u00A0min"
+        }
+        val volumeFootnote = remember(summary) {
+            if (summary.volumeDeltaKg == null) null else buildString {
+                append(COMPARISON_CAPTION)
+                val prev = summary.previousSessionTonnage
+                val ratio = if (prev != null && prev > 0.0) summary.totalTonnage / prev else 1.0
+                append(when {
+                    ratio < PARTIAL_SESSION_VOLUME_RATIO -> " · shorter session"
+                    ratio > 1.0f / PARTIAL_SESSION_VOLUME_RATIO -> " · last was shorter"
+                    else -> {
+                        val pct = ((ratio - 1.0) * 100).roundToInt()
+                        if (pct == 0) "" else " · ${if (pct > 0) "+" else "−"}${abs(pct)}%"
+                    }
+                })
+            }
+        }
+        val rpeDeviation = summary.avgSignedRpeDeviation
+        val rpeStatus = when {
+            !summary.hasRpeData || rpeDeviation == null -> null
+            abs(rpeDeviation) < RPE_DEVIATION_DEADBAND -> "on plan"
+            rpeDeviation > 0f -> "over"
+            else -> "under"
+        }
+        val rpeText = when {
+            rpeDeviation == null -> "—"
+            abs(rpeDeviation) < 0.001f -> "±0.0"
+            else -> formatSignedRpeDev(rpeDeviation)
+        }
+        val rpeFootnote = if (summary.hasRpeData) {
+            "${summary.rpeCompliancePercent}% of sets on plan"
+        } else {
+            "no RPE logged"
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(paddingValues)
                 .padding(
-                    start = SheetPadding,
-                    end = SheetPadding,
-                    top = 24.dp,
-                    bottom = if (heroCardPresent) 24.dp else 8.dp
+                    start = ScreenPadding,
+                    end = ScreenPadding,
+                    top = 16.dp,
+                    bottom = 24.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (heroCardPresent) Arrangement.Top
-            else centeredWithGapCap(PostSessionGapCap)
+            verticalArrangement = Arrangement.Top
         ) {
-            Text(
-                "WORKOUT COMPLETE",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onBackground
+            SetStatusShape(
+                status = SetStatus.Done,
+                modifier = Modifier.size(48.dp)
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                "Workout complete",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
+            if (subtitle.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                val prFootnote = if (summary.prsBroken == 0) {
-                    if (isNonTestingPhase) "expected this phase" else "none this session"
-                } else null
-
-                val volumeDeltaText = summary.volumeDeltaKg?.let { d ->
-                    val sign = if (d >= 0.0) "+" else "−"
-                    "$sign${String.format(Locale.US, "%,d", kotlin.math.abs(d).roundToInt())}\u00A0KG"
-                }
-                val volumeDeltaCaption = remember(summary) {
-                    if (summary.volumeDeltaKg == null) null else buildString {
-                        append(COMPARISON_CAPTION)
-                        val prev = summary.previousSessionTonnage
-                        val ratio = if (prev != null && prev > 0.0) summary.totalTonnage / prev else 1.0
-                        append(when {
-                            ratio < PARTIAL_SESSION_VOLUME_RATIO -> " · shorter session"
-                            ratio > 1.0f / PARTIAL_SESSION_VOLUME_RATIO -> " · last was shorter"
-                            else -> {
-                                val pct = ((ratio - 1.0) * 100).roundToInt()
-                                if (pct == 0) "" else " · ${if (pct > 0) "+" else "−"}${
-                                    kotlin.math.abs(pct)
-                                }%"
-                            }
-                        })
-                    }
-                }
-                val durationDeltaText = summary.durationDeltaMinutes?.takeIf { it != 0L }?.let { d ->
-                    "${if (d > 0) "+" else "−"}${kotlin.math.abs(d)}\u00A0MIN"
-                }
-                val otherLifts = remember(summary) {
-                    summary.liftDeltas.filterNot {
-                        it.name == summary.topLiftName &&
-                                kotlin.math.abs(it.deltaKg - (summary.topLiftDelta ?: 0.0)) < 0.001
-                    }
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    KpiBlock(
+                    StatTile(
                         label = "Duration",
-                        value = summary.durationMinutes.toString(),
-                        unit = "MIN",
-                        deltaText = durationDeltaText,
-                        deltaPositive = false,
-                        deltaCaption = durationDeltaText?.let { COMPARISON_CAPTION },
+                        value = durationValue,
+                        unit = durationUnit,
+                        footnote = durationFootnote,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
-                    val volumeFootnote = summary.densityKgPerMin?.let { density ->
-                        val dText = "${density.roundToInt()}\u00A0kg/min"
-                        summary.densityDeltaPercent?.takeIf { it != 0 }?.let { pct ->
-                            "$dText (${if (pct > 0) "+" else "−"}${kotlin.math.abs(pct)}%)"
-                        } ?: dText
-                    } ?: "all completed sets"
-
-                    KpiBlock(
+                    StatTile(
                         label = "Volume",
                         value = formatTonnage(summary.totalTonnage),
-                        unit = "KG",
+                        unit = "kg",
                         footnote = volumeFootnote,
-                        deltaText = volumeDeltaText,
-                        deltaPositive = (summary.volumeDeltaKg ?: 0.0) > 0.0,
-                        deltaCaption = volumeDeltaCaption,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
@@ -293,24 +293,16 @@ fun PostSessionFlashScreen(
                     modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    RpeStatusKpiBlock(
-                        hasRpeData = summary.hasRpeData,
-                        deviation = summary.avgSignedRpeDeviation,
-                        matchPercent = summary.rpeCompliancePercent,
+                    StatTile(
+                        label = "RPE vs plan",
+                        value = rpeText,
+                        unit = rpeStatus,
+                        footnote = rpeFootnote,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
-                    val showBlockPRs = isNonTestingPhase && summary.blockPRsBroken >= 0
-                    KpiBlock(
-                        label = if (showBlockPRs) "Block PRs" else "PRs",
-                        value = (if (showBlockPRs) summary.blockPRsBroken else summary.prsBroken).toString(),
-                        unit = "",
-                        highlight = (if (showBlockPRs) summary.blockPRsBroken else summary.prsBroken) > 0,
-                        footnote = when {
-                            showBlockPRs && summary.blockPRsBroken == 0 -> "none in ${activePeriodization?.blockType?.displayName}"
-                            showBlockPRs -> "in ${activePeriodization?.blockType?.displayName}"
-                            !showBlockPRs && summary.prsBroken == 0 -> prFootnote
-                            else -> null
-                        },
+                    StatTile(
+                        label = "Sets",
+                        value = summary.totalCompletedSets.toString(),
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
@@ -337,7 +329,7 @@ fun PostSessionFlashScreen(
                     }
                 }
             }
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 if (heroCardPresent) {
                     val hero = heroName
@@ -350,9 +342,12 @@ fun PostSessionFlashScreen(
                             "e1RM vs All-Time Best"
                         }
 
-                        Text(primaryTitle, style = MaterialTheme.typography.labelSmall,
-                            color = TextBlue,
-                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(
+                            primaryTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
 
                         val allTimeForHero = remember(summary, hero) {
                             summary.liftDeltas.firstOrNull { it.name == hero }
@@ -647,88 +642,66 @@ private fun formatTonnage(v: Double): String =
     String.format(Locale.US, "%,d", v.roundToInt())
 
 @Composable
-private fun KpiBlock(
+private fun StatTile(
     label: String,
     value: String,
-    unit: String,
-    highlight: Boolean = false,
-    emphasis: Boolean = false,
-    footnote: String? = null,
-    deltaText: String? = null,
-    deltaPositive: Boolean = false,
-    deltaCaption: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    unit: String? = null,
+    footnote: String? = null
 ) {
     Surface(
-        color = if (highlight) signalPalette(SignalRole.SUCCESS).tint else MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.large,
-        border = BorderStroke(width = if (emphasis) 2.dp else 1.dp, color = CardHairline),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(20.dp),
+        border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
+            null
+        } else {
+            BorderStroke(1.dp, CardHairline)
+        },
+        shadowElevation = CardShadowElevation,
         modifier = modifier
-    )
-    {
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxHeight()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        )
-        {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (highlight) signalPalette(SignalRole.SUCCESS).onTint else MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
-                    maxLines = 1
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.Center
-            ) {
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                    style = MaterialTheme.typography.displayMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )
-                if (unit.isNotBlank()) {
+                if (unit != null) {
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = unit,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (highlight) signalPalette(SignalRole.SUCCESS).onTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
                 }
             }
             if (footnote != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = footnote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+                Text(
+                    text = footnote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
             }
-if (deltaText != null) {
-    Spacer(modifier = Modifier.height(6.dp))
-    KgDeltaChip(
-        text = deltaText,
-        role = if (deltaPositive) SignalRole.SUCCESS else SignalRole.NEUTRAL
-    )
-}
-            if (deltaCaption != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = deltaCaption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-            }
-            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }
+
 @Composable
 private fun ReportStatusChip(icon: ImageVector, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -738,66 +711,4 @@ private fun ReportStatusChip(icon: ImageVector, text: String) {
     }
 }
 
-@Composable
-private fun RpeStatusKpiBlock(
-    hasRpeData: Boolean,
-    deviation: Float?,
-    matchPercent: Int,
-    modifier: Modifier = Modifier
-) {
-    val statusLabel: String
-    val statusIcon: ImageVector
-    when {
-        !hasRpeData || deviation == null -> { statusLabel = "No RPE"; statusIcon = Icons.Default.Remove }
-        kotlin.math.abs(deviation) < RPE_DEVIATION_DEADBAND -> { statusLabel = "On plan"; statusIcon = Icons.Default.GpsFixed }
-        deviation > 0f -> { statusLabel = "Over"; statusIcon = Icons.Default.ArrowUpward }
-        else -> { statusLabel = "Under"; statusIcon = Icons.Default.ArrowDownward }
-    }
-    val deviationText = when {
-        !hasRpeData || deviation == null -> "—"
-        kotlin.math.abs(deviation) < 0.001f -> "±0.0"
-        else -> formatSignedRpeDev(deviation)
-    }
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = MaterialTheme.shapes.large,
-        border = BorderStroke(1.dp, CardHairline),
-        modifier = modifier
-    ) {
-        Column(modifier = Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("RPE Match", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp, maxLines = 1)
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
-                Text(deviationText, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black), color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                if (hasRpeData && deviation != null) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "RPE",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                }
-            }
-            if (hasRpeData && deviation != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(statusIcon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(statusLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                if (hasRpeData) "$matchPercent% of sets on plan" else "no RPE logged",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                maxLines = 2
-            )
-        }
-    }
-}
 
