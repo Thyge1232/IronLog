@@ -38,6 +38,7 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -156,20 +157,20 @@ internal fun RestTimerBar(
                     progress = elapsed,
                     modifier = Modifier.weight(1f)
                 )
-                RestTimerActionButton(
-                    text = "−30",
-                    container = Color.Transparent,
-                    content = scheme.primary,
-                    shape = MaterialTheme.shapes.small,
-                    horizontalPadding = 8.dp,
-                    onClick = { haptic.perform(TouchRole.TICK); onSub30() }
-                )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    RestTimerActionButton(
+                        text = "−30",
+                        container = scheme.secondaryContainer,
+                        content = scheme.onSecondaryContainer,
+                        shape = timerActionShape(roundStart = true, roundEnd = false),
+                        horizontalPadding = 12.dp,
+                        onClick = { haptic.perform(TouchRole.TICK); onSub30() }
+                    )
                     RestTimerActionButton(
                         text = "+30",
                         container = scheme.secondaryContainer,
                         content = scheme.onSecondaryContainer,
-                        shape = timerActionShape(roundStart = true),
+                        shape = timerActionShape(roundStart = false, roundEnd = false),
                         horizontalPadding = 12.dp,
                         onClick = { haptic.perform(TouchRole.TICK); onAdd30() }
                     )
@@ -177,7 +178,7 @@ internal fun RestTimerBar(
                         text = "Skip",
                         container = scheme.primary,
                         content = scheme.onPrimary,
-                        shape = timerActionShape(roundStart = false),
+                        shape = timerActionShape(roundStart = false, roundEnd = true),
                         horizontalPadding = 16.dp,
                         onClick = { haptic.perform(TouchRole.TICK); onSkip() }
                     )
@@ -201,7 +202,7 @@ private fun RestTimerActionButton(
         shape = shape,
         color = container,
         contentColor = content,
-        modifier = Modifier.heightIn(min = 48.dp)
+        modifier = Modifier.heightIn(min = PrimaryActionHeight)
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -217,14 +218,14 @@ private fun RestTimerActionButton(
 }
 
 @Composable
-private fun timerActionShape(roundStart: Boolean): Shape {
+private fun timerActionShape(roundStart: Boolean, roundEnd: Boolean): Shape {
     val outer = MaterialTheme.shapes.large.topStart
     val inner = MaterialTheme.shapes.small.topStart
     return RoundedCornerShape(
         topStart = if (roundStart) outer else inner,
         bottomStart = if (roundStart) outer else inner,
-        topEnd = if (roundStart) inner else outer,
-        bottomEnd = if (roundStart) inner else outer
+        topEnd = if (roundEnd) outer else inner,
+        bottomEnd = if (roundEnd) outer else inner
     )
 }
 

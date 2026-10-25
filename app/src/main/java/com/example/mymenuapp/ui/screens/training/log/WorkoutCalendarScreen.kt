@@ -763,6 +763,7 @@ private fun NumpadOverlay(
                     echoContext = echoContext,
                     showNextButton = true,
                     showDoneButton = true,
+                    nextLabel = "Next set",
                     onKeyPress = viewModel::onNumpadKey,
                     onBackspace = viewModel::onNumpadBackspace,
                     onContextAdd = viewModel::onContextAdd,

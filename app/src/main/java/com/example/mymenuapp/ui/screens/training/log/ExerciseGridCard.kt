@@ -36,6 +36,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,7 +61,6 @@ import com.example.mymenuapp.ui.screens.training.program.create.tagLabel
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
 import com.example.mymenuapp.ui.theme.HighlightAlpha
-import com.example.mymenuapp.ui.theme.SignalRedOnTint
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.signalPalette
@@ -233,20 +233,21 @@ fun ExerciseGridCard(
                             text = exerciseName,
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
+                            maxLines = if (isExpanded) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .alignByBaseline()
+                            modifier = Modifier.alignByBaseline()
                         )
                         equipmentTag?.let {
+                            Spacer(Modifier.width(8.dp))
                             Text(
-                                text = " · $it",
+                                text = it,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.alignByBaseline()
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .alignByBaseline()
                             )
                         }
                     }
@@ -480,8 +481,10 @@ fun ExerciseGridCard(
                             SetActionPill(
                                 label = if (isDeleteMode) "Done" else "Remove Sets",
                                 icon = if (isDeleteMode) Icons.Default.Check else Icons.Default.RemoveCircleOutline,
-                                tint = if (isDeleteMode) SignalRedOnTint
+                                tint = if (isDeleteMode) MaterialTheme.colorScheme.onErrorContainer
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
+                                container = if (isDeleteMode) MaterialTheme.colorScheme.errorContainer
+                                else Color.Transparent,
                                 enabled = isDeleteMode || item.sets.isNotEmpty(),
                                 onClick = { isDeleteMode = !isDeleteMode }
                             )
