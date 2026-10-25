@@ -205,7 +205,11 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 - **`activeCell`:** `primary` med 10 % (lys) / 16 % (mørk) alfa som flade bag det aktive inputfelt — ikke en tekstrolle; `onSurface` på fladen måler 11,38:1 (lys) / 7,84:1 (mørk). Selve tinten er kun 1,13:1 / 1,27:1 mod cellens bund, så betydningen bæres af 2dp `primary`-kanten (`WorkoutSetRowComponents.kt:375`, 4,17:1 / 4,27:1 mod `surfaceContainerHighest`) og må aldrig være tinten alene.
 - **Grøn = fremgang:** `tertiary` = færdigt sæt, PR og positivt delta; tilbagegang vises neutralt, aldrig rødt. Grøn **tekst** under 18,66px bruger `onTertiaryContainer` (6,78:1 lys / 10,73:1 mørk på `surfaceContainer`), fordi `tertiary` kun måler 4,40:1 der; `tertiary` er flader, ikoner og store tal.
 - **Advarsel og fejl:** `warning`/`warningContainer` (udvidet rolle) kun ved reel risiko; `error`/`errorContainer` til fejl og slet.
+
 - **Flader:** baggrund = `surface`; kort = `surfaceContainer`; sæt-celler = `surfaceContainerHighest`; timer-bar = `surfaceContainerHigh`; `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene. Kortet sætter `contentColor = onSurface`, fordi `surfaceVariant` og `surfaceContainer` er samme farve i begge temaer og ellers giver `contentColorFor` → `onSurfaceVariant`; kort mod skærmbaggrund måler 1,16:1 (lys) / 1,13:1 (mørk).
+**Signaltekst på `surface` = `signalPalette(role).base`:** `base` er tekstrollen (målt 10,37:1 WARNING / 10,86:1 DANGER mørk, 5,67:1 / 6,18:1 lys, alle ≥ 4,5:1); `onTint` er forbeholdt tekst på `tint`-fladen (`Theme.kt:414-419`).
+- **Flader:** baggrund = `surface`; kort = `surfaceContainer`; sæt-celler = `surfaceContainerHighest`; timer-bar = `surfaceContainerHigh`; `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene.
+
 - **Kanter:** `outline` til ringe, ikoner og kanter (≥ 3:1 mod fladen); `outlineVariant` kun til hairline-adskillelse.
 - **`activeCell`:** `primary` med 16 % alfa i mørkt tema og 10 % i lyst.
 - **Blokke:** `primaryContainer` (Accumulation), `warningContainer` (Intensification), `errorContainer` (Peak), `tertiaryContainer` (Deload).
@@ -282,7 +286,7 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 1. **Fortryd frem for bekræft:** ingen dialog under træning; slet og færdig fortrydes via snackbar. Dialog kun ved blokskifte og gendannelse.
 2. **Tommelzone:** handlinger under logning ligger i nederste halvdel — timer-bar og sæt-knap til højre.
 3. **Kontrast:** tekst 4,5:1; kg/reps/RPE ≥ 7:1 (færdige sæt dæmpet med vilje: ≥ 4,5:1); stor tekst (≥ 24px / ≥ 18,66px fed) 3:1; ringe, ikoner og kanter ≥ 3:1 (`outline`, aldrig `outlineVariant`).
-4. **Næste sæt har højest kontrast:** færdige sæt dæmpes; aktivt sæt er bredest og størst.
+4. **Næste sæt er altid markeret:** første uafsluttede sæt bærer 3dp `primary`-accent til venstre (`CircleShape`) og `primary` sætnummer, og markeringen består uden åbent input. Aktiv-felt-tilstanden — 24sp `displayMedium`, `activeCell`, 2dp `primary`-kant og `SetStatus.Active` — kræver et åbent numpad. Færdige sæt dæmpes og får aldrig accenten (`WorkoutSetRowComponents.kt:86,129,147-156`).
 5. **Input blokeres aldrig:** ingen animation eller overgang forsinker logning.
 6. **Afvigelse er ikke fejl:** plan-afvigelse vises neutralt; advarsel kun ved reel risiko (belastningsgrænse, misset reps).
 7. **Data er neutral:** søjler, grafer og sparklines i `onSurfaceVariant`; blå kun til fokus. Overskridelse er neutral tekst, aldrig farve.
@@ -300,7 +304,7 @@ Gentages et UI-mønster 2+ steder, skal det bruge standardkomponenten i `ui/comp
 - `IronLogSheetHeader` — `titleLarge`, valgfrit ikon i 36dp `primaryContainer`-cirkel, luk i 40dp cirkel med 48dp touch.
 - `IronLogSheetFooter`, `IronLogSheetSearchField`, `IronLogSheetFilterChip`, `IronLogSelectableRow`, `IronLogConfirmDialog` — faste sheet- og dialogmønstre (`SheetShape` 28dp, `DialogShape` 28dp, `PillShape` til primær handling).
 - `NumericKeypad` — tonale talfelter (56dp), auto-advance, direkte RPE-trin, decimalbeskyttelse.
-- `UnifiedSetRow` — `SetRowHeight = 56dp`, kompakte input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), grøn/tonal række-tint på fuldførte sæt.
+- `UnifiedSetRow` — `SetRowHeight = 56dp`, kompakte input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), `primary`-accent på næste uafsluttede sæt og `SetStatus.Done` (tertiary scallop + check) på fuldførte sæt.
 - `MetaBadge` — kompakte statusmærkater (PR, WARMUP, DROP, BODYWEIGHT).
 - **Anti-nesting:** maksimalt ét ydre kort-lag; indvendig opdeling med sektionsluft (8–16dp) eller `DividerHairline`.
 

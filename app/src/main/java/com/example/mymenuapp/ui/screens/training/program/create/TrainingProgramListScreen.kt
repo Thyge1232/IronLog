@@ -32,7 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MoreVert
@@ -128,7 +127,6 @@ private fun programMeta(summary: ProgramSummary): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TrainingProgramListScreen(
-    onBack: () -> Unit,
     onNavigateToProgramBuilder: (Long) -> Unit,
     onCreateNewProgram: () -> Unit,
     onStartWorkout: (Long) -> Unit,
@@ -233,7 +231,7 @@ fun TrainingProgramListScreen(
             }
         },
         topBar = {
-            ProgramHeader(onBack = onBack, onOpenSettings = onOpenSettings)
+            ProgramHeader(onOpenSettings = onOpenSettings)
         },
         floatingActionButton = {
             if (uiState.programs.isNotEmpty()) {
@@ -336,7 +334,6 @@ fun TrainingProgramListScreen(
 
 @Composable
 private fun ProgramHeader(
-    onBack: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -344,20 +341,13 @@ private fun ProgramHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                start = 8.dp,
+                start = ScreenPadding,
                 top = 16.dp,
                 end = 8.dp,
                 bottom = 8.dp
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                modifier = Modifier.size(22.dp)
-            )
-        }
         Text(
             text = "Program",
             style = MaterialTheme.typography.displaySmall,

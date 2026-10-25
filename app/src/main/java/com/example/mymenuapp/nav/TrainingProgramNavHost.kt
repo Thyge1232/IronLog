@@ -59,7 +59,6 @@ fun TrainingProgramNavHost(
         }
         composable<Screen.ProgramList> {
             TrainingProgramListScreen(
-                onBack = { navController.popBackStack() },
                 onOpenSettings = { navController.navigate(Screen.Settings) },
                 onNavigateToProgramBuilder = { programId ->
                     navController.navigate(Screen.ProgramOverview(programId = programId))

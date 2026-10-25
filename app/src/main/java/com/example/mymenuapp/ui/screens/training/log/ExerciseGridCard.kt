@@ -434,11 +434,11 @@ fun ExerciseGridCard(
 
                     item.sets.forEach { set ->
                         key(set.id) {
-                            val isFocused =
+                            val isNextSet =
                                 activeFocusTarget?.exerciseId == item.exercise.id && activeFocusTarget?.setNumber == set.setNumber
                             UnifiedSetRow(
                                 set = set,
-                                isFocused = isFocused,
+                                isNextSet = isNextSet,
                                 activeInputFlow = activeInputFlow,
                                 onToggleCompleted = { completed ->
                                     onToggleCompletedMemo(

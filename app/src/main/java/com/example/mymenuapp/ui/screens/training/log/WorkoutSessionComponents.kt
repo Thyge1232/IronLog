@@ -127,10 +127,7 @@ fun EmptyStateLayout(
 }
 
 
-// #15: PR = celebration, not a "selected/clickable" state. Neutral body + 2dp green
-// border + trophy glyph (K12). Border + icon take SignalRole.SUCCESS (AA both themes);
-// text stays onSurface so nothing drops below 4.5:1.
-
+// #15: PR = celebration, not selection: 2dp SUCCESS border + trophy glyph, text onSurface (K12).
 
 /** PR-06: Backup-stale status (Fresh <7d, Warning 7-29d, Critical >=30d). */
 internal enum class BackupAge { RECENT, DUE, OVERDUE, CRITICAL, NEVER }
@@ -159,9 +156,7 @@ internal fun BackupAgeLine(
     lastBackupAt: Long?,
     onBackup: () -> Unit,
     modifier: Modifier = Modifier,
-    // A parameter so a golden can pin it. The first version read the clock inside — twice, once
-    // for the step and once for the day count — which is both a drifting screenshot and two
-    // readings that can straddle midnight and disagree.
+    // Pinned by goldens: reading the clock inside drifts the image and can straddle midnight.
     nowMillis: Long = System.currentTimeMillis()
 ) {
     val age = remember(lastBackupAt, nowMillis) { backupAge(lastBackupAt, nowMillis) }
@@ -178,13 +173,12 @@ internal fun BackupAgeLine(
             style = MaterialTheme.typography.labelSmall,
             color = when (age) {
                 BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
-                BackupAge.OVERDUE -> signalPalette(SignalRole.WARNING).onTint
-                else -> signalPalette(SignalRole.DANGER).onTint
+                BackupAge.OVERDUE -> signalPalette(SignalRole.WARNING).base
+                else -> signalPalette(SignalRole.DANGER).base
             },
             modifier = Modifier.weight(1f)
         )
-        // TextBlue, not `primary`: primary measures ~4.4:1 on these grounds and this is 11sp
-        // text, which gets no large-text exemption. Same substitution as H2-#4 above.
+        // TextBlue, not `primary`: primary measures ~4.4:1 at 11sp, which has no large-text exemption.
         TextButton(onClick = onBackup) {
             Text(
                 "BACK UP",
