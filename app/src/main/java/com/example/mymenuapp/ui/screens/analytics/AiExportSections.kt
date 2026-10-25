@@ -20,32 +20,30 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.TrendingUp
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -60,30 +58,26 @@ import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
 import com.example.mymenuapp.domain.ai.PromptLocale
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
-import com.example.mymenuapp.ui.components.FlowChipGroup
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogRemovableChip
+import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
-import com.example.mymenuapp.ui.components.ironLogAssistChipOutlineColors
-import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.ControlBorder
-import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val GRANULARITIES = Granularity.entries
 
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TrendExerciseSection(
     selectedIds: Set<Long>,
@@ -125,28 +119,27 @@ internal fun TrendExerciseSection(
             }
         }
 
-        // A10: "Add exercise" udgår frem for at stå grå — en grå knap inviterer
-        // stadig til et tryk, og arket bag den ville give et ubrugeligt resultat.
         if (enabled) {
             val haptic = LocalHapticFeedback.current
-            AssistChip(
+            TextButton(
                 onClick = {
                     haptic.perform(TouchRole.TICK)
                     onAdd()
                 },
-                leadingIcon = { Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                label = { Text("Add exercise", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) },
-                colors = ironLogAssistChipOutlineColors(),
-                // null, ikke udeladt: M3's default er en 1dp outline (CH-01: tonal uden kant).
-                border = null,
-                shape = RoundedCornerShape(50),
-                modifier = Modifier.heightIn(min = ChipMinHeight)
-            )
+                modifier = Modifier.heightIn(min = SecondaryActionHeight),
+                contentPadding = PaddingValues(horizontal = 8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Add exercise", style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 
-    // Regel 26-undtagelse: årsagen til at kortet er inaktivt ligger på et andet kort
-    // længere nede, og kan ikke udledes af titel eller chips.
     if (!enabled) {
         Spacer(Modifier.height(8.dp))
         Text(
@@ -159,7 +152,6 @@ internal fun TrendExerciseSection(
 
 
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun ResponseLanguageContent(
     config: ExportConfig,
@@ -190,33 +182,67 @@ internal fun DataGranularityContent(
     config: ExportConfig,
     onGranularityChange: (Granularity) -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GRANULARITIES.forEach { gran ->
-                IronLogFilterChip(
-                    selected = config.granularity == gran,
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onGranularityChange(gran)
-                    },
-                    label = { Text(gran.name) }
-                )
-            }
+    Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+        GRANULARITIES.forEach { gran ->
+            GranularityOption(
+                label = gran.name,
+                description = granularityDescription(gran),
+                selected = config.granularity == gran,
+                onClick = { onGranularityChange(gran) }
+            )
         }
+    }
+}
 
-        val granularityHelp = when (config.granularity) {
-            Granularity.Insight -> "Insight — weekly averages & high-level trends"
-            Granularity.Summary -> "Summary — working sets per session"
-            Granularity.Raw -> "Raw — all logged sets"
-        }
-        Text(
-            text = granularityHelp,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
+private fun granularityDescription(granularity: Granularity): String = when (granularity) {
+    Granularity.Insight -> "Weekly averages & high-level trends"
+    Granularity.Summary -> "Working sets per session"
+    Granularity.Raw -> "All logged sets"
+}
+
+@Composable
+private fun GranularityOption(
+    label: String,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = SecondaryActionHeight)
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onClick()
+                }
+            ),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = null,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = MaterialTheme.colorScheme.primary,
+                unselectedColor = MaterialTheme.colorScheme.outline
+            )
         )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -226,116 +252,23 @@ internal fun IncludeMetricsContent(
     onMetricToggle: (MetricType) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    FlowChipGroup(
-        items = METRIC_TYPES.toImmutableList(),
-        selected = config.includedMetrics,
-        onSelect = {
-            haptic.perform(TouchRole.TICK)
-            onMetricToggle(it)
-        },
-        multiSelect = true,
-        label = { metricLabel(it) }
-    )
-}
-
-
-@Composable
-internal fun PromptPreviewWithExportSection(
-    previewText: String,
-    isLoading: Boolean,
-    lastUsedDestination: String?,
-    onShowFull: () -> Unit,
-    onExportCsv: () -> Unit,
-    onChatGpt: () -> Unit,
-    onGemini: () -> Unit,
-    onRecordDestination: (String) -> Unit
-) {
-    // A4: colorScheme.primary målte 4,11:1 på surfaceVariant i mørkt tema ved 12sp.
-    // TextBlue er rollens eget token: 7,93:1 lyst, 8,39:1 mørkt.
-    val headingColor = TextBlue
-    val onSurfaceVariantColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val surfaceVariantColor = MaterialTheme.colorScheme.surfaceVariant
-    val outlineVariantColor = MaterialTheme.colorScheme.outlineVariant
-    val haptic = LocalHapticFeedback.current
-    val isTruncated = previewText.length > 300
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-
-        val annotatedPreview = remember(previewText, headingColor, onSurfaceVariantColor) {
-            val truncated = previewText.take(300) + if (isTruncated) "..." else ""
-            buildAnnotatedString {
-                val lines = truncated.split("\n")
-                lines.forEachIndexed { index, line ->
-                    if (line.trimStart().startsWith("#")) {
-                        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = headingColor)) {
-                            append(line)
-                        }
-                    } else {
-                        withStyle(SpanStyle(color = onSurfaceVariantColor)) {
-                            append(line)
-                        }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        METRIC_TYPES.forEach { metric ->
+            IronLogSettingRow(
+                label = metricLabel(metric),
+                subtitle = metricHelp(metric),
+                titleStyle = MaterialTheme.typography.titleMedium,
+                subtitleStyle = MaterialTheme.typography.bodyMedium
+            ) {
+                Switch(
+                    checked = metric in config.includedMetrics,
+                    onCheckedChange = {
+                        haptic.perform(TouchRole.TICK)
+                        onMetricToggle(metric)
                     }
-                    if (index < lines.lastIndex) append("\n")
-                }
+                )
             }
         }
-
-        Surface(
-            onClick = {
-                haptic.perform(TouchRole.TICK)
-                onShowFull()
-            },
-            shape = MaterialTheme.shapes.medium,
-            color = surfaceVariantColor,
-            border = BorderStroke(1.dp, outlineVariantColor),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp)
-        ) {
-            Text(
-                text = annotatedPreview,
-                modifier = Modifier.padding(12.dp),
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        HorizontalDivider(thickness = 1.dp, color = outlineVariantColor)
-
-        val primaryKey = lastUsedDestination ?: "gemini"
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            ExportButton(
-                primary = primaryKey == "csv",
-                onClick = { haptic.perform(TouchRole.COMMIT); onRecordDestination("csv"); onExportCsv() },
-                enabled = !isLoading,
-                icon = Icons.Default.Download,
-                label = "CSV",
-                modifier = Modifier.weight(0.9f)
-            )
-            ExportButton(
-                primary = primaryKey == "gemini",
-                onClick = { haptic.perform(TouchRole.COMMIT); onRecordDestination("gemini"); onGemini() },
-                enabled = !isLoading,
-                icon = Icons.Default.AutoAwesome,
-                label = "Gemini",
-                modifier = Modifier.weight(1.1f)
-            )
-            ExportButton(
-                primary = primaryKey == "chatgpt",
-                onClick = { haptic.perform(TouchRole.COMMIT); onRecordDestination("chatgpt"); onChatGpt() },
-                enabled = !isLoading,
-                icon = Icons.Default.OpenInBrowser,
-                label = "ChatGPT",
-                modifier = Modifier.weight(1.2f)
-            )
-        }
-
     }
 }
 
@@ -346,11 +279,11 @@ internal fun metricLabel(metric: MetricType): String = when (metric) {
 }
 
 internal fun metricHelp(metric: MetricType): String = when (metric) {
-    MetricType.Volume -> "Volume: weekly hard-set counts per muscle vs targets"
-    MetricType.Strength_Trend -> "Strength Trend: max e1RM lines for the selected exercises"
-    MetricType.Recovery -> "Recovery: sleep, stress & session RPE per workout"
-    MetricType.Program_CTX -> "Program Context: active block, split & progression scheme"
-    MetricType.Notes -> "Notes: exercise & per-set notes logged during sessions"
+    MetricType.Volume -> "Weekly hard-set counts per muscle vs targets"
+    MetricType.Strength_Trend -> "Max e1RM lines for the selected exercises"
+    MetricType.Recovery -> "Sleep, stress & session RPE per workout"
+    MetricType.Program_CTX -> "Active block, split & progression scheme"
+    MetricType.Notes -> "Exercise & per-set notes logged during sessions"
 }
 
 internal fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> =
@@ -366,39 +299,28 @@ internal fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, 
 @Composable
 internal fun PeriodPresetsRow(
     currentRange: Pair<LocalDate, LocalDate>?,
-    isRotationBased: Boolean,
     today: LocalDate,
+    sessionCount: Int,
     onCustomClick: () -> Unit,
     onSelect: (LocalDate, LocalDate) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val presets = remember(today) { periodPresets(today) }
     val isCustom = currentRange != null && presets.none { it.second == currentRange }
-    val bucket = if (isRotationBased) "rotation" else "calendar week"
-    val helpText = remember(currentRange, presets, isCustom, today, bucket) {
-        val shortFmt = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
-        when {
-            currentRange == null -> null
-            isCustom -> {
-                val (from, to) = currentRange
-                val days = ChronoUnit.DAYS.between(from, to).toInt() + 1
-                "Custom $days-day window · ${from.format(shortFmt)}–${to.format(shortFmt)} (rolling, ending today)"
-            }
-
-            else -> {
-                val label = presets.firstOrNull { it.second == currentRange }?.first
-                "Rolling ${label ?: ""} window ending today · trends aggregated per $bucket"
-            }
+    val summary = remember(currentRange, sessionCount) {
+        currentRange?.let { (from, to) ->
+            val shortFmt = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+            val sessions = if (sessionCount == 1) "1 session" else "$sessionCount sessions"
+            "${from.format(shortFmt)} – ${to.format(shortFmt)} · $sessions"
         }
     }
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             presets.forEach { (label, range) ->
-
                 IronLogFilterChip(
                     selected = !isCustom && currentRange == range,
                     onClick = {
@@ -418,57 +340,18 @@ internal fun PeriodPresetsRow(
                 label = { Text("Custom") }
             )
         }
-        if (helpText != null) {
+        if (summary != null) {
             Text(
-                text = helpText,
+                text = summary,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
     }
 }
 
-
-@Composable
-private fun ExportButton(
-    primary: Boolean,
-    onClick: () -> Unit,
-    enabled: Boolean,
-    icon: ImageVector,
-    label: String,
-    modifier: Modifier = Modifier
-) {
-    if (primary) {
-        IronLogPrimaryButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier,
-            contentPadding = PaddingValues(horizontal = 8.dp)
-        ) {
-            Icon(icon, null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        }
-    } else {
-        IronLogTertiaryButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier,
-            height = PrimaryActionHeight,
-            contentPadding = PaddingValues(horizontal = 8.dp),
-            border = BorderStroke(1.dp, ControlBorder),
-            colors = ButtonDefaults.outlinedButtonColors(
-                contentColor = MaterialTheme.colorScheme.onSurface
-            )
-        ) {
-            Icon(icon, null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-        }
-    }
-}
 
 internal fun copyPromptToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
