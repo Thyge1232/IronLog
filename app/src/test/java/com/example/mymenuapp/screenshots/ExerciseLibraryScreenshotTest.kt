@@ -24,12 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * The library had no golden, so `verifyDesign` was blind to the search/filter/chips scaffold and
- * the grouped list. The state is fixed rather than fed through the ViewModel's debounce/combine
- * pipeline: a screenshot test photographs one frame, and the pipeline is what
- * `ExerciseLibraryViewModelTest` already covers.
- */
+/** Fixed state: a screenshot photographs one frame; `ExerciseLibraryViewModelTest` covers the pipeline. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -92,9 +87,9 @@ class ExerciseLibraryScreenshotTest {
         )
     )
 
-    private fun render(dark: Boolean) {
+    private fun render(dark: Boolean, state: ExerciseLibraryUiState = libraryState) {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
-        every { viewModel.uiState } returns MutableStateFlow(libraryState)
+        every { viewModel.uiState } returns MutableStateFlow(state)
         every { viewModel.selectedIds } returns MutableStateFlow<Set<Long>>(emptySet())
         every { viewModel.selectionMode } returns MutableStateFlow(false)
         every { viewModel.searchQuery } returns MutableStateFlow("")
@@ -116,8 +111,12 @@ class ExerciseLibraryScreenshotTest {
         }
     }
 
-    private fun capture(name: String, dark: Boolean) {
-        render(dark = dark)
+    private fun capture(
+        name: String,
+        dark: Boolean,
+        state: ExerciseLibraryUiState = libraryState
+    ) {
+        render(dark = dark, state = state)
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
@@ -126,4 +125,18 @@ class ExerciseLibraryScreenshotTest {
 
     @Test
     fun `exercise library dark`() = capture("exercise-library-dark", dark = true)
+
+    @Test
+    fun `exercise library empty light`() = capture(
+        "exercise-library-empty-light",
+        dark = false,
+        state = ExerciseLibraryUiState(isLoading = false)
+    )
+
+    @Test
+    fun `exercise library empty dark`() = capture(
+        "exercise-library-empty-dark",
+        dark = true,
+        state = ExerciseLibraryUiState(isLoading = false)
+    )
 }

@@ -132,7 +132,7 @@ class AnalyticsViewModel @Inject constructor(
 ) : ViewModel() {
 
 
-    private val _uiState = MutableStateFlow(AnalyticsUiState(today = today()))
+    private val _uiState = MutableStateFlow(AnalyticsUiState(today = today(), isLoading = true))
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
     // Every chart derives its x from this: Monday for week periods, first-of-month for yearly.
@@ -212,6 +212,7 @@ class AnalyticsViewModel @Inject constructor(
                     }
             }.flowOn(defaultDispatcher).onEach { hardSets ->
                 _uiState.update { it.copy(hardSets = hardSets) }
+                clearLoadingWhenStatsEmitted()
             }.launchIn(viewModelScope)
     }
 
@@ -231,6 +232,7 @@ class AnalyticsViewModel @Inject constructor(
                     }
             }.flowOn(defaultDispatcher).onEach { frequency ->
                 _uiState.update { it.copy(frequency = frequency) }
+                clearLoadingWhenStatsEmitted()
             }.launchIn(viewModelScope)
     }
 
@@ -327,7 +329,6 @@ class AnalyticsViewModel @Inject constructor(
 
     private fun loadAvailableExercises() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
             try {
                 val usedIds = analyticsRepository.getAllUsedExerciseIds()
                 val exercises = if (usedIds.isEmpty()) emptyList()
@@ -341,12 +342,8 @@ class AnalyticsViewModel @Inject constructor(
             } catch (e: Exception) {
                 Log.e("Analytics", "Failed to load exercises", e)
                 _uiState.update {
-                    it.copy(
-                        errorMessage = "Failed to load exercises: ${e.message}", isLoading = false
-                    )
+                    it.copy(errorMessage = "Failed to load exercises: ${e.message}")
                 }
-            } finally {
-                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
@@ -440,12 +437,9 @@ class AnalyticsViewModel @Inject constructor(
                 _selectedExercise.value = event.exerciseId
             }
             is AnalyticsEvent.SelectPeriod -> {
+                if (event.period == _selectedPeriod.value) return
+                _uiState.update { it.copy(selectedPeriod = event.period, isLoading = true) }
                 _selectedPeriod.value = event.period
-                _uiState.update {
-                    it.copy(
-                        selectedPeriod = event.period
-                    )
-                }
             }
         }
     }
@@ -468,11 +462,18 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
+    private fun clearLoadingWhenStatsEmitted() {
+        _uiState.update { state ->
+            if (state.hardSets != null && state.frequency != null) state.copy(isLoading = false)
+            else state
+        }
+    }
+
     fun refreshToday() {
         val now = today()
         if (now == _today.value) return
+        _uiState.update { it.copy(today = now, isLoading = true) }
         _today.value = now
-        _uiState.update { it.copy(today = now) }
     }
 
     private fun today(): LocalDate =

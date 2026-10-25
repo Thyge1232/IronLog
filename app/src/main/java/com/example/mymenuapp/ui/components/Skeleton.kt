@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
@@ -68,6 +69,7 @@ private fun SkeletonBox(
 @Composable
 private fun SkeletonCard(
     modifier: Modifier = Modifier,
+    verticalPadding: Dp = 12.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
@@ -75,7 +77,7 @@ private fun SkeletonCard(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.large)
             .cardBorder(MaterialTheme.shapes.large)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = verticalPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content
     )
@@ -287,7 +289,7 @@ fun ProgressSkeleton(
                 )
             }
         }
-        SkeletonCard {
+        SkeletonCard(verticalPadding = 16.dp) {
             SkeletonBox(
                 modifier = Modifier.fillMaxWidth(0.4f).height(SkeletonRowTitleHeight),
                 shape = RoundedCornerShape(SkeletonHeadingRadius)
@@ -320,7 +322,7 @@ fun ProgressSkeleton(
                 }
             }
         }
-        SkeletonCard {
+        SkeletonCard(verticalPadding = 16.dp) {
             SkeletonBox(
                 modifier = Modifier.fillMaxWidth(0.35f).height(SkeletonRowTitleHeight),
                 shape = RoundedCornerShape(SkeletonHeadingRadius)
