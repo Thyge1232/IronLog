@@ -17,7 +17,16 @@ Kun projektregler, der gælder på tværs af skills. Alt skill-specifikt står i
 
 Kode: `app/src/main/java/com/example/mymenuapp/` (`data/local/`, `data/repository/`, `domain/`, `ui/screens/`, `ui/theme/`, `di/`; package `com.example.mymenuapp`, applicationId `com.example.ironlog`). Goldens: `app/src/test/screenshots/`. Scripts: `tools/`.
 
-## 2. Skills
+## 2. Workflow
+
+1. **Plan:** `planlaegning` — status målt i koden, faser, acceptkriterier, fravalg. Ejerbeslutning skrives i `docs/<område>/owner_decisions.md` med ID.
+2. **Brief:** `skriv-brief` — ≤ 25 linjer, kun `fil:linje`; docs committet **før** worktrees oprettes; Flash startes med `opencode run` i `agents/<slug>`.
+3. **Byg:** Flash committer `refactor:` før feature, kører `detect_antipatterns.py`, aldrig Gradle.
+4. **Review:** frisk session med `review-gren`, dom pr. §8; den retter småfejl selv på grenen.
+5. **Land:** `laeg-agentarbejde-ind` — mål diff, flet sekventielt på `redesign`, ryd worktrees.
+6. **Port:** `levering-og-efterproevning` — ét Gradle-kald, triage lag for lag; røde goldens via `golden-godkendelse`; `baseline.md` og hovedbøger i samme commit.
+7. **Afslut:** `overlevering` + `/clear`; `retro` når runden er landet.
+## 3. Skills
 
 Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er ufravigeligt ved hvert faseskift — at følge en skill "fra hukommelsen" tæller ikke. Mangler sessionen `Skill`-værktøjet, læses `.agents/skills/<navn>/SKILL.md` fra disk. Hvert svar, der afslutter et faseskift, slutter med `Skills: <valgt> · fravalgt: <navn (grund)>`.
 
@@ -42,7 +51,7 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 | `compose-component-design`, `compose-state-and-effects`, `compose-ui-testing-patterns` | Flash | underordnede Compose-skills |
 | `jetpack-compose-performance`, `edge-to-edge`, `adaptive`, `styles` | Flash/Orkestrator | globale Android-skills ved modernisering |
 
-## 3. Roller
+## 4. Roller
 
 - **Brugeren** sætter retning og giver `"Go"` før ny implementation; under stående mandat (`docs/redesign/owner_decisions.md` #28/#29) kører køreplanen uden stop.
 - **Orkestratoren** planlægger, briefer, reviewer, efterprøver, kører porte og lander på `main`. Den skriver aldrig produktionskode i hovedtråden — kun docs, kommentarer og bevist død kode. En enkelt lille rettelse er undtagelsen.
@@ -56,7 +65,7 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 
 Kun DeepSeek-modeller; ingen Claude-model i nogen rolle. Roller omtales aldrig med modelnavn.
 
-## 4. Regler
+## 5. Regler
 
 - **Grene:** ét worktree pr. skrivende agent på `agents/<slug>`; bliv i eget træ, slet kun træer du selv oprettede. Strukturændringer (filflyt, omdøbning, migrationer) tages alene, når ingen grene er åbne.
 - **Commits:** eksplicitte filstier; aldrig `git add -u`, `git add -A` eller commit-plugins; `git diff --cached --name-status` før commit; ved afvist push køres `git reflog` før nyt forsøg.
@@ -71,7 +80,7 @@ Kun DeepSeek-modeller; ingen Claude-model i nogen rolle. Roller omtales aldrig m
 - **Svar:** nul AI-prosa; status som tabel eller ≤ 6 linjer; én statuslinje pr. faseskift.
 - **Lofter:** `START-HER.md` ≤ 40 linjer · `baseline.md` ≤ 50 (5 nyeste rækker) · aktive `docs/<skærm>/*.md` ≤ 150. Grep før du læser; `overlevering` + `/clear` efter hver landet runde og senest ved kontekst ≥ 120k.
 
-## 5. Det gør vi ikke
+## 6. Det gør vi ikke
 
 1. Hex-farver, rå `fontSize = N.sp` eller rå `HapticFeedbackType` uden for `ui/theme/`.
 2. Skærm-review frihånds fra screenshots uden at læse koden og følge `ux-review` i begge temaer.
