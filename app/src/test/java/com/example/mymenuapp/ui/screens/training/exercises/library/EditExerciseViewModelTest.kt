@@ -77,11 +77,25 @@ class EditExerciseViewModelTest {
     }
 
     @Test
-    fun `changing the weight step keeps the loaded value as the brand default`() {
+    fun `changing the weight step keeps the equipment default as the brand default`() {
         coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
         viewModel.loadExercise(5L)
 
         viewModel.setPreferredIncrement(5f)
+
+        val state = viewModel.uiState.value
+        assertEquals(5f, state.preferredIncrementKg, 0f)
+        assertEquals(2.5f, state.originalPreferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `a saved increment above the equipment default loads as an override, not the brand default`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise().copy(
+            equipment = EquipmentType.MACHINE,
+            preferredIncrementKg = 5f
+        )
+
+        viewModel.loadExercise(5L)
 
         val state = viewModel.uiState.value
         assertEquals(5f, state.preferredIncrementKg, 0f)

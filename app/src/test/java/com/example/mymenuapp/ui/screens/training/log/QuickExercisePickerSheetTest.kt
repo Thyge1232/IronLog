@@ -144,6 +144,32 @@ class QuickExercisePickerSheetTest {
         compose.onNode(hasText("Chest Press") and hasText("Machine")).assertDoesNotExist()
     }
 
+    /** SW-01: the only row in the replaced exercise's own group is the row that is hidden. */
+    @Test
+    fun `swap mode names the replaced exercise when it is the only one in the group`() {
+        compose.setContent {
+            IronLogTheme {
+                QuickExercisePickerSheet(
+                    exercises = persistentMapOf(
+                        MuscleGroup.CHEST to persistentListOf(bench)
+                    ),
+                    selectedIds = persistentSetOf(),
+                    searchQuery = "",
+                    onSearchChange = {},
+                    onToggle = {},
+                    onConfirm = {},
+                    onDismiss = {},
+                    today = LocalDate.of(2026, 1, 1),
+                    isSwapMode = true,
+                    replacing = bench.exercise
+                )
+            }
+        }
+
+        compose.onNodeWithText("Bench Press is the only exercise in this group").assertExists()
+        compose.onNodeWithText("No exercises in this group").assertDoesNotExist()
+    }
+
     /** No brand, no substitute: the word carries the only equipment information left. */
     @Test
     fun `an unbranded machine still says Machine`() {
