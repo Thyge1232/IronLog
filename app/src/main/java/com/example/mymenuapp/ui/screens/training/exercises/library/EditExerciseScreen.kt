@@ -83,8 +83,6 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogSheetSection
-import com.example.mymenuapp.ui.components.ironLogChipColors
-import com.example.mymenuapp.ui.components.ironLogSecondaryChipColors
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
@@ -349,7 +347,6 @@ fun EditExerciseScreen(
                                                 else -> "Not selected"
                                             }
                                         },
-                                        colors = if (isSecondary) ironLogSecondaryChipColors() else ironLogChipColors(),
                                         label = {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
