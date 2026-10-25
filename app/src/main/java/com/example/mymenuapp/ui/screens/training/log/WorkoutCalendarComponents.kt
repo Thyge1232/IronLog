@@ -4,8 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,14 +22,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Today
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -43,10 +45,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.times
 import com.composables.icons.lucide.CalendarPlus
+import com.composables.icons.lucide.CalendarX2
+import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Moon
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
@@ -59,6 +65,7 @@ import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.IronLogDataLabel
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -76,32 +83,62 @@ const val PAGER_CENTER = 1000
 fun NoWorkoutContent(
     date: LocalDate,
     isToday: Boolean,
-    programName: String? = null,
+    isFuture: Boolean,
+    plannedDayType: String?,
+    rotationDays: Int,
     onStart: () -> Unit,
     onImportFromProgram: () -> Unit,
     onCopyFromHistory: () -> Unit,
     onGoToToday: () -> Unit
 ) {
-    val formatter = remember(date) { DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH) }
-    // LX27 (Q2): ét navneord — "Workout" overalt (ikke "session").
-    val title = "Rest day"
-    val formattedDate = date.format(formatter)
-    val subtitle = if (!programName.isNullOrBlank()) "$programName · $formattedDate"
-    else formattedDate
+    val formattedDate = remember(date) {
+        date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))
+    }
+    val wasPlanned = !isToday && !isFuture
+    val subtitle = when {
+        wasPlanned && !plannedDayType.isNullOrBlank() ->
+            "$plannedDayType was planned for this day. No sets were recorded."
+        wasPlanned -> "No sets were recorded on $formattedDate."
+        else -> "This is a rest day in your $rotationDays-day rotation."
+    }
 
-    EmptyStateLayout(
-        title = title,
-        subtitle = subtitle,
-        primaryButtonText = if (isToday) "Start Workout" else "Plan Workout",
-        onPrimaryClick = onStart,
-        secondaryButton1Text = "Copy from History",
-        onSecondary1Click = onCopyFromHistory,
-        secondaryButton2Text = "Import Template",
-        onSecondary2Click = onImportFromProgram,
-        secondaryButton3Text = if (!isToday) "Jump to Today" else null,
-        secondaryButton3Icon = Icons.Default.Today,
-        onSecondary3Click = if (!isToday) onGoToToday else null
-    )
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            EmptyStateCompact(
+                title = if (wasPlanned) "Nothing logged" else "Nothing planned",
+                subtitle = subtitle,
+                icon = if (wasPlanned) Lucide.CalendarX2 else Lucide.Moon,
+                actionLabel = when {
+                    isToday -> "Start workout"
+                    wasPlanned -> "Log it now"
+                    else -> "Add a workout"
+                },
+                onAction = onStart,
+                modifier = Modifier.fillMaxWidth()
+            )
+            EmptyDayTextAction(text = "Copy from history", onClick = onCopyFromHistory)
+            EmptyDayTextAction(text = "Import template", onClick = onImportFromProgram)
+            if (!isToday) EmptyDayTextAction(text = "Jump to today", onClick = onGoToToday)
+        }
+    }
+}
+
+@Composable
+private fun EmptyDayTextAction(text: String, onClick: () -> Unit) {
+    TextButton(
+        onClick = onClick,
+        modifier = Modifier.height(SecondaryActionHeight),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight(650)
+        )
+    }
 }
 
 
@@ -192,26 +229,14 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>) {
                             modifier = Modifier.width(itemWidth),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = vol.muscleGroup.displayName(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight(650),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = if (target > 0) "$done/$target" else "$done",
-                                    style = IronLogDataLabel,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
+                            Text(
+                                text = vol.muscleGroup.displayName(),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight(650),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             LinearProgressIndicator(
                                 progress = { progress.coerceIn(0f, 1f) },
                                 modifier = Modifier
@@ -221,6 +246,25 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                             )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (target > 0) "$done/$target" else "$done",
+                                    style = IronLogDataLabel,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                                if (target > 0 && done >= target) {
+                                    Icon(
+                                        imageVector = Lucide.Check,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
