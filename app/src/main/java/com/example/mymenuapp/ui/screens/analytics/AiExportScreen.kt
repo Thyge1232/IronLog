@@ -1,22 +1,38 @@
 package com.example.mymenuapp.ui.screens.analytics
-import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+
 import android.content.Intent
-import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,12 +43,9 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import com.example.mymenuapp.domain.ai.Granularity
-import com.example.mymenuapp.domain.ai.MetricType
-import com.example.mymenuapp.domain.ai.PromptLocale
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,20 +54,39 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.domain.ai.Granularity
+import com.example.mymenuapp.domain.ai.MetricType
+import com.example.mymenuapp.domain.ai.PromptLocale
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.theme.IronLogCompactShape
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.perform
+import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.util.Locale
 
 
 internal val METRIC_TYPES = MetricType.entries
@@ -251,6 +283,8 @@ fun AiExportScreenContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var selectedStudioTab by rememberSaveable { mutableStateOf(initialTab) }
 
     Scaffold(
@@ -258,50 +292,25 @@ fun AiExportScreenContent(
         snackbarHost = {
             SnackbarHost(
                 snackbarHostState,
-                modifier = Modifier.padding(bottom = 80.dp + LocalBottomBarPadding.current)
+                modifier = Modifier
+                    .padding(bottom = 16.dp + LocalBottomBarPadding.current)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
             )
         },
         topBar = {
             Column {
                 CompactIndustrialTopBar(
                     title = "AI Coach Studio",
+                    titleStyle = MaterialTheme.typography.headlineMedium,
                     onBack = onBack
                 )
-                TabRow(
-                    selectedTabIndex = selectedStudioTab,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    divider = {}
-                ) {
-                    Tab(
-                        selected = selectedStudioTab == 0,
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            selectedStudioTab = 0
-                        },
-                        text = {
-                            Text(
-                                "Prompt Export",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selectedStudioTab == 0) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
-                    )
-                    Tab(
-                        selected = selectedStudioTab == 1,
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            selectedStudioTab = 1
-                        },
-                        text = {
-                            Text(
-                                "Import AI Coaching",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selectedStudioTab == 1) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
-                    )
-                }
+                StudioTabSelector(
+                    selectedTab = selectedStudioTab,
+                    onSelect = {
+                        haptic.perform(TouchRole.TICK)
+                        selectedStudioTab = it
+                    }
+                )
                 AnimatedVisibility(
                     visible = uiState.isLoading,
                     enter = fadeIn(animationSpec = tween(150)),
@@ -309,6 +318,35 @@ fun AiExportScreenContent(
                 ) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
+            }
+        },
+        bottomBar = {
+            if (selectedStudioTab == 0) {
+                PromptExportBar(
+                    tokenCount = uiState.tokenCount,
+                    enabled = !uiState.isLoading,
+                    onShowFullPrompt = onShowFullPrompt,
+                    onCopyPrompt = {
+                        haptic.perform(TouchRole.COMMIT)
+                        copyPromptToClipboard(context, uiState.generatedPrompt)
+                        scope.launch { snackbarHostState.showSnackbar("Prompt copied to clipboard") }
+                    },
+                    onExportCsv = {
+                        haptic.perform(TouchRole.COMMIT)
+                        onRecordDestination("csv")
+                        onExportCsv()
+                    },
+                    onGemini = {
+                        haptic.perform(TouchRole.COMMIT)
+                        onRecordDestination("gemini")
+                        onGemini()
+                    },
+                    onChatGpt = {
+                        haptic.perform(TouchRole.COMMIT)
+                        onRecordDestination("chatgpt")
+                        onChatGpt()
+                    }
+                )
             }
         }
     ) { innerPadding ->
@@ -344,16 +382,16 @@ fun AiExportScreenContent(
                     start = ScreenPadding,
                     top = ScreenPadding,
                     end = ScreenPadding,
-                    bottom = 32.dp + LocalBottomBarPadding.current
+                    bottom = 16.dp
                 ),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
-                    IndustrialSectionCard(title = "Period") {
+                    ExportSection(title = "Period") {
                         PeriodPresetsRow(
                             currentRange = uiState.config.dateRange,
-                            isRotationBased = uiState.weeklyVolumeSummary.values.any { it.label != null },
                             today = uiState.today,
+                            sessionCount = uiState.workouts.size,
                             onCustomClick = onCustomRangeClick
                         ) { start, end ->
                             onDateRangeSelected(start, end)
@@ -363,7 +401,7 @@ fun AiExportScreenContent(
 
                 item {
                     val trendEnabled = MetricType.Strength_Trend in uiState.config.includedMetrics
-                    IndustrialSectionCard(title = "Trend Exercises") {
+                    ExportSection(title = "Trend exercises") {
                         TrendExerciseSection(
                             selectedIds = uiState.config.strengthTrendExerciseIds,
                             availableExercises = uiState.availableExercises,
@@ -376,7 +414,7 @@ fun AiExportScreenContent(
                 }
 
                 item {
-                    IndustrialSectionCard(title = "Response Language") {
+                    ExportSection(title = "Response language") {
                         ResponseLanguageContent(
                             config = uiState.config,
                             onLocaleChange = onLocaleChange
@@ -384,7 +422,7 @@ fun AiExportScreenContent(
                     }
                 }
                 item {
-                    IndustrialSectionCard(title = "Data Granularity") {
+                    ExportSection(title = "Data granularity") {
                         DataGranularityContent(
                             config = uiState.config,
                             onGranularityChange = onGranularityChange
@@ -392,8 +430,8 @@ fun AiExportScreenContent(
                     }
                 }
                 item {
-                    IndustrialSectionCard(
-                        title = "Include Metrics",
+                    ExportSection(
+                        title = "Include metrics",
                         trailing = {
                             IconButton(
                                 onClick = {
@@ -417,40 +455,216 @@ fun AiExportScreenContent(
                         )
                     }
                 }
-
-                item {
-                    IndustrialSectionCard(
-                        title = "Prompt Preview & Export",
-                        trailing = {
-                            IconButton(
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    onShowFullPrompt()
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.OpenInFull,
-                                    contentDescription = "View full prompt",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    ) {
-                        PromptPreviewWithExportSection(
-                            previewText = uiState.generatedPrompt,
-                            isLoading = uiState.isLoading,
-                            lastUsedDestination = uiState.lastExportDestination,
-                            onShowFull = onShowFullPrompt,
-                            onExportCsv = onExportCsv,
-                            onChatGpt = onChatGpt,
-                            onGemini = onGemini,
-                            onRecordDestination = onRecordDestination
-                        )
-                    }
-                }
             }
         }
     }
+}
+
+@Composable
+private fun StudioTabSelector(
+    selectedTab: Int,
+    onSelect: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ScreenPadding)
+            .padding(bottom = 12.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        listOf("Prompt Export", "Import AI Coaching").forEachIndexed { index, label ->
+            val selected = selectedTab == index
+            val shape = segmentShape(index, 2)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(SecondaryActionHeight)
+                    .then(
+                        if (selected) {
+                            Modifier.background(MaterialTheme.colorScheme.secondaryContainer, shape)
+                        } else {
+                            Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape)
+                        }
+                    )
+                    .clip(shape)
+                    .selectable(
+                        selected = selected,
+                        role = Role.Tab,
+                        onClick = { onSelect(index) }
+                    )
+                    .padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExportSection(
+    title: String,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val dark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
+    IndustrialSectionCard(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { heading() }
+                )
+                trailing?.invoke()
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun PromptExportBar(
+    tokenCount: Int,
+    enabled: Boolean,
+    onShowFullPrompt: () -> Unit,
+    onCopyPrompt: () -> Unit,
+    onExportCsv: () -> Unit,
+    onGemini: () -> Unit,
+    onChatGpt: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 8.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .footerTopEdge()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = tokenLabel(tokenCount),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = onShowFullPrompt,
+                    modifier = Modifier.heightIn(min = SecondaryActionHeight),
+                    contentPadding = PaddingValues(horizontal = 4.dp)
+                ) {
+                    Text("View full prompt", style = MaterialTheme.typography.labelLarge)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
+            IronLogPrimaryButton(
+                text = "Copy prompt",
+                onClick = onCopyPrompt,
+                enabled = enabled,
+                shape = PillShape,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                ExportSegment(
+                    label = "CSV",
+                    shape = segmentShape(0, 3),
+                    enabled = enabled,
+                    onClick = onExportCsv,
+                    modifier = Modifier.weight(1f)
+                )
+                ExportSegment(
+                    label = "Gemini",
+                    shape = segmentShape(1, 3),
+                    enabled = enabled,
+                    onClick = onGemini,
+                    modifier = Modifier.weight(1f)
+                )
+                ExportSegment(
+                    label = "ChatGPT",
+                    shape = segmentShape(2, 3),
+                    enabled = enabled,
+                    onClick = onChatGpt,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExportSegment(
+    label: String,
+    shape: RoundedCornerShape,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    IronLogTertiaryButton(
+        text = label,
+        onClick = onClick,
+        enabled = enabled,
+        height = SecondaryActionHeight,
+        shape = shape,
+        border = BorderStroke(0.dp, Color.Transparent),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+        ),
+        contentPadding = PaddingValues(horizontal = 8.dp),
+        modifier = modifier
+    )
+}
+
+private fun segmentShape(index: Int, count: Int): RoundedCornerShape = RoundedCornerShape(
+    topStart = if (index == 0) PillShape.topStart else IronLogCompactShape.topStart,
+    topEnd = if (index == count - 1) PillShape.topEnd else IronLogCompactShape.topEnd,
+    bottomEnd = if (index == count - 1) PillShape.bottomEnd else IronLogCompactShape.bottomEnd,
+    bottomStart = if (index == 0) PillShape.bottomStart else IronLogCompactShape.bottomStart
+)
+
+private fun tokenLabel(tokenCount: Int): String {
+    val count = "%,d".format(Locale.US, tokenCount).replace(',', '\u00A0')
+    return "Prompt · ≈ $count tokens"
 }
