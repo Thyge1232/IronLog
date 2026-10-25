@@ -34,8 +34,8 @@ class VolumeStatusLabelTest {
     }
 
     @Test fun `in band names the tolerance in words`() {
-        assertEquals("2 muscles in band (±20% of target)", inBandSummary(2))
-        assertEquals("0 muscles in band (±20% of target)", inBandSummary(0))
+        assertEquals("2 muscles in band (±20%, rounded outward)", inBandSummary(2))
+        assertEquals("0 muscles in band (±20%, rounded outward)", inBandSummary(0))
     }
 
     @Test fun `et per-muskel-mål er baseline gange blok gange rotation`() {

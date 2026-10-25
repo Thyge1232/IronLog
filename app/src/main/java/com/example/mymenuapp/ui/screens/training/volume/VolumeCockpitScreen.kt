@@ -760,7 +760,7 @@ private fun RestDaysCard(
 internal fun inBandSummary(count: Int): String {
     val muscles = if (count == 1) "1 muscle" else "$count muscles"
     val tolerance = formatPercent((VolumeTolerance.FACTOR * 100).roundToInt())
-    return "$muscles in band (±$tolerance of target)"
+    return "$muscles in band (±$tolerance, rounded outward)"
 }
 
 internal fun zeroVolumeSummary(count: Int): String =

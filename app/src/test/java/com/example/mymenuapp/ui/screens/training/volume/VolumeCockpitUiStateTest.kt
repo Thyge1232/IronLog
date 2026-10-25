@@ -113,7 +113,7 @@ class VolumeCockpitUiStateTest {
     fun `kpi cards show block status and total targets`() {
         setContent(weekIndex = 0)   // ACC u. 1: uge 1 ER referencen → ingen baseline linje
         compose.onNodeWithText("Block Status").assertIsDisplayed()
-        compose.onNodeWithText("RPE\u00A0@7").assertIsDisplayed()
+        compose.onNodeWithText("RPE\u00A07").assertIsDisplayed()
         compose.onNodeWithText("Total Targets").assertIsDisplayed()
         compose.onNodeWithText("24 / 100").assertIsDisplayed()
         compose.onAllNodesWithText("sets").onFirst().assertIsDisplayed()
@@ -152,7 +152,7 @@ class VolumeCockpitUiStateTest {
         // Assert delta FØR videre scroll: LazyColumn'en disposer rækker uden for vinduet.
         compose.onAllNodesWithText("−8 sets", useUnmergedTree = true)
             .onFirst().assertExists()
-        compose.onNodeWithText("1 muscle in band (±20% of target)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1 muscle in band (±20%, rounded outward)").performScrollTo().assertIsDisplayed()
     }
 
     // Kæde-/BAND-linjen er fjernet fra LedgerRowView ved ejerens beslutning 2026-08-26.

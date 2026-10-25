@@ -1243,7 +1243,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     ),
                     template = template,
                     sets = tempSets.toImmutableList(),
-                    targetDisplay = "Plan: 8 reps @ 8"
+                    targetDisplay = "Plan: 8 reps @8"
                 )
             }
             val newWorkout = PlannedWorkout(

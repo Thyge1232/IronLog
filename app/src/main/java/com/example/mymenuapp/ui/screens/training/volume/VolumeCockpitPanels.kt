@@ -50,7 +50,7 @@ import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.formatRpeTarget
+import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -125,7 +125,7 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                         "Baseline" to "Configured per muscle under Baselines.",
                         "Block multiplier" to "Progression intensity based on current cycle week.",
                         "Rotation factor" to "Accounts for training vs. rest days in your split.",
-                        "Band" to "In band means the planned sets are within ±20% of the target.",
+                        "Band" to "In band means the planned sets are within ±20% of the target, with each edge rounded outward to a whole set.",
                         "Total targets" to "The sum of the per-muscle targets listed in the ledger."
                     )
                     bullets.forEach { (label, desc) ->
@@ -241,7 +241,7 @@ internal fun KpiDashboard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "RPE\u00A0${formatRpeTarget(week.baseRpe)}",
+                    text = "RPE\u00A0${formatRpe(week.baseRpe)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
