@@ -18,9 +18,9 @@
 | R3b | `AiExportViewModel.kt` (972 l.) under 800 ved delegering af `loadData` | — | `ui/screens/analytics/*.kt` | som R1b | R3 | [LUKKET 2026-10-25 — `4e713d9`; VM 972 → 670 (`AiExportDataLoader.kt`); mutation `presetExerciseIds` → 1 rød i `AiExportViewModelTest`] |
 | S1 | Today/Log, sæt-editor, hvile + notifikation, efter træning | `C1-Today-*`, `C1-Log-*`, `C1-Set-*`, `C1-Rest-*`, `C1-Post-Session`, `C1-Sheet-Survey`, `C1-Copy-History` | `ui/screens/training/**` (Today/Log) | fuld port én gang; mutation: ingen logik ændret | K1, K2, R1 | [ÅBEN] |
 | S2 | Program: liste, Builder, redigér øvelse, Cockpit, ark, muskelmål, nyt program, blokskifte | `C1-Programs`, `C1-Builder`, `C1-SlotEdit`, `C1-Cockpit`, `C1-Sheet-Progression`, `C1-Sheet-Periodization`, `C1-Custom-Progression`, `C1-Muscle-Targets`, `C1-Create-Program`, `C1-Dialog-Advance-Block` | `ui/screens/training/**` (program) | som S1 | K1, K2, R2 | [ÅBEN] |
-| S3 | Exercises: bibliotek, opret, vælger, brand | `C1-Library`, `C1-Create-Exercise`, `C1-Picker`, `C1-Brand-Picker` | `ui/screens/training/**` (exercises) | som S1 | K2 | [ÅBEN] |
+| S3 | Exercises: bibliotek, opret, vælger, brand | `C1-Library`, `C1-Create-Exercise`, `C1-Picker`, `C1-Brand-Picker` | `ui/screens/training/**` (exercises) | som S1 | K2 | [LUKKET 2026-10-25 — `ac0b513` + `cf0e8ce` (Picker) + reviewer-fix `5d8edc0`; 1074/107, 0 fejl; 23 goldens AUTO-BESLUTTET `46039ee` (#28); ingen logik ændret] |
 | S4 | Progress + AI export | `C1-Progress`, `C1-AI-Export`, `C1-AI-Export-Picker` | `ui/screens/analytics/**` | som S1 | K2, R3 | [ÅBEN] |
-| S5 | Settings, Backup, gendannelse | `C1-Settings`, `C1-Backup`, `C1-Dialog-Restore` | `ui/screens/settings/**` | som S1 | K2 | [ÅBEN] |
+| S5 | Settings, Backup, gendannelse | `C1-Settings`, `C1-Backup`, `C1-Dialog-Restore` | `ui/screens/settings/**` | som S1 | K2 | [LUKKET 2026-10-25 — `cf0e8ce`; som S3] |
 
 Fravalg: opvarmningssæt (beslutning 9); uden for C1: statistik pr. øvelse i Progress, Import AI-fanen, første kørsel uden program, restore-fejl.
 
@@ -29,7 +29,7 @@ Fravalg: opvarmningssæt (beslutning 9); uden for C1: statistik pr. øvelse i Pr
 Tidligere runder: `docs/arkiv/2026-10-24/redesign-implementation_log-*.md`.
 
 - [LUKKET 2026-10-25 — pill, owner_decisions #29] KANDIDAT 2026-10-25: K2 — chip-form er pill (`ChipColors.kt:121`); tavlerne er uenige (Library/Create-Exercise 12px, AI-Export/Custom-Progression 20px ved 40px højde) → ejerbeslutning.
-- [ÅBEN] KANDIDAT 2026-10-25: K2 — `ironLogSecondaryChipColors()` er identisk med `ironLogChipColors()` (`ChipColors.kt:57-69`), 0 kaldere i `app/src/main` (grep `ironLogSecondaryChipColors`) → fold sammen i S-runde.
+- [LUKKET 2026-10-25 — slettet `789c2bf`] KANDIDAT 2026-10-25: K2 — `ironLogSecondaryChipColors()` er identisk med `ironLogChipColors()` (`ChipColors.kt:57-69`), 0 kaldere i `app/src/main` (grep `ironLogSecondaryChipColors`) → fold sammen i S-runde.
 - [ÅBEN] KANDIDAT 2026-10-23: S3-01 er ikke dækket af en golden — `LocalBottomBarPadding` er 0dp i tests (`ui/components/LocalBottomBarPadding.kt:8`), så FAB-fejlen kunne ikke ses; screenshot med 80dp mangler.
 - [ÅBEN] KANDIDAT 2026-10-24: S — titler og `isBottomNavVisible` rettet i runde 2 (D2, A3); M3 `NavigationBar` 80dp ≠ målbilledets 64dp (se D3-posten nedenfor).
 - [ÅBEN] KANDIDAT 2026-10-24: "Progress"-titel hardkodet (`ProgressScreen.kt`); `AnalyticsScreen()` uden kaldere (strukturpunkt). (`formatSignedKg` rettet i runde 2 C2.) Delvist lukket 2026-10-24: `AnalyticsScreen.kt` slettet i runde 5 E (`003b1ed`, `0a558fc`); titlen står åben.
@@ -44,3 +44,6 @@ Tidligere runder: `docs/arkiv/2026-10-24/redesign-implementation_log-*.md`.
 - [LUKKET 2026-10-25 — T2 `aa3ac2d`: rounded/spacing hver for sig, heltals-dp] KANDIDAT 2026-10-24 (T1a-review): `checkDesignSync` bygger `specDimens` som map, så `spacing.*` overskriver `rounded.*` med samme nøgle (radier 6/12/20 kontrolleres aldrig), og `contains("$value.dp")` er substring-match (`8.dp` ⊂ `28.dp`) → T2.
 - [ÅBEN] KANDIDAT 2026-10-25 (T2-review): GRID-4dp-ratchetten sænker ikke `gradle/design-rules-grid-baseline.txt`, når en fil falder under loftet (`gradle/design-rules.gradle.kts:137-141` logger kun); loftet sænkes i hånden i S-rækkerne; multi-line `padding(` fanges ikke.
 - [ÅBEN] KANDIDAT 2026-10-25 (T1b-review): `DesignSystemScreenshotTest.kt` har 11 `detect_antipatterns`-hits på urørte linjer (prosa :52-89, :185, :252, :283, :320, :347; off-grid dp :95, :101, :118, :201, :228); dp-rettelse ændrer goldens.
+- [ÅBEN] KANDIDAT 2026-10-25 (S3/S5): tavle-data uden datakilde — e1RM/PR-badge på biblioteksrækker (`ExerciseDao.kt:13-22`), Backup-statistik (`BackupScreen.kt:125-145`), Picker "All"/"Create new exercise" (`QuickExercisePickerSheet.kt:143-257`), Primary/Secondary-grupper i Target muscles (`toggleMuscle` én liste); bygges ikke uden ejerbeslutning.
+- [ÅBEN] KANDIDAT 2026-10-25 (S3): brand-arket i `EditExerciseScreen.kt:474-519` har gammel stil (Tag-ikon, "Brand"); `BrandPickerBottomSheet.kt:118-243` mangler FAVORITES/ALL BRANDS-sektioner.
+- [ÅBEN] KANDIDAT 2026-10-25 (S3/S5): tokenafvigelser mod tavlerne — rækker 72dp/20-6-radius (`GroupedCardItem`, `SetRowHeight` `Theme.kt:316`), chip 38dp (`Theme.kt:318`) mod 40, navnefelt 64dp/understreg (`IronLogTextField.kt:72`), Picker valgt række `secondaryContainer` mod `p.pc`, flueben-firkant `shapes.small` 8dp mod 12dp.

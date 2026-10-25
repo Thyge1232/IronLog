@@ -2,16 +2,16 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via `opencode run` (skill `skriv-brief` §Opencode). Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-25 (autonom kæde, K2 landet)
+## 0. Status ved sessionsskifte, 2026-10-25 (autonom kæde, S3/S5 landet)
 
-- **Stand & Worktrees:** `main` @ denne commit (ikke pushet). `redesign` @ HEAD (se `git log redesign`) (`E:/ironlog-redesign`, ikke pushet). Ingen agent-worktrees. Mapperester til manuel sletning: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`.
-- **Testtal & Porte:** `redesign` @ `fc51abc`: fuld port `tests=1063 suites=104`; compile, `verifyDesign` grønne; `verifyRoborazziDebug` 15 røde (K2) → re-record `9d06d42` → `failures=0`. `main` 1101/106 (uændret kode).
-- **Udført:** K2 (chips, dialog, skelet, tom) flettet `fc51abc` (review PASS + 2 rettelser); 15 goldens `[AUTO-BESLUTTET — kræver ejer-review]` (`baseline.md` §3); hovedbøger `5a5bdda`.
+- **Stand & Worktrees:** `main` @ denne commit (ikke pushet). `redesign` @ `a5e50106` (`E:/ironlog-redesign`, ikke pushet). Ingen agent-worktrees. Mapperester til manuel sletning: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`.
+- **Testtal & Porte:** `redesign` @ `cf0e8ce`+fix: fuld port `tests=1074 suites=107`; compile, `assembleDebug`, `verifyDesign` grønne; `verifyRoborazziDebug` 23 røde (S3/S5) → re-record `46039ee` → `failures=0`. `main` 1101/106 (uændret kode).
+- **Udført:** S3 (bibliotek, opret øvelse, brand, Picker) `ac0b513` + S5 (Settings, Backup, gendannelse) `cf0e8ce`, begge review PASS (fix `5d8edc0`); 23 goldens `[AUTO-BESLUTTET — kræver ejer-review]` (`baseline.md` §3); #30 (backup-advarsel); hovedbøger `a5e5010`.
 
 ## Åbent / Næste handling
 
-1. **Køreplan C1 under mandat #28 + #29 (ingen stop ved spørgsmål)** (`docs/redesign/implementation_log.md` §Køreplan C1): næste runde = **S3** (Exercises; kræver kun K2) evt. sammen med **S5**. K1 og S1 venter til ugekvoten er nulstillet (#28); S2 kræver K1.
-2. **Ejer-review:** 75 goldens (`0ef1e94`, C1-farver + Roboto Flex) + 15 goldens K2 (`9d06d42`); #29 (udvidet mandat, chip-form pill); `[AUTO-BESLUTTET]` owner_decisions #22 og 4 foreslåede rettelser (#8, #20, #21, #22). Blokerer ikke køreplanen.
+1. **Køreplan C1 under mandat #28 + #29 (ingen stop ved spørgsmål)** (`docs/redesign/implementation_log.md` §Køreplan C1): næste runde = **S4** (Progress + AI export; kræver K2, R3 — begge lukket). K1 og S1 venter til ugekvoten er nulstillet (#28); S2 kræver K1.
+2. **Ejer-review:** 75 goldens (`0ef1e94`) + 15 (`9d06d42`) + 23 (`46039ee`); #29 (chip-form pill), #30; `[AUTO-BESLUTTET]` #22 og 4 foreslåede rettelser (#8, #20, #21, #22). Blokerer ikke køreplanen.
 3. **`[UMÅLT]` domæne:** tæller `ProgressionEngine` ikke-udførte øvelser som "Reps short", når et pas afsluttes før tid (review C2)?
 4. PR-kort Progress 6M `[UMÅLT årsag]`; telefon LA-02/LA-03/LA-11 (køreplan S1).
 
