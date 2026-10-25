@@ -11,13 +11,13 @@ En builders aflevering er en påstand. Reglerne (frisk reviewer, reviewer-fordel
 
 1. **Aflevering:** sidste `"type":"text"` i `oc-<slug>.jsonl`. Mangler den (fx `ECONNRESET` efter commit), mål grenen alligevel: `git log <base>..`, `git status --short`.
 2. **Ingen Gradle pr. gren:** reviewer spawnes direkte på afleveringen (§2); kompileringsfejl fanges af porten i §3.
-3. **Svækkede tests:** `git diff <base>..agents/<slug> -- '*Test.kt' | grep -nE '^-.*(assert|verify|expect)|^\+.*@(Ignore|Disabled)|^deleted file'`. Et hit uden begrundelse i afleveringen = afvis grenen.
+3. **Svækkede tests:** reviewerens tjek (skill `review-gren` §1).
 4. **Mutation (kun domæne- og ViewModel-regler) samlet efter fletning:** vend én linje pr. regel i alle berørte filer på én gang (ren `git status` først), kør `testDebugUnitTest --tests` for de vogtende testklasser i ét kald, forvent mindst én rød pr. regel i `TEST-*.xml`, derefter `git checkout -- <filer>`. En regel uden rød test er et fund.
 5. **Fælde:** `verifyRoborazziDebug --tests X` i samme kald som `testDebugUnitTest --tests Y` kører kun X (målt runde 4); brug den fulde port uden filter.
 
 ## 2. Frisk reviewer
 
-Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt status fra §1 og grenens konkrete risici. Svaret kommer efter §8. R-spor (ren flytning): tjeklisten har skygning som eget punkt — for hvert flyttet navn grep efter samme navn som parameter, lokal variabel eller overload i de berørte filer (2 compile-fejl overset i runde T1a/R1–R3, 2026-10-24). Er dommen selvmodsigende (fx "rettet" og "ikke rettet" om samme punkt), mål selv på grenen før fletning. `KRÆVER GRADLE` → kør de nævnte tests i worktreet.
+Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt status fra §1 og grenens konkrete risici. Svaret kommer efter §8. Revieweren følger skill `review-gren`; briefen giver base, builder-hash og grenens egne risici. Er dommen selvmodsigende (fx "rettet" og "ikke rettet" om samme punkt), mål selv på grenen før fletning. `KRÆVER GRADLE` → kør de nævnte tests i worktreet.
 
 ## 3. Flet, port og hovedbøger
 
