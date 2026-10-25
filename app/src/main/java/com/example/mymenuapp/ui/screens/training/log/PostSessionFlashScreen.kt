@@ -251,7 +251,6 @@ fun PostSessionFlashScreen(
             Text(
                 "Workout complete",
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
             )
@@ -345,7 +344,7 @@ fun PostSessionFlashScreen(
                         Text(
                             primaryTitle,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight(650),
                             color = MaterialTheme.colorScheme.onSurface
                         )
 

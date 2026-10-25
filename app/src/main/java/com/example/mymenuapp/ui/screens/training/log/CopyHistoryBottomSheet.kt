@@ -156,7 +156,7 @@ private fun SessionRow(
             isExpanded = !isExpanded
         },
         shape = MaterialTheme.shapes.medium,
-        color = Color.Transparent,
+        color = if (isExpanded) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -177,7 +177,7 @@ private fun SessionRow(
                             session.dayType?.takeIf { it.isNotBlank() }
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight(650),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     if (session.scheduledDate.year != today.year) {

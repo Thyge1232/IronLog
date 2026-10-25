@@ -213,7 +213,6 @@ fun PostWorkoutSurveyDialog(
                 Text(
                     text = "Bodyweight (kg)",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 IronLogTextField(
@@ -255,7 +254,6 @@ fun <T> SegmentedGridRow(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.semantics { heading() }
         )
