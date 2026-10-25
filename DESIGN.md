@@ -30,6 +30,7 @@ colors:
   dark-outline-variant: "#3A404A"
   dark-inverse-surface: "#E6E8EC"
   dark-inverse-primary: "#1560D0"
+  dark-navigation-blue: "#9DBAD8"
   dark-warning: "#F5B83D"
   dark-on-warning: "#3D2A00"
   dark-warning-container: "#4A3800"
@@ -66,6 +67,7 @@ colors:
   light-outline-variant: "#C3C8D0"
   light-inverse-surface: "#2A2F36"
   light-inverse-primary: "#4C9AFF"
+  light-navigation-blue: "#2F5A86"
   light-warning: "#8A5A00"
   light-on-warning: "#FFFFFF"
   light-warning-container: "#FFE08A"
@@ -187,7 +189,7 @@ components:
     height: "56dp"
   card-industrial:
     backgroundColor: "{colors.dark-surface}"
-    rounded: "{rounded.md}"
+    rounded: "{rounded.lg}"
     padding: "{spacing.md}"
 ---
 
@@ -196,11 +198,13 @@ components:
 ## Overview
 Fundamentet er fastlåst i `docs/redesign/handoffs/maalbillede-v3/Fundament.dc.html` (ejerbeslutning #26) og implementeret i `ui/theme/Theme.kt` og `ui/theme/Motion.kt`. Denne fil beskriver kun Fundamentet — farver, typografi, motion, afstand, hjørner og de bindende grundregler. Skærmvalg og fravalg hører i `docs/<skærm>/`.
 
-Fire bindinger gælder hele systemet: **én accent** (blå = fokus), **grøn = fremgang**, **status aldrig kun farve** (form eller tekst bærer betydningen) og **kun M3-roller** (ingen rå hex uden for `ui/theme/`; pressed/disabled er alpha af en rolle). Uddybningen står i afsnittene nedenfor.
+Fire bindinger gælder hele systemet: **én blå hue i to mætninger** (handling/aktiv), **grøn = fremgang**, **status aldrig kun farve** (form eller tekst bærer betydningen) og **kun M3-roller eller udvidede rolle-tokens** (ingen rå hex uden for `ui/theme/`; pressed/disabled er alpha af en rolle). Uddybningen står i afsnittene nedenfor.
 
 ## Colors
 Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColorScheme()`/`darkColorScheme()`.
-- **Én accent:** `primary` = fokus og interaktion (aktivt sæt, timer, primær handling). Valg (fane, filter, periode) bruger `secondaryContainer`.
+- **To blå roller (ejerordre #37):** `primary` = primær handling med **fuld mætning** (lys `#1560D0`, mørk `#4C9AFF`); `navigationBlue` = navigation og aktiv/valgt tilstand, **dæmpet** (lys `#2F5A86`, mørk `#9DBAD8`). Knap, FAB og CTA er `primary`; navigation er `navigationBlue` (`IronLogScaffold.kt:468-469`). Fane og aktiv række er ikke wired endnu. Rollerne må ikke byttes.
+- **Målt kontrast (WCAG 2.1):** `navigationBlue` som tekst/ikon 6,86:1 mod `surface` og 5,15:1 mod `surfaceContainerHighest` (lys), 9,17:1 / 6,06:1 (mørk) — ≥ 4,5:1. `primary` som flade 5,56:1 mod `surface` (lys) og 6,47:1 (mørk) — ≥ 3:1; tekst på `primary` er `onPrimary` 5,81:1 (lys) / 5,74:1 (mørk); `navigationBlue` på `primaryContainer`-indikatoren i bundbjælken måler 5,86:1 (lys) / 7,21:1 (mørk).
+- **`activeCell`:** `primary` med 10 % (lys) / 16 % (mørk) alfa som flade bag det aktive inputfelt — ikke en tekstrolle; `onSurface` på fladen måler 11,38:1 (lys) / 7,84:1 (mørk). Selve tinten er kun 1,13:1 / 1,27:1 mod cellens bund, så betydningen bæres af 2dp `primary`-kanten (`WorkoutSetRowComponents.kt:375`, 4,17:1 / 4,27:1 mod `surfaceContainerHighest`) og må aldrig være tinten alene.
 - **Grøn = fremgang:** `tertiary` = færdigt sæt, PR og positivt delta; tilbagegang vises neutralt, aldrig rødt.
 - **Advarsel og fejl:** `warning`/`warningContainer` (udvidet rolle) kun ved reel risiko; `error`/`errorContainer` til fejl og slet.
 - **Flader:** baggrund = `surface`; kort = `surfaceContainer`; sæt-celler = `surfaceContainerHighest`; timer-bar = `surfaceContainerHigh`; `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene.
@@ -230,6 +234,17 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 
 Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `IronLogHeroValue` = `displayMedium`, `IronLogCellValue` = `titleLarge`, `IronLogDataLabel` = `labelMedium`, `IronLogSheetSubtitle` = `bodyMedium`. Nye skærme bruger `MaterialTheme.typography` eller disse tokens — aldrig `fontSize = N.sp` uden for `ui/theme/`.
 
+### Rollefordeling (bindende)
+| Rolle | Token | M3-slot | Må bruges til | Må ikke bruges til |
+|---|---|---|---|---|
+| Sætværdi | `IronLogHeroValue` | `displayMedium` 24/28, 800 | Det loggede tal i sættets kerne — ét pr. række; timeren har sin egen `displayLarge` | Plan-/target-tal, labels, knaptekst |
+| Target | `IronLogCellValue` | `titleLarge` 18/24, 500 (650 ved fremhævning) | Foreskrevet vægt×reps og andre plan-tal i celler | Kerneværdi, knaptekst |
+| Label | `IronLogDataLabel` + `overline` til kolonnehoveder | `labelMedium` / `labelSmall` 12/16, 650 | Felt-, kolonne- og sektionslabels | Sætværdier, metadata |
+| Metadata | `IronLogSheetSubtitle` / `bodySmall` | `bodyMedium` / `bodySmall` 13/18, 500 | Sekundær metadata i `onSurfaceVariant`: tidligere vægt, tid, tællere | Tal der konkurrerer med sætværdien |
+
+- **Vægtregel:** 800 er kun sætværdi og timer; 650 er titler og labels; 500 er target, body og metadata. En tekst har præcis én rolle — vægt alene må ikke gøre metadata til en sætværdi.
+- **`IronLogCellValue`-forbrugere:** `CustomNumpad.kt:102`, `WorkoutSetRowComponents.kt:445-446`, `DesignSystemScreenshotTest.kt:138`; tokenet slettes ikke.
+
 ## Motion
 Bevægelse følger M3s standardmotion-scheme som `spring`-specs i `ui/theme/Motion.kt` (dampingRatio / stiffness):
 
@@ -244,7 +259,16 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 
 ## Spacing & radius
 - **4dp-gitter:** afstand kun `4 · 8 · 12 · 16 · 24 · 32 · 48`; `ScreenPadding = 16.dp` horisontalt på primære skærme.
-- **Hjørner:** `6` (indre led i knapgrupper, `IronLogCompactShape`), `8` (chips og mærker, `shapes.small`), `12` (sæt-celler, `SetCellShape`), `16` (knapper/FAB og sektioner, `shapes.medium`, `SheetSectionShape`), `20` (listeender og muskelbar), `28` (kort, `shapes.large`, `SheetShape`, `DialogShape`), `32` (hviletimer-bar, `TimerBarShape`) og `pill` (`PillShape` til periode-/dagvælger-ender).
+- **Radieskala — tre funktionelle trin** (`Theme.kt`; dp findes i front-matter `rounded:`):
+
+  | Trin | Token | dp | M3-slot | Må bruges til | Forbrugseksempel |
+  |---|---|---|---|---|---|
+  | Gruppe/kort | `GroupShape` | 16 | `shapes.large` | kort, sektionsrammer, listecontainere | `IndustrialSectionCard.kt:47` |
+  | Handling/knap | `ActionShape` | 12 | `shapes.medium` | knapper, FAB, stepperknapper | `IronLogButtons.kt:56` |
+  | Input/celle | `InputShape` | 8 | `shapes.small`, `shapes.extraSmall`, `SetCellShape` | sæt-celler, chips, mærker, inputfelter (`IronLogTextField` vælger selv `shapes.medium`) | `WorkoutSetRowComponents.kt:369` |
+
+- **Forbrugsregel:** vælg trinnet efter funktion, ikke efter størrelse. En indlejret container bruger trinnet under den ydre (overlay 28 → gruppe 16 → handling 12 → input 8), og en knap arver aldrig gruppens trin.
+- **Overlay (fjerde, separat trin):** `SheetShape`/`DialogShape` 28 og `TimerBarShape` 32; `IronLogCompactShape` 6 er kun indre led i knapgrupper, `PillShape` 999 kun periode-/dagvælger.
 - **Touch:** ydre hit-box minimum `48.dp`; `56.dp` på sæt færdigt, steppere, timer-knapper og FAB (`SetRowHeight = 56.dp`, `SecondaryActionHeight = 48.dp`), mens det visuelle indre felt holdes kompakt (`CellHeight = 44.dp`, `ChipMinHeight = 38.dp`).
 - **Bundpadding:** lister under flydende FAB eller timer-bar har bundpadding = elementets højde + `16.dp`.
 
