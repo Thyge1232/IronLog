@@ -68,10 +68,6 @@ const val PAGER_PAGE_COUNT = 2000
 const val PAGER_CENTER = 1000
 
 
-
-
-
-// Tilføj import hvis manglende: import androidx.compose.material.icons.filled.Today
 @Composable
 fun NoWorkoutContent(
     date: LocalDate,
