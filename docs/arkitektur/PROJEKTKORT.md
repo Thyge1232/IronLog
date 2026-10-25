@@ -26,8 +26,8 @@ Se [§ Vedligeholdelse](#vedligeholdelse) for hvad der forældes hurtigst.
 | Interfaces i `main` | 11 = 7 DAO'er + `TimeSource` + `WorkoutPageLoader` + `VolumeCockpitHost` + `VolumeCockpitEditorHost` | `grep -rn '^interface '` |
 | `@Binds` | **1** | `di/PageLoaderModule.kt` |
 | Use cases / interactors | **0 filer** | `find -iname '*usecase*'` → tom |
-| Roborazzi-goldens | 66 PNG | `ls app/src/test/screenshots/` |
-| `@Test`-annotationer | 1.051 statisk (test) + 9 (androidTest) | `grep -rh '^[[:space:]]*@Test'`. **Det kørte tal ejes af `docs/baseline.md`** (senest 1051 / 105 suites pr. 2026-10-17) og hentes med `./gradlew printTestCount` — brug ikke det statiske tal som facit |
+| Roborazzi-goldens | 127 PNG (21 klasser) | `ls app/src/test/screenshots/` |
+| `@Test`-annotationer | 1.200 kørende (port 3, 2026-10-25) + 9 (androidTest) | `grep -rh '^[[:space:]]*@Test'`. **Det kørte tal ejes af `docs/baseline.md`** (senest 1051 / 105 suites pr. 2026-10-17) og hentes med `./gradlew printTestCount` — brug ikke det statiske tal som facit |
 
 ---
 
@@ -291,7 +291,7 @@ tomme tabeller. `MuscleGroupTargetSeedCallback` seeder mål ved `onCreate` af da
 | Repository-tests (6) | `test/…/data/repository/` | MockK mod DAO-interfaces |
 | ViewModel-tests (10) | ved siden af VM'en | MockK `relaxed = true` + `MainDispatcherRule` |
 | Compose-UI-tests | `test/…/ui/screens/` | Robolectric + `createComposeRule` |
-| Screenshot-goldens (66 PNG i 21 klasser) | `test/…/screenshots/` + `test/screenshots/` | Robolectric + Roborazzi |
+| Screenshot-goldens (127 PNG i 21 klasser) | `test/…/screenshots/` + `test/screenshots/` | Robolectric + Roborazzi |
 | Migration (9 tests) | `androidTest/…/MigrationTest.kt` | `MigrationTestHelper` — **kompileres, køres ikke** |
 
 **Testdoubles:** kun **én** håndskrevet fake — `FakeWorkoutPageLoader.kt`, som også ejer
