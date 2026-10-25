@@ -22,7 +22,7 @@
 | S4 | Progress + AI export | `C1-Progress`, `C1-AI-Export`, `C1-AI-Export-Picker` | `ui/screens/analytics/**` | som S1 | K2, R3 | [LUKKET 2026-10-25 — `0bee03d` (Progress) + `ef33df3` (AI export) + reviewer-fix `2e89351`, `67ca79c`; 1084/107, 0 fejl; 15 goldens AUTO-BESLUTTET `79f2874` (#28); ingen logik ændret; "Last block" udgået (#31)] |
 | S5 | Settings, Backup, gendannelse | `C1-Settings`, `C1-Backup`, `C1-Dialog-Restore` | `ui/screens/settings/**` | som S1 | K2 | [LUKKET 2026-10-25 — `cf0e8ce`; som S3] |
 
-Reviewer-måling K1 (ejer 2026-10-25): ny Flash- og ny Opus-session reviewer `agents/k1-saetcelle` og `agents/k1-bars` uafhængigt; fanger Flash Opus' rettelser, udvides Flash-review (`AGENTS.md` *Subagenter og modeller*) til flere grentyper. [ÅBEN]
+Reviewer-måling K1 (ejer 2026-10-25): ny Flash- og ny Opus-session reviewer `agents/k1-saetcelle` og `agents/k1-bars` uafhængigt; fanger Flash Opus' rettelser, udvides Flash-review (`AGENTS.md` *Subagenter og modeller*) til flere grentyper. Måling 1 (K1, 2026-10-25): Opus 171 s/104k tokens, 3 rettet + 6 fund; Flash 707 s/97 kald, 10 fund, heraf 6 som Opus ikke havde (bølge-fremdrift, 74dp, Lucide-flueben, ripple-klip, snackbar 12dp, knapflader) og alle Opus' urettede; Flash læste efter Opus' commits → Opus' 3 rettelser ikke sammenlignelige. Næste måling: begge reviewere på builderens hash, Opus committer først efter begge domme. [ÅBEN]
 
 Fravalg: opvarmningssæt (beslutning 9); uden for C1: statistik pr. øvelse i Progress, Import AI-fanen, første kørsel uden program, restore-fejl.
 
