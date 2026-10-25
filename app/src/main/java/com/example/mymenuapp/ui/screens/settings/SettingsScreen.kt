@@ -218,6 +218,11 @@ fun SettingsScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
+                    }
+                }
+
+                SettingsSection("AI COACH") {
+                    SettingsCard {
                         IronLogSettingRow(
                             label = "AI Coach Studio",
                             subtitle = "Build a report prompt from your data",

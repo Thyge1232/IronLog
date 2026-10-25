@@ -19,6 +19,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -87,5 +88,19 @@ class SettingsScreenshotTest {
         val data = compose.onNodeWithText("DATA").getUnclippedBoundsInRoot().left
 
         assertEquals(appearance.value, data.value, 0.5f)
+    }
+
+    @Test
+    fun `the AI Coach Studio row sits in its own section below Data`() {
+        setContent(dark = true)
+
+        val data = compose.onNodeWithText("DATA").getUnclippedBoundsInRoot()
+        val backup = compose.onNodeWithText("Backup & Restore").getUnclippedBoundsInRoot()
+        val coach = compose.onNodeWithText("AI COACH").getUnclippedBoundsInRoot()
+        val studio = compose.onNodeWithText("AI Coach Studio").getUnclippedBoundsInRoot()
+
+        assertTrue(coach.top > data.bottom)
+        assertTrue(coach.top >= backup.bottom)
+        assertTrue(studio.top > coach.bottom)
     }
 }
