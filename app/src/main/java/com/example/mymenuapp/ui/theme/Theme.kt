@@ -368,6 +368,9 @@ val ControlBorder: Color
 val MenuBorder: BorderStroke
     @Composable get() = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
 
+val ControlBorderStroke: BorderStroke
+    @Composable get() = BorderStroke(1.dp, ControlBorder)
+
 
 /** Kortskygge: kun lyst tema. Se DESIGN.md Elevation. */
 val CardShadowElevation: Dp

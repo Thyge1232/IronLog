@@ -1,5 +1,6 @@
 package com.example.mymenuapp.nav
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +39,9 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.theme.ActionShape
+import com.example.mymenuapp.ui.theme.ControlBorderStroke
+import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TimerBarShape
@@ -163,6 +167,7 @@ internal fun RestTimerBar(
                         container = scheme.secondaryContainer,
                         content = scheme.onSecondaryContainer,
                         shape = timerActionShape(roundStart = true, roundEnd = false),
+                        border = ControlBorderStroke,
                         horizontalPadding = 12.dp,
                         onClick = { haptic.perform(TouchRole.TICK); onSub30() }
                     )
@@ -171,6 +176,7 @@ internal fun RestTimerBar(
                         container = scheme.secondaryContainer,
                         content = scheme.onSecondaryContainer,
                         shape = timerActionShape(roundStart = false, roundEnd = false),
+                        border = ControlBorderStroke,
                         horizontalPadding = 12.dp,
                         onClick = { haptic.perform(TouchRole.TICK); onAdd30() }
                     )
@@ -195,6 +201,7 @@ private fun RestTimerActionButton(
     content: Color,
     shape: Shape,
     horizontalPadding: Dp,
+    border: BorderStroke? = null,
     onClick: () -> Unit
 ) {
     Surface(
@@ -202,6 +209,7 @@ private fun RestTimerActionButton(
         shape = shape,
         color = container,
         contentColor = content,
+        border = border,
         modifier = Modifier.heightIn(min = PrimaryActionHeight)
     ) {
         Box(
@@ -219,8 +227,8 @@ private fun RestTimerActionButton(
 
 @Composable
 private fun timerActionShape(roundStart: Boolean, roundEnd: Boolean): Shape {
-    val outer = MaterialTheme.shapes.large.topStart
-    val inner = MaterialTheme.shapes.small.topStart
+    val outer = ActionShape.topStart
+    val inner = IronLogCompactShape.topStart
     return RoundedCornerShape(
         topStart = if (roundStart) outer else inner,
         bottomStart = if (roundStart) outer else inner,

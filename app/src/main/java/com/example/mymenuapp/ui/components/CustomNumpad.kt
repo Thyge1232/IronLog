@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -17,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -27,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetShape
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -40,8 +43,11 @@ private val NumpadKeyGap = 8.dp
 /** Seks tasterækker plus mellemrum og kant, så overlays reserverer den plads fladerne fylder. */
 val NumpadHeight: Dp = PrimaryActionHeight * 6 + NumpadKeyGap * 6 + 32.dp
 
-/** LX25: højde på echo strip, reserveres oven på [NumpadHeight]. */
-val NumpadEchoHeight: Dp = 48.dp
+/** LX25: echo-striben reserveres oven på [NumpadHeight]; højden følger displayLarge + luft, så stor tekst ikke klippes. */
+val NumpadEchoHeight: Dp
+    @Composable get() = with(LocalDensity.current) {
+        MaterialTheme.typography.displayLarge.lineHeight.toDp()
+    } + NumpadKeyGap * 2
 
 @Immutable
 data class NumpadConfig(
@@ -86,7 +92,7 @@ fun CustomNumpad(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(NumpadEchoHeight),
+                        .heightIn(min = NumpadEchoHeight),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -129,16 +135,14 @@ fun CustomNumpad(
                         NumpadButton(
                             text = step,
                             modifier = Modifier.weight(1f),
-                            role = NumpadKeyRole.STEP,
-                            shape = MaterialTheme.shapes.large
+                            role = NumpadKeyRole.STEP
                         ) { config.onContextSub?.invoke() }
                     }
                     config.contextStepAdd?.let { step ->
                         NumpadButton(
                             text = step,
                             modifier = Modifier.weight(1f),
-                            role = NumpadKeyRole.STEP,
-                            shape = MaterialTheme.shapes.large
+                            role = NumpadKeyRole.STEP
                         ) { config.onContextAdd?.invoke() }
                     }
                 }
@@ -157,16 +161,14 @@ fun CustomNumpad(
                         NumpadButton(
                             text = config.nextLabel,
                             modifier = Modifier.weight(1f),
-                            role = NumpadKeyRole.NEXT,
-                            shape = MaterialTheme.shapes.large
+                            role = NumpadKeyRole.NEXT
                         ) { config.onNext?.invoke() }
                     }
                     if (config.showDoneButton) {
                         NumpadButton(
                             text = config.doneLabel,
                             modifier = Modifier.weight(1f),
-                            role = NumpadKeyRole.DONE,
-                            shape = MaterialTheme.shapes.large
+                            role = NumpadKeyRole.DONE
                         ) { config.onDone?.invoke() }
                     }
                 }
@@ -211,7 +213,6 @@ private fun NumpadKeyGrid(config: NumpadConfig) {
 /** UI2-#13: container og indhold kommer altid parvis fra rollen. */
 private data class NumpadKeyColors(val container: Color, val content: Color)
 
-/** Tonale flader uden kasserammer for renere overflade. */
 @Composable
 private fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
     val scheme = MaterialTheme.colorScheme
@@ -226,7 +227,6 @@ private fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
     }
 }
 
-/** Haptisk feedback pr. tast-rolle jf. [TouchRole]. */
 private val NumpadKeyRole.touchRole: TouchRole
     get() = when (this) {
         NumpadKeyRole.DIGIT, NumpadKeyRole.BACKSPACE -> TouchRole.KEY
@@ -239,7 +239,7 @@ private fun NumpadButton(
     text: String,
     modifier: Modifier = Modifier,
     role: NumpadKeyRole = NumpadKeyRole.DIGIT,
-    shape: Shape = MaterialTheme.shapes.medium,
+    shape: Shape = ActionShape,
     /** P25: ContentDescription for taster som ⌫ der ikke er selvforklarende tekst. */
     contentLabel: String? = null,
     onClick: () -> Unit
