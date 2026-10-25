@@ -1,0 +1,116 @@
+package com.example.mymenuapp.ui.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp as lerpColor
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp as lerpFloat
+import androidx.graphics.shapes.CornerRounding
+import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.circle
+import androidx.graphics.shapes.toPath
+import com.example.mymenuapp.ui.theme.SpatialFastSpring
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+enum class SetStatus { Planned, Active, Done }
+
+private const val ShapeSegments = 72
+private const val PlannedSizeRatio = 40f / 56f
+private const val ActiveSizeRatio = 48f / 56f
+private const val ShapeRadiusRatio = 0.4f
+private const val ShapeStrokeRatio = 0.05f
+private const val DoneFillAlpha = 0.16f
+
+private val PlannedPolygon = RoundedPolygon.circle(numVertices = ShapeSegments, radius = 1f)
+private val ActivePolygon = petalPolygon(lobes = 4, amplitude = 0.07f, phase = PI.toFloat())
+private val DonePolygon = petalPolygon(lobes = 9, amplitude = 0.09f, phase = 0f)
+
+private fun SetStatus.polygon(): RoundedPolygon = when (this) {
+    SetStatus.Planned -> PlannedPolygon
+    SetStatus.Active -> ActivePolygon
+    SetStatus.Done -> DonePolygon
+}
+
+private fun petalPolygon(lobes: Int, amplitude: Float, phase: Float): RoundedPolygon {
+    val points = FloatArray(ShapeSegments * 2)
+    for (i in 0 until ShapeSegments) {
+        val angle = i.toFloat() / ShapeSegments * (2 * PI).toFloat()
+        val radius = 1f + amplitude * cos(lobes * angle + phase)
+        points[i * 2] = radius * cos(angle)
+        points[i * 2 + 1] = radius * sin(angle)
+    }
+    return RoundedPolygon(points, CornerRounding.Unrounded)
+}
+
+@Composable
+fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
+    var from by remember { mutableStateOf(status) }
+    var to by remember { mutableStateOf(status) }
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(status) {
+        if (status != to) {
+            from = to
+            to = status
+            progress.snapTo(0f)
+            progress.animateTo(1f, SpatialFastSpring)
+        }
+    }
+
+    val scheme = MaterialTheme.colorScheme
+    fun ringColor(status: SetStatus): Color = when (status) {
+        SetStatus.Planned -> scheme.outline
+        SetStatus.Active -> scheme.primary
+        SetStatus.Done -> scheme.tertiary.copy(alpha = 0f)
+    }
+    fun fillColor(status: SetStatus): Color =
+        if (status == SetStatus.Done) scheme.tertiary.copy(alpha = DoneFillAlpha)
+        else scheme.tertiary.copy(alpha = 0f)
+    fun tickColor(status: SetStatus): Color =
+        if (status == SetStatus.Done) scheme.tertiary else scheme.tertiary.copy(alpha = 0f)
+
+    val morph = remember(from, to) { Morph(from.polygon(), to.polygon()) }
+    val path = remember(morph, progress.value) { morph.toPath(progress.value).asComposePath() }
+    val ring = lerpColor(ringColor(from), ringColor(to), progress.value)
+    val fill = lerpColor(fillColor(from), fillColor(to), progress.value)
+    val tick = lerpColor(tickColor(from), tickColor(to), progress.value)
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val ratio = lerpFloat(PlannedSizeRatio, ActiveSizeRatio, progress.value)
+            val radius = size.minDimension * ShapeRadiusRatio * ratio
+            val stroke = size.minDimension * ShapeStrokeRatio * ratio / radius
+            withTransform({ scale(radius, radius, center) }) {
+                drawPath(path, fill)
+                drawPath(path, ring, style = Stroke(width = stroke))
+            }
+        }
+        Icon(
+            imageVector = Icons.Default.Check,
+            contentDescription = null,
+            tint = tick,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}

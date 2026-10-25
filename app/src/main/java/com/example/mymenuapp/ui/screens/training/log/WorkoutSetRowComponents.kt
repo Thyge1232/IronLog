@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -55,22 +55,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.ui.components.SetStatus
+import com.example.mymenuapp.ui.components.SetStatusShape
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
-import com.example.mymenuapp.ui.theme.PureWhite
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetCellShape
-import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import com.example.mymenuapp.ui.theme.signalPalette
 import kotlinx.coroutines.flow.StateFlow
 
 internal val SetLabelColumnWidth = 72.dp
 internal val SetGridGap = 6.dp
-internal val CheckColumnWidth = 48.dp
+internal val CheckColumnWidth = 56.dp
 internal val SetActionPillMinWidth = 144.dp
 
 @Composable
@@ -108,12 +107,11 @@ fun UnifiedSetRow(
     val currentOnToggleCompleted by rememberUpdatedState(onToggleCompleted)
     val currentIsCompleted by rememberUpdatedState(isCompleted)
     val showFocus = isFocused && !isReadOnly && !isDeleteMode
-    val checkShape = MaterialTheme.shapes.large
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(SecondaryActionHeight)
+            .height(SetRowHeight)
             .then(
                 if (showFocus && !isCompleted) Modifier
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), MaterialTheme.shapes.medium)
@@ -161,7 +159,7 @@ fun UnifiedSetRow(
             adjustType = AdjustType.WEIGHT,
             fallbackText = weightText,
             isCompleted = isCompleted,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
             step = weightIncrement,
             targetValue = targetWeight,
             isReadOnly = isReadOnly,
@@ -176,7 +174,7 @@ fun UnifiedSetRow(
             adjustType = AdjustType.REPS,
             fallbackText = repsText,
             isCompleted = isCompleted,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
             step = 1.0,
             targetValue = targetReps?.toDouble(),
             onCommit = { newValue ->
@@ -197,7 +195,7 @@ fun UnifiedSetRow(
             adjustType = AdjustType.RPE,
             fallbackText = set.rpe?.let { formatRpe(it) } ?: "-",
             isCompleted = isCompleted,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
             step = 0.5,
             targetValue = targetRpe?.toDouble(),
             onCommit = { newValue ->
@@ -215,29 +213,13 @@ fun UnifiedSetRow(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(CheckColumnWidth)
-                .clip(checkShape)
-                .then(
-                    when {
-                        isDeleteMode -> Modifier
-                        isCompleted -> Modifier.background(signalPalette(SignalRole.SUCCESS).base)
-                        showFocus -> Modifier.background(MaterialTheme.colorScheme.primary)
-                        else -> Modifier.border(
-                            width = 2.dp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            shape = checkShape
-                        )
-                    }
-                )
                 .clickable(
                     enabled = !isReadOnly,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = ripple(
                         bounded = true,
-                        color = when {
-                            isDeleteMode -> MaterialTheme.colorScheme.error
-                            showFocus && !isCompleted -> MaterialTheme.colorScheme.onPrimary
-                            else -> MaterialTheme.colorScheme.primary
-                        }
+                        color = if (isDeleteMode) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.primary
                     ),
                     onClick = {
                         if (isDeleteMode) {
@@ -261,24 +243,21 @@ fun UnifiedSetRow(
                     }
                 }
         ) {
-            when {
-                isDeleteMode -> Icon(
+            if (isDeleteMode) {
+                Icon(
                     imageVector = Icons.Default.RemoveCircle,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(24.dp)
                 )
-                isCompleted -> Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = PureWhite,
-                    modifier = Modifier.size(22.dp)
-                )
-                showFocus -> Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(22.dp)
+            } else {
+                SetStatusShape(
+                    status = when {
+                        isCompleted -> SetStatus.Done
+                        showFocus -> SetStatus.Active
+                        else -> SetStatus.Planned
+                    },
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }

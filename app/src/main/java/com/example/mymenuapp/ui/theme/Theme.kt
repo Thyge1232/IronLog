@@ -295,6 +295,7 @@ val DialogShape = RoundedCornerShape(28.dp)
 val PillShape = RoundedCornerShape(999.dp)
 val SheetSectionShape = RoundedCornerShape(16.dp)
 val SetCellShape = RoundedCornerShape(12.dp)
+val SnackbarShape = RoundedCornerShape(12.dp)
 val SheetGutter = 20.dp
 
 val SheetContainer: Color
