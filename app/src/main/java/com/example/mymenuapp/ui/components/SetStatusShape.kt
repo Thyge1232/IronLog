@@ -47,6 +47,9 @@ private val PlannedPolygon = RoundedPolygon.circle(numVertices = ShapeSegments, 
 private val ActivePolygon = petalPolygon(lobes = 4, amplitude = 0.07f, phase = PI.toFloat())
 private val DonePolygon = petalPolygon(lobes = 9, amplitude = 0.09f, phase = 0f)
 
+private fun SetStatus.sizeRatio(): Float =
+    if (this == SetStatus.Active) ActiveSizeRatio else PlannedSizeRatio
+
 private fun SetStatus.polygon(): RoundedPolygon = when (this) {
     SetStatus.Planned -> PlannedPolygon
     SetStatus.Active -> ActivePolygon
@@ -98,7 +101,7 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val ratio = lerpFloat(PlannedSizeRatio, ActiveSizeRatio, progress.value)
+            val ratio = lerpFloat(from.sizeRatio(), to.sizeRatio(), progress.value)
             val radius = size.minDimension * ShapeRadiusRatio * ratio
             val stroke = size.minDimension * ShapeStrokeRatio * ratio / radius
             withTransform({ scale(radius, radius, center) }) {
