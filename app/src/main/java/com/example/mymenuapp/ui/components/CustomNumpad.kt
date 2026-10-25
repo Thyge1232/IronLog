@@ -27,7 +27,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetShape
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -42,7 +41,7 @@ private val NumpadKeyGap = 8.dp
 val NumpadHeight: Dp = PrimaryActionHeight * 6 + NumpadKeyGap * 6 + 32.dp
 
 /** LX25: højde på echo strip, reserveres oven på [NumpadHeight]. */
-val NumpadEchoHeight: Dp = 36.dp
+val NumpadEchoHeight: Dp = 48.dp
 
 @Immutable
 data class NumpadConfig(
@@ -57,6 +56,8 @@ data class NumpadConfig(
     val echoContext: String? = null,
     val showNextButton: Boolean = true,
     val showDoneButton: Boolean = true,
+    val nextLabel: String = "Next set",
+    val doneLabel: String = "Done",
     val onKeyPress: (String) -> Unit,
     val onBackspace: () -> Unit,
     val onContextAdd: (() -> Unit)? = null,
@@ -99,7 +100,7 @@ fun CustomNumpad(
                     Text(
                         // Em dash when nothing is typed, so the strip keeps its height under the thumb.
                         text = config.echoValue?.ifEmpty { "—" } ?: "—",
-                        style = IronLogCellValue,
+                        style = MaterialTheme.typography.displayLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1
                     )
@@ -153,7 +154,7 @@ fun CustomNumpad(
                 ) {
                     if (config.showNextButton) {
                         NumpadButton(
-                            text = "NEXT",
+                            text = config.nextLabel,
                             modifier = Modifier.weight(1f),
                             role = NumpadKeyRole.NEXT,
                             shape = MaterialTheme.shapes.large
@@ -161,7 +162,7 @@ fun CustomNumpad(
                     }
                     if (config.showDoneButton) {
                         NumpadButton(
-                            text = "DONE",
+                            text = config.doneLabel,
                             modifier = Modifier.weight(1f),
                             role = NumpadKeyRole.DONE,
                             shape = MaterialTheme.shapes.large
