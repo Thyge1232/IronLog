@@ -2,16 +2,16 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Hovedsessionen er Argon (Claude Opus); Flash = DeepSeek via `opencode run` (skill `skriv-brief` §Opencode). Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-25 (runde C2 i gang; ejer-interview #36)
+## 0. Status ved sessionsskifte, 2026-10-25 (C2 landet; næste: ejer-test → oprydning)
 
-- **Stand & Worktrees:** `main` @ denne commit, `redesign` @ `2d85758` (ingen pushet). Åbne: `E:/ironlog-c2-log` (`agents/c2-log`, Flash-builder kørte ved overlevering → `C:/Users/vvvvv/AppData/Local/Temp/claude/e--Ironlog/c3ffd3fd-9760-4c82-bddf-e622ea4f8461/scratchpad/oc-c2-log.jsonl`), `E:/ironlog-c2-builder` (`agents/c2-builder` @ `7851380`, Flash-review kørte → `oc-rev-c2-builder.jsonl`), `E:/ironlog-t-afbrudt` (`agents/t-afbrudt` @ `4869679`, PASS). Briefs: `C:/Users/vvvvv/AppData/Local/Temp/claude/e--Ironlog/c3ffd3fd-9760-4c82-bddf-e622ea4f8461/scratchpad/briefs/`. Redesign-app installeret på telefonen med gendannede data.
-- **Testtal & Porte:** `redesign` @ `7c6af6e`: `tests=1107 suites=110 failures=0`, alle 5 porte grønne. `t-afbrudt` + `c2-builder` umålt i fuld port (forventet 1110: +2 afbrudt, +1 kort-tekst).
-- **Udført:** S2 landet (køreplan C1 lukket); `t-afbrudt` besvarer Åbent-pkt. "Reps short": uudført øvelse ændrer hverken mål eller tæller (guard `WorkoutSessionViewModel.kt:2398`, mutation → 1 rød); #35 (ejerens telefonpunkter), #36 (interview).
+- **Stand & Worktrees:** `main` @ denne commit, `redesign` @ `54b559a` (ingen pushet). Ingen agent-worktrees. Mapperester til manuel sletning: `E:/ironlog-sl-shell`, `E:/ironlog-datestrip`, `E:/ironlog-t-afbrudt` (sti for lang). Goldens-kopi til ejeren: `E:/ironlog-goldens` (mørk/lys/andet, stand `19083f9`).
+- **Testtal & Porte:** `redesign` @ `19083f9`: `tests=1112 suites=110 failures=0`; compile, `assembleDebug`, `verifyDesign`, `verifyRoborazziDebug` grønne efter 19 re-recordede goldens. `main` 1101/106 (uændret kode).
+- **Udført:** C2 (#35) landet: `c2-log` (udvidet kort skjuler bundbar/ugestribe, kompakt timer, SET-kolonne), `c2-builder` (fulde dagnavne, back-off-tekst, bibliotek uden muskler; Argon-fix `8064a38` efter reviewer-misforståelse), `t-afbrudt` (uudført øvelse ændrer hverken mål eller tæller; mutation → 1 rød); #36 ejer-interview.
 
 ## Åbent / Næste handling
 
-1. **Land C2 (#35):** når `c2-log` afleverer → review-brief efter `rev-c2-builder.md`-mønsteret (risici: VM-flag i `scaffoldUiState`, skjult bundbar/DateStrip, timer ≤ 56dp, SET-kolonne). Flet `t-afbrudt`, `c2-builder`, `c2-log` til `redesign` → ét fuldt Gradle-kald → goldens ses (kontaktark) og optages `[AUTO-BESLUTTET]` → baseline/hovedbøger (`laeg-agentarbejde-ind`, `levering-og-efterproevning`).
-2. **Ejer tester C2 på telefonen** (`installDebug` i `E:/ironlog-redesign`; godkendelse af goldens og #29–#36 sker sådan, #36).
+1. **Ejer tester C2 på telefonen** (`./gradlew installDebug` i `E:/ironlog-redesign`; Xiaomi kræver tryk på "Installér"; godkendelse af goldens og #29–#36 sker sådan, #36).
+2. Indarbejd ejerens fund fra telefon-testen før oprydningsrunden.
 3. **Oprydningsrunde (#36):** "Block sync" overalt (UI, tests, AI-rapport), sandfærdig blokskifte-tekst, AI export 4W/12W/6M/1Y, `FontWeight.Bold` → 650, `contentDescription` "N of M sets", død kode (`blockAccent*`, `lastSavedText`), GRID-baseline, screenshot-kommentarer, golden for blokskifte-dialogen.
 4. **Flet `redesign` → `main`** (strukturpunkt; ejer-"Go" kræves, rammer live app).
 5. **Efter fletning, én runde hver (#36):** rest days i builder, log-preview i SlotEdit, e1RM/PR på bibliotek, timer "Next:" + "Open set", backup-statistik, Picker "All" + "Create new", Primary/Secondary-muskler, Efter træning "Next time" + metrics.
