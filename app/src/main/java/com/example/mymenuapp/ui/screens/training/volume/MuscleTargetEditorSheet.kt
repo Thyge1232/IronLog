@@ -207,6 +207,8 @@ fun MuscleTargetEditorSheet(
                     muscle, baseline, volumeMultiplier, rotationDays = rotationDays
                 )
                 val isHidden = hiddenMuscles.contains(muscle)
+                val muscleName =
+                    muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                 // 0.7f keeps ≈6.6:1 (0.4f gave ≈2.5:1).
                 val rowAlpha = if (isHidden) 0.7f else 1f
                 TargetRowTile(
@@ -231,9 +233,11 @@ fun MuscleTargetEditorSheet(
                             },
                             modifier = Modifier
                                 .semantics {
-                                    contentDescription = "Show ${
-                                        muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-                                    } on volume bar"
+                                    contentDescription = if (isHidden) {
+                                        "Show $muscleName on volume bar"
+                                    } else {
+                                        "Hide $muscleName on volume bar"
+                                    }
                                 }
                         )
                         Column(modifier = Modifier.weight(1f)) {

@@ -39,6 +39,7 @@ class EditExerciseScreenshotTest {
         equipment = EquipmentType.MACHINE,
         brand = "Hammer Strength",
         preferredIncrementKg = 5.0f,
+        originalPreferredIncrementKg = 2.5f,
         originalIsCustom = true
     )
 

@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -69,6 +70,7 @@ class TrainingBarsScreenshotTest {
 
         compose.onNodeWithText("Today").assertExists()
         compose.onNodeWithText("24").assertIsSelected()
+        compose.onNodeWithText("23").assertIsNotSelected()
     }
 
     @Test

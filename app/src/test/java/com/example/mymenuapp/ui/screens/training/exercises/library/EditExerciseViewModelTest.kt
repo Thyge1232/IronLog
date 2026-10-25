@@ -96,6 +96,17 @@ class EditExerciseViewModelTest {
     }
 
     @Test
+    fun `switching equipment replaces a stale baseline with the new default`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        viewModel.loadExercise(5L)
+        viewModel.setPreferredIncrement(5f)
+
+        viewModel.setEquipment(EquipmentType.DUMBBELL)
+
+        assertEquals(2f, viewModel.uiState.value.originalPreferredIncrementKg, 0f)
+    }
+
+    @Test
     fun `loading an exercise that no longer exists reports an error`() {
         coEvery { exerciseRepository.getExerciseById(5L) } returns null
 

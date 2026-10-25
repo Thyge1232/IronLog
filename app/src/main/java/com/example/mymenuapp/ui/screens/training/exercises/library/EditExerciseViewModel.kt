@@ -160,11 +160,8 @@ class EditExerciseViewModel @Inject constructor(
         current.copy(
             equipment = newType,
             preferredIncrementKg = newInc,
-            originalPreferredIncrementKg = if (newInc != current.preferredIncrementKg) {
-                newInc
-            } else {
-                current.originalPreferredIncrementKg
-            },
+            originalPreferredIncrementKg = newType?.defaultIncrementKg()
+                ?: current.originalPreferredIncrementKg,
             brand = newBrand,
             isDirty = true
         )
