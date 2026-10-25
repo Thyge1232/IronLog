@@ -1,6 +1,9 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.EquipmentType
@@ -10,6 +13,7 @@ import com.example.mymenuapp.ui.screens.training.log.QuickExercisePickerSheet
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
@@ -48,7 +52,12 @@ class QuickExercisePickerScreenshotTest {
         lastReps = lastReps
     )
 
-    private fun show(dark: Boolean) {
+    private fun show(
+        dark: Boolean,
+        selectedIds: ImmutableSet<Long> = persistentSetOf(1L, 2L),
+        isSwapMode: Boolean = false,
+        replacing: Exercise? = null
+    ) {
         val exercises = persistentMapOf(
             MuscleGroup.CHEST to persistentListOf(
                 exercise(1, "Bench Press", EquipmentType.BARBELL, 97.5, 6),
@@ -62,13 +71,15 @@ class QuickExercisePickerScreenshotTest {
             IronLogTheme(darkTheme = dark) {
                 QuickExercisePickerSheet(
                     exercises = exercises,
-                    selectedIds = persistentSetOf(1L, 2L),
+                    selectedIds = selectedIds,
                     searchQuery = "",
                     onSearchChange = {},
                     onToggle = {},
                     onConfirm = {},
                     onDismiss = {},
-                    today = LocalDate.of(2026, 10, 23)
+                    today = LocalDate.of(2026, 10, 23),
+                    isSwapMode = isSwapMode,
+                    replacing = replacing
                 )
             }
         }
@@ -85,5 +96,22 @@ class QuickExercisePickerScreenshotTest {
     fun `picker dark`() {
         show(dark = true)
         captureScreenRoboImage("src/test/screenshots/picker-dark.png")
+    }
+
+    @Test
+    fun `picker labels the muscle and equipment rows`() {
+        show(dark = false)
+
+        compose.onNodeWithText("Muscle").assertExists()
+        compose.onNodeWithText("Equipment").assertExists()
+    }
+
+    @Test
+    fun `swap mode hides the exercise being replaced`() {
+        val replaced = exercise(1, "Bench Press", EquipmentType.BARBELL, 97.5, 6)
+        show(dark = false, isSwapMode = true, replacing = replaced.exercise)
+
+        compose.onAllNodesWithText("Bench Press").assertCountEquals(0)
+        compose.onNodeWithText("Incline DB Press").assertExists()
     }
 }

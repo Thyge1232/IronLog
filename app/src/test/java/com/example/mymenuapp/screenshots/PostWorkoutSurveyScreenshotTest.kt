@@ -90,6 +90,15 @@ class PostWorkoutSurveyScreenshotTest {
         compose.onAllNodesWithText("6.5").assertCountEquals(0)
     }
 
+    @Test
+    fun `max effort is a text note on the selected value`() {
+        show(dark = false)
+        markSleepFiveAndRpeTen()
+
+        compose.onNodeWithText("10").assertIsSelected()
+        compose.onNodeWithText("Max effort").assertExists()
+    }
+
     private fun markSleepFiveAndRpeTen() {
         compose.onAllNodesWithText("5")[0].performClick()
         compose.onAllNodesWithText("5")[0].assertIsSelected()

@@ -7,7 +7,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -56,6 +58,20 @@ class TrainingBarsScreenshotTest {
     fun `date strip dark`() = capture("k1-datestrip-dark", dark = true) { DateStripSample() }
 
     @Test
+    fun `date strip marks today and the selected day differently`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    DateStripSample()
+                }
+            }
+        }
+
+        compose.onNodeWithText("Today").assertExists()
+        compose.onNodeWithText("24").assertIsSelected()
+    }
+
+    @Test
     fun `rest timer light`() = capture("k1-resttimer-light", dark = false) { RestTimerSample() }
 
     @Test
@@ -71,7 +87,7 @@ class TrainingBarsScreenshotTest {
     private fun DateStripSample() {
         DateStrip(
             today = today,
-            selectedDate = today,
+            selectedDate = today.plusDays(1),
             dayLabels = mapOf(
                 today.minusDays(4) to DayLabel(dayType = "Push A", isCompleted = true),
                 today.minusDays(3) to DayLabel(dayType = "Pull A", isCompleted = false),

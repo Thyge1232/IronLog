@@ -22,15 +22,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -225,25 +223,19 @@ fun MuscleTargetEditorSheet(
                             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
+                        Switch(
+                            checked = !isHidden,
+                            onCheckedChange = {
+                                haptic.perform(if (isHidden) TouchRole.TOGGLE_ON else TouchRole.TOGGLE_OFF)
                                 onToggleVisibility(muscle)
                             },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isHidden) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = if (isHidden) "Show ${
-                                    muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-                                } on volume bar"
-                                else "Hide ${
-                                    muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-                                } on volume bar",
-                                tint = if (isHidden) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
+                            modifier = Modifier
+                                .semantics {
+                                    contentDescription = "Show ${
+                                        muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+                                    } on volume bar"
+                                }
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 muscle.displayName(),

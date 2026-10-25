@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -22,13 +22,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -135,28 +137,22 @@ private fun ProgramNameField(
     } else {
         MaterialTheme.typography.headlineLarge
     }
-    val underline = if (showError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-    val fieldShape = remember {
-        RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
+    var isFocused by remember { mutableStateOf(false) }
+    val borderColor = when {
+        showError -> MaterialTheme.colorScheme.error
+        isFocused -> MaterialTheme.colorScheme.primary
+        isCreate -> MaterialTheme.colorScheme.outlineVariant
+        else -> Color.Transparent
     }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (isCreate) {
-                    Modifier
-                        .height(PrimaryActionHeight)
-                        .clip(fieldShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                        .drawBehind {
-                            val stroke = 2.dp.toPx()
-                            val y = size.height - stroke / 2f
-                            drawLine(underline, Offset(0f, y), Offset(size.width, y), stroke)
-                        }
-                } else {
-                    Modifier
-                }
+            .then(if (isCreate) Modifier.height(PrimaryActionHeight) else Modifier)
+            .clip(MaterialTheme.shapes.medium)
+            .background(
+                if (isCreate) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
             )
+            .border(1.dp, borderColor, MaterialTheme.shapes.medium)
             .padding(horizontal = if (isCreate) 16.dp else 0.dp),
         contentAlignment = Alignment.CenterStart
     ) {
@@ -167,7 +163,10 @@ private fun ProgramNameField(
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier
                 .fillMaxWidth()
-                .onFocusChanged { if (!it.isFocused) onNameEditEnd() }
+                .onFocusChanged {
+                    isFocused = it.isFocused
+                    if (!it.isFocused) onNameEditEnd()
+                }
                 .semantics {
                     contentDescription = if (name.isBlank()) "Program name" else "Program name: $name"
                 },

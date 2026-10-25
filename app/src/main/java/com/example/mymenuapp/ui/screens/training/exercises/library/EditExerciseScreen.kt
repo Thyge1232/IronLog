@@ -69,6 +69,7 @@ import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
 import com.example.mymenuapp.ui.theme.PillShape
@@ -316,6 +317,11 @@ fun EditExerciseScreen(
 
                     if (uiState.equipment != null && uiState.equipment != EquipmentType.BODYWEIGHT) {
                         item(key = "brand_increment") {
+                            val incrementDefault = uiState.originalPreferredIncrementKg
+                            val incrementOverridden =
+                                kotlin.math.abs(uiState.preferredIncrementKg - incrementDefault) > 0.001f
+                            val defaultLabel =
+                                if (uiState.brand.isBlank()) "Default" else "Brand default"
                             FormSection(title = "Brand & increment (optional)") {
                                 BrandSelector(
                                     selectedBrand = uiState.brand,
@@ -335,6 +341,18 @@ fun EditExerciseScreen(
                                 IncrementSelector(
                                     value = uiState.preferredIncrementKg,
                                     onValueChange = viewModel::setPreferredIncrement
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = if (incrementOverridden) {
+                                        "$defaultLabel ${fmtInc(incrementDefault)} kg · Override ${
+                                            fmtInc(uiState.preferredIncrementKg)
+                                        } kg"
+                                    } else {
+                                        "$defaultLabel ${fmtInc(incrementDefault)} kg"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
