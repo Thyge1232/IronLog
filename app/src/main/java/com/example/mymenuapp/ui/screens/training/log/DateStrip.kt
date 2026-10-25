@@ -105,7 +105,7 @@ fun DateStrip(
                         Text(
                             text = date.dayOfMonth.toString(),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight(650),
                             color = if (isSelected) scheme.onSecondaryContainer else scheme.onSurface
                         )
                     }
