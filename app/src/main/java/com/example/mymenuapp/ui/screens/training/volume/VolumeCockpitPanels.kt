@@ -281,7 +281,7 @@ internal fun KpiDashboard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(4.dp))
-                if (hasTargets) {
+                if (hasTargets && totalTargets > 0) {
                     Row(
                         verticalAlignment = Alignment.Bottom,
                         modifier = Modifier.semantics(mergeDescendants = true) {
@@ -340,6 +340,13 @@ internal fun KpiDashboard(
                             maxLines = 2
                         )
                     }
+                } else if (hasTargets) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "No counted sets this week",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 } else {
                     Spacer(Modifier.height(4.dp))
                     Text(
