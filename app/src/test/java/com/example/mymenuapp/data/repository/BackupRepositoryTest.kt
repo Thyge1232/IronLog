@@ -7,6 +7,12 @@ import com.example.mymenuapp.data.backup.BackupPayload
 import com.example.mymenuapp.data.backup.PreferencesSnapshot
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.BackupDao
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.TimeSource
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -29,6 +35,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.time.LocalDate
 
 class BackupRepositoryTest {
 
@@ -68,6 +75,57 @@ class BackupRepositoryTest {
         unmockkStatic("androidx.room.RoomDatabaseKt")
     }
 
+    private fun validPayload() = BackupPayload(
+        dbVersion = APP_DB_VERSION,
+        exercises = listOf(Exercise(id = 1L, name = "Squat")),
+        programs = listOf(ProgramTemplate(id = 1L, name = "Base")),
+        days = listOf(WorkoutDayTemplate(id = 1L, programId = 1L, name = "Day A", orderIndex = 0)),
+        workouts = listOf(
+            PlannedWorkout(id = 1L, scheduledDate = LocalDate.of(2026, 1, 1), programId = 1L, dayId = 1L, dayType = "A")
+        ),
+        plannedExercises = listOf(
+            PlannedExercise(id = 1L, exerciseId = 1L, workoutId = 1L, order = 0, targetSets = 3, targetReps = 5)
+        ),
+        sets = listOf(
+            SetInput(
+                id = 1L, plannedExerciseId = 1L, setNumber = 1, reps = 5,
+                weight = 100.0, volume = 500.0, estimated1RM = 116.7
+            )
+        )
+    )
+
+    private fun validPayloadJson() = Json.encodeToString(BackupPayload.serializer(), validPayload())
+
+    private fun writePreRestoreFile(name: String, text: String): File {
+        val dir = File(temporaryFolder.root, "pre-restore").apply { mkdirs() }
+        return File(dir, name).apply { writeText(text, Charsets.UTF_8) }
+    }
+
+    private fun assertRejectedAsNoData(result: Result<Unit>) {
+        assertTrue("expected failure, was success", result.isFailure)
+        val e = result.exceptionOrNull()
+        assertTrue("expected BackupVerificationException, was $e", e is BackupVerificationException)
+        assertEquals(
+            "This file holds no IronLog data — restoring it would erase everything on this phone. " +
+                "Choose a file made in IronLog.",
+            (e as BackupVerificationException).message
+        )
+    }
+
+    /** Every table restore() would clear, plus the preferences half, must still hold its rows. */
+    private suspend fun assertDatabaseUntouched() {
+        coVerify(exactly = 0) { backupDao.clearSets() }
+        coVerify(exactly = 0) { backupDao.clearPlannedExercises() }
+        coVerify(exactly = 0) { backupDao.clearWorkouts() }
+        coVerify(exactly = 0) { backupDao.clearSlots() }
+        coVerify(exactly = 0) { backupDao.clearDays() }
+        coVerify(exactly = 0) { backupDao.clearPrograms() }
+        coVerify(exactly = 0) { backupDao.clearExercises() }
+        coVerify(exactly = 0) { backupDao.clearMuscleTargets() }
+        coVerify(exactly = 0) { backupDao.insertExercises(any()) }
+        coVerify(exactly = 0) { userPrefsRepository.importSnapshot(any()) }
+    }
+
     @Test
     fun `export fails cleanly when the output stream cannot be opened`() = runTest {
         every { context.contentResolver.openOutputStream(any(), any()) } returns null
@@ -89,7 +147,7 @@ class BackupRepositoryTest {
 
     @Test
     fun `foreign keys are re-enabled even if the restore transaction throws`() = runTest {
-        val payloadJson = Json.encodeToString(BackupPayload.serializer(), BackupPayload())
+        val payloadJson = validPayloadJson()
         every { context.contentResolver.openInputStream(any()) } returns payloadJson.byteInputStream()
         coEvery { db.withTransaction<Any?>(any()) } throws RuntimeException("boom")
 
@@ -104,7 +162,7 @@ class BackupRepositoryTest {
 
     @Test
     fun `a successful restore clears every table before inserting, then re-enables foreign keys`() = runTest {
-        val payload = BackupPayload()
+        val payload = validPayload()
         val payloadJson = Json.encodeToString(BackupPayload.serializer(), payload)
         every { context.contentResolver.openInputStream(any()) } returns payloadJson.byteInputStream()
         coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
@@ -139,7 +197,7 @@ class BackupRepositoryTest {
     /** BK-Q3: Room migrates upward, so an older file is ordinary. */
     @Test
     fun `a backup from an older schema still restores`() = runTest {
-        val older = Json.encodeToString(BackupPayload.serializer(), BackupPayload(dbVersion = 32))
+        val older = Json.encodeToString(BackupPayload.serializer(), validPayload().copy(dbVersion = 32))
         every { context.contentResolver.openInputStream(any()) } returns older.byteInputStream()
         coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
 
@@ -153,7 +211,7 @@ class BackupRepositoryTest {
     /** The boundary itself: equal is not newer. */
     @Test
     fun `a backup from the current schema still restores`() = runTest {
-        val same = Json.encodeToString(BackupPayload.serializer(), BackupPayload(dbVersion = APP_DB_VERSION))
+        val same = Json.encodeToString(BackupPayload.serializer(), validPayload())
         every { context.contentResolver.openInputStream(any()) } returns same.byteInputStream()
         coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
 
@@ -165,7 +223,7 @@ class BackupRepositoryTest {
 
     @Test
     fun `import writes the current state to a pre-restore copy before restoring`() = runTest {
-        val payloadJson = Json.encodeToString(BackupPayload.serializer(), BackupPayload())
+        val payloadJson = validPayloadJson()
         every { context.contentResolver.openInputStream(any()) } answers { payloadJson.byteInputStream() }
         coEvery { userPrefsRepository.exportSnapshot() } returns PreferencesSnapshot(restTimerSeconds = 240)
         coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
@@ -183,7 +241,7 @@ class BackupRepositoryTest {
     @Test
     fun `a failed pre-restore copy aborts the restore without clearing a table`() = runTest {
         every { context.filesDir } returns temporaryFolder.newFile("not-a-directory")
-        val payloadJson = Json.encodeToString(BackupPayload.serializer(), BackupPayload())
+        val payloadJson = validPayloadJson()
         every { context.contentResolver.openInputStream(any()) } answers { payloadJson.byteInputStream() }
 
         val result = repository.importBackup(mockk<Uri>())
@@ -197,7 +255,7 @@ class BackupRepositoryTest {
 
     @Test
     fun `the fourth pre-restore copy deletes the oldest`() = runTest {
-        val payloadJson = Json.encodeToString(BackupPayload.serializer(), BackupPayload())
+        val payloadJson = validPayloadJson()
         every { context.contentResolver.openInputStream(any()) } answers { payloadJson.byteInputStream() }
         coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
 
@@ -208,5 +266,107 @@ class BackupRepositoryTest {
 
         val names = File(temporaryFolder.root, "pre-restore").listFiles()!!.map { it.name }.sorted()
         assertEquals(listOf("pre-restore-2.json", "pre-restore-3.json", "pre-restore-4.json"), names)
+    }
+
+    /** Risk in 1c: the copy being restored is the one the prune deletes, so it must be read first. */
+    @Test
+    fun `restoring the oldest copy succeeds before the prune deletes it`() = runTest {
+        (1L..3L).forEach { writePreRestoreFile("pre-restore-$it.json", validPayloadJson()) }
+        coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
+        now = 4L
+
+        val result = repository.importPreRestoreCopy("pre-restore-1.json")
+
+        assertTrue("oldest copy was rejected: ${result.exceptionOrNull()}", result.isSuccess)
+        coVerify { backupDao.insertExercises(validPayload().exercises) }
+        val names = File(temporaryFolder.root, "pre-restore").listFiles()!!.map { it.name }.sorted()
+        assertEquals(listOf("pre-restore-2.json", "pre-restore-3.json", "pre-restore-4.json"), names)
+    }
+
+    /** `{}` decodes to an all-default payload, so without this guard it would clear every table. */
+    @Test
+    fun `an empty object is rejected as containing no IronLog data`() = runTest {
+        every { context.contentResolver.openInputStream(any()) } returns "{}".byteInputStream()
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertRejectedAsNoData(result)
+        assertDatabaseUntouched()
+        assertTrue(
+            "validation must run before the pre-restore copy",
+            File(temporaryFolder.root, "pre-restore").listFiles().isNullOrEmpty()
+        )
+    }
+
+    @Test
+    fun `foreign json is rejected as containing no IronLog data`() = runTest {
+        every { context.contentResolver.openInputStream(any()) } returns
+            """{"app":"another-app","items":[{"id":1}]}""".byteInputStream()
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertRejectedAsNoData(result)
+        assertDatabaseUntouched()
+    }
+
+    @Test
+    fun `an all-default payload with every list present is rejected`() = runTest {
+        val empty = Json { encodeDefaults = true }.encodeToString(BackupPayload.serializer(), BackupPayload())
+        every { context.contentResolver.openInputStream(any()) } returns empty.byteInputStream()
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertRejectedAsNoData(result)
+        assertDatabaseUntouched()
+    }
+
+    @Test
+    fun `a pre-restore copy can be listed and restored`() = runTest {
+        writePreRestoreFile("pre-restore-1000.json", validPayloadJson())
+        writePreRestoreFile("notes.txt", "not a copy")
+        coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
+        now = 2_000L
+
+        val copies = repository.listPreRestoreCopies()
+        assertEquals(listOf(PreRestoreCopy("pre-restore-1000.json", 1_000L)), copies)
+
+        val result = repository.importPreRestoreCopy("pre-restore-1000.json")
+
+        assertTrue("pre-restore copy was rejected: ${result.exceptionOrNull()}", result.isSuccess)
+        coVerify { backupDao.clearExercises() }
+        coVerify { backupDao.insertExercises(validPayload().exercises) }
+        coVerify { userPrefsRepository.importSnapshot(validPayload().preferences) }
+        assertTrue(
+            "restoring a copy must itself keep a safety copy",
+            File(temporaryFolder.root, "pre-restore/pre-restore-2000.json").isFile
+        )
+    }
+
+    @Test
+    fun `a pre-restore copy name outside the folder pattern is refused`() = runTest {
+        File(temporaryFolder.root, "pre-restore-1000.json").writeText(validPayloadJson(), Charsets.UTF_8)
+
+        listOf(
+            "../pre-restore-1000.json",
+            "..\\pre-restore-1000.json",
+            "pre-restore-1000.txt",
+            "backup.json",
+            ""
+        ).forEach { name ->
+            val result = repository.importPreRestoreCopy(name)
+            assertTrue("$name was accepted", result.isFailure)
+        }
+
+        assertDatabaseUntouched()
+    }
+
+    @Test
+    fun `a pre-restore copy without content is refused by the same validation`() = runTest {
+        writePreRestoreFile("pre-restore-1000.json", "{}")
+
+        val result = repository.importPreRestoreCopy("pre-restore-1000.json")
+
+        assertRejectedAsNoData(result)
+        assertDatabaseUntouched()
     }
 }

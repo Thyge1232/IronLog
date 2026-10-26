@@ -23,6 +23,9 @@ class BackupVerificationException(message: String) : Exception(message)
 class BackupTooNewException(val fileDbVersion: Int, val appDbVersion: Int) :
     Exception("backup schema $fileDbVersion is newer than this build's $appDbVersion")
 
+/** A safety copy kept from before a restore; [fileName] is what [BackupRepository.importPreRestoreCopy] accepts. */
+data class PreRestoreCopy(val fileName: String, val exportedAtMillis: Long)
+
 @Singleton
 class BackupRepository @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -78,31 +81,68 @@ class BackupRepository @Inject constructor(
         runCatching {
             val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader(Charsets.UTF_8).readText() }
                 ?: error("Cannot open input stream")
-            val payload = json.decodeFromString(BackupPayload.serializer(), text)
-            if (payload.dbVersion > currentDbVersion) {
-                throw BackupTooNewException(payload.dbVersion, currentDbVersion)
-            }
-            writePreRestoreCopy()
-            restore(payload)
+            importDecoded(json.decodeFromString(BackupPayload.serializer(), text))
         }
     }
+
+    suspend fun listPreRestoreCopies(): List<PreRestoreCopy> = withContext(ioDispatcher) {
+        preRestoreDir().listFiles { f -> f.isFile && isPreRestoreName(f.name) }
+            .orEmpty()
+            .map { PreRestoreCopy(it.name, it.name.exportedAtMillis()) }
+            .sortedByDescending { it.exportedAtMillis }
+    }
+
+    suspend fun importPreRestoreCopy(fileName: String): Result<Unit> = withContext(ioDispatcher) {
+        runCatching {
+            val file = preRestoreFile(fileName)
+            if (!file.isFile) throw BackupVerificationException("the pre-restore copy $fileName is missing")
+            importDecoded(json.decodeFromString(BackupPayload.serializer(), file.readText(Charsets.UTF_8)))
+        }
+    }
+
+    // Both import paths share this: validate, keep a safety copy, then restore.
+    private suspend fun importDecoded(payload: BackupPayload) {
+        if (payload.dbVersion > currentDbVersion) {
+            throw BackupTooNewException(payload.dbVersion, currentDbVersion)
+        }
+        // An empty object decodes to an all-default payload, so this is also the foreign-file guard.
+        if (payload.hasNoContent()) throw BackupVerificationException(NO_DATA_MESSAGE)
+        writePreRestoreCopy()
+        restore(payload)
+    }
+
+    private fun BackupPayload.hasNoContent(): Boolean =
+        exercises.isEmpty() && programs.isEmpty() && days.isEmpty() && slots.isEmpty() &&
+            workouts.isEmpty() && plannedExercises.isEmpty() && sets.isEmpty() && muscleTargets.isEmpty()
 
     // SYS-07: written after validation and before restore(); a failed write aborts the import.
     private suspend fun writePreRestoreCopy() {
         val payload = buildPayload()
         val text = json.encodeToString(BackupPayload.serializer(), payload)
-        val dir = File(context.filesDir, PRE_RESTORE_DIR)
+        val dir = preRestoreDir()
         if (!dir.isDirectory && !dir.mkdirs()) error("Cannot create ${dir.path}")
         File(dir, "$PRE_RESTORE_PREFIX${payload.exportedAtMillis}.json").writeText(text, Charsets.UTF_8)
         prunePreRestoreCopies(dir)
     }
 
     private fun prunePreRestoreCopies(dir: File) {
-        dir.listFiles { f -> f.isFile && f.name.startsWith(PRE_RESTORE_PREFIX) && f.name.endsWith(".json") }
-            ?.sortedByDescending { it.name.removePrefix(PRE_RESTORE_PREFIX).removeSuffix(".json").toLongOrNull() ?: 0L }
+        dir.listFiles { f -> f.isFile && isPreRestoreName(f.name) }
+            ?.sortedByDescending { it.name.exportedAtMillis() }
             ?.drop(PRE_RESTORE_KEEP)
             ?.forEach { runCatching { it.delete() } }
     }
+
+    private fun preRestoreDir(): File = File(context.filesDir, PRE_RESTORE_DIR)
+
+    private fun isPreRestoreName(name: String): Boolean = PRE_RESTORE_NAME.matches(name)
+
+    private fun preRestoreFile(fileName: String): File {
+        require(isPreRestoreName(fileName)) { "not a pre-restore file name: $fileName" }
+        return File(preRestoreDir(), fileName)
+    }
+
+    private fun String.exportedAtMillis(): Long =
+        removePrefix(PRE_RESTORE_PREFIX).removeSuffix(".json").toLongOrNull() ?: 0L
 
     private suspend fun restore(payload: BackupPayload) {
         // AC8: a row with id 0 cannot survive a Room insert; normalized before anything is cleared.
@@ -135,5 +175,10 @@ class BackupRepository @Inject constructor(
         const val PRE_RESTORE_DIR = "pre-restore"
         const val PRE_RESTORE_PREFIX = "pre-restore-"
         const val PRE_RESTORE_KEEP = 3
+        // BK-Q1 shape: what happened, what it means, what to do. The ViewModel shows the message verbatim.
+        const val NO_DATA_MESSAGE =
+            "This file holds no IronLog data — restoring it would erase everything on this phone. " +
+                "Choose a file made in IronLog."
+        val PRE_RESTORE_NAME = Regex("""$PRE_RESTORE_PREFIX[^/\\]+\.json""")
     }
 }
