@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
@@ -83,6 +84,7 @@ fun BackupScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingRestoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var pendingPreRestoreCopy by remember { mutableStateOf<PreRestoreCopy?>(null) }
 
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -105,6 +107,18 @@ fun BackupScreen(
                 viewModel.onRestoreUri(uri)
             },
             onDismiss = { pendingRestoreUri = null }
+        )
+    }
+
+    val copyToRestore = pendingPreRestoreCopy
+    if (copyToRestore != null) {
+        PreRestoreConfirmDialog(
+            timeLabel = preRestoreTimeLabel(copyToRestore.exportedAtMillis),
+            onConfirm = {
+                pendingPreRestoreCopy = null
+                viewModel.restorePreRestoreCopy(copyToRestore.fileName)
+            },
+            onDismiss = { pendingPreRestoreCopy = null }
         )
     }
 
@@ -209,7 +223,7 @@ fun BackupScreen(
                             )
                             IronLogTertiaryButton(
                                 text = "Restore",
-                                onClick = { viewModel.restorePreRestoreCopy(copy.fileName) },
+                                onClick = { pendingPreRestoreCopy = copy },
                                 enabled = !uiState.isWorking,
                                 height = SecondaryActionHeight,
                                 shape = PillShape,
@@ -243,6 +257,22 @@ internal fun RestoreConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) 
         title = "Restore from file?",
         body = "All workouts, programs and exercises on this phone are replaced by the file. A copy of the current data is saved first.",
         confirmLabel = "Restore",
+        icon = Lucide.TriangleAlert,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+internal fun PreRestoreConfirmDialog(
+    timeLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    IronLogConfirmDialog(
+        title = "Restore this copy?",
+        body = "All workouts, programs and exercises on this phone are replaced by the copy from $timeLabel. A copy of the current data is saved first.",
+        confirmLabel = "Restore copy",
         icon = Lucide.TriangleAlert,
         onConfirm = onConfirm,
         onDismiss = onDismiss

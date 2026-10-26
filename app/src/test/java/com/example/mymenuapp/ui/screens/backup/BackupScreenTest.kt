@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.backup
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -62,16 +63,33 @@ class BackupScreenTest {
         compose.waitForIdle()
     }
 
+    private fun clickRestoreOnCopy() {
+        compose.onAllNodesWithText("Restore")
+            .filterToOne(hasClickAction())
+            .performClick()
+    }
+
     @Test
-    fun `pre-restore copies show local time and restore the chosen copy`() {
+    fun `pre-restore copies show local time and ask before restoring`() {
         show(BackupViewModel.UiState(preRestoreCopies = listOf(copy)))
 
         compose.onNodeWithText("Pre-restore copies").assertExists()
         compose.onNodeWithText("Oct 26, 2026 14:32").assertExists()
 
-        compose.onAllNodesWithText("Restore")
-            .filterToOne(hasClickAction())
-            .performClick()
+        clickRestoreOnCopy()
+
+        compose.onNodeWithText("Restore this copy?").assertExists()
+        compose.onAllNodesWithText("copy from Oct 26, 2026 14:32", substring = true)
+            .assertCountEquals(1)
+        verify(exactly = 0) { viewModel.restorePreRestoreCopy(any()) }
+    }
+
+    @Test
+    fun `confirming the copy dialog restores the chosen copy`() {
+        show(BackupViewModel.UiState(preRestoreCopies = listOf(copy)))
+
+        clickRestoreOnCopy()
+        compose.onNodeWithText("Restore copy").performClick()
 
         verify(exactly = 1) { viewModel.restorePreRestoreCopy(copy.fileName) }
     }

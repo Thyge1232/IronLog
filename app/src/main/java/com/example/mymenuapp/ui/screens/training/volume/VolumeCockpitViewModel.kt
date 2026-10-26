@@ -238,8 +238,12 @@ internal fun computeDeltaLine(
 ): VolumeCockpitViewModel.DeltaLine? {
     if (selectedRows.isEmpty()) return null
     return VolumeCockpitViewModel.DeltaLine(
-        totalTargets = selectedRows.sumOf { it.chain.target },
-        week1Total = week1Rows.sumOf { it.chain.target },
+        totalTargets = selectedRows.countedTargets(),
+        week1Total = week1Rows.countedTargets(),
         week1Multiplier = week1.multiplier
     )
 }
+
+/** Samme filter som skærmens total (#47): muskler uden planlagt volumen tælles ikke. */
+internal fun List<LedgerRow>.countedTargets(): Int =
+    filter { it.planned > 0 }.sumOf { it.chain.target }

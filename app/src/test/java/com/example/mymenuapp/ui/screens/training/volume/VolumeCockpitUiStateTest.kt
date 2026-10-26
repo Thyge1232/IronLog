@@ -142,7 +142,7 @@ class VolumeCockpitUiStateTest {
         // uge 2 (index 1, ×1.25): planned 24 / target 28, delta -4
         compose.onNodeWithText("24 / 28").assertIsDisplayed()
         compose.onNodeWithText("−4\u00A0sets").assertIsDisplayed()
-        compose.onNodeWithText("Week 1 target: 100\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("Week 1 target: 26\u00A0sets").assertIsDisplayed()
     }
 
     // ── Rækkerne ─────────────────────────────────────────────────────────
@@ -269,7 +269,7 @@ class VolumeCockpitUiStateTest {
         setContent()
         compose.onNodeWithText("24 / 32").assertIsDisplayed()
         compose.onNodeWithText("−8\u00A0sets").assertIsDisplayed()
-        compose.onNodeWithText("Week 1 target: 100\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("Week 1 target: 26\u00A0sets").assertIsDisplayed()
     }
 
     /** Samme pille ved 393dp: der er plads til den fulde reference, så den forkortes ikke. */
@@ -279,6 +279,6 @@ class VolumeCockpitUiStateTest {
         setContent()
         compose.onNodeWithText("24 / 32").assertIsDisplayed()
         compose.onNodeWithText("−8\u00A0sets").assertIsDisplayed()
-        compose.onNodeWithText("Week 1 target: 100\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("Week 1 target: 26\u00A0sets").assertIsDisplayed()
     }
 }
