@@ -72,7 +72,11 @@ fun SettingsScreen(
     val haptic = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxSize()) {
-        IronLogScreenHeader(title = "Settings", onBack = onBack)
+        IronLogScreenHeader(
+            title = "Settings",
+            titleStyle = MaterialTheme.typography.headlineMedium,
+            onBack = onBack
+        )
 
         Column(
             modifier = Modifier

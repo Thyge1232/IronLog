@@ -154,6 +154,7 @@ fun VolumeCockpitScreen(
         topBar = {
             IronLogScreenHeader(
                 title = "Volume cockpit",
+                titleStyle = MaterialTheme.typography.headlineMedium,
                 onBack = onBack,
                 actions = {
                     if (canUndo) {

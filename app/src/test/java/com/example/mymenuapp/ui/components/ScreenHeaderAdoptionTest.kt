@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.components
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -51,8 +52,9 @@ class ScreenHeaderAdoptionTest {
         screens.forEach { screen ->
             val text = source(screen)
             val call = headerCall(text, screen.path) ?: error("${screen.path} mangler IronLogScreenHeader")
-            assertFalse("${screen.path} sender egen modifier til header", call.contains("modifier"))
-            assertFalse("${screen.path} padder header-området selv", call.contains("padding"))
+            val ownArgs = call.substringBefore("actions =")
+            assertFalse("${screen.path} sender egen modifier til header", ownArgs.contains("modifier"))
+            assertFalse("${screen.path} padder header-området selv", ownArgs.contains("padding"))
             assertFalse(
                 "${screen.path} padder omkring header-kaldet",
                 text.substring(0, text.indexOf("IronLogScreenHeader("))
@@ -64,9 +66,10 @@ class ScreenHeaderAdoptionTest {
                 "${screen.path} genindfører egen header-padding",
                 text.contains("if (onBack == null)")
             )
-            assertFalse(
-                "${screen.path} erklærer en privat header igen",
-                Regex("private fun \\w*Header\\(").containsMatchIn(text)
+            assertEquals(
+                "${screen.path} gentager skærmtitlen uden for det fælles header-kald",
+                1,
+                Regex("\"${Regex.escape(screen.title)}\"").findAll(text).count()
             )
         }
     }
