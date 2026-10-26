@@ -11,6 +11,7 @@ Du har ingen kontekst ud over briefen (`docs/arkitektur/SKABELONER.md` §7). Bui
 - Diff: `git diff <base>..<builder-hash>` fra briefen (ikke grenens HEAD, hvis andre har committet siden).
 - Kun de tildelte filer; ingen ViewModel, data eller logik i et UI-spor; signaturer uændrede, medmindre briefen kræver andet.
 - Svækkede tests: `git diff <base>..<builder-hash> -- '*Test.kt' | grep -nE '^-.*(assert|verify|expect)|^\+.*@(Ignore|Disabled)|^deleted file'` → hit uden begrundelse = FAIL.
+- **Test-only-gren:** kontrollér at hver ny API findes i denne Compose-version (fx `DpRect.height` er en extension-property og kræver import) — gaten kan ikke kompilere, og hverken builder eller reviewer må køre Gradle (målt 2026-10-26: `Unresolved reference 'height'` stoppede porten).
 
 ## 2. Faste tjek efter grentype
 - **UI mod tavle:** læs kun de tavle-linjer (`docs/redesign/handoffs/maalbillede-v3/`), komponenten svarer til, i mørk og lys: farveroller, flader, radier, størrelser (touch 48/56dp), vægte (kun 500·650·800), ikoner fra `icons-lucide`, indication/ripple klippet til formen, faste højder. Afvigelse = ret eller fund med `tavle:linje`.

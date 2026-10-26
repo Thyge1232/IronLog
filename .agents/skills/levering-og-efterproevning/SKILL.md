@@ -28,7 +28,7 @@ grep -rn "<ID eller klassenavn>" docs/          # alle flader, der omtaler det �
 | Ny/fjernet VM, DAO, repo, fil > 1.000 linjer | `PROJEKTKORT.md`, `DATAFLOW-OG-RISICI.md` | — |
 | Token i `Theme.kt` | `DESIGN.md` (`./gradlew checkDesignSync`) | — |
 | Skill eller `AGENTS.md` | `bash tools/sync-agent-rules.sh` + `--check` | — |
-| Status | `docs/START-HER.md` §0 *Testtal & Porte*, *Åbent* | — |
+| Status | `docs/START-HER.md` §0 — **kun når ejeren kalder `/overlevering`** | — |
 
 Derefter `bash tools/open-items.sh` (linjelofter) og commit efter `SKABELONER.md` §12.
 
@@ -36,11 +36,11 @@ Derefter `bash tools/open-items.sh` (linjelofter) og commit efter `SKABELONER.md
 
 Status efter `SKABELONER.md` §10. Hver forklaring eller beslutning fra samtalen, der skal overleve sessionen, findes med `grep` i `docs/` før "alt er skrevet ned".
 
-**Under mandat #28/#29 slutter runden ikke med et spørgsmål til ejeren:** samme tur kører skill `overlevering` inkl. trin 6 (kæden sendes videre). Et svar, der anbefaler overlevering eller spørger "skal jeg fortsætte?", er et brud (K1 2026-10-25: kæden stod stille, til ejeren spurgte).
+**Under mandat #28/#29 slutter runden ikke med et spørgsmål til ejeren:** samme tur fortsætter til næste række. `START-HER.md` skrives **kun**, når ejeren kalder `/overlevering` — rundens kørende status står i `owner_decisions.md`, `baseline.md` og review-registret (ejer 2026-10-26). Et svar, der anbefaler overlevering eller spørger "skal jeg fortsætte?", er et brud (K1 2026-10-25: kæden stod stille, til ejeren spurgte).
 
 ## Rød port — triage-rækkefølge
 
-1. **compile** (ssembleDebug) — ret koden, kør ikke videre.
+1. **compile** (assembleDebug) — ret koden, kør ikke videre.
 2. **unit-tests** — klassificér: testforventning (ret testen) eller adfærd (ret koden).
 3. **goldens** — kun pixel-fejl; se golden-godkendelse.
 4. **design-/agent-gates** (checkDesignSync, checkAgentRulesSync) — ret kilden, aldrig gaten.
