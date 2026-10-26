@@ -23,8 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Ban
@@ -66,6 +68,14 @@ fun DateStrip(
             val isToday = date == today
             val dayLabel = dayLabels[date]
             val isMissed = date.isBefore(today) && dayLabel != null && !dayLabel.isCompleted
+            val dayStates = buildList {
+                if (isSelected) add("selected")
+                if (dayLabel?.isCompleted == true) add("workout completed")
+                if (isMissed) add("missed")
+            }
+            val weekday = date.format(DATE_STRIP_DAY_FORMATTER)
+            val contentLabel = if (isToday) "$weekday ${date.dayOfMonth}, today"
+                               else "$weekday ${date.dayOfMonth}"
 
             Surface(
                 onClick = {
@@ -80,7 +90,11 @@ fun DateStrip(
                 color = Color.Transparent,
                 modifier = Modifier
                     .weight(1f)
-                    .semantics { selected = isSelected }
+                    .semantics {
+                        contentDescription = contentLabel
+                        if (dayStates.isNotEmpty()) stateDescription = dayStates.joinToString(", ")
+                        selected = isSelected
+                    }
             ) {
                 Column(
                     modifier = Modifier
@@ -89,8 +103,7 @@ fun DateStrip(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
                 ) {
-                    // Se docs/redesign/owner_decisions.md #22 og ux-review-register UI-14: valgt = flade + flueben,
-                    // i dag = "Today"-label; ingen outline-ring, så de to kan læses uden legend.
+                    // Valgt = flade + flueben, i dag = "Today"; ingen ring (docs/redesign/owner_decisions.md #22).
                     Text(
                         text = if (isToday) "Today" else date.format(DATE_STRIP_DAY_FORMATTER),
                         style = MaterialTheme.typography.labelMedium,
