@@ -61,7 +61,7 @@ import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.CardHairline
-import com.example.mymenuapp.ui.theme.CardShapeWide
+import com.example.mymenuapp.ui.theme.CardShape
 import com.example.mymenuapp.ui.theme.IronLogDataLabel
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -152,7 +152,7 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>) {
 
     Surface(
         color = container,
-        shape = CardShapeWide,
+        shape = CardShape,
         border = if (dark) null else BorderStroke(1.dp, CardHairline),
         modifier = Modifier
             .fillMaxWidth()
