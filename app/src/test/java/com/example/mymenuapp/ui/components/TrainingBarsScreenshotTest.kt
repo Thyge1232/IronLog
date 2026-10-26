@@ -7,9 +7,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.DayLabel
@@ -71,6 +75,32 @@ class TrainingBarsScreenshotTest {
         compose.onNodeWithText("Today").assertExists()
         compose.onNodeWithText("24").assertIsSelected()
         compose.onNodeWithText("23").assertIsNotSelected()
+    }
+
+    // #51: datoen læses som én sætning, og ✓/ban annonceres som tilstand — kun for gennemført pas.
+    @Test
+    fun `date strip announces the day and its workout state`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    DateStripSample()
+                }
+            }
+        }
+
+        compose.onNodeWithContentDescription("Fri 23, today").assertExists()
+        compose.onNode(
+            hasContentDescription("Mon 19") and
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "workout completed")
+        ).assertExists()
+        compose.onNode(
+            hasContentDescription("Tue 20") and
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "missed")
+        ).assertExists()
+        compose.onNode(
+            hasContentDescription("Sat 24") and
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected")
+        ).assertExists()
     }
 
     @Test
