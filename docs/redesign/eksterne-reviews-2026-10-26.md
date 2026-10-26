@@ -123,7 +123,7 @@ Målt mod koden på `redesign` efter bølge 3–4; hvert punkt er slået op, ikk
 | Pre-restore | `LUKKET` | bølge 5: bekræftelsesdialog med `preRestoreTimeLabel` før gendannelse (`BackupScreen.kt:113-123`) |
 | LedgerRow fyld-i-bånd | `LUKKET` | bølge 5: båndkanter i `onPrimary` — 5,81:1 lys / 5,74:1 mørk (outline målte 1,29:1) |
 | UX-010/E9 (tokens) | `LUKKET` | bølge 5: promptlængde uden ordet "tokens" (`AiExportScreen.kt:657-658`) |
-| DS-003 headers | `ÅBEN` | bølge 6: én `IronLogScreenHeader` til fem skærme + back-ikon i Settings |
-| DS-005 radier | `ÅBEN` | bølge 6: kortradier 16/20/24 → to tokens; brand-pillens `InputShape` → vælger-form |
-| UX-010 brand-knapper | `ÅBEN` | brandnavne uden verbum i AI-eksportens handlingsknapper |
-| A11Y-001 edge-to-edge | `ÅBEN` | kræver Android 15 eller `enableEdgeToEdge`; telefonen kører API 34, så den kan ikke måles der (#50) |
+| DS-003 headers | `LUKKET` | bølge 6: én `IronLogScreenHeader` til fem skærme (22sp titel, chevron, 8dp top) + back-ikon i Settings; `ScreenHeaderAdoptionTest` |
+| DS-005 radier | `LUKKET` | bølge 6: `CardShape` 20dp + `PickerRowShape`; fuldbredde-rækken blev 20, ikke 24 (tavlen), `ShapeTokenUsageTest` |
+| UX-010 brand-knapper | `LUKKET` | bølge 6: "Copy prompt" + "Open in…"-menu; `AiExportOpenInMenuTest` |
+| A11Y-001 edge-to-edge | `LUKKET` | bølge 7: `enableEdgeToEdge()` + scaffold/bars/sheets-insets; verificeret på enheden 2026-10-26 (API 34) |
