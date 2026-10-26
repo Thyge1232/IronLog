@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -347,6 +348,8 @@ private fun KeyLiftsCard(
     weeks: Int,
     onEditKeyLifts: () -> Unit
 ) {
+    val values = prs.mapNotNull { trends[it.exerciseId] }.flatMap { it.series }
+    val scale = if (values.isEmpty()) null else values.min()..values.max()
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
@@ -388,7 +391,11 @@ private fun KeyLiftsCard(
                 EmptySectionText("No key lifts yet")
             } else {
                 prs.forEach { pr ->
-                    KeyLiftRow(pr = pr, trend = trends[pr.exerciseId])
+                    KeyLiftRow(
+                        pr = pr,
+                        trend = trends[pr.exerciseId],
+                        scale = scale
+                    )
                 }
             }
         }
@@ -396,9 +403,13 @@ private fun KeyLiftsCard(
 }
 
 @Composable
-private fun KeyLiftRow(pr: ActualRepPr, trend: KeyLiftE1rmTrend?) {
+private fun KeyLiftRow(
+    pr: ActualRepPr,
+    trend: KeyLiftE1rmTrend?,
+    scale: ClosedFloatingPointRange<Float>?
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(56.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -424,7 +435,8 @@ private fun KeyLiftRow(pr: ActualRepPr, trend: KeyLiftE1rmTrend?) {
         if (trend != null && trend.series.isNotEmpty()) {
             E1rmSparkline(
                 series = trend.series,
-                modifier = Modifier.width(96.dp).height(32.dp)
+                modifier = Modifier.width(96.dp).height(32.dp),
+                scale = scale
             )
             Column(
                 modifier = Modifier.width(72.dp),
@@ -467,12 +479,16 @@ private fun KeyLiftRow(pr: ActualRepPr, trend: KeyLiftE1rmTrend?) {
 }
 
 @Composable
-private fun E1rmSparkline(series: List<Float>, modifier: Modifier = Modifier) {
+private fun E1rmSparkline(
+    series: List<Float>,
+    modifier: Modifier = Modifier,
+    scale: ClosedFloatingPointRange<Float>? = null
+) {
     val strokeColor = MaterialTheme.colorScheme.onSurfaceVariant
     val description = "e1RM ${formatE1rm(series.first())} to ${formatE1rm(series.last())} kg"
     Canvas(modifier.semantics { contentDescription = description }) {
-        val minValue = series.minOrNull() ?: return@Canvas
-        val maxValue = series.maxOrNull() ?: return@Canvas
+        val minValue = scale?.start ?: series.minOrNull() ?: return@Canvas
+        val maxValue = scale?.endInclusive ?: series.maxOrNull() ?: return@Canvas
         val pad = 2.dp.toPx()
         val usableWidth = (size.width - pad * 2).coerceAtLeast(0f)
         val usableHeight = (size.height - pad * 2).coerceAtLeast(0f)
