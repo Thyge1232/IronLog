@@ -376,7 +376,7 @@ private fun KeyLiftsCard(
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Edit",
                         style = MaterialTheme.typography.labelLarge,

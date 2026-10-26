@@ -216,13 +216,13 @@ object AiPatchValidator {
     private fun targetRangeError(action: AiActionRaw): String? {
         action.targetWeightKg
             ?.takeIf { it !in WEIGHT_RANGE }
-            ?.let { return "ADJUST_TARGET targetWeightKg $it is outside ${WEIGHT_RANGE.first}..${WEIGHT_RANGE.last}." }
+            ?.let { return "ADJUST_TARGET targetWeightKg $it is outside ${WEIGHT_RANGE.start}..${WEIGHT_RANGE.endInclusive}." }
         action.targetReps
             ?.takeIf { it !in REPS_RANGE }
             ?.let { return "ADJUST_TARGET targetReps $it is outside ${REPS_RANGE.first}..${REPS_RANGE.last}." }
         action.targetRpe
             ?.takeIf { it !in RPE_RANGE }
-            ?.let { return "ADJUST_TARGET targetRpe $it is outside ${RPE_RANGE.first}..${RPE_RANGE.last}." }
+            ?.let { return "ADJUST_TARGET targetRpe $it is outside ${RPE_RANGE.start}..${RPE_RANGE.endInclusive}." }
         return null
     }
 
