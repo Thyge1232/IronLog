@@ -144,6 +144,7 @@ fun TrainingProgramNavHost(
 
         composable<Screen.Settings> {
             SettingsScreen(
+                onBack = { navController.popBackStack() },
                 onNavigateToBackup = { navController.navigate(Screen.Backup) },
                 onNavigateToAiExport = { navController.navigate(Screen.AiExport(programId = -1L)) },
                 appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"

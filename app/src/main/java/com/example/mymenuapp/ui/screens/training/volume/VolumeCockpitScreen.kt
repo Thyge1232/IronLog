@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -78,6 +77,7 @@ import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogSettingRow
+import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.formatMultiplier
@@ -152,19 +152,42 @@ fun VolumeCockpitScreen(
             }
         },
         topBar = {
-            CockpitHeader(
+            IronLogScreenHeader(
+                title = "Volume cockpit",
+                titleStyle = MaterialTheme.typography.headlineMedium,
                 onBack = onBack,
-                canUndo = canUndo,
-                onUndo = {
-                    haptic.perform(TouchRole.COMMIT)
-                    editorHost?.undo()
-                },
-                onEditTargets = if (editorHost != null) {
-                    {
-                        haptic.perform(TouchRole.TICK)
-                        showTargetEditor = true
+                actions = {
+                    if (canUndo) {
+                        IconButton(
+                            onClick = {
+                                haptic.perform(TouchRole.COMMIT)
+                                editorHost?.undo()
+                            },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Undo,
+                                contentDescription = "Undo",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
-                } else null
+                    if (editorHost != null) {
+                        TextButton(
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                showTargetEditor = true
+                            },
+                            modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                        ) {
+                            Text(
+                                text = "Edit targets",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
             )
         }
     ) { pad ->
@@ -258,58 +281,6 @@ fun VolumeCockpitScreen(
 
     if (showCalculationInfo) {
         TargetCalculationInfoDialog(onDismiss = { showCalculationInfo = false })
-    }
-}
-
-@Composable
-private fun CockpitHeader(
-    onBack: () -> Unit,
-    canUndo: Boolean,
-    onUndo: () -> Unit,
-    onEditTargets: (() -> Unit)?
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-            Icon(
-                Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = "Back",
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Text(
-            text = "Volume cockpit",
-            style = MaterialTheme.typography.headlineMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
-        if (canUndo) {
-            IconButton(onClick = onUndo, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.Undo,
-                    contentDescription = "Undo",
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-        if (onEditTargets != null) {
-            TextButton(
-                onClick = onEditTargets,
-                modifier = Modifier.heightIn(min = SecondaryActionHeight)
-            ) {
-                Text(
-                    text = "Edit targets",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
     }
 }
 

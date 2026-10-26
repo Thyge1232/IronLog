@@ -1,0 +1,106 @@
+package com.example.mymenuapp.ui.components
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScreenHeaderAdoptionTest {
+
+    private data class Screen(
+        val path: String,
+        val title: String,
+        val hasBack: Boolean
+    )
+
+    private val screens = listOf(
+        Screen(".../analytics/ProgressScreen.kt", "Progress", hasBack = false),
+        Screen(".../exercises/library/ExerciseLibraryScreen.kt", "Exercises", hasBack = true),
+        Screen(".../program/create/TrainingProgramListScreen.kt", "Program", hasBack = false),
+        Screen(".../training/volume/VolumeCockpitScreen.kt", "Volume cockpit", hasBack = true),
+        Screen(".../settings/SettingsScreen.kt", "Settings", hasBack = true)
+    )
+
+    @Test
+    fun `all five screens route their header through the shared component`() {
+        screens.forEach { screen ->
+            val call = headerCall(source(screen), screen.path)
+                ?: error("${screen.path} mangler IronLogScreenHeader")
+            assertTrue(
+                "${screen.path} mangler titlen '${screen.title}'",
+                call.contains("title = \"${screen.title}\"")
+            )
+        }
+    }
+
+    @Test
+    fun `screens with a back route pass onBack to the shared header`() {
+        screens.forEach { screen ->
+            val call = headerCall(source(screen), screen.path)
+                ?: error("${screen.path} mangler IronLogScreenHeader")
+            if (screen.hasBack) {
+                assertTrue("${screen.path} mangler onBack", call.contains("onBack ="))
+            } else {
+                assertFalse("${screen.path} er en fanerod og skal ikke have onBack", call.contains("onBack"))
+            }
+        }
+    }
+
+    @Test
+    fun `screens do not give the shared header their own padding`() {
+        screens.forEach { screen ->
+            val text = source(screen)
+            val call = headerCall(text, screen.path) ?: error("${screen.path} mangler IronLogScreenHeader")
+            val ownArgs = call.substringBefore("actions =")
+            assertFalse("${screen.path} sender egen modifier til header", ownArgs.contains("modifier"))
+            assertFalse("${screen.path} padder header-området selv", ownArgs.contains("padding"))
+            assertFalse(
+                "${screen.path} padder omkring header-kaldet",
+                text.substring(0, text.indexOf("IronLogScreenHeader("))
+                    .lines()
+                    .takeLast(3)
+                    .any { it.contains("padding") }
+            )
+            assertFalse(
+                "${screen.path} genindfører egen header-padding",
+                text.contains("if (onBack == null)")
+            )
+            assertEquals(
+                "${screen.path} gentager skærmtitlen uden for det fælles header-kald",
+                1,
+                Regex("\"${Regex.escape(screen.title)}\"").findAll(text).count()
+            )
+        }
+    }
+
+    private fun headerCall(text: String, path: String): String? {
+        val marker = "IronLogScreenHeader("
+        val start = text.indexOf(marker)
+        if (start < 0) return null
+        val open = start + marker.length - 1
+        var depth = 0
+        for (index in open until text.length) {
+            when (text[index]) {
+                '(' -> depth++
+                ')' -> {
+                    depth--
+                    if (depth == 0) return text.substring(start, index + 1)
+                }
+            }
+        }
+        error("Ubalanceret IronLogScreenHeader-kald i $path")
+    }
+
+    private fun source(screen: Screen): String = sourceFile(screen.path.replace("...", SCREENS_ROOT)).readText()
+
+    private fun sourceFile(relative: String): File {
+        val roots = generateSequence(File("").absoluteFile) { it.parentFile }.toList()
+        return roots.map { File(it, relative) }.firstOrNull { it.isFile }
+            ?: error("Kan ikke finde $relative fra ${File("").absolutePath}")
+    }
+
+    private companion object {
+        const val SCREENS_ROOT = "app/src/main/java/com/example/mymenuapp/ui/screens"
+    }
+}

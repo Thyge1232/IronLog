@@ -70,6 +70,7 @@ import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.ProgressSkeleton
@@ -145,7 +146,12 @@ internal fun ProgressContent(
                 Modifier.padding(bottom = LocalBottomBarPadding.current)
             )
         },
-        topBar = { ProgressHeader(onOpenSettings = onOpenSettings) }
+        topBar = {
+            IronLogScreenHeader(
+                title = "Progress",
+                actions = { ProgressSettingsMenu(onOpenSettings = onOpenSettings) }
+            )
+        }
     ) { innerPadding ->
         when {
             uiState.isLoading && !hasProgressData -> ProgressSkeleton(
@@ -244,38 +250,26 @@ internal fun ProgressContent(
 }
 
 @Composable
-private fun ProgressHeader(onOpenSettings: () -> Unit) {
+private fun ProgressSettingsMenu(onOpenSettings: () -> Unit) {
     var showMenu by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = ScreenPadding, top = 16.dp, end = ScreenPadding, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Progress",
-            style = MaterialTheme.typography.displaySmall,
-            modifier = Modifier.weight(1f)
-        )
-        Box {
-            IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = "More options",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                DropdownMenuItem(
-                    text = { Text("Settings") },
-                    leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
-                    onClick = {
-                        showMenu = false
-                        onOpenSettings()
-                    }
-                )
-            }
+    Box {
+        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = "More options",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(
+                text = { Text("Settings") },
+                leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
+                onClick = {
+                    showMenu = false
+                    onOpenSettings()
+                }
+            )
         }
     }
 }

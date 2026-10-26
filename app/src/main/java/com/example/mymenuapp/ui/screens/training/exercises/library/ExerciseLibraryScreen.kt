@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.MoreVert
@@ -67,6 +65,7 @@ import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
@@ -193,9 +192,10 @@ fun ExerciseLibraryScreen(
                         }
                     )
                 } else {
-                    LibraryHeader(
+                    IronLogScreenHeader(
+                        title = "Exercises",
                         onBack = onBack.takeIf { isBatchAddMode },
-                        onOpenSettings = onOpenSettings
+                        actions = { LibrarySettingsMenu(onOpenSettings = onOpenSettings) }
                     )
                 }
 
@@ -478,55 +478,26 @@ fun ExerciseLibraryScreen(
 }
 
 @Composable
-private fun LibraryHeader(
-    onBack: (() -> Unit)?,
-    onOpenSettings: () -> Unit
-) {
+private fun LibrarySettingsMenu(onOpenSettings: () -> Unit) {
     var showMenu by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = if (onBack == null) ScreenPadding else 8.dp,
-                top = 16.dp,
-                end = 8.dp,
-                bottom = 8.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    modifier = Modifier.size(22.dp)
-                )
-            }
+    Box {
+        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
+            Icon(
+                Icons.Default.MoreVert,
+                contentDescription = "More options",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
         }
-        Text(
-            text = "Exercises",
-            style = MaterialTheme.typography.displaySmall,
-            modifier = Modifier.weight(1f)
-        )
-        Box {
-            IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.Default.MoreVert,
-                    contentDescription = "More options",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                DropdownMenuItem(
-                    text = { Text("Settings") },
-                    leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
-                    onClick = {
-                        showMenu = false
-                        onOpenSettings()
-                    }
-                )
-            }
+        IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(
+                text = { Text("Settings") },
+                leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
+                onClick = {
+                    showMenu = false
+                    onOpenSettings()
+                }
+            )
         }
     }
 }
