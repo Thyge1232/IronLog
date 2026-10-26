@@ -17,7 +17,6 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,20 +100,20 @@ class SegmentedGridRowTest {
             }
         }
 
-        val firstCell = compose.onNodeWithText("6").getUnclippedBoundsInRoot()
         val lastCell = compose.onNodeWithText("10").getUnclippedBoundsInRoot()
-        val rowMid = firstCell.left + (lastCell.right - firstCell.left) / 2f
         val note = compose.onNodeWithText("Max effort").getUnclippedBoundsInRoot()
 
-        assertTrue(
-            "note left ${note.left} must sit right of row mid $rowMid",
-            note.left > rowMid
+        assertEquals(
+            "note must start at the selected last cell's left edge",
+            lastCell.left.value,
+            note.left.value,
+            1f
         )
     }
 
-    /** Samme note ved et lavt valg skal stå til venstre for midten, så den ikke er fast højrestillet. */
+    /** Samme note ved et lavt valg skal også følge den valgte celles venstrekant, ikke rækkens. */
     @Test
-    fun `a low selection keeps the note left of the row midpoint`() {
+    fun `a low selection aligns the note with the selected cell`() {
         compose.setContent {
             IronLogTheme {
                 SegmentedGridRow(
@@ -128,14 +127,14 @@ class SegmentedGridRowTest {
             }
         }
 
-        val firstCell = compose.onNodeWithText("6").getUnclippedBoundsInRoot()
-        val lastCell = compose.onNodeWithText("10").getUnclippedBoundsInRoot()
-        val rowMid = firstCell.left + (lastCell.right - firstCell.left) / 2f
+        val selectedCell = compose.onNodeWithText("7").getUnclippedBoundsInRoot()
         val note = compose.onNodeWithText("Max effort").getUnclippedBoundsInRoot()
 
-        assertTrue(
-            "note left ${note.left} must sit left of row mid $rowMid",
-            note.left < rowMid
+        assertEquals(
+            "note must start at the selected low cell's left edge, not at the row's",
+            selectedCell.left.value,
+            note.left.value,
+            1f
         )
     }
 }
