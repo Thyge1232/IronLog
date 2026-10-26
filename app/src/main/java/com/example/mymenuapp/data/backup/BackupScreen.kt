@@ -133,7 +133,7 @@ fun BackupScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             BackupCard(
-                icon = Lucide.Download,
+                icon = Lucide.Upload,
                 iconBackground = MaterialTheme.colorScheme.secondaryContainer,
                 iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                 title = "Back up",
@@ -155,7 +155,7 @@ fun BackupScreen(
             }
 
             BackupCard(
-                icon = Lucide.Upload,
+                icon = Lucide.Download,
                 iconBackground = MaterialTheme.colorScheme.surfaceContainerHighest,
                 iconTint = MaterialTheme.colorScheme.onSurface,
                 title = "Restore",
