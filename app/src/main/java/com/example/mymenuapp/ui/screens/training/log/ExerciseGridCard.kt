@@ -228,6 +228,7 @@ fun ExerciseGridCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    // Navnet måles før udstyret; vægten sidder kun på udstyret, så det viger (UI-03).
                     Row {
                         Text(
                             text = exerciseName,
