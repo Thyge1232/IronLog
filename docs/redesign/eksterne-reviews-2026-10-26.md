@@ -152,11 +152,20 @@ Hvert punkt er målt mod koden på `redesign` @ `82b5f6ad`, ikke arvet fra runde
 | A11Y-001 (Review2) | `#50` — edge-to-edge udskudt til telefonrunden |
 | UX-009/E8 | `[UMÅLT]` — "Activate"-vægt og backup-ikonretning |
 
-**I gang — gren åben**
+**Lukket i bølge 3 — flet 2026-10-26**
 
-| Punkt | Gren |
+| Punkt | Bevis |
 |---|---|
-| UI-009 (chip-border), A11Y-003/005 (DateStrip-semantik), A11Y-002 (KeyLiftRow 56dp) | `agents/p1-a11y` |
-| UI-001 (hængende separator), UI-006 (`KG`→`kg`), DS-001 (casing) | `agents/p2-finish` |
-| UI-002/E4 (sparkline-skala), A11Y-002 (stor skrift) | `agents/p3-sparkline` |
-| UX-002/UX-004 (fit-gate-grundlag) | `agents/p3-fitgate` |
+| UI-009 (chip-border) | `ChipColors.kt:109-114` — valgt chip beholder kant (`primary` 4,27:1/4,33:1; disabled valgt → `outline`), test i `TrainingBarsScreenshotTest.kt:80-105` |
+| A11Y-003/005 (DateStrip) | `DateStrip.kt:71-99` — `contentDescription` + `stateDescription`, "workout completed" kun ved gennemført pas |
+| A11Y-002 (stor skrift) | `ProgressScreen.kt:412` — `heightIn(min = 56.dp)`; 2 nye large-font-tavler fanger de 2,6dp klip |
+| UI-001 (hængende separator) | `TrainingProgramListScreen.kt:114-125` — `\u00A0· ` binder separator til ordet; `TrainingProgramListMetaTest` |
+| UI-006 (`KG`→`kg`) | `Formatters.kt:79`; numpad-strippens `KG` er urørt med vilje |
+| DS-001 (casing) | fire steder i sentence case + `ProgramBuilderSheets.kt:163` rettet af reviewer |
+| UI-002/E4 (sparkline-skala) | `ProgressScreen.kt:351-352,485` — én fælles akse over de viste key lifts |
+
+**Ny måling fra bølge 3**
+
+| Punkt | Fund |
+|---|---|
+| UX-002/UX-004 (numpad-plads) | `NumpadFitTest` ved 873dp: numpad top 332,7dp, tredje sæt-række bund 342,2dp → **9,5dp overlap**. Gaten er `@Ignore` til #55 bygger fire tasterækker; `baseline.md` §3 |
