@@ -241,6 +241,7 @@ fun MuscleTargetEditorSheet(
                                     }
                                 }
                         )
+                        Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 muscle.displayName(),
