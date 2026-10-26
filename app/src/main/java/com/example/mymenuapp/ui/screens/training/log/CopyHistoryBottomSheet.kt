@@ -107,7 +107,7 @@ fun CopyHistoryBottomSheet(
             ) {
                 sectioned.forEach { (header, groupSessions) ->
                     item(key = header) {
-                        IronLogSheetSection(title = header.uppercase(Locale.ENGLISH)) {
+                        IronLogSheetSection(title = header) {
                             groupSessions.forEach { session ->
                                 SessionRow(
                                     session = session,

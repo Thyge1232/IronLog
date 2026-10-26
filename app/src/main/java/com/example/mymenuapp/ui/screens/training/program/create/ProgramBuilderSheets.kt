@@ -171,7 +171,7 @@ internal fun ProgressionStrategySheet(
             if (blockPreview != null) {
                 BlockDefaultMetrics(blockPreview)
             }
-            SheetGroupLabel("FIXED SCHEME · IGNORES THE BLOCK")
+            SheetGroupLabel("Fixed scheme · ignores the block")
             FixedSchemeGroup(
                 currentPreset = currentPreset,
                 minReps = minReps,

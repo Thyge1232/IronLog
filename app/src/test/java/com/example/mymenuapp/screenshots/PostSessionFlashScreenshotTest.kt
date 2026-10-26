@@ -188,7 +188,7 @@ class PostSessionFlashScreenshotTest {
     fun `post session report when block best is all time best`() {
         capture("post-session-report-block-is-alltime", dark = false, state = blockBestIsAllTime)
 
-        compose.onAllNodesWithText("+27.1 KG", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("+27.1 kg", useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithText("Block best is also the all-time best.", useUnmergedTree = true)
             .assertExists()
         compose.onAllNodesWithText("Block best, not all-time.", useUnmergedTree = true)
@@ -199,8 +199,8 @@ class PostSessionFlashScreenshotTest {
     fun `post session report keeps both deltas when they differ`() {
         render(dark = false)
 
-        compose.onAllNodesWithText("+3.9 KG", useUnmergedTree = true).assertCountEquals(1)
-        compose.onAllNodesWithText("−7.9 KG", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("+3.9 kg", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("−7.9 kg", useUnmergedTree = true).assertCountEquals(1)
         compose.onNodeWithText("Block best, not all-time.", useUnmergedTree = true).assertExists()
 
         compose.onNodeWithText("session 1 of 5", useUnmergedTree = true).assertExists()

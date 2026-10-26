@@ -141,14 +141,14 @@ class ExerciseCardTest {
     }
 
     @Test
-    fun `Remove Sets er mindst 48dp og skifter til Done i slette-tilstand`() {
+    fun `Remove sets er mindst 48dp og skifter til Done i slette-tilstand`() {
         show(item("Squat", EquipmentType.BARBELL, null), expanded = true)
 
-        compose.onNodeWithText("Add Set").assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithText("Remove Sets")
+        compose.onNodeWithText("Add set").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Remove sets")
             .assertHeightIsAtLeast(48.dp)
             .performClick()
         compose.onNodeWithText("Done").assertHeightIsAtLeast(48.dp).assertIsDisplayed()
-        compose.onNodeWithText("Remove Sets").assertDoesNotExist()
+        compose.onNodeWithText("Remove sets").assertDoesNotExist()
     }
 }

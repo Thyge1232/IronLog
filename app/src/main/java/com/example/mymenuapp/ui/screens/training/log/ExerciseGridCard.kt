@@ -473,13 +473,13 @@ fun ExerciseGridCard(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             SetActionPill(
-                                label = "Add Set",
+                                label = "Add set",
                                 icon = Icons.Default.Add,
                                 tint = TextBlue,
                                 onClick = onAddSet
                             )
                             SetActionPill(
-                                label = if (isDeleteMode) "Done" else "Remove Sets",
+                                label = if (isDeleteMode) "Done" else "Remove sets",
                                 icon = if (isDeleteMode) Icons.Default.Check else Icons.Default.RemoveCircleOutline,
                                 tint = if (isDeleteMode) MaterialTheme.colorScheme.onErrorContainer
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
