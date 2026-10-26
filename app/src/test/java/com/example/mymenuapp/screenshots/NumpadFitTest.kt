@@ -2,6 +2,7 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
@@ -56,6 +58,11 @@ class NumpadFitTest {
     val compose = createComposeRule()
 
     private val fixedDate = LocalDate.of(2026, 8, 27)
+
+    // The app embeds WorkoutSessionScreen between these two bars; the bottom nav is hidden while a
+    // card is expanded (IronLogScaffold.kt:140), so only these consume space from the 873dp window.
+    private val topBarHeight = 56.dp      // CompactIndustrialTopBar.kt:40
+    private val finishBarHeight = 68.dp   // ScaffoldBars.kt:68-71 (52 + 8 + 8)
 
     private val squatExercise = Exercise(
         id = 1L,
@@ -128,7 +135,13 @@ class NumpadFitTest {
             }
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    Box(Modifier.fillMaxSize()) {
+                    // Real layer: the pad and the card share the area the app leaves between the
+                    // top bar and the finish bar, not the whole 873dp window.
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(top = topBarHeight, bottom = finishBarHeight)
+                    ) {
                         WorkoutSessionScreen(
                             pageState = pageState,
                             activeInputFlow = activeInput,
@@ -188,15 +201,17 @@ class NumpadFitTest {
             .onNodeWithContentDescription("Edit weight, currently 150")
             .getUnclippedBoundsInRoot()
         val thirdRowBottom = thirdWeightCell.bottom + (SetRowHeight - thirdWeightCell.height) / 2
+        val contentBottom = root.bottom - finishBarHeight
+        val contentHeight = contentBottom - topBarHeight
 
         assertTrue(
-            "numpad bund ${numpad.bottom.value}dp > root bund ${root.bottom.value}dp " +
+            "numpad bund ${numpad.bottom.value}dp > indholdets bund ${contentBottom.value}dp " +
                 "(root ${root.height.value}dp, numpad top ${numpad.top.value}dp)",
-            numpad.bottom.value <= root.bottom.value + 0.5f
+            numpad.bottom.value <= contentBottom.value + 0.5f
         )
         assertTrue(
             "tredje sæt-række bund ${thirdRowBottom.value}dp > numpad top ${numpad.top.value}dp " +
-                "(numpad bund ${numpad.bottom.value}dp, root ${root.height.value}dp)",
+                "(numpad bund ${numpad.bottom.value}dp, indhold ${contentHeight.value}dp)",
             thirdRowBottom.value <= numpad.top.value + 0.5f
         )
     }
