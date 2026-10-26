@@ -1,0 +1,79 @@
+package com.example.mymenuapp.ui.screens.analytics
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class AiExportOpenInMenuTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private fun setExportSurface(
+        onChatGpt: () -> Unit = {},
+        onGemini: () -> Unit = {}
+    ) {
+        compose.setContent {
+            IronLogTheme {
+                AiExportScreenContent(
+                    uiState = AiExportUiState(
+                        today = LocalDate.of(2026, 3, 4),
+                        generatedPrompt = "Bench Press 100 kg x 5"
+                    ),
+                    initialTab = 0,
+                    onChatGpt = onChatGpt,
+                    onGemini = onGemini
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `surface has copy prompt and open in while brands live in the menu`() {
+        var chatGptClicks = 0
+        var geminiClicks = 0
+        setExportSurface(
+            onChatGpt = { chatGptClicks++ },
+            onGemini = { geminiClicks++ }
+        )
+
+        compose.onNodeWithText("Copy prompt").assertIsDisplayed()
+        compose.onNodeWithText("Open in…").assertIsDisplayed()
+        compose.onAllNodesWithText("ChatGPT").assertCountEquals(0)
+        compose.onAllNodesWithText("Gemini").assertCountEquals(0)
+
+        compose.onNodeWithText("Open in…").performClick()
+        compose.onNodeWithText("ChatGPT").assertIsDisplayed().performClick()
+        assertEquals(1, chatGptClicks)
+
+        compose.onNodeWithText("Open in…").performClick()
+        compose.onNodeWithText("Gemini").assertIsDisplayed().performClick()
+        assertEquals(1, geminiClicks)
+    }
+
+    @Test
+    fun `no brand button is placed directly on the export surface`() {
+        setExportSurface()
+
+        compose.onAllNodesWithText("ChatGPT").assertCountEquals(0)
+        compose.onAllNodesWithText("Gemini").assertCountEquals(0)
+
+        compose.onNodeWithText("Open in…").performClick()
+        compose.onNodeWithText("ChatGPT").assertHasClickAction()
+        compose.onNodeWithText("Gemini").assertHasClickAction()
+    }
+}
