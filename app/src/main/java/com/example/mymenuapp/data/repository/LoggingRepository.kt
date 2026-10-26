@@ -420,7 +420,10 @@ class LoggingRepository @Inject constructor(
                         )
                     )
 
-                    val progressionReps = slot.targetReps
+                    val progressionReps = matchedLastExercise
+                        ?.nextSessionTargetReps
+                        ?.takeIf { it > 0 }
+                        ?: slot.targetReps
                     val progressionRpe = slot.targetRpe
 
                     val setsToInsert = mutableListOf<SetInput>()
@@ -643,7 +646,8 @@ class LoggingRepository @Inject constructor(
                 targetUpdates.forEach { update ->
                     workoutDao.updateNextSessionTargets(
                         plannedExerciseId = update.plannedExerciseId,
-                        weight = update.weight,
+                        // 0.0 is "no decision", not a prescription of zero; the column is nullable.
+                        weight = update.weight.takeIf { it > 0.0 },
                         reps = update.reps,
                         rpe = update.rpe,
                         failures = update.failures
