@@ -89,6 +89,11 @@ internal fun setRowStatus(isCompleted: Boolean, isEditing: Boolean): SetStatus =
     else -> SetStatus.Planned
 }
 
+/** Numpad skal åbne på den viste vægt: pladsholderen, når sættet endnu ikke er logget (LOGIC-001). */
+internal fun weightTapText(weight: Double, targetWeight: Double?, isCompleted: Boolean): String =
+    if (!isCompleted && weight == 0.0 && targetWeight != null) formatWeight(targetWeight)
+    else formatWeight(weight)
+
 @Composable
 fun SetGridHeaderLabel(text: String, modifier: Modifier, textAlign: TextAlign = TextAlign.Center) {
     Text(
@@ -120,6 +125,9 @@ fun UnifiedSetRow(
     val haptic = LocalHapticFeedback.current
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val weightText = remember(set.weight) { formatWeight(set.weight) }
+    val weightTapValue = remember(set.weight, targetWeight, set.isCompleted) {
+        weightTapText(set.weight, targetWeight, set.isCompleted)
+    }
     val repsText = remember(set.reps) { set.reps.toString() }
     val isCompleted = set.isCompleted
     val currentOnToggleCompleted by rememberUpdatedState(onToggleCompleted)
@@ -197,7 +205,7 @@ fun UnifiedSetRow(
             isReadOnly = isReadOnly,
             isRowActive = isEditing,
             onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },
-            onTap = { onCellTap(AdjustType.WEIGHT, weightText) }
+            onTap = { onCellTap(AdjustType.WEIGHT, weightTapValue) }
         )
         Spacer(Modifier.width(SetGridGap))
         SwipeAdjustCell(
