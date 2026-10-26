@@ -128,7 +128,8 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val bandColor = MaterialTheme.colorScheme.onSurfaceVariant
     val fill = MaterialTheme.colorScheme.primary
     val overFill = signalPalette(SignalRole.WARNING).base
-    val bandEdge = MaterialTheme.colorScheme.outline
+    // Kanten skal ses bade over fyldet (primary) og bandet (onSurfaceVariant): onPrimary maaler 5,81:1 / 5,74:1.
+    val bandEdge = MaterialTheme.colorScheme.onPrimary
     val tick = MaterialTheme.colorScheme.onSurface
     val tickOnWarning = onWarning
 
