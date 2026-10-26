@@ -47,14 +47,20 @@ fun TrainingProgramNavHost(
                 savedStateHandle.getStateFlow<List<Long>?>("selected_exercises", null)
                     .collectLatest { ids ->
                         if (ids.isNullOrEmpty()) return@collectLatest
+                        val date = savedStateHandle.get<Long>("selected_exercises_date")
+                            ?.let { LocalDate.ofEpochDay(it) }
+                            ?: viewModel.state.value.currentPageDate
                         savedStateHandle.remove<List<Long>>("selected_exercises")
-                        viewModel.addExercisesToWorkout(ids, LocalDate.now())
+                        viewModel.addExercisesToWorkout(ids, date)
                     }
             }
             WorkoutCalendarScreen(
                 initialDate = LocalDate.now(),
                 viewModel = viewModel,
-                onNavigateToBackup = { navController.navigate(Screen.Backup) }
+                onNavigateToBackup = { navController.navigate(Screen.Backup) },
+                onCurrentDateChanged = { date ->
+                    savedStateHandle["selected_exercises_date"] = date.toEpochDay()
+                }
             )
         }
         composable<Screen.ProgramList> {

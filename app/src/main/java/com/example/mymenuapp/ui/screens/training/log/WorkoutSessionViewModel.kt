@@ -1518,9 +1518,45 @@ class WorkoutSessionViewModel @Inject constructor(
         setId: Long, date: LocalDate, transform: (SetInput) -> SetInput
     ) {
         val isActivelyTyping = _activeInput.value?.setId == setId
+        var removedAutoIds: List<Long> = emptyList()
         _state.update { current ->
-            current.withOptimisticSetUpdate(setId, date, isActivelyTyping, caches, transform)
+            val result = current.withOptimisticSetUpdate(
+                setId, date, isActivelyTyping, caches, transform
+            )
+            removedAutoIds = result.removedAutoSetIds
+            result.state
         }
+        if (removedAutoIds.isNotEmpty()) deleteAutoBackoffs(removedAutoIds, date)
+    }
+
+    // A top-set change makes every auto back-off it generated stale.
+    private fun deleteAutoBackoffs(ids: List<Long>, date: LocalDate) {
+        toggleDbChannel.trySend {
+            ids.forEach { id ->
+                try {
+                    val realId = if (id > 0) id else {
+                        resolvedBackoffIds.remove(BackoffKey(date, id))?.await()?.takeIf { it > 0 }
+                    }
+                    if (realId != null) {
+                        loggingRepository.deleteSet(realId)
+                        forgetResolvedBackoff(realId)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Auto back-off delete failed", e)
+                }
+            }
+        }
+    }
+
+    // Drops the temp-id mapping whose real row was just deleted, so a regenerated preview
+    // cannot inherit the old id.
+    private fun forgetResolvedBackoff(realId: Long) {
+        val staleKeys = resolvedBackoffIds.filterValues { deferred ->
+            deferred.isCompleted && runCatching { deferred.getCompleted() }.getOrNull() == realId
+        }.keys
+        resolvedBackoffIds.keys.removeAll(staleKeys)
     }
 
     // Præstationsdata frem for bare Exercise: swap-arket viser "Last: …" på hver række.
@@ -1662,11 +1698,13 @@ class WorkoutSessionViewModel @Inject constructor(
                 try {
                     // 1. Slet det primære sæt fra DB
                     loggingRepository.deleteSet(setId)
+                    forgetResolvedBackoff(setId)
 
                     // 2. Slet materialiserede zombie-sæt fra DB (ID > 0)
                     dbDeleteQueue.forEach { zombieId ->
                         try {
                             loggingRepository.deleteSet(zombieId)
+                            forgetResolvedBackoff(zombieId)
                         } catch (e: Exception) {
                             Log.w(TAG, "Failed to delete zombie set $zombieId", e)
                         }
@@ -1864,6 +1902,7 @@ class WorkoutSessionViewModel @Inject constructor(
         viewModelScope.launch {
             var backoffsToPersist: List<SetInput> = emptyList()
             var backoffsToRemove: List<Long> = emptyList()
+            var toggledSet: SetInput? = null
             var exerciseId: Long = 0L
             var shouldStartTimer = false
             var shouldStopTimer = false
@@ -1883,6 +1922,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         System.currentTimeMillis(),
                         ::findNextTarget,
                     )
+                    toggledSet = mutation.exercises.flatMap { it.sets }.find { it.id == setId }
                     // Before the state update: observeFocusSeed would otherwise see the new page with the old target.
                     _activeFocusTarget.value = mutation.focusTarget
                     _state.update { state ->
@@ -1951,12 +1991,21 @@ class WorkoutSessionViewModel @Inject constructor(
             val capturedRemove = backoffsToRemove
             val capturedPersist = backoffsToPersist
             val capturedExId = exerciseId
+            val capturedSet = toggledSet
             toggleDbChannel.trySend {
                 try {
                     val deferred = resolvedBackoffIds[BackoffKey(date, setId)]
                     val realSetId = deferred?.await() ?: setId
-                    if (realSetId > 0) loggingRepository.updateSetCompleted(realSetId, isCompleted)
-                    else if (isCompleted) {
+                    if (realSetId > 0) {
+                        if (isCompleted) {
+                            capturedSet?.let {
+                                loggingRepository.updateSetAtomically(
+                                    realSetId, it.weight, it.reps, it.rpe
+                                )
+                            }
+                        }
+                        loggingRepository.updateSetCompleted(realSetId, isCompleted)
+                    } else if (isCompleted) {
                         val newDeferred = CompletableDeferred<Long>()
                         if (resolvedBackoffIds.putIfAbsent(
                                 BackoffKey(date, setId), newDeferred
@@ -1976,8 +2025,8 @@ class WorkoutSessionViewModel @Inject constructor(
                                 if (targetSet != null && exWithSet != null) {
                                     val newId = loggingRepository.addSetToExerciseAndReturnId(
                                         exWithSet.exercise.id, targetSet.copy(
-                                            id = 0L, isCompleted = true, isAutoGenerated = false
-                                        )  // ✅ Overtag ejerskab i DB
+                                            id = 0L, isCompleted = true
+                                        )
                                     )
                                     newDeferred.complete(newId)
                                 } else {
@@ -2007,7 +2056,10 @@ class WorkoutSessionViewModel @Inject constructor(
                             }
                         }
                     }
-                    realIdsToRemove.forEach { loggingRepository.deleteSet(it) }
+                    realIdsToRemove.forEach { realId ->
+                        loggingRepository.deleteSet(realId)
+                        forgetResolvedBackoff(realId)
+                    }
                     val idMap = mutableMapOf<Long, Long>()
                     capturedPersist.forEach { tempSet ->
                         val key = BackoffKey(date, tempSet.id)
