@@ -503,9 +503,10 @@ class LoggingRepositoryTest {
     fun `the previous session's next target reps prescribe the new session's sets`() = runTest {
         // ProgressionEngine wrote a rep target for this lift last time; the new session must
         // start from it instead of re-reading the template's original rep count.
+        // 10 is the last row's own target and 8 is the slot's: only the stored next target can pass.
         val (_, sets) = importSlot(
             templateSlot(cellWeight = 100.0, targetSets = 2, targetReps = 8),
-            lastExercise = plannedExercise(targetReps = 8, nextSessionTargetReps = 6)
+            lastExercise = plannedExercise(targetReps = 10, nextSessionTargetReps = 6)
         )
 
         assertEquals(listOf(6, 6), sets.map { it.reps })
@@ -513,9 +514,10 @@ class LoggingRepositoryTest {
 
     @Test
     fun `a non-positive next target reps falls back to the slot's target reps`() = runTest {
+        // The last row's own target (10) differs from the slot's 8, so a fallback to the row fails.
         val (_, sets) = importSlot(
             templateSlot(cellWeight = 100.0, targetSets = 2, targetReps = 8),
-            lastExercise = plannedExercise(targetReps = 8, nextSessionTargetReps = 0)
+            lastExercise = plannedExercise(targetReps = 10, nextSessionTargetReps = 0)
         )
 
         assertEquals(listOf(8, 8), sets.map { it.reps })
