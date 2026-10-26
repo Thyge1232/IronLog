@@ -21,6 +21,7 @@ import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.ai.AiReportEngine
 import com.example.mymenuapp.domain.ai.Granularity
@@ -38,6 +39,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -659,5 +661,56 @@ class AiExportViewModelTest {
         viewModel.applySelectedActions()
 
         coVerify { programDao.updateSlotSetsDirect(21L, 4) }
+    }
+
+    private fun stubProgramWithSlot(stubbedSlot: ExerciseSlot) {
+        val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(program)
+        every { trainingProgramRepository.getDaysWithSlotsForProgram(1L) } returns
+            flowOf(listOf(ProgramDao.WorkoutDayWithSlots(day, listOf(stubbedSlot))))
+        every { exerciseRepository.allExercises } returns
+            flowOf(listOf(Exercise(id = 7L, name = "Bench Press")))
+    }
+
+    @Test
+    fun `an adjust sets on a locked slot is rejected and never written`() {
+        val lockedSlot = slot.copy(
+            progressionStrategyJson = Json.encodeToString(
+                ProgressionStrategy.serializer(),
+                ProgressionStrategy.RpeAuto(backoffPercentage = 0.85f, backoffSetCount = 2)
+            )
+        )
+        stubProgramWithSlot(lockedSlot)
+        collectEvents()
+        emitted.clear()
+
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"ADJUST_SETS","exercise":"Bench Press","day":"Day 1","targetSets":4}]}"""
+        )
+        viewModel.parseImportedText()
+
+        val patch = viewModel.uiState.value.parsedPatch!!
+        assertTrue(patch.actions.isEmpty())
+        assertEquals(1, patch.unresolvableErrors.size)
+        assertEquals(1, emitted.filterIsInstance<ExportEvent.ShowInfo>().size)
+
+        viewModel.applySelectedActions()
+
+        coVerify(exactly = 0) { programDao.updateSlotSetsDirect(any(), any()) }
+    }
+
+    @Test
+    fun `an adjust sets on an unlocked slot is still applied`() {
+        stubProgramWithSlot(slot)
+
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"ADJUST_SETS","exercise":"Bench Press","day":"Day 1","targetSets":4}]}"""
+        )
+        viewModel.parseImportedText()
+        assertEquals(1, viewModel.uiState.value.parsedPatch?.actions?.size)
+
+        viewModel.applySelectedActions()
+
+        coVerify(exactly = 1) { programDao.updateSlotSetsDirect(21L, 4) }
     }
 }
