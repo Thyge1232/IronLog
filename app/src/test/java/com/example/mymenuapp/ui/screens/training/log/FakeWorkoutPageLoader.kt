@@ -5,23 +5,12 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.ProgressionStrategy
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import java.time.LocalDate
 
-/**
- * A page loader that returns pages it was handed.
- *
- * This is the point of AC5. Before the extraction, getting one populated page into
- * `WorkoutSessionViewModel` meant stubbing six repository calls in the right order — a workout
- * lookup, its exercises-with-sets, the templates, the history, the personal records and the
- * block records — and any one of them missed produced an empty page with no explanation. Set
- * logging, page loading and finishing a workout were all untested for that reason and no other.
- *
- * Records what it was asked for, so a test can assert that a load happened at all — several of
- * the ViewModel's paths are "invalidate, then reload", and the reload is the half that silently
- * stops working.
- */
+/** Returns pages it was handed and records every date asked for, so a reload can be asserted. */
 class FakeWorkoutPageLoader(
     private val pages: MutableMap<LocalDate, WorkoutPageState> = mutableMapOf()
 ) : WorkoutPageLoader {
@@ -56,11 +45,7 @@ class FakeWorkoutPageLoader(
     }
 }
 
-// ── Fixtures ────────────────────────────────────────────────────────────────
-//
-// Kept beside the fake rather than in each test file: a page is five nested types deep, and
-// three test files writing their own builders is three chances to build a page that could not
-// come out of the real loader.
+// Fixtures live here so all test files build pages the same way.
 
 fun testWorkout(
     id: Long = 1L,
@@ -103,7 +88,9 @@ fun testExercise(
     name: String = "Bench Press",
     workoutId: Long = 1L,
     sets: List<SetInput> = listOf(testSet(id = 1000L, plannedExerciseId = plannedId)),
-    historicalBest1RM: Double = 0.0
+    historicalBest1RM: Double = 0.0,
+    suggestedWeight: Double? = null,
+    strategy: ProgressionStrategy? = null
 ) = ExerciseWithSets(
     clientId = "client-$plannedId",
     exercise = PlannedExercise(
@@ -121,7 +108,9 @@ fun testExercise(
         primaryMuscles = persistentListOf(MuscleGroup.CHEST)
     ),
     sets = sets.toImmutableList(),
-    historicalBest1RM = historicalBest1RM
+    historicalBest1RM = historicalBest1RM,
+    suggestedWeight = suggestedWeight,
+    progressionStrategy = strategy
 )
 
 fun testPage(

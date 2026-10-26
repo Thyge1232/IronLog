@@ -374,6 +374,10 @@ fun SwipeAdjustCell(
     var lastStep by remember { mutableIntStateOf(0) }
     var isDragging by remember { mutableStateOf(false) }
     val showPlaceholder = !isDragging && currentValue == 0.0 && targetValue != null && !isCompleted
+    // Drag starts from the placeholder target, not the 0.0 behind it.
+    val latestPlaceholderStart by rememberUpdatedState(
+        if (showPlaceholder) targetValue else null
+    )
     LaunchedEffect(currentValue) { if (!isDragging) rememberedValue = currentValue }
     val displayText = when {
         showPlaceholder -> when (adjustType) {
@@ -429,7 +433,9 @@ fun SwipeAdjustCell(
                 detectDragGesturesAfterLongPress(
                     onDragStart = {
                         haptic.perform(TouchRole.GRAB)
-                        dragStartValue = rememberedValue
+                        val startValue = latestPlaceholderStart ?: rememberedValue
+                        dragStartValue = startValue
+                        rememberedValue = startValue
                         totalDrag = 0f
                         lastStep = 0
                         isDragging = true

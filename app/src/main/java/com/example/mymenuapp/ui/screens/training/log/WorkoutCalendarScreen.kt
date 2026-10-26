@@ -101,7 +101,9 @@ fun WorkoutCalendarScreen(
     onNavigateToSwap: ((Long, LocalDate) -> Unit)? = null,
     /** PR-06: the post-session footer's BACK UP action. Defaulted so previews and the two
      *  existing call sites that do not route anywhere keep compiling. */
-    onNavigateToBackup: () -> Unit = {}
+    onNavigateToBackup: () -> Unit = {},
+    /** Mirrors the settled page date into the caller's saved state for library returns. */
+    onCurrentDateChanged: (LocalDate) -> Unit = {}
 ) {
     val pageCache by viewModel.pageCacheFlow.collectAsStateWithLifecycle()
     val uiMeta by viewModel.uiMetaFlow.collectAsStateWithLifecycle()
@@ -167,6 +169,7 @@ fun WorkoutCalendarScreen(
     }
 
     val currentPageDateState = rememberUpdatedState(uiMeta.currentPageDate)
+    val latestOnCurrentDateChanged by rememberUpdatedState(onCurrentDateChanged)
 
     LaunchedEffect(uiMeta.errorMessage) {
         uiMeta.errorMessage?.let {
@@ -239,6 +242,7 @@ fun WorkoutCalendarScreen(
             expandedStates.clear()
             viewModel.clearActiveInput()
             viewModel.setCurrentPageDate(current)
+            latestOnCurrentDateChanged(current)
             val visibleDates = setOf(pageToDate(page - 1), current, pageToDate(page + 1))
             viewModel.preloadDates(visibleDates)
         }
