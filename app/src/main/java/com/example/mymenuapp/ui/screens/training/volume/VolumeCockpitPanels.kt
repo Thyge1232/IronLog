@@ -210,6 +210,9 @@ internal fun SupplierSetEditorSheet(
     }
 }
 
+internal fun kpiDiffRole(diff: Int): SignalRole =
+    if (diff in -1..1) SignalRole.SUCCESS else SignalRole.NEUTRAL
+
 @Composable
 internal fun KpiDashboard(
     week: CycleWeek,
@@ -314,7 +317,7 @@ internal fun KpiDashboard(
                         diff > 0 -> "+$diff\u00A0sets"
                         else -> "−${-diff}\u00A0sets"
                     }
-                    val role = if (diff in -1..1) SignalRole.SUCCESS else SignalRole.NEUTRAL
+                    val role = kpiDiffRole(diff)
                     Surface(
                         // NEUTRAL-tint = surfaceVariant = kortets fyld i light (1,00:1).
                         color = if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.surfaceContainerHigh else signalPalette(role).tint,
