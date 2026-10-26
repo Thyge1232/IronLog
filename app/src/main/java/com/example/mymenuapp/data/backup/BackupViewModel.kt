@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.repository.BackupRepository
 import com.example.mymenuapp.data.repository.BackupTooNewException
 import com.example.mymenuapp.data.repository.BackupVerificationException
+import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,22 +17,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
-/**
- * BK-Q1 `[AUTO-BESLUTTET]`. Says what happened, what it means, and what to do — the file exists but
- * must not be trusted, which "Backup failed" would not have conveyed.
- */
+/** BK-Q1: says what happened, what it means, and what to do — a failed export must not read as saved. */
 internal const val BACKUP_NOT_VERIFIED =
     "Backup could not be verified — do not rely on this file. Try again, or pick a new file."
 
-/**
- * BK-Q3 `[AUTO-BESLUTTET]`. Same three-part shape as [BACKUP_NOT_VERIFIED]: what happened, what it
- * means, what to do. The two numbers are in it because this app is built by the person reading the
- * message — "a newer version" alone is not something they can check.
- *
- * Rule 28: `%d` through `Locale.US`, so the schema numbers cannot come out Danish beside the
- * English sentence.
- */
+/** BK-Q3: names both schema versions because the owner cannot check "newer" any other way. */
 internal fun backupTooNewMessage(fileDbVersion: Int, appDbVersion: Int): String = String.format(
     Locale.US,
     "This backup is from a newer version of IronLog (database %d, this app has %d). " +
@@ -46,9 +38,17 @@ class BackupViewModel @Inject constructor(
     private val userPrefsRepository: UserPreferencesRepository,
     private val timeSource: TimeSource
 ) : ViewModel() {
-    data class UiState(val isWorking: Boolean = false, val message: String? = null)
+    data class UiState(
+        val isWorking: Boolean = false,
+        val message: String? = null,
+        val preRestoreCopies: List<PreRestoreCopy> = emptyList()
+    )
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
+
+    init {
+        refreshPreRestoreCopies()
+    }
 
     fun onBackupUri(uri: Uri?) {
         if (uri == null) return
@@ -75,14 +75,45 @@ class BackupViewModel @Inject constructor(
         if (uri == null) return
         viewModelScope.launch {
             _uiState.update { it.copy(isWorking = true, message = null) }
-            backupRepository.importBackup(uri)
-                .onSuccess { _uiState.update { it.copy(isWorking = false, message = "Restore complete — restart recommended") } }
-                .onFailure { e ->
-                    val message =
-                        if (e is BackupTooNewException) backupTooNewMessage(e.fileDbVersion, e.appDbVersion)
-                        else "Restore failed: ${e.message}"
-                    _uiState.update { it.copy(isWorking = false, message = message) }
+            applyRestoreResult(backupRepository.importBackup(uri))
+        }
+    }
+
+    fun restorePreRestoreCopy(fileName: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isWorking = true, message = null) }
+            applyRestoreResult(backupRepository.importPreRestoreCopy(fileName))
+        }
+    }
+
+    private fun applyRestoreResult(result: Result<Unit>) {
+        result
+            .onSuccess {
+                _uiState.update {
+                    it.copy(isWorking = false, message = "Restore complete — restart recommended")
                 }
+            }
+            .onFailure { e ->
+                val message =
+                    if (e is BackupTooNewException) backupTooNewMessage(e.fileDbVersion, e.appDbVersion)
+                    else "Restore failed: ${e.message}"
+                _uiState.update { it.copy(isWorking = false, message = message) }
+            }
+        refreshPreRestoreCopies()
+    }
+
+    private fun refreshPreRestoreCopies() {
+        viewModelScope.launch {
+            try {
+                val copies = backupRepository.listPreRestoreCopies()
+                _uiState.update { it.copy(preRestoreCopies = copies) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(message = "Could not read pre-restore copies: ${e.localizedMessage}")
+                }
+            }
         }
     }
 }

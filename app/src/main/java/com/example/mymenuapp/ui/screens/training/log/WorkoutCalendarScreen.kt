@@ -410,6 +410,7 @@ fun WorkoutCalendarScreen(
                 weekSessionsDone = uiMeta.weekSessionsDone,
                 weekSessionsTotal = uiMeta.weekSessionsTotal,
                 lastBackupAt = uiMeta.lastBackupAt,
+                nextSessionTargets = uiMeta.nextSessionTargets,
                 onAdvanceWeek = { viewModel.advanceToNextWeek() },
                 onExport = { viewModel.exportSessionData() },
                 onNavigateToBackup = onNavigateToBackup,

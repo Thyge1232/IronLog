@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.screens.training.log.NextSessionTargetUi
 import com.example.mymenuapp.ui.screens.training.log.PostSessionFlashScreen
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -119,16 +120,18 @@ class PostSessionFlashScreenshotTest {
         name: String,
         dark: Boolean,
         state: AnalyticsCalculator.SessionSummary = summary,
-        backupAt: Long? = null
+        backupAt: Long? = null,
+        targets: List<NextSessionTargetUi> = emptyList()
     ) {
-        render(dark = dark, state = state, backupAt = backupAt)
+        render(dark = dark, state = state, backupAt = backupAt, targets = targets)
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
     private fun render(
         dark: Boolean,
         state: AnalyticsCalculator.SessionSummary = summary,
-        backupAt: Long? = null
+        backupAt: Long? = null,
+        targets: List<NextSessionTargetUi> = emptyList()
     ) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
@@ -139,6 +142,7 @@ class PostSessionFlashScreenshotTest {
                     weekSessionsDone = 1,
                     weekSessionsTotal = 5,
                     lastBackupAt = backupAt,
+                    nextSessionTargets = targets,
                     onAdvanceWeek = {},
                     onExport = {},
                     onNavigateToBackup = {},
@@ -223,5 +227,46 @@ class PostSessionFlashScreenshotTest {
         render(dark = false, state = summary.copy(topBlockLiftName = null, topBlockLiftDelta = null))
         compose.onNodeWithText("e1RM vs All-Time Best", useUnmergedTree = true)
             .assertExists()
+    }
+
+    private val nextTargets = listOf(
+        NextSessionTargetUi(exerciseName = "Bench Press", weight = 102.5, reps = 5, rpe = 7f),
+        NextSessionTargetUi(
+            exerciseName = "Back Squat",
+            weight = 120.0,
+            reps = 5,
+            rpe = 7f,
+            isRpeMissing = true
+        )
+    )
+
+    @Test
+    fun `next session light`() =
+        capture("post-session-next-light", dark = false, targets = nextTargets)
+
+    @Test
+    fun `next session dark`() =
+        capture("post-session-next-dark", dark = true, targets = nextTargets)
+
+    @Test
+    fun `next session names every exercise and the number it will start at`() {
+        render(dark = false, targets = nextTargets)
+
+        compose.onNodeWithText("Next session", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Bench Press", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("102.5 kg × 5 @ 7", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Back Squat", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("120 kg × 5 @ 7", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("No change — RPE missing", useUnmergedTree = true)
+            .assertCountEquals(1)
+    }
+
+    @Test
+    fun `a target with RPE has no hold note`() {
+        render(dark = false, targets = nextTargets.take(1))
+
+        compose.onNodeWithText("Next session", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("No change — RPE missing", useUnmergedTree = true)
+            .assertCountEquals(0)
     }
 }

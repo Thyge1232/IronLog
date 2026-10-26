@@ -752,10 +752,12 @@ class WorkoutSessionPageTest {
         weight: Double,
         reps: Int,
         rpe: Float?,
-        failures: Int = 0
+        failures: Int = 0,
+        name: String = "Bench Press"
     ): ExerciseWithSets {
         val built = testExercise(
             plannedId = plannedId,
+            name = name,
             sets = listOf(
                 testSet(
                     id = plannedId * 10,
@@ -944,6 +946,42 @@ class WorkoutSessionPageTest {
         assertNotNull(summary)
         assertEquals(500.0, summary!!.totalTonnage, 0.001)
         assertEquals(1, summary.totalCompletedSets)
+    }
+
+    @Test
+    fun `finishing lists the next-session target it wrote for each exercise`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(
+                        plannedId = 100L, weight = 100.0, reps = 5, rpe = 7f,
+                        name = "Bench Press"
+                    ),
+                    rpeAutoExercise(
+                        plannedId = 200L, weight = 120.0, reps = 5, rpe = null,
+                        name = "Back Squat"
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val targets = viewModel.uiMetaFlow.value.nextSessionTargets
+        val bench = targets.single { it.exerciseName == "Bench Press" }
+        assertEquals(102.5, bench.weight, 0.001)
+        assertEquals(5, bench.reps)
+        assertEquals(7f, bench.rpe, 0.001f)
+        assertFalse("logged RPE is a verdict, not a hold", bench.isRpeMissing)
+
+        val squat = targets.single { it.exerciseName == "Back Squat" }
+        assertEquals("a HOLD keeps the prescribed weight", 120.0, squat.weight, 0.001)
+        assertTrue("missing RPE is the reason the target did not move", squat.isRpeMissing)
     }
 
     @Test

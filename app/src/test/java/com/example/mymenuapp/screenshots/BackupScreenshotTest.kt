@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.ui.screens.backup.BackupScreen
 import com.example.mymenuapp.ui.screens.backup.BackupViewModel
 import com.example.mymenuapp.ui.screens.backup.RestoreConfirmDialog
@@ -13,11 +14,15 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
+import java.util.TimeZone
 
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -28,9 +33,28 @@ class BackupScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun showScreen(dark: Boolean) {
+    private val originalTimeZone = TimeZone.getDefault()
+    private val preRestoreCopy = PreRestoreCopy(
+        fileName = "ironlog-prerestore-1790000000000.json",
+        exportedAtMillis = Instant.parse("2026-10-26T14:32:00Z").toEpochMilli()
+    )
+
+    @Before
+    fun setUp() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun tearDown() {
+        TimeZone.setDefault(originalTimeZone)
+    }
+
+    private fun showScreen(
+        dark: Boolean,
+        state: BackupViewModel.UiState = BackupViewModel.UiState()
+    ) {
         val viewModel = mockk<BackupViewModel>(relaxed = true)
-        every { viewModel.uiState } returns MutableStateFlow(BackupViewModel.UiState())
+        every { viewModel.uiState } returns MutableStateFlow(state)
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -62,6 +86,24 @@ class BackupScreenshotTest {
     fun `backup dark`() {
         showScreen(dark = true)
         captureScreenRoboImage("src/test/screenshots/backup-dark.png")
+    }
+
+    @Test
+    fun `backup with pre-restore copies light`() {
+        showScreen(
+            dark = false,
+            state = BackupViewModel.UiState(preRestoreCopies = listOf(preRestoreCopy))
+        )
+        captureScreenRoboImage("src/test/screenshots/backup-pre-restore-light.png")
+    }
+
+    @Test
+    fun `backup with pre-restore copies dark`() {
+        showScreen(
+            dark = true,
+            state = BackupViewModel.UiState(preRestoreCopies = listOf(preRestoreCopy))
+        )
+        captureScreenRoboImage("src/test/screenshots/backup-pre-restore-dark.png")
     }
 
     @Test

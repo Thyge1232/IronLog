@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,6 +58,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.TrendingUp
 import com.example.mymenuapp.domain.ActualRepPr
@@ -67,6 +69,7 @@ import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.ProgressSkeleton
 import com.example.mymenuapp.ui.components.formatComputedKg
@@ -346,15 +349,41 @@ private fun KeyLiftsCard(
 ) {
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader(
-                title = "Key lifts",
-                caption = "e1RM · change over $weeks weeks",
-                modifier = Modifier.clickable(
-                    role = Role.Button,
-                    onClickLabel = "Edit key lifts",
-                    onClick = onEditKeyLifts
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SectionHeader(
+                    title = "Key lifts",
+                    caption = "e1RM · change over $weeks weeks",
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = "Edit key lifts",
+                            onClick = onEditKeyLifts
+                        )
                 )
-            )
+                Spacer(modifier = Modifier.width(8.dp))
+                IronLogTertiaryButton(
+                    onClick = onEditKeyLifts,
+                    height = SecondaryActionHeight,
+                    shape = PillShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp)
+                ) {
+                    Icon(
+                        imageVector = Lucide.Pencil,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Edit",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
             if (prs.isEmpty()) {
                 EmptySectionText("No key lifts yet")
             } else {
@@ -575,15 +604,13 @@ private fun WholeBodyStats(
             sub = "RPE ≥ ${formatRpe(HardSetConstants.RPE_THRESHOLD)}",
             modifier = Modifier.weight(1f)
         )
-        if (weighIns.isNotEmpty()) {
-            KpiTile(
-                label = "Bodyweight",
-                value = formatComputedKg(weighIns.last().toDouble()),
-                sub = bodyweightSub(weighIns),
-                modifier = Modifier.weight(1f),
-                onClick = { showLogSheet = true }
-            )
-        }
+        KpiTile(
+            label = "Bodyweight",
+            value = weighIns.lastOrNull()?.let { formatComputedKg(it.toDouble()) } ?: "—",
+            sub = if (weighIns.isEmpty()) "Tap to log" else bodyweightSub(weighIns),
+            modifier = Modifier.weight(1f),
+            onClick = { showLogSheet = true }
+        )
     }
     if (showLogSheet) {
         LogBodyweightSheet(

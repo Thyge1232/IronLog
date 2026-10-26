@@ -61,8 +61,10 @@ import com.example.mymenuapp.ui.components.SetStatus
 import com.example.mymenuapp.ui.components.SetStatusShape
 import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
@@ -93,6 +95,7 @@ fun PostSessionFlashScreen(
     weekSessionsDone: Int = 0,
     weekSessionsTotal: Int = 0,
     lastBackupAt: Long? = null,
+    nextSessionTargets: List<NextSessionTargetUi> = emptyList(),
     onAdvanceWeek: () -> Unit,
     onExport: () -> Unit,
     onNavigateToBackup: () -> Unit,
@@ -329,6 +332,10 @@ fun PostSessionFlashScreen(
                     }
                 }
             }
+                if (nextSessionTargets.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    NextSessionCard(targets = nextSessionTargets)
+                }
                 Spacer(modifier = Modifier.height(8.dp))
 
                 if (heroCardPresent) {
@@ -597,6 +604,53 @@ fun PostSessionFlashScreen(
             }
         }
     }
+
+@Composable
+private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
+    IndustrialSectionCard {
+        Text(
+            "Next session",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextBlue,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        targets.forEachIndexed { index, target ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = target.exerciseName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "${formatWeight(target.weight)} kg × ${target.reps} @ ${formatRpe(target.rpe)}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+            }
+            if (target.isRpeMissing) {
+                Text(
+                    text = "No change — RPE missing",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (index < targets.lastIndex) {
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+        }
+    }
+}
 
 @Composable
 private fun KgDeltaChip(
