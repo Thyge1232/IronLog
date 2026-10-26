@@ -99,11 +99,13 @@ class ProgressionPresetTagTest {
     fun `both cards draw the preset tag with the same colour role and text style`() {
         var tagTextColor: Color? = null
         var labelSmallFontSize: TextUnit? = null
+        var labelSmallFontWeight: FontWeight? = null
 
         compose.setContent {
             IronLogTheme {
                 tagTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                 labelSmallFontSize = MaterialTheme.typography.labelSmall.fontSize
+                labelSmallFontWeight = MaterialTheme.typography.labelSmall.fontWeight
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.fillMaxSize()) {
                         ExerciseSlotCard(
@@ -147,8 +149,9 @@ class ProgressionPresetTagTest {
         assertEquals("Builder card must use onSurfaceVariant", tagTextColor, styles[0].color)
         assertEquals("Library card must use onSurfaceVariant", tagTextColor, styles[1].color)
         assertEquals(styles[0].color, styles[1].color)
-        assertEquals(FontWeight.SemiBold, styles[0].fontWeight)
-        assertEquals(FontWeight.SemiBold, styles[1].fontWeight)
+        // Tavlen: 650, som labelSmall selv bærer; mærket må ikke overskrive vægten.
+        assertEquals("Builder card must keep the labelSmall weight", labelSmallFontWeight, styles[0].fontWeight)
+        assertEquals("Library card must keep the labelSmall weight", labelSmallFontWeight, styles[1].fontWeight)
         assertEquals(labelSmallFontSize, styles[0].fontSize)
         assertEquals(labelSmallFontSize, styles[1].fontSize)
     }
