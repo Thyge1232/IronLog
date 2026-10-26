@@ -72,7 +72,6 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
-import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
@@ -652,5 +651,8 @@ private fun segmentShape(index: Int, count: Int): RoundedCornerShape = RoundedCo
     bottomStart = if (index == 0) PillShape.bottomStart else IronLogCompactShape.bottomStart
 )
 
+private const val PromptLongThreshold = 1_500
+
+// Tærskel for "long": 1.500 tokens ≈ 6.000 tegn (AiReportEngine.kt:535 deler promptlængden med 4).
 internal fun tokenLabel(tokenCount: Int): String =
-    "Prompt · ≈ ${formatCount(tokenCount)} tokens"
+    if (tokenCount >= PromptLongThreshold) "Prompt · long" else "Prompt · short"
