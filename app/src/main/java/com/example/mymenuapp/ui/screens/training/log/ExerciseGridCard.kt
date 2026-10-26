@@ -235,7 +235,9 @@ fun ExerciseGridCard(
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = if (isExpanded) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.alignByBaseline()
+                            modifier = Modifier
+                                .weight(1f, fill = false)
+                                .alignByBaseline()
                         )
                         equipmentTag?.let {
                             Spacer(Modifier.width(8.dp))

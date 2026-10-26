@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -138,6 +139,21 @@ class ExerciseCardTest {
         assertEquals(1, name.lineCount)
         assertFalse("Navnet blev klippet i det sammenklappede kort (UI-03)", name.isLineEllipsized(0))
         assertTrue("Udstyret skal vige for navnet i det sammenklappede kort (UI-03)", meta.isLineEllipsized(0))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h873dp-440dpi")
+    fun `navnet beholder mindst 96dp ved 360dp med langt udstyrsmaerke`() {
+        show(item("Seated Cable Row Wide Grip", EquipmentType.MACHINE, "Hammer Strength"), expanded = false)
+
+        val name = compose.onNodeWithText("Seated Cable Row Wide Grip", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val meta = compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+
+        val nameWidth = name.right - name.left
+        assertTrue("Navnet fik kun $nameWidth; kravet er mindst 96dp", nameWidth >= 96.dp)
+        assertTrue("Navnet skal slutte foer udstyrsmaerket begynder", name.right < meta.left)
     }
 
     @Test
