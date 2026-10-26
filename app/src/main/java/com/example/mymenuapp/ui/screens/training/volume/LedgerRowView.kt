@@ -128,6 +128,8 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val bandColor = MaterialTheme.colorScheme.onSurfaceVariant
     val fill = MaterialTheme.colorScheme.primary
     val overFill = signalPalette(SignalRole.WARNING).base
+    // Kanten skal ses bade over fyldet (primary) og bandet (onSurfaceVariant): onPrimary maaler 5,81:1 / 5,74:1.
+    val bandEdge = MaterialTheme.colorScheme.onPrimary
     val tick = MaterialTheme.colorScheme.onSurface
     val tickOnWarning = onWarning
 
@@ -146,10 +148,9 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
             cornerRadius = radius
         )
         if (target > 0) {
-            val scale = target * VOLUME_BAR_SCALE
-            val band = VolumeTolerance.band(target)
-            val bandLeft = (band.first / scale).coerceIn(0f, 1f) * size.width
-            val bandRight = (band.last / scale).coerceIn(0f, 1f) * size.width
+            val edges = volumeBandEdges(target)
+            val bandLeft = edges.left * size.width
+            val bandRight = edges.right * size.width
             drawRoundRect(
                 color = bandColor,
                 topLeft = Offset(bandLeft, top),
@@ -174,6 +175,20 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
                     size = Size(fillWidth - targetX, barHeight)
                 )
             }
+            // Ligger over fyldet: primary mod båndet måler 1,14:1 lys / 1,22:1 mørk.
+            val edgeStroke = 1.dp.toPx()
+            drawLine(
+                color = bandEdge,
+                start = Offset(bandLeft, top),
+                end = Offset(bandLeft, top + barHeight),
+                strokeWidth = edgeStroke
+            )
+            drawLine(
+                color = bandEdge,
+                start = Offset(bandRight, top),
+                end = Offset(bandRight, top + barHeight),
+                strokeWidth = edgeStroke
+            )
             drawLine(
                 color = tick,
                 start = Offset(targetX, top - 3.dp.toPx()),
@@ -194,6 +209,19 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
 }
 
 internal const val VOLUME_BAR_SCALE = 1.25f
+
+/** Båndets venstre og højre kant som andel af sporets bredde. */
+internal data class VolumeBandEdges(val left: Float, val right: Float)
+
+internal fun volumeBandEdges(target: Int): VolumeBandEdges {
+    require(target > 0) { "Båndet tegnes kun for target > 0" }
+    val scale = target * VOLUME_BAR_SCALE
+    val band = VolumeTolerance.band(target)
+    return VolumeBandEdges(
+        left = (band.first / scale).coerceIn(0f, 1f),
+        right = (band.last / scale).coerceIn(0f, 1f)
+    )
+}
 
 /** Fyldets andel af sporet; over target rager det forbi målstregen på 0,8 (DS-02). */
 internal fun volumeBarFillFraction(planned: Int, target: Int): Float =
