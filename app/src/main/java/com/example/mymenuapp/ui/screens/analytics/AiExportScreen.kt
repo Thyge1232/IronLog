@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +71,7 @@ import com.example.mymenuapp.domain.ai.MetricType
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
@@ -548,6 +551,7 @@ private fun PromptExportBar(
     onChatGpt: () -> Unit
 ) {
     val appBarPadding = LocalBottomBarPadding.current
+    var openInMenuExpanded by remember { mutableStateOf(false) }
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
@@ -596,25 +600,39 @@ private fun PromptExportBar(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 ExportSegment(
                     label = "CSV",
-                    shape = segmentShape(0, 3),
+                    shape = segmentShape(0, 2),
                     enabled = enabled,
                     onClick = onExportCsv,
                     modifier = Modifier.weight(1f)
                 )
-                ExportSegment(
-                    label = "Gemini",
-                    shape = segmentShape(1, 3),
-                    enabled = enabled,
-                    onClick = onGemini,
-                    modifier = Modifier.weight(1f)
-                )
-                ExportSegment(
-                    label = "ChatGPT",
-                    shape = segmentShape(2, 3),
-                    enabled = enabled,
-                    onClick = onChatGpt,
-                    modifier = Modifier.weight(1f)
-                )
+                Box(modifier = Modifier.weight(1f)) {
+                    ExportSegment(
+                        label = "Open in…",
+                        shape = segmentShape(1, 2),
+                        enabled = enabled,
+                        onClick = { openInMenuExpanded = true },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    IronLogOverflowMenu(
+                        expanded = openInMenuExpanded,
+                        onDismissRequest = { openInMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("ChatGPT") },
+                            onClick = {
+                                openInMenuExpanded = false
+                                onChatGpt()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Gemini") },
+                            onClick = {
+                                openInMenuExpanded = false
+                                onGemini()
+                            }
+                        )
+                    }
+                }
             }
         }
     }
