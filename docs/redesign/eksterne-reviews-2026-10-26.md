@@ -114,11 +114,16 @@ Målt mod koden på `redesign` efter bølge 3–4; hvert punkt er slået op, ikk
 | UI-009, A11Y-002/003/005, UI-002/E4, UI-001/006 (Argon), DS-001 | `LUKKET` | bølge 3: `ChipColors.kt:109-114`, `DateStrip.kt:71-99`, `ProgressScreen.kt:351-352,412`, `TrainingProgramListScreen.kt:114-125`, `Formatters.kt:79` |
 | UI-002 (Argon) rest, UI-007, UX-009/E8 | `LUKKET` | bølge 4: dødt "Open cockpit" (#60), navn før udstyr, Activate = `primary`, ikoner byttet (#59) |
 | DS-006, DS-004 DayChip, Settings "APPEARANCE" | `LUKKET` | falsk præmis målt: 0 træf på `85`; `ProgramBuilderDayTabs.kt:189-190` er 48dp; alle fire labels er versaler |
-| UI-003 switch-afstand | `ÅBEN` | `MuscleTargetEditorSheet.kt:229-244` — 0dp mellem switch og label |
-| UI-003 "Max effort" | `ÅBEN` | `PostWorkoutSurveySheet.kt:311-319` — noten står ved `start = 4.dp`, under "Light" |
-| UI-003 brand-pille | `LUKKET` | målt 2026-10-26: 48dp højde (`Theme.kt:330`), label 14,76:1 lys / 13,33:1 mørk, chevron 5,45:1 / 6,99:1 — ingen a11y-fejl; `InputShape` (8dp) på en vælger hører under DS-005 |
-| DS-002 preset-chip | `ÅBEN` | `ExerciseGridCard.kt:513-527` mod `ProgramBuilderExerciseCard.kt:184-197` |
-| DS-003, DS-005, D1 | `ÅBEN` | headers, radier 16/20/24, filterchips klipper uden fade |
-| DELOAD `week1Total` | `ÅBEN` | `VolumeCockpitViewModel.kt:206,242` — ufiltreret delta-baseline |
-| Pre-restore | `ÅBEN` | `BackupScreen.kt:212` — gendanner uden bekræftelse |
-| UX-010/E9, LedgerRow fyld-i-bånd, A11Y-001 | `ÅBEN` | token-jargon; 1,14:1 (værdien er tekst); edge-to-edge venter på telefon (#50) |
+| UI-003 switch-afstand | `LUKKET` | bølge 5: 12dp mellem `Switch` og label (`MuscleTargetEditorSheet.kt:244`) |
+| UI-003 "Max effort" | `LUKKET` | bølge 5: noten måles mod den valgte celles venstrekant (`PostWorkoutSurveySheet.kt:311-325`) |
+| UI-003 brand-pille | `LUKKET` | målt: 48dp, 14,76:1 / 13,33:1, chevron 5,45:1 / 6,99:1 — ingen a11y-fejl; formen flyttet til DS-005 |
+| DS-002 preset-chip | `LUKKET` | bølge 5: én komponent, `onPrimary`-vægt 650, builderens klik bevaret, biblioteket informativt (`onClick = null`) |
+| D1 filterchips | `LUKKET` | faden sad allerede på `4e0699a0`; bølge 5 beviste begge kanter med to tavler (0 px produktion) |
+| DELOAD `week1Total` | `LUKKET` | bølge 5: `countedTargets()` deles af `VolumeCockpitViewModel.kt:241-242` og `VolumeCockpitScreen.kt:197` |
+| Pre-restore | `LUKKET` | bølge 5: bekræftelsesdialog med `preRestoreTimeLabel` før gendannelse (`BackupScreen.kt:113-123`) |
+| LedgerRow fyld-i-bånd | `LUKKET` | bølge 5: båndkanter i `onPrimary` — 5,81:1 lys / 5,74:1 mørk (outline målte 1,29:1) |
+| UX-010/E9 (tokens) | `LUKKET` | bølge 5: promptlængde uden ordet "tokens" (`AiExportScreen.kt:657-658`) |
+| DS-003 headers | `ÅBEN` | bølge 6: én `IronLogScreenHeader` til fem skærme + back-ikon i Settings |
+| DS-005 radier | `ÅBEN` | bølge 6: kortradier 16/20/24 → to tokens; brand-pillens `InputShape` → vælger-form |
+| UX-010 brand-knapper | `ÅBEN` | brandnavne uden verbum i AI-eksportens handlingsknapper |
+| A11Y-001 edge-to-edge | `ÅBEN` | kræver Android 15 eller `enableEdgeToEdge`; telefonen kører API 34, så den kan ikke måles der (#50) |
