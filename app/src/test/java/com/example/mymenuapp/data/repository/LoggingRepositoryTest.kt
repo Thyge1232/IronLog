@@ -500,6 +500,30 @@ class LoggingRepositoryTest {
     }
 
     @Test
+    fun `the previous session's next target reps prescribe the new session's sets`() = runTest {
+        // ProgressionEngine wrote a rep target for this lift last time; the new session must
+        // start from it instead of re-reading the template's original rep count.
+        // 10 is the last row's own target and 8 is the slot's: only the stored next target can pass.
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 2, targetReps = 8),
+            lastExercise = plannedExercise(targetReps = 10, nextSessionTargetReps = 6)
+        )
+
+        assertEquals(listOf(6, 6), sets.map { it.reps })
+    }
+
+    @Test
+    fun `a non-positive next target reps falls back to the slot's target reps`() = runTest {
+        // The last row's own target (10) differs from the slot's 8, so a fallback to the row fails.
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 2, targetReps = 8),
+            lastExercise = plannedExercise(targetReps = 10, nextSessionTargetReps = 0)
+        )
+
+        assertEquals(listOf(8, 8), sets.map { it.reps })
+    }
+
+    @Test
     fun `the anchor is the last top set when neither cell nor progression says anything`() = runTest {
         val (exercise, sets) = importSession(
             cellWeight = null,
@@ -768,5 +792,25 @@ class LoggingRepositoryTest {
         coVerify(exactly = 1) { workoutDao.updateNextSessionTargets(2L, 90.0, 8, 8.0f, 0, any()) }
         coVerify(exactly = 1) { programDao.updateSlotWeightDirect(11L, 105.0) }
         coVerify(exactly = 1) { programDao.updateSlotWeightDirect(12L, null) }
+    }
+
+    @Test
+    fun `a zero next target weight is written as null, not as a prescription of zero`() = runTest {
+        coEvery {
+            workoutDao.markWorkoutCompleteWithSurvey(
+                any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        } just Runs
+        coEvery { workoutDao.updateNextSessionTargets(any(), any(), any(), any(), any(), any()) } just Runs
+
+        repository.completeWorkoutAndProgressTargets(
+            workoutId = 42L,
+            sleep = null,
+            stress = null,
+            fatigueRating = null,
+            targetUpdates = listOf(LoggingRepository.TargetUpdate(1L, 0.0, 8, 8.0f, 0))
+        )
+
+        coVerify(exactly = 1) { workoutDao.updateNextSessionTargets(1L, null, 8, 8.0f, 0, any()) }
     }
 }

@@ -379,7 +379,7 @@ WHERE id = :id
 """)
     suspend fun updateNextSessionTargets(
         plannedExerciseId: Long,
-        weight: Double,
+        weight: Double?,
         reps: Int,
         rpe: Float,
         failures: Int,
