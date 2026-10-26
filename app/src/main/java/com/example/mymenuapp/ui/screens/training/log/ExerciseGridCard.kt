@@ -228,6 +228,7 @@ fun ExerciseGridCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    // Navnet måles før udstyret; vægten sidder kun på udstyret, så det viger (UI-03).
                     Row {
                         Text(
                             text = exerciseName,
@@ -235,9 +236,7 @@ fun ExerciseGridCard(
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = if (isExpanded) 2 else 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f, fill = false)
-                                .alignByBaseline()
+                            modifier = Modifier.alignByBaseline()
                         )
                         equipmentTag?.let {
                             Spacer(Modifier.width(8.dp))
