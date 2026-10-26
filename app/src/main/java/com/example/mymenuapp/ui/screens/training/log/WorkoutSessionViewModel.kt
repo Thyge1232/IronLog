@@ -1059,7 +1059,13 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     fun dismissSessionSummary() {
-        _state.update { it.copy(isSessionFinished = false, sessionSummary = null) }
+        _state.update {
+            it.copy(
+                isSessionFinished = false,
+                sessionSummary = null,
+                nextSessionTargets = persistentListOf()
+            )
+        }
     }
 
     fun advanceToNextWeek() {
@@ -2434,7 +2440,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     }
                 }
 
-                val (targetUpdates, slotUpdates) = withContext(ioDispatcher) {
+                val (targetUpdates, slotUpdates, nextSessionTargets) = withContext(ioDispatcher) {
                     val activeProgram = periodization?.programId?.let { programId ->
                         programRepository.getProgramById(programId)
                     }
@@ -2453,6 +2459,9 @@ class WorkoutSessionViewModel @Inject constructor(
                     val occurrenceCounters = mutableMapOf<Long, Int>()
                     val localTargetUpdates = mutableListOf<LoggingRepository.TargetUpdate>()
                     val localSlotUpdates = mutableListOf<LoggingRepository.SlotUpdate>()
+                    val localNextTargets = mutableListOf<NextSessionTargetUi>()
+                    val nameByPlannedId = exercisesForSummary
+                        .associate { it.exercise.id to (it.template?.name ?: "Unknown") }
 
                     progressionData.forEach { (exercise, loggedSets) ->
                         if (loggedSets.none { it.isCompleted }) return@forEach
@@ -2477,6 +2486,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         // nothing — a slot that never carried a weight must not stall progression.
                         val prescribedWeight = exercise.targetWeight?.takeIf { it > 0.0 }
 
+                        var isRpeMissing = false
                         val (nextTarget, newFailures) = when (rpeStrategy) {
                             is ProgressionStrategy.DoubleProgression ->
                                 ProgressionEngine.calculateDoubleProgressionTarget(
@@ -2508,6 +2518,11 @@ class WorkoutSessionViewModel @Inject constructor(
                                 val oldFailures = exercise.consecutiveFailures ?: 0
                                 val newFailures = if (isFailure) oldFailures + 1 else 0
 
+                                // Same rule that makes the engine hold: an unmeasured governing set
+                                // cannot be a verdict, so the screen must say why the number stayed.
+                                isRpeMissing = ProgressionEngine.governingSets(adjustedStrategy, loggedSets)
+                                    .any { it.rpe == null }
+
                                 ProgressionEngine.calculateNextSessionTarget(
                                     strategy = adjustedStrategy,
                                     sets = loggedSets,
@@ -2528,6 +2543,19 @@ class WorkoutSessionViewModel @Inject constructor(
                                 failures = newFailures
                             )
                         )
+                        // 0.0 is "no decision" and reaches the DB as NULL, so the summary must not
+                        // present a 0 kg target the exercise will not start at.
+                        if (nextTarget.weight > 0.0) {
+                            localNextTargets.add(
+                                NextSessionTargetUi(
+                                    exerciseName = nameByPlannedId[exercise.id] ?: "Unknown",
+                                    weight = nextTarget.weight,
+                                    reps = nextTarget.reps,
+                                    rpe = nextTarget.rpe,
+                                    isRpeMissing = isRpeMissing
+                                )
+                            )
+                        }
 
                         if (isAutoSyncEnabled && nextTarget.weight > 0.0) {
                             val occurrence = occurrenceCounters.getOrDefault(exercise.exerciseId, 0)
@@ -2546,7 +2574,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         }
                     }
 
-                    Pair(localTargetUpdates, localSlotUpdates)
+                    Triple(localTargetUpdates, localSlotUpdates, localNextTargets)
                 }
 
                 val previousSessionVolume = withContext(ioDispatcher) {
@@ -2647,7 +2675,10 @@ class WorkoutSessionViewModel @Inject constructor(
                 }
                 _state.update {
                     it.copy(
-                        showSurvey = false, isSessionFinished = true, sessionSummary = summary
+                        showSurvey = false,
+                        isSessionFinished = true,
+                        sessionSummary = summary,
+                        nextSessionTargets = nextSessionTargets.toImmutableList()
                     )
                 }
             } catch (e: CancellationException) {

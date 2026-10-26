@@ -50,6 +50,17 @@ data class ExerciseWithSets(
     val targetDisplay: String? = null
 )
 
+/** The numbers written to `nextSessionTarget*` when the session was finished. */
+@Immutable
+data class NextSessionTargetUi(
+    val exerciseName: String,
+    val weight: Double,
+    val reps: Int,
+    val rpe: Float,
+    /** HOLD because a governing set has no RPE (`ProgressionEngine.kt:209`). */
+    val isRpeMissing: Boolean = false
+)
+
 /** Travels with the snackbar that offers to undo it, so two quick deletes cannot cross wires. */
 data class SetUndoPayload(
     val date: LocalDate,
@@ -151,7 +162,8 @@ data class UiMetaSnapshot(
     val weekSessionsTotal: Int,
     /** PR-06: wall-clock millis of the last full backup, null = never. Defaulted so the
      *  `initialValue` below does not have to name it. */
-    val lastBackupAt: Long? = null
+    val lastBackupAt: Long? = null,
+    val nextSessionTargets: ImmutableList<NextSessionTargetUi> = persistentListOf()
 )
 
 @Immutable
@@ -202,6 +214,7 @@ data class WorkoutSessionState(
     val weekSessionsDone: Int = 0,
     val weekSessionsTotal: Int = 0,
     val lastBackupAt: Long? = null,
+    val nextSessionTargets: ImmutableList<NextSessionTargetUi> = persistentListOf(),
 )
 
 

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -52,18 +53,26 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.composables.icons.lucide.Download
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Upload
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val BACKUP_FILE_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.US)
+private val PRE_RESTORE_TIME_STAMP = DateTimeFormatter.ofPattern("MMM d, yyyy HH:mm", Locale.ENGLISH)
 
 internal fun backupFileName(now: LocalDateTime): String =
     "ironlog-backup-${now.format(BACKUP_FILE_STAMP)}.json"
+
+/** Local wall-clock time for a pre-restore copy, so the list reads in the owner's zone. */
+internal fun preRestoreTimeLabel(exportedAtMillis: Long): String =
+    Instant.ofEpochMilli(exportedAtMillis).atZone(ZoneId.systemDefault()).format(PRE_RESTORE_TIME_STAMP)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -173,6 +182,44 @@ fun BackupScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
+                }
+
+                if (uiState.preRestoreCopies.isNotEmpty()) {
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                    Text(
+                        text = "Pre-restore copies",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    uiState.preRestoreCopies.forEach { copy ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = preRestoreTimeLabel(copy.exportedAtMillis),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IronLogTertiaryButton(
+                                text = "Restore",
+                                onClick = { viewModel.restorePreRestoreCopy(copy.fileName) },
+                                enabled = !uiState.isWorking,
+                                height = SecondaryActionHeight,
+                                shape = PillShape,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                )
+                            )
+                        }
+                    }
                 }
             }
 

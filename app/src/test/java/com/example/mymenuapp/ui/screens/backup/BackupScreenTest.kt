@@ -1,0 +1,85 @@
+package com.example.mymenuapp.ui.screens.backup
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.repository.PreRestoreCopy
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
+import java.util.TimeZone
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class BackupScreenTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val viewModel = mockk<BackupViewModel>(relaxed = true)
+    private val originalTimeZone = TimeZone.getDefault()
+    private val copy = PreRestoreCopy(
+        fileName = "pre-restore-1790000000000.json",
+        exportedAtMillis = Instant.parse("2026-10-26T14:32:00Z").toEpochMilli()
+    )
+
+    @Before
+    fun setUp() {
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun tearDown() {
+        TimeZone.setDefault(originalTimeZone)
+    }
+
+    private fun show(state: BackupViewModel.UiState) {
+        every { viewModel.uiState } returns MutableStateFlow(state)
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    BackupScreen(onBack = {}, viewModel = viewModel)
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `pre-restore copies show local time and restore the chosen copy`() {
+        show(BackupViewModel.UiState(preRestoreCopies = listOf(copy)))
+
+        compose.onNodeWithText("Pre-restore copies").assertExists()
+        compose.onNodeWithText("Oct 26, 2026 14:32").assertExists()
+
+        compose.onAllNodesWithText("Restore")
+            .filterToOne(hasClickAction())
+            .performClick()
+
+        verify(exactly = 1) { viewModel.restorePreRestoreCopy(copy.fileName) }
+    }
+
+    @Test
+    fun `no pre-restore section without copies`() {
+        show(BackupViewModel.UiState())
+
+        compose.onNodeWithText("Pre-restore copies").assertDoesNotExist()
+    }
+}

@@ -4,6 +4,7 @@ import android.net.Uri
 import com.example.mymenuapp.data.repository.BackupRepository
 import com.example.mymenuapp.data.repository.BackupTooNewException
 import com.example.mymenuapp.data.repository.BackupVerificationException
+import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -17,10 +18,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * BK-02. `lastBackupAt` is the app's only claim about the safety of two years of training, and
- * before this round it was stamped whenever `write` had not thrown.
- */
+/** BK-02: `lastBackupAt` is the only claim about the safety of two years of training. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class BackupViewModelTest {
 
@@ -40,6 +38,7 @@ class BackupViewModelTest {
 
     @Before
     fun setUp() {
+        coEvery { backupRepository.listPreRestoreCopies() } returns emptyList()
         viewModel = BackupViewModel(backupRepository, userPrefsRepository, timeSource)
     }
 
@@ -88,10 +87,7 @@ class BackupViewModelTest {
         coVerify(exactly = 0) { userPrefsRepository.setLastBackupAt(any()) }
     }
 
-    /**
-     * BK-Q3. The message has to carry both numbers: the owner builds this app themselves, so
-     * "a newer version" is not something they can check without them.
-     */
+    /** BK-Q3: the message carries both schema versions; "newer" alone cannot be checked. */
     @Test
     fun `a restore from a newer schema names both versions and says what to do`() {
         coEvery { backupRepository.importBackup(uri) } returns
@@ -116,5 +112,41 @@ class BackupViewModelTest {
         viewModel.onRestoreUri(uri)
 
         assertEquals("Restore failed: Cannot open input stream", viewModel.uiState.value.message)
+    }
+
+    @Test
+    fun `pre-restore copies are listed when the screen opens`() {
+        val copies = listOf(PreRestoreCopy("ironlog-prerestore-1.json", 1L))
+        coEvery { backupRepository.listPreRestoreCopies() } returns copies
+
+        val loaded = BackupViewModel(backupRepository, userPrefsRepository, timeSource)
+
+        assertEquals(copies, loaded.uiState.value.preRestoreCopies)
+    }
+
+    @Test
+    fun `restoring a pre-restore copy calls the repository and says it finished`() {
+        val fileName = "ironlog-prerestore-1.json"
+        coEvery { backupRepository.importPreRestoreCopy(fileName) } returns Result.success(Unit)
+
+        viewModel.restorePreRestoreCopy(fileName)
+
+        coVerify(exactly = 1) { backupRepository.importPreRestoreCopy(fileName) }
+        assertEquals(
+            "Restore complete — restart recommended",
+            viewModel.uiState.value.message
+        )
+        assertEquals(false, viewModel.uiState.value.isWorking)
+    }
+
+    @Test
+    fun `a failed pre-restore restore keeps the failure wording`() {
+        coEvery { backupRepository.importPreRestoreCopy(any()) } returns
+            Result.failure(IllegalStateException("the copy is gone"))
+
+        viewModel.restorePreRestoreCopy("ironlog-prerestore-1.json")
+
+        assertEquals("Restore failed: the copy is gone", viewModel.uiState.value.message)
+        assertEquals(false, viewModel.uiState.value.isWorking)
     }
 }

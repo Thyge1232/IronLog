@@ -1,10 +1,17 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.RelativeStrengthTrend
@@ -21,6 +28,7 @@ import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -123,6 +131,8 @@ class ProgressScreenScreenshotTest {
         today = today
     )
 
+    private val noWeighIns = uiState.copy(relativeStrength = RelativeStrengthTrend())
+
     private val exercises = listOf(
         ExerciseOption(id = 1L, name = "Bench Press", equipment = "Barbell"),
         ExerciseOption(id = 2L, name = "Back Squat", equipment = "Barbell"),
@@ -140,9 +150,17 @@ class ProgressScreenScreenshotTest {
         )
     }
 
-    private fun capture(name: String, dark: Boolean, state: AnalyticsUiState = uiState) {
+    private fun capture(
+        name: String,
+        dark: Boolean,
+        state: AnalyticsUiState = uiState,
+        scrollTo: String? = null
+    ) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) { Content(state) }
+        }
+        scrollTo?.let {
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText(it))
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
@@ -260,4 +278,61 @@ class ProgressScreenScreenshotTest {
     @Test
     fun `key lift picker dark`() =
         captureSheet("progress-keylift-picker-dark", dark = true) { KeyLiftPickerSample() }
+
+    @Test
+    fun `bodyweight without weigh-ins light`() =
+        capture(
+            "progress-bodyweight-empty-light",
+            dark = false,
+            state = noWeighIns,
+            scrollTo = "Bodyweight"
+        )
+
+    @Test
+    fun `bodyweight without weigh-ins dark`() =
+        capture(
+            "progress-bodyweight-empty-dark",
+            dark = true,
+            state = noWeighIns,
+            scrollTo = "Bodyweight"
+        )
+
+    @Test
+    fun `bodyweight tile is shown before the first weigh-in and opens the sheet`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(noWeighIns) }
+        }
+
+        compose.onNode(hasScrollAction())
+            .performScrollToNode(hasText("Bodyweight"))
+        compose.onNodeWithText("Bodyweight").assertExists()
+        compose.onNodeWithText("—").assertExists()
+        compose.onNodeWithText("Tap to log").assertExists()
+
+        compose.onNodeWithText("Bodyweight").performClick()
+
+        compose.onNodeWithText("Log bodyweight").assertExists()
+    }
+
+    @Test
+    fun `key lifts section has a visible edit button`() {
+        var pickerRequested = false
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = uiState,
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _ -> },
+                    onKeyLiftPickerVisibilityChange = { pickerRequested = it }
+                )
+            }
+        }
+
+        compose.onNodeWithText("Edit")
+            .assertExists()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+
+        assertTrue("the visible Edit button must open the key-lift picker", pickerRequested)
+    }
 }
