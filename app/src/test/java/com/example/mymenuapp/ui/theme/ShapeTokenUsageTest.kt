@@ -26,16 +26,12 @@ class ShapeTokenUsageTest {
     @Test
     fun `card and picker row surfaces use their shape tokens`() {
         assertEquals(RoundedCornerShape(20.dp), CardShape)
-        assertEquals(RoundedCornerShape(24.dp), CardShapeWide)
         assertEquals(ActionShape, PickerRowShape)
 
         val flash = source("$main/ui/screens/training/log/PostSessionFlashScreen.kt")
         val calendar = source("$main/ui/screens/training/log/WorkoutCalendarComponents.kt")
         assertTrue("StatTile mangler CardShape", flash.contains("shape = CardShape,"))
-        assertTrue(
-            "RotationVolumeBar mangler CardShapeWide",
-            calendar.contains("shape = CardShapeWide,")
-        )
+        assertTrue("RotationVolumeBar mangler CardShape", calendar.contains("shape = CardShape,"))
         listOf(flash, calendar).forEach { file ->
             assertFalse(
                 "Løs kortradius fundet",
