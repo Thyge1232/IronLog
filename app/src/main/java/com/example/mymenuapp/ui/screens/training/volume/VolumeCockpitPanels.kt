@@ -210,8 +210,9 @@ internal fun SupplierSetEditorSheet(
     }
 }
 
+/** KPI-badgen er kun SUCCESS ved præcis match; enhver afvigelse er NEUTRAL. */
 internal fun kpiDiffRole(diff: Int): SignalRole =
-    if (diff in -1..1) SignalRole.SUCCESS else SignalRole.NEUTRAL
+    if (diff == 0) SignalRole.SUCCESS else SignalRole.NEUTRAL
 
 @Composable
 internal fun KpiDashboard(
