@@ -112,8 +112,8 @@ class BackupRepository @Inject constructor(
     }
 
     private fun BackupPayload.hasNoContent(): Boolean =
-        exercises.isEmpty() && programs.isEmpty() && days.isEmpty() &&
-            workouts.isEmpty() && plannedExercises.isEmpty() && sets.isEmpty()
+        exercises.isEmpty() && programs.isEmpty() && days.isEmpty() && slots.isEmpty() &&
+            workouts.isEmpty() && plannedExercises.isEmpty() && sets.isEmpty() && muscleTargets.isEmpty()
 
     // SYS-07: written after validation and before restore(); a failed write aborts the import.
     private suspend fun writePreRestoreCopy() {
@@ -175,7 +175,10 @@ class BackupRepository @Inject constructor(
         const val PRE_RESTORE_DIR = "pre-restore"
         const val PRE_RESTORE_PREFIX = "pre-restore-"
         const val PRE_RESTORE_KEEP = 3
-        const val NO_DATA_MESSAGE = "This file contains no IronLog data"
-        val PRE_RESTORE_NAME = Regex("""pre-restore-[^/\\]+\.json""")
+        // BK-Q1 shape: what happened, what it means, what to do. The ViewModel shows the message verbatim.
+        const val NO_DATA_MESSAGE =
+            "This file holds no IronLog data — restoring it would erase everything on this phone. " +
+                "Choose a file made in IronLog."
+        val PRE_RESTORE_NAME = Regex("""$PRE_RESTORE_PREFIX[^/\\]+\.json""")
     }
 }

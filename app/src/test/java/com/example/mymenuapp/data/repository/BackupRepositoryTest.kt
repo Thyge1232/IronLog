@@ -105,13 +105,24 @@ class BackupRepositoryTest {
         assertTrue("expected failure, was success", result.isFailure)
         val e = result.exceptionOrNull()
         assertTrue("expected BackupVerificationException, was $e", e is BackupVerificationException)
-        assertEquals("This file contains no IronLog data", (e as BackupVerificationException).message)
+        assertEquals(
+            "This file holds no IronLog data — restoring it would erase everything on this phone. " +
+                "Choose a file made in IronLog.",
+            (e as BackupVerificationException).message
+        )
     }
 
-    /** Both store and preferences are the two halves restore() would clear. */
+    /** Every table restore() would clear, plus the preferences half, must still hold its rows. */
     private suspend fun assertDatabaseUntouched() {
         coVerify(exactly = 0) { backupDao.clearSets() }
+        coVerify(exactly = 0) { backupDao.clearPlannedExercises() }
+        coVerify(exactly = 0) { backupDao.clearWorkouts() }
+        coVerify(exactly = 0) { backupDao.clearSlots() }
+        coVerify(exactly = 0) { backupDao.clearDays() }
+        coVerify(exactly = 0) { backupDao.clearPrograms() }
         coVerify(exactly = 0) { backupDao.clearExercises() }
+        coVerify(exactly = 0) { backupDao.clearMuscleTargets() }
+        coVerify(exactly = 0) { backupDao.insertExercises(any()) }
         coVerify(exactly = 0) { userPrefsRepository.importSnapshot(any()) }
     }
 
@@ -257,6 +268,21 @@ class BackupRepositoryTest {
         assertEquals(listOf("pre-restore-2.json", "pre-restore-3.json", "pre-restore-4.json"), names)
     }
 
+    /** Risk in 1c: the copy being restored is the one the prune deletes, so it must be read first. */
+    @Test
+    fun `restoring the oldest copy succeeds before the prune deletes it`() = runTest {
+        (1L..3L).forEach { writePreRestoreFile("pre-restore-$it.json", validPayloadJson()) }
+        coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
+        now = 4L
+
+        val result = repository.importPreRestoreCopy("pre-restore-1.json")
+
+        assertTrue("oldest copy was rejected: ${result.exceptionOrNull()}", result.isSuccess)
+        coVerify { backupDao.insertExercises(validPayload().exercises) }
+        val names = File(temporaryFolder.root, "pre-restore").listFiles()!!.map { it.name }.sorted()
+        assertEquals(listOf("pre-restore-2.json", "pre-restore-3.json", "pre-restore-4.json"), names)
+    }
+
     /** `{}` decodes to an all-default payload, so without this guard it would clear every table. */
     @Test
     fun `an empty object is rejected as containing no IronLog data`() = runTest {
@@ -320,7 +346,13 @@ class BackupRepositoryTest {
     fun `a pre-restore copy name outside the folder pattern is refused`() = runTest {
         File(temporaryFolder.root, "pre-restore-1000.json").writeText(validPayloadJson(), Charsets.UTF_8)
 
-        listOf("../pre-restore-1000.json", "pre-restore-1000.txt", "backup.json", "").forEach { name ->
+        listOf(
+            "../pre-restore-1000.json",
+            "..\\pre-restore-1000.json",
+            "pre-restore-1000.txt",
+            "backup.json",
+            ""
+        ).forEach { name ->
             val result = repository.importPreRestoreCopy(name)
             assertTrue("$name was accepted", result.isFailure)
         }
