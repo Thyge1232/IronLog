@@ -72,10 +72,10 @@ import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.BottomBarPadding
+import com.example.mymenuapp.ui.theme.PickerRowShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SetCellShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.composables.icons.lucide.Lucide
@@ -462,7 +462,7 @@ fun EditExerciseScreen(
                 haptic.perform(TouchRole.TICK)
                 sheetExpanded = true
             },
-            shape = SetCellShape,
+            shape = PickerRowShape,
             color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = modifier.fillMaxWidth()
         ) {

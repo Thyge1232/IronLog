@@ -262,16 +262,19 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 
 ## Spacing & radius
 - **4dp-gitter:** afstand kun `4 · 8 · 12 · 16 · 24 · 32 · 48`; `ScreenPadding = 16.dp` horisontalt på primære skærme.
-- **Radieskala — tre funktionelle trin** (`Theme.kt`; dp findes i front-matter `rounded:`):
+- **Radieskala — tre funktionelle trin + to korttrin** (`Theme.kt`; de tre trin findes i front-matter `rounded:`):
 
   | Trin | Token | dp | M3-slot | Må bruges til | Forbrugseksempel |
   |---|---|---|---|---|---|
   | Gruppe/kort | `GroupShape` | 16 | `shapes.large` | kort, sektionsrammer, listecontainere | `IndustrialSectionCard.kt:47` |
-  | Handling/knap | `ActionShape` | 12 | `shapes.medium` | knapper, FAB, stepperknapper | `IronLogButtons.kt:56` |
+  | Kort/flise | `CardShape` | 20 | — | statistik- og indholdsfliser | `PostSessionFlashScreen.kt:701` |
+  | Kort/fuld bredde | `CardShapeWide` | 24 | — | fuldbredde containere | `WorkoutCalendarComponents.kt:155` |
+  | Handling/knap | `ActionShape` | 12 | `shapes.medium` | knapper, FAB, stepperknapper, vælger-rækker (`PickerRowShape`) | `IronLogButtons.kt:56` |
   | Input/celle | `InputShape` | 8 | `shapes.small`, `shapes.extraSmall`, `SetCellShape` | sæt-celler, chips, mærker, inputfelter (`IronLogTextField.kt:71,114`) | `WorkoutSetRowComponents.kt:369` |
 
 - **Forbrugsregel:** vælg trinnet efter funktion, ikke efter størrelse. En indlejret container bruger trinnet under den ydre (overlay 28 → gruppe 16 → handling 12 → input 8), og en knap arver aldrig gruppens trin.
 - **Overlay (fjerde, separat trin):** `SheetShape`/`DialogShape` 28 og `TimerBarShape` 32; `IronLogCompactShape` 6 er kun indre led i knapgrupper, `PillShape` 999 kun periode-/dagvælger.
+- **Kortflader (to trin, ud over de tre):** `CardShape` 20 og `CardShapeWide` 24 (`Theme.kt:317-318`); `PickerRowShape` er alias for `ActionShape` 12 og bruges af vælger-rækker, der åbner et ark (`EditExerciseScreen.kt:465`). `CardShapeWide` 24 er ikke et trin i front-matter `rounded:` (8/12/16/20/28).
 - **Touch:** ydre hit-box minimum `48.dp`; `56.dp` på sæt færdigt, steppere, timer-knapper og FAB (`SetRowHeight = 56.dp`, `SecondaryActionHeight = 48.dp`), mens det visuelle indre felt holdes kompakt (`CellHeight = 44.dp`, `ChipMinHeight = 38.dp`).
 - **Bundpadding:** lister under flydende FAB eller timer-bar har bundpadding = elementets højde + `16.dp`.
 
