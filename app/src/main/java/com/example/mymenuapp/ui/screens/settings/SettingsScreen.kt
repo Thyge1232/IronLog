@@ -48,7 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.data.repository.ThemeMode
-import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
@@ -59,9 +59,9 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
 
-/** Settings er fanerod; derfor ingen tilbagepil. */
 @Composable
 fun SettingsScreen(
+    onBack: () -> Unit,
     onNavigateToBackup: () -> Unit,
     onNavigateToAiExport: () -> Unit,
     appVersion: String,
@@ -72,10 +72,7 @@ fun SettingsScreen(
     val haptic = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxSize()) {
-        CompactIndustrialTopBar(
-            title = "Settings",
-            titleStyle = MaterialTheme.typography.headlineMedium
-        )
+        IronLogScreenHeader(title = "Settings", onBack = onBack)
 
         Column(
             modifier = Modifier

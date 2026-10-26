@@ -50,6 +50,7 @@ class SettingsScreenshotTest {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     SettingsScreen(
+                        onBack = {},
                         onNavigateToBackup = {},
                         onNavigateToAiExport = {},
                         appVersion = "1.0 (1)",

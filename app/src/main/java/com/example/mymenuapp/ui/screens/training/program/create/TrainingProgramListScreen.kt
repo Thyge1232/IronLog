@@ -81,6 +81,7 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.ProgramListSkeleton
 import com.example.mymenuapp.ui.components.formatRecencyBucket
@@ -229,7 +230,10 @@ fun TrainingProgramListScreen(
             }
         },
         topBar = {
-            ProgramHeader(onOpenSettings = onOpenSettings)
+            IronLogScreenHeader(
+                title = "Program",
+                actions = { ProgramSettingsMenu(onOpenSettings = onOpenSettings) }
+            )
         },
         floatingActionButton = {
             if (uiState.programs.isNotEmpty()) {
@@ -331,45 +335,26 @@ fun TrainingProgramListScreen(
 }
 
 @Composable
-private fun ProgramHeader(
-    onOpenSettings: () -> Unit
-) {
+private fun ProgramSettingsMenu(onOpenSettings: () -> Unit) {
     var showMenu by remember { mutableStateOf(false) }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = ScreenPadding,
-                top = 16.dp,
-                end = 8.dp,
-                bottom = 8.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Program",
-            style = MaterialTheme.typography.displaySmall,
-            modifier = Modifier.weight(1f)
-        )
-        Box {
-            IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.Default.MoreVert,
-                    contentDescription = "More options",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                DropdownMenuItem(
-                    text = { Text("Settings") },
-                    leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
-                    onClick = {
-                        showMenu = false
-                        onOpenSettings()
-                    }
-                )
-            }
+    Box {
+        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
+            Icon(
+                Icons.Default.MoreVert,
+                contentDescription = "More options",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+            DropdownMenuItem(
+                text = { Text("Settings") },
+                leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
+                onClick = {
+                    showMenu = false
+                    onOpenSettings()
+                }
+            )
         }
     }
 }
