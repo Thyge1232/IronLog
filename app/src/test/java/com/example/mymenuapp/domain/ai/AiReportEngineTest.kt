@@ -851,4 +851,22 @@ class AiReportEngineTest {
         assertTrue(prompt.contains("Weeks with logged sessions: 0/2"))
         assertFalse(prompt.contains("0/50"))
     }
+
+    @Test
+    fun `a range shorter than a week still counts every ISO week it touches`() {
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(
+                includedMetrics = emptySet(),
+                // Thu W10 -> Tue W11: two calendar weeks, five days apart.
+                dateRange = LocalDate.of(2026, 3, 5) to LocalDate.of(2026, 3, 10)
+            ),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        // A session on each day counted two distinct ISO weeks, but floor(5/7)+1 said one,
+        // so the line read "2/1 weeks".
+        assertTrue(prompt.contains("Weeks with logged sessions: 0/2"))
+    }
 }

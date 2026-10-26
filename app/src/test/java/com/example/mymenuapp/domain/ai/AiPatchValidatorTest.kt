@@ -313,6 +313,27 @@ class AiPatchValidatorTest {
     }
 
     @Test
+    fun validate_adjustTargetWithoutWeight_isAcceptedAsNoChange() {
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "Bench Press",
+                    day = "Day 1 - Upper",
+                    targetReps = 6
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(0, result.unresolvableErrors.size)
+        val action = result.actions.single() as ValidatedAiAction.AdjustTarget
+        assertNull("null kg must mean 'leave the weight alone', not zero", action.newTargetWeight)
+        assertEquals(6, action.newTargetReps)
+    }
+
+    @Test
     fun validate_adjustSetsMissingTargetSets_recordsError() {
         val patchRaw = AiPatchRaw(
             actions = listOf(

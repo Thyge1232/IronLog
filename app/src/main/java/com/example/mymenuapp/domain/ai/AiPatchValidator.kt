@@ -207,7 +207,7 @@ object AiPatchValidator {
         }
 
         return ValidatedAiPatch(
-            summary = patchRaw.summary ?: "AI Program Justeringer",
+            summary = patchRaw.summary ?: "AI Program Adjustments",
             actions = validatedActions,
             unresolvableErrors = unresolvableErrors
         )

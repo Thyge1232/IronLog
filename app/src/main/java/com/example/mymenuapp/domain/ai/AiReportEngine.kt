@@ -729,7 +729,11 @@ class AiReportEngine @Inject constructor(
         }
 
         dateRange?.let { (rangeStart, rangeEnd) ->
-            val totalWeeks = (ChronoUnit.WEEKS.between(rangeStart, rangeEnd) + 1)
+            // The numerator counts distinct ISO weeks, so the denominator must too. Aligning
+            // the start to its Monday reproduces the old ISO-week arithmetic (Thu -> Tue is two
+            // weeks, not one) while still crossing a year boundary correctly.
+            val firstWeekMonday = rangeStart.minusDays((rangeStart.dayOfWeek.value - 1).toLong())
+            val totalWeeks = (ChronoUnit.WEEKS.between(firstWeekMonday, rangeEnd) + 1)
                 .toInt()
                 .coerceAtLeast(1)
             val weeksWithData = workouts
