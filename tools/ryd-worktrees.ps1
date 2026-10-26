@@ -1,4 +1,4 @@
-# Fjern rene, flettede agent-worktrees og deres grene. Kør fra hovedtræet.
+﻿# Fjern rene, flettede agent-worktrees og deres grene. Kør fra hovedtræet.
 # Brug: powershell -File tools/ryd-worktrees.ps1 [-DryRun]
 param([switch]$DryRun)
 
@@ -23,7 +23,7 @@ foreach ($wt in $worktrees) {
     if ($DryRun) { "ville fjerne: $wt ($branch)"; continue }
 
     git -C $root worktree remove $wt
-    git -C $root branch -d $branch 2>$null | Out-Null
+    git -C $root branch -D $branch 2>$null | Out-Null
     "fjernet: $wt ($branch)"
     $removed++
 }
