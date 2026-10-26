@@ -71,7 +71,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 | **Indhold** | `WorkoutSessionScreen.kt:61` (kaldes fra `WorkoutCalendarScreen.kt:713`, kun ved `"ACTIVE"`) |
 | **Komponenter** | `WorkoutSessionComponents.kt` (202 l. — `EmptyStateLayout`, `BackupAgeLine`), `PostSessionFlashScreen.kt` (914 l. — `PostSessionFlashScreen`), `ExerciseNotesSheet.kt` (337 l. — `ExerciseNotesSheet`), `PostWorkoutSurveySheet.kt` (390 l. — `PostWorkoutSurveyDialog`), `ExerciseGridCard.kt` (447 l. — `ExerciseGridCard`, `ExerciseSetCounterBadge`), `WorkoutSetRowComponents.kt` (536 l. — `UnifiedSetRow`, `SwipeAdjustCell`, `SetActionPill`), `WorkoutCalendarComponents.kt`, `DateStrip.kt` |
 | **Ark** | `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `MuscleTargetEditorSheet` (hostes her — filen bor i volume-pakken siden FUS-1), `TemplatePickerBottomSheet` (i `WorkoutCalendarComponents.kt:194`) |
-| **ViewModel** | `WorkoutSessionViewModel.kt` (3.438 l., **15 injicerede afhængigheder**) |
+| **ViewModel** | `WorkoutSessionViewModel.kt` (2.742 l., **15 injicerede afhængigheder**) |
 | **Sideindlæsning** | `WorkoutPageLoader.kt` — `interface` + `DefaultWorkoutPageLoader`, bundet i `di/PageLoaderModule.kt` |
 | **Byggere / caches** | `WorkoutPageBuilders.kt`, `PageSupportCaches.kt` (5 caches, delt mellem loader og VM) |
 | **Repositories** | `LoggingRepository`, `WorkoutRepository`, `ExerciseRepository`, `ProgramRepository`, `TrainingProgramRepository`, `MuscleGroupTargetRepository`, `AnalyticsRepository`, `UserPreferencesRepository` |
@@ -134,7 +134,7 @@ Tests: `ExerciseLibraryViewModelTest`, `ExerciseLibrarySemanticsTest`, `EditExer
 ### SETTINGS (bundfane 5) og BACKUP
 
 `SettingsScreen.kt` → `SettingsViewModel` → `UserPreferencesRepository` → DataStore. Testet i `SettingsViewModelTest` og `SettingsScreenshotTest`.
-Backup: `Screen.Backup` → `BackupScreen`/`BackupViewModel` → `BackupRepository` → `BackupDao` + SAF-URI.
+Backup: `Screen.Backup` → `BackupScreen`/`BackupViewModel` → `BackupRepository` → `BackupDao` + SAF-URI. Pre-restore-kopier listes og gendannes via `listPreRestoreCopies()`/`importPreRestoreCopy()` (samme validering som fil-import).
 ⚠️ **De to backup-UI-filer ligger i `data/backup/` men erklærer pakken `ui.screens.backup`** — søg på pakkenavn, ikke på mappe.
 Tests: `BackupViewModelTest`, `BackupRepositoryTest`, `BackupExportIntegrityTest`, `BackupFileNameTest`, `ZeroIdNormalizerTest`, `UserPreferencesRepositoryTest`, `SettingsViewModelTest`, `SettingsScreenshotTest`.
 
