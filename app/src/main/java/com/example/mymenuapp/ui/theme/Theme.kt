@@ -313,6 +313,11 @@ val SetCellShape = InputShape
 val TimerBarShape = RoundedCornerShape(32.dp)
 val SheetGutter = 20.dp
 
+// Kortflader: fliser 20, fuldbredde containere 24. Vælger-rækker åbner et ark, ikke et felt.
+val CardShape = RoundedCornerShape(20.dp)
+val CardShapeWide = RoundedCornerShape(24.dp)
+val PickerRowShape = RoundedCornerShape(12.dp)
+
 val SheetContainer: Color
     @Composable get() = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest
 
