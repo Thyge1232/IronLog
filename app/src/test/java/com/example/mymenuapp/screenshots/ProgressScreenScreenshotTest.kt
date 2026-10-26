@@ -313,6 +313,16 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithText("Log bodyweight").assertExists()
     }
 
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `progress key lifts large font light`() =
+        capture("progress-keylifts-large-font-light", dark = false, scrollTo = "Key lifts")
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `progress key lifts large font dark`() =
+        capture("progress-keylifts-large-font-dark", dark = true, scrollTo = "Key lifts")
+
     @Test
     fun `key lifts section has a visible edit button`() {
         var pickerRequested = false
