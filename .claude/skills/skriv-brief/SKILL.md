@@ -13,10 +13,12 @@ En brief er den eneste kontekst subagenten får. Hvert token i den betales igen 
 2. **Henvis til skill og fællesblok, kopiér dem ikke ind.** Briefens første linje: `Læs først .agents/skills/<skill>/SKILL.md og docs/arkitektur/SKABELONER.md §1b (startcommit <hash>).` Agenten læser filerne selv; kun briefens variable del skrives (ejer 2026-10-24).
 3. **Én opgave, ét worktree, ét svar.** Ét mål i én sætning uden "og". Mere end ca. 5 trin eller to uafhængige filgrupper → del i to briefs (to worktrees, parallelt).
 4. **Læsebudget i stedet for kontekst.** `Læs kun:` med `fil:start-slut` + grep-anker for det, der kan have flyttet sig (`grep fun X`). Aldrig hele hovedbøger, handoffs eller filer > 300 linjer. Ingen kodeuddrag i briefen — kun stier.
-5. **Krav som tjekbare udsagn.** Hvert krav er en tilstand, en testcase eller et grep-resultat. Forbudte verber: forbedr, undersøg, sikr, optimér, gennemgå.
-6. **Henvis, gentag aldrig.** Regler, lofter og beslutninger står ét sted (`AGENTS.md`, `SKABELONER.md`, `owner_decisions.md`); briefen peger på `fil:linje` (fællesblokken §1b gør det for de faste regler). Kun opgavens egne grænser skrives i briefen.
-7. **Stop- og svarformat.** Briefen slutter med en henvisning til svarformatet (§2 eller §8). Ved læse-opgaver: `FORBUDT: redigere, committe`.
-8. **Kør (opencode):** briefen er hele beskeden (`<scratch>/briefs/<slug>.md`). Skriv brief-filerne med `Write`, ikke med heredoc i Bash (citationstegn i markdown knækker heredoc i Git Bash-værktøjet, målt 2026-10-23). Kørselskommandoen: §Opencode nedenfor.
+5. **Krav som tjekbare udsagn.** Hvert krav er en tilstand, en testcase eller et grep-resultat. Forbudte verber: forbedr, undersøg, sikr, optimér, gennemgå. **Scope er en konsistens-enhed** (fil, ark, skærm), ikke en linjeliste: skriv "hele arket skal have samme casing" i stedet for "disse fire linjer" — linjelisten efterlader den halvt konverterede nabo til revieweren (målt 2026-10-26: `ProgramBuilderSheets.kt:163`).
+6. **Måle-opgaver angiver nævneren.** Briefen skriver hvilket areal eller domæne tallet måles i, ikke kun vinduet (fx "indholdsareal mellem topbar og finish-bar = 749dp", ikke "873dp-skærmen") — ellers måler agenten det forkerte grundlag og gaten kan grøntkende et overlap (målt 2026-10-26: `NumpadFitTest`).
+7. **Test-only-briefs kræver API-bevis.** Den nye test må kun bruge symboler, briefen har `grep`-bevis for findes i denne Compose-version (fx kræver `DpRect.height` importet `androidx.compose.ui.unit.height`). Uden det findes fejlen først i porten, som builderen ikke må køre (målt 2026-10-26: `Unresolved reference 'height'` stoppede hele porten).
+8. **Henvis, gentag aldrig.** Regler, lofter og beslutninger står ét sted (`AGENTS.md`, `SKABELONER.md`, `owner_decisions.md`); briefen peger på `fil:linje` (fællesblokken §1b gør det for de faste regler). Kun opgavens egne grænser skrives i briefen.
+9. **Stop- og svarformat.** Briefen slutter med en henvisning til svarformatet (§2 eller §8). Ved læse-opgaver: `FORBUDT: redigere, committe`.
+10. **Kør (opencode):** briefen er hele beskeden (`<scratch>/briefs/<slug>.md`). Skriv brief-filerne med `Write`, ikke med heredoc i Bash (citationstegn i markdown knækker heredoc i Git Bash-værktøjet, målt 2026-10-23). Kørselskommandoen: §Opencode nedenfor.
 
 ## Opencode
 
@@ -43,3 +45,4 @@ En brief er den eneste kontekst subagenten får. Hvert token i den betales igen 
 - Sende screenshots eller hele billeder; beskær først (`ui-measure`).
 - Bede en subagent læse `AGENTS.md`: Claude-subagenter og opencode indlæser den selv. Henvis til et afsnit ved navn, når et krav skal pege på en regel.
 - Bede revieweren genkøre målinger, briefen allerede citerer (`Målt af Orkestratoren`).
+- Give én reviewer mere end ca. 800 linjer eller flere grene uden at hver gren har sit eget worktree og en samlet målt diff.
