@@ -52,6 +52,7 @@ import com.example.mymenuapp.domain.PlateCalculator
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.example.mymenuapp.ui.components.ProgressionPresetTag
 import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.components.RowInstruction
 import com.example.mymenuapp.ui.components.RowMeta
@@ -327,7 +328,7 @@ fun ExerciseGridCard(
                 if (isExpanded) {
                     presetLabel?.let {
                         Spacer(Modifier.width(8.dp))
-                        PresetTag(it)
+                        ProgressionPresetTag(label = it, onClick = null)
                     }
                     Spacer(Modifier.width(4.dp))
                     Box {
@@ -508,22 +509,6 @@ internal fun equipmentLabel(equipment: EquipmentType?, brand: String?): String? 
     return listOfNotNull(equipmentName, brand?.takeIf { branded && it.isNotBlank() })
         .joinToString(" · ")
         .ifBlank { null }
-}
-
-@Composable
-private fun PresetTag(label: String) {
-    Surface(
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shape = MaterialTheme.shapes.small
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-        )
-    }
 }
 
 @Composable

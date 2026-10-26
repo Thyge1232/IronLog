@@ -52,6 +52,7 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.ProgressionPresetTag
 import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.formatRpeText
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
@@ -181,20 +182,10 @@ internal fun ExerciseSlotCard(
                         modifier = Modifier.heightIn(min = SecondaryActionHeight),
                         contentAlignment = Alignment.CenterEnd
                     ) {
-                        Surface(
-                            onClick = { showStrategySheet = true },
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest
-                        ) {
-                            Text(
-                                text = slot.progressionPreset.tagLabel(),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
+                        ProgressionPresetTag(
+                            label = slot.progressionPreset.tagLabel(),
+                            onClick = { showStrategySheet = true }
+                        )
                     }
                 }
                 Text(
