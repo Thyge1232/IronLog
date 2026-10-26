@@ -210,6 +210,10 @@ internal fun SupplierSetEditorSheet(
     }
 }
 
+/** KPI-badgen er kun SUCCESS ved præcis match; enhver afvigelse er NEUTRAL. */
+internal fun kpiDiffRole(diff: Int): SignalRole =
+    if (diff == 0) SignalRole.SUCCESS else SignalRole.NEUTRAL
+
 @Composable
 internal fun KpiDashboard(
     week: CycleWeek,
@@ -277,7 +281,7 @@ internal fun KpiDashboard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(4.dp))
-                if (hasTargets) {
+                if (hasTargets && totalTargets > 0) {
                     Row(
                         verticalAlignment = Alignment.Bottom,
                         modifier = Modifier.semantics(mergeDescendants = true) {
@@ -314,7 +318,7 @@ internal fun KpiDashboard(
                         diff > 0 -> "+$diff\u00A0sets"
                         else -> "−${-diff}\u00A0sets"
                     }
-                    val role = if (diff in -1..1) SignalRole.SUCCESS else SignalRole.NEUTRAL
+                    val role = kpiDiffRole(diff)
                     Surface(
                         // NEUTRAL-tint = surfaceVariant = kortets fyld i light (1,00:1).
                         color = if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.surfaceContainerHigh else signalPalette(role).tint,
@@ -336,6 +340,13 @@ internal fun KpiDashboard(
                             maxLines = 2
                         )
                     }
+                } else if (hasTargets) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "No counted sets this week",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 } else {
                     Spacer(Modifier.height(4.dp))
                     Text(

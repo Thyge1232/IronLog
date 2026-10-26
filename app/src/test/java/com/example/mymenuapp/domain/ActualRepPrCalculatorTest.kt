@@ -79,6 +79,30 @@ class ActualRepPrCalculatorTest {
     }
 
     @Test
+    fun `a heavier 15-rep set does not change the PR`() {
+        val sets = listOf(
+            RawPrSet(exerciseId = 1L, exerciseName = "Bench Press", weight = 100.0, reps = 12, rpe = 9.0f, date = jan1),
+            RawPrSet(exerciseId = 1L, exerciseName = "Bench Press", weight = 150.0, reps = 15, rpe = 10.0f, date = mar1)
+        )
+
+        val pr = ActualRepPrCalculator.calculate(sets)
+
+        assertNotNull(pr)
+        assertEquals(100.0, pr!!.weightKg, 0.001)
+        assertEquals(12, pr.reps)
+    }
+
+    @Test
+    fun `sets above twelve reps do not qualify as a PR`() {
+        val sets = listOf(
+            RawPrSet(exerciseId = 1L, exerciseName = "Bench Press", weight = 150.0, reps = 15, rpe = 10.0f, date = mar1),
+            RawPrSet(exerciseId = 1L, exerciseName = "Bench Press", weight = 140.0, reps = 13, rpe = 9.5f, date = feb1)
+        )
+
+        assertNull(ActualRepPrCalculator.calculate(sets))
+    }
+
+    @Test
     fun `tie in weight and reps chooses the newest date`() {
         val sets = listOf(
             RawPrSet(exerciseId = 1L, exerciseName = "Bench Press", weight = 100.0, reps = 1, rpe = 8.0f, date = jan1),
