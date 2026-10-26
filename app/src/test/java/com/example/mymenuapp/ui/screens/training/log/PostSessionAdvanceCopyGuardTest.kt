@@ -15,8 +15,18 @@ class PostSessionAdvanceCopyGuardTest {
         assertNotNull("PostSessionFlashScreen.kt skal kunne læses", source)
 
         val text = source!!.readText()
-        assertFalse("lokal dialog-titel er duplikeret", text.contains("\"Advance to Week"))
-        assertFalse("lokal dialog-body er duplikeret", text.contains("Advances active program to Week"))
+        assertFalse(
+            "lokal dialog-titel er duplikeret",
+            text.contains("advance to week", ignoreCase = true)
+        )
+        assertFalse(
+            "lokal dialog-body er duplikeret",
+            text.contains("only exercises on the block scheme", ignoreCase = true)
+        )
+        assertFalse(
+            "den gamle dialog-body er tilbage",
+            text.contains("advances active program", ignoreCase = true)
+        )
         assertFalse("rapporten må ikke bygge sin egen bekræftelsesdialog", text.contains("IronLogConfirmDialog("))
     }
 

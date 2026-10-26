@@ -10,7 +10,7 @@ import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
 import com.example.mymenuapp.ui.theme.IronLogTheme
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,7 +55,7 @@ class PostSessionAdvanceDialogTest {
 
     @Test
     fun `report advance button opens the shared dialog with the builder label`() {
-        var advanced = false
+        var advances = 0
         compose.setContent {
             IronLogTheme {
                 PostSessionFlashScreen(
@@ -64,7 +64,7 @@ class PostSessionAdvanceDialogTest {
                     activePeriodization = weekOne,
                     weekSessionsDone = 2,
                     weekSessionsTotal = 2,
-                    onAdvanceWeek = { advanced = true },
+                    onAdvanceWeek = { advances++ },
                     onExport = {},
                     onNavigateToBackup = {},
                     onDone = {}
@@ -75,8 +75,9 @@ class PostSessionAdvanceDialogTest {
         compose.onNodeWithText(advanceLabel(weekOne)).performSemanticsAction(SemanticsActions.OnClick)
 
         compose.onNodeWithText("${advanceLabel(weekOne)}?").assertExists()
+        compose.onNodeWithText("Only exercises on the block scheme change", substring = true).assertExists()
         compose.onNodeWithText("Advance").performSemanticsAction(SemanticsActions.OnClick)
 
-        assertTrue("bekræftelsen skal kalde onAdvanceWeek", advanced)
+        assertEquals("bekræftelsen skal kalde onAdvanceWeek præcis én gang", 1, advances)
     }
 }
