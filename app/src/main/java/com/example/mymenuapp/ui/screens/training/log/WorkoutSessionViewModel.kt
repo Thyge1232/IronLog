@@ -1537,7 +1537,10 @@ class WorkoutSessionViewModel @Inject constructor(
                     val realId = if (id > 0) id else {
                         resolvedBackoffIds.remove(BackoffKey(date, id))?.await()?.takeIf { it > 0 }
                     }
-                    if (realId != null) loggingRepository.deleteSet(realId)
+                    if (realId != null) {
+                        loggingRepository.deleteSet(realId)
+                        forgetResolvedBackoff(realId)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1545,6 +1548,15 @@ class WorkoutSessionViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    // Drops the temp-id mapping whose real row was just deleted, so a regenerated preview
+    // cannot inherit the old id.
+    private fun forgetResolvedBackoff(realId: Long) {
+        val staleKeys = resolvedBackoffIds.filterValues { deferred ->
+            deferred.isCompleted && runCatching { deferred.getCompleted() }.getOrNull() == realId
+        }.keys
+        resolvedBackoffIds.keys.removeAll(staleKeys)
     }
 
     // Præstationsdata frem for bare Exercise: swap-arket viser "Last: …" på hver række.
@@ -1686,11 +1698,13 @@ class WorkoutSessionViewModel @Inject constructor(
                 try {
                     // 1. Slet det primære sæt fra DB
                     loggingRepository.deleteSet(setId)
+                    forgetResolvedBackoff(setId)
 
                     // 2. Slet materialiserede zombie-sæt fra DB (ID > 0)
                     dbDeleteQueue.forEach { zombieId ->
                         try {
                             loggingRepository.deleteSet(zombieId)
+                            forgetResolvedBackoff(zombieId)
                         } catch (e: Exception) {
                             Log.w(TAG, "Failed to delete zombie set $zombieId", e)
                         }
@@ -2042,7 +2056,10 @@ class WorkoutSessionViewModel @Inject constructor(
                             }
                         }
                     }
-                    realIdsToRemove.forEach { loggingRepository.deleteSet(it) }
+                    realIdsToRemove.forEach { realId ->
+                        loggingRepository.deleteSet(realId)
+                        forgetResolvedBackoff(realId)
+                    }
                     val idMap = mutableMapOf<Long, Long>()
                     capturedPersist.forEach { tempSet ->
                         val key = BackoffKey(date, tempSet.id)
