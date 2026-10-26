@@ -14,16 +14,21 @@ internal fun AdvancePeriodizationDialog(
     current: ProgramPeriodization,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: (() -> Unit)? = null
 ) {
+    val dismissLabel = when {
+        onEdit == null -> "Cancel"
+        current.isLastWeekInBlock -> "Change block…"
+        else -> "Change week…"
+    }
     IronLogConfirmDialog(
         title = "${advanceLabel(current)}?",
         body = advanceBody(current),
         confirmLabel = advanceConfirmLabel(current),
         onConfirm = onConfirm,
-        onDismiss = onEdit,
+        onDismiss = onEdit ?: onDismiss,
         onDismissRequest = onDismiss,
-        dismissLabel = if (current.isLastWeekInBlock) "Change block…" else "Change week…",
+        dismissLabel = dismissLabel,
         destructive = false,
         icon = Lucide.CalendarArrowUp
     )
