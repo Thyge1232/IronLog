@@ -59,10 +59,12 @@ class AiExportOpenInMenuTest {
         compose.onNodeWithText("Open in…").performClick()
         compose.onNodeWithText("ChatGPT").assertIsDisplayed().performClick()
         assertEquals(1, chatGptClicks)
+        compose.onAllNodesWithText("ChatGPT").assertCountEquals(0)
 
         compose.onNodeWithText("Open in…").performClick()
         compose.onNodeWithText("Gemini").assertIsDisplayed().performClick()
         assertEquals(1, geminiClicks)
+        compose.onAllNodesWithText("Gemini").assertCountEquals(0)
     }
 
     @Test
