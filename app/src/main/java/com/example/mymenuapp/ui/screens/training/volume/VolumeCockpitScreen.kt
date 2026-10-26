@@ -194,7 +194,7 @@ fun VolumeCockpitScreen(
 
             item(key = "zone_kpis") {
                 val totalPlanned = s.rows.sumOf { it.planned }
-                val totalTargets = s.rows.filter { it.planned > 0 }.sumOf { it.chain.target }
+                val totalTargets = s.rows.countedTargets()
                 KpiDashboard(
                     week = s.week,
                     delta = s.delta,
