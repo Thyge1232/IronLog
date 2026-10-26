@@ -71,3 +71,15 @@ Tidligere runder: `docs/arkiv/2026-10-24/redesign-implementation_log-*.md`.
 - [LUKKET 2026-10-25 — bygget i runde 2/r4]: `formatWeight` bruger tusindtal, så redigerbare vægtfelter kan vise "1,000", som parser til null (`ProgramBuilderModel.kt:294`); båndzonen er under 3:1 i begge temaer og målstregen forsvinder mod advarselsfarven i mørk (1,45:1); fire regel-29-rester på beregnet `Float` (`ProgramBuilderGridAndSheets.kt:258`, `ProgramBuilderViewModel.kt:511`, `ProgramBuilderScreen.kt:680`, `ProgramBuilderExerciseCard.kt:356`).
 - [ÅBEN] KANDIDAT 2026-10-25 (r4-review): `PostSessionFlashScreen.kt:388` bruger `SUCCESS.onTint` på en ren flade; `DESIGN.md:208` forbeholder `onTint` til tint-flader (7,90/12,10 = ikke kontrastbrud).
 - [ÅBEN] KANDIDAT 2026-10-25 (r4-review): `CustomNumpadTest.kt:104` bruger `isLineEllipsized`, som ikke fanger Clip-overflow.
+
+## Runde 2026-10-26 — eksterne reviews (bølge 1–2)
+
+- [LUKKET 2026-10-26 — 6 grene, port 5: 1252 tests/123 suites, 0 unit-fejl; 19 goldens optaget (#49)] Planen i `eksterne-reviews-2026-10-26.md` §4:
+  - 1a `p0-session-truth` (`49713b19`, `2c97cd05`, `a13ab208`): vist target-vægt logges, auto-back-offs ryddes ved topændring/undo (udførte bevares), biblioteksdato. +4 tests.
+  - 1b `p0-progression` (`d4512459`, `2af062ab`): `nextSessionTargetReps` læses; 0.0 skrives som null. +3 tests.
+  - 1c `p0-backup-guard` (`d1ffbca9`, `7a04a561`): tom/fremmed payload afvises før restore; pre-restore-liste/gendannelse. +6 tests.
+  - 2b `p1-truth-in-ui` (`55cda6c9`, `8bfc474c`, `5003e486`, `96ef49d5`): Bodyweight altid, Edit, Next session, pre-restore-UI; 6 nye goldens.
+  - 2c `p1-ai-safety` (`f4f18b30`, `45b530f3`): intervaller, eksakt brand/dag, alle fejl, uger, engelsk eksport.
+  - 3a `p1-ssot-numbers` (`9707fc78`, `97dbb33a`, `0d114b89`, `f0133721`): PR 1–12 reps, kun trænede muskler, neutral KPI; tom target-uge siger "No counted sets".
+- [LUKKET 2026-10-26 — målt] Argon LOGIC-005/009 og Review2 LOGIC-004/005 samt 2a's chrome-tal er falske præmisser: `governingSets` vælger topsættet ved back-offs, cockpittet bruger `PlannedVolumeCalculator`, og datostribe/muskelbar/nav skjules ved udvidet kort. Se #40, #41, #44.
+- [ÅBEN] Næste: 3b (#51), planens 4, 3c-genverifikation, telefon-test og fletning til `main`.
