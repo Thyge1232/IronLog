@@ -57,8 +57,8 @@ Kun DeepSeek-modeller; ingen Claude-model i nogen rolle. Roller omtales aldrig m
 - **Rækkevidde:** `fil:linje` beviser kun at koden findes — navngiv kaldsvejen fra skærmen og ned. Før sletning citeres `grep`-søgningen.
 - **Præmisser:** en opgaveseddel eller et review er en påstand; tjek `owner_decisions.md` og koden, mål før du bygger. Nye fund undervejs er kandidater, ikke scope.
 - **Docs:** åbne poster bruger `[ÅBEN]`, `[AUTO-BESLUTTET — kræver ejer-review]` eller `[LUKKET <dato> — <hvorfor>]` og lukkes i samme commit som rettelsen; lukkede runder arkiveres i `docs/arkiv/`. Ét faktum ét sted; andre steder henviser med `fil:linje`.
-- **Svar:** nul AI-prosa; maks. **3 linjer** pr. besked med konklusionen først; tabel kun ved 3+ målbare ting; ingen status når intet er ændret.
-- **Lofter:** `START-HER.md` ≤ 40 linjer · `baseline.md` ≤ 50 (5 nyeste rækker) · aktive `docs/<skærm>/*.md` ≤ 150. Grep før du læser; `overlevering` + `/clear` efter hver landet runde og senest ved kontekst ≥ 120k.
+- **Svar:** nul AI-prosa, konklusionen først. Kort besked som standard: **op til 3 linjer + tabel** ved 3+ målbare ting. Længere er tilladt, når ejeren beder om uddybning, ved interview/valgmuligheder og i en overlevering. Ingen status, når intet er ændret.
+- **Lofter:** `START-HER.md` ≤ 40 linjer · `baseline.md` ≤ 50 (5 nyeste rækker) · aktive `docs/<skærm>/*.md` ≤ 150. Grep før du læser; `overlevering` skrives kun, når ejeren kalder `/overlevering`, og `/clear` køres senest ved kontekst ≥ 120k.
 
 ## 5. Det gør vi ikke
 
