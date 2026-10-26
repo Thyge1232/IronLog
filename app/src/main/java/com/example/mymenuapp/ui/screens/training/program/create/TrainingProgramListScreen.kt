@@ -546,10 +546,9 @@ private fun ProgramCard(
                         icon = Icons.Default.PlayArrow,
                         height = SecondaryActionHeight,
                         shape = PillShape,
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 16.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.weight(1f))
                 } else {
                     IronLogPrimaryButton(
                         text = "Activate",
@@ -559,10 +558,9 @@ private fun ProgramCard(
                         },
                         height = SecondaryActionHeight,
                         shape = PillShape,
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 20.dp)
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.weight(1f))
                 }
                 Box(contentAlignment = Alignment.Center) {
                     IconButton(
