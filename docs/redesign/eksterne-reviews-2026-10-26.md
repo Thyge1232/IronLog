@@ -116,6 +116,7 @@ Målt mod koden på `redesign` efter bølge 3–4; hvert punkt er slået op, ikk
 | DS-006, DS-004 DayChip, Settings "APPEARANCE" | `LUKKET` | falsk præmis målt: 0 træf på `85`; `ProgramBuilderDayTabs.kt:189-190` er 48dp; alle fire labels er versaler |
 | UI-003 switch-afstand | `ÅBEN` | `MuscleTargetEditorSheet.kt:229-244` — 0dp mellem switch og label |
 | UI-003 "Max effort" | `ÅBEN` | `PostWorkoutSurveySheet.kt:311-319` — noten står ved `start = 4.dp`, under "Light" |
+| UI-003 brand-pille | `LUKKET` | målt 2026-10-26: 48dp højde (`Theme.kt:330`), label 14,76:1 lys / 13,33:1 mørk, chevron 5,45:1 / 6,99:1 — ingen a11y-fejl; `InputShape` (8dp) på en vælger hører under DS-005 |
 | DS-002 preset-chip | `ÅBEN` | `ExerciseGridCard.kt:513-527` mod `ProgramBuilderExerciseCard.kt:184-197` |
 | DS-003, DS-005, D1 | `ÅBEN` | headers, radier 16/20/24, filterchips klipper uden fade |
 | DELOAD `week1Total` | `ÅBEN` | `VolumeCockpitViewModel.kt:206,242` — ufiltreret delta-baseline |
