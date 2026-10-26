@@ -10,11 +10,13 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flowOn
@@ -90,6 +92,8 @@ class ExerciseLibraryViewModel @Inject constructor(
     private val _activeOptionsExercise = MutableStateFlow<ExerciseWithMeta?>(null)
     val activeOptionsExercise: StateFlow<ExerciseWithMeta?> = _activeOptionsExercise.asStateFlow()
 
+    private var observeExercisesJob: Job? = null
+
     init {
         viewModelScope.launch {
             userPrefsRepository.getFavoriteExerciseIds().collect { _favoriteIds.value = it }
@@ -97,21 +101,22 @@ class ExerciseLibraryViewModel @Inject constructor(
         loadExercises()
     }
 
+    // Kaldes fra init og fra fejlflagen; hver collect genudsender hele biblioteket fra Room.
     fun loadExercises() {
-        viewModelScope.launch(ioDispatcher) {
-            try {
-                _allExercises.value = exerciseRepository.getAllExercisesWithPerformance()
-                _loadFailed.value = false
-                _hasInitialLoadCompleted.value = true
-            } catch (e: Exception) {
-                // hasInitialLoadCompleted still flips, so the screen stops waiting — but it has to
-                // be told this was a failure. Without the flag the list is merely empty, and the
-                // screen invites the lifter to recreate a library that is sitting intact in the
-                // database.
-                Log.e("ExerciseLibrary", "Failed to load exercises", e)
-                _loadFailed.value = true
-                _hasInitialLoadCompleted.value = true
-            }
+        observeExercisesJob?.cancel()
+        observeExercisesJob = viewModelScope.launch(ioDispatcher) {
+            exerciseRepository.allExercisesWithPerformance
+                .catch { e ->
+                    // Flaget skal vende, så skærmen ikke lover en tom, intakt database.
+                    Log.e("ExerciseLibrary", "Failed to load exercises", e)
+                    _loadFailed.value = true
+                    _hasInitialLoadCompleted.value = true
+                }
+                .collect { exercises ->
+                    _allExercises.value = exercises
+                    _loadFailed.value = false
+                    _hasInitialLoadCompleted.value = true
+                }
         }
     }
 

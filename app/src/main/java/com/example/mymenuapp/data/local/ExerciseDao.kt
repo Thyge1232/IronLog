@@ -8,6 +8,31 @@ import androidx.room.Query
 import com.example.mymenuapp.data.models.Exercise
 import kotlinx.coroutines.flow.Flow
 
+// SQLites bare-kolonne-regel: weight/reps tages fra netop den række, der bar MAX(createdAt).
+// Ikke standard-SQL, men garanteret på appens database — "ret" den ikke til en window function.
+private const val SQL_ALL_EXERCISES_WITH_LAST_PERFORMANCE = """
+    SELECT
+        e.*,
+        latest.weight as lastWeight,
+        latest.reps as lastReps,
+        latest.maxCreatedAt as lastPerformedAt
+    FROM exercises e
+    LEFT JOIN (
+        SELECT 
+            pe.exerciseId,
+            si.weight,
+            si.reps,
+            MAX(si.createdAt) as maxCreatedAt
+        FROM set_inputs si
+        JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
+        WHERE si.isCompleted = 1
+        AND pe.isDeleted = 0
+        GROUP BY pe.exerciseId
+    ) latest ON e.id = latest.exerciseId
+    WHERE e.isDeleted = 0
+    ORDER BY e.name ASC
+"""
+
 @Dao
 interface ExerciseDao {
     data class ExerciseWithMeta(
@@ -22,33 +47,13 @@ interface ExerciseDao {
         val hasLastPerformance: Boolean = lastWeight != null && lastReps != null
     }
 
-    // Subqueryen vælger bare `weight`/`reps` sammen med MAX(createdAt) under GROUP BY.
-    // Det er SQLites dokumenterede udvidelse: de bare kolonner tages fra netop den række
-    // der bar maksimum. Ikke standard-SQL, men garanteret på den database appen kører —
-    // så hverken "ret" den til en window function eller mistro tallet.
-    @Query("""
-        SELECT
-            e.*,
-            latest.weight as lastWeight,
-            latest.reps as lastReps,
-            latest.maxCreatedAt as lastPerformedAt
-        FROM exercises e
-        LEFT JOIN (
-            SELECT 
-                pe.exerciseId,
-                si.weight,
-                si.reps,
-                MAX(si.createdAt) as maxCreatedAt
-            FROM set_inputs si
-            JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
-            WHERE si.isCompleted = 1
-            AND pe.isDeleted = 0
-            GROUP BY pe.exerciseId
-        ) latest ON e.id = latest.exerciseId
-        WHERE e.isDeleted = 0
-        ORDER BY e.name ASC
-    """)
+    @Query(SQL_ALL_EXERCISES_WITH_LAST_PERFORMANCE)
     suspend fun getAllExercisesWithLastPerformance(): List<ExerciseWithMeta>
+
+    // Samme projection som one-shot'en; Room invaliderer på exercises/set_inputs/planned_exercises,
+    // så biblioteket følger databasen uden genindlæsning (#53).
+    @Query(SQL_ALL_EXERCISES_WITH_LAST_PERFORMANCE)
+    fun observeAllExercisesWithLastPerformance(): Flow<List<ExerciseWithMeta>>
 
     @Query("SELECT * FROM exercises WHERE id = :id")
     suspend fun getExerciseById(id: Long): Exercise?
