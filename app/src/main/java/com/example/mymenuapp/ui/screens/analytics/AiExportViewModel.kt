@@ -29,7 +29,6 @@ import com.example.mymenuapp.domain.ai.AiReportEngine
 import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
-import com.example.mymenuapp.domain.ai.PromptLocale
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -427,13 +426,6 @@ class AiExportViewModel @Inject constructor(
         updateConfig { it.copy(granularity = granularity) }
     }
 
-    fun setLocale(locale: PromptLocale) {
-        updateConfig { it.copy(locale = locale) }
-    }
-
-
-
-
     fun acceptPrivacy() {
         _uiState.update { it.copy(hasAcceptedPrivacy = true, showPrivacyDialog = false) }
         viewModelScope.launch {
@@ -510,8 +502,8 @@ class AiExportViewModel @Inject constructor(
                         selectedActionIds = validated.actions.map { a -> a.id }.toSet()
                     )
                 }
-                if (validated.actions.isEmpty() && validated.unresolvableErrors.isNotEmpty()) {
-                    _events.trySend(ExportEvent.ShowInfo("Could not resolve actions: ${validated.unresolvableErrors.first()}"))
+                validated.unresolvableErrors.forEach { error ->
+                    _events.trySend(ExportEvent.ShowInfo("Could not resolve action: $error"))
                 }
             }.onFailure {
                 _events.trySend(ExportEvent.ShowInfo("No valid JSON patch found in text."))

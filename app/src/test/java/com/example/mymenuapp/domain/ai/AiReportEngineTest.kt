@@ -808,4 +808,47 @@ class AiReportEngineTest {
         val targetExample = prompt.substringAfter("\"type\": \"ADJUST_TARGET\"").substringBefore("}")
         assertTrue(targetExample.contains("\"day\":"))
     }
+
+    // ── scaled targets and calendar spans ───────────────────────────────────
+
+    @Test
+    fun `week lines scale by the active block multiplier, not by an unscaled baseline`() {
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Volume)),
+            activeProgram = AiReportEngine.ActiveProgramContext(
+                name = "Upper/Lower",
+                blockType = BlockType.ACCUMULATION,
+                week = 2
+            ),
+            weeklyVolume = mapOf(
+                202632 to WeeklyVolumeData(
+                    muscleVolumes = mapOf(MuscleGroup.BACK to 10.0),
+                    avgRpe = null
+                )
+            ),
+            muscleTargets = mapOf(MuscleGroup.BACK to 13),
+            baselineTargets = mapOf(MuscleGroup.BACK to 10)
+        ).first
+
+        // 10 × 1.25 = 12.5 → 13. A null multiplier printed the unscaled 10 and 100%.
+        assertTrue(prompt.contains("BACK: 10.0 sets / target 13 (77%)"))
+    }
+
+    @Test
+    fun `weeks across a year boundary use elapsed weeks, not ISO week numbers`() {
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(
+                includedMetrics = emptySet(),
+                dateRange = LocalDate.of(2024, 12, 23) to LocalDate.of(2025, 1, 5)
+            ),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        // Two calendar weeks. Subtracting ISO week numbers (202501 - 202452) claimed 50.
+        assertTrue(prompt.contains("Weeks with logged sessions: 0/2"))
+        assertFalse(prompt.contains("0/50"))
+    }
 }

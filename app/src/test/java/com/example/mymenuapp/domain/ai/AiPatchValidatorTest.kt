@@ -16,6 +16,8 @@ class AiPatchValidatorTest {
     private val jmPress = Exercise(id = 2L, name = "JM Press Smith", primaryMuscles = emptyList(), secondaryMuscles = emptyList())
     private val squat = Exercise(id = 3L, name = "Back Squat", primaryMuscles = emptyList(), secondaryMuscles = emptyList())
     private val ssbSquat = Exercise(id = 4L, name = "Safety Bar Squat", primaryMuscles = emptyList(), secondaryMuscles = emptyList())
+    private val legPressMatrix = Exercise(id = 5L, name = "Leg Press", brand = "MATRIX")
+    private val legPressGym80 = Exercise(id = 6L, name = "Leg Press", brand = "GYM80")
 
     private val activeProgram = ProgramTemplate(id = 10L, name = "Upper/Lower")
     private val day1 = WorkoutDayTemplate(id = 101L, programId = 10L, name = "Day 1 - Upper", orderIndex = 1)
@@ -170,7 +172,7 @@ class AiPatchValidatorTest {
                 AiActionRaw(
                     type = "ADJUST_SETS",
                     exercise = "JM Press Smith",
-                    day = "Upper",
+                    day = "Day 1 - Upper",
                     targetSets = 3
                 )
             )
@@ -217,7 +219,7 @@ class AiPatchValidatorTest {
                     type = "SWAP_EXERCISE",
                     currentExercise = "Back Squat",
                     replacementExercise = "Safety Bar Squat",
-                    day = "Day 2"
+                    day = "Day 2 - Lower"
                 )
             )
         )
@@ -271,5 +273,156 @@ class AiPatchValidatorTest {
         assertEquals(0, result.actions.size)
         assertEquals(1, result.unresolvableErrors.size)
         assertTrue(result.unresolvableErrors[0].contains("Super Pec Dec 3000"))
+    }
+
+    // ── numeric guards: a patch may not write a number outside the app's ranges ──
+
+    @Test
+    fun validate_adjustTargetNumbersOutsideRanges_recordsError() {
+        val invalid = listOf(
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetWeightKg = 0.4),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetWeightKg = 500.5),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetReps = 0),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetReps = 101),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetRpe = 0.9f),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetRpe = 10.1f)
+        )
+
+        invalid.forEach { action ->
+            val result = AiPatchValidator.validate(AiPatchRaw(actions = listOf(action)), context)
+            assertEquals("accepted $action", 0, result.actions.size)
+            assertEquals("no error for $action", 1, result.unresolvableErrors.size)
+        }
+    }
+
+    @Test
+    fun validate_adjustTargetNumbersAtRangeEdges_areAccepted() {
+        val edges = listOf(
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetWeightKg = 0.5),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetWeightKg = 500.0),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetReps = 1),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetReps = 100),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetRpe = 1.0f),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetRpe = 10.0f)
+        )
+
+        val result = AiPatchValidator.validate(AiPatchRaw(actions = edges), context)
+
+        assertEquals(0, result.unresolvableErrors.size)
+        assertEquals(edges.size, result.actions.size)
+    }
+
+    @Test
+    fun validate_adjustSetsMissingTargetSets_recordsError() {
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(type = "ADJUST_SETS", exercise = "Bench Press", day = "Day 1 - Upper")
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(0, result.actions.size)
+        assertEquals(1, result.unresolvableErrors.size)
+        assertTrue(result.unresolvableErrors[0].contains("targetSets"))
+    }
+
+    @Test
+    fun validate_adjustSetsOutsideRange_recordsError() {
+        listOf(0, 21).forEach { sets ->
+            val patchRaw = AiPatchRaw(
+                actions = listOf(
+                    AiActionRaw(
+                        type = "ADJUST_SETS",
+                        exercise = "Bench Press",
+                        day = "Day 1 - Upper",
+                        targetSets = sets
+                    )
+                )
+            )
+
+            val result = AiPatchValidator.validate(patchRaw, context)
+
+            assertEquals("accepted $sets sets", 0, result.actions.size)
+            assertEquals("no error for $sets sets", 1, result.unresolvableErrors.size)
+        }
+    }
+
+    @Test
+    fun validate_adjustSetsBlankDay_recordsError() {
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(type = "ADJUST_SETS", exercise = "Bench Press", day = " ", targetSets = 4)
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(0, result.actions.size)
+        assertEquals(1, result.unresolvableErrors.size)
+        assertTrue(result.unresolvableErrors[0].contains("day"))
+    }
+
+    // ── identity: exact normalized brand and day, never a contains match ─────
+
+    @Test
+    fun validate_partialDayName_doesNotFuzzyMatch() {
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(type = "ADJUST_SETS", exercise = "JM Press Smith", day = "Upper", targetSets = 3)
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(0, result.actions.size)
+        assertEquals(1, result.unresolvableErrors.size)
+    }
+
+    @Test
+    fun validate_brandedExercise_matchesExactDisplayName() {
+        val brandedContext = context.copy(exercises = context.exercises + legPressMatrix + legPressGym80)
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(type = "ADJUST_TARGET", exercise = "Leg Press · MATRIX", targetWeightKg = 100.0)
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, brandedContext)
+
+        assertEquals(0, result.unresolvableErrors.size)
+        assertEquals(5L, (result.actions.single() as ValidatedAiAction.AdjustTarget).exerciseId)
+    }
+
+    @Test
+    fun validate_bareNameWithTwoBrands_recordsError() {
+        val brandedContext = context.copy(exercises = context.exercises + legPressMatrix + legPressGym80)
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(type = "ADJUST_TARGET", exercise = "Leg Press", targetWeightKg = 100.0)
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, brandedContext)
+
+        assertEquals(0, result.actions.size)
+        assertEquals(1, result.unresolvableErrors.size)
+        assertTrue(result.unresolvableErrors[0].contains("Leg Press"))
+    }
+
+    @Test
+    fun validate_oneInvalidAndOneValidAction_keepsTheValidAction() {
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(type = "ADJUST_SETS", exercise = "Bench Press", day = "Day 1 - Upper", targetSets = 0),
+                AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetWeightKg = 95.0)
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(1, result.actions.size)
+        assertEquals(95.0, (result.actions.single() as ValidatedAiAction.AdjustTarget).newTargetWeight!!, 0.01)
+        assertEquals(1, result.unresolvableErrors.size)
     }
 }

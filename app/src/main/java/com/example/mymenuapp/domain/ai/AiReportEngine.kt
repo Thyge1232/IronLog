@@ -195,7 +195,7 @@ class AiReportEngine @Inject constructor(
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Volume vs Targets)")
             builder.appendLine("> Volume = hard sets as PRIMARY mover — the same count the app's weekly heatmap shows and the targets are set against, so the percentages here and in the app agree.")
             builder.appendLine("> Secondary work is listed separately as \"+N.N sec\" (0.5 sets each) and is deliberately NOT folded into the percentage: a target calibrated on primary work cannot be compared against primary plus secondary.")
-            builder.appendLine("> Percentages use the baseline targets listed below (before block scaling), pro-rated to each row's window. Each session's Block line carries that week's volume multiplier.")
+            builder.appendLine("> Percentages use each row's target: the baseline scaled by the active block's multiplier and pro-rated to the row's window. The list below is the unscaled baseline.")
             val windowDays = weeklyVolume.values.map { it.windowDays }.distinct()
             if (weeklyVolume.values.any { it.label != null } && windowDays.size == 1) {
                 // Rows are not weeks; say so when the window is a single day.
@@ -203,11 +203,14 @@ class AiReportEngine @Inject constructor(
                     "> Rows are ROTATIONS of ${windowDays.single()} days, not calendar weeks — this program does not run on a 7-day cycle."
                 )
             }
-            // One UNSCALED map feeds the header and every week line; one scaled number cannot
-            // target a table spanning several weeks with different multipliers.
+            // One unscaled map feeds the header; each row scales it by the current block
+            // multiplier and its own window length.
             val unscaledTargets = (baselineTargets.keys + muscleTargets.keys).associateWith {
                 baselineTargets[it] ?: com.example.mymenuapp.data.models.getDefaultTarget(it)
             }
+            // The block's current week multiplier, the same number the app scales the header with.
+            val volumeMultiplier = activeProgram
+                ?.blockType?.weekConfig(activeProgram.week)?.volumeMultiplier
             if (unscaledTargets.isNotEmpty()) {
                 val targetStr = unscaledTargets.entries
                     .filter { it.value > 0 }
@@ -237,7 +240,7 @@ class AiReportEngine @Inject constructor(
                             computeEffectiveTarget(
                                 muscle = muscle,
                                 baseline = it,
-                                volumeMultiplier = null,
+                                volumeMultiplier = volumeMultiplier,
                                 rotationDays = data.windowDays
                             )
                         }
@@ -726,13 +729,9 @@ class AiReportEngine @Inject constructor(
         }
 
         dateRange?.let { (rangeStart, rangeEnd) ->
-            val totalWeeks = run {
-                val startWeek = rangeStart.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
-                        rangeStart.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-                val endWeek = rangeEnd.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
-                        rangeEnd.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
-                (endWeek - startWeek).coerceAtLeast(1) + 1
-            }
+            val totalWeeks = (ChronoUnit.WEEKS.between(rangeStart, rangeEnd) + 1)
+                .toInt()
+                .coerceAtLeast(1)
             val weeksWithData = workouts
                 .map { it.workout.scheduledDate }
                 .distinctBy { d ->

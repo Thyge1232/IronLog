@@ -5,8 +5,15 @@ import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.data.models.displayName
+import java.util.Locale
 
 object AiPatchValidator {
+
+    private val WEIGHT_RANGE = 0.5..500.0
+    private val REPS_RANGE = 1..100
+    private val RPE_RANGE = 1f..10f
+    private val SETS_RANGE = 1..20
 
     data class ValidationContext(
         val activeProgram: ProgramTemplate?,
@@ -21,20 +28,24 @@ object AiPatchValidator {
         val validatedActions = mutableListOf<ValidatedAiAction>()
         val unresolvableErrors = mutableListOf<String>()
 
-        val exerciseByName = context.exercises.associateBy { normalizeName(it.name) }
+        val exerciseByDisplayName = context.exercises.associateBy { normalizeName(it.displayName()) }
         val dayTemplates = context.dayTemplates
 
         patchRaw.actions.forEachIndexed { index, rawAction ->
             val actionId = "action_$index"
             when (rawAction.type.uppercase()) {
                 "ADJUST_TARGET" -> {
+                    targetRangeError(rawAction)?.let {
+                        unresolvableErrors.add(it)
+                        return@forEachIndexed
+                    }
                     val exName = rawAction.exercise ?: rawAction.currentExercise
                     if (exName.isNullOrBlank()) {
                         unresolvableErrors.add("ADJUST_TARGET missing exercise name.")
                         return@forEachIndexed
                     }
 
-                    val exercise = findExercise(exName, exerciseByName, context.exercises)
+                    val exercise = findExercise(exName, exerciseByDisplayName)
                     if (exercise == null) {
                         unresolvableErrors.add("Could not find exercise '$exName' in exercise library.")
                         return@forEachIndexed
@@ -80,43 +91,52 @@ object AiPatchValidator {
                 }
 
                 "ADJUST_SETS" -> {
+                    val newSets = rawAction.targetSets
+                    if (newSets == null) {
+                        unresolvableErrors.add("ADJUST_SETS missing targetSets.")
+                        return@forEachIndexed
+                    }
+                    if (newSets !in SETS_RANGE) {
+                        unresolvableErrors.add("ADJUST_SETS targetSets $newSets is outside ${SETS_RANGE.first}..${SETS_RANGE.last}.")
+                        return@forEachIndexed
+                    }
                     val exName = rawAction.exercise ?: rawAction.currentExercise
                     if (exName.isNullOrBlank()) {
                         unresolvableErrors.add("ADJUST_SETS missing exercise name.")
                         return@forEachIndexed
                     }
 
-                    val exercise = findExercise(exName, exerciseByName, context.exercises)
+                    val exercise = findExercise(exName, exerciseByDisplayName)
                     if (exercise == null) {
                         unresolvableErrors.add("Could not find exercise '$exName' for ADJUST_SETS.")
                         return@forEachIndexed
                     }
 
-                    val day = findDay(rawAction.day, dayTemplates)
-                    if (!rawAction.day.isNullOrBlank() && day == null) {
-                        unresolvableErrors.add("Could not find day '${rawAction.day}' for ADJUST_SETS.")
+                    val requestedDay = rawAction.day?.takeIf { it.isNotBlank() }
+                    if (requestedDay == null) {
+                        unresolvableErrors.add("ADJUST_SETS requires a day name.")
                         return@forEachIndexed
                     }
-                    val slot = if (day != null) {
-                        context.exerciseSlots.firstOrNull { it.workoutDayId == day.id && it.exerciseId == exercise.id }
-                    } else {
-                        context.exerciseSlots.firstOrNull { it.exerciseId == exercise.id }
+                    val day = findDay(requestedDay, dayTemplates)
+                    if (day == null) {
+                        unresolvableErrors.add("Could not find day '$requestedDay' for ADJUST_SETS.")
+                        return@forEachIndexed
+                    }
+                    val slot = context.exerciseSlots.firstOrNull {
+                        it.workoutDayId == day.id && it.exerciseId == exercise.id
                     }
 
                     if (slot == null) {
-                        unresolvableErrors.add("Could not find program slot for '${exercise.name}' in active program.")
+                        unresolvableErrors.add("Could not find program slot for '${exercise.name}' on '${day.name}'.")
                         return@forEachIndexed
                     }
-
-                    val resolvedDayName = day?.name ?: dayTemplates.firstOrNull { it.id == slot.workoutDayId }?.name ?: "Program Day"
-                    val newSets = rawAction.targetSets ?: 3
 
                     validatedActions.add(
                         ValidatedAiAction.AdjustSets(
                             id = actionId,
                             slotId = slot.id,
                             dayId = slot.workoutDayId,
-                            dayName = resolvedDayName,
+                            dayName = day.name,
                             exerciseId = exercise.id,
                             exerciseName = exercise.name,
                             currentSets = slot.targetSets,
@@ -134,8 +154,8 @@ object AiPatchValidator {
                         return@forEachIndexed
                     }
 
-                    val currentEx = findExercise(currName, exerciseByName, context.exercises)
-                    val replEx = findExercise(replName, exerciseByName, context.exercises)
+                    val currentEx = findExercise(currName, exerciseByDisplayName)
+                    val replEx = findExercise(replName, exerciseByDisplayName)
 
                     if (currentEx == null) {
                         unresolvableErrors.add("Could not find current exercise '$currName' in library.")
@@ -146,30 +166,31 @@ object AiPatchValidator {
                         return@forEachIndexed
                     }
 
-                    val day = findDay(rawAction.day, dayTemplates)
-                    if (!rawAction.day.isNullOrBlank() && day == null) {
-                        unresolvableErrors.add("Could not find day '${rawAction.day}' for SWAP_EXERCISE.")
+                    val requestedDay = rawAction.day?.takeIf { it.isNotBlank() }
+                    if (requestedDay == null) {
+                        unresolvableErrors.add("SWAP_EXERCISE requires a day name.")
                         return@forEachIndexed
                     }
-                    val slot = if (day != null) {
-                        context.exerciseSlots.firstOrNull { it.workoutDayId == day.id && it.exerciseId == currentEx.id }
-                    } else {
-                        context.exerciseSlots.firstOrNull { it.exerciseId == currentEx.id }
+                    val day = findDay(requestedDay, dayTemplates)
+                    if (day == null) {
+                        unresolvableErrors.add("Could not find day '$requestedDay' for SWAP_EXERCISE.")
+                        return@forEachIndexed
+                    }
+                    val slot = context.exerciseSlots.firstOrNull {
+                        it.workoutDayId == day.id && it.exerciseId == currentEx.id
                     }
 
                     if (slot == null) {
-                        unresolvableErrors.add("Could not find slot for '${currentEx.name}' in program.")
+                        unresolvableErrors.add("Could not find slot for '${currentEx.name}' on '${day.name}'.")
                         return@forEachIndexed
                     }
-
-                    val resolvedDayName = day?.name ?: dayTemplates.firstOrNull { it.id == slot.workoutDayId }?.name ?: "Program Day"
 
                     validatedActions.add(
                         ValidatedAiAction.SwapExercise(
                             id = actionId,
                             slotId = slot.id,
                             dayId = slot.workoutDayId,
-                            dayName = resolvedDayName,
+                            dayName = day.name,
                             currentExerciseId = currentEx.id,
                             currentExerciseName = currentEx.name,
                             replacementExerciseId = replEx.id,
@@ -192,30 +213,27 @@ object AiPatchValidator {
         )
     }
 
-    private fun findExercise(query: String, normalizedMap: Map<String, Exercise>, all: List<Exercise>): Exercise? {
-        val norm = normalizeName(query)
-        normalizedMap[norm]?.let { return it }
-
-        // Fuzzy fallback: check contains
-        return all.firstOrNull {
-            val exNorm = normalizeName(it.name)
-            exNorm.contains(norm) || norm.contains(exNorm)
-        }
+    private fun targetRangeError(action: AiActionRaw): String? {
+        action.targetWeightKg
+            ?.takeIf { it !in WEIGHT_RANGE }
+            ?.let { return "ADJUST_TARGET targetWeightKg $it is outside ${WEIGHT_RANGE.first}..${WEIGHT_RANGE.last}." }
+        action.targetReps
+            ?.takeIf { it !in REPS_RANGE }
+            ?.let { return "ADJUST_TARGET targetReps $it is outside ${REPS_RANGE.first}..${REPS_RANGE.last}." }
+        action.targetRpe
+            ?.takeIf { it !in RPE_RANGE }
+            ?.let { return "ADJUST_TARGET targetRpe $it is outside ${RPE_RANGE.first}..${RPE_RANGE.last}." }
+        return null
     }
 
-    private fun findDay(query: String?, days: List<WorkoutDayTemplate>): WorkoutDayTemplate? {
-        if (query.isNullOrBlank()) return days.firstOrNull()
-        return findDayOrNull(query, days)
-    }
+    private fun findExercise(query: String, byDisplayName: Map<String, Exercise>): Exercise? =
+        byDisplayName[normalizeName(query)]
 
-    private fun findDayOrNull(query: String, days: List<WorkoutDayTemplate>): WorkoutDayTemplate? {
+    private fun findDay(query: String, days: List<WorkoutDayTemplate>): WorkoutDayTemplate? {
         val norm = normalizeName(query)
-        return days.firstOrNull {
-            val dNorm = normalizeName(it.name)
-            dNorm == norm || dNorm.contains(norm) || norm.contains(dNorm)
-        }
+        return days.firstOrNull { normalizeName(it.name) == norm }
     }
 
     private fun normalizeName(str: String): String =
-        str.lowercase().replace(Regex("[^a-z0-9]"), "").trim()
+        str.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "").trim()
 }

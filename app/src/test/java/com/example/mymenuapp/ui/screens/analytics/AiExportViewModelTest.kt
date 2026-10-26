@@ -25,7 +25,6 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.ai.AiReportEngine
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
-import com.example.mymenuapp.domain.ai.PromptLocale
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
@@ -328,13 +327,10 @@ class AiExportViewModelTest {
     }
 
     @Test
-    fun `granularity and locale are settable`() {
+    fun `granularity is settable`() {
         viewModel.setGranularity(Granularity.Raw)
-        viewModel.setLocale(PromptLocale.Da)
 
-        val config = viewModel.uiState.value.config
-        assertEquals(Granularity.Raw, config.granularity)
-        assertEquals(PromptLocale.Da, config.locale)
+        assertEquals(Granularity.Raw, viewModel.uiState.value.config.granularity)
     }
 
     @Test
@@ -632,5 +628,36 @@ class AiExportViewModelTest {
         coVerify { workoutDao.restorePlannedExerciseTargets(11L, 90.0, 7.0f, 5) }
         coVerify { workoutDao.restorePlannedExerciseTargets(12L, 80.0, 6.5f, 5) }
         coVerify { programDao.restoreSlotTargets(22L, 80.0, 6.5f, 5, 3, 7L) }
+    }
+
+    @Test
+    fun `every unresolved error is surfaced while valid actions stay applyable`() {
+        val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(program)
+        every { trainingProgramRepository.getDaysWithSlotsForProgram(1L) } returns
+                flowOf(listOf(ProgramDao.WorkoutDayWithSlots(day, listOf(slot))))
+        every { exerciseRepository.allExercises } returns
+                flowOf(listOf(Exercise(id = 7L, name = "Bench Press")))
+
+        collectEvents()
+        emitted.clear()
+
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[
+                {"type":"ADJUST_SETS","exercise":"Bench Press","day":"Day 1","targetSets":0},
+                {"type":"ADJUST_SETS","exercise":"Bench Press","day":"Upper","targetSets":4},
+                {"type":"ADJUST_SETS","exercise":"Bench Press","day":"Day 1","targetSets":4}
+            ]}"""
+        )
+        viewModel.parseImportedText()
+
+        val patch = viewModel.uiState.value.parsedPatch!!
+        assertEquals(1, patch.actions.size)
+        assertEquals(2, patch.unresolvableErrors.size)
+        assertEquals(2, emitted.filterIsInstance<ExportEvent.ShowInfo>().size)
+
+        viewModel.applySelectedActions()
+
+        coVerify { programDao.updateSlotSetsDirect(21L, 4) }
     }
 }
