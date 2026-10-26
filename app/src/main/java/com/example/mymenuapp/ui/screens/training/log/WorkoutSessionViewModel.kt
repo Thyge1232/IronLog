@@ -2543,15 +2543,19 @@ class WorkoutSessionViewModel @Inject constructor(
                                 failures = newFailures
                             )
                         )
-                        localNextTargets.add(
-                            NextSessionTargetUi(
-                                exerciseName = nameByPlannedId[exercise.id] ?: "Unknown",
-                                weight = nextTarget.weight,
-                                reps = nextTarget.reps,
-                                rpe = nextTarget.rpe,
-                                isRpeMissing = isRpeMissing
+                        // 0.0 is "no decision" and reaches the DB as NULL, so the summary must not
+                        // present a 0 kg target the exercise will not start at.
+                        if (nextTarget.weight > 0.0) {
+                            localNextTargets.add(
+                                NextSessionTargetUi(
+                                    exerciseName = nameByPlannedId[exercise.id] ?: "Unknown",
+                                    weight = nextTarget.weight,
+                                    reps = nextTarget.reps,
+                                    rpe = nextTarget.rpe,
+                                    isRpeMissing = isRpeMissing
+                                )
                             )
-                        )
+                        }
 
                         if (isAutoSyncEnabled && nextTarget.weight > 0.0) {
                             val occurrence = occurrenceCounters.getOrDefault(exercise.exerciseId, 0)
