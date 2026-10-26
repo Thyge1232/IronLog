@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -85,6 +86,9 @@ import com.composables.icons.lucide.Filter
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Settings
 import java.util.Locale
+
+// Testhåndtag: rækken rulles og fanges alene i ExerciseLibraryScreenshotTest.
+internal const val ExerciseLibraryChipRowTag = "exercise-library-chip-row"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -212,6 +216,7 @@ fun ExerciseLibraryScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .testTag(ExerciseLibraryChipRowTag)
                             .scrollAwareFadeEdges(
                                 MaterialTheme.colorScheme.background,
                                 canScrollLeft,
