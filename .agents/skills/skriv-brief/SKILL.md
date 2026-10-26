@@ -45,3 +45,4 @@ En brief er den eneste kontekst subagenten får. Hvert token i den betales igen 
 - Sende screenshots eller hele billeder; beskær først (`ui-measure`).
 - Bede en subagent læse `AGENTS.md`: Claude-subagenter og opencode indlæser den selv. Henvis til et afsnit ved navn, når et krav skal pege på en regel.
 - Bede revieweren genkøre målinger, briefen allerede citerer (`Målt af Orkestratoren`).
+- Give én reviewer mere end ca. 800 linjer eller flere grene uden at hver gren har sit eget worktree og en samlet målt diff.

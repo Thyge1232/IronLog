@@ -1,6 +1,6 @@
 ---
 name: laeg-agentarbejde-ind
-description: Orkestatorens faste vej fra en afleveret agents/<slug>-gren til main i IronLog — mål grenen (compile, berørte tests, mutation), frisk Flash-reviewer der selv retter småfejl, sekventiel fletning med compile, fuld port og oprydning. Brug HVER gang en subagent melder færdig, ved "land det", "flet agentgrenen" eller før git merge --no-ff agents/<slug>.
+description: Orkestatorens faste vej fra en afleveret agents/<slug>-gren til main i IronLog — mål grenen (berørte tests, mutation), frisk Flash-reviewer der selv retter småfejl, flet alle grene, ét fuldt port-kald, hovedbøger og oprydning. Brug HVER gang en subagent melder færdig, ved "land det", "flet agentgrenen" eller før git merge --no-ff agents/<slug>.
 ---
 
 # Læg agentarbejde ind (IronLog, Orkestratoren)
@@ -22,7 +22,7 @@ Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt
 ## 3. Flet, port og hovedbøger
 
 1. `git merge --no-ff -q agents/<slug>` for alle reviewede grene.
-2. Derefter ét kald: `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue`; rød compile/test → Orkestratoren retter på målgrenen og kører igen; derefter mutationer (§1.4), derefter skill `levering-og-efterproevning` §2 (hovedbøger, `baseline.md`, `START-HER.md`).
+2. Derefter ét kald: `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue`; rød compile/test → Orkestratoren retter på målgrenen og kører igen; derefter mutationer (§1.4), derefter skill `levering-og-efterproevning` §2 (hovedbøger og `baseline.md`; `START-HER.md` skrives kun ved `/overlevering`).
 3. Nye og ændrede goldens beskæres og ses før optagelse (`ui-measure`/PIL): K1 havde sæt-cellen tegnet uden for lærredet, PASS fra to reviewere, kun fanget visuelt.
 4. Ingen ændrede goldens, hvor ændring var ventet: find årsagen, før det kaldes grønt (fx `LocalBottomBarPadding` 0dp i tests).
 
