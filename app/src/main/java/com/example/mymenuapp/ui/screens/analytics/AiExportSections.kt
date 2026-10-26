@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
-import com.example.mymenuapp.domain.ai.PromptLocale
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
@@ -150,33 +149,6 @@ internal fun TrendExerciseSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-}
-
-
-
-@Composable
-internal fun ResponseLanguageContent(
-    config: ExportConfig,
-    onLocaleChange: (PromptLocale) -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PromptLocale.entries.forEach { locale ->
-            IronLogFilterChip(
-                selected = config.locale == locale,
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onLocaleChange(locale)
-                },
-                label = { Text(localeLabel(locale)) }
-            )
-        }
-    }
-}
-
-private fun localeLabel(locale: PromptLocale): String = when (locale) {
-    PromptLocale.En -> "English"
-    PromptLocale.Da -> "Dansk"
 }
 
 @Composable

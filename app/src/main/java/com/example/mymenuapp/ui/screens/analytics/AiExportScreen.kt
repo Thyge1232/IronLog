@@ -66,7 +66,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
-import com.example.mymenuapp.domain.ai.PromptLocale
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -188,7 +187,6 @@ fun AiExportScreen(
         onDateRangeSelected = { start, end -> viewModel.setCustomDateRange(start, end) },
         onExerciseToggled = { id, enabled -> viewModel.onExerciseToggled(id, enabled) },
         onOpenExercisePicker = { viewModel.toggleExercisePicker(true) },
-        onLocaleChange = { viewModel.setLocale(it) },
         onGranularityChange = { viewModel.setGranularity(it) },
         onMetricToggle = { viewModel.toggleMetric(it) },
         onShowMetricHelp = { showMetricHelp = true },
@@ -268,7 +266,6 @@ fun AiExportScreenContent(
     onDateRangeSelected: (LocalDate, LocalDate) -> Unit = { _, _ -> },
     onExerciseToggled: (Long, Boolean) -> Unit = { _, _ -> },
     onOpenExercisePicker: () -> Unit = {},
-    onLocaleChange: (PromptLocale) -> Unit = {},
     onGranularityChange: (Granularity) -> Unit = {},
     onMetricToggle: (MetricType) -> Unit = {},
     onShowMetricHelp: () -> Unit = {},
@@ -410,14 +407,6 @@ fun AiExportScreenContent(
                     }
                 }
 
-                item {
-                    ExportSection(title = "Response language") {
-                        ResponseLanguageContent(
-                            config = uiState.config,
-                            onLocaleChange = onLocaleChange
-                        )
-                    }
-                }
                 item {
                     ExportSection(title = "Data granularity") {
                         DataGranularityContent(
