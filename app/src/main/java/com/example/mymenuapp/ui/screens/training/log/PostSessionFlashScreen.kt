@@ -1,8 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import com.example.mymenuapp.ui.theme.TextBlue
-import com.composables.icons.lucide.CalendarArrowUp
-import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -54,7 +52,6 @@ import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
-import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.SetStatus
@@ -65,6 +62,8 @@ import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
+import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
@@ -107,28 +106,16 @@ fun PostSessionFlashScreen(
     val effectiveDone = if (isToday) maxOf(weekSessionsDone, 1) else weekSessionsDone
     val isLastSessionInWeek = weekSessionsTotal == 0 || effectiveDone >= weekSessionsTotal
     if (showAdvanceConfirm) {
-        val rollsOver = activePeriodization?.isLastWeekInBlock == true
-        val nextWeek = activePeriodization?.nextWeekInBlock ?: 1
-        val nextBlockName = activePeriodization?.nextBlockType?.displayName
-        val currentBlockName = activePeriodization?.blockType?.displayName
-        IronLogConfirmDialog(
-            title = if (rollsOver && nextBlockName != null) "Start $nextBlockName?"
-            else "Advance to Week $nextWeek?",
-            body = if (rollsOver && nextBlockName != null && currentBlockName != null) {
-                "Completes $currentBlockName and begins $nextBlockName (Week 1)."
-            } else {
-                "Advances active program to Week $nextWeek."
-            },
-            confirmLabel = "Advance",
-            onConfirm = {
-                showAdvanceConfirm = false
-                onAdvanceWeek()
-            },
-            onDismiss = { showAdvanceConfirm = false },
-            dismissLabel = "Cancel",
-            destructive = false,
-            icon = Lucide.CalendarArrowUp
-        )
+        activePeriodization?.let { current ->
+            AdvancePeriodizationDialog(
+                current = current,
+                onConfirm = {
+                    showAdvanceConfirm = false
+                    onAdvanceWeek()
+                },
+                onDismiss = { showAdvanceConfirm = false }
+            )
+        }
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -515,8 +502,7 @@ fun PostSessionFlashScreen(
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                             ) {
                                 Text(
-                                    text = if (activePeriodization.isLastWeekInBlock) "Start ${activePeriodization.nextBlockType.displayName}"
-                                    else "Advance to Week ${activePeriodization.nextWeekInBlock}",
+                                    text = advanceLabel(activePeriodization),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.5.sp,
