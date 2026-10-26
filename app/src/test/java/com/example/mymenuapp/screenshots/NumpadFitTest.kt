@@ -40,7 +40,6 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -174,13 +173,13 @@ class NumpadFitTest {
                                     echoLabel = "KG",
                                     echoValue = active.currentValue,
                                     echoContext = "Squat · Set 3",
-                                    nextLabel = "Next set",
                                     onKeyPress = {},
                                     onBackspace = {},
                                     onContextAdd = {},
                                     onContextSub = {},
                                     onNext = {},
-                                    onDone = {}
+                                    onDone = {},
+                                    onCancel = {}
                                 ),
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
@@ -217,9 +216,6 @@ class NumpadFitTest {
         )
     }
 
-    // Målt 2026-10-26: tredje sæt-række bund 342,2dp > numpad top 332,7dp — 9,5dp overlap ved 873dp.
-    // Gaten genåbnes af numpad-omdesignet (#55: fire tasterækker, ~288dp).
-    @Ignore("numpad daekker tredje saet-raekke ved 873dp (9,5dp overlap) — #55 bygger fire raekker")
     @Test
     fun `numpad and three set row fit at w393 light`() {
         renderAndOpenNumpad(dark = false)
@@ -227,7 +223,6 @@ class NumpadFitTest {
         assertNumpadClearsThirdSet()
     }
 
-    @Ignore("numpad daekker tredje saet-raekke ved 873dp (9,5dp overlap) — #55 bygger fire raekker")
     @Test
     fun `numpad and three set row fit at w393 dark`() {
         renderAndOpenNumpad(dark = true)

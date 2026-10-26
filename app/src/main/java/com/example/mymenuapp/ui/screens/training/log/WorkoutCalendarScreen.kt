@@ -228,13 +228,13 @@ fun WorkoutCalendarScreen(
         onDispose { viewModel.setExerciseCardExpanded(false) }
     }
 
-    // LX2: numpad og udvidet kort skal kunne lukkes med BACK.
+    // LX2: numpad og udvidet kort skal kunne lukkes med BACK; numpad lukker uden at gemme (UX-008).
     val numpadOpen by remember(viewModel) {
         viewModel.activeInput.map { it != null }.distinctUntilChanged()
     }.collectAsStateWithLifecycle(initialValue = false)
 
     BackHandler(enabled = numpadOpen || anyExpandedOnSettled) {
-        if (numpadOpen) viewModel.commitActiveInput(currentPageDateState.value) else expandedStates.clear()
+        if (numpadOpen) viewModel.clearActiveInput() else expandedStates.clear()
     }
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
@@ -768,13 +768,13 @@ private fun NumpadOverlay(
                     echoContext = echoContext,
                     showNextButton = true,
                     showDoneButton = true,
-                    nextLabel = "Next set",
                     onKeyPress = viewModel::onNumpadKey,
                     onBackspace = viewModel::onNumpadBackspace,
                     onContextAdd = viewModel::onContextAdd,
                     onContextSub = viewModel::onContextSub,
                     onNext = onNextClick,
-                    onDone = onDoneClick
+                    onDone = onDoneClick,
+                    onCancel = viewModel::clearActiveInput
                 ),
                 modifier = Modifier.fillMaxWidth()
             )

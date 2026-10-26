@@ -12,6 +12,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -124,5 +125,62 @@ class CustomNumpadTest {
         show(defaultConfig().copy(nextLabel = "Next set"))
 
         compose.onNodeWithText("Next set").assertIsDisplayed()
+    }
+
+    @Test
+    fun `fire tasteraekker paa 288dp med alle taster synlige`() {
+        show(
+            defaultConfig().copy(
+                contextStepAdd = "+2.5",
+                contextStepSub = "-2.5"
+            )
+        )
+
+        assertEquals(288.dp, NumpadHeight)
+        listOf(
+            "7", "8", "9", "⌫",
+            "4", "5", "6", ".",
+            "1", "2", "3", "-2.5",
+            "Next", "0", "+2.5", "Done"
+        ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+    }
+
+    @Test
+    fun `skjulte trin- og decimaltaster bevarer 56dp raekkehoejde`() {
+        show(
+            defaultConfig().copy(
+                decimalSeparatorEnabled = false,
+                contextStepAdd = null,
+                contextStepSub = null
+            )
+        )
+
+        val rows = listOf("7", "4", "1", "0")
+            .map { compose.onNodeWithText(it).getUnclippedBoundsInRoot() }
+        rows.forEach { row ->
+            assertEquals("hver tast skal stadig vaere 56dp hoej", 56.dp.value, row.height.value, 0.5f)
+        }
+        rows.zipWithNext().forEach { (upper, lower) ->
+            assertEquals(
+                "en skjult tast maa ikke aendre raekkehøjden",
+                64.dp.value,
+                lower.top.value - upper.top.value,
+                0.5f
+            )
+        }
+    }
+
+    @Test
+    fun `cancel lukker uden at gemme og done gemmer`() {
+        var cancelled = 0
+        var done = 0
+        show(defaultConfig().copy(onCancel = { cancelled++ }, onDone = { done++ }))
+
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(1, cancelled)
+        assertEquals(0, done)
+
+        compose.onNodeWithText("Done").performClick()
+        assertEquals(1, done)
     }
 }
