@@ -35,7 +35,7 @@ class BackupScreenshotTest {
 
     private val originalTimeZone = TimeZone.getDefault()
     private val preRestoreCopy = PreRestoreCopy(
-        fileName = "ironlog-prerestore-1790000000000.json",
+        fileName = "pre-restore-1790000000000.json",
         exportedAtMillis = Instant.parse("2026-10-26T14:32:00Z").toEpochMilli()
     )
 
