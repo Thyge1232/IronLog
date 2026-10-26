@@ -128,7 +128,8 @@ fun CustomNumpad(
                         }
                     }
                     config.onCancel?.let { cancel ->
-                        if (config.echoLabel == null) Spacer(Modifier.weight(1f))
+                        // Kontekst-teksten (weight 1) skubber Cancel til højre; uden den skal der en spacer til.
+                        if (config.echoContext == null) Spacer(Modifier.weight(1f))
                         NumpadCancelAction(label = config.cancelLabel, onClick = cancel)
                     }
                 }

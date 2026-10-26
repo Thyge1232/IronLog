@@ -146,6 +146,31 @@ class CustomNumpadTest {
     }
 
     @Test
+    fun `skjulte trin- og decimaltaster bevarer 56dp raekkehoejde`() {
+        show(
+            defaultConfig().copy(
+                decimalSeparatorEnabled = false,
+                contextStepAdd = null,
+                contextStepSub = null
+            )
+        )
+
+        val rows = listOf("7", "4", "1", "0")
+            .map { compose.onNodeWithText(it).getUnclippedBoundsInRoot() }
+        rows.forEach { row ->
+            assertEquals("hver tast skal stadig vaere 56dp hoej", 56.dp.value, row.height.value, 0.5f)
+        }
+        rows.zipWithNext().forEach { (upper, lower) ->
+            assertEquals(
+                "en skjult tast maa ikke aendre raekkehøjden",
+                64.dp.value,
+                lower.top.value - upper.top.value,
+                0.5f
+            )
+        }
+    }
+
+    @Test
     fun `cancel lukker uden at gemme og done gemmer`() {
         var cancelled = 0
         var done = 0
