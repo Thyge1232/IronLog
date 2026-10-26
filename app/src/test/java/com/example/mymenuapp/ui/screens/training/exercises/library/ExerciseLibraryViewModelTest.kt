@@ -13,6 +13,8 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -58,8 +60,12 @@ class ExerciseLibraryViewModelTest {
         lastReps = null
     )
 
-    private fun setUp(exercises: List<ExerciseWithMeta>, favoriteIds: Set<Long> = emptySet()) {
-        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns exercises
+    private fun setUp(
+        exercises: List<ExerciseWithMeta>,
+        favoriteIds: Set<Long> = emptySet(),
+        exercisesFlow: Flow<List<ExerciseWithMeta>> = flowOf(exercises)
+    ) {
+        every { exerciseRepository.allExercisesWithPerformance } returns exercisesFlow
         every { userPrefsRepository.getFavoriteExerciseIds() } returns flowOf(favoriteIds)
         coEvery { userPrefsRepository.toggleFavoriteExercise(any()) } just Runs
         coEvery { exerciseRepository.softDeleteExercise(any()) } just Runs
@@ -156,9 +162,21 @@ class ExerciseLibraryViewModelTest {
     }
 
     // ── uiState pipeline (search/filter/group/favorites) ────────────
-    // Now that Dispatchers.IO/Default are injected instead of hardcoded, loadExercises()
-    // is deterministic under a test dispatcher, so this previously-unreachable pipeline
-    // can be exercised directly.
+
+    @Test
+    fun `a new exercise in the database flow reaches the library without reloading`() = runTest(testDispatcher) {
+        val exercises = MutableStateFlow(listOf(meta(1L, "Bench Press")))
+        setUp(exercises = emptyList(), exercisesFlow = exercises)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        exercises.value = exercises.value + meta(2L, "Squat", muscle = MuscleGroup.QUADS)
+        advanceUntilIdle()
+
+        val names = viewModel.uiState.value.groupedExercises.values.flatten()
+            .map { (it as ExerciseListItem.Single).meta.exercise.name }
+        assertTrue(names.contains("Squat"))
+    }
 
     @Test
     fun `exercises with the same name and equipment collapse into a variant group`() = runTest(testDispatcher) {

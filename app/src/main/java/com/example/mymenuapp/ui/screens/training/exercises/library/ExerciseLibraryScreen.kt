@@ -253,40 +253,16 @@ fun ExerciseLibraryScreen(
                                 label = { Text("Favorites") }
                             )
                         }
-                        item {
+                        items(EquipmentType.entries) { equipment ->
                             IronLogFilterChip(
-                                selected = uiState.filterEquipmentType == EquipmentType.BARBELL,
+                                selected = uiState.filterEquipmentType == equipment,
                                 onClick = {
                                     haptic.perform(TouchRole.TICK)
-                                    val next = if (uiState.filterEquipmentType == EquipmentType.BARBELL) null
-                                    else EquipmentType.BARBELL
+                                    val next = if (uiState.filterEquipmentType == equipment) null
+                                    else equipment
                                     viewModel.setEquipmentTypeFilter(next)
                                 },
-                                label = { Text("Barbell") }
-                            )
-                        }
-                        item {
-                            IronLogFilterChip(
-                                selected = uiState.filterEquipmentType == EquipmentType.DUMBBELL,
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    val next = if (uiState.filterEquipmentType == EquipmentType.DUMBBELL) null
-                                    else EquipmentType.DUMBBELL
-                                    viewModel.setEquipmentTypeFilter(next)
-                                },
-                                label = { Text("Dumbbell") }
-                            )
-                        }
-                        item {
-                            IronLogFilterChip(
-                                selected = uiState.filterEquipmentType == EquipmentType.MACHINE,
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    val next = if (uiState.filterEquipmentType == EquipmentType.MACHINE) null
-                                    else EquipmentType.MACHINE
-                                    viewModel.setEquipmentTypeFilter(next)
-                                },
-                                label = { Text("Machine") }
+                                label = { Text(equipment.displayName()) }
                             )
                         }
                     }

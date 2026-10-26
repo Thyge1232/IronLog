@@ -15,6 +15,9 @@ class ExerciseRepository @Inject constructor(
         return exerciseDao.getAllExercisesWithLastPerformance()
     }
 
+    val allExercisesWithPerformance: Flow<List<ExerciseDao.ExerciseWithMeta>> =
+        exerciseDao.observeAllExercisesWithLastPerformance()
+
     val allExercises: Flow<List<Exercise>> = exerciseDao.getAllExercises()
 
     suspend fun getExercisesByIds(ids: Set<Long>): List<Exercise> =

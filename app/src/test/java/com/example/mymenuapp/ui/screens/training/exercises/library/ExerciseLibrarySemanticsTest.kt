@@ -127,6 +127,15 @@ class ExerciseLibrarySemanticsTest {
     }
 
     @Test
+    @Config(qualifiers = "w1200dp-h873dp-440dpi")
+    fun `equipment filter offers all seven equipment types`() {
+        renderLibrary(ExerciseLibraryUiState(isLoading = false))
+
+        listOf("Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell", "Band")
+            .forEach { label -> compose.onNodeWithText(label).assertIsDisplayed() }
+    }
+
+    @Test
     fun `edit exercise screen target muscle chips carry primary secondary and not selected stateDescription`() {
         val editState = EditExerciseUiState(
             isLoading = false,
