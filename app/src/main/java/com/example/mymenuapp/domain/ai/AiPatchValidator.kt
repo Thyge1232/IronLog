@@ -6,6 +6,9 @@ import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.models.displayName
+import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionStrategy
+import kotlinx.serialization.json.Json
 import java.util.Locale
 
 object AiPatchValidator {
@@ -14,6 +17,9 @@ object AiPatchValidator {
     private val REPS_RANGE = 1..100
     private val RPE_RANGE = 1f..10f
     private val SETS_RANGE = 1..20
+
+    // Samme afkodning som builderens sets-lås: kun RpeAuto med reelle back-offs låser sætantallet.
+    private val strategyJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
     data class ValidationContext(
         val activeProgram: ProgramTemplate?,
@@ -131,6 +137,13 @@ object AiPatchValidator {
                         return@forEachIndexed
                     }
 
+                    if (setsAreLocked(slot)) {
+                        unresolvableErrors.add(
+                            "ADJUST_SETS blocked for '${exercise.name}' on '${day.name}': sets are locked by the back-off strategy."
+                        )
+                        return@forEachIndexed
+                    }
+
                     validatedActions.add(
                         ValidatedAiAction.AdjustSets(
                             id = actionId,
@@ -233,6 +246,13 @@ object AiPatchValidator {
         val norm = normalizeName(query)
         return days.firstOrNull { normalizeName(it.name) == norm }
     }
+
+    /** Et slot med back-offs genererer sine sæt fra strategien; targetSets er derfor ikke AI'ens at skrive. */
+    private fun setsAreLocked(slot: ExerciseSlot): Boolean =
+        slot.progressionStrategyJson
+            ?.takeIf { it.isNotBlank() }
+            ?.let { runCatching { strategyJson.decodeFromString(ProgressionStrategy.serializer(), it) }.getOrNull() }
+            ?.let { ProgressionEngine.producesBackoffs(it) } == true
 
     private fun normalizeName(str: String): String =
         str.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "").trim()

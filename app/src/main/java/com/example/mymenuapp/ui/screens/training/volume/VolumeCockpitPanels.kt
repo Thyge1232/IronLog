@@ -245,6 +245,17 @@ internal fun KpiDashboard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
+                    text = week.block.displayName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Week\u00A0${week.weekInBlock}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                Text(
                     text = "RPE\u00A0${formatRpe(week.baseRpe)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
