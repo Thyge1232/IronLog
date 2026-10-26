@@ -3,16 +3,19 @@ package com.example.mymenuapp.screenshots
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
-import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseListItem
+import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryChipRowTag
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryScreen
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryUiState
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryViewModel
+import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseListItem
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.mockk.every
@@ -120,11 +123,32 @@ class ExerciseLibraryScreenshotTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
+    // Rullet til chip 4: venstre kant viser start-gradienten over chippens begyndelse, højre kant
+    // klipper en chip midt i ordet. Uden scrollAwareFadeEdges ville begge snit være hårde.
+    private fun captureChipRow(name: String, dark: Boolean) {
+        render(dark = dark)
+        compose.onNodeWithTag(ExerciseLibraryChipRowTag).performScrollToIndex(3)
+        compose.onNodeWithTag(ExerciseLibraryChipRowTag)
+            .captureRoboImage("src/test/screenshots/$name.png")
+    }
+
     @Test
     fun `exercise library light`() = capture("exercise-library-light", dark = false)
 
     @Test
     fun `exercise library dark`() = capture("exercise-library-dark", dark = true)
+
+    @Test
+    fun `exercise library chip row fades both edges light`() = captureChipRow(
+        name = "exercise-library-chip-fade-light",
+        dark = false
+    )
+
+    @Test
+    fun `exercise library chip row fades both edges dark`() = captureChipRow(
+        name = "exercise-library-chip-fade-dark",
+        dark = true
+    )
 
     @Test
     fun `exercise library empty light`() = capture(
