@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.persistentSetOf
 import java.time.DayOfWeek
