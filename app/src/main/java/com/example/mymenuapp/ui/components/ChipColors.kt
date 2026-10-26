@@ -106,7 +106,13 @@ internal fun IronLogFilterChip(
         trailingIcon = trailingIcon,
         shape = RoundedCornerShape(50),
         colors = colors,
-        border = if (selected && enabled) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        // #51: valgt chip beholder en kant. En deaktiveret valgt chip (fjern-chips under import)
+        // beholder outline, så den ikke ser trykbar ud.
+        border = BorderStroke(
+            1.dp,
+            if (selected && enabled) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.outline
+        )
     )
 }
 

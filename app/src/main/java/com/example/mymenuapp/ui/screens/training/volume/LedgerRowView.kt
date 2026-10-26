@@ -124,9 +124,9 @@ private fun DeltaLabel(planned: Int, target: Int) {
 @Composable
 fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val target = row.chain.target
-    val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    val bandColor = MaterialTheme.colorScheme.outline
-    val fill = MaterialTheme.colorScheme.onSurfaceVariant
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val bandColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val fill = MaterialTheme.colorScheme.primary
     val overFill = signalPalette(SignalRole.WARNING).base
     val tick = MaterialTheme.colorScheme.onSurface
     val tickOnWarning = onWarning
