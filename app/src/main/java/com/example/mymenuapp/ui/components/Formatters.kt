@@ -68,7 +68,7 @@ internal fun formatSignedRpeDev(v: Float): String = when {
     else -> "−${"%.1f".format(Locale.US, kotlin.math.abs(v))}"
 }
 
-/** Kg-søster til [formatSignedRpeDev]: ægte `−`, fortegn efter afrunding ("0.0 KG" ved nul). */
+/** Kg-søster til [formatSignedRpeDev]: ægte `−`, fortegn efter afrunding ("0.0 kg" ved nul). */
 internal fun formatSignedKg(v: Double): String {
     val magnitude = "%.1f".format(Locale.US, kotlin.math.abs(v))
     val sign = when {
@@ -76,7 +76,7 @@ internal fun formatSignedKg(v: Double): String {
         v > 0.0 -> "+"
         else -> "−"
     }
-    return "$sign$magnitude KG"
+    return "$sign$magnitude kg"
 }
 
 /** "CHEST" → "Chest" — display-label. Regel 28: eksplicit Locale. */

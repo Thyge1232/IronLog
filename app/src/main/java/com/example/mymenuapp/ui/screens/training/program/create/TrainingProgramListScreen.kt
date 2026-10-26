@@ -104,8 +104,8 @@ private fun formatRecency(lastTrainedDate: LocalDate?): String? {
     return if (days <= 0L) "Trained today" else "Last trained ${formatRecencyBucket(days)}"
 }
 
-/** "8-day rotation · 3 training days · Intensification week 1/3" — tavlens ordlyd. */
-private fun programMeta(summary: ProgramSummary): String {
+/** "8-day rotation · 3 training days · Intensification week 1/3" — NBSP binder `·` til ordet foran. */
+internal fun programMeta(summary: ProgramSummary): String {
     val rotationDays = RotationCalculator.rotationLength(
         trainingDays = summary.daysCount,
         restDaysPerRotation = summary.program.restDaysPerRotation
@@ -113,9 +113,9 @@ private fun programMeta(summary: ProgramSummary): String {
     val block = BlockType.fromString(summary.program.blockType)
     return buildString {
         append(rotationDays)
-        append("-day rotation · ")
+        append("-day rotation\u00A0· ")
         append(summary.daysCount)
-        append(if (summary.daysCount == 1) " training day · " else " training days · ")
+        append(if (summary.daysCount == 1) " training day\u00A0· " else " training days\u00A0· ")
         append(block.displayName)
         append(" week ")
         append(summary.program.weekInBlock)

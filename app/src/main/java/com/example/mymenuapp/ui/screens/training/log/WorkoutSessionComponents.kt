@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
@@ -181,10 +180,9 @@ internal fun BackupAgeLine(
         // TextBlue, not `primary`: primary measures ~4.4:1 at 11sp, which has no large-text exemption.
         TextButton(onClick = onBackup) {
             Text(
-                "BACK UP",
+                "Back up",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp,
                 color = TextBlue
             )
         }
