@@ -8,13 +8,17 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -77,9 +81,15 @@ internal fun IronLogBottomSheet(
         shape = SheetShape,
         containerColor = SheetContainer,
         scrimColor = SheetScrim,
-        dragHandle = { SheetDragHandle() }
+        dragHandle = { SheetDragHandle() },
+        contentWindowInsets = { WindowInsets.safeDrawing.only(WindowInsetsSides.Top) }
     ) {
-        Column(modifier = Modifier.fillMaxWidth().imePadding()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+        ) {
             if (header != null) {
                 Box(modifier = Modifier.fillMaxWidth().padding(horizontal = SheetGutter).padding(bottom = 12.dp)) {
                     header()
@@ -90,7 +100,7 @@ internal fun IronLogBottomSheet(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .padding(horizontal = SheetGutter)
-                    .then(if (footer == null) Modifier.navigationBarsPadding().padding(bottom = 16.dp) else Modifier)
+                    .then(if (footer == null) Modifier.padding(bottom = 16.dp) else Modifier)
             ) {
                 content()
             }
@@ -99,8 +109,7 @@ internal fun IronLogBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = SheetGutter)
-                        .padding(top = 12.dp, bottom = 16.dp)
-                        .navigationBarsPadding(),
+                        .padding(top = 12.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     content = footer

@@ -1,8 +1,11 @@
 package com.example.mymenuapp
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,14 +30,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+        )
         setContent {
-            // AC10: read here rather than inside IronLogTheme so the theme stays a pure
-            // function of its argument — which is what keeps @Preview and any future
-            // screenshot test able to ask for a specific scheme.
-            //
-            // SYSTEM is the initial value as well as the default: the first frame is drawn
-            // before DataStore answers, and starting on the system's choice means a lifter who
-            // never touched the setting sees no flash at all.
+            // AC10: read here so IronLogTheme stays a pure function of its argument,
+            // keeping @Preview and screenshot tests able to pick a scheme; SYSTEM
+            // avoids a flash before DataStore answers.
             val mode by userPrefsRepository.userPreferencesFlow
                 .map { it.themeMode }
                 .collectAsState(initial = ThemeMode.SYSTEM)
