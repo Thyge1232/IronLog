@@ -115,11 +115,19 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("Block Status").assertIsDisplayed()
         compose.onNodeWithText("RPE\u00A07").assertIsDisplayed()
         compose.onNodeWithText("Total Targets").assertIsDisplayed()
-        compose.onNodeWithText("24 / 100").assertIsDisplayed()
+        compose.onNodeWithText("24 / 26").assertIsDisplayed()
         compose.onAllNodesWithText("sets").onFirst().assertIsDisplayed()
-        compose.onNodeWithText("−76\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("−2\u00A0sets").assertIsDisplayed()
         // uge 1 er referencen — der er ingen baseline linje at vise mod sig selv
         compose.onNodeWithText("Week 1 target", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `kpi total targets excludes muscles without planned volume`() {
+        setContent(weekIndex = 0)
+        // BACK har baseline 10 og target 13, men 0 planlagte sæt; kun CHEST og QUADS tæller.
+        compose.onNodeWithText("24 / 26").assertIsDisplayed()
+        compose.onNodeWithText("24 / 100").assertDoesNotExist()
     }
 
     @Test
@@ -129,9 +137,9 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("Week 1 target", substring = true).assertDoesNotExist()
 
         compose.onNodeWithContentDescription("Next week").performClick()
-        // uge 2 (index 1, ×1.25): planned 24 / target 111, delta -87
-        compose.onNodeWithText("24 / 111").assertIsDisplayed()
-        compose.onNodeWithText("−87\u00A0sets").assertIsDisplayed()
+        // uge 2 (index 1, ×1.25): planned 24 / target 28, delta -4
+        compose.onNodeWithText("24 / 28").assertIsDisplayed()
+        compose.onNodeWithText("−4\u00A0sets").assertIsDisplayed()
         compose.onNodeWithText("Week 1 target: 100\u00A0sets").assertIsDisplayed()
     }
 
@@ -257,8 +265,8 @@ class VolumeCockpitUiStateTest {
     @Config(qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
     fun `the delta badge and baseline line display cleanly when space is tight`() {
         setContent()
-        compose.onNodeWithText("24 / 126").assertIsDisplayed()
-        compose.onNodeWithText("−102\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("24 / 32").assertIsDisplayed()
+        compose.onNodeWithText("−8\u00A0sets").assertIsDisplayed()
         compose.onNodeWithText("Week 1 target: 100\u00A0sets").assertIsDisplayed()
     }
 
@@ -267,8 +275,8 @@ class VolumeCockpitUiStateTest {
     @Config(qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
     fun `the delta badge and baseline line display cleanly when there is room`() {
         setContent()
-        compose.onNodeWithText("24 / 126").assertIsDisplayed()
-        compose.onNodeWithText("−102\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("24 / 32").assertIsDisplayed()
+        compose.onNodeWithText("−8\u00A0sets").assertIsDisplayed()
         compose.onNodeWithText("Week 1 target: 100\u00A0sets").assertIsDisplayed()
     }
 }
