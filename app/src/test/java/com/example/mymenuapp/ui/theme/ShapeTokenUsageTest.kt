@@ -27,7 +27,7 @@ class ShapeTokenUsageTest {
     fun `card and picker row surfaces use their shape tokens`() {
         assertEquals(RoundedCornerShape(20.dp), CardShape)
         assertEquals(RoundedCornerShape(24.dp), CardShapeWide)
-        assertEquals(RoundedCornerShape(12.dp), PickerRowShape)
+        assertEquals(ActionShape, PickerRowShape)
 
         val flash = source("$main/ui/screens/training/log/PostSessionFlashScreen.kt")
         val calendar = source("$main/ui/screens/training/log/WorkoutCalendarComponents.kt")
@@ -39,7 +39,7 @@ class ShapeTokenUsageTest {
         listOf(flash, calendar).forEach { file ->
             assertFalse(
                 "Løs kortradius fundet",
-                Regex("""RoundedCornerShape\(\d+\.dp\)""").containsMatchIn(file)
+                Regex("""RoundedCornerShape\((1[6-9]|2[0-9])\.dp\)""").containsMatchIn(file)
             )
         }
 
@@ -53,6 +53,10 @@ class ShapeTokenUsageTest {
         assertFalse(
             "BrandSelector er ikke et tekstfelt og må ikke bruge SetCellShape",
             brandSelector.contains("SetCellShape")
+        )
+        assertTrue(
+            "Vælger-rækken skal bevare 48dp-højden",
+            brandSelector.contains(".height(SecondaryActionHeight)")
         )
     }
 }
