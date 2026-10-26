@@ -4,11 +4,15 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEffect
+import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEvent
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListScreen
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListUiState
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListViewModel
@@ -16,6 +20,7 @@ import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Rule
@@ -85,7 +90,7 @@ class ProgramListScreenshotTest {
         isLoading = true
     )
 
-    private fun render(dark: Boolean, state: TrainingProgramListUiState) {
+    private fun render(dark: Boolean, state: TrainingProgramListUiState): TrainingProgramListViewModel {
         val viewModel = mockk<TrainingProgramListViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(state)
         every { viewModel.effect } returns emptyFlow<TrainingProgramListEffect>()
@@ -100,6 +105,7 @@ class ProgramListScreenshotTest {
                 )
             }
         }
+        return viewModel
     }
 
     private fun capture(name: String, dark: Boolean, state: TrainingProgramListUiState) {
@@ -144,4 +150,21 @@ class ProgramListScreenshotTest {
     @Test
     fun `program list populated dark`() =
         capture("program-list-populated-dark", dark = true, state = populatedState)
+
+    @Test
+    fun `program list edit program only exists in the open menu`() {
+        val viewModel = render(dark = false, state = populatedState)
+
+        compose.onAllNodesWithText("Edit program").assertCountEquals(0)
+        compose.onAllNodesWithText("Continue").assertCountEquals(1)
+
+        compose.onNodeWithContentDescription(
+            "More options for Upper/Lower Bench Specialization"
+        ).performClick()
+
+        compose.onAllNodesWithText("Edit program").assertCountEquals(1)
+        compose.onNodeWithText("Edit program").performClick()
+
+        verify { viewModel.onEvent(TrainingProgramListEvent.OnEditProgram(1L)) }
+    }
 }
