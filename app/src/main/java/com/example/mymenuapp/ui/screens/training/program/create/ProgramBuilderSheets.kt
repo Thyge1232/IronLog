@@ -160,7 +160,7 @@ internal fun ProgressionStrategySheet(
                 .padding(top = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            SheetGroupLabel("FOLLOWS THE BLOCK")
+            SheetGroupLabel("Follows the block")
             BlockDefaultCard(
                 selected = currentPreset == ProgressionPreset.BLOCK_DEFAULT,
                 onClick = {
