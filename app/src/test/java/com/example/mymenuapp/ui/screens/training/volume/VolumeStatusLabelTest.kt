@@ -1,6 +1,11 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.volume.ChainOperator
 import com.example.mymenuapp.domain.volume.EffectiveWeeklyTarget
+import com.example.mymenuapp.domain.volume.LedgerRow
+import com.example.mymenuapp.domain.volume.VolumeChain
+import com.example.mymenuapp.domain.volume.VolumeTolerance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,4 +60,32 @@ class VolumeStatusLabelTest {
         assertTrue(volumeBarFillFraction(12, 16) < 0.8f)
         assertEquals(1f, volumeBarFillFraction(40, 16))
     }
+
+    @Test fun `et LedgerRow med target over nul faar to forskellige baandkanter`() {
+        val row = ledgerRow(planned = 25, target = 25)
+        val edges = volumeBandEdges(row.chain.target)
+        assertTrue(edges.left > 0f)
+        assertTrue(edges.right > edges.left)
+        assertTrue(edges.right <= 1f)
+        assertEquals(0.64f, edges.left, 0.0001f)
+        assertEquals(0.96f, edges.right, 0.0001f)
+    }
+
+    private fun ledgerRow(planned: Int, target: Int): LedgerRow = LedgerRow(
+        muscle = MuscleGroup.CHEST,
+        baseline = target,
+        isDefaultBaseline = true,
+        chain = VolumeChain(
+            baseline = target,
+            factors = emptyList(),
+            rawProduct = target.toFloat(),
+            target = target,
+            operator = ChainOperator.EXACT,
+            clampVerdict = EffectiveWeeklyTarget.ClampVerdict.NONE
+        ),
+        planned = planned,
+        suppliers = emptyList(),
+        status = VolumeTolerance.statusFor(planned, target),
+        deltaPercent = 0
+    )
 }
