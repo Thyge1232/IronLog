@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
@@ -136,10 +138,7 @@ internal fun BrandPickerBottomSheet(
                     items(variants, key = { it.exercise.id }) { variant ->
                         val brandName = variant.exercise.brand?.ifBlank { "Standard / custom" }
                             ?: "Standard / custom"
-                        val supporting = listOfNotNull(
-                            variant.exercise.equipment?.displayName(),
-                            "${fmtInc(variant.exercise.preferredIncrementKg)} kg"
-                        ).joinToString(" · ")
+                        val supporting = variant.exercise.equipment?.displayName()
                         val isFav = variant.exercise.id in favoriteIds
                         val isPicked = isSelecting && variant.exercise.id in selectedIds
                         var showBrandMenu by remember { mutableStateOf(false) }
@@ -174,6 +173,16 @@ internal fun BrandPickerBottomSheet(
                                     Text(text = brandName)
                                 }
                             }
+                            Text(
+                                text = "${fmtInc(variant.exercise.preferredIncrementKg)} kg",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.End,
+                                maxLines = 1,
+                                // B9-09: fast kolonne. "1.25 kg" måler 56,7dp ved fontScale 1,3
+                                // (bodySmall 13sp·500, tabular tal), så 56dp klippede; 60dp er fast.
+                                modifier = Modifier.widthIn(min = 60.dp)
+                            )
                             Box {
                                 RowTrailingIconButton(
                                     onClick = { showBrandMenu = true },

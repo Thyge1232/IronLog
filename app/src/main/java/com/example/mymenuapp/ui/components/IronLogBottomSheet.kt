@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +55,7 @@ import com.composables.icons.lucide.X
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetGutter
@@ -181,6 +184,13 @@ internal fun IronLogSelectableRow(
             .heightIn(min = 56.dp)
             .clip(SheetSectionShape)
             .background(if (selected) colors.primaryContainer else Color.Transparent)
+            .then(
+                if (selected) {
+                    Modifier.border(BorderStroke(1.dp, SelectedOutline), SheetSectionShape)
+                } else {
+                    Modifier
+                }
+            )
             .selectable(
                 selected = selected,
                 role = role,

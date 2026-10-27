@@ -50,6 +50,7 @@ import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.nestedTreeLine
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -252,16 +253,18 @@ fun ExerciseLibraryRow(
         }
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (isFavorite) {
-                Icon(
-                    Icons.Default.Star,
-                    // LB2: not null — stjernen bærer favorit-tilstand, ikke dekoration.
-                    contentDescription = "Favourite",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(4.dp))
+            Box(modifier = Modifier.size(14.dp)) {
+                if (isFavorite) {
+                    Icon(
+                        Icons.Default.Star,
+                        // LB2: not null — stjernen bærer favorit-tilstand, ikke dekoration.
+                        contentDescription = "Favourite",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
+            Spacer(Modifier.width(4.dp))
             RowTitle(
                 primaryText,
                 fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight.Bold
@@ -316,7 +319,7 @@ internal fun SelectionIndicator(
                 .size(20.dp)
                 .border(
                     width = 2.dp,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary
+                    color = if (isSelected) SelectedOutline
                     else MaterialTheme.colorScheme.onSurfaceVariant,
                     shape = CircleShape
                 ),
@@ -326,7 +329,7 @@ internal fun SelectionIndicator(
                 Box(
                     modifier = Modifier
                         .size(10.dp)
-                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        .background(SelectedOutline, CircleShape)
                 )
             }
         }
@@ -338,7 +341,8 @@ internal fun SelectionIndicator(
                     .background(
                         MaterialTheme.colorScheme.primaryContainer,
                         MaterialTheme.shapes.small
-                    ),
+                    )
+                    .border(1.dp, SelectedOutline, MaterialTheme.shapes.small),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -375,7 +379,7 @@ private fun FlatVariantGroupRow(
     onClick: () -> Unit
 ) {
     val equipName = group.equipment?.displayName()
-    val brandsPart = if (equipName != null) "$equipName · ${group.variants.size}\u00A0brands"
+    val brandsPart = if (equipName != null) "${group.variants.size}\u00A0brands · $equipName"
     else "${group.variants.size}\u00A0brands"
     val subtitle = if (selectedCount > 0) "$brandsPart · $selectedCount\u00A0selected" else brandsPart
 
@@ -406,15 +410,17 @@ private fun FlatVariantGroupRow(
         }
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (isFavorite) {
-                Icon(
-                    Icons.Default.Star,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(4.dp))
+            Box(modifier = Modifier.size(14.dp)) {
+                if (isFavorite) {
+                    Icon(
+                        Icons.Default.Star,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
+            Spacer(Modifier.width(4.dp))
             RowTitle(group.name, fontWeight = FontWeight.Bold)
         }
         RowSubtitle(subtitle)
