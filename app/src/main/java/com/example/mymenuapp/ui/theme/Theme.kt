@@ -375,6 +375,23 @@ val MenuBorder: BorderStroke
 val ControlBorderStroke: BorderStroke
     @Composable get() = BorderStroke(1.dp, ControlBorder)
 
+// Semantiske kontrolroller; paletten er uændret (docs/redesign/owner_decisions.md #70).
+val ControlOutline: Color
+    @Composable get() = MaterialTheme.colorScheme.outline
+
+val SelectedOutline: Color
+    @Composable get() = MaterialTheme.colorScheme.primary
+
+val CardBorder: Color
+    @Composable get() = MaterialTheme.colorScheme.outlineVariant
+
+// #C62828: 5,62:1 med hvid; 3,28:1 mod mørk surface; 2,53:1 mod mørk dialogflade (surfaceContainerHigh).
+val DestructiveFill = Color(0xFFC62828)
+val OnDestructiveFill = Color.White
+
+val WarningIndicator: Color
+    @Composable get() = warning
+
 
 /** Kortskygge: kun lyst tema. Se DESIGN.md Elevation. */
 val CardShadowElevation: Dp

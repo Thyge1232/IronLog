@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
+import com.example.mymenuapp.ui.theme.ControlOutline
 import com.example.mymenuapp.ui.theme.InputShape
 
 @Composable
@@ -24,7 +25,7 @@ private fun ironLogTextFieldColors(emphasizedBorder: Boolean): TextFieldColors {
         disabledContainerColor = container,
         focusedBorderColor = MaterialTheme.colorScheme.primary,
         unfocusedBorderColor = if (emphasizedBorder) Color.Transparent
-        else MaterialTheme.colorScheme.outlineVariant,
+        else ControlOutline,
         errorBorderColor = MaterialTheme.colorScheme.error
     )
 }
