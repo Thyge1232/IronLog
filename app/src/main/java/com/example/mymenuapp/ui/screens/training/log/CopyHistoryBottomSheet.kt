@@ -153,8 +153,8 @@ internal fun sessionMetaLabel(session: PlannedWorkout, stats: SessionStats?): St
     val duration = session.durationMinutes?.takeIf { it > 0 }?.let {
         if (it < 60) "$it min" else String.format(Locale.US, "%d:%02d h", it / 60, it % 60)
     }
-    val volume = stats?.totalVolumeKg?.takeIf { it > 0.0 }?.let {
-        "${formatCount(it.roundToInt())} kg"
+    val volume = stats?.totalVolumeKg?.roundToInt()?.takeIf { it > 0 }?.let {
+        "${formatCount(it)} kg"
     }
     return listOfNotNull(exercises, duration, volume).joinToString(" · ").ifBlank { null }
 }

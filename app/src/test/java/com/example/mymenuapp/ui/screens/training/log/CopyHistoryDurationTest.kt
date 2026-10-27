@@ -46,6 +46,8 @@ class CopyHistoryDurationTest {
     fun `unknown fields are omitted instead of shown as zero`() {
         assertNull(sessionMetaLabel(session(null), null))
         assertNull(sessionMetaLabel(session(0), SessionStats(exerciseCount = 0, totalVolumeKg = 0.0)))
+        // Volumen under 0,5 kg runder til 0 og må ikke blive "0 kg".
+        assertNull(sessionMetaLabel(session(null), SessionStats(exerciseCount = 0, totalVolumeKg = 0.4)))
     }
 
     @Test
