@@ -1,8 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import com.example.mymenuapp.ui.theme.TextBlue
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,51 +7,42 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Today
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.signalPalette
 
 enum class AdjustType { WEIGHT, REPS, RPE }
 
+/** Én fyldt CTA med resten som tekstlinks; rækkefølgen ejes af kalderen, stilen af layoutet. */
 @Composable
-fun EmptyStateLayout(
+internal fun EmptyStateLayout(
     title: String,
     subtitle: String?,
     primaryButtonText: String,
     onPrimaryClick: () -> Unit,
-    secondaryButton1Text: String,
-    onSecondary1Click: () -> Unit,
-    secondaryButton2Text: String,
-    onSecondary2Click: () -> Unit,
-    secondaryButton3Text: String? = null,
-    secondaryButton3Icon: ImageVector? = null,
-    onSecondary3Click: (() -> Unit)? = null,
+    links: List<EmptyStateLink>,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -93,42 +81,26 @@ fun EmptyStateLayout(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        IronLogSecondaryButton(
-            text = secondaryButton1Text,
-            icon = Icons.Default.Refresh,
-            onClick = onSecondary1Click,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        IronLogSecondaryButton(
-            text = secondaryButton2Text,
-            icon = Icons.AutoMirrored.Filled.List,
-            onClick = onSecondary2Click,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-        )
-        if (secondaryButton3Text != null && onSecondary3Click != null) {
-            Spacer(modifier = Modifier.height(12.dp))
-            IronLogSecondaryButton(
-                text = secondaryButton3Text,
-                icon = secondaryButton3Icon ?: Icons.Default.Today,
-                onClick = onSecondary3Click,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-            )
+        Spacer(modifier = Modifier.height(8.dp))
+        links.forEach { link ->
+            TextButton(
+                onClick = link.onClick,
+                modifier = Modifier.heightIn(min = SecondaryActionHeight),
+                colors = ButtonDefaults.textButtonColors(contentColor = TextBlue)
+            ) {
+                Text(
+                    text = link.text,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
 
+internal data class EmptyStateLink(val text: String, val onClick: () -> Unit)
 
-// #15: PR = celebration, not selection: 2dp SUCCESS border + trophy glyph, text onSurface (K12).
-
-/** PR-06: Backup-stale status (Fresh <7d, Warning 7-29d, Critical >=30d). */
+/** PR-06: RECENT <14 dage, DUE 14-29, OVERDUE 30-89, CRITICAL ≥90. */
 internal enum class BackupAge { RECENT, DUE, OVERDUE, CRITICAL, NEVER }
 
 internal const val BACKUP_DUE_DAYS = 14L
@@ -159,16 +131,20 @@ internal fun BackupAgeLine(
     nowMillis: Long = System.currentTimeMillis()
 ) {
     val age = remember(lastBackupAt, nowMillis) { backupAge(lastBackupAt, nowMillis) }
-    if (age == BackupAge.RECENT) return
+    val days = lastBackupAt?.let { backupAgeDays(it, nowMillis) }
+    // Kun dagen selv er en bekræftelse; 1-13 dage gamle backups tier stille som før.
+    if (age == BackupAge.RECENT && days != 0L) return
+    val justBackedUp = age == BackupAge.RECENT
     // B12-09: the word carries the state; colour alone is not a message.
-    val color = when (age) {
-        BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
-        BackupAge.OVERDUE -> signalPalette(SignalRole.WARNING).base
+    val color = when {
+        justBackedUp -> MaterialTheme.colorScheme.onTertiaryContainer
+        age == BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
+        age == BackupAge.OVERDUE -> signalPalette(SignalRole.WARNING).base
         else -> signalPalette(SignalRole.DANGER).base
     }
-    val days = lastBackupAt?.let { backupAgeDays(it, nowMillis) }
     val text = when {
         lastBackupAt == null -> "No backup taken"
+        justBackedUp -> "Last backup today"
         age == BackupAge.DUE -> "Last backup $days days ago · due soon"
         else -> "Last backup $days days ago · overdue"
     }
@@ -178,7 +154,7 @@ internal fun BackupAgeLine(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = Icons.Default.Warning,
+            imageVector = if (justBackedUp) Icons.Default.Check else Icons.Default.Warning,
             contentDescription = null,
             tint = color,
             modifier = Modifier.size(14.dp)

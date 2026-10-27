@@ -22,7 +22,7 @@ class BackupAgeTest {
     }
 
     @Test
-    fun `a backup taken today is recent and draws nothing`() {
+    fun `a backup taken today is recent`() {
         assertEquals(BackupAge.RECENT, ageAfter(0))
     }
 

@@ -395,6 +395,10 @@ class WorkoutSessionScreenshotTest {
         capture("workout-session-empty-dark", dark = true, state = emptyPageState, isToday = false)
 
     @Test
+    fun `workout session empty light`() =
+        capture("workout-session-empty-light", dark = false, state = emptyPageState, isToday = false)
+
+    @Test
     fun `workout session per side dark`() = capture(
         "workout-session-per-side-dark",
         dark = true,
