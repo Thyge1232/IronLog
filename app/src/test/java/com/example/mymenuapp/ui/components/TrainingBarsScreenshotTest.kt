@@ -44,7 +44,7 @@ class TrainingBarsScreenshotTest {
 
     private val today = LocalDate.of(2026, 10, 23)
 
-    private fun capture(name: String, dark: Boolean, content: @Composable () -> Unit) {
+    private fun capture(name: String, dark: Boolean, verify: () -> Unit = {}, content: @Composable () -> Unit) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -53,21 +53,35 @@ class TrainingBarsScreenshotTest {
             }
         }
         compose.waitForIdle()
+        verify()
         captureScreenRoboImage("src/test/screenshots/$name.png")
     }
 
     @Test
-    fun `date strip light`() = capture("k1-datestrip-light", dark = false) { DateStripSample() }
+    fun `date strip light`() = capture("k1-datestrip-light", dark = false, verify = ::assertTodaySelected) {
+        DateStripSample()
+    }
 
     @Test
-    fun `date strip dark`() = capture("k1-datestrip-dark", dark = true) { DateStripSample() }
+    fun `date strip dark`() = capture("k1-datestrip-dark", dark = true, verify = ::assertTodaySelected) {
+        DateStripSample()
+    }
+
+    // Tavlen viser valgt = i dag, så "Today"-label og cirkel peger på samme dato.
+    private fun assertTodaySelected() {
+        compose.onNodeWithContentDescription("Fri 23, today").assertIsSelected()
+        compose.onNode(
+            hasContentDescription("Fri 23, today") and
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected")
+        ).assertExists()
+    }
 
     @Test
     fun `date strip marks today and the selected day differently`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    DateStripSample()
+                    DateStripSample(selectedDate = today.plusDays(1))
                 }
             }
         }
@@ -83,7 +97,7 @@ class TrainingBarsScreenshotTest {
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    DateStripSample()
+                    DateStripSample(selectedDate = today.plusDays(1))
                 }
             }
         }
@@ -116,10 +130,10 @@ class TrainingBarsScreenshotTest {
     fun `muscle bar dark`() = capture("k1-musclebar-dark", dark = true) { MuscleBarSample() }
 
     @Composable
-    private fun DateStripSample() {
+    private fun DateStripSample(selectedDate: LocalDate = today) {
         DateStrip(
             today = today,
-            selectedDate = today.plusDays(1),
+            selectedDate = selectedDate,
             dayLabels = mapOf(
                 today.minusDays(4) to DayLabel(dayType = "Push A", isCompleted = true),
                 today.minusDays(3) to DayLabel(dayType = "Pull A", isCompleted = false),

@@ -62,6 +62,7 @@ class CopyHistoryScreenshotTest {
     fun `copy history light`() {
         show(dark = false)
         compose.onNodeWithText("Pick a completed session to copy into Sat, Oct 24").assertExists()
+        compose.onNodeWithText("Copy to Sat, Oct 24").assertDoesNotExist()
         capture("copy-history-light")
     }
 
@@ -74,14 +75,21 @@ class CopyHistoryScreenshotTest {
     @Test
     fun `copy history expanded light`() {
         show(dark = false)
-        compose.onNodeWithText("Fri, Oct 16 · Push A").performClick()
+        expandAndAwaitCopyButton("Fri, Oct 16 · Push A")
         capture("copy-history-expanded-light")
     }
 
     @Test
     fun `copy history expanded dark`() {
         show(dark = true)
-        compose.onNodeWithText("Fri, Oct 16 · Push A").performClick()
+        expandAndAwaitCopyButton("Fri, Oct 16 · Push A")
         capture("copy-history-expanded-dark")
+    }
+
+    // AnimatedVisibility expanderer over flere frames; uden clock-advance fanges collapsed-tilstanden.
+    private fun expandAndAwaitCopyButton(row: String) {
+        compose.onNodeWithText(row).performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNodeWithText("Copy to Sat, Oct 24").assertExists()
     }
 }
