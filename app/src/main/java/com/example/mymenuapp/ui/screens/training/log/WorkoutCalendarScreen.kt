@@ -205,7 +205,7 @@ fun WorkoutCalendarScreen(
     LaunchedEffect(Unit) {
         viewModel.setDeletedEvent.collect { payload ->
             val result = snackbarHostState.showSnackbar(
-                message = "Set deleted",
+                message = setDeletedMessage(payload, pageCache[payload.date]?.exercises.orEmpty()),
                 actionLabel = "Undo",
                 duration = SnackbarDuration.Short
             )
@@ -858,6 +858,16 @@ private fun JumpToDateDialog(
             }
         }
     }
+}
+
+/** §3-B2f: one set is not identifiable without its exercise and set number. */
+internal fun setDeletedMessage(payload: SetUndoPayload, exercises: List<ExerciseWithSets>): String {
+    val name = exercises
+        .firstOrNull { it.exercise.id == payload.deletedSet.plannedExerciseId }
+        ?.template?.name
+        ?.takeIf { it.isNotBlank() }
+    val setNumber = payload.deletedSet.setNumber
+    return if (name == null) "Set $setNumber deleted" else "$name · set $setNumber deleted"
 }
 
 private const val MILLIS_PER_DAY = 86_400_000L

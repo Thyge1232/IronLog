@@ -95,16 +95,20 @@ class ProgressionPresetTagTest {
     )
 
     @Test
-    fun `both cards draw the preset tag with the same colour role and text style`() {
+    fun `both cards draw the preset with the same colour role, each in its own text style`() {
         var tagTextColor: Color? = null
         var labelSmallFontSize: TextUnit? = null
         var labelSmallFontWeight: FontWeight? = null
+        var bodySmallFontSize: TextUnit? = null
+        var bodySmallFontWeight: FontWeight? = null
 
         compose.setContent {
             IronLogTheme {
                 tagTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                 labelSmallFontSize = MaterialTheme.typography.labelSmall.fontSize
                 labelSmallFontWeight = MaterialTheme.typography.labelSmall.fontWeight
+                bodySmallFontSize = MaterialTheme.typography.bodySmall.fontSize
+                bodySmallFontWeight = MaterialTheme.typography.bodySmall.fontWeight
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.fillMaxSize()) {
                         ExerciseSlotCard(
@@ -149,10 +153,12 @@ class ProgressionPresetTagTest {
         assertEquals("Library card must use onSurfaceVariant", tagTextColor, styles[1].color)
         assertEquals(styles[0].color, styles[1].color)
         // Tavlen: 650, som labelSmall selv bærer; mærket må ikke overskrive vægten.
+        // §3-B2a: kun builder-kortet har et interaktivt tag. Log-kortet viser preset som ren label
+        // i kortets metatekst (bodySmall), samme stil som i det sammenklappede kort.
         assertEquals("Builder card must keep the labelSmall weight", labelSmallFontWeight, styles[0].fontWeight)
-        assertEquals("Library card must keep the labelSmall weight", labelSmallFontWeight, styles[1].fontWeight)
         assertEquals(labelSmallFontSize, styles[0].fontSize)
-        assertEquals(labelSmallFontSize, styles[1].fontSize)
+        assertEquals("Library card label must use bodySmall", bodySmallFontWeight, styles[1].fontWeight)
+        assertEquals(bodySmallFontSize, styles[1].fontSize)
     }
 
     @Test

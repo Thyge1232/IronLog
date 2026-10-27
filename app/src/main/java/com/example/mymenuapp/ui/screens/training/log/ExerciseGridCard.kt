@@ -17,8 +17,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -55,7 +53,6 @@ import com.example.mymenuapp.domain.PlateCalculator
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
-import com.example.mymenuapp.ui.components.ProgressionPresetTag
 import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.components.RowInstruction
 import com.example.mymenuapp.ui.components.RowMeta
@@ -163,12 +160,15 @@ fun ExerciseGridCard(
             null
         } else {
             val breakdown = PlateCalculator.calculate(targetWeightKg)
-            val plateText = breakdown.perSideKg.joinToString(" · ") { formatWeight(it) }
-            val remainderText = breakdown.remainderPerSideKg.takeIf { it > 0.0 }
-                ?.let { "+ ${formatWeight(it)} kg" }
-            "Per side " + listOfNotNull(plateText.takeIf { it.isNotEmpty() }, remainderText)
-                .joinToString(" ")
+            val perSide = breakdown.perSideKg.map { formatWeight(it) } +
+                breakdown.remainderPerSideKg.takeIf { it > 0.0 }
+                    ?.let { listOf(formatWeight(it)) }.orEmpty()
+            perSide.joinToString(" + ") + " kg/side"
         }
+    }
+    // B2-02: last completed set from `history`, which holds only the most recent earlier workout.
+    val lastLine = remember(item.history) {
+        item.history.lastOrNull()?.let { "Last ${formatWeight(it.weight)}×${it.reps}" }
     }
     val nextSessionDisplay = remember(
         isReadOnly, item.exercise.nextSessionTargetWeight, item.exercise.nextSessionTargetReps,
@@ -304,6 +304,7 @@ fun ExerciseGridCard(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
+                                    lastLine?.let { RowMeta(it) }
                                 }
                             }
                         }
@@ -339,9 +340,16 @@ fun ExerciseGridCard(
                     }
                 }
                 if (isExpanded) {
+                    // §3-B2a: preset is a label, not a button — same form as the collapsed card.
                     presetLabel?.let {
                         Spacer(Modifier.width(8.dp))
-                        ProgressionPresetTag(label = it, onClick = null)
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     Spacer(Modifier.width(4.dp))
                     Box {
@@ -575,11 +583,9 @@ private fun ExerciseNoteLine(note: String) {
 
 @Composable
 private fun ExerciseSetCounterBadge(done: Int, total: Int, modifier: Modifier = Modifier) {
-    val (palette, icon) = when {
-        done >= total -> signalPalette(SignalRole.SUCCESS) to Icons.Default.CheckCircle
-        done > 0 -> signalPalette(SignalRole.WARNING) to Icons.Default.Circle
-        else -> null to null
-    }
+    // B13-09: a check alone once every set is logged; the count only while sets remain.
+    val isComplete = done >= total
+    val palette = if (isComplete) signalPalette(SignalRole.SUCCESS) else null
     val contentColor = palette?.onTint ?: MaterialTheme.colorScheme.onSurfaceVariant
 
     Surface(
@@ -587,26 +593,26 @@ private fun ExerciseSetCounterBadge(done: Int, total: Int, modifier: Modifier = 
         color = palette?.tint ?: MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = MaterialTheme.shapes.small
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .padding(horizontal = 8.dp, vertical = 4.dp)
                 .clearAndSetSemantics { contentDescription = "$done of $total sets logged" }
         ) {
-            if (icon != null) {
+            if (isComplete) {
                 Icon(
-                    imageVector = icon,
+                    imageVector = Icons.Default.Check,
                     contentDescription = null,
                     tint = contentColor,
-                    modifier = Modifier.size(if (done >= total) 16.dp else 12.dp)
+                    modifier = Modifier.size(16.dp)
                 )
-                Spacer(Modifier.width(4.dp))
+            } else {
+                Text(
+                    text = "$done/$total",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = contentColor
+                )
             }
-            Text(
-                text = "$done/$total",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = contentColor
-            )
         }
     }
 }
