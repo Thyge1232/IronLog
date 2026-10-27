@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -65,6 +64,7 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.composables.icons.lucide.ArrowLeftRight
+import com.composables.icons.lucide.CircleMinus
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.Trash2
@@ -376,7 +376,7 @@ fun ExerciseGridCard(
                                     text = { Text("Remove sets") },
                                     leadingIcon = {
                                         Icon(
-                                            Icons.Default.RemoveCircleOutline,
+                                            Lucide.CircleMinus,
                                             null,
                                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                             modifier = Modifier.size(18.dp)
@@ -476,7 +476,9 @@ fun ExerciseGridCard(
                         }
                     }
                     item.exercise.notes?.takeIf { it.isNotBlank() }?.let { ExerciseNoteLine(it) }
-                    if (!isReadOnly) {
+                    // Done maa aldrig mangle: den kan aabne slette-tilstand fra menuen i en laast,
+                    // redigerbar session, hvor Add set-rækken ellers er skjult.
+                    if (!isReadOnly || isDeleteMode) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
