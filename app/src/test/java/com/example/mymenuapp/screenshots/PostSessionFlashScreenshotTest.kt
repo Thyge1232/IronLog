@@ -200,7 +200,8 @@ class PostSessionFlashScreenshotTest {
         render(dark = false)
 
         compose.onAllNodesWithText("+3.9 kg", useUnmergedTree = true).assertCountEquals(1)
-        compose.onAllNodesWithText("−7.9 kg", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("vs all-time best −7.9 kg", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithText("−7.9 kg", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText("Block best, not all-time.", useUnmergedTree = true).assertExists()
 
         compose.onNodeWithText("session 1 of 5", useUnmergedTree = true).assertExists()
@@ -263,9 +264,12 @@ class PostSessionFlashScreenshotTest {
         compose.onNodeWithText("Bench Press", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("102.5 kg × 5 @ 7", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Back Squat", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("120 kg × 5 @ 7", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithText("No change — RPE missing", useUnmergedTree = true)
+        compose.onNodeWithText("120 kg × 5", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("120 kg × 5 @ 7", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
             .assertCountEquals(1)
+        compose.onAllNodesWithText("No change — RPE missing", useUnmergedTree = true)
+            .assertCountEquals(0)
     }
 
     @Test
@@ -273,7 +277,8 @@ class PostSessionFlashScreenshotTest {
         render(dark = false, targets = nextTargets.take(1))
 
         compose.onNodeWithText("Next session", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithText("No change — RPE missing", useUnmergedTree = true)
+        compose.onNodeWithText("102.5 kg × 5 @ 7", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
             .assertCountEquals(0)
     }
 }

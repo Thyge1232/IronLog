@@ -385,7 +385,7 @@ fun PostSessionFlashScreen(
                                     text = selectionReason,
                                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
                                     fontWeight = FontWeight.Bold,
-                                    color = if (delta > 0.0 && isNonTestingPhase) signalPalette(SignalRole.SUCCESS).onTint
+                                    color = if (delta > 0.0 && isNonTestingPhase) MaterialTheme.colorScheme.onTertiaryContainer
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(hero, style = MaterialTheme.typography.titleMedium,
@@ -414,24 +414,12 @@ fun PostSessionFlashScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = "vs all-time best",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    KgDeltaChip(
-                                        text = formatSignedKg(allTimeForHero.deltaKg),
-                                        role = if (allTimeForHero.deltaKg > 0.0) SignalRole.SUCCESS
-                                        else SignalRole.NEUTRAL
-                                    )
-                                }
+                                Text(
+                                    text = "vs all-time best ${formatSignedKg(allTimeForHero.deltaKg)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2
+                                )
                             }
                         }
 
@@ -623,7 +611,11 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "${formatWeight(target.weight)} kg × ${target.reps} @ ${formatRpe(target.rpe)}",
+                    text = if (target.isRpeMissing) {
+                        "${formatWeight(target.weight)} kg × ${target.reps}"
+                    } else {
+                        "${formatWeight(target.weight)} kg × ${target.reps} @ ${formatRpe(target.rpe)}"
+                    },
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -632,7 +624,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
             }
             if (target.isRpeMissing) {
                 Text(
-                    text = "No change — RPE missing",
+                    text = "Held — RPE missing on the working set",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
