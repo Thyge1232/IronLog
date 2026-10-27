@@ -2,6 +2,7 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -42,7 +43,7 @@ class SettingsScreenshotTest {
                 restTimerSeconds = 120,
                 isTimerSoundEnabled = false,
                 isTimerBeepEnabled = true,
-                themeMode = ThemeMode.DARK,
+                themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT,
                 lastBackupAt = 1_792_756_800_000L
             )
         )
@@ -61,13 +62,17 @@ class SettingsScreenshotTest {
         }
     }
 
-    private fun capture(name: String, dark: Boolean) {
+    private fun capture(name: String, dark: Boolean, verify: () -> Unit = {}) {
         setContent(dark = dark)
+        verify()
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
     @Test
-    fun `settings light`() = capture("settings-light", dark = false)
+    fun `settings light`() = capture("settings-light", dark = false) {
+        compose.onNodeWithText("Light").assertIsSelected()
+        compose.onNodeWithText("Dark").assertIsNotSelected()
+    }
 
     @Test
     fun `settings dark`() = capture("settings-dark", dark = true)
