@@ -300,8 +300,13 @@ fun ProgramBuilderContent(
     val showAddFab = uiState.activeInput == null && !showSaveFab &&
         selectedDay != null && selectedDay.exercises.isNotEmpty()
     val fabVisible = showSaveFab || showAddFab
-    val showCreateBar = !uiState.isEditMode && uiState.activeInput == null
+    // With no days both the bottom bar's Save and the panel's Add day would be filled primaries;
+    // only Add day is actionable, so the bar is hidden (as the Programs list hides its FAB when
+    // empty, #67: one filled primary per screen).
+    val showCreateBar = !uiState.isEditMode && uiState.activeInput == null &&
+        uiState.days.isNotEmpty()
     val hasExercises = remember(uiState.days) { uiState.days.any { it.exercises.isNotEmpty() } }
+    // "empty_days" cannot coexist with exercise cards, so it is not counted in the offset.
     val exerciseCardOffset = 1 + if (hasExercises) 1 else 0
     LaunchedEffect(uiState.activeInput) {
         uiState.activeInput?.let { target ->
@@ -511,7 +516,7 @@ fun ProgramBuilderContent(
                     )
                 }
 
-                if (uiState.days.isEmpty()) {
+                if (!uiState.isLoading && uiState.days.isEmpty()) {
                     item(key = "empty_days") {
                         EmptyStateCompact(
                             title = "No days yet",
