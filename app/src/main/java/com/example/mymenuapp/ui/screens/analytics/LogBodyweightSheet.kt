@@ -42,6 +42,7 @@ import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.formatComputedKg
+import com.example.mymenuapp.ui.components.formatSignedDecimal
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -50,6 +51,9 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToLong
+
+/** Neutral startvægt, når dagens vejning ikke er logget; stepperne justerer derfra. */
+private const val DEFAULT_BODYWEIGHT_KG = 80.0
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,18 +66,15 @@ fun LogBodyweightSheet(
 ) {
     val haptic = LocalHapticFeedback.current
     var selectedDate by rememberSaveable { mutableStateOf(today) }
-    var weightKg by rememberSaveable {
-        mutableDoubleStateOf(
-            if (latestBodyweight != null && latestBodyweight > 0f) {
-                (latestBodyweight * 10.0).roundToLong() / 10.0
-            } else {
-                80.0
-            }
-        )
+    // Bevidst neutral start: seneste vejning er ikke dagens vægt, og et tryk på Save må ikke logge den igen.
+    var weightKg by rememberSaveable { mutableDoubleStateOf(DEFAULT_BODYWEIGHT_KG) }
+    val latestSummary = when {
+        latestBodyweight == null || latestBodyweight <= 0f ->
+            if (selectedDate == today) "Not logged today" else null
+        selectedDate == today ->
+            "Not logged today · last ${formatComputedKg(latestBodyweight.toDouble())} kg"
+        else -> "Last ${formatComputedKg(latestBodyweight.toDouble())} kg"
     }
-    val latestSummary = if (latestBodyweight != null && latestBodyweight > 0f) {
-        "Latest: ${formatComputedKg(latestBodyweight.toDouble())} kg"
-    } else null
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -201,7 +202,7 @@ fun LogBodyweightSheet(
                     ) {
                         val steppers = listOf(-1.0, -0.1, 0.1, 1.0)
                         steppers.forEach { step ->
-                            val label = if (step > 0) "+${formatComputedKg(step)}" else formatComputedKg(step)
+                            val label = formatSignedDecimal(step)
                             val stepMagnitude = formatComputedKg(kotlin.math.abs(step))
                             val description = if (step > 0) "Increase bodyweight by $stepMagnitude kg" else "Decrease bodyweight by $stepMagnitude kg"
                             IronLogTertiaryButton(
