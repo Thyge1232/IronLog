@@ -68,7 +68,6 @@ import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.SetCellShape
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.TouchRole
-import com.example.mymenuapp.ui.theme.activeCell
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.StateFlow
 
@@ -76,18 +75,23 @@ internal val SetLabelColumnWidth = 72.dp
 internal val SetGridGap = 8.dp
 internal val CheckColumnWidth = 56.dp
 internal val SetActionPillMinWidth = 144.dp
-private val NextSetMarkerWidth = 3.dp
-private val NextSetMarkerHeight = 32.dp
+private val NextSetMarkerSize = 6.dp
 
-/** Markøren har ingen synlig tekst; denne label er dens eneste semantik (læses også af tests). */
+/** Markøren er en prik uden synlig tekst; denne label er dens eneste semantik (læses også af tests). */
 internal const val NextSetMarkerDescription = "Next set"
 
-/** Aktiv-felt-tilstanden (24sp, tint og ring) kræver et åbent input; næste-sæt-markøren er ren rækkeflade. */
-internal fun setRowStatus(isCompleted: Boolean, isEditing: Boolean): SetStatus = when {
-    isCompleted -> SetStatus.Done
-    isEditing -> SetStatus.Active
-    else -> SetStatus.Planned
-}
+/** Tom værdi vises som metadata, ikke som et nul eller en kort bindestreg (§3-B2b). */
+internal const val EmptyCellValue = "—"
+
+/** Kontrolkolonnen viser kun gennemført; aktivt felt markeres af cellens ring, ikke af en blå statusring. */
+internal fun setRowStatus(isCompleted: Boolean): SetStatus =
+    if (isCompleted) SetStatus.Done else SetStatus.Planned
+
+/** Blå er forbeholdt ringen og prikken; sætnummeret er neutralt i både aktiv og planlagt række. */
+@Composable
+internal fun setRowLabelColor(isHighlighted: Boolean): Color =
+    if (isHighlighted) MaterialTheme.colorScheme.onSurface
+    else MaterialTheme.colorScheme.onSurfaceVariant
 
 /** Numpad skal åbne på den viste vægt: pladsholderen, når sættet endnu ikke er logget (LOGIC-001). */
 internal fun weightTapText(weight: Double, targetWeight: Double?, isCompleted: Boolean): String =
@@ -135,12 +139,9 @@ fun UnifiedSetRow(
     val isEditable = !isReadOnly && !isDeleteMode
     val isEditing = isEditable && activeInput?.setId == set.id
     val showNextSetMarker = isNextSet && !isCompleted && isEditable
-    val status = setRowStatus(isCompleted = isCompleted, isEditing = isEditing)
+    val status = setRowStatus(isCompleted = isCompleted)
     val interactionSource = remember { MutableInteractionSource() }
-    val labelColor = when {
-        isEditing || showNextSetMarker -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val labelColor = setRowLabelColor(isHighlighted = isEditing || showNextSetMarker)
 
     Row(
         modifier = Modifier
@@ -156,8 +157,7 @@ fun UnifiedSetRow(
                 Spacer(
                     Modifier
                         .align(Alignment.CenterStart)
-                        .width(NextSetMarkerWidth)
-                        .height(NextSetMarkerHeight)
+                        .size(NextSetMarkerSize)
                         .background(MaterialTheme.colorScheme.primary, CircleShape)
                         .semantics { contentDescription = NextSetMarkerDescription }
                 )
@@ -235,7 +235,7 @@ fun UnifiedSetRow(
             activeInputFlow = activeInputFlow,
             setId = set.id,
             adjustType = AdjustType.RPE,
-            fallbackText = set.rpe?.let { formatRpe(it) } ?: "-",
+            fallbackText = set.rpe?.let { formatRpe(it) } ?: EmptyCellValue,
             isCompleted = isCompleted,
             modifier = Modifier.weight(1f).padding(vertical = 4.dp),
             step = 0.5,
@@ -405,11 +405,13 @@ fun SwipeAdjustCell(
     val cellShape = SetCellShape
     val interactionSource = remember { MutableInteractionSource() }
     val isEditing = isActive || (isRowActive && !isCompleted)
+    val isEmptyValue = displayText == EmptyCellValue
     val visual = setCellVisual(
         isEditing = isEditing,
         isCompleted = isCompleted,
         isReadOnly = isReadOnly,
-        showPlaceholder = showPlaceholder
+        showPlaceholder = showPlaceholder,
+        isEmptyValue = isEmptyValue
     )
     val cellModifier = Modifier
         .background(visual.container, cellShape)
@@ -498,9 +500,18 @@ internal fun setCellVisual(
     isEditing: Boolean,
     isCompleted: Boolean,
     isReadOnly: Boolean,
-    showPlaceholder: Boolean
+    showPlaceholder: Boolean,
+    isEmptyValue: Boolean = false
 ): SetCellVisual {
     val scheme = MaterialTheme.colorScheme
+    val container = if (isCompleted || isReadOnly) Color.Transparent else scheme.surfaceContainerHighest
+    if (isEmptyValue) {
+        return SetCellVisual(
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.onSurfaceVariant,
+            container = container
+        )
+    }
     val style = when {
         isEditing -> MaterialTheme.typography.displayMedium
         isCompleted -> IronLogCellValue
@@ -513,11 +524,6 @@ internal fun setCellVisual(
         isEditing -> scheme.onSurface
         isCompleted -> scheme.onSurfaceVariant
         else -> scheme.onSurface
-    }
-    val container = when {
-        isEditing -> activeCell
-        isCompleted || isReadOnly -> Color.Transparent
-        else -> scheme.surfaceContainerHighest
     }
     return SetCellVisual(style = style, color = color, container = container)
 }

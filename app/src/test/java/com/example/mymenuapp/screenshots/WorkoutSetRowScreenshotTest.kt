@@ -1,0 +1,105 @@
+package com.example.mymenuapp.screenshots
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
+import com.example.mymenuapp.ui.screens.training.log.AdjustType
+import com.example.mymenuapp.ui.screens.training.log.UnifiedSetRow
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class WorkoutSetRowScreenshotTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val loggedSet = SetInput(
+        id = 1L,
+        plannedExerciseId = 1L,
+        setNumber = 1,
+        weight = 100.0,
+        reps = 6,
+        rpe = 8.0f,
+        isCompleted = true,
+        volume = 600.0,
+        estimated1RM = 120.0
+    )
+
+    private val nextSet = SetInput(
+        id = 2L,
+        plannedExerciseId = 1L,
+        setNumber = 2,
+        weight = 100.0,
+        reps = 6,
+        rpe = null,
+        isCompleted = false,
+        volume = 0.0,
+        estimated1RM = 0.0
+    )
+
+    private val closedInput = MutableStateFlow<ActiveInputTarget?>(null)
+
+    private val editingInput = MutableStateFlow<ActiveInputTarget?>(
+        ActiveInputTarget(
+            exerciseId = 1L,
+            setId = nextSet.id,
+            type = AdjustType.WEIGHT,
+            currentValue = "100"
+        )
+    )
+
+    private fun capture(name: String, dark: Boolean) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column(Modifier.padding(16.dp)) {
+                        UnifiedSetRow(
+                            set = loggedSet,
+                            activeInputFlow = closedInput,
+                            onToggleCompleted = {},
+                            onUpdateSet = { _, _, _ -> },
+                            onCellTap = { _, _ -> },
+                            onDelete = {}
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        UnifiedSetRow(
+                            set = nextSet,
+                            isNextSet = true,
+                            activeInputFlow = editingInput,
+                            onToggleCompleted = {},
+                            onUpdateSet = { _, _, _ -> },
+                            onCellTap = { _, _ -> },
+                            onDelete = {}
+                        )
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Test
+    fun `workout set row dark`() = capture("workout-set-row-dark", dark = true)
+
+    @Test
+    fun `workout set row light`() = capture("workout-set-row-light", dark = false)
+}

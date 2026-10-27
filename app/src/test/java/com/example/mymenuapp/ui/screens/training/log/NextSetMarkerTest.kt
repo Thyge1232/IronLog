@@ -97,9 +97,8 @@ class NextSetMarkerTest {
     }
 
     @Test
-    fun `naeste-markeringen er ikke aktiv-felt-tilstanden`() {
-        assertEquals(SetStatus.Planned, setRowStatus(isCompleted = false, isEditing = false))
-        assertEquals(SetStatus.Active, setRowStatus(isCompleted = false, isEditing = true))
-        assertEquals(SetStatus.Done, setRowStatus(isCompleted = true, isEditing = true))
+    fun `kun gennemfoerte saet har Done-status`() {
+        assertEquals(SetStatus.Planned, setRowStatus(isCompleted = false))
+        assertEquals(SetStatus.Done, setRowStatus(isCompleted = true))
     }
 }
