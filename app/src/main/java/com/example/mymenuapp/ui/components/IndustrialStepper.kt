@@ -114,10 +114,15 @@ internal fun IndustrialStepperCard(
     }
 }
 
-/** Hvileflade = den trykkede tone, så knappen læses som en kontrol (B3-16). */
+/** Den ene definition af tryktone på flader uden egen indication (B3-16). */
 @Composable
-internal fun industrialStepperContainerColor(): Color =
+internal fun pressedStateTone(): Color =
     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PressedStateAlpha)
+
+/** Hvileflade = den trykkede tone, så knappen læses som en kontrol (B3-16).
+ *  Delegerer, så hvile og tryk ikke kan divergere som to kopier af samme udtryk. */
+@Composable
+internal fun industrialStepperContainerColor(): Color = pressedStateTone()
 
 /** [label] is required: the icon is the only content of a clickable surface, so without it
  *  TalkBack announces "button" alone; `contentDescription = null` on the Icon (P24). */
@@ -213,7 +218,7 @@ internal fun RepeatablePressBox(
             // so the modifier chain keeps its identity across the press and Compose animates
             // nothing it does not have to.
             .background(
-                if (pressed) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PressedStateAlpha)
+                if (pressed) pressedStateTone()
                 else Color.Transparent,
                 shape
             )
