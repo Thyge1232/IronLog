@@ -51,14 +51,15 @@ class BackupScreenshotTest {
 
     private fun showScreen(
         dark: Boolean,
-        state: BackupViewModel.UiState = BackupViewModel.UiState()
+        state: BackupViewModel.UiState = BackupViewModel.UiState(),
+        nowMillis: Long = 1_792_929_600_000L
     ) {
         val viewModel = mockk<BackupViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(state)
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    BackupScreen(onBack = {}, viewModel = viewModel)
+                    BackupScreen(onBack = {}, viewModel = viewModel, nowMillis = nowMillis)
                 }
             }
         }
@@ -87,6 +88,23 @@ class BackupScreenshotTest {
         showScreen(dark = true)
         captureScreenRoboImage("src/test/screenshots/backup-dark.png")
     }
+
+    @Test
+    fun `backup with status light`() {
+        showScreen(dark = false, state = backedUpState())
+        captureScreenRoboImage("src/test/screenshots/backup-status-light.png")
+    }
+
+    @Test
+    fun `backup with status dark`() {
+        showScreen(dark = true, state = backedUpState())
+        captureScreenRoboImage("src/test/screenshots/backup-status-dark.png")
+    }
+
+    private fun backedUpState() = BackupViewModel.UiState(
+        lastBackupAt = Instant.parse("2026-10-23T12:00:00Z").toEpochMilli(),
+        lastBackupSizeBytes = 4_404_019L
+    )
 
     @Test
     fun `backup with pre-restore copies light`() {

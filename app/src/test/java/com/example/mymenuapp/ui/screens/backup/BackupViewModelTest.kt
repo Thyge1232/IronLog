@@ -1,6 +1,9 @@
 package com.example.mymenuapp.ui.screens.backup
 
+import android.content.ContentResolver
+import android.content.Context
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import com.example.mymenuapp.data.repository.BackupRepository
 import com.example.mymenuapp.data.repository.BackupTooNewException
 import com.example.mymenuapp.data.repository.BackupVerificationException
@@ -10,8 +13,10 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -29,6 +34,8 @@ class BackupViewModelTest {
 
     private val backupRepository = mockk<BackupRepository>()
     private val userPrefsRepository = mockk<UserPreferencesRepository>(relaxed = true)
+    private val contentResolver = mockk<ContentResolver>(relaxed = true)
+    private val context = mockk<Context>(relaxed = true)
     private val timeSource = object : TimeSource {
         override fun elapsedRealtimeMs() = 0L
         override fun wallClockMs() = 1_755_400_000_000L
@@ -39,8 +46,19 @@ class BackupViewModelTest {
     @Before
     fun setUp() {
         coEvery { backupRepository.listPreRestoreCopies() } returns emptyList()
-        viewModel = BackupViewModel(backupRepository, userPrefsRepository, timeSource)
+        every { context.contentResolver } returns contentResolver
+        every { userPrefsRepository.lastBackupAt } returns flowOf(null)
+        every { userPrefsRepository.lastBackupSizeBytes } returns flowOf(null)
+        viewModel = newViewModel()
     }
+
+    private fun newViewModel() = BackupViewModel(
+        backupRepository,
+        userPrefsRepository,
+        timeSource,
+        testDispatcher,
+        context
+    )
 
     @Test
     fun `a verified export stamps the backup time`() {
@@ -50,6 +68,29 @@ class BackupViewModelTest {
 
         coVerify(exactly = 1) { userPrefsRepository.setLastBackupAt(1_755_400_000_000L) }
         assertEquals("Backup complete", viewModel.uiState.value.message)
+    }
+
+    /** B12-05: the screen can only state a size if the export recorded one. */
+    @Test
+    fun `a verified export records the written file size`() {
+        coEvery { backupRepository.exportBackup(uri) } returns Result.success(Unit)
+        val descriptor = mockk<ParcelFileDescriptor>(relaxed = true)
+        every { descriptor.statSize } returns 4_404_019L
+        every { contentResolver.openFileDescriptor(uri, "r") } returns descriptor
+
+        viewModel.onBackupUri(uri)
+
+        coVerify(exactly = 1) { userPrefsRepository.setLastBackupSizeBytes(4_404_019L) }
+    }
+
+    @Test
+    fun `an export that failed records no file size`() {
+        coEvery { backupRepository.exportBackup(uri) } returns
+            Result.failure(IllegalStateException("Cannot open output stream"))
+
+        viewModel.onBackupUri(uri)
+
+        coVerify(exactly = 0) { userPrefsRepository.setLastBackupSizeBytes(any()) }
     }
 
     /** AC2. */
@@ -119,7 +160,7 @@ class BackupViewModelTest {
         val copies = listOf(PreRestoreCopy("ironlog-prerestore-1.json", 1L))
         coEvery { backupRepository.listPreRestoreCopies() } returns copies
 
-        val loaded = BackupViewModel(backupRepository, userPrefsRepository, timeSource)
+        val loaded = newViewModel()
 
         assertEquals(copies, loaded.uiState.value.preRestoreCopies)
     }

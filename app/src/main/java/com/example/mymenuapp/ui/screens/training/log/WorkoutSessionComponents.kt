@@ -160,21 +160,33 @@ internal fun BackupAgeLine(
 ) {
     val age = remember(lastBackupAt, nowMillis) { backupAge(lastBackupAt, nowMillis) }
     if (age == BackupAge.RECENT) return
-    val text = if (lastBackupAt == null) "No backup taken" else {
-        "Last backup ${backupAgeDays(lastBackupAt, nowMillis)} days ago"
+    // B12-09: the word carries the state; colour alone is not a message.
+    val color = when (age) {
+        BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
+        BackupAge.OVERDUE -> signalPalette(SignalRole.WARNING).base
+        else -> signalPalette(SignalRole.DANGER).base
+    }
+    val days = lastBackupAt?.let { backupAgeDays(it, nowMillis) }
+    val text = when {
+        lastBackupAt == null -> "No backup taken"
+        age == BackupAge.DUE -> "Last backup $days days ago · due soon"
+        else -> "Last backup $days days ago · overdue"
     }
     Row(
         modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Icon(
+            imageVector = Icons.Default.Warning,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(14.dp)
+        )
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = when (age) {
-                BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
-                BackupAge.OVERDUE -> signalPalette(SignalRole.WARNING).base
-                else -> signalPalette(SignalRole.DANGER).base
-            },
+            color = color,
             modifier = Modifier.weight(1f)
         )
         // TextBlue, not `primary`: primary measures ~4.4:1 at 11sp, which has no large-text exemption.

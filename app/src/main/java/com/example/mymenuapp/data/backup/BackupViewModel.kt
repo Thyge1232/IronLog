@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.backup
 
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -10,13 +11,18 @@ import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import javax.inject.Inject
+import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
 
 /** BK-Q1: says what happened, what it means, and what to do — a failed export must not read as saved. */
@@ -36,18 +42,30 @@ internal fun backupTooNewMessage(fileDbVersion: Int, appDbVersion: Int): String 
 class BackupViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
     private val userPrefsRepository: UserPreferencesRepository,
-    private val timeSource: TimeSource
+    private val timeSource: TimeSource,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
     data class UiState(
         val isWorking: Boolean = false,
         val message: String? = null,
-        val preRestoreCopies: List<PreRestoreCopy> = emptyList()
+        val preRestoreCopies: List<PreRestoreCopy> = emptyList(),
+        val lastBackupAt: Long? = null,
+        val lastBackupSizeBytes: Long? = null
     )
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     init {
         refreshPreRestoreCopies()
+        viewModelScope.launch {
+            combine(
+                userPrefsRepository.lastBackupAt,
+                userPrefsRepository.lastBackupSizeBytes
+            ) { at, size -> at to size }.collect { (at, size) ->
+                _uiState.update { it.copy(lastBackupAt = at, lastBackupSizeBytes = size) }
+            }
+        }
     }
 
     fun onBackupUri(uri: Uri?) {
@@ -60,6 +78,7 @@ class BackupViewModel @Inject constructor(
                     // moved the date would be worse than no date at all — the Data card exists
                     // to say when the history was last actually safe.
                     userPrefsRepository.setLastBackupAt(timeSource.wallClockMs())
+                    userPrefsRepository.setLastBackupSizeBytes(writtenSizeBytes(uri) ?: 0L)
                     _uiState.update { it.copy(isWorking = false, message = "Backup complete") }
                 }
                 .onFailure { e ->
@@ -100,6 +119,13 @@ class BackupViewModel @Inject constructor(
                 _uiState.update { it.copy(isWorking = false, message = message) }
             }
         refreshPreRestoreCopies()
+    }
+
+    // The provider can be remote; keep the binder call off Main.
+    private suspend fun writtenSizeBytes(uri: Uri): Long? = withContext(ioDispatcher) {
+        runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
+        }.getOrNull()?.takeIf { it > 0L }
     }
 
     private fun refreshPreRestoreCopies() {

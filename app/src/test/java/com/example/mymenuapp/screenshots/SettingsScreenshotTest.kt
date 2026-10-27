@@ -55,6 +55,7 @@ class SettingsScreenshotTest {
                         onNavigateToBackup = {},
                         onNavigateToAiExport = {},
                         appVersion = "1.0 (1)",
+                        nowMillis = 1_792_929_600_000L,
                         viewModel = viewModel
                     )
                 }
