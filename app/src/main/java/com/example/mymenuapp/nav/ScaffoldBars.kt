@@ -246,13 +246,15 @@ private fun RestTimerProgress(progress: Float, modifier: Modifier = Modifier) {
         val fraction = progress.coerceIn(0f, 1f)
         val split = start + (end - start) * fraction
         // Et 4dp gennembrud skiller brugt tid fra resten; farven alene er ikke grænsen.
-        val gap = 4.dp.toPx() / 2f
+        // Rund kapsel rækker stroke/2 ud over endepunktet, så indsnittet skal være større end
+        // halvdelen af hullet — ellers lukker de to kapsler springet og efterlader kun en farvekant.
+        val inset = stroke / 2f + 2.dp.toPx()
         when {
             fraction <= 0f -> drawLine(remaining, Offset(start, y), Offset(end, y), stroke, StrokeCap.Round)
             fraction >= 1f -> drawLine(used, Offset(start, y), Offset(end, y), stroke, StrokeCap.Round)
             else -> {
-                val usedEnd = (split - gap).coerceAtLeast(start)
-                val restStart = (split + gap).coerceAtMost(end)
+                val usedEnd = (split - inset).coerceAtLeast(start)
+                val restStart = (split + inset).coerceAtMost(end)
                 if (usedEnd > start) {
                     drawLine(used, Offset(start, y), Offset(usedEnd, y), stroke, StrokeCap.Round)
                 }
