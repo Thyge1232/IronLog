@@ -93,6 +93,15 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { prefs -> prefs[lastBackupAtKey] = epochMillis }
     }
 
+    private val lastBackupSizeBytesKey = longPreferencesKey("last_backup_size_bytes")
+
+    // B12-05: size of the file the last verified export wrote; 0 when the provider cannot report it.
+    val lastBackupSizeBytes: Flow<Long?> = prefsData.map { prefs -> prefs[lastBackupSizeBytesKey] }
+
+    suspend fun setLastBackupSizeBytes(bytes: Long) {
+        dataStore.edit { prefs -> prefs[lastBackupSizeBytesKey] = bytes }
+    }
+
 
     val userPreferencesFlow: Flow<UserPreferences> = prefsData.map { preferences ->
         val dateString = preferences[START_DATE_KEY]

@@ -3,8 +3,6 @@ package com.example.mymenuapp.ui.screens.backup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.filterToOne
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -51,12 +49,15 @@ class BackupScreenTest {
         TimeZone.setDefault(originalTimeZone)
     }
 
-    private fun show(state: BackupViewModel.UiState) {
+    private fun show(
+        state: BackupViewModel.UiState,
+        nowMillis: Long = Instant.parse("2026-10-25T12:00:00Z").toEpochMilli()
+    ) {
         every { viewModel.uiState } returns MutableStateFlow(state)
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    BackupScreen(onBack = {}, viewModel = viewModel)
+                    BackupScreen(onBack = {}, viewModel = viewModel, nowMillis = nowMillis)
                 }
             }
         }
@@ -64,9 +65,7 @@ class BackupScreenTest {
     }
 
     private fun clickRestoreOnCopy() {
-        compose.onAllNodesWithText("Restore")
-            .filterToOne(hasClickAction())
-            .performClick()
+        compose.onNodeWithText("Use this copy").performClick()
     }
 
     @Test
@@ -74,12 +73,12 @@ class BackupScreenTest {
         show(BackupViewModel.UiState(preRestoreCopies = listOf(copy)))
 
         compose.onNodeWithText("Pre-restore copies").assertExists()
-        compose.onNodeWithText("Oct 26, 2026 14:32").assertExists()
+        compose.onNodeWithText("26 Oct 2026 14:32").assertExists()
 
         clickRestoreOnCopy()
 
         compose.onNodeWithText("Restore this copy?").assertExists()
-        compose.onAllNodesWithText("copy from Oct 26, 2026 14:32", substring = true)
+        compose.onAllNodesWithText("copy from 26 Oct 2026 14:32", substring = true)
             .assertCountEquals(1)
         verify(exactly = 0) { viewModel.restorePreRestoreCopy(any()) }
     }
@@ -99,5 +98,30 @@ class BackupScreenTest {
         show(BackupViewModel.UiState())
 
         compose.onNodeWithText("Pre-restore copies").assertDoesNotExist()
+    }
+
+    /** B12-05: the three facts that make the backup believable sit together. */
+    @Test
+    fun `status line states age, status, date and size`() {
+        show(
+            BackupViewModel.UiState(
+                lastBackupAt = Instant.parse("2026-10-23T12:00:00Z").toEpochMilli(),
+                lastBackupSizeBytes = 4_404_019L
+            )
+        )
+
+        compose.onNodeWithText("2 days ago · OK").assertExists()
+        compose.onNodeWithText("23 Oct 2026").assertExists()
+        compose.onNodeWithText("4.2 MB").assertExists()
+        compose.onNodeWithText("Included: workouts, sets, programs, exercises", substring = true)
+            .assertExists()
+    }
+
+    /** B12-04: the Restore card names the danger in words, not only in red. */
+    @Test
+    fun `restore card states that it overwrites current data`() {
+        show(BackupViewModel.UiState())
+
+        compose.onNodeWithText("Overwrites your current data").assertExists()
     }
 }

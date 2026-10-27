@@ -50,12 +50,17 @@ import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.screens.training.log.BackupAge
+import com.example.mymenuapp.ui.screens.training.log.backupAge
+import com.example.mymenuapp.ui.screens.training.log.backupAgeDays
+import com.example.mymenuapp.ui.theme.DestructiveFill
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
+import com.example.mymenuapp.ui.theme.OnDestructiveFill
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.composables.icons.lucide.Download
+import com.example.mymenuapp.ui.theme.WarningIndicator
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Upload
@@ -66,20 +71,58 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val BACKUP_FILE_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.US)
-private val PRE_RESTORE_TIME_STAMP = DateTimeFormatter.ofPattern("MMM d, yyyy HH:mm", Locale.ENGLISH)
+private val BACKUP_DATE_STAMP = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+private val BACKUP_DATE_TIME_STAMP = DateTimeFormatter.ofPattern("d MMM yyyy HH:mm", Locale.ENGLISH)
 
 internal fun backupFileName(now: LocalDateTime): String =
     "ironlog-backup-${now.format(BACKUP_FILE_STAMP)}.json"
 
+/** B12-P2-1: one date format for Settings and Backup alike. */
+internal fun backupDateLabel(epochMillis: Long): String =
+    Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault())
+        .toLocalDate().format(BACKUP_DATE_STAMP)
+
 /** Local wall-clock time for a pre-restore copy, so the list reads in the owner's zone. */
 internal fun preRestoreTimeLabel(exportedAtMillis: Long): String =
-    Instant.ofEpochMilli(exportedAtMillis).atZone(ZoneId.systemDefault()).format(PRE_RESTORE_TIME_STAMP)
+    Instant.ofEpochMilli(exportedAtMillis).atZone(ZoneId.systemDefault())
+        .format(BACKUP_DATE_TIME_STAMP)
+
+/** B12-01: relative first; "Today" is a fact, not "0 days ago". */
+internal fun backupAgeLabel(lastBackupAt: Long?, nowMillis: Long): String {
+    if (lastBackupAt == null) return "No backup yet"
+    return when (val days = backupAgeDays(lastBackupAt, nowMillis)) {
+        0L -> "Today"
+        1L -> "1 day ago"
+        else -> "$days days ago"
+    }
+}
+
+internal fun backupStatusLabel(lastBackupAt: Long?, nowMillis: Long): String =
+    when (backupAge(lastBackupAt, nowMillis)) {
+        BackupAge.RECENT -> "OK"
+        BackupAge.DUE -> "Due soon"
+        BackupAge.OVERDUE -> "Overdue"
+        BackupAge.CRITICAL -> "Critical"
+        BackupAge.NEVER -> "No backup"
+    }
+
+/** B12-05: honest about an unmeasurable provider rather than inventing a number. */
+internal fun backupSizeLabel(bytes: Long?): String = when {
+    bytes == null || bytes <= 0L -> "—"
+    bytes >= 1_048_576L -> String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
+    else -> String.format(Locale.US, "%.0f KB", (bytes / 1024.0).coerceAtLeast(1.0))
+}
+
+private const val BACKUP_COVERAGE =
+    "Included: workouts, sets, programs, exercises, muscle targets and your settings."
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupScreen(
     onBack: () -> Unit,
-    viewModel: BackupViewModel = hiltViewModel()
+    viewModel: BackupViewModel = hiltViewModel(),
+    // Pinned by goldens; reading the clock inside drifts the relative label.
+    nowMillis: Long = System.currentTimeMillis()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -153,6 +196,16 @@ fun BackupScreen(
                 title = "Back up",
                 subtitle = "Saves everything to one file"
             ) {
+                BackupStatus(
+                    lastBackupAt = uiState.lastBackupAt,
+                    sizeBytes = uiState.lastBackupSizeBytes,
+                    nowMillis = nowMillis
+                )
+                Text(
+                    text = BACKUP_COVERAGE,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 IronLogPrimaryButton(
                     onClick = { backupLauncher.launch(backupFileName(LocalDateTime.now())) },
                     enabled = !uiState.isWorking,
@@ -169,12 +222,29 @@ fun BackupScreen(
             }
 
             BackupCard(
-                icon = Lucide.Download,
-                iconBackground = MaterialTheme.colorScheme.surfaceContainerHighest,
-                iconTint = MaterialTheme.colorScheme.onSurface,
+                icon = Lucide.TriangleAlert,
+                iconBackground = DestructiveFill,
+                iconTint = OnDestructiveFill,
                 title = "Restore",
                 subtitle = "Replaces all data on this phone"
             ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Lucide.TriangleAlert,
+                        contentDescription = null,
+                        tint = WarningIndicator,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "Overwrites your current data",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = WarningIndicator
+                    )
+                }
                 Text(
                     text = "A copy of the current data is saved before anything is replaced. Settings are restored with your data.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -222,7 +292,7 @@ fun BackupScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             IronLogTertiaryButton(
-                                text = "Restore",
+                                text = "Use this copy",
                                 onClick = { pendingPreRestoreCopy = copy },
                                 enabled = !uiState.isWorking,
                                 height = SecondaryActionHeight,
@@ -236,13 +306,6 @@ fun BackupScreen(
                     }
                 }
             }
-
-            Text(
-                text = "Included: workouts, sets, programs, exercises, muscle targets and your settings.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
 
             if (uiState.isWorking) {
                 LoadingArea(modifier = Modifier.fillMaxWidth(), label = "Working")
@@ -277,6 +340,56 @@ internal fun PreRestoreConfirmDialog(
         onConfirm = onConfirm,
         onDismiss = onDismiss
     )
+}
+
+/** B12-05: age + status, size and coverage are the three facts this card exists to state. */
+@Composable
+private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long) {
+    val age = backupAge(lastBackupAt, nowMillis)
+    val valueColor = when (age) {
+        BackupAge.RECENT -> MaterialTheme.colorScheme.onSurface
+        else -> WarningIndicator
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Last backup",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = if (lastBackupAt == null) backupAgeLabel(null, nowMillis) else
+                    "${backupAgeLabel(lastBackupAt, nowMillis)} · " +
+                        backupStatusLabel(lastBackupAt, nowMillis),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = valueColor
+            )
+            if (lastBackupAt != null) {
+                Text(
+                    text = backupDateLabel(lastBackupAt),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Size",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = backupSizeLabel(sizeBytes),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
 }
 
 @Composable

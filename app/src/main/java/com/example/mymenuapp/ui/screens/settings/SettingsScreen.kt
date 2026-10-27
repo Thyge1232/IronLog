@@ -51,6 +51,9 @@ import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.screens.backup.backupAgeLabel
+import com.example.mymenuapp.ui.screens.backup.backupDateLabel
+import com.example.mymenuapp.ui.screens.backup.backupStatusLabel
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
@@ -65,6 +68,8 @@ fun SettingsScreen(
     onNavigateToBackup: () -> Unit,
     onNavigateToAiExport: () -> Unit,
     appVersion: String,
+    // Pinned by goldens; reading the clock inside drifts the relative label.
+    nowMillis: Long = System.currentTimeMillis(),
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -200,9 +205,10 @@ fun SettingsScreen(
                     SettingsCard {
                         IronLogSettingRow(
                             label = "Backup & Restore",
-                            subtitle = state.lastBackupAt
-                                ?.let { "Last backup ${formatLastBackup(it)}" }
-                                ?: "No backup yet",
+                            subtitle = state.lastBackupAt?.let {
+                                "${backupAgeLabel(it, nowMillis)} · " +
+                                    "${backupStatusLabel(it, nowMillis)}\n${backupDateLabel(it)}"
+                            } ?: "No backup yet",
                             titleStyle = MaterialTheme.typography.titleMedium,
                             subtitleStyle = MaterialTheme.typography.bodyMedium,
                             minHeight = 64.dp,
@@ -433,12 +439,5 @@ private val ThemeMode.label: String
 
 private fun formatRest(seconds: Int): String =
     String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
-
-private fun formatLastBackup(epochMillis: Long): String {
-    val date = java.time.Instant.ofEpochMilli(epochMillis)
-        .atZone(java.time.ZoneId.systemDefault())
-        .toLocalDate()
-    return date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH))
-}
 
 private val REST_OPTIONS = listOf(60, 90, 120, 180, 240, 300)
