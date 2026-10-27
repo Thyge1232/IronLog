@@ -146,6 +146,23 @@ class TrainingBarsScreenshotTest {
         ).assertDoesNotExist()
     }
 
+    // B9-14/B1-P2-2: legenden forklarer ✓/×/ring; dagenes egen semantik er uændret.
+    @Test
+    fun `date strip explains its status icons`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    DateStripSample(selectedDate = today.plusDays(1))
+                }
+            }
+        }
+
+        listOf("Done", "Missed", "Planned").forEach { label ->
+            compose.onNodeWithText(label).assertExists()
+        }
+        compose.onNodeWithContentDescription("Fri 23, today").assertExists()
+    }
+
     @Test
     fun `rest timer light`() = capture("k1-resttimer-light", dark = false) { RestTimerSample() }
 

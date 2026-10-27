@@ -219,6 +219,8 @@ fun PostSessionFlashScreen(
             else -> formatSignedRpeDev(rpeDeviation)
         }
         val rpeFootnote = if (summary.hasRpeData) null else "no RPE logged"
+        // §3-B45e: en session uden sæt har ingen volumendata; "0" ville læses som en måling.
+        val noSetsRecorded = summary.totalCompletedSets == 0
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -272,9 +274,9 @@ fun PostSessionFlashScreen(
                     )
                     StatTile(
                         label = "Volume",
-                        value = formatTonnage(summary.totalTonnage),
-                        unit = "kg",
-                        footnote = volumeFootnote,
+                        value = if (noSetsRecorded) "—" else formatTonnage(summary.totalTonnage),
+                        unit = if (noSetsRecorded) null else "kg",
+                        footnote = if (noSetsRecorded) null else volumeFootnote,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
@@ -291,10 +293,12 @@ fun PostSessionFlashScreen(
                     )
                     StatTile(
                         label = "Sets",
-                        value = summary.totalCompletedSets.toString(),
-                        footnote = if (summary.hasRpeData) {
-                            "${formatPercent(summary.rpeCompliancePercent)} of sets on plan"
-                        } else null,
+                        value = if (noSetsRecorded) "—" else summary.totalCompletedSets.toString(),
+                        footnote = when {
+                            noSetsRecorded -> null
+                            summary.hasRpeData -> "${formatPercent(summary.rpeCompliancePercent)} of sets on plan"
+                            else -> null
+                        },
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }

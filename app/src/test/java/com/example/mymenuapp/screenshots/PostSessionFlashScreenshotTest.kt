@@ -214,6 +214,9 @@ class PostSessionFlashScreenshotTest {
 
         compose.onNodeWithText("No sets recorded", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("Workout complete", useUnmergedTree = true).assertCountEquals(0)
+        // §3-B45e: 0 sæt er fravær af data, ikke en måling.
+        compose.onAllNodesWithText("0", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("—", useUnmergedTree = true).assertCountEquals(3)
         compose.onAllNodesWithText("No sets completed — nothing was recorded.", useUnmergedTree = true)
             .assertCountEquals(0)
         compose.onAllNodesWithText(
@@ -221,6 +224,10 @@ class PostSessionFlashScreenshotTest {
             useUnmergedTree = true
         ).assertCountEquals(0)
     }
+
+    @Test
+    fun `post session report with no completed sets dark`() =
+        capture("post-session-report-no-sets-dark", dark = true, state = noSets)
 
     @Test
     fun `post session report all time best title when no block lift`() {
