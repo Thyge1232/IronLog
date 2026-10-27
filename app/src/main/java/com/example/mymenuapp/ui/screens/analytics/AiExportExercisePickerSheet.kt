@@ -18,7 +18,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -31,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ListFilter
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
@@ -50,6 +55,7 @@ internal fun AiExportExercisePickerSheet(
     snackbarHostState: SnackbarHostState
 ) {
     val selectedCount = uiState.config.strengthTrendExerciseIds.size
+    var confirmClearAll by rememberSaveable { mutableStateOf(false) }
     val activeLoggedCount = remember(uiState.workouts) {
         uiState.workouts
             .flatMap { it.exercises }
@@ -109,13 +115,13 @@ internal fun AiExportExercisePickerSheet(
                         Text("Select logged ($activeLoggedCount)", style = MaterialTheme.typography.labelLarge)
                     }
                     TextButton(
-                        onClick = { if (selectedCount > 0) onClearAll() },
+                        onClick = { if (selectedCount > 0) confirmClearAll = true },
                         modifier = Modifier
                             .heightIn(min = SecondaryActionHeight)
                             .alpha(if (selectedCount > 0) 1f else 0.4f),
                         contentPadding = PaddingValues(horizontal = 8.dp),
                         colors = ButtonDefaults.textButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            contentColor = MaterialTheme.colorScheme.error
                         )
                     ) {
                         Text("Clear all", style = MaterialTheme.typography.labelLarge)
@@ -175,5 +181,19 @@ internal fun AiExportExercisePickerSheet(
                     .padding(bottom = 8.dp)
             )
         }
+    }
+
+    if (confirmClearAll) {
+        IronLogConfirmDialog(
+            title = "Clear all selected exercises?",
+            body = "The selected exercises are removed from the export. You can select them again at any time.",
+            confirmLabel = "Clear",
+            onConfirm = {
+                confirmClearAll = false
+                onClearAll()
+            },
+            onDismiss = { confirmClearAll = false },
+            destructive = true
+        )
     }
 }
