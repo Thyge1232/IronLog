@@ -6,13 +6,17 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
@@ -272,5 +276,29 @@ class ProgramBuilderSemanticsTest {
 
         assertNotNull("Day 2 skal have custom actions", day2Actions)
         assertEquals("Sidste dag må kun have 'up' action", listOf("Move Day 2 up"), day2Actions!!.map { it.label })
+    }
+
+    @Test
+    fun `periodization sheet folds the next week into one line`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramPeriodizationSheet(
+                    current = ProgramPeriodization(
+                        programId = 1L,
+                        programName = "A1 Test Program",
+                        blockType = BlockType.ACCUMULATION,
+                        weekInBlock = 2,
+                        currentWeek = 2,
+                        progressionScheme = "RPE-based"
+                    ),
+                    onDismiss = {},
+                    onSave = { _, _, _ -> }
+                )
+            }
+        }
+
+        compose.onAllNodesWithText("Volume target").assertCountEquals(1)
+        compose.onNodeWithText("Next · Accumulation week 3", substring = true).assertExists()
+        compose.onNodeWithText("×1.40 · RPE 7.5 · 3 × 85%", substring = true).assertExists()
     }
 }
