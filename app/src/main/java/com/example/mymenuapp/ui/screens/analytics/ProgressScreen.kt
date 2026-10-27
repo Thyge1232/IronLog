@@ -341,7 +341,7 @@ private fun SectionHeader(title: String, caption: String, modifier: Modifier = M
             SectionTitle(title)
             SectionCaption(
                 caption = caption,
-                modifier = Modifier.padding(top = 2.dp)
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
     } else {

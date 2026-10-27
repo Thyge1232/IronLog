@@ -427,7 +427,7 @@ internal fun AiImportSection(
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(8.dp))
                         Text("Paste", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     }
 
@@ -560,7 +560,7 @@ private fun AiActionItemCard(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = action.exerciseName,
                                 style = MaterialTheme.typography.titleSmall,
@@ -588,7 +588,7 @@ private fun AiActionItemCard(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "${action.exerciseName} (${action.dayName})",
                                 style = MaterialTheme.typography.titleSmall,
@@ -620,7 +620,7 @@ private fun AiActionItemCard(
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Exercise Swap (${action.dayName})",
                                 style = MaterialTheme.typography.titleSmall,
@@ -663,7 +663,7 @@ internal data class TargetDiffItem(
 @Composable
 private fun DiffLine(item: TargetDiffItem) {
     val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = item.delta?.let { "${item.label} · $it" } ?: item.label,
             style = MaterialTheme.typography.labelSmall,
