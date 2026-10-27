@@ -9,8 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,11 +23,14 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.nav.RestTimerBar
 import com.example.mymenuapp.ui.screens.training.log.DateStrip
 import com.example.mymenuapp.ui.screens.training.log.MuscleVolume
+import com.example.mymenuapp.ui.screens.training.log.NoWorkoutContent
 import com.example.mymenuapp.ui.screens.training.log.RotationVolumeBar
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.collections.immutable.persistentListOf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -152,6 +157,89 @@ class TrainingBarsScreenshotTest {
 
     @Test
     fun `muscle bar dark`() = capture("k1-musclebar-dark", dark = true) { MuscleBarSample() }
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    fun `muscle bar 360dp light`() =
+        capture("k1-musclebar-360dp-light", dark = false) { MuscleBarSample() }
+
+    // #65: 2×2-grid — alle fire celler på skærmen ved 360dp/1,3 uden vandret scroll.
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    fun `muscle bar is a two by two grid at 360dp`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    MuscleBarSample()
+                }
+            }
+        }
+
+        val chest = compose.onNodeWithText("Chest").getUnclippedBoundsInRoot()
+        val triceps = compose.onNodeWithText("Triceps").getUnclippedBoundsInRoot()
+        val back = compose.onNodeWithText("Back").getUnclippedBoundsInRoot()
+        val quads = compose.onNodeWithText("Quads").getUnclippedBoundsInRoot()
+
+        assertEquals("Chest og Triceps deler første række", chest.top.value, triceps.top.value, 0.5f)
+        assertEquals("Back og Quads deler anden række", back.top.value, quads.top.value, 0.5f)
+        assertTrue("Triceps står i højre kolonne", triceps.left.value > chest.left.value)
+        assertTrue("Back står under Chest", back.top.value > chest.top.value)
+
+        listOf("Chest", "Triceps", "Back", "Quads").forEach { muscle ->
+            compose.onNodeWithText(muscle).assertIsDisplayed()
+            val bounds = compose.onNodeWithText(muscle).getUnclippedBoundsInRoot()
+            assertTrue("$muscle må ikke klippes af skærmkanten", bounds.right.value <= 360f)
+        }
+        compose.onNodeWithText("2/8 sets").assertIsDisplayed()
+        compose.onNodeWithText("4/4 sets").assertIsDisplayed()
+    }
+
+    @Test
+    fun `empty day names the planned workout in the log action`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    NoWorkoutContent(
+                        date = today.minusDays(1),
+                        isToday = false,
+                        isFuture = false,
+                        plannedDayType = "Legs A",
+                        rotationDays = 4,
+                        onStart = {},
+                        onImportFromProgram = {},
+                        onCopyFromHistory = {},
+                        onGoToToday = {}
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Log Legs A").assertExists()
+        compose.onNodeWithText("Log it now").assertDoesNotExist()
+    }
+
+    @Test
+    fun `empty day keeps the generic log action without a planned workout`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    NoWorkoutContent(
+                        date = today.minusDays(1),
+                        isToday = false,
+                        isFuture = false,
+                        plannedDayType = null,
+                        rotationDays = 4,
+                        onStart = {},
+                        onImportFromProgram = {},
+                        onCopyFromHistory = {},
+                        onGoToToday = {}
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Log it now").assertExists()
+    }
 
     @Composable
     private fun DateStripSample(selectedDate: LocalDate = today) {
