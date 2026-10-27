@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 // captureScreenRoboImage: ModalBottomSheet renders in its own window, so onRoot() holds only the host.
-// Both themes: footerTopEdge() is a no-op in light.
+// Both themes: footerTopEdge() draws a 1dp outline in light and dark.
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
