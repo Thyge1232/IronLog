@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.ActionShape
+import com.example.mymenuapp.ui.theme.ControlOutline
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetShape
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -91,6 +94,7 @@ fun CustomNumpad(
                 .fillMaxWidth()
                 .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp)
         ) {
+            // Cancel står fast i stribens forkant, væk fra taltastaturet og ⌫'s kolonne (B3-06).
             if (config.echoLabel != null || config.onCancel != null) {
                 Row(
                     modifier = Modifier
@@ -99,6 +103,9 @@ fun CustomNumpad(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    config.onCancel?.let { cancel ->
+                        NumpadCancelAction(label = config.cancelLabel, onClick = cancel)
+                    }
                     if (config.echoLabel != null) {
                         Text(
                             text = config.echoLabel,
@@ -126,11 +133,6 @@ fun CustomNumpad(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                    }
-                    config.onCancel?.let { cancel ->
-                        // Kontekst-teksten (weight 1) skubber Cancel til højre; uden den skal der en spacer til.
-                        if (config.echoContext == null) Spacer(Modifier.weight(1f))
-                        NumpadCancelAction(label = config.cancelLabel, onClick = cancel)
                     }
                 }
                 Spacer(Modifier.height(NumpadKeyGap))
@@ -228,7 +230,9 @@ private fun NumpadCancelAction(label: String, onClick: () -> Unit) {
             haptic.perform(TouchRole.TICK)
             onClick()
         },
-        modifier = Modifier.heightIn(min = 48.dp),
+        modifier = Modifier
+            .widthIn(min = 48.dp)
+            .heightIn(min = 48.dp),
         shape = ActionShape,
         color = Color.Transparent
     ) {
@@ -249,17 +253,26 @@ private fun NumpadCancelAction(label: String, onClick: () -> Unit) {
 }
 
 /** UI2-#13: container og indhold kommer altid parvis fra rollen. */
-private data class NumpadKeyColors(val container: Color, val content: Color)
+internal data class NumpadKeyColors(
+    val container: Color,
+    val content: Color,
+    val border: BorderStroke? = null
+)
 
 @Composable
-private fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
+internal fun numpadKeyColors(role: NumpadKeyRole): NumpadKeyColors {
     val scheme = MaterialTheme.colorScheme
     return when (role) {
         NumpadKeyRole.DIGIT, NumpadKeyRole.BACKSPACE ->
             NumpadKeyColors(scheme.surfaceContainerHighest, scheme.onSurface)
 
+        // Samme flade som pad'en; konturen bærer rollen (3,5:1 lys, 4,1:1 mørk) — B3-01.
         NumpadKeyRole.STEP, NumpadKeyRole.NEXT ->
-            NumpadKeyColors(scheme.secondaryContainer, scheme.onSecondaryContainer)
+            NumpadKeyColors(
+                container = scheme.surfaceContainerHigh,
+                content = scheme.onSurface,
+                border = BorderStroke(1.dp, ControlOutline)
+            )
 
         NumpadKeyRole.DONE -> NumpadKeyColors(scheme.primary, scheme.onPrimary)
     }
@@ -302,7 +315,8 @@ private fun NumpadButton(
                 else Modifier
             ),
         shape = ActionShape,
-        color = colors.container
+        color = colors.container,
+        border = colors.border
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(

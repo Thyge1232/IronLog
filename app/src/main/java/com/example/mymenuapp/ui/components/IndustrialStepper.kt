@@ -99,6 +99,7 @@ internal fun IndustrialStepperCard(
                 Text(
                     value,
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                     // Fixed so the value cannot shift the buttons as it gains a digit.
                     modifier = Modifier.width(40.dp)
@@ -113,6 +114,11 @@ internal fun IndustrialStepperCard(
     }
 }
 
+/** Hvileflade = den trykkede tone, så knappen læses som en kontrol (B3-16). */
+@Composable
+internal fun industrialStepperContainerColor(): Color =
+    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PressedStateAlpha)
+
 /** [label] is required: the icon is the only content of a clickable surface, so without it
  *  TalkBack announces "button" alone; `contentDescription = null` on the Icon (P24). */
 @Composable
@@ -125,8 +131,9 @@ private fun IndustrialStepperButton(
     label: String
 ) {
     // size(48.dp), not height(48.dp): the icon shrinks here, not the target the thumb must hit.
-    val containerColor = Color.Transparent
-    val tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+    val containerColor = industrialStepperContainerColor()
+    // onSurface, ikke onSurfaceVariant: den dæmpede hvileflade ville efterlade ikonet på 2,6:1.
+    val tint = if (enabled) MaterialTheme.colorScheme.onSurface
     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     if (repeatable) {
         RepeatablePressBox(
