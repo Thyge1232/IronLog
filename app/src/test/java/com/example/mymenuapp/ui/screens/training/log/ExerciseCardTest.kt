@@ -59,7 +59,11 @@ class ExerciseCardTest {
                 volume = 800.0,
                 estimated1RM = 127.0
             )
-        )
+        ),
+        history: ImmutableList<SetInput> = persistentListOf(),
+        nextWeight: Double? = null,
+        nextReps: Int? = null,
+        nextRpe: Float? = null
     ) = ExerciseWithSets(
         clientId = "ex_1",
         exercise = PlannedExercise(
@@ -69,7 +73,10 @@ class ExerciseCardTest {
             order = 0,
             targetSets = 1,
             targetReps = 8,
-            targetWeight = 100.0
+            targetWeight = 100.0,
+            nextSessionTargetWeight = nextWeight,
+            nextSessionTargetReps = nextReps,
+            nextSessionTargetRpe = nextRpe
         ),
         template = Exercise(
             id = 1L,
@@ -79,7 +86,30 @@ class ExerciseCardTest {
             brand = brand
         ),
         sets = sets,
+        history = history,
         targetDisplay = "→ 100×8 @8"
+    )
+
+    private fun completedSet(id: Long, setNumber: Int, weight: Double, reps: Int) = SetInput(
+        id = id,
+        plannedExerciseId = 101L,
+        setNumber = setNumber,
+        weight = weight,
+        reps = reps,
+        isCompleted = true,
+        volume = weight * reps,
+        estimated1RM = weight
+    )
+
+    private fun inputSet(id: Long, setNumber: Int, completed: Boolean) = SetInput(
+        id = id,
+        plannedExerciseId = 101L,
+        setNumber = setNumber,
+        weight = 100.0,
+        reps = 8,
+        isCompleted = completed,
+        volume = 800.0,
+        estimated1RM = 127.0
     )
 
     private fun show(
@@ -171,6 +201,99 @@ class ExerciseCardTest {
         assertTrue("Navnet fik kun $nameWidth; kravet er mindst 96dp", nameWidth >= 96.dp)
         // Naar maerket faar 0dp tilbage, ligger det praecis paa navnets kant (og er usynligt) — derfor <=.
     assertTrue("Navnet skal slutte foer udstyrsmaerket begynder (navn.right=${name.right}, meta.left=${meta.left})", name.right <= meta.left + 0.5.dp)
+    }
+
+    @Test
+    fun `Target viser sidste gennemfoerte saet som en linje`() {
+        show(
+            item(
+                "Squat",
+                EquipmentType.BARBELL,
+                null,
+                history = persistentListOf(
+                    completedSet(900L, 1, 135.0, 6),
+                    completedSet(901L, 2, 140.0, 5)
+                )
+            ),
+            expanded = true
+        )
+
+        val last = layoutOf(compose.onNodeWithText("Last 140×5", useUnmergedTree = true))
+        assertEquals("Sidste saet maa kun fylde én linje (B2-02)", 1, last.lineCount)
+        assertFalse("Sidste saet blev klippet (B2-02)", last.isLineEllipsized(0))
+    }
+
+    @Test
+    fun `Target skjuler Last naar historikken er tom`() {
+        show(item("Squat", EquipmentType.BARBELL, null), expanded = true)
+
+        compose.onNodeWithText("Last", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `per-side vaegt skrives som plader plus kg side`() {
+        show(
+            item("Squat", EquipmentType.BARBELL, null, nextWeight = 100.0, nextReps = 5, nextRpe = 8f),
+            expanded = true
+        )
+
+        compose.onNodeWithText("25 + 15 kg/side", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `statuskolonnen viser flueben naar alle saet er logget`() {
+        show(
+            item(
+                "Squat",
+                EquipmentType.BARBELL,
+                null,
+                sets = persistentListOf(inputSet(1L, 1, true), inputSet(2L, 2, true), inputSet(3L, 3, true))
+            ),
+            expanded = false
+        )
+
+        compose.onNodeWithContentDescription("3 of 3 sets logged").assertExists()
+        compose.onNodeWithText("3/3", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `statuskolonnen viser taelling indtil alle saet er logget`() {
+        show(
+            item(
+                "Squat",
+                EquipmentType.BARBELL,
+                null,
+                sets = persistentListOf(inputSet(1L, 1, true), inputSet(2L, 2, true), inputSet(3L, 3, false))
+            ),
+            expanded = false
+        )
+
+        compose.onNodeWithContentDescription("2 of 3 sets logged").assertExists()
+        compose.onNodeWithText("2/3", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `preset er en ren label i udvidet kort`() {
+        show(item("Squat", EquipmentType.BARBELL, null), expanded = true)
+
+        val label = compose.onNodeWithText("Block sync", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue(
+            "Preset maa ikke staa i en pille (B2a): hoejde ${label.bottom - label.top}",
+            label.bottom - label.top < 24.dp
+        )
+    }
+
+    @Test
+    fun `preset er en ren label i sammenklappet kort`() {
+        show(item("Squat", EquipmentType.BARBELL, null), expanded = false)
+
+        val label = compose.onNodeWithText("Block sync", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue(
+            "Preset maa ikke staa i en pille (B2a): hoejde ${label.bottom - label.top}",
+            label.bottom - label.top < 24.dp
+        )
     }
 
     @Test
