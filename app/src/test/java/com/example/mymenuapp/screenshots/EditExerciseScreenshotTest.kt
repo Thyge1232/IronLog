@@ -2,9 +2,16 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -15,6 +22,7 @@ import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
@@ -43,7 +51,11 @@ class EditExerciseScreenshotTest {
         originalIsCustom = true
     )
 
-    private fun render(dark: Boolean, exerciseId: Long = 42L, state: EditExerciseUiState = editState) {
+    private fun render(
+        dark: Boolean,
+        exerciseId: Long = 42L,
+        state: EditExerciseUiState = editState
+    ): EditExerciseViewModel {
         val viewModel = mockk<EditExerciseViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(state)
 
@@ -59,6 +71,7 @@ class EditExerciseScreenshotTest {
                 }
             }
         }
+        return viewModel
     }
 
     private fun capture(name: String, dark: Boolean, exerciseId: Long = 42L, state: EditExerciseUiState = editState) {
@@ -94,4 +107,61 @@ class EditExerciseScreenshotTest {
         exerciseId = -1L,
         state = EditExerciseUiState(isLoading = false)
     )
+
+    @Test
+    fun `edit exercise delete lives in the overflow`() {
+        val viewModel = render(dark = false)
+
+        compose.onAllNodesWithText("Delete exercise").assertCountEquals(0)
+
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onAllNodesWithText("Delete exercise").assertCountEquals(1)
+        compose.onNodeWithText("Delete exercise").performClick()
+
+        verify { viewModel.requestDelete() }
+    }
+
+    @Test
+    fun `built in exercise has no overflow menu`() {
+        render(dark = false, state = editState.copy(originalIsCustom = false))
+
+        compose.onAllNodesWithContentDescription("More options").assertCountEquals(0)
+    }
+
+    @Test
+    fun `new exercise has no overflow menu`() {
+        render(dark = false, exerciseId = -1L, state = EditExerciseUiState(isLoading = false))
+
+        compose.onAllNodesWithContentDescription("More options").assertCountEquals(0)
+    }
+
+    @Test
+    fun `create exercise requires name and primary muscle`() {
+        render(dark = false, exerciseId = -1L, state = EditExerciseUiState(isLoading = false))
+
+        compose.onNodeWithText("Name and primary muscle are required.").assertExists()
+        compose.onNodeWithText("Save exercise").assertIsNotEnabled()
+        compose.onAllNodesWithText("Name is required").assertCountEquals(0)
+        compose.onAllNodesWithText("Select at least one primary muscle").assertCountEquals(0)
+    }
+
+    @Test
+    fun `name only still needs a primary muscle`() {
+        render(
+            dark = false,
+            exerciseId = -1L,
+            state = EditExerciseUiState(isLoading = false, name = "Cable Fly")
+        )
+
+        compose.onNodeWithText("Name and primary muscle are required.").assertExists()
+        compose.onNodeWithText("Save exercise").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `edit exercise hides the requirement when complete`() {
+        render(dark = false)
+
+        compose.onAllNodesWithText("Name and primary muscle are required.").assertCountEquals(0)
+        compose.onNodeWithText("Save exercise").assertIsEnabled()
+    }
 }
