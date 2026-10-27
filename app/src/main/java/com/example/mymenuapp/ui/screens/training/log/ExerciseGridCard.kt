@@ -271,7 +271,7 @@ fun ExerciseGridCard(
                             nextSessionDisplay?.let { RowMeta(it) }
                         } else {
                             targetRx?.let { rx ->
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
                                         text = "Target",
                                         style = MaterialTheme.typography.bodySmall,
