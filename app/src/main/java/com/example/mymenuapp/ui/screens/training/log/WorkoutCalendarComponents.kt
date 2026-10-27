@@ -1,24 +1,21 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -36,14 +33,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.times
 import com.composables.icons.lucide.CalendarPlus
 import com.composables.icons.lucide.CalendarX2
 import com.composables.icons.lucide.Check
@@ -56,9 +51,6 @@ import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
 import com.example.mymenuapp.ui.components.displayName
-// LX20: delt scrollAwareFadeEdges fra ui/components/FadeEdges.kt; kaldet sætter absolut bredde.
-// Se docs/arkiv/2026-08-09/ledgers/modelsheet-loggings/implementation_log.md (LX20).
-import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShape
@@ -110,6 +102,7 @@ fun NoWorkoutContent(
                 icon = if (wasPlanned) Lucide.CalendarX2 else Lucide.Moon,
                 actionLabel = when {
                     isToday -> "Start workout"
+                    wasPlanned && !plannedDayType.isNullOrBlank() -> "Log $plannedDayType"
                     wasPlanned -> "Log it now"
                     else -> "Add a workout"
                 },
@@ -146,7 +139,6 @@ private fun EmptyDayTextAction(text: String, onClick: () -> Unit) {
 fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>) {
     if (muscleVolumes.isEmpty()) return
 
-    val scrollState = rememberScrollState()
     val container = MaterialTheme.colorScheme.surfaceContainer
     val dark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
 
@@ -158,10 +150,7 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>) {
             .fillMaxWidth()
             .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+        Column(modifier = Modifier.padding(vertical = 8.dp)) {
             Text(
                 text = "Today's muscles · this rotation",
                 modifier = Modifier
@@ -172,78 +161,73 @@ fun RotationVolumeBar(muscleVolumes: ImmutableList<MuscleVolume>) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val count = muscleVolumes.size
-                val spacing = 12.dp
-                val innerPadding = 12.dp
-                val available = maxWidth - (innerPadding * 2)
-                val minItemWidth = 96.dp * LocalDensity.current.fontScale
-                val fitsWithoutScroll = (count * minItemWidth + (count - 1) * spacing) <= available
-                val itemWidth = if (fitsWithoutScroll) {
-                    (available - (count - 1) * spacing) / count.toFloat()
-                } else {
-                    minItemWidth
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .scrollAwareFadeEdges(
-                            container,
-                            scrollState.canScrollBackward,
-                            scrollState.canScrollForward,
-                            fadeWidth = 12.dp
-                        )
-                        .horizontalScroll(scrollState)
-                        .padding(horizontal = innerPadding),
-                    horizontalArrangement = Arrangement.spacedBy(spacing)
-                ) {
-                    muscleVolumes.forEach { vol ->
-                        val target = vol.weeklyTarget
-                        val done = vol.hardSetsDone
-                        val progress = if (target > 0) done.toFloat() / target else 0f
-                        Column(
-                            modifier = Modifier.width(itemWidth),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = vol.muscleGroup.displayName(),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight(650),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            LinearProgressIndicator(
-                                progress = { progress.coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(6.dp)
-                                    .clip(RoundedCornerShape(3.dp)),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            )
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = if (target > 0) "$done/$target" else "$done",
-                                    style = IronLogDataLabel,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                                if (target > 0 && done >= target) {
-                                    Icon(
-                                        imageVector = Lucide.Check,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.tertiary,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                }
-                            }
+            // 2×2-grid som C1: alle fire muskler synlige uden scroll, også ved fontScale 1,3 (#65).
+            Column(
+                modifier = Modifier.padding(top = 4.dp, start = 12.dp, end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                muscleVolumes.chunked(2).forEach { rowVolumes ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        rowVolumes.forEach { volume ->
+                            MuscleVolumeCell(volume = volume, modifier = Modifier.weight(1f))
                         }
+                        if (rowVolumes.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MuscleVolumeCell(volume: MuscleVolume, modifier: Modifier = Modifier) {
+    val target = volume.weeklyTarget
+    val done = volume.hardSetsDone
+    val progress = if (target > 0) done.toFloat() / target else 0f
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = volume.muscleGroup.displayName(),
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight(650),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        LinearProgressIndicator(
+            progress = { progress.coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp)),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            drawStopIndicator = {}
+        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (target > 0) "$done/$target sets" else "$done sets",
+                style = IronLogDataLabel,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            if (target > 0 && done >= target) {
+                Icon(
+                    imageVector = Lucide.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.size(12.dp)
+                )
             }
         }
     }
