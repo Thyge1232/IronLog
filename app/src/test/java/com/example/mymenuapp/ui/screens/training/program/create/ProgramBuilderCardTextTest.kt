@@ -20,20 +20,20 @@ class ProgramBuilderCardTextTest {
     }
 
     @Test
-    fun `back-off strategy reads as top set plus back-offs`() {
+    fun `back-off strategy reads as one top set plus back-offs`() {
         val slot = ExerciseSlotDraft(
             exerciseId = 1L,
-            sets = "1",
+            sets = "3",
             reps = "5",
             rpe = "7.5",
             weight = "100"
         )
 
-        assertEquals("1 × 5 + 2 back-offs @7.5 · 100 kg", prescriptionText(slot, backoffCount = 2))
+        assertEquals("1 top + 2 B @7.5 · 100 kg", prescriptionText(slot, backoffCount = 2))
     }
 
     @Test
-    fun `a single back-off is written in the singular`() {
+    fun `a single back-off keeps the B unit`() {
         val slot = ExerciseSlotDraft(
             exerciseId = 1L,
             sets = "1",
@@ -42,7 +42,7 @@ class ProgramBuilderCardTextTest {
             weight = "130"
         )
 
-        assertEquals("1 × 5 + 1 back-off @8.5 · 130 kg", prescriptionText(slot, backoffCount = 1))
+        assertEquals("1 top + 1 B @8.5 · 130 kg", prescriptionText(slot, backoffCount = 1))
     }
 
     @Test

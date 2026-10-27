@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -38,7 +36,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.GripVertical
 import com.composables.icons.lucide.Lucide
@@ -53,18 +50,15 @@ import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.ProgressionPresetTag
-import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.formatRpeText
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
-import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
-import com.example.mymenuapp.ui.theme.activeCell
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.serialization.json.Json
 import java.util.Locale
@@ -313,12 +307,12 @@ private fun slotCardShape(index: Int, count: Int): Shape = RoundedCornerShape(
     bottomEnd = if (index == count - 1) 20.dp else 6.dp
 )
 
-// Felt-celler har 24dp-ender, stepperne 28dp (pill ved 56dp) — DESIGN.md §Spacing & radius.
-private fun fieldCellShape(index: Int, count: Int, end: Dp = 24.dp): Shape = RoundedCornerShape(
-    topStart = if (index == 0) end else 6.dp,
-    bottomStart = if (index == 0) end else 6.dp,
-    topEnd = if (index == count - 1) end else 6.dp,
-    bottomEnd = if (index == count - 1) end else 6.dp
+// Felt-celler har 24dp-ender — DESIGN.md §Spacing & radius.
+private fun fieldCellShape(index: Int, count: Int): Shape = RoundedCornerShape(
+    topStart = if (index == 0) 24.dp else 6.dp,
+    bottomStart = if (index == 0) 24.dp else 6.dp,
+    topEnd = if (index == count - 1) 24.dp else 6.dp,
+    bottomEnd = if (index == count - 1) 24.dp else 6.dp
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -338,8 +332,7 @@ private fun ExerciseSlotEditSheet(
     onRemove: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val lockedSetsValue = backoffCount?.let { "${slot.sets} + $it B" } ?: slot.sets
-    val stepLabel = fmtInc(slot.preferredIncrementKg)
+    val lockedSetsValue = backoffCount?.let { "1 + $it B" } ?: slot.sets
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -427,12 +420,6 @@ private fun ExerciseSlotEditSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            WeightStepperRow(
-                weight = slot.weight,
-                stepLabel = stepLabel,
-                onStep = { delta -> onSwipeStep(SlotField.WEIGHT, delta) },
-                onEdit = { onCellTap(SlotField.WEIGHT) }
-            )
             IronLogSettingRow(
                 icon = Lucide.NotebookPen,
                 label = "Notes",
@@ -494,87 +481,10 @@ private fun ProgressionButton(preset: ProgressionPreset, onClick: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun WeightStepperRow(
-    weight: String,
-    stepLabel: String,
-    onStep: (Int) -> Unit,
-    onEdit: () -> Unit
-) {
-    val haptic = LocalHapticFeedback.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        StepperButton(
-            text = "−$stepLabel",
-            shape = fieldCellShape(0, 3, end = 28.dp),
-            onClick = {
-                haptic.perform(TouchRole.TICK)
-                onStep(-1)
-            },
-            modifier = Modifier.width(64.dp)
-        )
-        Surface(
-            onClick = onEdit,
-            shape = IronLogCompactShape,
-            color = activeCell,
-            border = BorderStroke(2.dp, MaterialTheme.colorScheme.primary),
-            modifier = Modifier.weight(1f).height(PrimaryActionHeight)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = weight.ifEmpty { "—" },
-                    style = MaterialTheme.typography.displayMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
-                )
-            }
-        }
-        StepperButton(
-            text = "+$stepLabel",
-            shape = fieldCellShape(2, 3, end = 28.dp),
-            onClick = {
-                haptic.perform(TouchRole.TICK)
-                onStep(1)
-            },
-            modifier = Modifier.width(64.dp)
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun StepperButton(
-    text: String,
-    shape: Shape,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        onClick = onClick,
-        shape = shape,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = modifier.height(PrimaryActionHeight)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1
-            )
-        }
-    }
-}
-
 internal fun prescriptionText(slot: ExerciseSlotDraft, backoffCount: Int?): String {
-    val sets = if (backoffCount != null) {
-        val backOffs = if (backoffCount == 1) "back-off" else "back-offs"
-        "${slot.sets} × ${slot.reps} + $backoffCount $backOffs"
-    } else "${slot.sets} × ${slot.reps}"
+    // A back-off slot is one top set plus the strategy's back-offs (ProgressionEngine.topSetCount).
+    val sets = if (backoffCount != null) "1 top + $backoffCount B"
+    else "${slot.sets} × ${slot.reps}"
     val rpe = slot.rpe.takeIf { it.isNotBlank() }?.let { " ${formatRpeText(it)}" }.orEmpty()
     val load = slot.weight.takeIf { it.isNotBlank() }?.let { "$it kg" }
     return listOfNotNull("$sets$rpe", load).joinToString(" · ")
