@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetRowHeight
@@ -49,7 +51,8 @@ private val SkeletonRecordRowHeight = 48.dp
 
 @Composable
 private fun Modifier.cardBorder(shape: Shape): Modifier =
-    border(BorderStroke(1.dp, CardHairline), shape)
+    if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) this
+    else border(BorderStroke(1.dp, CardHairline), shape)
 
 @Composable
 private fun SkeletonBox(
