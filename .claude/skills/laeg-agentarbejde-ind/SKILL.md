@@ -5,7 +5,7 @@ description: Orkestatorens faste vej fra en afleveret agents/<slug>-gren til mai
 
 # Læg agentarbejde ind (IronLog, Orkestratoren)
 
-En builders aflevering er en påstand. Reglerne (frisk reviewer, reviewer-fordeling efter diff, ingen samtidig Gradle, compile efter hver fletning, goldens) står i `AGENTS.md` §3 og gentages ikke her.
+En builders aflevering er en påstand. Reglerne (frisk reviewer, reviewer-fordeling efter diff, ingen samtidig Gradle, compile efter hver fletning, goldens) står i `AGENTS.md` §4 og gentages ikke her.
 
 ## 1. Mål runden (Orkestratoren, ét Gradle-kald efter fletning; ejer 2026-10-24)
 
@@ -17,20 +17,26 @@ En builders aflevering er en påstand. Reglerne (frisk reviewer, reviewer-fordel
 
 ## 2. Frisk reviewer
 
-Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt status fra §1 og grenens konkrete risici. Svaret kommer efter §8. Revieweren følger skill `review-gren`; briefen giver base, builder-hash og grenens egne risici. Er dommen selvmodsigende (fx "rettet" og "ikke rettet" om samme punkt), mål selv på grenen før fletning. `KRÆVER GRADLE` → kør de nævnte tests i worktreet.
+Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt status fra §1 og grenens konkrete risici. Svaret kommer efter §8. Revieweren følger skill `review-gren`; briefen giver base, builder-hash og grenens egne risici. Er dommen selvmodsigende (fx "rettet" og "ikke rettet" om samme punkt), mål selv på grenen før fletning. `KRÆVER GRADLE` → Orkestratoren kører de nævnte tests i worktreet efter reviewerens commit; revieweren committer fixet først.
 
 ## 3. Flet, port og hovedbøger
 
 1. `git merge --no-ff -q agents/<slug>` for alle reviewede grene.
-2. Derefter ét kald: `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue`; rød compile/test → Orkestratoren retter på målgrenen og kører igen; derefter mutationer (§1.4), derefter skill `levering-og-efterproevning` §2 (hovedbøger og `baseline.md`; `START-HER.md` skrives kun ved `/overlevering`).
+2. Derefter ét kald: `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` (`verifyDesign` indeholder `verifyRoborazziDebug`; kør den ikke dobbelt); rød compile/test → Orkestratoren retter på målgrenen og kører igen; derefter mutationer (§1.4), derefter skill `levering-og-efterproevning` §2 (hovedbøger og `baseline.md`; `START-HER.md` skrives kun ved `/overlevering`).
 3. Nye og ændrede goldens beskæres og ses før optagelse (`ui-measure`/PIL): K1 havde sæt-cellen tegnet uden for lærredet, PASS fra to reviewere, kun fanget visuelt.
 4. Ingen ændrede goldens, hvor ændring var ventet: find årsagen, før det kaldes grønt (fx `LocalBottomBarPadding` 0dp i tests).
+
+## 3a. Bølge og bisect
+
+Ved flere grene i samme bølge: flet alle reviewed grene, kør porten én gang. Er porten rød, flet halvdelen i et frisk worktree eller revert enkelte grene, indtil den skyldige er fundet. Hver gren attribueres i merge-committet, og ingen gren slettes før porten er grøn. En rød port må ikke føre til, at alle grene flettes om igen uden måling.
 
 ## 3b. Flettekonflikter
 
 `implementation_log.md` flettes automatisk (`.gitattributes` `merge=union`); tjek derefter for dubletter (`[ÅBEN]` + `[LUKKET]` om samme post). Øvrige konflikter: vis kun markørlinjer ±3 linjer, aldrig hele blokke.
 
 ## 4. Oprydning (kun efter grøn port)
+
+Før sletning: `git status --short` i worktreen skal være tom, og reviewer-sessionen skal være afsluttet.
 
 ```bash
 git -C E:/Ironlog worktree remove --force E:/ironlog-<slug>   # afregistrerer; sletning fejler på stier > 260 tegn i build/

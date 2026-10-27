@@ -36,7 +36,7 @@ Derefter `bash tools/open-items.sh` (linjelofter) og commit efter `SKABELONER.md
 
 Status efter `SKABELONER.md` §10. Hver forklaring eller beslutning fra samtalen, der skal overleve sessionen, findes med `grep` i `docs/` før "alt er skrevet ned".
 
-**Under mandat #28/#29 slutter runden ikke med et spørgsmål til ejeren:** samme tur fortsætter til næste række. `START-HER.md` skrives **kun**, når ejeren kalder `/overlevering` — rundens kørende status står i `owner_decisions.md`, `baseline.md` og review-registret (ejer 2026-10-26). Et svar, der anbefaler overlevering eller spørger "skal jeg fortsætte?", er et brud (K1 2026-10-25: kæden stod stille, til ejeren spurgte).
+**Under mandat #28/#29/#71 slutter runden ikke med et spørgsmål til ejeren:** samme tur fortsætter til næste række. `START-HER.md` skrives **kun**, når ejeren kalder `/overlevering` — rundens kørende status står i `owner_decisions.md`, `baseline.md` og review-registret (ejer 2026-10-26). Et svar, der anbefaler overlevering eller spørger "skal jeg fortsætte?", er et brud (K1 2026-10-25: kæden stod stille, til ejeren spurgte). En `[AUTO-BESLUTTET — kræver ejer-review]`-post lukkes først ved ejerens telefon-test; indtil da står den med samme ordlyd i `baseline.md` §3 og `owner_decisions.md`.
 
 ## Rød port — triage-rækkefølge
 

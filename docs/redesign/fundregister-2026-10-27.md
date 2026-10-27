@@ -1,6 +1,6 @@
 # Fundregister 2026-10-27 — review3/review4 mod koden
 
-**Mål:** `redesign` @ `f559d10f`. **Status:** A (træning/post-session) færdig; B (program/builder/cockpit) og C (progress/AI/settings) udfyldes fra de kørende subagenter. **Domme:** `byg`, `byg-P2`, `afvis`, `lukket`, `konflikt`, `[UMÅLT]`. `byg-P2` er bekræftet, men mindre og kan ligge i fase 5.
+**Mål:** `redesign` @ `f559d10f`. **Status:** A–C er klassificeret 2026-10-27; alle rækker har dom, bevis og fase. `byg`/`byg-P2` bygges; `afvis`, `lukket` og `[UMÅLT]` står med grund.
 
 ## A. Aktiv træning og post-session
 
@@ -37,8 +37,86 @@
 
 ## B. Program, builder og cockpit
 
-[ÅBEN — udfyldes fra subagent]
+| ID | Dom | Bevis | Handling | Fase |
+|---|---|---|---|---|
+| B6-02 | byg | `TrainingProgramListScreen.kt:525-549` | Activate tonal; kun Continue fyldt (#67) | 3 |
+| B6-03 | byg | `TrainingProgramListScreen.kt:509-518,700-718` | Dagchips opsummeres til “4 dage · næste … +3” | 3 |
+| B6-10 | byg | `ProgramBuilderDayTabs.kt:111-143,227-233` | Dag 2 klippes midt i ord; ellipsis/peek | 3 |
+| B6-11 | byg | `ProgramBuilderVolumeCard.kt:87-89,95-147` | Volumenpanel kollapses til resumé + “Open cockpit” | 3 |
+| B6-12 | byg | `ProgramBuilderExerciseCard.kt:191-206`, `ProgressionUtils.kt:116-121` | Sæt-ladder + ensartet tag-vokabulum | 3 |
+| B6-17 | byg | `ProgramBuilderDayTabs.kt:104-109`, `ProgramBuilderScreen.kt:525-536` | Tom builder får panel med primær “Add day” | 3 |
+| B6-21 | byg | `ProgramBuilderExerciseCard.kt:385-420,430-435` | Fjern dobbelt vægtkontrol; indfør sæt-ladder | 3 |
+| B7-01 | byg-P2 | `LedgerRowView.kt:179-191` | Båndkant males oven på fyldet; tegn kun uden for fyld | 5 |
+| B7-02 | byg | `VolumeTolerance.kt:12-20`, `LedgerRowView.kt:96-121` | “In band” + “−4 sæt” modsiger hinanden; vis båndstatus pr. række | 3 |
+| B7-13 | byg | `VolumeCockpitScreen.kt:288-344` | Stor tekst: fold cyklus til én linje | 3 |
+| B7-15 | byg-P2 | `VolumeCockpitScreen.kt:195-199` | Loading = skeleton + “Loading volume…” | 3 |
+| B7-17 | konflikt | `MuscleTargetEditorSheet.kt:206,253-258,279-285` | Stepper styrer baseline (#25); omdøb/forklar, vend ikke kontrollen | 3 |
+| B7-18 | [UMÅLT] | `VolumeCockpitScreen.kt:138-192,206` | Ingen footer; klippet er 640dp-viewport. Mål på telefon | — |
+| B8-10 | byg | `EditExerciseScreen.kt:197-205` | Save disabled ved tomt navn/muskel; markér felter | 1 |
+| B8-14 | byg | `IronLogTextField.kt:26-27` | `ControlOutline` + labelflade (#70) | 1 |
+| B8-16 | byg | `EditExerciseScreen.kt:230-254` | Delete til overflow + bekræftelse (#66) | 1 |
+| B8-18 | byg | `ExerciseNotesSheet.kt:136-150` | Save primær, Cancel tekst | 1 |
+| B9-01 | byg-P2 | `QuickExercisePickerSheet.kt:206-216` | Muskelrækken får “All” | 5 |
+| B9-02 | byg | `QuickExercisePickerSheet.kt:393-399` | Titel får `onSurface` i mørkt | 1 |
+| B9-09 | byg-P2 | `BrandPickerBottomSheet.kt:139-142` | Vægtstep højrejusteret i fast kolonne | 5 |
+| B9-13 | byg | `DateStrip.kt:106-143` | Valgt = flade uden ✓ (#64) | 1 |
+| B9-14 | byg-P2 | `DateStrip.kt:149-173` | Statusikoner får legende | 3 |
+| B9-17 | byg | `WorkoutCalendarComponents.kt:149-198` | 2×2-grid (#65) | 3 |
+| §3-B6b | byg-P2 | `Skeleton.kt:53-55,163-165` | Skeleton-cirkel ligner avatar; pill uden kant | 5 |
+| §3-B7a | byg-P2 | `CycleStrip.kt:187-192` | Ugechip wrapper ved 1,3; cap til én linje | 5 |
+| §3-B8a | byg-P2 | `ExerciseLibraryList.kt:254-269` | Stjerne forskyder titel; fast leading-slot | 5 |
+| §3-B8b | byg-P2 | `ExerciseLibraryList.kt:377-380` | “2 brands · Machine” i stedet for omvendt | 5 |
+| §3-B8c | byg-P2 | `ExerciseLibraryScreen.kt:202-274` | Søgning/chips skjules i first-run | 5 |
+| §3-B8f | byg-P2 | `ExerciseNotesSheet.kt:119-122,146-147` | X og Cancel gør det samme; fjern én | 5 |
+| §3-B9b | byg | `DateStrip.kt:128-143` | Badge-cirkel forsvinder med #64 | 1 |
+| §3-B9c | byg-P2 | `WorkoutCalendarComponents.kt:216-224` | Slå `drawStopIndicator` fra | 5 |
+| §3-B9d | byg-P2 | `WorkoutCalendarComponents.kt:229-234` | “2/8 sets” | 5 |
+
+**Afvist/lukket i B:** B6-01 (96dp bundpadding; FAB-overlap er midt-scroll — bekræftes med scroll-top-test før den lukkes), B6-20 (fixture), B7-05 (Edit muscles findes), B7-10/B7-11 (målte farver/bar er korrekte), B8-01/B8-05 (lukket), B8-02/B8-11/B8-15 (rækken/primær-badge/inset findes), B9-05/B9-10/B9-18 (faner/ikonroller/kontinuert bar), §3-B6a/B6c/B7b/c/d/B8d/e/B9a (dokumenterede valg). **Konflikt:** B7-17 (#25). **[UMÅLT]:** B7-18 (mål på telefon).
 
 ## C. Progress, AI og settings
 
-[ÅBEN — udfyldes fra subagent]
+| ID | Dom | Bevis | Handling | Fase |
+|---|---|---|---|---|
+| B10-01 | byg | `ProgressScreen.kt:345-346,476-513` | Egen skala pr. løft + slutpunkt (#68) | 4 |
+| B10-08 | byg | `ProgressScreen.kt:604-623,636-668` | Bodyweight får synlig +/chevron; “Tap to log” bevares | 4 |
+| B10-10 | byg | `LogBodyweightSheet.kt:74-76,111-125,183-195` | “Ikke logget i dag · senest 82,4 kg”; forudfyld ikke dagens vægt | 4 |
+| B10-15 | byg | `ProgressScreen.kt:278-292`, `ChipColors.kt:76-84` | “12W” må ikke klippes; wrap eller skjul flueben ved 1,3 | 4 |
+| B10-16 | byg | `ProgressScreen.kt:315-335` | Titel/caption på egen linje ved stor tekst | 4 |
+| B10-17 | byg | `ProgressScreen.kt:554-561` | Datokolonne bred nok; “18 Oct” bevares | 4 |
+| B10-P2-1 | byg-P2 | `ProgressScreen.kt:733-734` | Delta får enhed/periode: “−0,8 kg · 12 uger” | 5 |
+| B10-P2-3 | byg-P2 | `ProgressScreen.kt:166` | Tom-tekst lover volume; ret copy | 5 |
+| B10-P2-4 | byg | `ProgressScreen.kt:174-177,188` | Periodechips vises også i tom tilstand | 4 |
+| B10-P2-6 | byg-P2 | `LogBodyweightSheet.kt:204-205`, `Formatters.kt:25` | Ens minus (U+2212) i stepper og delta | 5 |
+| B11-01 | byg | `AiExportSections.kt:284-289` | Årstal + “3 sessioner · tyndt grundlag” | 4 |
+| B11-04 | byg-P2 | `AiExportSections.kt:515-543` | Diff får Før/Ny + delta | 4 |
+| B11-05 | byg | `AiExportSections.kt:397-405,440-448` | Analyze tonal; Apply Selected i fast footer med opsummering | 4 |
+| B11-08 | byg | `AiExportSections.kt:362-406` | Formatlinje + eksempel + deaktiveret Analyze | 4 |
+| B11-10 | konflikt | `AiExportExercisePickerSheet.kt:97-123` | Clear all skal bekræftes/undo; farvepolaritet rettes | 1 |
+| B11-13 | byg-P2 | `FullPromptSheet.kt:76-92` | Reel prompt med `###` vises fladt; sektionsstil | 5 |
+| B11-14 | byg | `FullPromptSheet.kt:54-72,75-95` | Bred “Kopiér prompt” i footer | 4 |
+| B11-P2-1 | byg-P2 | `AiExportScreen.kt:672-676` | “Prompt · long” forklares som ~1.500 tokens | 5 |
+| B11-P2-3 | byg-P2 | `AiExportExercisePickerSheet.kt:81` | “Done · 2 selected” | 5 |
+| B11-P2-4 | byg-P2 | `MetaBadges.kt:53-62` | BB/DB/CB/MC/BD forkortelser forklares | 5 |
+| B11-P2-8 | byg-P2 | `IronLogScaffold.kt:238-249`, `DateStrip.kt:107-112` | “Today” gentages i topbar og datostribe; fjern fra subtitle | 5 |
+| B12-01 | byg | `SettingsScreen.kt:202-205,437-442` | Relativ backupalder + status; absolut dato sekundær | 4 |
+| B12-04 | byg-P2 | `BackupScreen.kt:171-199` | Restore-kortet får ikon/label som fare | 4 |
+| B12-05 | byg-P2 | `BackupScreen.kt:149-245`, `BackupViewModel.kt:41-45` | Statuslinje med alder/størrelse/dækning | 4 |
+| B12-07 | byg-P2 | `BackupScreen.kt:183-198,224-234` | Kopi-handling hedder “Use this copy” | 4 |
+| B12-09 | byg-P2 | `WorkoutSessionComponents.kt:170-177` | Due/overdue får ikon/ord, ikke kun farve | 5 |
+| B12-12 | byg | `IronLogConfirmDialog.kt:71-74`, `Theme.kt:102-103,142-143` | Fast `DestructiveFill`/`OnDestructiveFill` i begge temaer (#70) | 1 |
+| B12-P2-1 | byg-P2 | `SettingsScreen.kt:441`, `BackupScreen.kt:69` | Ét datoformat | 5 |
+| B12-P2-2 | byg-P2 | `BackupScreen.kt:240-245` | “Included” ind i Back up-kortet | 5 |
+| B13-02 | byg-P2 | `ProgramBuilderSheets.kt:786-849` | Next-kort klappes til én dæmpet linje | 3 |
+| B13-04 | byg-P2 | `ProgramBuilderSheets.kt:305-334,455-469` | “This week” gøres til ikke-klikbar stribe | 3 |
+| B13-08 | byg | `ExerciseGridCard.kt:466-493` | Remove sets til overflow + bekræftelse (#66) | 1 |
+| B13-09 | byg-P2 | `ExerciseGridCard.kt:417-435` | Statuskolonne får ✓/label | 5 |
+| B13-15 | byg | `IronLogConfirmDialog.kt:62-75`, `Theme.kt:142-143` | Samme som B12-12 | 1 |
+| B13-16 | byg-P2 | `IronLogScaffold.kt:185-196` | Delete-dialog navngiver “Push A · 14 Oct” | 5 |
+| B13-19 | byg-P2 | `WorkoutCalendarComponents.kt:98-118` | “Log Legs A” i stedet for “Log it now” | 5 |
+| B1-P2-1 | byg-P2 | `WorkoutCalendarComponents.kt:225-234` | “2/8 sæt” | 5 |
+| B1-P2-2 | byg-P2 | `DateStrip.kt:145-174,128-143` | Statusikoner får legende; valgt-✓ fjernet (#64) | 3 |
+| B1-P2-3 | byg-P2 | `DateStrip.kt:149-155` | Tomme dage tegner ingen 10×2-streg | 5 |
+| B1-03 | byg | `ExerciseGridCard.kt:316-324,540-570`, `ProgressionUtils.kt:117` | “Block sync” + “0 of 1 sets” | 3 |
+
+**Afvist i C:** B10-P2-2 (identisk PR-chip er korrekt), B10-P2-5 (Refresh er synlig), B11-02 (midt-scroll-golden), B11-18/19 (testtavler), B11-P2-2 (valgt som default), B11-P2-5 (ISO i prompt er korrekt), B11-P2-6 (debugtal), B11-P2-7 (Haze-bar), B12-P2-3 (samme røde er bevidst), B12-P2-4/5/6 (samme header/to lag/token-par), B13-21 (kilden udelukkes i produktion). **Konflikt:** B11-10 (Clear all vs Undo; afgøres i fase 1), B11-13 (mock-labels, men reel prompt er stadig flad).

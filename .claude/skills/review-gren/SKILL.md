@@ -5,7 +5,7 @@ description: Frisk review og rettelse af én eller to afleverede agents/<slug>-g
 
 # Review af en agentgren (IronLog, frisk reviewer)
 
-Du har ingen kontekst ud over briefen (`docs/arkitektur/SKABELONER.md` §7). Builderens aflevering er en påstand. Regler: `AGENTS.md` §3 (gentages ikke). Ingen Gradle.
+Du har ingen kontekst ud over briefen (`docs/arkitektur/SKABELONER.md` §7). Builderens aflevering er en påstand. Regler: `AGENTS.md` §4 (gentages ikke). Ingen Gradle.
 
 ## 1. Mål grenen
 - Diff: `git diff <base>..<builder-hash>` fra briefen (ikke grenens HEAD, hvis andre har committet siden).
@@ -24,8 +24,8 @@ Du har ingen kontekst ud over briefen (`docs/arkitektur/SKABELONER.md` §7). Bui
 - `python tools/detect_antipatterns.py <absolutte stier>` → 0.
 
 ## 3. Ret selv
-- Konkrete småfejl rettes på grenen i dens worktree: `git add <fil>`, `git diff --cached --name-status`, commit med `Co-Authored-By`. Ændret kode → `KRÆVER GRADLE: <TestKlasse>`.
-- Uden for briefens scope → `KANDIDAT` (højst 3), ikke rettet.
+- Konkrete småfejl rettes på grenen i dens worktree: `git add <fil>`, `git diff --cached --name-status`, commit med `Co-Authored-By`. Ændret kode committes; skriv `KRÆVER GRADLE: <TestKlasse>`, hvis fixet skal måles før fletning — Orkestratoren kører målingen.
+- Uden for briefens scope → `KANDIDAT` (alle fund, én linje hver), ikke rettet; kandidaten skrives i `docs/redesign/fundregister-*.md` af Orkestratoren.
 - FAIL kun ved fundamentalt forfejlet arkitektur eller svækkede tests.
 
 ## 4. Aflevering

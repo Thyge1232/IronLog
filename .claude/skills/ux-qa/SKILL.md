@@ -13,7 +13,8 @@ Du er Senior QA- og regressionsingeniør og tredje led i UX-pipelinen (`ux-revie
 2. **Du rører ALDRIG telefonen via ADB:** hovedsessionen (Orkestratoren) installerer den flettede build og tager `-efter-<fase>.png` i begge temaer via `run-ironlog` **før** du startes, og lister dem i `review-evidence.md`. Mangler en fil alligevel, er dommen `CANNOT VERIFY` med filnavnet angivet.
 3. **Som frisk reviewer på en `agents/<slug>`-gren** (`laeg-agentarbejde-ind`) retter og committer du selv konkrete småfejl (imports, tokens, padding, kommentarer) på grenen; kun forfejlet arkitektur sendes tilbage som `FIX [id]`.
 4. **Læs i denne præcise rækkefølge (bekræftelsesbias-værn):**
-   1. `docs/<skærmnavn>/handoffs/<skærmnavn>-handoff.md` + det linkede målbillede (autoritative acceptkriterier)
+   1. `docs/redesign/fundregister-*.md` (ID, dom og fase — registeret er den eneste komplette liste)
+   2. `docs/<skærmnavn>/handoffs/<skærmnavn>-handoff.md` + det linkede målbillede (autoritative acceptkriterier)
    2. `docs/<skærmnavn>/review-evidence.md` (evidensporten — tjek at alle krævede filer findes)
    3. `git diff` og den fulde kode omkring ændringen direkte fra disk (kommentarer i koden er påstande, ikke evidens)
    4. `docs/<skærmnavn>/screenshots/` (`-foer.png` og `-efter-<fase>.png` åbnet parvis) samt `dumps/dump-<tilstand>.xml`
@@ -47,5 +48,5 @@ Gennemgå diffen mod samtlige ni områder:
 
 Append rapporten efter **`SKABELONER.md` §5** (maks. **40 linjer**, nul AI-prosa):
 1. **Header (2 linjer):** `PASS | FAIL | PARTIAL` + resultat af de 3 porte, `printTestCount` og `detect_antipatterns.py`.
-2. **Dom-tabel pr. ID:** `| ID | Dom (PASS/FAIL/RISK/CANNOT VERIFY) | Sev | Fil:Linje | Målt værdi (før → efter) | Evidens / FIX-krav |`.
+2. **Dom-tabel pr. ID:** `| ID | Dom (PASS/FAIL/RISK/AFVIST/IKKE BYGGET/CANNOT VERIFY) | Sev | Fil:Linje | Målt værdi (før → efter) | Evidens / FIX-krav |`. `AFVIST` og `IKKE BYGGET` skal henvise til registerets begrundelse.
 3. **Arbejdsliste til `ui-builder` (`FIX [id]`):** Nummereret 1-linjes liste over præcis hvad der skal rettes (tom liste = runden er lukket).
