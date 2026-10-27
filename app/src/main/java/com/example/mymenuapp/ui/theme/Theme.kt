@@ -405,10 +405,9 @@ val PureWhite: Color
     @Composable get() = MaterialTheme.colorScheme.onTertiary
 
 
-/** Subtil 1dp overkant på sticky bund-bars i mørkt tema. */
+/** Subtil 1dp overkant på sticky bund-bars i begge temaer. */
 @Composable
 fun Modifier.footerTopEdge(): Modifier {
-    if (!isDark) return this
     val color = MaterialTheme.colorScheme.outline
     return this.drawWithContent {
         drawContent()
