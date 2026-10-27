@@ -216,4 +216,14 @@ class ProgramListScreenshotTest {
             )
         }
     }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `program list populated large font light`() =
+        capture("program-list-populated-large-font-light", dark = false, state = populatedState)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `program list populated large font dark`() =
+        capture("program-list-populated-large-font-dark", dark = true, state = populatedState)
 }

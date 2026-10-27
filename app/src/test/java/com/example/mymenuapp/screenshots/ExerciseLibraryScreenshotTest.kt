@@ -184,4 +184,14 @@ class ExerciseLibraryScreenshotTest {
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(1)
         compose.onAllNodesWithTag(ExerciseLibraryChipRowTag).assertCountEquals(1)
     }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `exercise library large font light`() =
+        capture("exercise-library-large-font-light", dark = false)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `exercise library large font dark`() =
+        capture("exercise-library-large-font-dark", dark = true)
 }

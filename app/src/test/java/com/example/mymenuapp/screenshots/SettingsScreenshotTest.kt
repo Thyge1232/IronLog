@@ -110,4 +110,12 @@ class SettingsScreenshotTest {
         assertTrue(coach.top >= backup.bottom)
         assertTrue(studio.top > coach.bottom)
     }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `settings large font light`() = capture("settings-large-font-light", dark = false)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `settings large font dark`() = capture("settings-large-font-dark", dark = true)
 }
