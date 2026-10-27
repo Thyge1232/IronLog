@@ -74,6 +74,10 @@ import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val DELETE_DIALOG_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
 @SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalHazeMaterialsApi::class)
@@ -183,9 +187,18 @@ fun IronLogScaffold(navController: NavHostController) {
         )
     }
     if (showDeleteWorkoutConfirm) {
+        // B13-16: navngiv passet med dagtype og dato, så dialogen ikke kan forveksles med en anden dag.
+        val workoutName = listOfNotNull(
+            scaffoldState.currentPageDayType?.takeIf { it.isNotBlank() },
+            scaffoldState.currentPageDate?.format(DELETE_DIALOG_DATE_FORMATTER)
+        ).joinToString(" · ")
         IronLogConfirmDialog(
-            title = "Delete this workout?",
-            body = "This will permanently delete all exercises and logged sets for this date. This action cannot be undone.",
+            title = if (workoutName.isEmpty()) "Delete this workout?" else "Delete $workoutName?",
+            body = if (workoutName.isEmpty()) {
+                "This will permanently delete all exercises and logged sets for this date. This action cannot be undone."
+            } else {
+                "This will permanently delete all exercises and logged sets for $workoutName. This action cannot be undone."
+            },
             confirmLabel = "Delete",
             icon = Lucide.Trash2,
             onConfirm = {
@@ -235,9 +248,11 @@ fun IronLogScaffold(navController: NavHostController) {
                     }
                 }
 
-                // LX3/LX26: Dagens programnavn, dagtype og "Today"-markør vises i topbaren.
-                val dateLine = scaffoldState.currentPageDate?.let { _ ->
-                    val todayPart = "Today".takeIf { scaffoldState.currentPageIsToday }
+                // B11-P2-8: "Today" står i datostriben; topbaren gentager den kun, når striben er skjult.
+                val dateLine = scaffoldState.currentPageDate?.let {
+                    val todayPart = "Today".takeIf {
+                        scaffoldState.currentPageIsToday && scaffoldState.isExerciseCardExpanded
+                    }
                     val dayTypePart = scaffoldState.currentPageDayType
                         ?.takeIf { type -> type.isNotBlank() }
                     listOfNotNull(todayPart, dayTypePart)
