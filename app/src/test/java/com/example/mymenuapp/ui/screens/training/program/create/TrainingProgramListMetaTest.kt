@@ -10,7 +10,7 @@ import org.junit.Test
 class TrainingProgramListMetaTest {
 
     @Test
-    fun `program meta binds separators to the preceding word`() {
+    fun `program meta binds separators to the following word`() {
         val summary = ProgramSummary(
             program = ProgramTemplate(
                 name = "Upper/Lower",
@@ -26,9 +26,9 @@ class TrainingProgramListMetaTest {
         val meta = programMeta(summary)
 
         assertEquals(
-            "7-day rotation\u00A0· 4 training days\u00A0· Intensification week 2/3",
+            "7-day rotation ·\u00A04 training days ·\u00A0Intensification week 2/3",
             meta
         )
-        assertFalse(meta.contains(" · "))
+        assertFalse(meta.contains("· "))
     }
 }

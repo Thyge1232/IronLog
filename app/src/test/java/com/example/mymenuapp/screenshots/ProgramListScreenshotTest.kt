@@ -1,16 +1,20 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.ui.screens.training.program.create.ProgramCardTestTagPrefix
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEffect
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEvent
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListScreen
@@ -23,6 +27,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -166,5 +171,34 @@ class ProgramListScreenshotTest {
         compose.onNodeWithText("Edit program").performClick()
 
         verify { viewModel.onEvent(TrainingProgramListEvent.OnEditProgram(1L)) }
+    }
+
+    @Test
+    fun `program list summarises the days in one line`() {
+        render(dark = false, state = populatedState)
+
+        compose.onAllNodesWithText("Upper Heavy").assertCountEquals(0)
+        compose.onAllNodesWithText("Push 1").assertCountEquals(0)
+        compose.onNodeWithText("4 days ·\u00A0next\u00A0Upper Heavy +3").assertExists()
+        compose.onNodeWithText("6 days ·\u00A0next\u00A0Push 1 +5").assertExists()
+    }
+
+    @Test
+    fun `program list fab clears every card at scroll top`() {
+        render(dark = false, state = populatedState)
+
+        val fab = compose
+            .onNodeWithContentDescription("Create program")
+            .getUnclippedBoundsInRoot()
+
+        populatedPrograms.forEach { summary ->
+            val card = compose
+                .onNodeWithTag("$ProgramCardTestTagPrefix${summary.program.id}")
+                .getUnclippedBoundsInRoot()
+            assertTrue(
+                "${summary.program.name} ligger under FAB'en (kortets bund ${card.bottom}, FAB'ens top ${fab.top})",
+                card.bottom <= fab.top || card.top >= fab.bottom
+            )
+        }
     }
 }

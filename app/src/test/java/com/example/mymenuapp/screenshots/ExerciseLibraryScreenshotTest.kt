@@ -2,7 +2,11 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
@@ -163,4 +167,21 @@ class ExerciseLibraryScreenshotTest {
         dark = true,
         state = ExerciseLibraryUiState(isLoading = false)
     )
+
+    @Test
+    fun `exercise library first run hides search and filter chips`() {
+        render(dark = false, state = ExerciseLibraryUiState(isLoading = false))
+
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        compose.onAllNodesWithTag(ExerciseLibraryChipRowTag).assertCountEquals(0)
+        compose.onAllNodesWithText("Create exercise").assertCountEquals(1)
+    }
+
+    @Test
+    fun `exercise library populated keeps search and filter chips`() {
+        render(dark = false)
+
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(1)
+        compose.onAllNodesWithTag(ExerciseLibraryChipRowTag).assertCountEquals(1)
+    }
 }

@@ -199,76 +199,79 @@ fun ExerciseLibraryScreen(
                     )
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding, vertical = 8.dp)
-                ) {
-                    IronLogSheetSearchField(
-                        value = searchQuery,
-                        onValueChange = viewModel::onSearchQueryChanged,
-                        placeholder = "Search exercises",
-                        height = PrimaryActionHeight
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(
-                        state = chipScrollState,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                // First-run: uden øvelser er der intet at søge i eller filtrere (§3-B8c).
+                if (!showsEmptyCreateCta) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag(ExerciseLibraryChipRowTag)
-                            .scrollAwareFadeEdges(
-                                MaterialTheme.colorScheme.background,
-                                canScrollLeft,
-                                canScrollRight
-                            )
+                            .padding(horizontal = ScreenPadding, vertical = 8.dp)
                     ) {
-                        item {
-                            val muscleLabel = uiState.filterMuscle?.displayName() ?: "All muscles"
-                            IronLogFilterChip(
-                                selected = uiState.filterMuscle != null,
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    showMuscleFilterSheet = true
-                                },
-                                trailingIcon = {
-                                    Icon(
-                                        Icons.Default.ArrowDropDown,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                label = { Text(muscleLabel) }
-                            )
-                        }
-                        item {
-                            IronLogFilterChip(
-                                selected = uiState.filterFavoritesOnly,
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    viewModel.setFavoritesOnlyFilter(!uiState.filterFavoritesOnly)
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        if (uiState.filterFavoritesOnly) Icons.Default.Star else Icons.Default.StarBorder,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                label = { Text("Favorites") }
-                            )
-                        }
-                        items(EquipmentType.entries) { equipment ->
-                            IronLogFilterChip(
-                                selected = uiState.filterEquipmentType == equipment,
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    val next = if (uiState.filterEquipmentType == equipment) null
-                                    else equipment
-                                    viewModel.setEquipmentTypeFilter(next)
-                                },
-                                label = { Text(equipment.displayName()) }
-                            )
+                        IronLogSheetSearchField(
+                            value = searchQuery,
+                            onValueChange = viewModel::onSearchQueryChanged,
+                            placeholder = "Search exercises",
+                            height = PrimaryActionHeight
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        LazyRow(
+                            state = chipScrollState,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag(ExerciseLibraryChipRowTag)
+                                .scrollAwareFadeEdges(
+                                    MaterialTheme.colorScheme.background,
+                                    canScrollLeft,
+                                    canScrollRight
+                                )
+                        ) {
+                            item {
+                                val muscleLabel = uiState.filterMuscle?.displayName() ?: "All muscles"
+                                IronLogFilterChip(
+                                    selected = uiState.filterMuscle != null,
+                                    onClick = {
+                                        haptic.perform(TouchRole.TICK)
+                                        showMuscleFilterSheet = true
+                                    },
+                                    trailingIcon = {
+                                        Icon(
+                                            Icons.Default.ArrowDropDown,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    label = { Text(muscleLabel) }
+                                )
+                            }
+                            item {
+                                IronLogFilterChip(
+                                    selected = uiState.filterFavoritesOnly,
+                                    onClick = {
+                                        haptic.perform(TouchRole.TICK)
+                                        viewModel.setFavoritesOnlyFilter(!uiState.filterFavoritesOnly)
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            if (uiState.filterFavoritesOnly) Icons.Default.Star else Icons.Default.StarBorder,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    label = { Text("Favorites") }
+                                )
+                            }
+                            items(EquipmentType.entries) { equipment ->
+                                IronLogFilterChip(
+                                    selected = uiState.filterEquipmentType == equipment,
+                                    onClick = {
+                                        haptic.perform(TouchRole.TICK)
+                                        val next = if (uiState.filterEquipmentType == equipment) null
+                                        else equipment
+                                        viewModel.setEquipmentTypeFilter(next)
+                                    },
+                                    label = { Text(equipment.displayName()) }
+                                )
+                            }
                         }
                     }
                 }
