@@ -5,12 +5,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
@@ -20,20 +18,33 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.Check
-import com.composables.icons.lucide.Lucide
+import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.domain.volume.LedgerRow
-import com.example.mymenuapp.ui.components.displayName
-import com.example.mymenuapp.ui.screens.training.volume.VolumeBar
+import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
+
+// Testhåndtag: kortet måles alene i ProgramBuilderScreenshotTest (360dp, fontScale 1,3).
+internal const val ProgramBuilderVolumeCardTag = "program-builder-volume-card"
+
+/** Båndet kommer fra row.status (VolumeTolerance), så builderen og cockpittet dømmer ens. */
+internal fun volumeBandSummary(rows: List<LedgerRow>): String {
+    val muscleWord = if (rows.size == 1) "muscle" else "muscles"
+    val inBand = rows.count { it.status == VolumeRowStatus.IN_BAND }
+    val head = "$inBand of ${rows.size} $muscleWord in band"
+    return when (val attention = rows.size - inBand) {
+        0 -> "$head · all in band"
+        1 -> "$head · 1 needs attention"
+        else -> "$head · $attention need attention"
+    }
+}
 
 @Composable
 internal fun VolumeRotationCard(
@@ -43,7 +54,7 @@ internal fun VolumeRotationCard(
 ) {
     Surface(
         onClick = onOpen,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().testTag(ProgramBuilderVolumeCardTag),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
@@ -57,11 +68,19 @@ internal fun VolumeRotationCard(
             modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            // Én linje, krymp i stedet for at ombryde: fast højde klipper descenders.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "Volume per rotation",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = 12.sp,
+                        maxFontSize = MaterialTheme.typography.titleMedium.fontSize
+                    ),
                     modifier = Modifier
                         .weight(1f)
                         .semantics { heading() }
@@ -74,74 +93,34 @@ internal fun VolumeRotationCard(
                         text = "Open cockpit",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Visible,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = 11.sp,
+                            maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+                        )
                     )
                     Icon(
-                        Icons.Default.ChevronRight,
+                        imageVector = Icons.Default.ChevronRight,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp)
                     )
                 }
             }
-            Column {
-                summary.rows.forEach { row -> MuscleVolumeBar(row = row) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MuscleVolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
-    val delta = row.planned - row.chain.target
-    val onTarget = row.planned > 0 && delta == 0
-    val label = when {
-        delta > 0 -> "${row.planned}/${row.chain.target} · +$delta"
-        delta < 0 -> "${row.planned}/${row.chain.target} · −${-delta}"
-        else -> "${row.planned}/${row.chain.target}"
-    }
-    Row(
-        modifier = modifier.fillMaxWidth().height(24.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = row.muscle.displayName(),
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.width(72.dp)
-        )
-        VolumeBar(
-            row = row,
-            modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 12.dp)
-        )
-        Row(
-            modifier = Modifier.width(100.dp),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (onTarget) {
-                Icon(
-                    imageVector = Lucide.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(Modifier.width(4.dp))
-            }
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = if (onTarget) {
-                    MaterialTheme.colorScheme.tertiary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-                textAlign = TextAlign.End,
-                maxLines = 1
+                text = volumeBandSummary(summary.rows),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Visible,
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = 11.sp,
+                    maxFontSize = MaterialTheme.typography.bodyMedium.fontSize
+                )
             )
         }
     }
