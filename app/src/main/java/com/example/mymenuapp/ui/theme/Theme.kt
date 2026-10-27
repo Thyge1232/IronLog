@@ -385,11 +385,9 @@ val SelectedOutline: Color
 val CardBorder: Color
     @Composable get() = MaterialTheme.colorScheme.outlineVariant
 
-val DestructiveFill: Color
-    @Composable get() = Color(0xFFC62828)
-
-val OnDestructiveFill: Color
-    @Composable get() = Color.White
+// #C62828: 5,62:1 med hvid; 3,28:1 mod mørk surface; 2,53:1 mod mørk dialogflade (surfaceContainerHigh).
+val DestructiveFill = Color(0xFFC62828)
+val OnDestructiveFill = Color.White
 
 val WarningIndicator: Color
     @Composable get() = warning
