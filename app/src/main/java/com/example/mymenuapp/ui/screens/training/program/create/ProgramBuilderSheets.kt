@@ -296,20 +296,20 @@ private fun BlockDefaultCard(
     }
 }
 
+// Read-only stribe, ikke en vælger: ingen flade eller skygge som de klikbare rækker (B13-04).
 @Composable
 private fun BlockDefaultMetrics(preview: BlockDefaultPreview) {
     val config = remember(preview.blockType, preview.weekInBlock) {
         preview.blockType.weekConfig(preview.weekInBlock)
     }
     val valueStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = SheetSectionShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shadowElevation = CardShadowElevation
-    ) {
+    val hairline = MaterialTheme.colorScheme.outlineVariant
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(thickness = 1.dp, color = hairline)
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Metric(
@@ -331,6 +331,7 @@ private fun BlockDefaultMetrics(preview: BlockDefaultPreview) {
                 modifier = Modifier.weight(1f)
             )
         }
+        HorizontalDivider(thickness = 1.dp, color = hairline)
     }
 }
 
@@ -703,7 +704,8 @@ private fun followsBlockText(summary: BlockSyncSummary): String {
         else -> "${summary.syncedCount} of ${summary.totalCount} exercises on ${summary.dayName} " +
             "(${names.joinToString(", ")})"
     }
-    return "Follows the block: $scope. Exercises on HIT, Straight sets or Manual keep their own scheme."
+    return "Only Block sync exercises change: $scope. HIT, Straight sets, Manual, Custom and " +
+        "Double progression keep their own scheme."
 }
 
 @Composable
@@ -784,16 +786,21 @@ private fun BlockType.bandLabel(): String = when (this) {
 
 @Composable
 private fun NowNextCard(current: ProgramPeriodization) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val next = current.nextBlockType.weekConfig(current.nextWeekInBlock)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PeriodizationDetail(
             label = "Now · ${current.blockType.displayName} week ${current.weekInBlock}",
-            config = current.weekConfig,
-            labelColor = MaterialTheme.colorScheme.onSurface
+            config = current.weekConfig
         )
-        PeriodizationDetail(
-            label = "Next · ${current.nextBlockType.displayName} week ${current.nextWeekInBlock}",
-            config = current.nextBlockType.weekConfig(current.nextWeekInBlock),
-            labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+        Text(
+            text = "Next · ${current.nextBlockType.displayName} week ${current.nextWeekInBlock} · " +
+                "×${formatMultiplier(next.volumeMultiplier)} · RPE ${formatRpe(next.baseRpe)} · " +
+                backoffLabel(next),
+            style = IronLogSheetSubtitle,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 4.dp)
         )
     }
 }
@@ -801,8 +808,7 @@ private fun NowNextCard(current: ProgramPeriodization) {
 @Composable
 private fun PeriodizationDetail(
     label: String,
-    config: WeekConfig,
-    labelColor: Color
+    config: WeekConfig
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -819,7 +825,7 @@ private fun PeriodizationDetail(
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleSmall,
-                color = labelColor
+                color = MaterialTheme.colorScheme.onSurface
             )
             val valueStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
             Row(
