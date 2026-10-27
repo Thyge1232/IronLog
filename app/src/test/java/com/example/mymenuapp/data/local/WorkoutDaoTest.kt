@@ -1,0 +1,108 @@
+package com.example.mymenuapp.data.local
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.SetInput
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class WorkoutDaoTest {
+
+    private lateinit var db: AppDatabase
+    private lateinit var dao: WorkoutDao
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        dao = db.workoutDao()
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    private suspend fun workout(date: LocalDate): Long = dao.insertWorkout(
+        PlannedWorkout(
+            scheduledDate = date,
+            programId = 1L,
+            dayId = 1L,
+            dayType = null,
+            isCompleted = true
+        )
+    )
+
+    private suspend fun exercise(workoutId: Long, order: Int, isDeleted: Boolean = false): Long =
+        dao.insertExercise(
+            PlannedExercise(
+                exerciseId = order.toLong(),
+                workoutId = workoutId,
+                order = order,
+                targetSets = 3,
+                targetReps = 8,
+                isDeleted = isDeleted
+            )
+        )
+
+    private suspend fun set(plannedExerciseId: Long, volume: Double, isCompleted: Boolean = true) {
+        dao.insertSetRaw(
+            SetInput(
+                plannedExerciseId = plannedExerciseId,
+                setNumber = 1,
+                reps = 10,
+                weight = volume / 10.0,
+                isCompleted = isCompleted,
+                volume = volume,
+                estimated1RM = 0.0
+            )
+        )
+    }
+
+    @Test
+    fun `a workout with no completed sets still gets a row`() = runTest {
+        val withExercises = workout(LocalDate.of(2026, 10, 20))
+        set(exercise(withExercises, order = 1), volume = 900.0, isCompleted = false)
+        val withoutExercises = workout(LocalDate.of(2026, 10, 21))
+
+        val stats = dao.getSessionStats(listOf(withExercises, withoutExercises))
+            .associateBy { it.workoutId }
+
+        assertEquals(1, stats.getValue(withExercises).exerciseCount)
+        assertEquals(0.0, stats.getValue(withExercises).totalVolumeKg, 0.0)
+        assertEquals(0, stats.getValue(withoutExercises).exerciseCount)
+        assertEquals(0.0, stats.getValue(withoutExercises).totalVolumeKg, 0.0)
+    }
+
+    @Test
+    fun `two exercises count once each and only completed non-deleted sets add volume`() = runTest {
+        val workoutId = workout(LocalDate.of(2026, 10, 20))
+        val bench = exercise(workoutId, order = 1)
+        val row = exercise(workoutId, order = 2)
+        val removed = exercise(workoutId, order = 3, isDeleted = true)
+        set(bench, volume = 400.0)
+        set(bench, volume = 300.0)
+        set(bench, volume = 999.0, isCompleted = false)
+        set(row, volume = 500.0)
+        set(removed, volume = 700.0)
+
+        val stats = dao.getSessionStats(listOf(workoutId)).single()
+
+        assertEquals(2, stats.exerciseCount)
+        assertEquals(1200.0, stats.totalVolumeKg, 0.0)
+    }
+}

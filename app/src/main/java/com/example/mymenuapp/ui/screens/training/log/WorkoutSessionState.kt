@@ -10,6 +10,7 @@ import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.data.repository.SessionStats
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -170,6 +171,7 @@ data class UiMetaSnapshot(
 data class WorkoutSessionState(
     val isDeletingWorkout: Boolean = false,
     val recentCompletedSessions: ImmutableList<PlannedWorkout> = persistentListOf(),
+    val recentSessionSummaries: ImmutableMap<Long, SessionStats> = persistentMapOf(),
     val dayLabels: ImmutableMap<LocalDate, DayLabel> = persistentMapOf(),
     val muscleGroupTargetBaselines: ImmutableMap<MuscleGroup, Int> = persistentMapOf(),
     val currentPageDate: LocalDate = LocalDate.now(),
