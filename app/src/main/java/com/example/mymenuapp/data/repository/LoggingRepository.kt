@@ -26,6 +26,10 @@ import javax.inject.Named
 import javax.inject.Singleton
 
 
+/** A completed session's exercises (non-deleted planned ones) and the volume of its completed sets. */
+data class SessionStats(val exerciseCount: Int, val totalVolumeKg: Double)
+
+
 @Singleton
 class LoggingRepository @Inject constructor(
     private val workoutDao: WorkoutDao,
@@ -485,6 +489,14 @@ class LoggingRepository @Inject constructor(
     suspend fun getRecentCompletedSessions(limit: Int = 15): List<PlannedWorkout> =
         withContext(ioDispatcher) {
             workoutDao.getRecentCompletedWorkouts(limit)
+        }
+
+    suspend fun getSessionStats(workoutIds: List<Long>): Map<Long, SessionStats> =
+        withContext(ioDispatcher) {
+            if (workoutIds.isEmpty()) return@withContext emptyMap()
+            workoutDao.getSessionStats(workoutIds).associate {
+                it.workoutId to SessionStats(it.exerciseCount, it.totalVolumeKg)
+            }
         }
 
 

@@ -14,6 +14,7 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.ProgramRepository
+import com.example.mymenuapp.data.repository.SessionStats
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
@@ -721,5 +722,63 @@ class WorkoutSessionViewModelTest {
         settle()
 
         assertEquals(RotationCalculator.DEFAULT_LENGTH_DAYS, viewModel.rotationLengthDays.value)
+    }
+
+    @Test
+    fun `loading recent sessions stores each session's exercise count and volume`() {
+        val first = PlannedWorkout(
+            id = 11L,
+            scheduledDate = LocalDate.of(2026, 10, 20),
+            programId = 1L,
+            dayId = 1L,
+            dayType = null,
+            isCompleted = true
+        )
+        val second = PlannedWorkout(
+            id = 22L,
+            scheduledDate = LocalDate.of(2026, 10, 18),
+            programId = 1L,
+            dayId = 2L,
+            dayType = null,
+            isCompleted = true
+        )
+        coEvery { loggingRepository.getRecentCompletedSessions(15) } returns listOf(first, second)
+        coEvery { loggingRepository.getSessionStats(listOf(11L, 22L)) } returns mapOf(
+            11L to SessionStats(exerciseCount = 3, totalVolumeKg = 12_340.0),
+            22L to SessionStats(exerciseCount = 2, totalVolumeKg = 8_000.0)
+        )
+
+        viewModel.loadRecentCompletedSessions()
+        settle()
+
+        val summaries = viewModel.state.value.recentSessionSummaries
+        assertEquals(SessionStats(3, 12_340.0), summaries[11L])
+        assertEquals(SessionStats(2, 8_000.0), summaries[22L])
+        assertEquals(2, summaries.size)
+    }
+
+    @Test
+    fun `clearing recent sessions also drops their summaries`() {
+        coEvery { loggingRepository.getRecentCompletedSessions(15) } returns listOf(
+            PlannedWorkout(
+                id = 11L,
+                scheduledDate = LocalDate.of(2026, 10, 20),
+                programId = 1L,
+                dayId = 1L,
+                dayType = null,
+                isCompleted = true
+            )
+        )
+        coEvery { loggingRepository.getSessionStats(listOf(11L)) } returns mapOf(
+            11L to SessionStats(exerciseCount = 3, totalVolumeKg = 12_340.0)
+        )
+        viewModel.loadRecentCompletedSessions()
+        settle()
+
+        viewModel.clearRecentCompletedSessions()
+        settle()
+
+        assertTrue(viewModel.state.value.recentSessionSummaries.isEmpty())
+        assertTrue(viewModel.state.value.recentCompletedSessions.isEmpty())
     }
 }

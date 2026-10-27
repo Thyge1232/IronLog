@@ -993,12 +993,23 @@ class WorkoutSessionViewModel @Inject constructor(
     fun loadRecentCompletedSessions() {
         viewModelScope.launch {
             val sessions = loggingRepository.getRecentCompletedSessions(15)
-            _state.update { it.copy(recentCompletedSessions = sessions.toImmutableList()) }
+            val stats = loggingRepository.getSessionStats(sessions.map { it.id })
+            _state.update {
+                it.copy(
+                    recentCompletedSessions = sessions.toImmutableList(),
+                    recentSessionSummaries = stats.toImmutableMap()
+                )
+            }
         }
     }
 
     fun clearRecentCompletedSessions() {
-        _state.update { it.copy(recentCompletedSessions = persistentListOf()) }
+        _state.update {
+            it.copy(
+                recentCompletedSessions = persistentListOf(),
+                recentSessionSummaries = persistentMapOf()
+            )
+        }
     }
 
     fun adjustActiveValueByStep(step: Double) {

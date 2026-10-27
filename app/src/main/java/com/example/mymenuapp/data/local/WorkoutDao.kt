@@ -557,6 +557,21 @@ ORDER BY s.setNumber ASC
     """)
     suspend fun getRecentCompletedWorkouts(limit: Int): List<PlannedWorkout>
 
+    // The completed-set filter sits in the join, not in WHERE, so a session with no completed set
+    // still returns (exerciseCount, 0.0) instead of no row. COUNT(DISTINCT) because the set join
+    // multiplies the exercise rows — COUNT(*) would count sets.
+    @Query("""
+        SELECT pw.id AS workoutId,
+               COUNT(DISTINCT pe.id) AS exerciseCount,
+               COALESCE(SUM(s.volume), 0) AS totalVolumeKg
+        FROM planned_workouts pw
+        LEFT JOIN planned_exercises pe ON pe.workoutId = pw.id AND pe.isDeleted = 0
+        LEFT JOIN set_inputs s ON s.plannedExerciseId = pe.id AND s.isCompleted = 1
+        WHERE pw.id IN (:workoutIds)
+        GROUP BY pw.id
+    """)
+    suspend fun getSessionStats(workoutIds: List<Long>): List<SessionStatsRow>
+
     // PR-01: RPE is not required — a record is the best projected 1RM, not the best
     // RPE-confirmed one. `excludeWorkoutId` is mandatory: sets persist as logged, so without
     // it the record already contains today's work and no PR can be detected. Pass NO_WORKOUT.
@@ -709,6 +724,11 @@ ORDER BY s.setNumber ASC
     fun getSetsForMultipleExercisesFlow(exerciseIds: List<Long>): Flow<List<SetInput>>
 
     data class DailyVolume(val date: LocalDate, val totalVolume: Double)
+    data class SessionStatsRow(
+        val workoutId: Long,
+        val exerciseCount: Int,
+        val totalVolumeKg: Double
+    )
     data class ExercisePR(val exerciseId: Long, val personalRecord: Double)
     // DailyMax1RM and SummaryStats went with the two queries that returned them — a row type
     // with no query is the next agent's invitation to write the query back.
