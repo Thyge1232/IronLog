@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -60,6 +61,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronLeft
@@ -81,6 +83,8 @@ import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
+internal const val DayTabsRowTag = "program-builder-day-tabs"
+
 @Composable
 internal fun DayTabsRow(
     days: List<WorkoutDayDraft>,
@@ -97,6 +101,7 @@ internal fun DayTabsRow(
     val scrollState = rememberScrollState()
     Row(
         modifier = modifier
+            .testTag(DayTabsRowTag)
             .fillMaxWidth()
             .padding(horizontal = ScreenPadding, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -224,12 +229,15 @@ private fun DayTab(
                     modifier = Modifier.size(16.dp)
                 )
             }
+            // 88dp holder to dagsnavne + Add day i rækken ved fontScale 1,3; længere navne får "…".
             Text(
                 text = day.name,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 88.dp)
             )
         }
         IronLogOverflowMenu(
