@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import com.composables.icons.lucide.CalendarPlus
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Save
 import com.composables.icons.lucide.Trash2
@@ -64,6 +65,7 @@ import androidx.navigation.NavController
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.nav.Screen
+import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadHeight
@@ -509,6 +511,22 @@ fun ProgramBuilderContent(
                     )
                 }
 
+                if (uiState.days.isEmpty()) {
+                    item(key = "empty_days") {
+                        EmptyStateCompact(
+                            title = "No days yet",
+                            subtitle = "Add a training day to start building this program.",
+                            icon = Lucide.CalendarPlus,
+                            actionLabel = "Add day",
+                            onAction = {
+                                haptic.perform(TouchRole.TICK)
+                                actions.onAddDay()
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        )
+                    }
+                }
+
                 if (hasExercises) {
                     item(key = "volume_card") {
                         VolumeRotationCard(
@@ -822,8 +840,8 @@ private fun EmptyDayCard(
     }
 }
 
-// Must mirror the item() order in ProgramBuilderContent: day_tabs, the volume card (when the
-// program has exercises) and then the selected day's cards.
+// Must mirror the item() order in ProgramBuilderContent: day_tabs, the empty-days panel,
+// the volume card (when the program has exercises) and then the selected day's cards.
 private fun exerciseCardIndex(
     days: List<WorkoutDayDraft>,
     selectedDayId: Long?,
