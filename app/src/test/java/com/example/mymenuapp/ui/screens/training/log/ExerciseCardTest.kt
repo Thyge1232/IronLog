@@ -154,9 +154,9 @@ class ExerciseCardTest {
 
     @Test
     fun `langt navn klippes ikke for at holde paa udstyret`() {
-        show(item("Incline Dumbbell Press", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
+        show(item("Incline Dumbbell Press Wide Grip", EquipmentType.MACHINE, "Hammer Strength"), expanded = true)
 
-        val name = layoutOf(compose.onNodeWithText("Incline Dumbbell Press", useUnmergedTree = true))
+        val name = layoutOf(compose.onNodeWithText("Incline Dumbbell Press Wide Grip", useUnmergedTree = true))
         val meta = layoutOf(compose.onNodeWithText("Machine · Hammer Strength", useUnmergedTree = true))
         assertEquals("Det udfoldede kort maa bruge to linjer paa navnet (UI-03)", 2, name.lineCount)
         assertFalse("Navnet blev klippet paa foerste linje (UI-03)", name.isLineEllipsized(0))
