@@ -123,7 +123,7 @@ class TrainingBarsScreenshotTest {
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    DateStripSample()
+                    DateStripSample(selectedDate = today.plusDays(1))
                 }
             }
         }
