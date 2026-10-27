@@ -36,7 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -374,6 +373,20 @@ fun ExerciseGridCard(
                                 )
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 DropdownMenuItem(
+                                    text = { Text("Remove sets") },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Default.RemoveCircleOutline,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    enabled = item.sets.isNotEmpty(),
+                                    onClick = { showRowMenu = false; isDeleteMode = true }
+                                )
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                DropdownMenuItem(
                                     text = {
                                         Text(
                                             "Delete exercise",
@@ -468,28 +481,26 @@ fun ExerciseGridCard(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(
-                                12.dp,
-                                Alignment.CenterHorizontally
-                            ),
+                            horizontalArrangement = if (isDeleteMode) Arrangement.Center
+                            else Arrangement.Start,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            SetActionPill(
-                                label = "Add set",
-                                icon = Icons.Default.Add,
-                                tint = TextBlue,
-                                onClick = onAddSet
-                            )
-                            SetActionPill(
-                                label = if (isDeleteMode) "Done" else "Remove sets",
-                                icon = if (isDeleteMode) Icons.Default.Check else Icons.Default.RemoveCircleOutline,
-                                tint = if (isDeleteMode) MaterialTheme.colorScheme.onErrorContainer
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                container = if (isDeleteMode) MaterialTheme.colorScheme.errorContainer
-                                else Color.Transparent,
-                                enabled = isDeleteMode || item.sets.isNotEmpty(),
-                                onClick = { isDeleteMode = !isDeleteMode }
-                            )
+                            if (isDeleteMode) {
+                                SetActionPill(
+                                    label = "Done",
+                                    icon = Icons.Default.Check,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    container = MaterialTheme.colorScheme.errorContainer,
+                                    onClick = { isDeleteMode = false }
+                                )
+                            } else {
+                                SetActionPill(
+                                    label = "Add set",
+                                    icon = Icons.Default.Add,
+                                    tint = TextBlue,
+                                    onClick = onAddSet
+                                )
+                            }
                         }
                     }
                 }
