@@ -23,10 +23,12 @@ import com.example.mymenuapp.ui.screens.analytics.KeyLiftPickerSheet
 import com.example.mymenuapp.ui.screens.analytics.LogBodyweightSheet
 import com.example.mymenuapp.ui.screens.analytics.PrRow
 import com.example.mymenuapp.ui.screens.analytics.ProgressContent
+import com.example.mymenuapp.ui.screens.analytics.sparklineFractions
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -216,6 +218,39 @@ class ProgressScreenScreenshotTest {
     }
 
     @Test
+    fun `progress empty keeps the period chips`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(emptyState) }
+        }
+        ChartPeriod.entries.forEach { period ->
+            compose.onNodeWithText(period.label).assertExists()
+        }
+    }
+
+    @Test
+    fun `progress sparkline uses each lift's own scale`() {
+        val bench = sparklineFractions(listOf(121f, 122f, 124f, 125f))
+        // Egen skala gør de samme 4,0 kg til hele højden; en fælles e1RM-skala (121..185) gav 0,06 (#68).
+        assertEquals(0f, bench.first(), 0.0001f)
+        assertEquals(0.25f, bench[1], 0.0001f)
+        assertEquals(1f, bench.last(), 0.0001f)
+    }
+
+    @Test
+    fun `progress sparkline keeps a flat lift on the middle line`() {
+        assertEquals(listOf(0.5f, 0.5f), sparklineFractions(listOf(185f, 185f)))
+    }
+
+    @Test
+    fun `progress flat lift keeps the tavle's plus minus zero`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+        compose.onNodeWithText("±0 kg").assertExists()
+    }
+
+    @Test
     fun `progress initial load shows skeleton instead of empty state`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(emptyState.copy(isLoading = true)) }
@@ -308,6 +343,19 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithText("—").assertExists()
         compose.onNodeWithText("Tap to log").assertExists()
 
+        compose.onNodeWithText("Bodyweight").performClick()
+
+        compose.onNodeWithText("Log bodyweight").assertExists()
+    }
+
+    @Test
+    fun `bodyweight tile with data also opens the sheet`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+
+        compose.onNode(hasScrollAction())
+            .performScrollToNode(hasText("Bodyweight"))
         compose.onNodeWithText("Bodyweight").performClick()
 
         compose.onNodeWithText("Log bodyweight").assertExists()

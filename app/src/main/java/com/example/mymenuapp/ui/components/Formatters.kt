@@ -68,16 +68,18 @@ internal fun formatSignedRpeDev(v: Float): String = when {
     else -> "−${"%.1f".format(Locale.US, kotlin.math.abs(v))}"
 }
 
-/** Kg-søster til [formatSignedRpeDev]: ægte `−`, fortegn efter afrunding ("0.0 kg" ved nul). */
-internal fun formatSignedKg(v: Double): String {
-    val magnitude = "%.1f".format(Locale.US, kotlin.math.abs(v))
-    val sign = when {
-        magnitude == "0.0" -> ""
-        v > 0.0 -> "+"
-        else -> "−"
+/** Fortegn med ægte minus (U+2212), fælles for stepper og delta: "+1.0", "−0.1", "0.0". */
+internal fun formatSignedDecimal(v: Double): String {
+    val magnitude = formatComputedKg(kotlin.math.abs(v))
+    return when {
+        magnitude == "0.0" -> magnitude
+        v > 0.0 -> "+$magnitude"
+        else -> "−$magnitude"
     }
-    return "$sign$magnitude kg"
 }
+
+/** Kg-søster til [formatSignedRpeDev]: ægte `−`, fortegn efter afrunding ("0.0 kg" ved nul). */
+internal fun formatSignedKg(v: Double): String = "${formatSignedDecimal(v)} kg"
 
 /** "CHEST" → "Chest" — display-label. Regel 28: eksplicit Locale. */
 internal fun MuscleGroup.displayName(): String =
