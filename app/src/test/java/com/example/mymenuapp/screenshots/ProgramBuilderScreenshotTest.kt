@@ -1,27 +1,49 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.ui.screens.training.program.create.ExerciseSlotDraft
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderActions
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderContent
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderUiState
+import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderVolumeCardTag
+import com.example.mymenuapp.ui.screens.training.program.create.VolumeRotationCard
+import com.example.mymenuapp.ui.screens.training.program.create.VolumeSummary
 import com.example.mymenuapp.ui.screens.training.program.create.WorkoutDayDraft
+import com.example.mymenuapp.ui.screens.training.program.create.buildVolumeSummary
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +51,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 // Goldens must stay date-free: the builder renders no clock or date, only Saving… while a save runs.
+private const val VolumeCardStackTag = "program-builder-volume-card-stack"
+
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -190,4 +214,119 @@ class ProgramBuilderScreenshotTest {
     @Test
     fun `program builder edit sheet dark`() =
         captureEditSheet("program-builder-edit-sheet-dark", dark = true)
+
+    /** Tre sæt pr. muskel: QUADS-baseline 7 giver target 4 (bånd 3..5), GLUTES-baseline 8 target 5 (4..6),
+     *  så kun Quads er i bånd; baseline 5 og 6 giver target 3 og to i bånd. 0-sæt-muskler tælles ikke (#47). */
+    private fun volumeSummary(quadsBaseline: Int, glutesBaseline: Int): VolumeSummary = buildVolumeSummary(
+        days = listOf(
+            WorkoutDayDraft(
+                id = 1L,
+                name = "Lower 1",
+                exercises = persistentListOf(
+                    ExerciseSlotDraft(
+                        id = 101L,
+                        exerciseId = 1L,
+                        exerciseName = "Squat",
+                        equipment = "BARBELL",
+                        sets = "3",
+                        reps = "5",
+                        rpe = "9.0",
+                        progressionPreset = ProgressionPreset.STRAIGHT_SETS,
+                        primaryMuscles = listOf(MuscleGroup.QUADS, MuscleGroup.GLUTES)
+                    )
+                )
+            )
+        ),
+        rawBaselines = mapOf(MuscleGroup.QUADS to quadsBaseline, MuscleGroup.GLUTES to glutesBaseline),
+        hidden = emptySet(),
+        restDaysRaw = 3,
+        week = CycleWeek(index = 0, block = BlockType.ACCUMULATION, weekInBlock = 1, multiplier = 1.0f, baseRpe = 7.0f)
+    )
+
+    private val mixedSummary: VolumeSummary get() = volumeSummary(quadsBaseline = 7, glutesBaseline = 8)
+    private val allInBandSummary: VolumeSummary get() = volumeSummary(quadsBaseline = 5, glutesBaseline = 6)
+
+    private fun setVolumeCards(
+        summaries: List<VolumeSummary>,
+        dark: Boolean = false,
+        onOpen: () -> Unit = {}
+    ) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column(
+                        modifier = Modifier.padding(vertical = 4.dp).testTag(VolumeCardStackTag),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        summaries.forEach { summary ->
+                            VolumeRotationCard(
+                                summary = summary,
+                                onOpen = onOpen,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** Briefens grænse: 360dp bredde og fontScale 1,3 må ikke gøre kortet højere end 96dp. */
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `volume card stays within 96dp at 360dp and fontScale 1_3`() {
+        setVolumeCards(listOf(mixedSummary))
+
+        val card = compose.onNodeWithTag(ProgramBuilderVolumeCardTag).getUnclippedBoundsInRoot()
+        assertTrue("kortet er ${card.height.value}dp, grænsen er 96dp", card.height.value <= 96f)
+
+        // Kun de to muskler med planlagt volumen tælles; de øvrige ledger-rækker har 0 sæt (#47).
+        compose.onNodeWithText("1 of 2 muscles in band · 1 needs attention", useUnmergedTree = true)
+            .assertExists()
+
+        val summaryLine = compose.onNodeWithText("in band", substring = true, useUnmergedTree = true)
+        val summaryBounds = summaryLine.getUnclippedBoundsInRoot()
+        assertTrue(
+            "resuméet må ikke klippes: ${summaryBounds.right} > ${card.right}",
+            summaryBounds.right.value <= card.right.value + 0.5f
+        )
+        assertSingleUnclippedLine(summaryLine, "resuméet")
+        assertSingleUnclippedLine(compose.onNodeWithText("Volume per rotation", useUnmergedTree = true), "titlen")
+        assertSingleUnclippedLine(compose.onNodeWithText("Open cockpit", useUnmergedTree = true), "cockpit-linket")
+
+        val muscleRows = compose.onAllNodesWithText("Quads", useUnmergedTree = true).fetchSemanticsNodes()
+        assertEquals("muskelbjælker må ikke optræde i builderen", 0, muscleRows.size)
+    }
+
+    /** TextLayoutResult er det eneste sted, en autoSize-tekst afslører om den klippes eller ombrydes. */
+    private fun assertSingleUnclippedLine(node: SemanticsNodeInteraction, what: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+        val layout = layouts.first()
+        assertEquals("$what skal være én linje", 1, layout.lineCount)
+        assertFalse("$what flyder ud over kortet", layout.didOverflowWidth)
+    }
+
+    /** Samme billede viser begge båndtilstande, så en golden dækker både "alle" og "nogle" i bånd. */
+    private fun captureVolumeCards(name: String, dark: Boolean) {
+        setVolumeCards(listOf(mixedSummary, allInBandSummary), dark = dark)
+        compose.onNodeWithText("2 of 2 muscles in band · all in band", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(VolumeCardStackTag).captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Test
+    fun `volume card light`() = captureVolumeCards("program-builder-volume-card-light", dark = false)
+
+    @Test
+    fun `volume card dark`() = captureVolumeCards("program-builder-volume-card-dark", dark = true)
+
+    @Test
+    fun `volume card keeps the cockpit action on the whole card`() {
+        var opened = 0
+        setVolumeCards(listOf(mixedSummary), onOpen = { opened++ })
+
+        compose.onNodeWithTag(ProgramBuilderVolumeCardTag).performClick()
+
+        assertEquals("hele kortet skal åbne cockpittet", 1, opened)
+    }
 }
