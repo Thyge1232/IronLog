@@ -102,7 +102,8 @@ fun QuickExercisePickerSheet(
     }
     val haptic = LocalHapticFeedback.current
     val tabs = remember(exercises) { exercises.keys.sortedBy { it.name } }
-    val pagerState = rememberPagerState(pageCount = { tabs.size })
+    // Side 0 er "All"; muskelsiderne følger efter, så chip og side deler ét indeks.
+    val pagerState = rememberPagerState(pageCount = { tabs.size + 1 })
     // SW-01: resultater kommer asynkront; land på den erstattede øvelses fane, når de findes.
     var landedOnReplacing by remember { mutableStateOf(!isSwapMode || replacing == null) }
     val coroutineScope = rememberCoroutineScope()
@@ -115,9 +116,11 @@ fun QuickExercisePickerSheet(
     }
     LaunchedEffect(tabs) {
         if (!landedOnReplacing && tabs.isNotEmpty()) {
-            pagerState.scrollToPage(tabs.indexOf(replacing?.primaryMuscles?.firstOrNull()).coerceAtLeast(0))
+            pagerState.scrollToPage(
+                tabs.indexOf(replacing?.primaryMuscles?.firstOrNull()).coerceAtLeast(0) + 1
+            )
             landedOnReplacing = true
-        } else if (pagerState.currentPage >= tabs.size && tabs.isNotEmpty()) {
+        } else if (pagerState.currentPage >= tabs.size + 1 && tabs.isNotEmpty()) {
             pagerState.scrollToPage(0)
         }
     }
@@ -203,13 +206,23 @@ fun QuickExercisePickerSheet(
                         .padding(bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    IronLogFilterChip(
+                        selected = pagerState.currentPage == 0,
+                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
+                        label = { Text("All") },
+                        minHeight = 40.dp
+                    )
                     tabs.forEachIndexed { index, muscleGroup ->
-                        val isSelected = pagerState.currentPage == index
+                        val isSelected = pagerState.currentPage == index + 1
                         val label = muscleGroup.name.replace("_", " ").lowercase()
                             .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                         IronLogFilterChip(
                             selected = isSelected,
-                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
+                            onClick = {
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(index + 1)
+                                }
+                            },
                             label = { Text(label) },
                             minHeight = 40.dp
                         )
@@ -217,12 +230,17 @@ fun QuickExercisePickerSheet(
                 }
             }
             if (tabs.isNotEmpty()) {
-                val currentMuscleGroup = tabs.getOrNull(pagerState.currentPage)
-                val availableEquipment = remember(currentMuscleGroup, exercises) {
-                    currentMuscleGroup?.let { mg ->
-                        exercises[mg]?.mapNotNull { it.exercise.equipment }?.distinct()?.sortedBy { it.name }
-                            ?: emptyList()
-                    } ?: emptyList()
+                val pageExercises = remember(pagerState.currentPage, tabs, exercises) {
+                    val page = pagerState.currentPage
+                    if (page == 0) {
+                        tabs.flatMap { exercises[it].orEmpty() }
+                    } else {
+                        tabs.getOrNull(page - 1)?.let { exercises[it] }.orEmpty()
+                    }
+                }
+                val availableEquipment = remember(pageExercises) {
+                    pageExercises.mapNotNull { it.exercise.equipment }.distinct()
+                        .sortedBy { it.name }
                 }
                 if (availableEquipment.isNotEmpty()) {
                     val equipScrollState = rememberScrollState()
@@ -285,8 +303,14 @@ fun QuickExercisePickerSheet(
                     state = pagerState,
                     modifier = Modifier.weight(1f)
                 ) { page ->
-                    val muscleGroup = tabs.getOrNull(page) ?: return@HorizontalPager
-                    val allExercises = exercises[muscleGroup] ?: emptyList<ExerciseDao.ExerciseWithMeta>()
+                    val muscleGroup = tabs.getOrNull(page - 1)
+                    val allExercises = remember(page, tabs, exercises) {
+                        if (page == 0) {
+                            tabs.flatMap { exercises[it].orEmpty() }
+                        } else {
+                            muscleGroup?.let { exercises[it] }.orEmpty()
+                        }
+                    }
                     val filteredExercises = remember(allExercises, selectedEquipment, isSwapMode, replacing) {
                         val equipFilter = selectedEquipment
                         allExercises.filter { meta ->
@@ -303,17 +327,28 @@ fun QuickExercisePickerSheet(
                         ) {
                             Text(
                                 text = when {
-                                    searchQuery.isNotBlank() -> "No matches in ${
+                                    searchQuery.isNotBlank() && muscleGroup != null -> "No matches in ${
                                         muscleGroup.name.replace("_", " ")
                                     }"
 
-                                    onlyReplacing -> "${replacing?.name} is the only exercise in this group"
+                                    searchQuery.isNotBlank() -> "No exercises match \"$searchQuery\""
 
-                                    selectedEquipment != null -> "No ${
+                                    onlyReplacing && muscleGroup != null ->
+                                        "${replacing?.name} is the only exercise in this group"
+
+                                    onlyReplacing -> "${replacing?.name} is the only exercise"
+
+                                    selectedEquipment != null && muscleGroup != null -> "No ${
                                         selectedEquipment?.name?.replace("_", " ")?.lowercase()
                                     } exercises in this group"
 
-                                    else -> "No exercises in this group"
+                                    selectedEquipment != null -> "No ${
+                                        selectedEquipment?.name?.replace("_", " ")?.lowercase()
+                                    } exercises"
+
+                                    muscleGroup != null -> "No exercises in this group"
+
+                                    else -> "No exercises available"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -393,6 +428,7 @@ private fun ExercisePickerRow(
             Text(
                 text = exercise.name,
                 style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis

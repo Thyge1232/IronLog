@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
@@ -136,10 +137,7 @@ internal fun BrandPickerBottomSheet(
                     items(variants, key = { it.exercise.id }) { variant ->
                         val brandName = variant.exercise.brand?.ifBlank { "Standard / custom" }
                             ?: "Standard / custom"
-                        val supporting = listOfNotNull(
-                            variant.exercise.equipment?.displayName(),
-                            "${fmtInc(variant.exercise.preferredIncrementKg)} kg"
-                        ).joinToString(" · ")
+                        val supporting = variant.exercise.equipment?.displayName()
                         val isFav = variant.exercise.id in favoriteIds
                         val isPicked = isSelecting && variant.exercise.id in selectedIds
                         var showBrandMenu by remember { mutableStateOf(false) }
@@ -174,6 +172,14 @@ internal fun BrandPickerBottomSheet(
                                     Text(text = brandName)
                                 }
                             }
+                            Text(
+                                text = "${fmtInc(variant.exercise.preferredIncrementKg)} kg",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.End,
+                                maxLines = 1,
+                                modifier = Modifier.width(56.dp)
+                            )
                             Box {
                                 RowTrailingIconButton(
                                     onClick = { showBrandMenu = true },
