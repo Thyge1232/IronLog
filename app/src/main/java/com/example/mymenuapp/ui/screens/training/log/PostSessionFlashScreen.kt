@@ -385,7 +385,7 @@ fun PostSessionFlashScreen(
                                     text = selectionReason,
                                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
                                     fontWeight = FontWeight.Bold,
-                                    color = if (delta > 0.0 && isNonTestingPhase) signalPalette(SignalRole.SUCCESS).base
+                                    color = if (delta > 0.0 && isNonTestingPhase) MaterialTheme.colorScheme.onTertiaryContainer
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(hero, style = MaterialTheme.typography.titleMedium,
@@ -624,7 +624,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
             }
             if (target.isRpeMissing) {
                 Text(
-                    text = "RPE missing on the working set",
+                    text = "Held — RPE missing on the working set",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

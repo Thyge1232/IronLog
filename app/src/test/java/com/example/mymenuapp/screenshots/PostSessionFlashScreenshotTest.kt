@@ -266,7 +266,7 @@ class PostSessionFlashScreenshotTest {
         compose.onNodeWithText("Back Squat", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("120 kg × 5", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("120 kg × 5 @ 7", useUnmergedTree = true).assertCountEquals(0)
-        compose.onAllNodesWithText("RPE missing on the working set", useUnmergedTree = true)
+        compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
             .assertCountEquals(1)
         compose.onAllNodesWithText("No change — RPE missing", useUnmergedTree = true)
             .assertCountEquals(0)
@@ -278,7 +278,7 @@ class PostSessionFlashScreenshotTest {
 
         compose.onNodeWithText("Next session", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("102.5 kg × 5 @ 7", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithText("RPE missing on the working set", useUnmergedTree = true)
+        compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
             .assertCountEquals(0)
     }
 }
