@@ -3,7 +3,6 @@ package com.example.mymenuapp.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
-import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetRowHeight
@@ -51,8 +49,7 @@ private val SkeletonRecordRowHeight = 48.dp
 
 @Composable
 private fun Modifier.cardBorder(shape: Shape): Modifier =
-    if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) this
-    else border(BorderStroke(1.dp, CardHairline), shape)
+    border(BorderStroke(1.dp, CardHairline), shape)
 
 @Composable
 private fun SkeletonBox(
@@ -161,8 +158,8 @@ fun ProgramListSkeleton(
                         shape = RoundedCornerShape(SkeletonPillRadius)
                     )
                     SkeletonBox(
-                        modifier = Modifier.size(SecondaryActionHeight),
-                        shape = CircleShape
+                        modifier = Modifier.width(SkeletonChipWidth).height(SecondaryActionHeight),
+                        shape = RoundedCornerShape(SkeletonPillRadius)
                     )
                 }
             }
