@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -59,6 +62,7 @@ import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.SignalAmberOnTint
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -196,7 +200,7 @@ fun PostWorkoutSurveyDialog(
                 endLabel = "High"
             )
             SegmentedGridRow(
-                label = "Session effort",
+                label = "Effort (RPE 6–10)",
                 options = SESSION_RPE_WHOLE,
                 selectedValue = rpe,
                 onValueChange = {
@@ -310,12 +314,15 @@ fun <T> SegmentedGridRow(
             }
         }
         val note = selectedValue?.let(selectedNote)
-        if (note != null) {
-            // Samme vægte som cellerne, så noten arver den valgte celles venstrekant.
+        if (options.any { selectedNote(it) != null }) {
+            // Fast notehøjde: noten må ikke skubbe felterne under rækken (B5-07).
+            val noteLineHeight = MaterialTheme.typography.labelMedium.lineHeight
+            val noteMinHeight = with(LocalDensity.current) { noteLineHeight.toDp() }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
+                    .padding(top = 4.dp)
+                    .heightIn(min = noteMinHeight),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 options.forEach { option ->
@@ -324,7 +331,7 @@ fun <T> SegmentedGridRow(
                             .weight(1f)
                             .wrapContentWidth(align = Alignment.Start, unbounded = true)
                     ) {
-                        if (option == selectedValue) {
+                        if (option == selectedValue && note != null) {
                             Text(
                                 text = note,
                                 style = MaterialTheme.typography.labelMedium,
@@ -339,6 +346,12 @@ fun <T> SegmentedGridRow(
         }
     }
 }
+
+/** Valgt flise: `SelectedOutline` oven på `primaryContainer` (B5-06, #70). */
+@Composable
+internal fun segmentCellBorder(isSelected: Boolean): BorderStroke =
+    if (isSelected) BorderStroke(1.dp, SelectedOutline)
+    else BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
 
 @Composable
 private fun SegmentedGridCell(
@@ -356,10 +369,7 @@ private fun SegmentedGridCell(
             .height(SecondaryActionHeight)
             .clip(shape)
             .background(bgColor)
-            .then(
-                if (isSelected) Modifier
-                else Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape)
-            )
+            .border(segmentCellBorder(isSelected), shape)
             .selectable(
                 selected = isSelected,
                 role = Role.RadioButton,
