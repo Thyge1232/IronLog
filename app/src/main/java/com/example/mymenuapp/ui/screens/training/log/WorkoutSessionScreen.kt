@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -230,12 +231,13 @@ fun WorkoutSessionScreen(
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
+                        .padding(bottom = if (activeInput != null) numpadReserve else 0.dp)
                         .drawWithContent {
                             drawContent()
                             if (activeInput != null) {
                                 val fade = NumpadEdgeFade.toPx()
-                                // numpadReserve includes a 16dp clearance above the pad's own top edge.
-                                val padEdge = size.height - (numpadReserve - numpadClearance).toPx()
+                                // Listen slutter over pad'en; faden ligger ved dens egen bund (B3-09).
+                                val padEdge = size.height
                                 drawRect(
                                     brush = Brush.verticalGradient(
                                         colors = listOf(Color.Transparent, screenBackground),
@@ -252,11 +254,7 @@ fun WorkoutSessionScreen(
                         top = 0.dp,
                         start = ScreenPadding,
                         end = ScreenPadding,
-                        bottom = if (activeInput != null) {
-                            numpadReserve + NumpadEdgeFade + 16.dp
-                        } else {
-                            16.dp
-                        }
+                        bottom = 16.dp
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
