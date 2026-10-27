@@ -11,8 +11,10 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
@@ -23,6 +25,7 @@ import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -42,7 +45,22 @@ class ExerciseCardTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun item(name: String, equipment: EquipmentType, brand: String?) = ExerciseWithSets(
+    private fun item(
+        name: String,
+        equipment: EquipmentType,
+        brand: String?,
+        sets: ImmutableList<SetInput> = persistentListOf(
+            SetInput(
+                id = 1001L,
+                plannedExerciseId = 101L,
+                setNumber = 1,
+                weight = 100.0,
+                reps = 8,
+                volume = 800.0,
+                estimated1RM = 127.0
+            )
+        )
+    ) = ExerciseWithSets(
         clientId = "ex_1",
         exercise = PlannedExercise(
             id = 101L,
@@ -60,21 +78,17 @@ class ExerciseCardTest {
             equipment = equipment,
             brand = brand
         ),
-        sets = persistentListOf(
-            SetInput(
-                id = 1001L,
-                plannedExerciseId = 101L,
-                setNumber = 1,
-                weight = 100.0,
-                reps = 8,
-                volume = 800.0,
-                estimated1RM = 127.0
-            )
-        ),
+        sets = sets,
         targetDisplay = "→ 100×8 @8"
     )
 
-    private fun show(card: ExerciseWithSets, expanded: Boolean) {
+    private fun show(
+        card: ExerciseWithSets,
+        expanded: Boolean,
+        onDeleteSet: (Long) -> Unit = {},
+        isReadOnly: Boolean = false,
+        setsEditable: Boolean = false
+    ) {
         compose.setContent {
             IronLogTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -90,9 +104,11 @@ class ExerciseCardTest {
                             onUpdateSet = { _, _, _, _ -> },
                             onSwap = {},
                             onAddSet = {},
-                            onDeleteSet = {},
+                            onDeleteSet = onDeleteSet,
                             onDeleteExercise = {},
-                            onSaveNotes = {}
+                            onSaveNotes = {},
+                            isReadOnly = isReadOnly,
+                            setsEditable = setsEditable
                         )
                     }
                 }
@@ -158,14 +174,57 @@ class ExerciseCardTest {
     }
 
     @Test
-    fun `Remove sets er mindst 48dp og skifter til Done i slette-tilstand`() {
-        show(item("Squat", EquipmentType.BARBELL, null), expanded = true)
+    fun `Remove sets i overflow aabner slette-tilstand uden at slette`() {
+        var deleted = 0
+        show(item("Squat", EquipmentType.BARBELL, null), expanded = true, onDeleteSet = { deleted++ })
 
         compose.onNodeWithText("Add set").assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Remove sets").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("More options for Squat").performClick()
         compose.onNodeWithText("Remove sets")
             .assertHeightIsAtLeast(48.dp)
             .performClick()
+
+        assertEquals("Remove sets maa ikke slette et saet ved klik", 0, deleted)
         compose.onNodeWithText("Done").assertHeightIsAtLeast(48.dp).assertIsDisplayed()
+        compose.onNodeWithText("Add set").assertDoesNotExist()
         compose.onNodeWithText("Remove sets").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Delete set 1").performClick()
+        assertEquals("Foerst et saet-kryds maa slette", 1, deleted)
+        compose.onNodeWithText("Done").performClick()
+        compose.onNodeWithText("Add set").assertIsDisplayed()
+        compose.onNodeWithText("Done").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Remove sets er slukket paa et kort uden saet`() {
+        show(
+            item("Squat", EquipmentType.BARBELL, null, sets = persistentListOf()),
+            expanded = true
+        )
+
+        compose.onNodeWithContentDescription("More options for Squat").performClick()
+        compose.onNodeWithText("Remove sets").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `Done lukker slette-tilstand i en laast session der redigeres`() {
+        // Faerdig session under redigering: menuen er aaben, men Add set-raekken er skjult.
+        show(
+            item("Squat", EquipmentType.BARBELL, null),
+            expanded = true,
+            isReadOnly = true,
+            setsEditable = true
+        )
+
+        compose.onNodeWithText("Add set").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More options for Squat").performClick()
+        compose.onNodeWithText("Remove sets").performClick()
+
+        compose.onNodeWithText("Add set").assertDoesNotExist()
+        compose.onNodeWithText("Done").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Done").assertDoesNotExist()
     }
 }

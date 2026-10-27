@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,7 +35,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -66,6 +64,7 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.composables.icons.lucide.ArrowLeftRight
+import com.composables.icons.lucide.CircleMinus
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.Trash2
@@ -374,6 +373,20 @@ fun ExerciseGridCard(
                                 )
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 DropdownMenuItem(
+                                    text = { Text("Remove sets") },
+                                    leadingIcon = {
+                                        Icon(
+                                            Lucide.CircleMinus,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    enabled = item.sets.isNotEmpty(),
+                                    onClick = { showRowMenu = false; isDeleteMode = true }
+                                )
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                DropdownMenuItem(
                                     text = {
                                         Text(
                                             "Delete exercise",
@@ -463,33 +476,33 @@ fun ExerciseGridCard(
                         }
                     }
                     item.exercise.notes?.takeIf { it.isNotBlank() }?.let { ExerciseNoteLine(it) }
-                    if (!isReadOnly) {
+                    // Done maa aldrig mangle: den kan aabne slette-tilstand fra menuen i en laast,
+                    // redigerbar session, hvor Add set-rækken ellers er skjult.
+                    if (!isReadOnly || isDeleteMode) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(
-                                12.dp,
-                                Alignment.CenterHorizontally
-                            ),
+                            horizontalArrangement = if (isDeleteMode) Arrangement.Center
+                            else Arrangement.Start,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            SetActionPill(
-                                label = "Add set",
-                                icon = Icons.Default.Add,
-                                tint = TextBlue,
-                                onClick = onAddSet
-                            )
-                            SetActionPill(
-                                label = if (isDeleteMode) "Done" else "Remove sets",
-                                icon = if (isDeleteMode) Icons.Default.Check else Icons.Default.RemoveCircleOutline,
-                                tint = if (isDeleteMode) MaterialTheme.colorScheme.onErrorContainer
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                container = if (isDeleteMode) MaterialTheme.colorScheme.errorContainer
-                                else Color.Transparent,
-                                enabled = isDeleteMode || item.sets.isNotEmpty(),
-                                onClick = { isDeleteMode = !isDeleteMode }
-                            )
+                            if (isDeleteMode) {
+                                SetActionPill(
+                                    label = "Done",
+                                    icon = Icons.Default.Check,
+                                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                                    container = MaterialTheme.colorScheme.errorContainer,
+                                    onClick = { isDeleteMode = false }
+                                )
+                            } else {
+                                SetActionPill(
+                                    label = "Add set",
+                                    icon = Icons.Default.Add,
+                                    tint = TextBlue,
+                                    onClick = onAddSet
+                                )
+                            }
                         }
                     }
                 }
