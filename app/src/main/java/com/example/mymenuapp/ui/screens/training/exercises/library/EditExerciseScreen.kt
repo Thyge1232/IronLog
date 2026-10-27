@@ -107,7 +107,9 @@ fun EditExerciseScreen(
     val coroutineScope = rememberCoroutineScope()
     var showDeleteMenu by remember { mutableStateOf(false) }
     val formIncomplete = uiState.name.isBlank() || uiState.primaryMuscle == null
-    val canDelete = exerciseId != -1L && uiState.originalIsCustom
+    // Hint only once the form is known: an existing exercise is briefly blank while it loads.
+    val showRequirement = formIncomplete && !uiState.isLoading
+    val canDelete = !uiState.isLoading && exerciseId != -1L && uiState.originalIsCustom
 
     LaunchedEffect(exerciseId) { viewModel.loadExercise(exerciseId) }
     LaunchedEffect(uiState.isSaved) {
@@ -239,7 +241,7 @@ fun EditExerciseScreen(
                         .navigationBarsPadding()
                         .padding(BottomBarPadding)
                 ) {
-                    AnimatedVisibility(visible = formIncomplete) {
+                    AnimatedVisibility(visible = showRequirement) {
                         Text(
                             text = "Name and primary muscle are required.",
                             style = MaterialTheme.typography.bodySmall,
@@ -301,24 +303,14 @@ fun EditExerciseScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     item(key = "name") {
-                        val isError = uiState.showValidationErrors && uiState.name.isBlank()
                         IronLogTextField(
                             value = uiState.name,
                             onValueChange = viewModel::updateName,
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("Name *") },
-                            isError = isError,
                             placeholder = { Text("e.g. Incline Smith Press") },
                             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words)
                         )
-                        if (isError) {
-                            Text(
-                                "Name is required",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
-                            )
-                        }
                     }
 
                     item(key = "equipment") {
@@ -386,7 +378,6 @@ fun EditExerciseScreen(
                     }
 
                     item(key = "muscles") {
-                        val isError = uiState.showValidationErrors && uiState.primaryMuscle == null
                         FormSection(title = "Target muscles *") {
                             Text(
                                 text = "Tap to select your primary muscle. Tap up to 2 more for secondary.",
@@ -456,14 +447,6 @@ fun EditExerciseScreen(
                                         }
                                     )
                                 }
-                            }
-                            if (isError) {
-                                Text(
-                                    "Select at least one primary muscle",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.padding(top = 8.dp, start = 4.dp)
-                                )
                             }
                         }
                     }

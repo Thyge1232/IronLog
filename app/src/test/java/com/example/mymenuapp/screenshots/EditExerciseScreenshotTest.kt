@@ -129,6 +129,13 @@ class EditExerciseScreenshotTest {
     }
 
     @Test
+    fun `new exercise has no overflow menu`() {
+        render(dark = false, exerciseId = -1L, state = EditExerciseUiState(isLoading = false))
+
+        compose.onAllNodesWithContentDescription("More options").assertCountEquals(0)
+    }
+
+    @Test
     fun `create exercise requires name and primary muscle`() {
         render(dark = false, exerciseId = -1L, state = EditExerciseUiState(isLoading = false))
 
@@ -136,6 +143,18 @@ class EditExerciseScreenshotTest {
         compose.onNodeWithText("Save exercise").assertIsNotEnabled()
         compose.onAllNodesWithText("Name is required").assertCountEquals(0)
         compose.onAllNodesWithText("Select at least one primary muscle").assertCountEquals(0)
+    }
+
+    @Test
+    fun `name only still needs a primary muscle`() {
+        render(
+            dark = false,
+            exerciseId = -1L,
+            state = EditExerciseUiState(isLoading = false, name = "Cable Fly")
+        )
+
+        compose.onNodeWithText("Name and primary muscle are required.").assertExists()
+        compose.onNodeWithText("Save exercise").assertIsNotEnabled()
     }
 
     @Test
