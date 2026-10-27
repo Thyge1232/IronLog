@@ -283,7 +283,7 @@ private fun BlockDefaultCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "Block sync",
+                    text = ProgressionPreset.BLOCK_DEFAULT.tagLabel(),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
                 Text(
