@@ -12,14 +12,17 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import javax.inject.Inject
+import javax.inject.Named
 import kotlin.coroutines.cancellation.CancellationException
 
 /** BK-Q1: says what happened, what it means, and what to do — a failed export must not read as saved. */
@@ -40,6 +43,7 @@ class BackupViewModel @Inject constructor(
     private val backupRepository: BackupRepository,
     private val userPrefsRepository: UserPreferencesRepository,
     private val timeSource: TimeSource,
+    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
     data class UiState(
@@ -117,9 +121,12 @@ class BackupViewModel @Inject constructor(
         refreshPreRestoreCopies()
     }
 
-    private fun writtenSizeBytes(uri: Uri): Long? = runCatching {
-        context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
-    }.getOrNull()?.takeIf { it > 0L }
+    // The provider can be remote; keep the binder call off Main.
+    private suspend fun writtenSizeBytes(uri: Uri): Long? = withContext(ioDispatcher) {
+        runCatching {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
+        }.getOrNull()?.takeIf { it > 0L }
+    }
 
     private fun refreshPreRestoreCopies() {
         viewModelScope.launch {

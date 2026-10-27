@@ -34,6 +34,14 @@ class BackupLabelsTest {
     }
 
     @Test
+    fun `a backup from yesterday evening is one day old after midnight`() {
+        val justAfterMidnight = Instant.parse("2026-10-25T00:30:00Z").toEpochMilli()
+        val lateYesterday = Instant.parse("2026-10-24T01:00:00Z").toEpochMilli()
+
+        assertEquals("1 day ago", backupAgeLabel(lateYesterday, justAfterMidnight))
+    }
+
+    @Test
     fun `status follows the shared backup-age thresholds`() {
         assertEquals("OK", backupStatusLabel(daysAgo(13), now))
         assertEquals("Due soon", backupStatusLabel(daysAgo(14), now))

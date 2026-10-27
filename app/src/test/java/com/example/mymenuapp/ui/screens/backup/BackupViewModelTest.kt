@@ -56,6 +56,7 @@ class BackupViewModelTest {
         backupRepository,
         userPrefsRepository,
         timeSource,
+        testDispatcher,
         context
     )
 

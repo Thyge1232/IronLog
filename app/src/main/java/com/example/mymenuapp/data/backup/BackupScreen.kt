@@ -52,7 +52,6 @@ import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.screens.training.log.BackupAge
 import com.example.mymenuapp.ui.screens.training.log.backupAge
-import com.example.mymenuapp.ui.screens.training.log.backupAgeDays
 import com.example.mymenuapp.ui.theme.DestructiveFill
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.OnDestructiveFill
@@ -68,6 +67,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val BACKUP_FILE_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.US)
@@ -90,7 +90,14 @@ internal fun preRestoreTimeLabel(exportedAtMillis: Long): String =
 /** B12-01: relative first; "Today" is a fact, not "0 days ago". */
 internal fun backupAgeLabel(lastBackupAt: Long?, nowMillis: Long): String {
     if (lastBackupAt == null) return "No backup yet"
-    return when (val days = backupAgeDays(lastBackupAt, nowMillis)) {
+    val zone = ZoneId.systemDefault()
+    // Calendar days, not elapsed 24h windows: a backup at 23:30 must read "1 day ago"
+    // at 00:30, or "Today" would contradict the absolute date right below it.
+    val days = ChronoUnit.DAYS.between(
+        Instant.ofEpochMilli(lastBackupAt).atZone(zone).toLocalDate(),
+        Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+    ).coerceAtLeast(0L)
+    return when (days) {
         0L -> "Today"
         1L -> "1 day ago"
         else -> "$days days ago"
