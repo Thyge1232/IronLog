@@ -242,6 +242,15 @@ class ProgressScreenScreenshotTest {
     }
 
     @Test
+    fun `progress flat lift keeps the tavle's plus minus zero`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+        compose.onNodeWithText("±0 kg").assertExists()
+    }
+
+    @Test
     fun `progress initial load shows skeleton instead of empty state`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(emptyState.copy(isLoading = true)) }

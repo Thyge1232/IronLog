@@ -491,7 +491,7 @@ private fun KeyLiftRow(
                     )
                 }
                 Text(
-                    text = formatSignedKg(trend.delta.toDouble()),
+                    text = formatDeltaKg(trend.delta),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                     color = if (deltaRole == SignalRole.SUCCESS) {
@@ -776,9 +776,17 @@ private fun EmptySectionText(text: String) {
 
 private fun bodyweightSub(weighIns: List<Float>, weeks: Int): String =
     if (weighIns.size >= 2) {
-        "${formatSignedKg((weighIns.last() - weighIns.first()).toDouble())} · $weeks weeks"
+        "${formatDeltaKg(weighIns.last() - weighIns.first())} · $weeks weeks"
     } else {
         "kg"
+    }
+
+/** Delta i kg: "±0 kg" ved nul som på tavlen, ellers fortegn med ægte minus (B10-P2-6). */
+private fun formatDeltaKg(delta: Float): String =
+    if (formatComputedKg(kotlin.math.abs(delta).toDouble()) == "0.0") {
+        "±0 kg"
+    } else {
+        formatSignedKg(delta.toDouble())
     }
 
 private fun formatE1rm(value: Float): String = String.format(Locale.US, "%.0f", value)
