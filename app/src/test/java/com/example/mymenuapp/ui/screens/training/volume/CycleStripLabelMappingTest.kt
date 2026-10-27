@@ -12,6 +12,7 @@ import com.example.mymenuapp.domain.volume.CyclePlan
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -19,10 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/**
- * Ugetal-mapping: hver ugetalslabel (1..10) står over SINE egne søjler og rækkefølgen
- * er strengt stigende. Centreret status-pill viser den fulde blok- og ugerekkevidde.
- */
+/** Ugetal 1..10 står over egne søjler i stigende rækkefølge; pillen viser blok og uge. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi")
@@ -71,6 +69,40 @@ class CycleStripLabelMappingTest {
     @Test
     @Config(qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
     fun `week number labels never overlap at large font on a normal screen`() = assertNoOverlap()
+
+    @Test
+    fun `compact status pill keeps block and week`() {
+        val week = CyclePlan.cycle[2]
+        assertEquals("Accumulation · Week\u00A03\u00A0of\u00A04", cycleStatusLabel(week, compact = false))
+        assertEquals("ACC · Week\u00A03\u00A0of\u00A04", cycleStatusLabel(week, compact = true))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
+    fun `status pill stays on one line and keeps block and week at large text`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Box(modifier = Modifier.padding(horizontal = ScreenPadding + 16.dp)) {
+                    CycleStrip(
+                        cycle = CyclePlan.cycle,
+                        selectedIndex = 0,
+                        currentIndex = null,
+                        onSelect = {}
+                    )
+                }
+            }
+        }
+
+        val pill = compose.onNodeWithText("ACC · Week\u00A01\u00A0of\u00A04")
+            .getUnclippedBoundsInRoot()
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        // To linjer ville måle ca. 50dp; én linje med 4dp-padding måler ca. 29dp.
+        assertTrue("pillen skal være én linje, var ${pill.height}", pill.height < 40.dp)
+        assertTrue(
+            "pillen må ikke klippes: ${pill.right} > ${root.right}",
+            pill.right.value <= root.right.value + 0.5f
+        )
+    }
 
     private fun assertNoOverlap() {
         compose.setContent {

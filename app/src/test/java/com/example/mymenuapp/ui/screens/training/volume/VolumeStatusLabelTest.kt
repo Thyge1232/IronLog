@@ -5,6 +5,7 @@ import com.example.mymenuapp.domain.volume.ChainOperator
 import com.example.mymenuapp.domain.volume.EffectiveWeeklyTarget
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.domain.volume.VolumeChain
+import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.domain.volume.VolumeTolerance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,10 +17,35 @@ class VolumeStatusLabelTest {
         assertEquals("On target", volumeDeltaLabel(16, 16))
 
     @Test fun `over target navngiver overskuddet`() =
-        assertEquals("+3 above target", volumeDeltaLabel(19, 16))
+        assertEquals("+3 sets", volumeDeltaLabel(19, 16))
 
     @Test fun `under target baerer saet-forskellen`() =
         assertEquals("−4 sets", volumeDeltaLabel(12, 16))
+
+    @Test fun `baandstatus og delta staar som ét svar (B7-02)`() {
+        assertEquals("In band · −4 sets", volumeRowLabel(VolumeRowStatus.IN_BAND, 12, 16))
+        assertEquals("In band · On target", volumeRowLabel(VolumeRowStatus.IN_BAND, 16, 16))
+        assertEquals("Above band · +5 sets", volumeRowLabel(VolumeRowStatus.OVER, 21, 16))
+        assertEquals("Under band · −8 sets", volumeRowLabel(VolumeRowStatus.UNDER, 8, 16))
+    }
+
+    @Test fun `ingen raekke kalder sig In band uden at vaere i baandet`() {
+        for (t in 2..36) {
+            val band = VolumeTolerance.band(t)
+            for (p in 0..60) {
+                val status = VolumeTolerance.statusFor(p, t)
+                val label = volumeRowLabel(status, p, t)
+                assertEquals(
+                    "planned=$p target=$t band=$band",
+                    p in band,
+                    label.startsWith("In band")
+                )
+            }
+        }
+    }
+
+    @Test fun `en nul-raekke beholder nul saet som delta`() =
+        assertEquals("Under band · 0 sets", volumeRowLabel(VolumeRowStatus.UNDER, 0, 16))
 
     @Test fun `On target siges kun ved nul forskel`() {
         for (t in 2..36) for (p in 0..60) {
@@ -69,6 +95,18 @@ class VolumeStatusLabelTest {
         assertTrue(edges.right <= 1f)
         assertEquals(0.64f, edges.left, 0.0001f)
         assertEquals(0.96f, edges.right, 0.0001f)
+    }
+
+    @Test fun `baandkanten tegnes kun uden for fyldet (B7-01)`() {
+        val edges = volumeBandEdges(25)
+        // 21/25 ligger i båndet: venstre kant er dækket af fyldet, højre er fri.
+        val inBandFill = volumeBarFillFraction(21, 25)
+        assertFalse(volumeBandEdgeVisible(edges.left, inBandFill))
+        assertTrue(volumeBandEdgeVisible(edges.right, inBandFill))
+        // 25/25: samme billede; 40/25 fylder forbi begge kanter.
+        assertFalse(volumeBandEdgeVisible(edges.left, volumeBarFillFraction(25, 25)))
+        assertTrue(volumeBandEdgeVisible(edges.right, volumeBarFillFraction(25, 25)))
+        assertFalse(volumeBandEdgeVisible(edges.right, volumeBarFillFraction(40, 25)))
     }
 
     private fun ledgerRow(planned: Int, target: Int): LedgerRow = LedgerRow(

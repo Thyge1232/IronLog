@@ -90,6 +90,12 @@ class VolumeCockpitStatesScreenshotTest {
     }
 
     @Test
+    fun `loading names the volume skeleton instead of a bare spinner`() {
+        setContent(dark = false, host = neverHost(), allHidden = false)
+        compose.onNodeWithText("Loading volume…").assertExists()
+    }
+
+    @Test
     fun `empty state light`() {
         setContent(dark = false, host = FakeHost(MutableStateFlow(inputs(allHidden = true))), allHidden = true)
         compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-empty-light.png")

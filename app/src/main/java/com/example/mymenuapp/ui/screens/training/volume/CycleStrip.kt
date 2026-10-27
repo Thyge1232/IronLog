@@ -31,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -38,8 +39,10 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.volume.CycleWeek
+import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -55,6 +58,7 @@ fun CycleStrip(
 ) {
     val haptic = LocalHapticFeedback.current
     val selected = cycle[selectedIndex]
+    val compactLabel = LocalDensity.current.fontScale >= LARGE_CYCLE_LABEL_SCALE
     val barColor = MaterialTheme.colorScheme.onSurfaceVariant
     val selColor = MaterialTheme.colorScheme.primary
     val thumbIndex by animateFloatAsState(
@@ -185,11 +189,12 @@ fun CycleStrip(
                 border = BorderStroke(1.dp, CardHairline)
             ) {
                 Text(
-                    text = "${selected.block.displayName} · Week\u00A0${selected.weekInBlock}\u00A0of\u00A0${selected.block.maxWeeks}",
+                    text = cycleStatusLabel(selected, compact = compactLabel),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                    maxLines = 2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
                 )
             }
@@ -214,6 +219,14 @@ fun CycleStrip(
 
 private fun indexForX(x: Float, width: Int, n: Int): Int =
     ((x / width) * n).toInt().coerceIn(0, n - 1)
+
+internal const val LARGE_CYCLE_LABEL_SCALE = 1.3f
+
+/** B7-13: ved stor tekst bruges blokkens strip-kode, så blok og uge står på én linje. */
+internal fun cycleStatusLabel(week: CycleWeek, compact: Boolean): String {
+    val block = if (compact) week.block.stripCode else week.block.displayName
+    return "$block · Week\u00A0${week.weekInBlock}\u00A0of\u00A0${week.block.maxWeeks}"
+}
 
 internal fun barHeightFor(multiplier: Float, maxMultiplier: Float, canvasHeight: Float): Float =
     if (maxMultiplier <= 0f) 0f else canvasHeight * 0.70f * (multiplier / maxMultiplier)
