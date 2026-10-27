@@ -144,4 +144,4 @@ Seks eller flere samtidige spor er normen, når filerne er disjunkte. Kun Gradle
 | F | Alle reelt bekræftede fund medtages | #69; P2/P3 med i fase 5 |
 | G | Farveroller, ikke ny palette | #70; `ControlOutline`, `SelectedOutline`, `CardBorder`, `DestructiveFill`, `WarningIndicator` |
 
-**Næste handling:** `fundregister-2026-10-27.md` færdiggøres fra de tre subagent-tabeller; derefter oprettes `d0-golden` + `d0-tokens` parallelt efter `skriv-brief` og `AGENTS.md` §4.
+**Status 2026-10-28:** Alle faser 0–5 er bygget og flettet i 33 grene; porten er grøn (1446 tests/152 suites, 0 røde goldens af 190). Se `implementation_log.md` og `owner_decisions.md` #64–#72. Næste: ejerens telefon-test og fletning til `main` (#36).

@@ -82,4 +82,16 @@ Tidligere runder: `docs/arkiv/2026-10-24/redesign-implementation_log-*.md`.
   - 2c `p1-ai-safety` (`f4f18b30`, `45b530f3`): intervaller, eksakt brand/dag, alle fejl, uger, engelsk eksport.
   - 3a `p1-ssot-numbers` (`9707fc78`, `97dbb33a`, `0d114b89`, `f0133721`): PR 1–12 reps, kun trænede muskler, neutral KPI; tom target-uge siger "No counted sets".
 - [LUKKET 2026-10-26 — målt] Argon LOGIC-005/009 og Review2 LOGIC-004/005 samt 2a's chrome-tal er falske præmisser: `governingSets` vælger topsættet ved back-offs, cockpittet bruger `PlannedVolumeCalculator`, og datostribe/muskelbar/nav skjules ved udvidet kort. Se #40, #41, #44.
-- [ÅBEN] Næste: 3b (#51), planens 4, 3c-genverifikation, telefon-test og fletning til `main`.
+- [LUKKET 2026-10-28 — bølge 2 byggede alle fire punkter; se nedenfor] Næste: 3b (#51), planens 4, 3c-genverifikation, telefon-test og fletning til `main`.
+
+## Runde 2026-10-28 — bølge 2 (designstyrke, 12 emner)
+
+- [LUKKET 2026-10-28 — 33 grene, port 5: 1446 tests/152 suites, 0 unit-fejl, 0 designregel-fejl, 0 røde goldens (156 optaget: 127 ændrede + 29 nye)] Alle 12 emner og alle bekræftede P2/P3-fund (#64–#72):
+  - Fase 0: `d0-tokens` (`54046ad3`, `4de55191`), `d0-golden` (`ac0e335e`), `d0-footer` (`ae9e93fe`, `9d2efaa3`), `d0-blocksync` (`f1d79d92`, `63c2f386`).
+  - Fase 1: `d1-date` (`b96b7247`), `d1-set-actions` (`0f719505`, `e2697d7e`), `d1-controls` (`6cb14795`, `e8d34eeb`), `d1-edit` (`4dab0f27`, `d682c1c3`), `d1-state` (`e0850cd1`, `593003ab`).
+  - Fase 2: `d2-numpad` (`3c63b7ac`, `6d4562c0`), `d2-session` (`68a366d6`, `dd0c666d`), `d2-copydata` (`d908c94a`, `0e480e92`), `d2-copyui` (`cf3a8119`, `041af9e8`).
+  - Fase 3: `d3-empty` (`22441036`, `c941217d`), `d3-tabs` (`c706d510`), `d3-card` (`3b23d8c8`), `d3-volume` (`4885b703`, `e43a6263`), `d3-sheets` (`b323f07b`, `ae388830`), `d3-musclebar` (`ea7d9115`), `d3-cockpit` (`74e607ec`, `5f6c7988`), `d3-program` (`6e4123e9`, `a317adbb`).
+  - Fase 4: `d4-progress` (`79b7922e`, `9ec491ff`), `d4-ai` (`f9a8bb86`, `7d22ab1c`), `d4-backup` (`5f916a03`, `88ac21ca`), `d4-coverage` (`6af13d66`).
+  - Fase 5: `d5-numpad` (`1762f7d4`, `be8d3b23`), `d5-survey` (`db431d9e`), `d5-skeleton` (`a049080b`, `cd4e798f`), `d5-datestrip` (`df9e3152`), `d5-gridcard` (`a0b30665`, `9cf8c353`), `d5-aipicker` (`71b6bae8`, `bac37cf9`), `d5-postsession` (`b4d496b7`, `b87a6e5d`).
+- [LUKKET 2026-10-28 — målt] Undervejs: `NumpadFitTest` 640dp krævede, at listen reelt slutter over pad'en (`numpadReserve`); UI-03-fixturet blev for kort efter ny headerbredde; 2/6dp-mellemrum blev flyttet til 4dp-gitteret; Compose-medlemsimports (`assertExists`, `assert`) og `BorderStroke.brush` blev rettet. Alle valg står i `owner_decisions.md` #64–#72.
+- [ÅBEN] Næste: ejerens telefon-test og fletning `redesign` → `main` (#36); B7-18 måles på telefonen. [AUTO-BESLUTTET — kræver ejer-review]

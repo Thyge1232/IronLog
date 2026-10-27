@@ -1,6 +1,6 @@
 # Fundregister 2026-10-27 — review3/review4 mod koden
 
-**Mål:** `redesign` @ `f559d10f`. **Status:** A–C er klassificeret 2026-10-27; alle rækker har dom, bevis og fase. `byg`/`byg-P2` bygges; `afvis`, `lukket` og `[UMÅLT]` står med grund.
+**Mål:** `redesign` @ `f559d10f`. **Status:** A–C er klassificeret 2026-10-27; alle `byg`/`byg-P2`-rækker er bygget og reviewet 2026-10-28 (se `implementation_log.md`). `afvis`, `lukket` og `[UMÅLT]` står med grund.
 
 ## A. Aktiv træning og post-session
 
