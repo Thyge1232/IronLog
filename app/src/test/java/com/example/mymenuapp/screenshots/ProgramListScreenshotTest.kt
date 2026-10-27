@@ -184,6 +184,21 @@ class ProgramListScreenshotTest {
     }
 
     @Test
+    fun `program list shows a single day without a plus count`() {
+        render(
+            dark = false,
+            state = TrainingProgramListUiState(
+                programs = listOf(
+                    populatedPrograms.first().copy(dayNames = "Upper Heavy", daysCount = 1)
+                ),
+                isLoading = false
+            )
+        )
+
+        compose.onNodeWithText("1 day ·\u00A0next\u00A0Upper Heavy").assertExists()
+    }
+
+    @Test
     fun `program list fab clears every card at scroll top`() {
         render(dark = false, state = populatedState)
 

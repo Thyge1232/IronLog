@@ -31,4 +31,24 @@ class TrainingProgramListMetaTest {
         )
         assertFalse(meta.contains("· "))
     }
+
+    @Test
+    fun `program meta says one training day in singular`() {
+        val summary = ProgramSummary(
+            program = ProgramTemplate(
+                name = "Full Body",
+                blockType = BlockType.INTENSIFICATION.name,
+                weekInBlock = 2
+            ),
+            dayNames = null,
+            daysCount = 1,
+            exerciseCount = 0,
+            lastTrainedDate = null
+        )
+
+        assertEquals(
+            "7-day rotation ·\u00A01 training day ·\u00A0Intensification week 2/3",
+            programMeta(summary)
+        )
+    }
 }
