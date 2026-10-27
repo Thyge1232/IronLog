@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -20,6 +21,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
@@ -247,9 +249,10 @@ class CustomNumpadTest {
             )
             assertEquals("$role skal dele flade med pad'en", probe.scheme.surfaceContainerHigh, colors.container)
             val border = requireNotNull(colors.border) { "$role mangler kontrolkant" }
+            val borderColor = (border.brush as SolidColor).value
             assertTrue(
-                "$role-kant skal maale mindst 3:1, var ${contrast(border.color, colors.container)}",
-                contrast(border.color, colors.container) >= 3.0
+                "$role-kant skal maale mindst 3:1, var ${contrast(borderColor, colors.container)}",
+                contrast(borderColor, colors.container) >= 3.0
             )
             assertTrue(
                 "$role-tekst skal maale mindst 4,5:1, var ${contrast(colors.content, colors.container)}",
