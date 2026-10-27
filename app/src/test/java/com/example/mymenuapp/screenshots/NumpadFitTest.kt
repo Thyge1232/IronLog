@@ -200,9 +200,13 @@ class NumpadFitTest {
         val thirdWeightCell = compose
             .onNodeWithContentDescription("Edit weight, currently 150")
             .getUnclippedBoundsInRoot()
-        val thirdRowBottom = thirdWeightCell.bottom + (SetRowHeight - (thirdWeightCell.bottom - thirdWeightCell.top)) / 2
+        val cellInset = (SetRowHeight - (thirdWeightCell.bottom - thirdWeightCell.top)) / 2
+        val rowTop = thirdWeightCell.top - cellInset
+        val rowBottom = thirdWeightCell.bottom + cellInset
         val contentBottom = root.bottom - finishBarHeight
-        val contentHeight = contentBottom - topBarHeight
+        val contentTop = topBarHeight
+        // Numpad'en dækker indholdsarealet; rækken skal ligge i båndet mellem topbaren og pad'ens overkant.
+        val freeBand = numpad.top - contentTop
 
         assertTrue(
             "numpad bund ${numpad.bottom.value}dp > indholdets bund ${contentBottom.value}dp " +
@@ -210,9 +214,17 @@ class NumpadFitTest {
             numpad.bottom.value <= contentBottom.value + 0.5f
         )
         assertTrue(
-            "tredje sæt-række bund ${thirdRowBottom.value}dp > numpad top ${numpad.top.value}dp " +
-                "(numpad bund ${numpad.bottom.value}dp, indhold ${contentHeight.value}dp)",
-            thirdRowBottom.value <= numpad.top.value + 0.5f
+            "tredje sæt-række bund ${rowBottom.value}dp > numpad top ${numpad.top.value}dp " +
+                "(frit bånd over numpad ${freeBand.value}dp)",
+            rowBottom.value <= numpad.top.value + 0.5f
+        )
+        assertTrue(
+            "tredje sæt-række top ${rowTop.value}dp < indholdets top ${contentTop.value}dp",
+            rowTop.value >= contentTop.value - 0.5f
+        )
+        assertTrue(
+            "frit bånd over numpad ${freeBand.value}dp < sæt-rækkehøjde ${SetRowHeight.value}dp",
+            freeBand.value + 0.5f >= SetRowHeight.value
         )
     }
 
@@ -235,6 +247,7 @@ class NumpadFitTest {
     fun `numpad and three set row at w360 light`() {
         renderAndOpenNumpad(dark = false)
         compose.onRoot().captureRoboImage("src/test/screenshots/numpad-fit-640-light.png")
+        assertNumpadClearsThirdSet()
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
@@ -242,5 +255,6 @@ class NumpadFitTest {
     fun `numpad and three set row at w360 dark`() {
         renderAndOpenNumpad(dark = true)
         compose.onRoot().captureRoboImage("src/test/screenshots/numpad-fit-640-dark.png")
+        assertNumpadClearsThirdSet()
     }
 }
