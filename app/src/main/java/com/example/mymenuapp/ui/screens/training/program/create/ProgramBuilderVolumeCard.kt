@@ -34,12 +34,15 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 // Testhåndtag: kortet måles alene i ProgramBuilderScreenshotTest (360dp, fontScale 1,3).
 internal const val ProgramBuilderVolumeCardTag = "program-builder-volume-card"
 
-/** Båndet kommer fra row.status (VolumeTolerance), så builderen og cockpittet dømmer ens. */
+/** Kun muskler med planlagt volumen tælles (#47), og båndet kommer fra row.status (VolumeTolerance),
+ *  så builderen og cockpittet dømmer ens; uden planlagt volumen findes der intet bånd at rapportere. */
 internal fun volumeBandSummary(rows: List<LedgerRow>): String {
-    val muscleWord = if (rows.size == 1) "muscle" else "muscles"
-    val inBand = rows.count { it.status == VolumeRowStatus.IN_BAND }
-    val head = "$inBand of ${rows.size} $muscleWord in band"
-    return when (val attention = rows.size - inBand) {
+    val trained = rows.filter { it.planned > 0 }
+    if (trained.isEmpty()) return "No volume planned yet"
+    val muscleWord = if (trained.size == 1) "muscle" else "muscles"
+    val inBand = trained.count { it.status == VolumeRowStatus.IN_BAND }
+    val head = "$inBand of ${trained.size} $muscleWord in band"
+    return when (val attention = trained.size - inBand) {
         0 -> "$head · all in band"
         1 -> "$head · 1 needs attention"
         else -> "$head · $attention need attention"

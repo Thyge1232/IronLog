@@ -1,10 +1,13 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -17,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
@@ -47,6 +51,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 // Goldens must stay date-free: the builder renders no clock or date, only Saving… while a save runs.
+private const val VolumeCardStackTag = "program-builder-volume-card-stack"
+
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -209,8 +215,9 @@ class ProgramBuilderScreenshotTest {
     fun `program builder edit sheet dark`() =
         captureEditSheet("program-builder-edit-sheet-dark", dark = true)
 
-    /** Sammensætning der giver både muskler i bånd og muskler der kræver opmærksomhed. */
-    private fun volumeSummary(): VolumeSummary = buildVolumeSummary(
+    /** Tre sæt pr. muskel: QUADS-baseline 7 giver target 4 (bånd 3..5), GLUTES-baseline 8 target 5 (4..6),
+     *  så kun Quads er i bånd; baseline 5 og 6 giver target 3 og to i bånd. 0-sæt-muskler tælles ikke (#47). */
+    private fun volumeSummary(quadsBaseline: Int, glutesBaseline: Int): VolumeSummary = buildVolumeSummary(
         days = listOf(
             WorkoutDayDraft(
                 id = 1L,
@@ -230,21 +237,35 @@ class ProgramBuilderScreenshotTest {
                 )
             )
         ),
-        rawBaselines = mapOf(MuscleGroup.QUADS to 12, MuscleGroup.GLUTES to 8),
+        rawBaselines = mapOf(MuscleGroup.QUADS to quadsBaseline, MuscleGroup.GLUTES to glutesBaseline),
         hidden = emptySet(),
         restDaysRaw = 3,
         week = CycleWeek(index = 0, block = BlockType.ACCUMULATION, weekInBlock = 1, multiplier = 1.0f, baseRpe = 7.0f)
     )
 
-    private fun setVolumeCard(summary: VolumeSummary, onOpen: () -> Unit = {}) {
+    private val mixedSummary: VolumeSummary get() = volumeSummary(quadsBaseline = 7, glutesBaseline = 8)
+    private val allInBandSummary: VolumeSummary get() = volumeSummary(quadsBaseline = 5, glutesBaseline = 6)
+
+    private fun setVolumeCards(
+        summaries: List<VolumeSummary>,
+        dark: Boolean = false,
+        onOpen: () -> Unit = {}
+    ) {
         compose.setContent {
-            IronLogTheme {
+            IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    VolumeRotationCard(
-                        summary = summary,
-                        onOpen = onOpen,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
+                    Column(
+                        modifier = Modifier.padding(vertical = 4.dp).testTag(VolumeCardStackTag),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        summaries.forEach { summary ->
+                            VolumeRotationCard(
+                                summary = summary,
+                                onOpen = onOpen,
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -254,10 +275,14 @@ class ProgramBuilderScreenshotTest {
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
     @Test
     fun `volume card stays within 96dp at 360dp and fontScale 1_3`() {
-        setVolumeCard(volumeSummary())
+        setVolumeCards(listOf(mixedSummary))
 
         val card = compose.onNodeWithTag(ProgramBuilderVolumeCardTag).getUnclippedBoundsInRoot()
         assertTrue("kortet er ${card.height.value}dp, grænsen er 96dp", card.height.value <= 96f)
+
+        // Kun de to muskler med planlagt volumen tælles; de øvrige ledger-rækker har 0 sæt (#47).
+        compose.onNodeWithText("1 of 2 muscles in band · 1 needs attention", useUnmergedTree = true)
+            .assertExists()
 
         val summaryLine = compose.onNodeWithText("in band", substring = true, useUnmergedTree = true)
         val summaryBounds = summaryLine.getUnclippedBoundsInRoot()
@@ -282,10 +307,23 @@ class ProgramBuilderScreenshotTest {
         assertFalse("$what flyder ud over kortet", layout.didOverflowWidth)
     }
 
+    /** Samme billede viser begge båndtilstande, så en golden dækker både "alle" og "nogle" i bånd. */
+    private fun captureVolumeCards(name: String, dark: Boolean) {
+        setVolumeCards(listOf(mixedSummary, allInBandSummary), dark = dark)
+        compose.onNodeWithText("2 of 2 muscles in band · all in band", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(VolumeCardStackTag).captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Test
+    fun `volume card light`() = captureVolumeCards("program-builder-volume-card-light", dark = false)
+
+    @Test
+    fun `volume card dark`() = captureVolumeCards("program-builder-volume-card-dark", dark = true)
+
     @Test
     fun `volume card keeps the cockpit action on the whole card`() {
         var opened = 0
-        setVolumeCard(volumeSummary(), onOpen = { opened++ })
+        setVolumeCards(listOf(mixedSummary), onOpen = { opened++ })
 
         compose.onNodeWithTag(ProgramBuilderVolumeCardTag).performClick()
 
