@@ -100,24 +100,33 @@ Hver fase slutter med ét port-kald i hovedtræet. Byggere kører aldrig Gradle.
 | `d4-ai-settings` | `AiExportSections.kt:286-288,362-406`, `MetricHelpSheet.kt:69`, `BackupScreen.kt:149-177`, `BackupAgeLine` | årstal ved årsskifte; Analyze synlig/deaktiveret; diff har Før/Ny; backupalder relativ+absolut; to Restore-navne adskilt | `d0-tokens` | #30/#36 udskyder backupstatistik |
 | `d4-coverage` | `app/src/test/java/.../screenshots/` | fontScale 1,3 for alle hovedskærme; mørk+lys for alle tilstande; ingen utilsigtet byte-identisk golden; fuld port + re-record | alle | re-record kræver ejerens telefon-test |
 
+### Fase 5 — Resterende bekræftede P2/P3
+
+| Spor | Artefakt | Accept | Afhængigheder | Risiko |
+|---|---|---|---|---|
+| `d5-polish-a` | Today/Log/Calendar: resterende P2/P3 fra `fundregister-2026-10-27.md` | hvert ID har dom `byg` og en synlig før/efter-golden; ingen falsk præmis genåbnet | fase 2 | spredte smårettelser; hold per skærm |
+| `d5-polish-b` | Program/Builder/Cockpit/Library: resterende P2/P3 | samme | fase 3 | kan overskride 800 linjer; del efter skærm |
+| `d5-polish-c` | Progress/AI/Settings/Sheets: resterende P2/P3 | samme | fase 4 | testboards og fixtures holdes ude |
+
 ## 5. Fravalg
 
-- **Ikke alle 230 fund.** P2/P3 uden for planen: kosmetisk spacing, enkeltstående copy, `tokens-*`-debugboardet og komponent-crops.
+- **Ikke alle 230 blindt.** Alle fund, der er **reelt bekræftet** mod koden, medtages — også P2/P3. Falske præmisser, komponent-crops, mock-data, testboards og debugskærme udgår.
 - **Ingen ny palette.** Kun roller og `DestructiveFill`; tekstfarver og de målte tekstpar ændres ikke.
-- **Ingen genåbning af låste C1-valg** uden ejerens svar: #22 (valgt-flueben), #25 (baseline→target), #52 (fælles sparkline-skala), #55 (numpad 4×56dp), #59 (Activate primary), #33 (tom-dagslinks), #26 (tavlerne).
+- **Ingen genåbning af låste C1-valg uden ejerens svar:** #22/#51 (dato), #25 (baseline→target), #52 (sparkline), #55 (numpad 4×56dp), #59 (Activate), #33 (tom-dagslinks), #26 (tavlerne) er nu erstattet eller præciseret af #64–#70.
 - **Ingen “Open cockpit” i Log** (#60); kun Builderens levende indgang.
 - **Ingen swipe-to-delete**; #4 fjernede swipe-for-log, og sletning skal være en bekræftet handling.
 - **Ingen `connectedAndroidTest`.** Telefonen er ejerens live database; sluttest følger `run-ironlog`.
 
-## 6. Ejerpunkter
+## 6. Ejerbeslutninger 2026-10-27
 
-| # | Spørgsmål | Anbefaling |
+| # | Beslutning | Konsekvens |
 |---|---|---|
-| A | Skal valgt dato beholde ✓, eller skal ✓ kun betyde gennemført? | Fjern ✓ fra valgt; brug flade alene. Ændrer #22, men løser UI-09/B9-13. |
-| B | Skal muskelbaren være 2×2 som C1, eller 3 + “+N”? | 2×2; C1 har allerede svaret. |
-| C | Skal `Remove sets` og `Delete exercise` flyttes til overflow? | Ja; de skal ikke dele række med primær handling. |
-| D | Skal Activate være outline/tonal, så der kun er én fyldt primær pr. skærm? | Ja; ændrer #59, men løser B6-02. |
-| E | Skal sparklines have egen skala pr. løft? | Ja; fælles skala gør +4,0 kg næsten vandret. Ændrer #52. |
-| F | Skal planen kun dække P0/P1 + systematik, mens P2/P3 bliver kandidater? | Ja; ellers bliver runden for stor. |
+| A | Valgt dato = flade uden ✓ | #64; ✓ kun gennemført |
+| B | Muskelbar = 2×2 | #65 |
+| C | Farehandlinger = overflow + bekræftelse | #66 |
+| D | Activate = tonal; én fyldt primær | #67; erstatter #59 |
+| E | Sparkline = egen skala + slutpunkt | #68; erstatter #52 |
+| F | Alle reelt bekræftede fund medtages | #69; P2/P3 med i fase 5 |
+| G | Farveroller, ikke ny palette | #70; `ControlOutline`, `SelectedOutline`, `CardBorder`, `DestructiveFill`, `WarningIndicator` |
 
-**Næste handling:** Ejer svarer A–F. Derefter oprettes worktrees efter `skriv-brief` og `AGENTS.md` §4; første spor er `d0-golden` + `d0-tokens` parallelt.
+**Næste handling:** `fundregister-2026-10-27.md` færdiggøres fra de tre subagent-tabeller; derefter oprettes `d0-golden` + `d0-tokens` parallelt efter `skriv-brief` og `AGENTS.md` §4.
