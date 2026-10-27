@@ -35,11 +35,6 @@ class CycleStripTest {
 
     private val selected = mutableIntStateOf(0)
 
-    private fun chipLabel(index: Int): String {
-        val week = CyclePlan.cycle[index]
-        return "${week.block.displayName} · Week\u00A0${week.weekInBlock}\u00A0of\u00A0${week.block.maxWeeks}"
-    }
-
     private fun render(dark: Boolean = false) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
@@ -61,7 +56,8 @@ class CycleStripTest {
 
         CyclePlan.cycle.indices.forEach { i ->
             compose.runOnIdle { selected.intValue = i }
-            val chip = compose.onNodeWithText(chipLabel(i)).getUnclippedBoundsInRoot()
+            // Redesign viser blokkens strip-kode ved fontScale 1,3; matcher derfor kun "Week".
+            val chip = compose.onNodeWithText("Week", substring = true).getUnclippedBoundsInRoot()
             // To linjer = 2 × 16sp × 1,3 ≈ 41,6dp; én linje + 8dp lodret padding ≈ 28,8dp.
             assertTrue(
                 "uge ${i + 1} står på flere linjer: ${chip.height}",
