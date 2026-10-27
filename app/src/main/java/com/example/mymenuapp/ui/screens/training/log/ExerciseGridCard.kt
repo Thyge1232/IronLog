@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -27,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,6 +51,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.domain.PlateCalculator
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -70,6 +75,8 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.Trash2
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.util.Locale
 
 private val CardPadding = 16.dp
@@ -122,6 +129,11 @@ fun ExerciseGridCard(
         }
     }
     val setReadOnly = isReadOnly && !setsEditable
+    // Numpad'ens overkant må ikke dække den aktive sæt-række; rækken beder listen scrolle sig fri (B3-05).
+    val activeSetFlow = remember(activeInputFlow) {
+        activeInputFlow.map { it?.setId }.distinctUntilChanged()
+    }
+    val activeSetId by activeSetFlow.collectAsStateWithLifecycle(initialValue = null)
     val exerciseName = item.template?.name ?: "Exercise"
     val equipmentTag = remember(item.template?.equipment, item.template?.brand) {
         equipmentLabel(item.template?.equipment, item.template?.brand)
@@ -259,38 +271,40 @@ fun ExerciseGridCard(
                             nextSessionDisplay?.let { RowMeta(it) }
                         } else {
                             targetRx?.let { rx ->
-                                Row {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        text = "Target ",
+                                        text = "Target",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Text(
-                                        text = rx,
-                                        style = rxStyle,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    backoffSuffix?.let { suffix ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(
-                                            text = " $suffix",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            text = rx,
+                                            style = rxStyle,
+                                            color = MaterialTheme.colorScheme.primary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
+                                        backoffSuffix?.let { suffix ->
+                                            Text(
+                                                text = " $suffix",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
-                                }
-                                plateLine?.let { line ->
-                                    Text(
-                                        text = line,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    plateLine?.let { line ->
+                                        Text(
+                                            text = line,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -438,28 +452,38 @@ fun ExerciseGridCard(
                         key(set.id) {
                             val isNextSet =
                                 activeFocusTarget?.exerciseId == item.exercise.id && activeFocusTarget?.setNumber == set.setNumber
-                            UnifiedSetRow(
-                                set = set,
-                                isNextSet = isNextSet,
-                                activeInputFlow = activeInputFlow,
-                                onToggleCompleted = { completed ->
-                                    onToggleCompletedMemo(
-                                        set.id,
-                                        completed
-                                    )
-                                },
-                                onUpdateSet = { w, r, rpe -> onUpdateSetMemo(set.id, w, r, rpe) },
-                                onCellTap = { type, valStr -> onCellTapMemo(set.id, type, valStr) },
-                                onDelete = { onDeleteSet(set.id) },
-                                targetWeight = item.suggestedWeight,
-                                targetReps = item.nextSessionTargetReps,
-                                targetRpe = item.nextSessionTargetRpe,
-                                weightIncrement = item.template?.preferredIncrementKg?.toDouble()
-                                    ?: 2.5,
-                                isReadOnly = setReadOnly,
-                                isDeleteMode = isDeleteMode,
-                                setRole = setRoleLabel(set.setNumber, item.progressionStrategy)
-                            )
+                            val isActiveSet = activeSetId == set.id
+                            val rowRequester = remember { BringIntoViewRequester() }
+                            LaunchedEffect(isActiveSet) {
+                                if (!isActiveSet) return@LaunchedEffect
+                                // Efter denne frame er numpad-reserven målt ind i listens viewport.
+                                withFrameNanos { }
+                                rowRequester.bringIntoView()
+                            }
+                            Box(Modifier.bringIntoViewRequester(rowRequester)) {
+                                UnifiedSetRow(
+                                    set = set,
+                                    isNextSet = isNextSet,
+                                    activeInputFlow = activeInputFlow,
+                                    onToggleCompleted = { completed ->
+                                        onToggleCompletedMemo(
+                                            set.id,
+                                            completed
+                                        )
+                                    },
+                                    onUpdateSet = { w, r, rpe -> onUpdateSetMemo(set.id, w, r, rpe) },
+                                    onCellTap = { type, valStr -> onCellTapMemo(set.id, type, valStr) },
+                                    onDelete = { onDeleteSet(set.id) },
+                                    targetWeight = item.suggestedWeight,
+                                    targetReps = item.nextSessionTargetReps,
+                                    targetRpe = item.nextSessionTargetRpe,
+                                    weightIncrement = item.template?.preferredIncrementKg?.toDouble()
+                                        ?: 2.5,
+                                    isReadOnly = setReadOnly,
+                                    isDeleteMode = isDeleteMode,
+                                    setRole = setRoleLabel(set.setNumber, item.progressionStrategy)
+                                )
+                            }
                         }
                     }
                     item.exercise.notes?.takeIf { it.isNotBlank() }?.let { ExerciseNoteLine(it) }
