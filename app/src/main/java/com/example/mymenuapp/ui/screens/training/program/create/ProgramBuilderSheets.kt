@@ -88,7 +88,7 @@ import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import kotlinx.coroutines.delay
 
-/** Blokuge-data til Block default-kortet; udelades når kalderen ikke har blokken ved hånden. */
+/** Blokuge-data til Block sync-kortet; udelades når kalderen ikke har blokken ved hånden. */
 @Immutable
 data class BlockDefaultPreview(
     val blockType: BlockType,
@@ -283,7 +283,7 @@ private fun BlockDefaultCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = "Block default",
+                    text = "Block sync",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
                 Text(
