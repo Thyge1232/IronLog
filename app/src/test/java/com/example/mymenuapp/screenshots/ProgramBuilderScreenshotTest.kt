@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -11,6 +12,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.ui.screens.training.program.create.DayTabsRow
+import com.example.mymenuapp.ui.screens.training.program.create.DayTabsRowTag
 import com.example.mymenuapp.ui.screens.training.program.create.ExerciseSlotDraft
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderActions
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderContent
@@ -143,6 +146,34 @@ class ProgramBuilderScreenshotTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
+    private val dayTabDays = persistentListOf(
+        WorkoutDayDraft(id = 1L, name = "Lower 1 — Squat", exercises = persistentListOf()),
+        WorkoutDayDraft(id = 2L, name = "Upper 1 — Bench", exercises = persistentListOf()),
+        WorkoutDayDraft(id = 3L, name = "Lower 2 — Deadlift", exercises = persistentListOf()),
+        WorkoutDayDraft(id = 4L, name = "Upper 2 — Press", exercises = persistentListOf())
+    )
+
+    private fun captureDayTabs(name: String, dark: Boolean) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    DayTabsRow(
+                        days = dayTabDays,
+                        selectedDayId = 2L,
+                        onSelect = {},
+                        onAddDay = {},
+                        onReorderDay = { _, _ -> },
+                        onRenameDay = { _, _ -> },
+                        onToggleRestDay = {},
+                        onRequestDeleteDay = {}
+                    )
+                }
+            }
+        }
+        compose.onNodeWithTag(DayTabsRowTag)
+            .captureRoboImage("src/test/screenshots/$name.png")
+    }
+
     private fun captureEditSheet(name: String, dark: Boolean) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
@@ -190,4 +221,14 @@ class ProgramBuilderScreenshotTest {
     @Test
     fun `program builder edit sheet dark`() =
         captureEditSheet("program-builder-edit-sheet-dark", dark = true)
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `program builder day tabs large font light`() =
+        captureDayTabs("program-builder-day-tabs-large-font-light", dark = false)
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `program builder day tabs large font dark`() =
+        captureDayTabs("program-builder-day-tabs-large-font-dark", dark = true)
 }
