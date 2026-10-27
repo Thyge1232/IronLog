@@ -557,6 +557,9 @@ ORDER BY s.setNumber ASC
     """)
     suspend fun getRecentCompletedWorkouts(limit: Int): List<PlannedWorkout>
 
+    // The completed-set filter sits in the join, not in WHERE, so a session with no completed set
+    // still returns (exerciseCount, 0.0) instead of no row. COUNT(DISTINCT) because the set join
+    // multiplies the exercise rows — COUNT(*) would count sets.
     @Query("""
         SELECT pw.id AS workoutId,
                COUNT(DISTINCT pe.id) AS exerciseCount,

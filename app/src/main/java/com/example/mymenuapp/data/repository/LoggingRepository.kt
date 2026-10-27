@@ -26,7 +26,7 @@ import javax.inject.Named
 import javax.inject.Singleton
 
 
-/** Exercises trained and volume lifted in one completed session. */
+/** A completed session's exercises (non-deleted planned ones) and the volume of its completed sets. */
 data class SessionStats(val exerciseCount: Int, val totalVolumeKg: Double)
 
 
