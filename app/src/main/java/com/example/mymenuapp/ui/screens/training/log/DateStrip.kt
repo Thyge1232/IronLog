@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -29,13 +28,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.Ban
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TouchRole
-import com.example.mymenuapp.ui.theme.navigationBlue
 import com.example.mymenuapp.ui.theme.perform
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -103,7 +101,7 @@ fun DateStrip(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
                 ) {
-                    // Valgt = flade + flueben, i dag = "Today"; ingen ring (docs/redesign/owner_decisions.md #22).
+                    // Valgt = flade alene; ✓ kun for gennemførte pas (owner_decisions.md #64).
                     Text(
                         text = if (isToday) "Today" else date.format(DATE_STRIP_DAY_FORMATTER),
                         style = MaterialTheme.typography.labelMedium,
@@ -125,34 +123,13 @@ fun DateStrip(
                             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight(650),
                             color = if (isSelected) scheme.onSecondaryContainer else scheme.onSurface
                         )
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(16.dp)
-                                    .background(navigationBlue, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Lucide.Check,
-                                    contentDescription = null,
-                                    tint = scheme.surface,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                            }
-                        }
                     }
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.height(14.dp)
                     ) {
                         when {
-                            dayLabel == null -> Box(
-                                modifier = Modifier
-                                    .width(10.dp)
-                                    .height(2.dp)
-                                    .background(scheme.outline, RoundedCornerShape(1.dp))
-                            )
+                            dayLabel == null -> Unit
                             dayLabel.isCompleted -> Icon(
                                 imageVector = Lucide.Check,
                                 contentDescription = null,
@@ -160,9 +137,9 @@ fun DateStrip(
                                 modifier = Modifier.size(14.dp)
                             )
                             isMissed -> Icon(
-                                imageVector = Lucide.Ban,
+                                imageVector = Lucide.X,
                                 contentDescription = null,
-                                tint = scheme.outline,
+                                tint = scheme.onSurfaceVariant,
                                 modifier = Modifier.size(14.dp)
                             )
                             else -> Box(

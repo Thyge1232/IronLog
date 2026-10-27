@@ -77,7 +77,7 @@ class TrainingBarsScreenshotTest {
         compose.onNodeWithText("23").assertIsNotSelected()
     }
 
-    // #51: datoen læses som én sætning, og ✓/ban annonceres som tilstand — kun for gennemført pas.
+    // #51: datoen læses som én sætning, og ✓/× annonceres som tilstand — kun for planlagte pas.
     @Test
     fun `date strip announces the day and its workout state`() {
         compose.setContent {
@@ -101,6 +101,30 @@ class TrainingBarsScreenshotTest {
             hasContentDescription("Sat 24") and
                 SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected")
         ).assertExists()
+    }
+
+    // #64: tom valgt dag annonceres som "selected" alene; "workout completed" kræver et gennemført pas.
+    @Test
+    fun `date strip selected empty day is not announced as completed`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    DateStripSample()
+                }
+            }
+        }
+
+        compose.onNode(
+            hasContentDescription("Sat 24") and
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "selected")
+        ).assertExists()
+        compose.onNode(
+            hasContentDescription("Sat 24") and
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.StateDescription,
+                    "selected, workout completed"
+                )
+        ).assertDoesNotExist()
     }
 
     @Test
