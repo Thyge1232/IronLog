@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import com.composables.icons.lucide.CalendarPlus
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Save
 import com.composables.icons.lucide.Trash2
@@ -64,6 +65,7 @@ import androidx.navigation.NavController
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.nav.Screen
+import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadHeight
@@ -298,8 +300,13 @@ fun ProgramBuilderContent(
     val showAddFab = uiState.activeInput == null && !showSaveFab &&
         selectedDay != null && selectedDay.exercises.isNotEmpty()
     val fabVisible = showSaveFab || showAddFab
-    val showCreateBar = !uiState.isEditMode && uiState.activeInput == null
+    // With no days both the bottom bar's Save and the panel's Add day would be filled primaries;
+    // only Add day is actionable, so the bar is hidden (as the Programs list hides its FAB when
+    // empty, #67: one filled primary per screen).
+    val showCreateBar = !uiState.isEditMode && uiState.activeInput == null &&
+        uiState.days.isNotEmpty()
     val hasExercises = remember(uiState.days) { uiState.days.any { it.exercises.isNotEmpty() } }
+    // "empty_days" cannot coexist with exercise cards, so it is not counted in the offset.
     val exerciseCardOffset = 1 + if (hasExercises) 1 else 0
     LaunchedEffect(uiState.activeInput) {
         uiState.activeInput?.let { target ->
@@ -507,6 +514,22 @@ fun ProgramBuilderContent(
                         onRequestDeleteDay = actions.onRequestDeleteDay,
                         modifier = Modifier.padding(bottom = 8.dp)
                     )
+                }
+
+                if (!uiState.isLoading && uiState.days.isEmpty()) {
+                    item(key = "empty_days") {
+                        EmptyStateCompact(
+                            title = "No days yet",
+                            subtitle = "Add a training day to start building this program.",
+                            icon = Lucide.CalendarPlus,
+                            actionLabel = "Add day",
+                            onAction = {
+                                haptic.perform(TouchRole.TICK)
+                                actions.onAddDay()
+                            },
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                        )
+                    }
                 }
 
                 if (hasExercises) {
@@ -822,8 +845,8 @@ private fun EmptyDayCard(
     }
 }
 
-// Must mirror the item() order in ProgramBuilderContent: day_tabs, the volume card (when the
-// program has exercises) and then the selected day's cards.
+// Must mirror the item() order in ProgramBuilderContent: day_tabs, the empty-days panel,
+// the volume card (when the program has exercises) and then the selected day's cards.
 private fun exerciseCardIndex(
     days: List<WorkoutDayDraft>,
     selectedDayId: Long?,
