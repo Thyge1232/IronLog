@@ -1,14 +1,22 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
-import com.example.mymenuapp.ui.theme.activeCell
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -29,8 +37,12 @@ class SetRowVisualTest {
         val completed: SetCellVisual,
         val active: SetCellVisual,
         val placeholderInActiveRow: SetCellVisual,
-        val scheme: ColorScheme,
-        val activeCellColor: Color
+        val emptyCell: SetCellVisual,
+        val emptyCellCompleted: SetCellVisual,
+        val activeLabel: Color,
+        val plannedLabel: Color,
+        val metadataStyle: TextStyle,
+        val scheme: ColorScheme
     )
 
     private fun probe(dark: Boolean): Probe {
@@ -50,8 +62,24 @@ class SetRowVisualTest {
                     placeholderInActiveRow = setCellVisual(
                         isEditing = true, isCompleted = false, isReadOnly = false, showPlaceholder = true
                     ),
-                    scheme = MaterialTheme.colorScheme,
-                    activeCellColor = activeCell
+                    emptyCell = setCellVisual(
+                        isEditing = false,
+                        isCompleted = false,
+                        isReadOnly = false,
+                        showPlaceholder = false,
+                        isEmptyValue = true
+                    ),
+                    emptyCellCompleted = setCellVisual(
+                        isEditing = false,
+                        isCompleted = true,
+                        isReadOnly = false,
+                        showPlaceholder = false,
+                        isEmptyValue = true
+                    ),
+                    activeLabel = setRowLabelColor(isHighlighted = true),
+                    plannedLabel = setRowLabelColor(isHighlighted = false),
+                    metadataStyle = MaterialTheme.typography.bodySmall,
+                    scheme = MaterialTheme.colorScheme
                 )
             }
         }
@@ -74,8 +102,24 @@ class SetRowVisualTest {
             (p.active.style.fontWeight ?: FontWeight.Normal).weight >
                 (p.planned.style.fontWeight ?: FontWeight.Normal).weight
         )
-        assertEquals(p.activeCellColor, p.active.container)
+        assertEquals(p.scheme.surfaceContainerHighest, p.active.container)
         assertEquals(p.scheme.surfaceContainerHighest, p.planned.container)
+    }
+
+    private fun assertLabelsAreNeutral(dark: Boolean) {
+        val p = probe(dark)
+        assertEquals(p.scheme.onSurface, p.activeLabel)
+        assertEquals(p.scheme.onSurfaceVariant, p.plannedLabel)
+        assertNotEquals(p.scheme.primary, p.activeLabel)
+    }
+
+    private fun assertEmptyValueIsMetadata(dark: Boolean) {
+        val p = probe(dark)
+        assertEquals(p.metadataStyle, p.emptyCell.style)
+        assertEquals(p.scheme.onSurfaceVariant, p.emptyCell.color)
+        assertEquals(p.metadataStyle, p.emptyCellCompleted.style)
+        assertEquals(p.scheme.onSurfaceVariant, p.emptyCellCompleted.color)
+        assertEquals(Color.Transparent, p.emptyCellCompleted.container)
     }
 
     @Test
@@ -91,9 +135,95 @@ class SetRowVisualTest {
     fun `aktiv raekke er staerkere end planned i moerkt tema`() = assertActiveBeatsPlanned(dark = true)
 
     @Test
+    fun `saetnummeret er neutralt i lyst tema`() = assertLabelsAreNeutral(dark = false)
+
+    @Test
+    fun `saetnummeret er neutralt i moerkt tema`() = assertLabelsAreNeutral(dark = true)
+
+    @Test
     fun `foreslaaet vaerdi forbliver daempet i den aktive raekke`() {
         val p = probe(dark = false)
         assertEquals(p.scheme.onSurface.copy(alpha = PlaceholderAlpha), p.placeholderInActiveRow.color)
-        assertEquals(p.activeCellColor, p.placeholderInActiveRow.container)
+        assertEquals(p.scheme.surfaceContainerHighest, p.placeholderInActiveRow.container)
+    }
+
+    @Test
+    fun `tom vaerdi vises i metadata-stil i lyst tema`() = assertEmptyValueIsMetadata(dark = false)
+
+    @Test
+    fun `tom vaerdi vises i metadata-stil i moerkt tema`() = assertEmptyValueIsMetadata(dark = true)
+
+    @Test
+    fun `tom rpe i logget raekke vises som tankestreg og er klikbar`() {
+        var tappedType: AdjustType? = null
+        var tappedValue: String? = null
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column {
+                        UnifiedSetRow(
+                            set = SetInput(
+                                id = 8L,
+                                plannedExerciseId = 1L,
+                                setNumber = 1,
+                                weight = 100.0,
+                                reps = 5,
+                                rpe = null,
+                                isCompleted = true,
+                                volume = 500.0,
+                                estimated1RM = 116.0
+                            ),
+                            activeInputFlow = MutableStateFlow<ActiveInputTarget?>(null),
+                            onToggleCompleted = {},
+                            onUpdateSet = { _, _, _ -> },
+                            onCellTap = { type, value ->
+                                tappedType = type
+                                tappedValue = value
+                            },
+                            onDelete = {}
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Edit RPE, currently $EmptyCellValue")
+            .assertIsDisplayed()
+            .assert(hasClickAction())
+            .performClick()
+        compose.runOnIdle {
+            assertEquals(AdjustType.RPE, tappedType)
+            assertEquals("", tappedValue)
+        }
+    }
+
+    @Test
+    fun `tom rpe vises som lang tankestreg`() {
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column {
+                        UnifiedSetRow(
+                            set = SetInput(
+                                id = 7L,
+                                plannedExerciseId = 1L,
+                                setNumber = 1,
+                                weight = 100.0,
+                                reps = 5,
+                                rpe = null,
+                                isCompleted = false,
+                                volume = 0.0,
+                                estimated1RM = 0.0
+                            ),
+                            activeInputFlow = MutableStateFlow<ActiveInputTarget?>(null),
+                            onToggleCompleted = {},
+                            onUpdateSet = { _, _, _ -> },
+                            onCellTap = { _, _ -> },
+                            onDelete = {}
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Edit RPE, currently $EmptyCellValue").assertIsDisplayed()
     }
 }
