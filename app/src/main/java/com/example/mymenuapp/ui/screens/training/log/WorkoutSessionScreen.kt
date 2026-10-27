@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +33,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -68,6 +72,9 @@ sealed interface EmptyWorkoutAction {
     data class CopyHistory(val date: LocalDate) : EmptyWorkoutAction
     data class BuildScratch(val date: LocalDate) : EmptyWorkoutAction
 }
+
+/** Fade over numpad-kanten: listen glider ud i baggrunden i stedet for et hårdt klip. */
+private val NumpadEdgeFade = 32.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -144,6 +151,7 @@ fun WorkoutSessionScreen(
     // so the room reserved for it grows by exactly that strip. Same contract as NumpadHeight —
     // derived where the pad is built, never re-guessed here.
     val numpadReserve = NumpadHeight + NumpadEchoHeight + numpadClearance
+    val screenBackground = MaterialTheme.colorScheme.background
 
     val density = LocalDensity.current
     val focusScrollOffsetPx = remember(numpadReserve, density) {
@@ -222,9 +230,34 @@ fun WorkoutSessionScreen(
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(bottom = if (activeInput != null) numpadReserve else 16.dp),
+                        .drawWithContent {
+                            drawContent()
+                            if (activeInput != null) {
+                                val fade = NumpadEdgeFade.toPx()
+                                // numpadReserve includes a 16dp clearance above the pad's own top edge.
+                                val padEdge = size.height - (numpadReserve - numpadClearance).toPx()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, screenBackground),
+                                        startY = padEdge - fade,
+                                        endY = padEdge
+                                    ),
+                                    topLeft = Offset(0f, padEdge - fade),
+                                    size = Size(size.width, fade)
+                                )
+                            }
+                        },
                     state = lazyListState,
-                    contentPadding = PaddingValues(top = 0.dp, start = ScreenPadding, end = ScreenPadding),
+                    contentPadding = PaddingValues(
+                        top = 0.dp,
+                        start = ScreenPadding,
+                        end = ScreenPadding,
+                        bottom = if (activeInput != null) {
+                            numpadReserve + NumpadEdgeFade + 16.dp
+                        } else {
+                            16.dp
+                        }
+                    ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(exercises, key = { it.clientId }) { item ->
@@ -329,13 +362,11 @@ private fun EmptyWorkoutContent(
         subtitle = date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
         primaryButtonText = "Add Exercise",
         onPrimaryClick = { onAction(EmptyWorkoutAction.BuildScratch(date)) },
-        secondaryButton1Text = "Copy from History",
-        onSecondary1Click = { onAction(EmptyWorkoutAction.CopyHistory(date)) },
-        secondaryButton2Text = "Import Template",
-        onSecondary2Click = { onAction(EmptyWorkoutAction.ImportTemplate(date)) },
-        secondaryButton3Text = if (!isToday) "Jump to Today" else null,
-        secondaryButton3Icon = Icons.Default.Today,
-        onSecondary3Click = if (!isToday) onGoToToday else null
+        links = buildList {
+            add(EmptyStateLink("Copy from History") { onAction(EmptyWorkoutAction.CopyHistory(date)) })
+            add(EmptyStateLink("Import Template") { onAction(EmptyWorkoutAction.ImportTemplate(date)) })
+            if (!isToday) add(EmptyStateLink("Jump to Today", onGoToToday))
+        }
     )
 }
 

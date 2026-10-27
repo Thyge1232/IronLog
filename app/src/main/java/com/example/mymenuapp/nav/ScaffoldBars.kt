@@ -27,10 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -48,8 +46,6 @@ import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
-import kotlin.math.PI
-import kotlin.math.sin
 
 @Composable
 internal fun FinishWorkoutBar(
@@ -182,9 +178,10 @@ internal fun RestTimerBar(
                     )
                     RestTimerActionButton(
                         text = "Skip",
-                        container = scheme.primary,
-                        content = scheme.onPrimary,
+                        container = Color.Transparent,
+                        content = scheme.onSurface,
                         shape = timerActionShape(roundStart = false, roundEnd = true),
+                        border = ControlBorderStroke,
                         horizontalPadding = 16.dp,
                         onClick = { haptic.perform(TouchRole.TICK); onSkip() }
                     )
@@ -239,33 +236,30 @@ private fun timerActionShape(roundStart: Boolean, roundEnd: Boolean): Shape {
 
 @Composable
 private fun RestTimerProgress(progress: Float, modifier: Modifier = Modifier) {
-    val active = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.outline
+    val used = MaterialTheme.colorScheme.primary
+    val remaining = MaterialTheme.colorScheme.outline
     Canvas(modifier = modifier.height(8.dp)) {
         val stroke = 4.dp.toPx()
-        val centerY = size.height / 2f
-        val waveStart = stroke / 2f
-        val waveEnd = (size.width * progress).coerceIn(waveStart, size.width)
-        val amplitude = 2.5.dp.toPx()
-        val wavelength = 32.dp.toPx()
-        val step = 1.dp.toPx()
-        val path = Path()
-        path.moveTo(waveStart, centerY)
-        var x = waveStart
-        while (x < waveEnd) {
-            x = minOf(x + step, waveEnd)
-            path.lineTo(x, centerY + amplitude * sin(2f * PI.toFloat() * (x - waveStart) / wavelength))
-        }
-        drawPath(path, active, style = Stroke(width = stroke, cap = StrokeCap.Round))
-        val trackStart = waveEnd + 8.dp.toPx()
-        if (trackStart < size.width) {
-            drawLine(
-                color = track,
-                start = Offset(trackStart, centerY),
-                end = Offset(size.width - stroke / 2f, centerY),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round
-            )
+        val y = size.height / 2f
+        val start = stroke / 2f
+        val end = size.width - stroke / 2f
+        val fraction = progress.coerceIn(0f, 1f)
+        val split = start + (end - start) * fraction
+        // Et 4dp gennembrud skiller brugt tid fra resten; farven alene er ikke grænsen.
+        val gap = 4.dp.toPx() / 2f
+        when {
+            fraction <= 0f -> drawLine(remaining, Offset(start, y), Offset(end, y), stroke, StrokeCap.Round)
+            fraction >= 1f -> drawLine(used, Offset(start, y), Offset(end, y), stroke, StrokeCap.Round)
+            else -> {
+                val usedEnd = (split - gap).coerceAtLeast(start)
+                val restStart = (split + gap).coerceAtMost(end)
+                if (usedEnd > start) {
+                    drawLine(used, Offset(start, y), Offset(usedEnd, y), stroke, StrokeCap.Round)
+                }
+                if (restStart < end) {
+                    drawLine(remaining, Offset(restStart, y), Offset(end, y), stroke, StrokeCap.Round)
+                }
+            }
         }
     }
 }

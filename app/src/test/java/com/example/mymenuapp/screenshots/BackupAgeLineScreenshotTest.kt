@@ -51,7 +51,8 @@ class BackupAgeLineScreenshotTest {
     private fun AllStates() {
         Surface(color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                Row("RECENT (draws nothing)", now - 1 * day)
+                Row("RECENT today (confirmation)", now)
+                Row("RECENT 7 days (draws nothing)", now - 7 * day)
                 Row("DUE", now - BACKUP_DUE_DAYS * day)
                 Row("OVERDUE", now - BACKUP_OVERDUE_DAYS * day)
                 Row("CRITICAL", now - BACKUP_CRITICAL_DAYS * day)
