@@ -114,7 +114,7 @@ fun createDoubleProgressionJson(
 }
 
 internal fun ProgressionPreset.tagLabel(): String = when (this) {
-    ProgressionPreset.BLOCK_DEFAULT -> "Block default"
+    ProgressionPreset.BLOCK_DEFAULT -> "Block sync"
     ProgressionPreset.HIT_STANDARD -> "HIT"
     ProgressionPreset.STRAIGHT_SETS -> "Straight sets"
     ProgressionPreset.NONE -> "Manual"

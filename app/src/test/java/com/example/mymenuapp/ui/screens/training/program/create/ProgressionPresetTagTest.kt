@@ -142,7 +142,7 @@ class ProgressionPresetTagTest {
             }
         }
 
-        compose.onAllNodesWithText("Block default", useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithText("Block sync", useUnmergedTree = true).assertCountEquals(2)
         val styles = (0 until 2).map { index -> presetTagStyle(index) }
 
         assertEquals("Builder card must use onSurfaceVariant", tagTextColor, styles[0].color)
@@ -179,14 +179,14 @@ class ProgressionPresetTagTest {
             }
         }
 
-        compose.onNodeWithText("Block default").performClick()
+        compose.onNodeWithText("Block sync").performClick()
 
         compose.onNode(hasText("Progression") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
             .assertExists()
     }
 
     private fun presetTagStyle(index: Int): TextStyle {
-        val node: SemanticsNodeInteraction = compose.onAllNodesWithText("Block default", useUnmergedTree = true)[index]
+        val node: SemanticsNodeInteraction = compose.onAllNodesWithText("Block sync", useUnmergedTree = true)[index]
         val layouts = mutableListOf<TextLayoutResult>()
         node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
         return layouts.first().layoutInput.style

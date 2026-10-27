@@ -50,7 +50,7 @@ class SetRoleLabelTest {
 
     @Test
     fun `one label per preset`() {
-        assertEquals("Block default", ProgressionPreset.BLOCK_DEFAULT.tagLabel())
+        assertEquals("Block sync", ProgressionPreset.BLOCK_DEFAULT.tagLabel())
         assertEquals("HIT", ProgressionPreset.HIT_STANDARD.tagLabel())
         assertEquals("Straight sets", ProgressionPreset.STRAIGHT_SETS.tagLabel())
         assertEquals("Manual", ProgressionPreset.NONE.tagLabel())
