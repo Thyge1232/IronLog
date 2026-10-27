@@ -99,6 +99,7 @@ internal fun IndustrialStepperCard(
                 Text(
                     value,
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                     // Fixed so the value cannot shift the buttons as it gains a digit.
                     modifier = Modifier.width(40.dp)
@@ -113,6 +114,16 @@ internal fun IndustrialStepperCard(
     }
 }
 
+/** Den ene definition af tryktone på flader uden egen indication (B3-16). */
+@Composable
+internal fun pressedStateTone(): Color =
+    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PressedStateAlpha)
+
+/** Hvileflade = den trykkede tone, så knappen læses som en kontrol (B3-16).
+ *  Delegerer, så hvile og tryk ikke kan divergere som to kopier af samme udtryk. */
+@Composable
+internal fun industrialStepperContainerColor(): Color = pressedStateTone()
+
 /** [label] is required: the icon is the only content of a clickable surface, so without it
  *  TalkBack announces "button" alone; `contentDescription = null` on the Icon (P24). */
 @Composable
@@ -125,8 +136,9 @@ private fun IndustrialStepperButton(
     label: String
 ) {
     // size(48.dp), not height(48.dp): the icon shrinks here, not the target the thumb must hit.
-    val containerColor = Color.Transparent
-    val tint = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+    val containerColor = industrialStepperContainerColor()
+    // onSurface, ikke onSurfaceVariant: den dæmpede hvileflade ville efterlade ikonet på 2,6:1.
+    val tint = if (enabled) MaterialTheme.colorScheme.onSurface
     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     if (repeatable) {
         RepeatablePressBox(
@@ -206,7 +218,7 @@ internal fun RepeatablePressBox(
             // so the modifier chain keeps its identity across the press and Compose animates
             // nothing it does not have to.
             .background(
-                if (pressed) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PressedStateAlpha)
+                if (pressed) pressedStateTone()
                 else Color.Transparent,
                 shape
             )
