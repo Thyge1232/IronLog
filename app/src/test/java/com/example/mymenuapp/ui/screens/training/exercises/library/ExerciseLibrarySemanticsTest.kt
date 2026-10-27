@@ -129,7 +129,14 @@ class ExerciseLibrarySemanticsTest {
     @Test
     @Config(qualifiers = "w1200dp-h873dp-440dpi")
     fun `equipment filter offers all seven equipment types`() {
-        renderLibrary(ExerciseLibraryUiState(isLoading = false))
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
 
         listOf("Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight", "Kettlebell", "Band")
             .forEach { label -> compose.onNodeWithText(label).assertIsDisplayed() }

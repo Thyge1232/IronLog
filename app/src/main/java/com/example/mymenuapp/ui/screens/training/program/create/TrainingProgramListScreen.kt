@@ -9,12 +9,9 @@ import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -63,6 +60,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -82,6 +80,7 @@ import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.ProgramListSkeleton
 import com.example.mymenuapp.ui.components.formatRecencyBucket
@@ -103,7 +102,7 @@ private fun formatRecency(lastTrainedDate: LocalDate?): String? {
     return if (days <= 0L) "Trained today" else "Last trained ${formatRecencyBucket(days)}"
 }
 
-/** "8-day rotation · 3 training days · Intensification week 1/3" — NBSP binder `·` til ordet foran. */
+/** "8-day rotation · 3 training days · Intensification week 1/3" — NBSP binder `·` til ordet efter, så et linjebrud aldrig efterlader den. */
 internal fun programMeta(summary: ProgramSummary): String {
     val rotationDays = RotationCalculator.rotationLength(
         trainingDays = summary.daysCount,
@@ -112,14 +111,31 @@ internal fun programMeta(summary: ProgramSummary): String {
     val block = BlockType.fromString(summary.program.blockType)
     return buildString {
         append(rotationDays)
-        append("-day rotation\u00A0· ")
+        append("-day rotation ·\u00A0")
         append(summary.daysCount)
-        append(if (summary.daysCount == 1) " training day\u00A0· " else " training days\u00A0· ")
+        append(if (summary.daysCount == 1) " training day ·\u00A0" else " training days ·\u00A0")
         append(block.displayName)
         append(" week ")
         append(summary.program.weekInBlock)
         append('/')
         append(block.maxWeeks)
+    }
+}
+
+// Testhåndtag: FAB-testen måler kortets flade mod FAB'ens ramme.
+internal const val ProgramCardTestTagPrefix = "program-card-"
+
+/** "4 days · next Push A +3" — én linje i stedet for en chip pr. dag (B6-03). */
+private fun programDaySummary(daysCount: Int, days: List<String>): String {
+    if (daysCount <= 0) return ""
+    val count = if (daysCount == 1) "1 day" else "$daysCount days"
+    val first = days.firstOrNull() ?: return count
+    val rest = daysCount - 1
+    return buildString {
+        append(count)
+        append(" ·\u00A0next\u00A0")
+        append(first)
+        if (rest > 0) append(" +$rest")
     }
 }
 
@@ -444,7 +460,6 @@ private fun RenameProgramDialog(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProgramCard(
     summary: ProgramSummary,
@@ -469,8 +484,13 @@ private fun ProgramCard(
     }
     val meta = remember(summary) { programMeta(summary) }
     val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
+    val daySummary = remember(summary.daysCount, days) { programDaySummary(summary.daysCount, days) }
 
-    IndustrialSectionCard(modifier = modifier.padding(horizontal = ScreenPadding)) {
+    IndustrialSectionCard(
+        modifier = modifier
+            .padding(horizontal = ScreenPadding)
+            .testTag("$ProgramCardTestTagPrefix${summary.program.id}")
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -506,15 +526,14 @@ private fun ProgramCard(
                 ProgramStatusPill(active = active)
             }
 
-            if (days.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    days.forEach { day ->
-                        DayChip(name = day)
-                    }
-                }
+            if (daySummary.isNotEmpty()) {
+                Text(
+                    text = daySummary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Row(
@@ -535,7 +554,7 @@ private fun ProgramCard(
                     )
                     Spacer(Modifier.weight(1f))
                 } else {
-                    IronLogPrimaryButton(
+                    IronLogTertiaryButton(
                         text = "Activate",
                         onClick = {
                             haptic.perform(TouchRole.TICK)
@@ -693,27 +712,5 @@ private fun ProgramStatusPill(active: Boolean) {
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun DayChip(name: String) {
-    Box(
-        modifier = Modifier
-            .height(28.dp)
-            .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shape = RoundedCornerShape(8.dp)
-            )
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = name,
-            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
