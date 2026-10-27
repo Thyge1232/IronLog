@@ -36,6 +36,7 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 - **Brugeren** sætter retning og giver `"Go"` før ny implementation; under stående mandat (`docs/redesign/owner_decisions.md` #28/#29) kører køreplanen uden stop.
 - **Orkestratoren** planlægger, briefer, reviewer, efterprøver, kører porte og lander på `main`. Den skriver aldrig produktionskode i hovedtråden — kun docs, kommentarer og bevist død kode. En enkelt lille rettelse er undtagelsen.
 - **Flash** bygger al implementering i eget worktree. **Frisk reviewer** er en ny session, der selv retter og committer på grenen.
+- **Subagenter** overvejes altid ved større opgaver og ved eksterne reviews/analyser. Mindst én bruges til uafhængig verifikation, når opgaven kan deles uden dobbeltarbejde.
 
 | Rolle | Model i dag | Startes med |
 |---|---|---|
