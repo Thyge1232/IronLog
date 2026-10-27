@@ -135,4 +135,18 @@ class BackupScreenshotTest {
         showDialog(dark = true)
         captureScreenRoboImage("src/test/screenshots/restore-dialog-dark.png")
     }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `backup large font light`() {
+        showScreen(dark = false)
+        captureScreenRoboImage("src/test/screenshots/backup-large-font-light.png")
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `backup large font dark`() {
+        showScreen(dark = true)
+        captureScreenRoboImage("src/test/screenshots/backup-large-font-dark.png")
+    }
 }

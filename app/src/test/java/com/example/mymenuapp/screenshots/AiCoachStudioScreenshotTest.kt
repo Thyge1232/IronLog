@@ -227,4 +227,14 @@ class AiCoachStudioScreenshotTest {
     fun `ai coach studio exercise picker light`() {
         capturePicker("ai-coach-studio-picker-light", dark = false)
     }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `ai coach studio export tab large font light`() =
+        capture("ai-coach-studio-export-large-font-light", dark = false, state = exportState, initialTab = 0)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `ai coach studio export tab large font dark`() =
+        capture("ai-coach-studio-export-large-font-dark", dark = true, state = exportState, initialTab = 0)
 }

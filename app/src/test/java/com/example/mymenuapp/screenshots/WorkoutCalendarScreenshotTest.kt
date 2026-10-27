@@ -194,4 +194,14 @@ class WorkoutCalendarScreenshotTest {
         dark = true,
         hideChrome = true
     )
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `workout calendar large font light`() =
+        capture("workout-calendar-large-font-light", dark = false)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `workout calendar large font dark`() =
+        capture("workout-calendar-large-font-dark", dark = true)
 }

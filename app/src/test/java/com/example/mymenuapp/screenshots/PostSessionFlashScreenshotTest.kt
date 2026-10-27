@@ -281,4 +281,14 @@ class PostSessionFlashScreenshotTest {
         compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
             .assertCountEquals(0)
     }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `post session report large font light`() =
+        capture("post-session-report-large-font-light", dark = false)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `post session report large font dark`() =
+        capture("post-session-report-large-font-dark", dark = true)
 }
