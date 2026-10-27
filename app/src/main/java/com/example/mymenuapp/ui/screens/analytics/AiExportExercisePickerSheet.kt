@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +55,7 @@ internal fun AiExportExercisePickerSheet(
     snackbarHostState: SnackbarHostState
 ) {
     val selectedCount = uiState.config.strengthTrendExerciseIds.size
-    var confirmClearAll by remember { mutableStateOf(false) }
+    var confirmClearAll by rememberSaveable { mutableStateOf(false) }
     val activeLoggedCount = remember(uiState.workouts) {
         uiState.workouts
             .flatMap { it.exercises }
