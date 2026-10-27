@@ -109,6 +109,17 @@ class VolumeCockpitScreenshotTest {
             .assertExists()
     }
 
+    @Test
+    fun `band status and delta are named on the same line per row`() {
+        setContent(dark = false)
+        compose.waitForIdle()
+
+        // B7-02: CHEST 16/16 og QUADS 12/16 ligger begge i båndet 12–20, så "−4 sets"
+        // må ikke stå alene som en modsætning til båndet.
+        compose.onNodeWithText("In band · On target", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("In band · −4 sets", useUnmergedTree = true).assertExists()
+    }
+
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
     @Test
     fun `volume cockpit light large font`() = capture("volume-cockpit-light-large-font", dark = false)

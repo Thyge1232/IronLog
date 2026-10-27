@@ -41,6 +41,7 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.domain.volume.Supplier
+import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.domain.volume.VolumeTolerance
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
@@ -87,13 +88,26 @@ internal fun volumeDeltaLabel(planned: Int, target: Int): String {
     val diff = planned - target
     return when {
         diff == 0 -> "On target"
-        diff > 0 -> "+$diff above target"
+        diff > 0 -> "+$diff sets"
         else -> "−${abs(diff)} sets"
     }
 }
 
+/** B7-02: båndstatus som ord, så "In band" og "−4 sets" læses som ét svar. */
+internal fun volumeStatusWord(status: VolumeRowStatus): String = when (status) {
+    VolumeRowStatus.IN_BAND -> "In band"
+    VolumeRowStatus.OVER -> "Above band"
+    VolumeRowStatus.UNDER -> "Under band"
+}
+
+internal fun volumeRowLabel(status: VolumeRowStatus, planned: Int, target: Int): String {
+    val delta = if (planned == 0) "0 sets" else volumeDeltaLabel(planned, target)
+    return "${volumeStatusWord(status)} · $delta"
+}
+
 @Composable
-private fun DeltaLabel(planned: Int, target: Int) {
+private fun DeltaLabel(status: VolumeRowStatus, planned: Int, target: Int) {
+    val label = volumeRowLabel(status, planned, target)
     if (planned > 0 && planned == target) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -104,18 +118,18 @@ private fun DeltaLabel(planned: Int, target: Int) {
             )
             Spacer(Modifier.width(4.dp))
             Text(
-                text = volumeDeltaLabel(planned, target),
+                text = label,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
-                maxLines = 1
+                maxLines = 2
             )
         }
     } else {
         Text(
-            text = if (planned == 0) "0 sets" else volumeDeltaLabel(planned, target),
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
+            maxLines = 2
         )
     }
 }
@@ -128,7 +142,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val bandColor = MaterialTheme.colorScheme.onSurfaceVariant
     val fill = MaterialTheme.colorScheme.primary
     val overFill = signalPalette(SignalRole.WARNING).base
-    // Kanten skal ses bade over fyldet (primary) og bandet (onSurfaceVariant): onPrimary maaler 5,81:1 / 5,74:1.
+    // Kanten males kun uden for fyldet; onPrimary mod båndet (onSurfaceVariant) måler 5,81:1.
     val bandEdge = MaterialTheme.colorScheme.onPrimary
     val tick = MaterialTheme.colorScheme.onSurface
     val tickOnWarning = onWarning
@@ -158,7 +172,8 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
                 cornerRadius = radius
             )
             val targetX = size.width / VOLUME_BAR_SCALE
-            val fillWidth = volumeBarFillFraction(row.planned, target) * size.width
+            val fillFraction = volumeBarFillFraction(row.planned, target)
+            val fillWidth = fillFraction * size.width
             val withinTarget = min(fillWidth, targetX)
             if (withinTarget > 0f) {
                 drawRoundRect(
@@ -175,20 +190,24 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
                     size = Size(fillWidth - targetX, barHeight)
                 )
             }
-            // Ligger over fyldet: primary mod båndet måler 1,14:1 lys / 1,22:1 mørk.
+            // B7-01: kanten males kun der, hvor fyldet ikke allerede dækker den.
             val edgeStroke = 1.dp.toPx()
-            drawLine(
-                color = bandEdge,
-                start = Offset(bandLeft, top),
-                end = Offset(bandLeft, top + barHeight),
-                strokeWidth = edgeStroke
-            )
-            drawLine(
-                color = bandEdge,
-                start = Offset(bandRight, top),
-                end = Offset(bandRight, top + barHeight),
-                strokeWidth = edgeStroke
-            )
+            if (volumeBandEdgeVisible(edges.left, fillFraction)) {
+                drawLine(
+                    color = bandEdge,
+                    start = Offset(bandLeft, top),
+                    end = Offset(bandLeft, top + barHeight),
+                    strokeWidth = edgeStroke
+                )
+            }
+            if (volumeBandEdgeVisible(edges.right, fillFraction)) {
+                drawLine(
+                    color = bandEdge,
+                    start = Offset(bandRight, top),
+                    end = Offset(bandRight, top + barHeight),
+                    strokeWidth = edgeStroke
+                )
+            }
             drawLine(
                 color = tick,
                 start = Offset(targetX, top - 3.dp.toPx()),
@@ -209,6 +228,9 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
 }
 
 internal const val VOLUME_BAR_SCALE = 1.25f
+
+/** B7-01: en båndkant inde under fyldet er usynlig og må ikke males oven på det. */
+internal fun volumeBandEdgeVisible(edge: Float, fill: Float): Boolean = edge > fill
 
 /** Båndets venstre og højre kant som andel af sporets bredde. */
 internal data class VolumeBandEdges(val left: Float, val right: Float)
@@ -295,7 +317,7 @@ fun LedgerRowView(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                DeltaLabel(planned = row.planned, target = row.chain.target)
+                DeltaLabel(status = row.status, planned = row.planned, target = row.chain.target)
                 Spacer(Modifier.weight(1f))
                 if (actual != null) {
                     Text(

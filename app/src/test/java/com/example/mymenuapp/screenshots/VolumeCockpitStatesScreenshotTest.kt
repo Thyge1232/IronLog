@@ -3,6 +3,7 @@ package com.example.mymenuapp.screenshots
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -87,6 +88,12 @@ class VolumeCockpitStatesScreenshotTest {
     fun `loading light`() {
         setContent(dark = false, host = neverHost(), allHidden = false)
         compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-loading-light.png")
+    }
+
+    @Test
+    fun `loading names the volume skeleton instead of a bare spinner`() {
+        setContent(dark = false, host = neverHost(), allHidden = false)
+        compose.onNodeWithText("Loading volume…").assertExists()
     }
 
     @Test

@@ -154,13 +154,13 @@ class VolumeCockpitUiStateTest {
         // ellers er rækken uden for viewporten.
         compose.onNodeWithText("Chest").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("16 / 16").assertIsDisplayed()
-        compose.onAllNodesWithText("On target").onFirst().assertIsDisplayed()   // rækken viser delta-linjen
+        compose.onAllNodesWithText("In band · On target").onFirst().assertIsDisplayed()   // status + delta i ét svar
         compose.onNodeWithText("Quads").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("8 / 16").assertIsDisplayed()
         // Kortet er højere end viewporten — række og delta kan ikke altid være synlige
         // samtidig; eksistens er kravet her, visning hører til goldens. Minus-tegn-agnostisk.
         // Assert delta FØR videre scroll: LazyColumn'en disposer rækker uden for vinduet.
-        compose.onAllNodesWithText("−8 sets", useUnmergedTree = true)
+        compose.onAllNodesWithText("Under band · −8 sets", useUnmergedTree = true)
             .onFirst().assertExists()
         compose.onNodeWithText("1 muscle in band (±20%, rounded outward)").performScrollTo().assertIsDisplayed()
     }
@@ -183,7 +183,7 @@ class VolumeCockpitUiStateTest {
     fun `zero rows collapse into one group line`() {
         setContent()
         compose.onNodeWithText("9 muscles with no volume", substring = true).assertIsDisplayed()
-        compose.onAllNodesWithText("0 sets").assertCountEquals(0)
+        compose.onAllNodesWithText("Under band · 0 sets").assertCountEquals(0)
     }
 
     // ── Empty state ──────────────────────────────────────────────────────

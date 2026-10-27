@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,13 +56,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -181,7 +183,7 @@ fun VolumeCockpitScreen(
                             modifier = Modifier.heightIn(min = SecondaryActionHeight)
                         ) {
                             Text(
-                                text = "Edit targets",
+                                text = "Edit baselines",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold
                             )
@@ -193,9 +195,7 @@ fun VolumeCockpitScreen(
     ) { pad ->
         val s = state
         if (s == null) {
-            Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-            }
+            VolumeCockpitSkeleton(pad)
             return@Scaffold
         }
 
@@ -282,6 +282,42 @@ fun VolumeCockpitScreen(
     if (showCalculationInfo) {
         TargetCalculationInfoDialog(onDismiss = { showCalculationInfo = false })
     }
+}
+
+@Composable
+private fun VolumeCockpitSkeleton(pad: PaddingValues) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(pad)
+            .padding(horizontal = ScreenPadding, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = "Loading volume…",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
+        SkeletonBlock(height = 180.dp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SkeletonBlock(height = 112.dp, modifier = Modifier.weight(1f))
+            SkeletonBlock(height = 112.dp, modifier = Modifier.weight(1f))
+        }
+        repeat(2) { SkeletonBlock(height = 64.dp) }
+    }
+}
+
+/** B7-15: fladerne står stille, så loading ikke ligner indhold, der er ved at loade færdigt. */
+@Composable
+private fun SkeletonBlock(height: Dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+    ) { }
 }
 
 @Composable

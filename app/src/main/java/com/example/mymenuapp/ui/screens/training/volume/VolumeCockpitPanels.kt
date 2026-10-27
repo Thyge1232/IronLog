@@ -122,10 +122,10 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val bullets = listOf(
-                        "Baseline" to "Configured per muscle under Baselines.",
+                        "Baseline" to "Configured per muscle under Baselines; the stepper edits this baseline.",
                         "Block multiplier" to "Progression intensity based on current cycle week.",
                         "Rotation factor" to "Accounts for training vs. rest days in your split.",
-                        "Band" to "In band means the planned sets are within ±20% of the target, with each edge rounded outward to a whole set.",
+                        "Band" to "In band means the planned sets are within ±20% of the target, with each edge rounded outward; every row names its status: In band, Above band or Under band.",
                         "Total targets" to "The sum of the per-muscle targets listed in the ledger."
                     )
                     bullets.forEach { (label, desc) ->
