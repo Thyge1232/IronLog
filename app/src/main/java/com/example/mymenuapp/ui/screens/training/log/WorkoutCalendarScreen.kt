@@ -77,6 +77,7 @@ import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.volume.MuscleTargetEditorSheet
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -109,6 +110,9 @@ fun WorkoutCalendarScreen(
     val uiMeta by viewModel.uiMetaFlow.collectAsStateWithLifecycle()
     val dayLabels by viewModel.dayLabelsFlow.collectAsStateWithLifecycle()
     val recentSessions by viewModel.recentSessionsFlow.collectAsStateWithLifecycle()
+    val recentSessionSummaries by remember(viewModel) {
+        viewModel.state.map { it.recentSessionSummaries }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = persistentMapOf())
 
     val scope = rememberCoroutineScope()
 
@@ -326,6 +330,7 @@ fun WorkoutCalendarScreen(
         LaunchedEffect(Unit) { viewModel.loadRecentCompletedSessions() }
         CopyHistoryBottomSheet(
             sessions = recentSessions,
+            summaries = recentSessionSummaries,
             targetDate = copyTargetDate,
             onSelect = { sourceDate ->
                 copyTargetDate?.let { target ->

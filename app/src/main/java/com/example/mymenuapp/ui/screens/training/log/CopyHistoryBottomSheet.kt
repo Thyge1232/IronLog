@@ -34,8 +34,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.repository.SessionStats
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetSection
+import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
@@ -49,11 +51,13 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun CopyHistoryBottomSheet(
     sessions: List<PlannedWorkout>,
+    summaries: Map<Long, SessionStats>,
     onSelect: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -111,6 +115,7 @@ fun CopyHistoryBottomSheet(
                             groupSessions.forEach { session ->
                                 SessionRow(
                                     session = session,
+                                    stats = summaries[session.id],
                                     onClick = { onSelect(session.scheduledDate) },
                                     targetDate = targetDate,
                                     today = today
@@ -140,9 +145,24 @@ internal fun groupSessionsByRecency(
     }.entries.map { it.key to it.value }
 }
 
+/** Metadata for the expanded row; unknown values are omitted instead of rendered as zero. */
+internal fun sessionMetaLabel(session: PlannedWorkout, stats: SessionStats?): String? {
+    val exercises = stats?.exerciseCount?.takeIf { it > 0 }?.let {
+        "$it ${if (it == 1) "exercise" else "exercises"}"
+    }
+    val duration = session.durationMinutes?.takeIf { it > 0 }?.let {
+        if (it < 60) "$it min" else String.format(Locale.US, "%d:%02d h", it / 60, it % 60)
+    }
+    val volume = stats?.totalVolumeKg?.takeIf { it > 0.0 }?.let {
+        "${formatCount(it.roundToInt())} kg"
+    }
+    return listOfNotNull(exercises, duration, volume).joinToString(" · ").ifBlank { null }
+}
+
 @Composable
 private fun SessionRow(
     session: PlannedWorkout,
+    stats: SessionStats?,
     onClick: () -> Unit,
     targetDate: LocalDate? = null,
     today: LocalDate = LocalDate.now()
@@ -204,6 +224,14 @@ private fun SessionRow(
                         .padding(horizontal = 12.dp)
                         .padding(bottom = 12.dp)
                 ) {
+                    sessionMetaLabel(session, stats)?.let { meta ->
+                        Text(
+                            text = meta,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 12.dp)
+                        )
+                    }
                     IronLogPrimaryButton(
                         text = targetDate?.let {
                             "Copy to ${it.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH))}"
