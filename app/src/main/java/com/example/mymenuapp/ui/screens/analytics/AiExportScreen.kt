@@ -671,6 +671,7 @@ private fun segmentShape(index: Int, count: Int): RoundedCornerShape = RoundedCo
 
 private const val PromptLongThreshold = 1_500
 
-// "long" starter ved ~1.500 tokens ≈ 6.000 tegn (AiReportEngine.kt:535 deler promptlængden med 4).
+// Tærskel for "long": 1.500 tokens ≈ 6.000 tegn (AiReportEngine.kt:535 deler promptlængden med 4).
+// Mærket viser kun længden: ejerbeslutning #62 fjerner både tallet og ordet "tokens" fra fladen.
 internal fun tokenLabel(tokenCount: Int): String =
-    if (tokenCount >= PromptLongThreshold) "Prompt · long · ~1,500 tokens" else "Prompt · short"
+    if (tokenCount >= PromptLongThreshold) "Prompt · long" else "Prompt · short"
