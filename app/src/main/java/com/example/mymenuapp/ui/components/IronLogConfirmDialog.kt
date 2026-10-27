@@ -21,8 +21,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.DestructiveFill
 import com.example.mymenuapp.ui.theme.DialogContainer
 import com.example.mymenuapp.ui.theme.DialogShape
+import com.example.mymenuapp.ui.theme.OnDestructiveFill
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -69,8 +71,8 @@ internal fun IronLogConfirmDialog(
                 height = SecondaryActionHeight,
                 shape = PillShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                    contentColor = if (destructive) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
+                    containerColor = if (destructive) DestructiveFill else MaterialTheme.colorScheme.primary,
+                    contentColor = if (destructive) OnDestructiveFill else MaterialTheme.colorScheme.onPrimary
                 )
             )
         },
