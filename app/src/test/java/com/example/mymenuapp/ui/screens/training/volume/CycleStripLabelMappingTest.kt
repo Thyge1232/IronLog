@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.volume.CyclePlan
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import org.junit.Assert.assertEquals

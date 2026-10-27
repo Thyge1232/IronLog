@@ -56,9 +56,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -295,7 +296,8 @@ private fun VolumeCockpitSkeleton(pad: PaddingValues) {
         Text(
             text = "Loading volume…",
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
         SkeletonBlock(height = 180.dp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -315,7 +317,6 @@ private fun SkeletonBlock(height: Dp, modifier: Modifier = Modifier) {
             .height(height)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .clearAndSetSemantics { }
     ) { }
 }
 
