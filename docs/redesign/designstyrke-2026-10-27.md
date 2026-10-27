@@ -60,6 +60,21 @@ Ejerens diagnose er rigtig: tekstrollerne er stærke, kontrolrollerne er underde
 
 Hver fase slutter med ét port-kald i hovedtræet. Byggere kører aldrig Gradle.
 
+### Parallelisme
+
+Tabellerne er **minimumsgrupper, ikke et loft**. Hver fase opdeles i så mange disjunkte filgrupper som muligt; følgende kan køre samtidigt:
+
+| Fase | Parallelle spor | Sekventielt (samme fil) |
+|---|---|---|
+| 0 | `d0-golden`, `d0-tokens` | `d0-footer` efter `d0-tokens` |
+| 1 | `d1-fields`, `d1-pickers`, `d1-create`, `d1-set-actions`, `d1-date`, `d1-set-state` | `d1-edit-delete` efter `d1-create`; `d1-volume-state` efter `d1-date` |
+| 2 | `d2-copy`, `d2-numpad` (efter `d1-set-actions`), `d2-session-row` (efter `d1-set-state`) | `d2-empty` efter `d2-session-row` |
+| 3 | `d3-program-list`, `d3-library`, `d3-builder-tabs`, `d3-builder-card`, `d3-builder-copy`, `d3-cockpit` | `d3-musclebar` efter `d1-volume-state` |
+| 4 | `d4-progress`, `d4-bodyweight`, `d4-ai-export`, `d4-ai-help`, `d4-backup`, `d4-settings` | `d4-coverage` efter alle |
+| 5 | `d5-polish-a/b/c` | resterende efter register |
+
+Seks eller flere samtidige spor er normen, når filerne er disjunkte. Kun Gradle-kørsler og filoverlap begrænser antallet.
+
 ### Fase 0 — Bevis og kontrolsprog
 
 | Spor | Artefakt | Accept | Afhængigheder | Risiko |

@@ -49,6 +49,7 @@ Kun DeepSeek-modeller; ingen Claude-model i nogen rolle. Roller omtales aldrig m
 ## 4. Regler
 
 - **Grene:** ét worktree pr. skrivende agent på `agents/<slug>`; bliv i eget træ, slet kun træer du selv oprettede. Strukturændringer (filflyt, omdøbning, migrationer) tages alene, når ingen grene er åbne.
+- **Parallelisme:** brug så mange parallelle spor og subagenter som opgaven kan bære. Skrivende spor skal have **disjunkte filgrupper**; rører to spor samme fil/ViewModel, kører de i rækkefølge. Reviewere fordeles efter målt diff (≤ ~800 linjer). Antallet er ikke loftet — overlappende filer er.
 - **Commits:** eksplicitte filstier; aldrig `git add -u`, `git add -A` eller commit-plugins; `git diff --cached --name-status` før commit; ved afvist push køres `git reflog` før nyt forsøg.
 - **Review:** ingen fletning uden frisk reviewer. Reviewere fordeles efter målt diff: ≤ ~800 linjer pr. reviewer (typisk 2 grene), egen reviewer over ~600 linjer. Hver gren committes på sin egen gren.
 - **Gradle:** aldrig samtidige kørsler. Builders og reviewere kører aldrig Gradle — kun `python tools/detect_antipatterns.py`. Ét Gradle-kald pr. runde i hovedtræet; rød port triageres lag for lag (compile → unit → goldens → gates).
