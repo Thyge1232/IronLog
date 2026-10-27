@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,8 +26,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,7 +38,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +54,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.EquipmentType
@@ -62,6 +62,7 @@ import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IncrementSelector
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
@@ -104,6 +105,9 @@ fun EditExerciseScreen(
     val haptic = LocalHapticFeedback.current
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
+    var showDeleteMenu by remember { mutableStateOf(false) }
+    val formIncomplete = uiState.name.isBlank() || uiState.primaryMuscle == null
+    val canDelete = exerciseId != -1L && uiState.originalIsCustom
 
     LaunchedEffect(exerciseId) { viewModel.loadExercise(exerciseId) }
     LaunchedEffect(uiState.isSaved) {
@@ -179,6 +183,47 @@ fun EditExerciseScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.weight(1f)
                 )
+                if (canDelete) {
+                    Box {
+                        IconButton(
+                            onClick = { showDeleteMenu = true },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = "More options",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        IronLogOverflowMenu(
+                            expanded = showDeleteMenu,
+                            onDismissRequest = { showDeleteMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Delete exercise",
+                                        color = MaterialTheme.colorScheme.error,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Lucide.Trash2,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = {
+                                    showDeleteMenu = false
+                                    haptic.perform(TouchRole.TICK)
+                                    viewModel.requestDelete()
+                                }
+                            )
+                        }
+                    }
+                }
             }
         },
         bottomBar = {
@@ -194,6 +239,14 @@ fun EditExerciseScreen(
                         .navigationBarsPadding()
                         .padding(BottomBarPadding)
                 ) {
+                    AnimatedVisibility(visible = formIncomplete) {
+                        Text(
+                            text = "Name and primary muscle are required.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                        )
+                    }
                     IronLogPrimaryButton(
                         onClick = {
                             val success = viewModel.saveExercise()
@@ -202,7 +255,7 @@ fun EditExerciseScreen(
                                 coroutineScope.launch { listState.animateScrollToItem(0) }
                             }
                         },
-                        enabled = !uiState.isSaving,
+                        enabled = !uiState.isSaving && !formIncomplete,
                         shape = PillShape,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -223,32 +276,6 @@ fun EditExerciseScreen(
                                 "Save exercise",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    if (exerciseId != -1L && uiState.originalIsCustom) {
-                        Spacer(Modifier.height(8.dp))
-                        TextButton(
-                            onClick = {
-                                haptic.perform(TouchRole.TICK)
-                                viewModel.requestDelete()
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Icon(
-                                Icons.Default.DeleteOutline,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                "Delete exercise",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp
                             )
                         }
                     }
