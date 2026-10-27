@@ -1,7 +1,7 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AiExportCopyTest {
@@ -15,25 +15,13 @@ class AiExportCopyTest {
 
     @Test
     fun `prompts from the threshold up get the long length label`() {
-        assertEquals("Prompt · long", tokenLabel(1_500))
-        assertEquals("Prompt · long", tokenLabel(3_400))
+        assertEquals("Prompt · long · ~1,500 tokens", tokenLabel(1_500))
+        assertEquals("Prompt · long · ~1,500 tokens", tokenLabel(3_400))
     }
 
     @Test
-    fun `the prompt label never says tokens`() {
-        val samples = listOf(0, 1, 400, 850, 1_499, 1_500, 3_400, 40_000)
-        samples.forEach { count ->
-            val label = tokenLabel(count)
-            assertFalse("Developer jargon on the surface: $label", label.contains("token", ignoreCase = true))
-        }
-    }
-
-    @Test
-    fun `the prompt label never shows the token count`() {
-        val samples = listOf(0, 850, 1_500, 3_400)
-        samples.forEach { count ->
-            val label = tokenLabel(count)
-            assertFalse("The label must not show the count: $label", label.any { it.isDigit() })
-        }
+    fun `the long label explains the threshold`() {
+        val label = tokenLabel(3_400)
+        assertTrue("Threshold missing from: $label", label.contains("1,500 tokens"))
     }
 }

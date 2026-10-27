@@ -186,7 +186,7 @@ class AiCoachStudioScreenshotTest {
             today = today,
             parsedPatch = samplePatch,
             selectedActionIds = setOf("action_0", "action_1", "action_2"),
-            importedRawText = "AI Response with patch..."
+            importedRawText = "{\"summary\":\"Deload bench\",\"actions\":[]}"
         )
         capture("ai-coach-studio-import-diff-dark", dark = true, state = state, initialTab = 1)
     }
@@ -197,7 +197,7 @@ class AiCoachStudioScreenshotTest {
             today = today,
             parsedPatch = samplePatch,
             selectedActionIds = setOf("action_0", "action_1", "action_2"),
-            importedRawText = "AI Response with patch..."
+            importedRawText = "{\"summary\":\"Deload bench\",\"actions\":[]}"
         )
         capture("ai-coach-studio-import-diff-light", dark = false, state = state, initialTab = 1)
     }

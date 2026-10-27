@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -61,9 +62,11 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogRemovableChip
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
+import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.ControlBorder
@@ -268,6 +271,23 @@ internal fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, 
         "YTD" to (today.withDayOfYear(1) to today),
     )
 
+private val PeriodShortDate = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+private val PeriodDateWithYear = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
+
+// Under fire sessioner kan prompten ikke erklære en trend (AiReportEngine kræver 2+2).
+private const val ThinBasisBelowSessions = 4
+
+internal fun periodSummary(from: LocalDate, to: LocalDate, sessionCount: Int): String {
+    val range = if (from.year == to.year) {
+        "${from.format(PeriodShortDate)} – ${to.format(PeriodDateWithYear)}"
+    } else {
+        "${from.format(PeriodDateWithYear)} – ${to.format(PeriodDateWithYear)}"
+    }
+    val sessions = if (sessionCount == 1) "1 session" else "$sessionCount sessions"
+    val basis = if (sessionCount < ThinBasisBelowSessions) " · thin basis" else ""
+    return "$range · $sessions$basis"
+}
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -282,11 +302,7 @@ internal fun PeriodPresetsRow(
     val presets = remember(today) { periodPresets(today) }
     val isCustom = currentRange != null && presets.none { it.second == currentRange }
     val summary = remember(currentRange, sessionCount) {
-        currentRange?.let { (from, to) ->
-            val shortFmt = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
-            val sessions = if (sessionCount == 1) "1 session" else "$sessionCount sessions"
-            "${from.format(shortFmt)} – ${to.format(shortFmt)} · $sessions"
-        }
+        currentRange?.let { (from, to) -> periodSummary(from, to, sessionCount) }
     }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(
@@ -319,7 +335,7 @@ internal fun PeriodPresetsRow(
                 text = summary,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -354,6 +370,8 @@ internal fun AiImportSection(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    // Parserens fælles indgang: uden "actions" findes der intet patch at analysere.
+    val canAnalyze = uiState.importedRawText.contains("\"actions\"")
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -370,6 +388,27 @@ internal fun AiImportSection(
                         .fillMaxWidth()
                         .heightIn(min = 120.dp, max = 220.dp)
                 )
+
+                if (!canAnalyze) {
+                    Text(
+                        text = "Analyze needs the ironlog-patch JSON block with an actions list.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = ImportExample,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(8.dp)
+                        )
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -389,20 +428,18 @@ internal fun AiImportSection(
                     ) {
                         Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        // "Paste" keeps the label from clipping when ANALYZE takes weight(0.6f).
                         Text("Paste", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     }
 
-                    if (uiState.importedRawText.isNotBlank()) {
-                        IronLogPrimaryButton(
-                            text = "Analyze",
-                            onClick = {
-                                haptic.perform(TouchRole.COMMIT)
-                                onParseClick()
-                            },
-                            modifier = Modifier.weight(0.6f)
-                        )
-                    }
+                    IronLogSecondaryButton(
+                        text = "Analyze",
+                        onClick = {
+                            haptic.perform(TouchRole.COMMIT)
+                            onParseClick()
+                        },
+                        enabled = canAnalyze,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
@@ -426,6 +463,8 @@ internal fun AiImportSection(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     } else {
+                        val selectedCount = patch.actions.count { it.id in uiState.selectedActionIds }
+
                         patch.actions.forEach { action ->
                             val isSelected = action.id in uiState.selectedActionIds
                             AiActionItemCard(
@@ -435,15 +474,21 @@ internal fun AiImportSection(
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        HorizontalDivider(color = ControlBorder)
+
+                        Text(
+                            text = applySummary(selectedCount, patch.actions.size),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
 
                         IronLogPrimaryButton(
-                            text = if (uiState.isImporting) "Applying..." else "Apply Selected (${uiState.selectedActionIds.size})",
+                            text = if (uiState.isImporting) "Applying..." else "Apply Selected ($selectedCount)",
                             onClick = {
                                 haptic.perform(TouchRole.COMMIT)
                                 onApplyActions()
                             },
-                            enabled = !uiState.isImporting && uiState.selectedActionIds.isNotEmpty(),
+                            enabled = !uiState.isImporting && selectedCount > 0,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -453,6 +498,19 @@ internal fun AiImportSection(
     }
 }
 
+private const val ImportExample =
+    "{\"summary\":\"Deload bench\",\"actions\":[{\"type\":\"ADJUST_TARGET\"," +
+        "\"exercise\":\"Bench Press\",\"targetWeightKg\":90}]}"
+
+internal fun applySummary(selected: Int, total: Int): String = when {
+    selected == 0 -> "No adjustments selected"
+    selected == total -> if (total == 1) "1 adjustment selected" else "All $total adjustments selected"
+    else -> "$selected of ${adjustmentCount(total)} selected"
+}
+
+private fun adjustmentCount(count: Int): String =
+    if (count == 1) "1 adjustment" else "$count adjustments"
+
 @Composable
 private fun AiActionItemCard(
     action: ValidatedAiAction,
@@ -460,7 +518,6 @@ private fun AiActionItemCard(
     onToggle: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
     val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else ControlBorder
 
     Surface(
@@ -520,27 +577,7 @@ private fun AiActionItemCard(
                             currentRpe = action.currentTargetRpe,
                             newRpe = action.newTargetRpe
                         )
-                        if (diffItems.isNotEmpty()) {
-                            val annotatedDiff = buildAnnotatedString {
-                                diffItems.forEachIndexed { index, (prefix, oldVal, newVal) ->
-                                    if (index > 0) {
-                                        withStyle(SpanStyle(color = mutedColor)) {
-                                            append(" · ")
-                                        }
-                                    }
-                                    withStyle(SpanStyle(color = mutedColor)) {
-                                        append("$prefix$oldVal ➔ ")
-                                    }
-                                    withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
-                                        append(newVal)
-                                    }
-                                }
-                            }
-                            Text(
-                                text = annotatedDiff,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
+                        diffItems.forEach { item -> DiffLine(item) }
                     }
 
                     is ValidatedAiAction.AdjustSets -> {
@@ -561,19 +598,16 @@ private fun AiActionItemCard(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         if (action.currentSets != action.newSets) {
-                            val oldUnit = if (action.currentSets == 1) "set" else "sets"
-                            val newUnit = if (action.newSets == 1) "set" else "sets"
-                            val annotatedSetsDiff = buildAnnotatedString {
-                                withStyle(SpanStyle(color = mutedColor)) {
-                                    append("Volume: ${action.currentSets}\u00A0$oldUnit ➔ ")
-                                }
-                                withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
-                                    append("${action.newSets}\u00A0$newUnit")
-                                }
-                            }
-                            Text(
-                                text = annotatedSetsDiff,
-                                style = MaterialTheme.typography.bodyMedium
+                            DiffLine(
+                                TargetDiffItem(
+                                    label = "Sets",
+                                    before = setsLabel(action.currentSets),
+                                    after = setsLabel(action.newSets),
+                                    delta = signedCount(
+                                        delta = action.newSets - action.currentSets,
+                                        unit = "set"
+                                    )
+                                )
                             )
                         }
                     }
@@ -595,17 +629,13 @@ private fun AiActionItemCard(
                             )
                         }
                         Spacer(modifier = Modifier.height(4.dp))
-                        val annotatedSwapDiff = buildAnnotatedString {
-                            withStyle(SpanStyle(color = mutedColor)) {
-                                append("${action.currentExerciseName} ➔ ")
-                            }
-                            withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
-                                append(action.replacementExerciseName)
-                            }
-                        }
-                        Text(
-                            text = annotatedSwapDiff,
-                            style = MaterialTheme.typography.bodyMedium
+                        DiffLine(
+                            TargetDiffItem(
+                                label = "Exercise",
+                                before = action.currentExerciseName,
+                                after = action.replacementExerciseName,
+                                delta = null
+                            )
                         )
                     }
                 }
@@ -623,6 +653,44 @@ private fun AiActionItemCard(
     }
 }
 
+internal data class TargetDiffItem(
+    val label: String,
+    val before: String,
+    val after: String,
+    val delta: String?
+)
+
+@Composable
+private fun DiffLine(item: TargetDiffItem) {
+    val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = item.delta?.let { "${item.label} · $it" } ?: item.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = mutedColor
+        )
+        Text(
+            text = buildAnnotatedString {
+                withStyle(SpanStyle(color = mutedColor)) {
+                    append("Before ${item.before} → After ")
+                }
+                withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
+                    append(item.after)
+                }
+            },
+            style = MaterialTheme.typography.bodyMedium
+        )
+    }
+}
+
+private fun setsLabel(count: Int): String = if (count == 1) "1 set" else "$count sets"
+
+private fun signedCount(delta: Int, unit: String): String {
+    val sign = if (delta < 0) "−" else "+"
+    val plural = if (kotlin.math.abs(delta) == 1) unit else "${unit}s"
+    return "$sign${kotlin.math.abs(delta)} $plural"
+}
+
 /** Kun felter der faktisk ændres; uændrede værdier er støj i en anbefalet diff (UI-16). */
 internal fun targetDiffItems(
     currentWeight: Double?,
@@ -631,25 +699,42 @@ internal fun targetDiffItems(
     newReps: Int?,
     currentRpe: Float?,
     newRpe: Float?
-): List<Triple<String, String, String>> = buildList {
+): List<TargetDiffItem> = buildList {
     if (newWeight != null && newWeight != currentWeight) {
         add(
-            Triple(
-                "Target: ",
-                currentWeight?.let { "${formatWeight(it)} kg" } ?: "−",
-                "${formatWeight(newWeight)} kg"
+            TargetDiffItem(
+                label = "Weight",
+                before = currentWeight?.let { "${formatWeight(it)} kg" } ?: "−",
+                after = "${formatWeight(newWeight)} kg",
+                delta = currentWeight?.let {
+                    val delta = newWeight - it
+                    val sign = if (delta < 0) "−" else "+"
+                    "$sign${formatWeight(kotlin.math.abs(delta))} kg"
+                }
             )
         )
     }
     if (newReps != null && newReps != currentReps) {
-        add(Triple("Reps: ", currentReps?.toString() ?: "−", "$newReps"))
+        add(
+            TargetDiffItem(
+                label = "Reps",
+                before = currentReps?.toString() ?: "−",
+                after = "$newReps",
+                delta = currentReps?.let { signedCount(newReps - it, "rep") }
+            )
+        )
     }
     if (newRpe != null && newRpe != currentRpe) {
         add(
-            Triple(
-                "RPE: ",
-                currentRpe?.let(::formatRpeTarget) ?: "−",
-                formatRpeTarget(newRpe)
+            TargetDiffItem(
+                label = "RPE",
+                before = currentRpe?.let(::formatRpeTarget) ?: "−",
+                after = formatRpeTarget(newRpe),
+                delta = currentRpe?.let {
+                    val delta = newRpe - it
+                    val sign = if (delta < 0) "−" else "+"
+                    "$sign${formatRpe(kotlin.math.abs(delta))}"
+                }
             )
         )
     }

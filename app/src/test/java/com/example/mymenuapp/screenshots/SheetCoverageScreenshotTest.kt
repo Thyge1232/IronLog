@@ -45,16 +45,22 @@ class SheetCoverageScreenshotTest {
     private val aiPrompt = """
         You are an experienced strength coach analysing my training export.
 
-        Athlete
+        ### ATHLETE
         - 4 sessions/week: Push, Pull, Legs, Upper
         - Block: Accumulation, week 2 of 5
 
-        Data window
+        ### DATA WINDOW
         - Period: 2026-09-28 to 2026-10-26
         - Granularity: per session
         - Metrics: volume, strength trend, recovery, program context, notes
 
-        What I need
+        ### TRAINING LOG
+        ## 2026-10-24
+        Bench Press 100 kg x 5 @8
+        ## 2026-10-22
+        Back Squat 140 kg x 3 @9
+
+        ### WHAT I NEED
         1. Flag exercises where e1RM has stalled for 3+ sessions.
         2. Compare weekly hard-set counts per muscle against block targets.
         3. Recommend at most three changes for next week with the evidence row for each.
