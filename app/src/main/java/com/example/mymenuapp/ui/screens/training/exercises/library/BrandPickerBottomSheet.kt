@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -178,7 +179,9 @@ internal fun BrandPickerBottomSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.End,
                                 maxLines = 1,
-                                modifier = Modifier.width(56.dp)
+                                // B9-09: fast kolonne. "1.25 kg" måler 56,7dp ved fontScale 1,3
+                                // (bodySmall 13sp·500, tabular tal), så 56dp klippede; 60dp er fast.
+                                modifier = Modifier.widthIn(min = 60.dp)
                             )
                             Box {
                                 RowTrailingIconButton(
