@@ -35,7 +35,7 @@ import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
-import com.example.mymenuapp.ui.components.equipmentShortCode
+import com.example.mymenuapp.ui.components.equipmentFullName
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -78,7 +78,7 @@ internal fun AiExportExercisePickerSheet(
         },
         footer = {
             IronLogSheetFooter(
-                primaryText = if (selectedCount > 0) "Done · $selectedCount" else "Done",
+                primaryText = if (selectedCount > 0) "Done · $selectedCount selected" else "Done",
                 onPrimaryClick = onDismiss
             )
         }
@@ -158,7 +158,7 @@ internal fun AiExportExercisePickerSheet(
                                 selected = isSelected,
                                 onClick = { onToggle(ex.id, !isSelected) },
                                 role = Role.Checkbox,
-                                supportingText = listOfNotNull(ex.equipment?.let(::equipmentShortCode), ex.brand, usage)
+                                supportingText = listOfNotNull(ex.equipment?.let(::equipmentFullName), ex.brand, usage)
                                     .joinToString(" · ").ifEmpty { null }
                             ) {
                                 Text(text = ex.name, maxLines = 2, overflow = TextOverflow.Ellipsis)

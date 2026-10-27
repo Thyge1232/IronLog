@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.util.Locale
@@ -26,7 +28,7 @@ internal fun MetaBadges(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (!equipment.isNullOrEmpty()) {
-            MetaBadge(label = equipmentShortCode(equipment))
+            MetaBadge(label = equipmentShortCode(equipment), description = equipmentFullName(equipment))
         }
         if (!brand.isNullOrEmpty()) {
             MetaBadge(label = brand)
@@ -37,7 +39,8 @@ internal fun MetaBadges(
 @Composable
 private fun MetaBadge(
     label: String,
-    containerColor: Color = MaterialTheme.colorScheme.surface
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    description: String? = null
 ) {
     Text(
         text = label,
@@ -47,6 +50,13 @@ private fun MetaBadge(
         modifier = Modifier
             .background(containerColor, MaterialTheme.shapes.small)
             .padding(horizontal = 4.dp, vertical = 2.dp)
+            .then(
+                if (description != null) {
+                    Modifier.clearAndSetSemantics { contentDescription = description }
+                } else {
+                    Modifier
+                }
+            )
     )
 }
 
@@ -59,4 +69,17 @@ internal fun equipmentShortCode(equipment: String): String = when (equipment) {
     "BODYWEIGHT" -> "BW"
     "BAND" -> "BD"
     else -> equipment.take(3).uppercase(Locale.ENGLISH)
+}
+
+/** Fuldt udstyrnavn, så forkortelser som BB/DB/CB/MC/BD aldrig står alene på skærmen. */
+internal fun equipmentFullName(equipment: String): String = when (equipment) {
+    "BARBELL" -> "Barbell"
+    "DUMBBELL" -> "Dumbbell"
+    "CABLE" -> "Cable"
+    "MACHINE" -> "Machine"
+    "KETTLEBELL" -> "Kettlebell"
+    "BODYWEIGHT" -> "Bodyweight"
+    "BAND" -> "Band"
+    else -> equipment.lowercase(Locale.ENGLISH)
+        .replaceFirstChar { it.titlecase(Locale.ENGLISH) }
 }
