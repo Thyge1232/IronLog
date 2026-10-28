@@ -77,7 +77,6 @@ private val SESSION_RPE_WHOLE = listOf(6f, 7f, 8f, 9f, 10f)
 fun PostWorkoutSurveyDialog(
     onDismiss: () -> Unit,
     onSubmit: (Int?, Int?, Float?, Double?) -> Unit,
-    programName: String? = null,
     incompleteSets: Int = 0
 ) {
     val haptic = LocalHapticFeedback.current
@@ -229,7 +228,17 @@ fun PostWorkoutSurveyDialog(
                         val cleaned = input.replace(',', '.').filter { it.isDigit() || it == '.' }
                         if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 6) bodyweight = cleaned
                     },
-                    placeholder = { Text("—") },
+                    placeholder = {
+                        Text(
+                            "—",
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center
+                            ),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = MaterialTheme.typography.headlineSmall.copy(
                         fontWeight = FontWeight.ExtraBold,

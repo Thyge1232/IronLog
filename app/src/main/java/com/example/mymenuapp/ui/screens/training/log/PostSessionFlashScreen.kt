@@ -58,10 +58,8 @@ import com.example.mymenuapp.ui.components.SetStatus
 import com.example.mymenuapp.ui.components.SetStatusShape
 import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.components.formatPercent
-import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
-import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
 import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -182,12 +180,9 @@ fun PostSessionFlashScreen(
             activePeriodization?.programName?.takeIf { isToday && it.isNotBlank() },
             sessionDate
         ).joinToString(" · ")
-        val durationValue = if (summary.durationMinutes < 60) {
-            summary.durationMinutes.toString()
-        } else {
-            String.format(Locale.US, "%d:%02d", summary.durationMinutes / 60, summary.durationMinutes % 60)
-        }
-        val durationUnit = if (summary.durationMinutes < 60) "min" else "h"
+        val duration = durationTileParts(summary.durationMinutes)
+        val durationValue = duration.first
+        val durationUnit = duration.second
         val durationFootnote = summary.durationDeltaMinutes?.takeIf { it != 0L }?.let {
             durationDeltaText(it)
         }
@@ -611,11 +606,11 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = if (target.isRpeMissing) {
-                        "${formatWeight(target.weight)} kg × ${target.reps}"
-                    } else {
-                        "${formatWeight(target.weight)} kg × ${target.reps} @ ${formatRpe(target.rpe)}"
-                    },
+                    text = formatSetTarget(
+                        weight = target.weight,
+                        reps = target.reps,
+                        rpe = target.rpe.takeUnless { target.isRpeMissing }
+                    ),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,

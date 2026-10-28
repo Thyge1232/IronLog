@@ -67,7 +67,7 @@ class WorkoutSessionEmptyStateTest {
         var wentToToday = false
         show(isToday = false, onAction = { actions += it }, onGoToToday = { wentToToday = true })
 
-        val labels = listOf("Add Exercise", "Copy from History", "Import Template", "Jump to Today")
+        val labels = listOf("Add exercise", "Copy from history", "Import template", "Jump to today")
         val tops = labels.map { label ->
             compose.onNodeWithText(label).assertIsDisplayed().fetchSemanticsNode().positionInRoot.y
         }
@@ -86,7 +86,7 @@ class WorkoutSessionEmptyStateTest {
     fun `empty session today has no Jump to Today link`() {
         show(isToday = true)
 
-        compose.onNodeWithText("Add Exercise").assertIsDisplayed()
-        compose.onNodeWithText("Jump to Today").assertDoesNotExist()
+        compose.onNodeWithText("Add exercise").assertIsDisplayed()
+        compose.onNodeWithText("Jump to today").assertDoesNotExist()
     }
 }

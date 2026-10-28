@@ -32,7 +32,6 @@ class PostWorkoutSurveyScreenshotTest {
                 PostWorkoutSurveyDialog(
                     onDismiss = {},
                     onSubmit = { _, _, _, _ -> },
-                    programName = "Upper/Lower Bench",
                     incompleteSets = incompleteSets
                 )
             }
