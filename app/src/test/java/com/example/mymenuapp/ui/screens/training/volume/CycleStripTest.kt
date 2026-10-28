@@ -1,7 +1,13 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -81,29 +87,49 @@ class CycleStripTest {
         }
     }
 
+    /** Lodret drag skal ramme scroll-containeren; uge 2 er ikke valgt, så et tab-fallback ville afsløre sig. */
     @Test
-    fun `vertical drag over a week does not change the selected week`() {
+    fun `vertical drag over a week scrolls instead of selecting the week`() {
+        selected.intValue = 0
+        lateinit var scroll: ScrollState
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                val state = rememberScrollState()
+                scroll = state
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = ScreenPadding)
+                        .verticalScroll(state)
+                ) {
+                    Spacer(Modifier.height(240.dp))
+                    CycleStrip(
+                        cycle = CyclePlan.cycle,
+                        selectedIndex = selected.intValue,
+                        currentIndex = null,
+                        onSelect = { selected.intValue = it }
+                    )
+                    Spacer(Modifier.height(400.dp))
+                }
+            }
+        }
+
+        compose.onNodeWithContentDescription(weekDescription(2))
+            .performTouchInput { swipeUp() }
+
+        assertEquals(0, selected.intValue)
+        assertTrue("lodret drag nåede ikke scroll-containeren: ${scroll.value}", scroll.value > 0)
+    }
+
+    /** Et ugestep til højre: fingeren slippes midt på uge 2, ikke på kanten mellem to uger. */
+    @Test
+    fun `horizontal drag over a week selects the week under the finger`() {
         selected.intValue = 0
         render()
 
         compose.onNodeWithContentDescription(weekDescription(1))
-            .performTouchInput { swipeUp() }
+            .performTouchInput { swipeRight(startX = centerX, endX = centerX + width) }
 
-        assertEquals(0, selected.intValue)
-    }
-
-    @Test
-    fun `horizontal drag over a week changes the selected week`() {
-        selected.intValue = 0
-        render()
-
-        compose.onNodeWithContentDescription(weekDescription(2))
-            .performTouchInput { swipeRight() }
-
-        assertTrue(
-            "vandret drag valgte ikke en anden uge: ${selected.intValue}",
-            selected.intValue >= 2
-        )
+        assertEquals(1, selected.intValue)
     }
 
     private fun weekDescription(index: Int) =
