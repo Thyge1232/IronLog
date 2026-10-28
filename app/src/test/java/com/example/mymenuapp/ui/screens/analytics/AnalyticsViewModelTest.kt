@@ -1,6 +1,10 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.RawPrSet
+import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
@@ -8,18 +12,22 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.RpeSample
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
+import io.mockk.coAnswers
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
+import io.mockk.firstArg
 import io.mockk.mockk
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -323,6 +331,82 @@ class AnalyticsViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         coVerify(exactly = 1) { userPreferencesRepository.savePinnedKeyLiftIds(setOf(7L)) }
+    }
+
+    @Test
+    fun `deselecting the last key lift stays empty instead of falling back to the program`() {
+        stubActiveProgramWithSlots(10L, 11L)
+        val stored = MutableStateFlow<Set<Long>?>(setOf(10L))
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns stored
+        coEvery { userPreferencesRepository.savePinnedKeyLiftIds(any()) } coAnswers {
+            stored.value = firstArg()
+        }
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            com.example.mymenuapp.data.models.Exercise(id = 10L, name = "Back Squat")
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(setOf(10L), vm.uiState.value.pinnedKeyLiftIds)
+
+        vm.toggleKeyLiftPinned(10L, false)
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(vm.uiState.value.pinnedKeyLiftIds.isEmpty())
+        assertTrue(vm.uiState.value.keyLifts.isEmpty())
+        coVerify(exactly = 1) { userPreferencesRepository.savePinnedKeyLiftIds(emptySet()) }
+    }
+
+    @Test
+    fun `an unconfigured pin set falls back to the program main lifts`() {
+        stubActiveProgramWithSlots(10L, 11L)
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf<Set<Long>?>(null)
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            com.example.mymenuapp.data.models.Exercise(id = 10L, name = "Back Squat"),
+            com.example.mymenuapp.data.models.Exercise(id = 11L, name = "Bench Press")
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(setOf(10L, 11L), vm.uiState.value.pinnedKeyLiftIds)
+        assertEquals(
+            listOf("Back Squat", "Bench Press"),
+            vm.uiState.value.keyLifts.map { it.exerciseName }
+        )
+    }
+
+    @Test
+    fun `two quick pins both survive`() {
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        vm.toggleKeyLiftPinned(7L, true)
+        vm.toggleKeyLiftPinned(9L, true)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(setOf(7L, 9L), vm.uiState.value.pinnedKeyLiftIds)
+        coVerify(exactly = 1) { userPreferencesRepository.savePinnedKeyLiftIds(setOf(7L, 9L)) }
+    }
+
+    private fun stubActiveProgramWithSlots(vararg exerciseIds: Long) {
+        val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(program)
+        every { trainingProgramRepository.getDaysWithSlotsForProgram(1L) } returns flowOf(
+            listOf(
+                ProgramDao.WorkoutDayWithSlots(
+                    WorkoutDayTemplate(id = 1L, programId = 1L, name = "Day 1", orderIndex = 0),
+                    exerciseIds.mapIndexed { index, exerciseId ->
+                        ExerciseSlot(
+                            workoutDayId = 1L,
+                            exerciseId = exerciseId,
+                            orderIndex = index,
+                            progressionPreset = ProgressionPreset.HIT_STANDARD.name
+                        )
+                    }
+                )
+            )
+        )
     }
 
     @Test

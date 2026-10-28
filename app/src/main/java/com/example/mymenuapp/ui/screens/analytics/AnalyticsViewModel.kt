@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
@@ -162,6 +163,9 @@ class AnalyticsViewModel @Inject constructor(
     private val _allPrs = MutableStateFlow<List<PrCalculator.PrEvent>>(emptyList())
     private val _today = MutableStateFlow(_uiState.value.today)
 
+    // Skrivninger der endnu ikke er emitteret tilbage; flowet må ikke overskrive optimistiske valg.
+    private var pendingKeyLiftSaves = 0
+
     init {
         loadAvailableExercises()
         loadPrs()
@@ -258,26 +262,11 @@ class AnalyticsViewModel @Inject constructor(
             Triple(pinnedIds, program, period)
         }.flatMapLatest { (pinnedIds, program, period) ->
             flow {
-                val targetIds = if (pinnedIds.isNotEmpty()) {
-                    pinnedIds
-                } else if (program != null) {
-                    val daysWithSlots = trainingProgramRepository.getDaysWithSlotsForProgram(program.id).first()
-                    val allSlots = daysWithSlots.flatMap { it.slots }
-                    val mainLiftIds = allSlots.filter { slot ->
-                        slot.progressionPreset?.let {
-                            runCatching { ProgressionPreset.valueOf(it) }.getOrNull()
-                        }?.let { ProgressionEngine.isMainLift(it, null) } == true
-                    }.map { it.exerciseId }.distinct()
-
-                    if (mainLiftIds.isNotEmpty()) {
-                        mainLiftIds.toSet()
-                    } else {
-                        val firstSlotIds = allSlots.filter { it.orderIndex == 0 }.map { it.exerciseId }.distinct()
-                        if (firstSlotIds.isNotEmpty()) firstSlotIds.toSet()
-                        else allSlots.map { it.exerciseId }.distinct().toSet()
-                    }
-                } else {
-                    emptySet()
+                // null = aldrig konfigureret (brug programmet); emptySet = brugeren har fravalgt alle.
+                val targetIds = when {
+                    pinnedIds != null -> pinnedIds
+                    program != null -> defaultKeyLiftIds(program.id)
+                    else -> emptySet()
                 }
 
                 val rawSets = if (targetIds.isNotEmpty()) {
@@ -323,13 +312,27 @@ class AnalyticsViewModel @Inject constructor(
                 emit(KeyLiftSnapshot(rows = rows, activeIds = targetIds))
             }
         }.flowOn(ioDispatcher).onEach { snapshot ->
-            _uiState.update {
-                it.copy(
-                    keyLifts = snapshot.rows,
-                    pinnedKeyLiftIds = snapshot.activeIds
-                )
+            // En igangværende skrivning er endnu ikke emitteret tilbage: bevar brugerens valg.
+            _uiState.update { state ->
+                if (pendingKeyLiftSaves > 0) state.copy(keyLifts = snapshot.rows)
+                else state.copy(keyLifts = snapshot.rows, pinnedKeyLiftIds = snapshot.activeIds)
             }
         }.launchIn(viewModelScope)
+    }
+
+    private suspend fun defaultKeyLiftIds(programId: Long): Set<Long> {
+        val allSlots = trainingProgramRepository.getDaysWithSlotsForProgram(programId)
+            .first()
+            .flatMap { it.slots }
+        val mainLiftIds = allSlots.filter { slot ->
+            slot.progressionPreset?.let {
+                runCatching { ProgressionPreset.valueOf(it) }.getOrNull()
+            }?.let { ProgressionEngine.isMainLift(it, null) } == true
+        }.map { it.exerciseId }.distinct()
+        if (mainLiftIds.isNotEmpty()) return mainLiftIds.toSet()
+        val firstSlotIds = allSlots.filter { it.orderIndex == 0 }.map { it.exerciseId }.distinct()
+        return (if (firstSlotIds.isNotEmpty()) firstSlotIds else allSlots.map { it.exerciseId }.distinct())
+            .toSet()
     }
 
     private data class KeyLiftSnapshot(
@@ -458,10 +461,20 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     fun toggleKeyLiftPinned(exerciseId: Long, isPinned: Boolean) {
+        // Optimistisk før IO: næste hurtige tryk skal se dette valg, ikke den gamle DataStore-værdi.
+        val updated = _uiState.updateAndGet { state ->
+            state.copy(
+                pinnedKeyLiftIds = if (isPinned) state.pinnedKeyLiftIds + exerciseId
+                else state.pinnedKeyLiftIds - exerciseId
+            )
+        }.pinnedKeyLiftIds
+        pendingKeyLiftSaves++
         viewModelScope.launch {
-            val current = _uiState.value.pinnedKeyLiftIds
-            val updated = if (isPinned) current + exerciseId else current - exerciseId
-            userPreferencesRepository.savePinnedKeyLiftIds(updated)
+            try {
+                userPreferencesRepository.savePinnedKeyLiftIds(updated)
+            } finally {
+                pendingKeyLiftSaves--
+            }
         }
     }
 
