@@ -80,9 +80,9 @@ class AiExportViewModelTest {
         hasSeenAiDisclaimer: Boolean = false,
         savedState: SavedStateHandle = SavedStateHandle(),
         savedExerciseIds: Set<Long> = emptySet(),
-        workoutAggregates: List<WorkoutAggregate> = emptyList()
+        workoutAggregates: List<WorkoutAggregate> = emptyList(),
+        timeSource: TimeSource = this.timeSource
     ) {
-        every { userPrefsRepository.lastExportDestination } returns flowOf(null)
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
             UserPreferences(
                 startDate = null,
@@ -137,6 +137,21 @@ class AiExportViewModelTest {
     @Test
     fun `ui state today is the day reported by the time source`() {
         assertEquals(today, viewModel.uiState.value.today)
+    }
+
+    @Test
+    fun `today follows the clock past midnight`() {
+        var now = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val clock = object : TimeSource {
+            override fun elapsedRealtimeMs(): Long = 0L
+            override fun wallClockMs(): Long = now
+        }
+        buildViewModel(timeSource = clock)
+
+        now += java.time.Duration.ofDays(1).toMillis()
+        viewModel.refreshToday()
+
+        assertEquals(today.plusDays(1), viewModel.uiState.value.today)
     }
 
     // ── privacy gate ────────────────────────────────────────────────
@@ -395,10 +410,12 @@ class AiExportViewModelTest {
     }
 
     @Test
-    fun `recording an export destination persists it for next time`() {
-        viewModel.recordExportDestination("gemini")
+    fun `the export no longer writes a last destination, because nothing reads it`() {
+        viewModel.onSharePromptClicked()
+        viewModel.acceptPrivacy()
+        viewModel.onOpenInGeminiClicked()
 
-        coVerify { userPrefsRepository.saveLastExportDestination("gemini") }
+        coVerify(exactly = 0) { userPrefsRepository.saveLastExportDestination(any()) }
     }
 
     // ── AI patch application (PR-05) ───────────────────────────────

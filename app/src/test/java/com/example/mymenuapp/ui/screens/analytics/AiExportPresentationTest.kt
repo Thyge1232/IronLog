@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import com.example.mymenuapp.ui.components.equipmentFullName
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import java.time.LocalDate
 
@@ -50,5 +51,22 @@ class AiExportPresentationTest {
         assertEquals("Cable", equipmentFullName("CABLE"))
         assertEquals("Machine", equipmentFullName("MACHINE"))
         assertEquals("Band", equipmentFullName("BAND"))
+    }
+
+    @Test
+    fun `the period chips are the four decided windows`() {
+        val today = LocalDate.of(2026, 10, 28)
+
+        assertEquals(
+            listOf(
+                "4W" to (LocalDate.of(2026, 9, 30) to today),
+                "12W" to (LocalDate.of(2026, 8, 5) to today),
+                "6M" to (LocalDate.of(2026, 4, 28) to today),
+                "1Y" to (LocalDate.of(2025, 10, 28) to today)
+            ),
+            periodPresets(today)
+        )
+        // The custom window is its own chip in PeriodPresetsRow, not a fifth preset.
+        assertFalse(periodPresets(today).any { it.first == "7 days" || it.first == "YTD" })
     }
 }

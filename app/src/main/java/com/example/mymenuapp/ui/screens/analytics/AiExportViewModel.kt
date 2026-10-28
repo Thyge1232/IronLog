@@ -100,11 +100,6 @@ class AiExportViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            userPrefsRepository.lastExportDestination.collect { dest ->
-                _uiState.update { it.copy(lastExportDestination = dest) }
-            }
-        }
-        viewModelScope.launch {
             val prefs = userPrefsRepository.userPreferencesFlow.first()
             _uiState.update { it.copy(hasAcceptedPrivacy = prefs.hasSeenAiDisclaimer) }
         }
@@ -170,14 +165,8 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
-    // A#2: undo genskaber exercise; display-order er derived (known + orphans sorted),
-// så positionen gendannes deterministisk. Preview regenereres via updateConfig.
+    // Undo re-adds without raising a new undo event, or the snackbar would offer to undo itself.
     fun restoreExercise(id: Long) = onExerciseToggled(id, true)
-
-    // A#3: persistér sidst brugte export-destination.
-    fun recordExportDestination(destination: String) {
-        viewModelScope.launch { userPrefsRepository.saveLastExportDestination(destination) }
-    }
 
     // A2: labelen lover "Select", så knappen udvider og kan ikke koste et manuelt valg
     // (ejerbeslutning 2026-08-13). Tælleren er antallet af LOGGEDE øvelser.
@@ -393,6 +382,13 @@ class AiExportViewModel @Inject constructor(
         Instant.ofEpochMilli(timeSource.wallClockMs())
             .atZone(ZoneId.systemDefault())
             .toLocalDate()
+
+    /** The screen is resumed, so `today` and the period chips must not stay on yesterday. */
+    fun refreshToday() {
+        val now = today()
+        if (now == _uiState.value.today) return
+        _uiState.update { it.copy(today = now) }
+    }
 
     private fun getDefaultDateRange(): Pair<LocalDate, LocalDate> {
         val end = today()

@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
@@ -107,6 +108,11 @@ fun AiExportScreen(
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
     var showMetricHelp by rememberSaveable { mutableStateOf(false) }
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshToday()
+        onPauseOrDispose { }
+    }
 
     // Sequential collect: avoids stacked snackbars.
     LaunchedEffect(uiState.errorMessage) {
@@ -196,7 +202,6 @@ fun AiExportScreen(
         onExportCsv = { viewModel.onShareCsvClicked() },
         onChatGpt = { viewModel.onOpenInChatGptClicked() },
         onGemini = { viewModel.onOpenInGeminiClicked() },
-        onRecordDestination = { viewModel.recordExportDestination(it) },
         snackbarHostState = snackbarHostState
     )
 
@@ -275,7 +280,6 @@ fun AiExportScreenContent(
     onExportCsv: () -> Unit = {},
     onChatGpt: () -> Unit = {},
     onGemini: () -> Unit = {},
-    onRecordDestination: (String) -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val haptic = LocalHapticFeedback.current
@@ -329,17 +333,14 @@ fun AiExportScreenContent(
                     },
                     onExportCsv = {
                         haptic.perform(TouchRole.COMMIT)
-                        onRecordDestination("csv")
                         onExportCsv()
                     },
                     onGemini = {
                         haptic.perform(TouchRole.COMMIT)
-                        onRecordDestination("gemini")
                         onGemini()
                     },
                     onChatGpt = {
                         haptic.perform(TouchRole.COMMIT)
-                        onRecordDestination("chatgpt")
                         onChatGpt()
                     }
                 )

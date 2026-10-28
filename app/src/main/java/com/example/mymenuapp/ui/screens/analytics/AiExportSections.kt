@@ -265,10 +265,10 @@ internal fun metricHelp(metric: MetricType): String = when (metric) {
 
 internal fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> =
     listOf(
-        "7 days" to (today.minusDays(7) to today),
-        "4 weeks" to (today.minusWeeks(4) to today),
-        "12 weeks" to (today.minusWeeks(12) to today),
-        "YTD" to (today.withDayOfYear(1) to today),
+        "4W" to (today.minusWeeks(4) to today),
+        "12W" to (today.minusWeeks(12) to today),
+        "6M" to (today.minusMonths(6) to today),
+        "1Y" to (today.minusYears(1) to today),
     )
 
 private val PeriodShortDate = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)

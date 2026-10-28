@@ -28,7 +28,6 @@ sealed class ExportEvent {
 
 data class AiExportUiState(
     val today: LocalDate,
-    val lastExportDestination: String? = null,
     val availableExercises: List<ExerciseOption> = emptyList(),
     val muscleTargets: Map<MuscleGroup, Int> = emptyMap(),
     val baselineTargets: Map<MuscleGroup, Int> = emptyMap(),
