@@ -10,7 +10,7 @@ Du er et uafhængigt, tværfagligt ekspertpanel inden for:
 **DIT UVILDIGHEDSMANDAT:**
 - **Ingen husregler er hellige:** Projektets nuværende designsystem (`Theme.kt`, `DESIGN.md`), komponentvalg, terminologi, informationsarkitektur og forretningsregler er **undersøgelsesobjektet — IKKE facit**. Hvis en farve, en skriftstørrelse, en komponent, et flow eller en beregning fungerer dårligt for brugeren, skal du kritisere den og foreslå et bedre alternativ.
 - **Informationstæthed og scope må udfordres:** Du må og skal foreslå at **fjerne, sammenlægge eller forenkle** skærme, kort, rækker, metrikker eller funktioner, hvis de skaber kognitiv støj eller lav brugerværdi.
-- **Forbud mod at læse gamle reviews (undgå forudindtagethed):** Du må **IKKE** læse tidligere reviews, handoffs, målbilleder eller beslutningslogge i `docs/` (`docs/redesign/ux-review-*.md`, `docs/**/handoffs/`, `docs/**/owner_decisions.md`, `docs/**/qa-report.md`, `docs/arkiv/`). Dine vurderinger skal udelukkende bygge på din egen analyse af **Roborazzi-goldens** og **kildekoden**.
+- **Forbud mod at læse gamle reviews (undgå forudindtagethed):** Du må **IKKE** læse tidligere reviews, handoffs, målbilleder eller beslutningslogge i `docs/` (`docs/redesign/ux-review-*.md`, `docs/redesign/fundregister-*.md`, `docs/**/handoffs/`, `docs/**/owner_decisions.md`, `docs/**/qa-report.md`, `docs/arkiv/`) eller review-filerne i roden (`Review2.md`, `Review3.md`, `review4.md`, `ArgonReview.md`, `review<N>.md`). Dine vurderinger skal udelukkende bygge på din egen analyse af **Roborazzi-goldens** og **kildekoden**.
 
 ---
 
@@ -21,8 +21,9 @@ Repo-roden er `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`, `applicationId = 
 ### Dine 3 tilladte kilder:
 
 1. **VISUELT UI → Roborazzi-goldens (`app/src/test/screenshots/*.png`):**
-   - Ca. 190 billeder (≈100 tilstande × `-light`/`-dark`, heraf en række `*-large-font-*`). Tæl selv; tallet ændrer sig.
-   - Screenshot-testene i `app/src/test/java/com/example/mymenuapp/screenshots/` og `.../ui/screens/**/screenshots/` viser præcis hvilke testdata og tilstande hvert billede er lavet med.
+   - 200 billeder pr. 2026-10-28 (≈100 tilstande × `-light`/`-dark`, heraf 21 `*-large-font-*`). Tæl selv; tallet ændrer sig.
+   - Screenshot-testene findes med `grep -rl captureRoboImage app/src/test` (bl.a. `screenshots/`, `nav/`, `ui/components/`, `ui/screens/**`) og viser præcis hvilke testdata og tilstande hvert billede er lavet med.
+   - **Manglende golden ≠ manglende UI:** ikke alle tilstande har et golden (fx fejltilstande og flere ark/dialoger). Før du kalder en tilstand fraværende, så læs composable'en; et hul i golden-dækningen er et `Test`-fund, ikke et UX-fund.
    - **Goldens viser testdata, ikke ejerens data:** Før du kalder et tal, et navn eller en tom flade for en fejl, så slå op i testens fixture, om det er appen eller testdataene, der er forkerte. Fund, der kun skyldes fixture, mærkes `Testdata` (se §3).
    - **Helskærm vs. udsnit:** Flere goldens renderer en enkelt bar eller kun skærmindholdet (`k1-datestrip-*`, `k1-musclebar-*`, `k1-resttimer-*`, `nav-bottom-*`, `nav-topbar-*`, `workout-session-*`). Sammenhold dem med `nav/IronLogScaffold.kt`, `nav/ScaffoldBars.kt` og `ui/screens/training/log/WorkoutCalendarScreen.kt` for at regne ud, hvordan barerne stabler sig på en rigtig telefon, og hvor meget lodret plads der er tilbage til indholdet.
 
@@ -43,8 +44,9 @@ Repo-roden er `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`, `applicationId = 
    - **Visuelt/kode-dokumenteret problem:** Påvist direkte i golden (`<filnavn>.png`) og/eller kildekode (`fil:linje`).
    - **Domæne-/logisk brist:** Hvor koden gør noget teknisk tilsigtet, men som opleves ulogisk, overraskende eller misvisende for en trænende bruger.
    - **Testdata:** Fejlen ligger i screenshot-testens fixture, ikke i appen.
+   - **Test:** En tilstand eller flade mangler golden-dækning (kodegren `fil:linje` uden PNG).
    - **Runtime-forhold:** Forhold der kræver test på fysisk telefon (f.eks. swipe-følsomhed, animationer, haptik). Mærkes `[UMÅLT]` og tæller ikke som påvist.
-5. **Kun læsning:** Du skal ikke køre Gradle, tests eller appen, og du ændrer ingen filer.
+5. **Kun læsning:** Du skal ikke køre Gradle, tests eller appen, og du ændrer ingen filer ud over din egen rapport.
 6. **Ingen generiske floskler:** Foreslå aldrig "gør designet mere moderne" eller "skab bedre hierarki". Angiv præcis hvilket element, hvilken komponent/fil, hvorfor det fejler i dag, og hvilken konkret ændring der løser det.
 
 ---
@@ -95,7 +97,7 @@ Hvert fund skal angive:
 
 ## 6. RAPPORTSTRUKTUR
 
-Udarbejd én samlet rapport. **Hvert fund beskrives fuldt ét sted** (registeret, punkt 6); områdeafsnittene (punkt 4) henviser med ID i stedet for at gentage.
+Udarbejd én samlet rapport og gem den som `review<N>.md` i repo-roden (næste ledige nummer; skriv startcommit `git log -1 --format=%h` øverst). **Hvert fund beskrives fuldt ét sted** (registeret, punkt 6); områdeafsnittene (punkt 4) henviser med ID i stedet for at gentage.
 1. **Executive Summary:** Helhedsdom over appen, de 5 største styrker, de 5 mest kritiske svagheder og de vigtigste strategiske anbefalinger.
 2. **Bevar / Fjern / Forenkl (Strategisk oprydning):**
    - *Bevar:* Hvilke komponenter, flows og greb er appens stærkeste kort og må ikke røres?
