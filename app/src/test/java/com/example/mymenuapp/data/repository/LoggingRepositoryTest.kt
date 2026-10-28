@@ -759,6 +759,17 @@ class LoggingRepositoryTest {
     }
 
     @Test
+    fun `the imported set's e1RM is estimated from the slot's RPE, not from an RPE-10 single`() = runTest {
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 1, targetReps = 5, targetRpe = 8.0f)
+        )
+
+        // 100 kg x 5 at RPE 8 is 7 effective reps on Brzycki: 120.02 kg. Ignoring the RPE
+        // treats the set as a 5-rep max and reads 112.5 instead.
+        assertEquals(120.02, sets.single().estimated1RM, 0.01)
+    }
+
+    @Test
     fun `a slot with a back-off strategy imports one top set`() = runTest {
         val strategyJson = json.encodeToString(
             ProgressionStrategy.serializer(),

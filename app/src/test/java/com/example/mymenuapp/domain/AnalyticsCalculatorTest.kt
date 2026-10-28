@@ -165,20 +165,8 @@ class AnalyticsCalculatorTest {
         assertTrue(summary.hasRpeData)
     }
 
-    /**
-     * Reversed 2026-08-12. This test used to assert the opposite — that an auto-generated set
-     * never enters RPE compliance — and that was measuring the wrong population twice over.
-     *
-     * A back-off the lifter performed is training at a programmed load, and it is the set most
-     * likely to *miss* its target, so excluding it flattered the figure: overshoot every back-off
-     * and still read 100% compliant. The calculator right below already computes a separate
-     * expected RPE for back-offs (`if (hasBackoffs && setNumber > 1) backoffRpe`), which was dead
-     * code for precisely the sets it was written for.
-     *
-     * The flag never meant "the app made this up"; it means "the app drew this row first". An
-     * untouched preview is excluded by isCompleted, which is what the old rule was reaching for.
-     * Same reasoning as B7's hard-set change — see HardSetConstants.
-     */
+    /** The flag means "the app drew this row first", not "the app made it up"; an untouched
+     *  preview is excluded by isCompleted. Same reasoning as B7's hard-set change. */
     @Test
     fun `a performed back-off is judged on its own target, not excluded`() {
         val strategy = ProgressionStrategy.RpeAuto(targetRpe = 8.0f)
@@ -266,6 +254,26 @@ class AnalyticsCalculatorTest {
 
         assertEquals("Bench Press", summary.topLiftName)
         assertEquals(20.0, summary.topLiftDelta!!, 0.001)
+    }
+
+    @Test
+    fun `a high-rep burnout cannot outrank a reliable top set`() {
+        // 85x16 carries the higher stored e1RM but sits above the 12-rep ceiling, so it must
+        // neither become the session's top set nor hide the valid 100x5 record.
+        val exercise = testExerciseWithSets(
+            isPrInSession = true,
+            historicalBest1RM = 110.0,
+            sets = listOf(
+                testSet(reps = 5, weight = 100.0, estimated1RM = 116.7, setNumber = 1),
+                testSet(reps = 16, weight = 85.0, estimated1RM = 136.0, setNumber = 2)
+            )
+        )
+
+        val summary = AnalyticsCalculator.calculateSessionSummary(exercises = listOf(exercise), startTimeMillis = 0L)
+
+        assertEquals("Bench Press", summary.topLiftName)
+        assertEquals(6.7, summary.topLiftDelta!!, 0.001)
+        assertEquals(1, summary.prsBroken)
     }
 
     @Test
@@ -498,9 +506,8 @@ class AnalyticsCalculatorTest {
     }
 
     // ── Duration vs the previous session on the same program day ──
-    //
-    // The Duration tile was the only KPI on the post-session report with no comparison at all,
-    // while IntrinsicSize.Max stretched it to the height of the five-row Volume tile beside it.
+    // The Duration tile was the only KPI with no comparison, while Max stretched it to the
+    // height of the five-row Volume tile beside it.
 
     private fun durationSummary(
         startMinutesAgo: Long,

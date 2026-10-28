@@ -359,6 +359,7 @@ pe.id AS exerciseId,
     )
 
     // GROUP BY reps AND rpe: by reps alone SQLite may pair MAX(weight) with another row's RPE.
+    // Only finished sessions count, with the same pre-import exemption as every other query here.
     @Query(
         """
 SELECT
@@ -368,16 +369,21 @@ SELECT
     MAX(s.estimated1RM) as maxE1RM
 FROM set_inputs s
 JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+JOIN planned_workouts pw ON pe.workoutId = pw.id
 WHERE pe.exerciseId = :exerciseId
   AND s.isCompleted = 1
   AND s.weight > 0
   AND s.reps > 0
   AND pe.isDeleted = 0
+  AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
 GROUP BY s.reps, s.rpe
 ORDER BY s.reps ASC
 """
     )
-    suspend fun getRepMaxCandidates(exerciseId: Long): List<RepMaxCandidate>
+    suspend fun getRepMaxCandidates(
+        exerciseId: Long,
+        legacyCutoff: LocalDate
+    ): List<RepMaxCandidate>
 
     @Query(
         """

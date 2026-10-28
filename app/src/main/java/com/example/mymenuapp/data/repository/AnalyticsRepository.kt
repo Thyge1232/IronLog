@@ -35,6 +35,11 @@ import javax.inject.Named
 import javax.inject.Singleton
 
 
+/** Pre-import history was never "completed" in this app's sense; queries requiring
+ *  isCompleted exempt rows before this date. */
+internal val IMPORT_CUTOFF: LocalDate = LocalDate.of(2026, 4, 23)
+
+
 @Immutable
 data class MuscleVolumeStats(
     val muscleGroup: MuscleGroup,
@@ -53,10 +58,6 @@ class AnalyticsRepository @Inject constructor(
 ) {
 
     private companion object {
-        /** Pre-import history was never "completed" in this app's sense; queries requiring
-         *  isCompleted exempt rows before this date. */
-        val IMPORT_CUTOFF: LocalDate = LocalDate.of(2026, 4, 23)
-
         /** Same fallback as AnalyticsCalculator and AiReportEngine.resolveTargetRpe. */
         const val DEFAULT_TARGET_RPE = 8.0f
 
@@ -416,7 +417,7 @@ class AnalyticsRepository @Inject constructor(
     /** Heaviest measured single, else the best e1RM inside the reliable ceiling.
      *  Kept for its tests' sake (owner 2026-08-13, `AnalyticsRepositoryTest`). */
     suspend fun getActualPR(exerciseId: Long): Double? = withContext(ioDispatcher) {
-        val candidates = analyticsDao.getRepMaxCandidates(exerciseId)
+        val candidates = analyticsDao.getRepMaxCandidates(exerciseId, IMPORT_CUTOFF)
         if (candidates.isEmpty()) return@withContext null
 
         // getRepMaxCandidates now groups by reps AND rpe, so a rep count can appear several
