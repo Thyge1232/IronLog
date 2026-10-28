@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -177,6 +178,9 @@ private fun IndustrialStepperButton(
                 .semantics {
                     role = Role.Button
                     contentDescription = label
+                    // M3's disabled() only reaches the Surface branch below; this branch owns
+                    // its own pointer loop and must set the state itself.
+                    if (!enabled) disabled()
                     // The pointer loop owns the tap, so M3 never adds a click action; without
                     // it TalkBack announces a button it cannot operate (#23).
                     if (enabled) onClick(label = label) { step(); true }
