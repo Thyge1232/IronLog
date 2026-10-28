@@ -28,7 +28,6 @@ import javax.inject.Named
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -63,7 +62,7 @@ class VolumeCockpitViewModel @Inject constructor(
     fun bind(host: VolumeCockpitHost) {
         bindJob?.cancel()
         bindJob = viewModelScope.launch {
-            val first = host.programInputs.first()
+            val first = host.programInputs.first().withoutEmptyDays()
             val storedWeek = CyclePlan.cycle.getOrNull(selectedWeekIndex.value)
             if (storedWeek == null ||
                 storedWeek.block != first.blockType ||
@@ -74,7 +73,7 @@ class VolumeCockpitViewModel @Inject constructor(
                 )
             }
             inputs.value = first
-            host.programInputs.drop(1).collect { inputs.value = it }
+            host.programInputs.drop(1).collect { inputs.value = it.withoutEmptyDays() }
         }
         bindActuals(host)
     }
@@ -90,49 +89,37 @@ class VolumeCockpitViewModel @Inject constructor(
                     } else {
                         val today = Instant.ofEpochMilli(timeSource.wallClockMs())
                             .atZone(ZoneId.systemDefault()).toLocalDate()
-                        val actuals: Flow<Map<MuscleGroup, Int>?> = combine(
+                        combine(
                             inputs.filterNotNull(),
+                            selectedWeekIndex,
                             repository.getCompletedSessionDays(
                                 programId = programId,
                                 since = today.minusDays(ROTATION_LOOKBACK_DAYS)
                             )
-                        ) { inp, sessions -> inp to sessions }
-                            .map { (inp, sessions) -> previousRotation(inp, sessions, today) }
+                        ) { inp, weekIndex, sessions -> Triple(inp, weekIndex, sessions) }
+                            .map { (inp, weekIndex, sessions) ->
+                                selectedWeekRange(inp, sessions, weekIndex, today)
+                            }
                             .distinctUntilChanged()
-                            .flatMapLatest { range -> repository.getMuscleVolume(range.start, range.end) }
-                            .map { stats -> stats.associateBy({ it.muscleGroup }, { it.hardSets }) }
-                        actuals.catch { e ->
-                            Log.e("IronLog", "VolumeCockpit actual volume flow crashed", e)
-                            emit(null)
-                        }
+                            .flatMapLatest { range ->
+                                if (range == null) {
+                                    flowOf<Map<MuscleGroup, Int>?>(null)
+                                } else {
+                                    repository.getMuscleVolume(range.start, range.end)
+                                        .map { stats ->
+                                            stats.associateBy({ it.muscleGroup }, { it.hardSets })
+                                        }
+                                }
+                            }
+                            .catch { e ->
+                                Log.e("IronLog", "VolumeCockpit actual volume flow crashed", e)
+                                emit(null)
+                            }
                     }
                 }
                 .flowOn(defaultDispatcher)
                 .collect { actualByMuscle.value = it }
         }
-    }
-
-    private fun previousRotation(
-        inp: ProgramVolumeInputs,
-        sessions: List<RotationSession>,
-        today: LocalDate
-    ): RotationRange {
-        val current = RotationCalculator.windowContaining(
-            sessions = sessions,
-            trainingDays = inp.trainingDaysPerRotation,
-            restDaysPerRotation = inp.restDaysPerRotation,
-            restDaysInList = inp.restDaysInList,
-            date = today,
-            today = today
-        )
-        return RotationCalculator.windowContaining(
-            sessions = sessions,
-            trainingDays = inp.trainingDaysPerRotation,
-            restDaysPerRotation = inp.restDaysPerRotation,
-            restDaysInList = inp.restDaysInList,
-            date = current.start.minusDays(1),
-            today = today
-        )
     }
 
     // ── Persisted view-state: SavedStateHandle ──
@@ -208,7 +195,7 @@ class VolumeCockpitViewModel @Inject constructor(
                     week = wk,
                     currentIndex = CyclePlan.currentWeekIndex(inp.blockType, inp.weekInBlock),
                     rows = sorted,
-                    inBandCount = unsorted.count { it.status == VolumeRowStatus.IN_BAND },
+                    inBandCount = unsorted.inBandCount(),
                     restDaysPerRotation = inp.restDaysPerRotation,
                     trainingDaysPerRotation = inp.trainingDaysPerRotation,
                     rotationDays = RotationCalculator.rotationLength(
@@ -247,3 +234,43 @@ internal fun computeDeltaLine(
 /** Samme filter som skærmens total (#47): muskler uden planlagt volumen tælles ikke. */
 internal fun List<LedgerRow>.countedTargets(): Int =
     filter { it.planned > 0 }.sumOf { it.chain.target }
+
+/** #76: en muskel uden planlagt volumen hører ikke i båndet, uanset hvilken række den fik. */
+internal fun List<LedgerRow>.inBandCount(): Int =
+    count { it.planned > 0 && it.status == VolumeRowStatus.IN_BAND }
+
+/** Tomme dage er ikke træningsdage i builderens ark; cockpittet tæller dem ens (R3:LOGIC-010c). */
+internal fun ProgramVolumeInputs.withoutEmptyDays(): ProgramVolumeInputs =
+    copy(days = days.filter { day -> day.isRestDay || slots.any { it.dayId == day.dayId } })
+
+/** Stregens uge → rotationen der lå dér; uger efter programmets nuværende uge har ingen data (#76). */
+internal fun selectedWeekRange(
+    inputs: ProgramVolumeInputs,
+    sessions: List<RotationSession>,
+    selectedWeekIndex: Int,
+    today: LocalDate
+): RotationRange? {
+    val currentIndex = CyclePlan.currentWeekIndex(inputs.blockType, inputs.weekInBlock) ?: return null
+    var weeksBack = currentIndex - selectedWeekIndex
+    if (weeksBack < 0) return null
+    var anchor = today
+    while (weeksBack > 0) {
+        anchor = rotationWindow(inputs, sessions, anchor, today).start.minusDays(1)
+        weeksBack--
+    }
+    return rotationWindow(inputs, sessions, anchor, today)
+}
+
+private fun rotationWindow(
+    inputs: ProgramVolumeInputs,
+    sessions: List<RotationSession>,
+    date: LocalDate,
+    today: LocalDate
+): RotationRange = RotationCalculator.windowContaining(
+    sessions = sessions,
+    trainingDays = inputs.trainingDaysPerRotation,
+    restDaysPerRotation = inputs.restDaysPerRotation,
+    restDaysInList = inputs.restDaysInList,
+    date = date,
+    today = today
+)

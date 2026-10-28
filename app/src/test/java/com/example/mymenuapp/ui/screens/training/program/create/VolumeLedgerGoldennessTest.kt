@@ -17,13 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * T5 — efter migrationen (2026-08-23): arket ER domænet, så gyldenheds-oraklet er væk.
- * Det der er tilbage og værd at pinne:
- *  - adapteren mapper draft'erne til domænet uden tab (K-adapter);
- *  - K2-adoptionen: båndkanter er inklusive (legacy's eksakte 20 %-tærskel er historie);
- *  - arket viser alle ikke-skjulte muskler, også dem uden leverandører.
- */
+/** T5: adapteren mapper drafts til domænet uden tab; K2-båndkanter er inklusive. */
 class VolumeLedgerGoldennessTest {
 
     private val json = Json {
@@ -114,7 +108,7 @@ class VolumeLedgerGoldennessTest {
     @Test
     fun `band edges follow the domain band - K2 adopted`() {
         // Baseline 16 × ACC uge 1 (×1.10) → target 18. Legacy's eksakte tærskel dømte p=14
-        // UNDER (−22 %); domæne-båndet (14..22) er floor/ceil-inklusivt → IN_BAND.
+        // UNDER (−22 %); domæne-båndet (14..22) er floor/ceil-inklusivt → IN_BAND. Plan 15 (#76).
         // Migrationen ER adoptionen: arket aflæser nu domænet (K2-pinnet, ejer-bekræftet).
         val week = CyclePlan.cycle.first()
         val summary = buildVolumeSummary(
