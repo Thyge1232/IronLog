@@ -40,11 +40,11 @@ Før sletning: `git status --short` i worktreen skal være tom, og reviewer-sess
 
 **Opencode-sessioner:** slet rundens egne færdige sessioner (builder, reviewer, verifikator, prøvekørsel) med `opencode session list` → `opencode session delete <id>`, når deres aflevering er læst og gemt; ejerens egne sessioner og kørende sessioner røres ikke (ejer 2026-10-28).
 
-**`%LOCALAPPDATA%\Temp` (efter grøn port, ingen Gradle kørende):** slet kun IronLogs egne rester, ældre end ét døgn — testenes udpakkede filer og Claudes kladdemapper for afsluttede IronLog-sessioner. Andre projekters mapper røres aldrig (målt 2026-10-28: 3,4 GB i alt, heraf 3,3 GB `claude/c--Praktik-websites-udstilling`; IronLog ~40 MB).
+**`%LOCALAPPDATA%\Temp`:** slet løbende alt, der vedrører IronLog, uden at måle først (ejer 2026-10-28) — efter hver fletning og ved sessionsslut. Kun den kørende sessions egen kladdemappe og andre projekters mapper bliver.
 ```bash
 T=/c/Users/thyge/AppData/Local/Temp
-find $T -maxdepth 1 -mtime +0 \( -name 'mockk_boot*.jar' -o -name 'sqlite-*-sqlitejdbc.dll*' -o -name 'conscrypt_openjdk_jni-*.dll' -o -name 'kotlin-daemon.*.log' \) -delete
-find $T/claude/c--IronLog-IronLog-REDESIGN -mindepth 1 -maxdepth 1 -mtime +0 -not -name "<denne sessions id>" -exec rm -rf {} +
+rm -f $T/mockk_boot*.jar $T/sqlite-*-sqlitejdbc.dll* $T/conscrypt_openjdk_jni-*.dll $T/kotlin-daemon.*.log
+find $T/claude/c--IronLog-IronLog-REDESIGN -mindepth 1 -maxdepth 1 -not -name "<denne sessions id>" -exec rm -rf {} +
 ```
 
 ```bash
