@@ -1,7 +1,12 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateBottomPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.getBottom
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -18,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
@@ -47,7 +53,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-/** #44-fit-gate: numpad'ens overkant skal ligge under tredje sæt-række ved fontScale 1.3.
+/** #44-fit-gate: numpad'ens overkant skal ligge under tredje sæt-række, også med hviletimer-bar.
  *  NumpadOverlay er private i WorkoutCalendarScreen; her måles samme lag med den rigtige CustomNumpad. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -59,10 +65,11 @@ class NumpadFitTest {
 
     private val fixedDate = LocalDate.of(2026, 8, 27)
 
-    // The app embeds WorkoutSessionScreen between these two bars; the bottom nav is hidden while a
-    // card is expanded (IronLogScaffold.kt:140), so only these consume space from the 873dp window.
-    private val topBarHeight = 56.dp      // CompactIndustrialTopBar.kt:40
-    private val finishBarHeight = 68.dp   // ScaffoldBars.kt:68-71 (52 + 8 + 8)
+    // The app embeds WorkoutSessionScreen between the top bar and the two bottom bars; the nav is
+    // hidden while a card is expanded, so timer + finish + system inset consume the window bottom.
+    private val topBarHeight = 56.dp       // CompactIndustrialTopBar.kt:40
+    private val timerBarHeight = 56.dp     // ScaffoldBars.kt RestTimerBar heightIn(min = 56.dp)
+    private val finishBarHeight = 68.dp    // ScaffoldBars.kt FinishWorkoutBar (52 + 8 + 8)
 
     private val squatExercise = Exercise(
         id = 1L,
@@ -126,7 +133,9 @@ class NumpadFitTest {
         )
     )
 
-    private fun renderAndOpenNumpad(dark: Boolean) {
+    private fun renderAndOpenNumpad(dark: Boolean) = render(dark = dark, openNumpad = true)
+
+    private fun render(dark: Boolean, openNumpad: Boolean) {
         val activeInput = MutableStateFlow<ActiveInputTarget?>(null)
         compose.setContent {
             val input by activeInput.collectAsState()
@@ -135,12 +144,15 @@ class NumpadFitTest {
             }
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    // Real layer: the pad and the card share the area the app leaves between the
-                    // top bar and the finish bar, not the whole 873dp window.
+                    val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    // Real layer: what the app leaves between the top bar and the bars at the bottom.
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .padding(top = topBarHeight, bottom = finishBarHeight)
+                            .padding(
+                                top = topBarHeight,
+                                bottom = timerBarHeight + finishBarHeight + navInset
+                            )
                     ) {
                         WorkoutSessionScreen(
                             pageState = pageState,
@@ -190,8 +202,14 @@ class NumpadFitTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("Edit weight, currently 150").performClick()
-        compose.waitForIdle()
+        if (openNumpad) {
+            compose.onNodeWithContentDescription("Edit weight, currently 150").performClick()
+            compose.waitForIdle()
+        }
+    }
+
+    private fun navigationBarInset(): Dp = with(compose.density) {
+        WindowInsets.navigationBars.getBottom(this).toDp()
     }
 
     private fun assertNumpadClearsThirdSet() {
@@ -203,7 +221,7 @@ class NumpadFitTest {
         val cellInset = (SetRowHeight - (thirdWeightCell.bottom - thirdWeightCell.top)) / 2
         val rowTop = thirdWeightCell.top - cellInset
         val rowBottom = thirdWeightCell.bottom + cellInset
-        val contentBottom = root.bottom - finishBarHeight
+        val contentBottom = root.bottom - timerBarHeight - finishBarHeight - navigationBarInset()
         val contentTop = topBarHeight
         // Numpad'en dækker indholdsarealet; rækken skal ligge i båndet mellem topbaren og pad'ens overkant.
         val freeBand = numpad.top - contentTop
@@ -256,5 +274,19 @@ class NumpadFitTest {
         renderAndOpenNumpad(dark = true)
         compose.onRoot().captureRoboImage("src/test/screenshots/numpad-fit-640-dark.png")
         assertNumpadClearsThirdSet()
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `today shell at 2x light`() {
+        render(dark = false, openNumpad = false)
+        compose.onRoot().captureRoboImage("src/test/screenshots/shell-today-2x-light.png")
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `today shell at 2x dark`() {
+        render(dark = true, openNumpad = false)
+        compose.onRoot().captureRoboImage("src/test/screenshots/shell-today-2x-dark.png")
     }
 }
