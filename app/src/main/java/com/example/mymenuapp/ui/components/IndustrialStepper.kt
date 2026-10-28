@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -163,9 +164,12 @@ private fun IndustrialStepperButton(
     // size(48.dp), not height(48.dp): the icon shrinks here, not the target the thumb must hit.
     val containerColor = industrialStepperButtonContainer(enabled)
     val tint = industrialStepperIconTint(enabled)
+    // Alias: `androidx.compose.ui.semantics.onClick` is also in scope inside the semantics
+    // block below, so the parameter cannot keep that name (PB-1, #23).
+    val step = onClick
     if (repeatable) {
         RepeatablePressBox(
-            onStep = onClick,
+            onStep = step,
             enabled = enabled,
             modifier = modifier
                 .size(48.dp)
@@ -173,6 +177,9 @@ private fun IndustrialStepperButton(
                 .semantics {
                     role = Role.Button
                     contentDescription = label
+                    // The pointer loop owns the tap, so M3 never adds a click action; without
+                    // it TalkBack announces a button it cannot operate (#23).
+                    if (enabled) onClick(label = label) { step(); true }
                 }
         ) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(24.dp))
@@ -185,7 +192,7 @@ private fun IndustrialStepperButton(
         Surface(
             onClick = {
                 haptic.perform(TouchRole.TICK)
-                onClick()
+                step()
             },
             enabled = enabled,
             shape = MaterialTheme.shapes.medium,
