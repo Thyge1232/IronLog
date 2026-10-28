@@ -312,9 +312,6 @@ interface ProgramDao {
         restoredExerciseId: Long
     )
 
-    @Query("UPDATE program_templates SET auto_sync_targets = :enabled WHERE id = :programId")
-    suspend fun updateAutoSyncToggleDirect(programId: Long, enabled: Boolean)
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSlots(slots: List<ExerciseSlot>): List<Long>
 

@@ -65,7 +65,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun workoutDao(): WorkoutDao
     abstract fun exerciseDao(): ExerciseDao
     abstract fun programDao(): ProgramDao
-    abstract fun mockDataDao(): MockDataDao
     abstract fun analyticsDao(): AnalyticsDao
     abstract fun muscleGroupTargetDao(): MuscleGroupTargetDao
     abstract fun backupDao(): BackupDao

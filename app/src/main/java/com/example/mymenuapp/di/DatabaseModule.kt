@@ -3,7 +3,6 @@ package com.example.mymenuapp.di
 import android.content.Context
 import androidx.room.Room
 import com.example.mymenuapp.data.local.AppDatabase
-import com.example.mymenuapp.data.local.MockDataDao
 import com.example.mymenuapp.data.local.MuscleGroupTargetDao
 import com.example.mymenuapp.data.local.MuscleGroupTargetSeedCallback
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -52,9 +51,6 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideProgramDao(database: AppDatabase) = database.programDao()
-    @Provides
-    @Singleton
-    fun provideMockDataDao(database: AppDatabase): MockDataDao = database.mockDataDao()
 
     @Provides
     @Singleton
