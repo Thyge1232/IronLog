@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material3.Icon
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -112,7 +114,15 @@ fun SetGridHeaderLabel(text: String, modifier: Modifier, textAlign: TextAlign = 
         modifier,
         textAlign = textAlign,
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Visible,
+        // Én linje, krymp i stedet for at knække: "REPS" skal også passe ved fontScale 2,0.
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = MaterialTheme.typography.labelSmall.fontSize * 0.7f,
+            maxFontSize = MaterialTheme.typography.labelSmall.fontSize
+        )
     )
 }
 
