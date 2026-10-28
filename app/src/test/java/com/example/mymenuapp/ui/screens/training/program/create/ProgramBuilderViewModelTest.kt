@@ -979,6 +979,67 @@ class ProgramBuilderViewModelTest {
         assertTrue(restored.second.all { it.id > 0 })
     }
 
+    @Test
+    fun `a pending delete confirmation follows the id the autosave hands out`() = runTest(testDispatcher) {
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            42L to days.mapIndexed { index, _ -> (100L + index) to emptyList<Long>() }
+        }
+
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        viewModel.requestDeleteDay(viewModel.uiState.value.days.single().id)
+        advanceUntilIdle()
+
+        val savedDayId = viewModel.uiState.value.days.single().id
+        assertEquals(savedDayId, viewModel.deleteConfirmDayId.value)
+
+        viewModel.confirmDeleteDay()
+
+        assertTrue(viewModel.uiState.value.days.isEmpty())
+    }
+
+    @Test
+    fun `a pending custom RPE question follows the ids the autosave hands out`() = runTest(testDispatcher) {
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            42L to days.mapIndexed { dayIndex, (day, slots) ->
+                (if (day.id > 0) day.id else 100L + dayIndex) to
+                        slots.mapIndexed { slotIndex, slot ->
+                            if (slot.id > 0) slot.id else 200L + slotIndex
+                        }
+            }
+        }
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns
+                listOf(Exercise(id = 7L, name = "Bench Press"))
+
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        val tempDayId = viewModel.uiState.value.days.single().id
+        viewModel.onExercisesBatchSelected(tempDayId, listOf(7L))
+        viewModel.onCellTapped(
+            tempDayId,
+            viewModel.uiState.value.days.single().exercises.single().id,
+            SlotField.RPE
+        )
+        advanceUntilIdle()
+
+        val savedDayId = viewModel.uiState.value.days.single().id
+        val savedSlotId = viewModel.uiState.value.days.single().exercises.single().id
+        assertEquals(
+            PendingRpeCustom(savedDayId, savedSlotId, opensInput = true),
+            viewModel.pendingRpeCustom.value
+        )
+
+        viewModel.confirmRpeCustom()
+
+        assertEquals(
+            ProgressionPreset.CUSTOM,
+            viewModel.uiState.value.days.single().exercises.single().progressionPreset
+        )
+        assertEquals(savedSlotId, viewModel.uiState.value.activeInput?.slotId)
+    }
+
     // ── rest days ───────────────────────────────────────────────────
 
     @Test
