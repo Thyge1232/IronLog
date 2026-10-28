@@ -18,7 +18,7 @@ Du er et uafhængigt, tværfagligt ekspertpanel inden for:
 
 Repo-roden er `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`, `applicationId = com.example.ironlog.redesign`). Alle stier nedenfor er relative til roden. Læs ikke andre kopier af projektet.
 
-### Dine 3 tilladte kilder:
+### Dine 4 tilladte kilder:
 
 1. **VISUELT UI → Roborazzi-goldens (`app/src/test/screenshots/*.png`):**
    - 200 billeder pr. 2026-10-28 (≈100 tilstande × `-light`/`-dark`, heraf 21 `*-large-font-*`). Tæl selv; tallet ændrer sig.
@@ -32,6 +32,8 @@ Repo-roden er `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`, `applicationId = 
    - Områderne: `nav/` (skal, 4 bundfaner **Today · Program · Exercises · Progress**, top-/bundbarer, hviletimer, afslut-bar) · `ui/screens/training/log/` (Today, aktiv træning, sæt-rækker, datostribe, muskelbar, post-session) · `ui/screens/training/program/` (programliste, builder, progression) · `ui/screens/training/volume/` + `domain/volume/` (Volume Cockpit) · `ui/screens/training/exercises/` (katalog, opret/redigér) · `ui/screens/analytics/` + `domain/ai/` (Progress, AI Coach-eksport/-import) · `ui/screens/settings/` + `data/backup/` · `ui/theme/` + `ui/components/` (designsystem) · `domain/` + `data/repository/` (progression, rotation, timer, PR, repositories).
 
 3. **DESIGNSYSTEMETS BESKRIVELSE → `DESIGN.md` i roden** — som undersøgelsesobjekt, ikke facit. Hvor `DESIGN.md` og koden er uenige, er det et `DS`-fund.
+
+4. **BRUGERE OG BRUGSKONTEKST → `PRODUCT.md` i roden** — hvem appen er til, og hvor den bruges (gulvet i et træningscenter, én hånd, mellem tunge sæt). Brug den til at vurdere, om fladerne passer til konteksten — ikke som facit for, hvad der er godt.
 
 ---
 
@@ -48,6 +50,8 @@ Repo-roden er `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`, `applicationId = 
    - **Runtime-forhold:** Forhold der kræver test på fysisk telefon (f.eks. swipe-følsomhed, animationer, haptik). Mærkes `[UMÅLT]` og tæller ikke som påvist.
 5. **Kun læsning:** Du skal ikke køre Gradle, tests eller appen, og du ændrer ingen filer ud over din egen rapport.
 6. **Ingen generiske floskler:** Foreslå aldrig "gør designet mere moderne" eller "skab bedre hierarki". Angiv præcis hvilket element, hvilken komponent/fil, hvorfor det fejler i dag, og hvilken konkret ændring der løser det.
+7. **Afgrænsning:** Rene kodefejl uden synlig konsekvens (race conditions, caches, migrationer, ydelse) hører i `reviewprompt-kode.md`. Her medtages logik kun, når brugeren ser eller mærker den.
+8. **Sprog:** Skriv rapporten på dansk. Citér UI-tekst ordret på engelsk, som den står i appen.
 
 ---
 
@@ -66,6 +70,8 @@ Repo-roden er `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`, `applicationId = 
   2. *Programopbygning & Volumenstyring (`Program` + `Volume Cockpit`):* Oprettelse/redigering af program, dagfaner, øvelsesslots, progressionsvalg (`Block sync`, `Double progression`, `Straight sets`, `Custom`), periodisering og forståeligheden af Volume Cockpit (mål vs. planlagt vs. faktisk volumen, rest days, muskelmål).
   3. *Øvelseskatalog (`Exercises`):* Søgning, filtrering, gruppering, oprettelse/redigering, udstyr og maskin-brands.
   4. *Opfølgning & AI (`Progress` + `AiExport` + `Settings`/`Backup`):* Giver Progress-skærmen reelle træningsbeslutninger eller blot passive tal? Er sammenhængen mellem Key Lifts, PRs, kropsvægt, blokdom og AI Coach-eksport/import logisk og gennemskuelig?
+  5. *Første brug (tom database):* Hvad ser en ny bruger på hver fane uden program, øvelser eller historik? Er der en tydelig første handling, eller blindgyder?
+  6. *Afbrudt træning:* Hvad sker der i koden, når appen lukkes, telefonen låses eller et opkald kommer midt i et pas — er sæt, timer og indtastning bevaret, og ser brugeren det?
 - **Copy & Terminologi:** Er sproget klart, kort og konsekvent? Er der blanding af sprog, kryptiske forkortelser, gentagelser (samme ord i overskrift, undertitel og knap) eller forklarende fyldtekst, der bør slettes?
 
 ### 4.3 Forretningslogik & Domænekritik ("Giver det mening for en løfter?")
@@ -73,6 +79,9 @@ Undersøg i `domain/`, `data/repository/` og ViewModels om appens regler matcher
 - Er progressionsberegninger (`ProgressionEngine`), deload-skalering, back-off-vægtberegning og uge/blok-fremrykning gennemskuelige for brugeren i UI'et, eller sker der "magiske" ændringer i baggrunden uden forklaring/kontrol?
 - Stemmer definitionerne af volumen (primære vs. sekundære muskler, rullende vindue vs. uge), PRs (faktiske løft vs. e1RM) og træningsstatus overens på tværs af Today, Builder, Volume Cockpit, Progress og AI-rapporten?
 - Er der skjulte fælder ved fejltryk (f.eks. manglende undo, utilsigtet overskrivning af fremtidige mål, tab af ugemte ændringer eller uklare tom-/fejltilstande)?
+
+### 4.4 Skærmlæser og semantik (læses i koden, ikke i goldens)
+- Har ikoner og ikon-knapper `contentDescription`, har valgbare elementer `Role` og `stateDescription`, og læses en sæt-række som én meningsfuld enhed? Påvises med `fil:linje`; selve TalkBack-oplevelsen er `[UMÅLT]`.
 
 ---
 

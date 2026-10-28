@@ -8,6 +8,8 @@ Du er et uafhængigt panel af senior Android-ingeniører (Kotlin, Coroutines/Flo
 
 - **Arkitekturen er undersøgelsesobjekt, ikke facit.** Du må foreslå at slette, samle eller forenkle lag, caches og abstraktioner.
 - **Læs ikke tidligere reviews eller beslutningslogge:** `docs/**/owner_decisions.md`, `docs/redesign/fundregister-*.md`, `docs/**/handoffs/`, `docs/arkiv/` og review-filerne i roden (`Review*.md`, `review*.md`, `ArgonReview.md`).
+- **Afgrænsning:** design, copy og brugerrejser hører i `reviewprompt.md`; her medtages UI kun, når koden er forkert.
+- **Sprog:** rapporten skrives på dansk.
 - **Kun læsning:** kør ikke Gradle, tests eller appen; ændr ingen filer ud over din rapport.
 
 ## 2. Kilder
@@ -48,15 +50,22 @@ Repo-rod `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`). Kun:
 - Compose: ustabile parametre (`List` i stedet for `ImmutableList`), manglende `key` i `LazyColumn`, tunge beregninger i composition, unødige recompositions ved hvert tastetryk.
 - Opstart og første skærm: hvad læses fra DB før Today vises?
 
-### 4.5 Kodehygiejne (kun hvis det bærer en risiko)
+### 4.5 Platform, livscyklus og sikkerhed
+- **Procesdød og konfigurationsskift:** overlever indtastning, aktivt sæt og hviletimer, at systemet dræber appen i baggrunden? (`SavedStateHandle` bruges 5 steder; resten af tilstanden lever kun i hukommelsen.)
+- **Hviletimer som forgrundstjeneste:** `WorkoutTimerService` (`foregroundServiceType="specialUse"`, `POST_NOTIFICATIONS`) — start/stop-rækkefølge, manglende notifikationstilladelse, Android 14/15-krav, deadline efter genstart.
+- **Data uden for appen:** `android:allowBackup="true"` + `dataExtractionRules`, `FileProvider` til backup-/eksportfiler og AI-eksportens indhold — hvad kan andre apps eller en skybackup læse, og kan en fremmed fil gendannes?
+- **Formatering:** tal og datoer formateret uden eksplicit `Locale` (komma vs. punktum i vægte ændrer både visning, eksport og parsing).
+- **Build:** `isMinifyEnabled = false` i release — bevidst eller glemt? Afhængigheder med kendte fejl i de anvendte versioner.
+
+### 4.6 Kodehygiejne (kun hvis det bærer en risiko)
 - Død kode, test-seams i produktionskode, dubletter af hjælpere, filer > 600 linjer der blander ansvar. Rapportér kun, hvor det gør næste ændring farlig — ikke stil.
 
-### 4.6 Tests
-- Hvilke regler i 4.1–4.3 har **ingen** test, eller en test der stadig er grøn, hvis reglen fjernes (beskriv mutationen: hvilken linje, og hvorfor testen ikke fanger den)?
+### 4.7 Tests
+- Hvilke regler i 4.1–4.5 har **ingen** test, eller en test der stadig er grøn, hvis reglen fjernes (beskriv mutationen: hvilken linje, og hvorfor testen ikke fanger den)?
 
 ## 5. Problemregister
 
-ID-præfikser: `BUG-` (forkert adfærd), `DATA-` (risiko for datatab/-forvrængning), `STATE-` (state/coroutines), `CACHE-`, `PERF-`, `TEST-`, `HYG-`.
+ID-præfikser: `BUG-` (forkert adfærd), `DATA-` (risiko for datatab/-forvrængning), `STATE-` (state/coroutines/livscyklus), `CACHE-`, `PERF-`, `SEC-` (data uden for appen, tilladelser), `TEST-`, `HYG-`.
 
 Pr. fund: **ID & prioritet** (`P0` datatab/crash i kerneflow · `P1` forkert tal brugeren handler på · `P2` sjælden fejl eller mærkbar ydelse · `P3` hygiejne) · **Kode-evidens** (`fil:linje` + kaldsvej) · **Scenarie** · **Sikkerhed** (`Påvist` / `[SKØN]` / `[UMÅLT]`) · **Eksisterende test** (navn eller "ingen") · **Konkret rettelse** (hvilken fil, hvad ændres; den mindste rettelse der virker).
 
@@ -64,7 +73,7 @@ Pr. fund: **ID & prioritet** (`P0` datatab/crash i kerneflow · `P1` forkert tal
 
 Gem som `review-kode-<N>.md` i repo-roden (næste ledige nummer; startcommit `git log -1 --format=%h` øverst).
 1. **Resumé:** helhedsdom, de 5 alvorligste fund, de 3 stærkeste sider af koden.
-2. **Fund pr. område** (4.1–4.6) — kort, med henvisning til ID.
+2. **Fund pr. område** (4.1–4.7) — kort, med henvisning til ID.
 3. **Samlet register:** `ID | Prio | Fil:linje | Scenarie | Test | Rettelse | Sikkerhed`.
 4. **Forenklinger:** lag, caches eller abstraktioner der kan fjernes, med hvad der erstatter dem.
 5. **Handlingsplan:** `P0`/`P1` først, derefter test-huller, derefter ydelse og hygiejne.
