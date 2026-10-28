@@ -3,6 +3,7 @@ package com.example.mymenuapp.data.repository
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.ProgramDao
+import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -27,7 +29,9 @@ import org.junit.Test
 class ProgramRepositoryTest {
 
     private val programDao = mockk<ProgramDao>(relaxed = true)
+    private val workoutDao = mockk<WorkoutDao>(relaxed = true)
     private val db = mockk<AppDatabase>(relaxed = true)
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val testDispatcher = UnconfinedTestDispatcher()
     private val storedPrograms = MutableStateFlow<List<ProgramTemplate>>(emptyList())
     private lateinit var repository: ProgramRepository
@@ -39,7 +43,7 @@ class ProgramRepositoryTest {
             secondArg<suspend () -> Any?>().invoke()
         }
         every { programDao.getAllPrograms() } returns storedPrograms
-        repository = ProgramRepository(programDao, db, testDispatcher)
+        repository = ProgramRepository(programDao, workoutDao, db, json, testDispatcher)
     }
 
     @After

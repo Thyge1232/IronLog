@@ -1480,11 +1480,12 @@ class WorkoutSessionPageTest {
         viewModel.advanceToNextWeek()
         settle()
 
-        coVerify { programRepository.updateProgram(capture(updated)) }
-        val program = updated.single()
-        assertEquals("ACCUMULATION", program.blockType)
-        assertEquals(3, program.weekInBlock)
-        assertEquals(6, program.currentWeek)
+        coVerify {
+            programRepository.advanceProgramToWeek(
+                capture(updated), BlockType.ACCUMULATION, 3, 6
+            )
+        }
+        assertEquals(7L, updated.single().id)
     }
 
     @Test
@@ -1495,11 +1496,10 @@ class WorkoutSessionPageTest {
         viewModel.advanceToNextWeek()
         settle()
 
-        coVerify { programRepository.updateProgram(capture(updated)) }
-        val program = updated.single()
-        assertEquals("PEAK", program.blockType)
-        assertEquals(1, program.weekInBlock)
-        assertEquals(6, program.currentWeek)
+        coVerify {
+            programRepository.advanceProgramToWeek(capture(updated), BlockType.PEAK, 1, 6)
+        }
+        assertEquals(7L, updated.single().id)
     }
 
     @Test

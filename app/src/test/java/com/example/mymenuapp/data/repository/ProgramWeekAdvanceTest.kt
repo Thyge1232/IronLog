@@ -1,0 +1,389 @@
+package com.example.mymenuapp.data.repository
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.local.AppDatabase
+import com.example.mymenuapp.data.local.ProgramDao
+import com.example.mymenuapp.data.local.WorkoutDao
+import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.volume.CyclePlan
+import com.example.mymenuapp.domain.volume.DayInput
+import com.example.mymenuapp.domain.volume.PlannedVolumeCalculator
+import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
+import com.example.mymenuapp.domain.volume.SlotInput
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class ProgramWeekAdvanceTest {
+
+    private lateinit var db: AppDatabase
+    private lateinit var programDao: ProgramDao
+    private lateinit var workoutDao: WorkoutDao
+    private lateinit var repository: ProgramRepository
+    private lateinit var analyticsRepository: AnalyticsRepository
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    private val benchId = 1L
+    private val squatId = 2L
+    private val pushDay = "Push"
+    private val openDate = LocalDate.of(2026, 10, 26)
+    private val oldDate = LocalDate.of(2026, 10, 19)
+
+    private var programId = 0L
+    private var dayId = 0L
+    private var benchSlotId = 0L
+    private var squatSlotId = 0L
+    private var openWorkoutId = 0L
+    private var openBenchId = 0L
+    private var openSquatId = 0L
+    private var oldWorkoutId = 0L
+    private var oldBenchId = 0L
+
+    private val accWeek1 = BlockType.ACCUMULATION.weekConfig(1)
+    private val blockStrategy = ProgressionStrategy.RpeAuto(
+        targetRpe = accWeek1.baseRpe,
+        targetReps = 8,
+        backoffPercentage = accWeek1.backoffPercent,
+        backoffSetCount = accWeek1.backoffSets,
+        smallestIncrementKg = 2.5f
+    )
+    private val blockJson =
+        json.encodeToString(ProgressionStrategy.serializer(), blockStrategy)
+    private val straightJson = json.encodeToString(
+        ProgressionStrategy.serializer(),
+        ProgressionStrategy.RpeAuto(
+            targetRpe = 8.0f,
+            targetReps = 10,
+            backoffPercentage = 0f,
+            backoffSetCount = 0,
+            smallestIncrementKg = 2.5f
+        )
+    )
+
+    @Before
+    fun setUp() {
+        seed()
+    }
+
+    private fun seed() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        programDao = db.programDao()
+        workoutDao = db.workoutDao()
+        val dispatcher = UnconfinedTestDispatcher()
+        repository = ProgramRepository(programDao, workoutDao, db, json, dispatcher)
+        analyticsRepository = AnalyticsRepository(db.analyticsDao(), workoutDao, dispatcher)
+
+        programId = programDao.insertProgram(
+            ProgramTemplate(
+                name = "PPL",
+                isActive = true,
+                isDraft = false,
+                blockType = BlockType.ACCUMULATION.name,
+                weekInBlock = 1,
+                currentWeek = 1
+            )
+        )
+        dayId = programDao.insertDay(
+            WorkoutDayTemplate(programId = programId, name = pushDay, orderIndex = 0)
+        )
+        benchSlotId = programDao.insertSlot(
+            ExerciseSlot(
+                workoutDayId = dayId,
+                exerciseId = benchId,
+                orderIndex = 0,
+                targetSets = 1,
+                targetReps = 8,
+                targetRpe = accWeek1.baseRpe,
+                progressionStrategyJson = blockJson,
+                progressionPreset = ProgressionPreset.BLOCK_DEFAULT.name
+            )
+        )
+        squatSlotId = programDao.insertSlot(
+            ExerciseSlot(
+                workoutDayId = dayId,
+                exerciseId = squatId,
+                orderIndex = 1,
+                targetSets = 4,
+                targetReps = 10,
+                targetRpe = 8.0f,
+                progressionStrategyJson = straightJson,
+                progressionPreset = ProgressionPreset.STRAIGHT_SETS.name
+            )
+        )
+
+        openWorkoutId = workoutDao.insertPlannedWorkout(
+            PlannedWorkout(
+                scheduledDate = openDate,
+                programId = programId,
+                dayId = dayId,
+                dayType = pushDay
+            )
+        )
+        openBenchId = workoutDao.insertExercise(
+            planned(
+                workoutId = openWorkoutId,
+                exerciseId = benchId,
+                order = 0,
+                sets = 1,
+                reps = 8,
+                rpe = accWeek1.baseRpe,
+                strategyJson = blockJson,
+                preset = ProgressionPreset.BLOCK_DEFAULT.name,
+                nextWeight = 102.5,
+                nextReps = 6,
+                nextRpe = 7.5f
+            )
+        )
+        openSquatId = workoutDao.insertExercise(
+            planned(
+                workoutId = openWorkoutId,
+                exerciseId = squatId,
+                order = 1,
+                sets = 4,
+                reps = 10,
+                rpe = 8.0f,
+                strategyJson = straightJson,
+                preset = ProgressionPreset.STRAIGHT_SETS.name,
+                nextWeight = 140.0,
+                nextReps = 10,
+                nextRpe = 8.5f
+            )
+        )
+
+        oldWorkoutId = workoutDao.insertPlannedWorkout(
+            PlannedWorkout(
+                scheduledDate = oldDate,
+                programId = programId,
+                dayId = dayId,
+                dayType = pushDay,
+                isCompleted = true,
+                blockType = BlockType.ACCUMULATION.name,
+                weekInBlock = 1
+            )
+        )
+        oldBenchId = workoutDao.insertExercise(
+            planned(
+                workoutId = oldWorkoutId,
+                exerciseId = benchId,
+                order = 0,
+                sets = 1,
+                reps = 8,
+                rpe = accWeek1.baseRpe,
+                strategyJson = blockJson,
+                preset = ProgressionPreset.BLOCK_DEFAULT.name
+            )
+        )
+        workoutDao.insertSetRaw(
+            SetInput(
+                plannedExerciseId = oldBenchId,
+                setNumber = 1,
+                reps = 8,
+                rpe = 7.0f,
+                weight = 100.0,
+                isCompleted = true,
+                volume = 800.0,
+                estimated1RM = 0.0
+            )
+        )
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun `advancing from Accumulation week 1 to Intensification week 3 rewrites slots, plans and reports`() =
+        runTest {
+            assertEquals(
+                "the old week counts 1 top set + 2 back-offs",
+                3,
+                cockpitPlanned(MuscleGroup.CHEST, BlockType.ACCUMULATION, 1)
+            )
+            assertEquals(4, cockpitPlanned(MuscleGroup.QUADS, BlockType.ACCUMULATION, 1))
+
+            repository.advanceProgramToWeek(
+                program = requireNotNull(programDao.getProgramById(programId)),
+                blockType = BlockType.INTENSIFICATION,
+                weekInBlock = 3,
+                currentWeek = 2
+            )
+
+            val advanced = requireNotNull(programDao.getProgramById(programId))
+            assertEquals(BlockType.INTENSIFICATION.name, advanced.blockType)
+            assertEquals(3, advanced.weekInBlock)
+            assertEquals(2, advanced.currentWeek)
+
+            val benchSlot = requireNotNull(programDao.getSlotById(benchSlotId))
+            assertEquals("the back-off sets must survive as straight sets", 3, benchSlot.targetSets)
+            assertEquals(9.0f, benchSlot.targetRpe!!, 0f)
+            val benchStrategy = parse(benchSlot.progressionStrategyJson)
+            assertEquals(9.0f, benchStrategy.targetRpe, 0f)
+            assertEquals(0, benchStrategy.backoffSetCount)
+            assertEquals(0f, benchStrategy.backoffPercentage, 0f)
+            assertEquals(8, benchStrategy.targetReps)
+
+            val squatSlot = requireNotNull(programDao.getSlotById(squatSlotId))
+            assertEquals(4, squatSlot.targetSets)
+            assertEquals(8.0f, squatSlot.targetRpe!!, 0f)
+            assertEquals(straightJson, squatSlot.progressionStrategyJson)
+
+            val openRows = workoutDao.getExercisesForWorkout(openWorkoutId)
+                .associateBy { it.id }
+            val openBench = requireNotNull(openRows[openBenchId])
+            assertEquals(3, openBench.targetSets)
+            assertEquals(9.0f, openBench.targetRpe!!, 0f)
+            assertEquals("a decided next RPE follows the new week", 9.0f, openBench.nextSessionTargetRpe!!, 0f)
+            assertEquals("weight progression is not the week's business", 102.5, openBench.nextSessionTargetWeight!!, 0.0)
+            assertEquals(6, openBench.nextSessionTargetReps)
+            val openBenchStrategy = parse(openBench.progressionStrategyJson)
+            assertEquals(9.0f, openBenchStrategy.targetRpe, 0f)
+            assertEquals(0, openBenchStrategy.backoffSetCount)
+
+            val openSquat = requireNotNull(openRows[openSquatId])
+            assertEquals(4, openSquat.targetSets)
+            assertEquals(8.0f, openSquat.targetRpe!!, 0f)
+            assertEquals(8.5f, openSquat.nextSessionTargetRpe!!, 0f)
+            assertEquals(straightJson, openSquat.progressionStrategyJson)
+
+            val oldBench = workoutDao.getExercisesForWorkout(oldWorkoutId).single()
+            assertEquals("history keeps the week it was trained in", 1, oldBench.targetSets)
+            assertEquals(accWeek1.baseRpe, oldBench.targetRpe!!, 0f)
+            assertEquals(blockJson, oldBench.progressionStrategyJson)
+
+            val cockpitBlock = BlockType.fromString(advanced.blockType)
+            assertEquals(
+                "the cockpit must select the program's new week",
+                CyclePlan.currentWeekIndex(BlockType.INTENSIFICATION, 3),
+                CyclePlan.currentWeekIndex(cockpitBlock, advanced.weekInBlock)
+            )
+            assertEquals(
+                "the cockpit must see the new week without double-scaling",
+                3,
+                cockpitPlanned(MuscleGroup.CHEST, cockpitBlock, advanced.weekInBlock)
+            )
+            assertEquals(4, cockpitPlanned(MuscleGroup.QUADS, cockpitBlock, advanced.weekInBlock))
+
+            workoutDao.markWorkoutComplete(openWorkoutId)
+            workoutDao.insertSetRaw(
+                SetInput(
+                    plannedExerciseId = openBenchId,
+                    setNumber = 1,
+                    reps = 8,
+                    rpe = 8.5f,
+                    weight = 105.0,
+                    isCompleted = true,
+                    volume = 840.0,
+                    estimated1RM = 0.0
+                )
+            )
+
+            val samples = analyticsRepository.getRpeSamples(oldDate, openDate).first()
+            assertEquals(2, samples.size)
+            assertEquals(
+                "the old session is judged against its own week",
+                7.0f,
+                samples.single { it.date == oldDate }.targetRpe,
+                0f
+            )
+            assertEquals(
+                "the new session is judged against Intensification week 3",
+                9.0f,
+                samples.single { it.date == openDate }.targetRpe,
+                0f
+            )
+            assertTrue(samples.all { it.actualRpe != null })
+        }
+
+    private fun parse(raw: String?): ProgressionStrategy.RpeAuto =
+        json.decodeFromString<ProgressionStrategy>(requireNotNull(raw))
+            as ProgressionStrategy.RpeAuto
+
+    private fun planned(
+        workoutId: Long,
+        exerciseId: Long,
+        order: Int,
+        sets: Int,
+        reps: Int,
+        rpe: Float,
+        strategyJson: String,
+        preset: String,
+        nextWeight: Double? = null,
+        nextReps: Int? = null,
+        nextRpe: Float? = null
+    ) = PlannedExercise(
+        workoutId = workoutId,
+        exerciseId = exerciseId,
+        order = order,
+        targetSets = sets,
+        targetReps = reps,
+        targetRpe = rpe,
+        progressionStrategyJson = strategyJson,
+        progressionPreset = preset,
+        nextSessionTargetWeight = nextWeight,
+        nextSessionTargetReps = nextReps,
+        nextSessionTargetRpe = nextRpe
+    )
+
+    private suspend fun cockpitPlanned(
+        muscle: MuscleGroup,
+        block: BlockType,
+        week: Int
+    ): Int {
+        val slots = programDao.getSlotsForDaySync(dayId)
+        val inputs = ProgramVolumeInputs(
+            days = listOf(DayInput(dayId, pushDay, 0, isRestDay = false)),
+            slots = slots.map { slot ->
+                SlotInput(
+                    slotId = slot.id,
+                    exerciseId = slot.exerciseId,
+                    exerciseName = if (slot.exerciseId == benchId) "Bench" else "Squat",
+                    primaryMuscles = listOf(
+                        if (slot.exerciseId == benchId) MuscleGroup.CHEST else MuscleGroup.QUADS
+                    ),
+                    strategyJson = slot.progressionStrategyJson,
+                    rpe = slot.targetRpe?.toString() ?: "",
+                    declaredSets = slot.targetSets,
+                    dayId = dayId
+                )
+            },
+            restDaysPerRotation = -1,
+            blockType = block,
+            weekInBlock = week,
+            hiddenMuscles = emptySet()
+        )
+        val cycleWeek = CyclePlan.cycle.single {
+            it.block == block && it.weekInBlock == week
+        }
+        return PlannedVolumeCalculator.computeLedger(inputs, emptyMap(), cycleWeek)
+            .single { it.muscle == muscle }
+            .planned
+    }
+}

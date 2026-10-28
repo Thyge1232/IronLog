@@ -728,6 +728,27 @@ ORDER BY s.setNumber ASC
     """)
     suspend fun getOpenPlannedExercisesForExerciseAndDay(exerciseId: Long, dayId: Long): List<PlannedExercise>
 
+    /** Keeps a planned BLOCK_DEFAULT row on the new week; a decided next-session RPE follows the
+     *  week, while an undecided one stays null so the slot's strategy remains the source. */
+    @Query("""
+    UPDATE planned_exercises
+    SET targetSets = :sets,
+        targetRpe = :rpe,
+        progressionStrategyJson = :json,
+        nextSessionTargetRpe = CASE WHEN nextSessionTargetRpe IS NULL THEN NULL ELSE :rpe END,
+        updatedAt = :now
+    WHERE exerciseId = :exerciseId AND isDeleted = 0
+    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND dayId = :dayId AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
+    """)
+    suspend fun updateOpenPlannedExerciseForWeek(
+        exerciseId: Long,
+        dayId: Long,
+        sets: Int,
+        rpe: Float,
+        json: String,
+        now: Long = System.currentTimeMillis()
+    )
+
     @Query("UPDATE planned_exercises SET targetWeight = :weight, targetRpe = :rpe, targetReps = :reps WHERE id = :id")
     suspend fun restorePlannedExerciseTargets(id: Long, weight: Double?, rpe: Float?, reps: Int)
 
