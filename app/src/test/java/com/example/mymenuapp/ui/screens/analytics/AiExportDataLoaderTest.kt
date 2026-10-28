@@ -50,8 +50,9 @@ class AiExportDataLoaderTest {
         val data: AiExportLoadResult,
         val reportWindow: Pair<LocalDate, LocalDate>,
         val trendWindow: Pair<LocalDate, LocalDate>,
-        val historyWindow: Pair<LocalDate, LocalDate>,
         val frequencyWindow: Pair<LocalDate, LocalDate>,
+        /** Times the loader read the aggregated log; the plan lookup must not add a second. */
+        val aggregateCalls: Int,
     )
 
     private fun aggregate(date: LocalDate) = WorkoutAggregate(
@@ -132,23 +133,18 @@ class AiExportDataLoaderTest {
         runTest {
         val reportWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
         val trendWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
-        val historyWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
         val frequencyWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
 
         coEvery { analyticsRepository.getCompletedWorkoutsAggregated(any(), any()) } answers {
             val from = firstArg<LocalDate>()
             val to = secondArg<LocalDate>()
-            // The loader asks for the export window first; any later call is next-session history.
-            if (reportWindows.isEmpty()) {
-                reportWindows += from to to
-                listOf(aggregate(to))
-            } else {
-                historyWindows += from to to
-                // The DAO returns scheduledDate BETWEEN from AND to; a fake that ignores the
-                // bounds would pass whatever horizon the loader chose.
-                history.filter { !it.workout.scheduledDate.isBefore(from) && !it.workout.scheduledDate.isAfter(to) }
-            }
+            reportWindows += from to to
+            listOf(aggregate(to))
         }
+        // The DAO answers with the newest completed session for the day, whatever its date.
+        val lastPlanned = history.maxByOrNull { it.workout.scheduledDate }?.exercises.orEmpty()
+        coEvery { loggingRepository.getLastCompletedExercisesForDay(any()) } returns
+                lastPlanned.map { it.exercise }
         coEvery { analyticsRepository.getCompletedWorkoutDatesInRange(any(), any()) } answers {
             frequencyWindows += firstArg<LocalDate>() to secondArg<LocalDate>()
             emptyList()
@@ -196,7 +192,13 @@ class AiExportDataLoaderTest {
             cachedSplitProgramId = null,
         )
 
-        result = Loaded(data, reportWindows.single(), trendWindows.single(), historyWindows.single(), frequencyWindows.single())
+        result = Loaded(
+            data,
+            reportWindows.first(),
+            trendWindows.single(),
+            frequencyWindows.single(),
+            reportWindows.size,
+        )
         }
         return checkNotNull(result)
     }
@@ -277,13 +279,14 @@ class AiExportDataLoaderTest {
             shortExport.data.programContext?.nextSession?.slots?.single()?.targetDisplay
         )
         assertEquals(
-            "the next-session history must not move with the export window",
-            longExport.historyWindow,
-            shortExport.historyWindow
+            "the plan lookup is the day's newest session, not a second read of the whole log",
+            1,
+            shortExport.aggregateCalls
         )
-        assertFalse(
-            "the next-session history must not be the export window itself",
-            shortExport.historyWindow == shortExport.reportWindow
+        assertEquals(
+            "a ninety-day export must not read the log twice either",
+            1,
+            longExport.aggregateCalls
         )
     }
 
@@ -298,8 +301,8 @@ class AiExportDataLoaderTest {
         )
 
         // Today reads the newest completed plan for the day with no date bound
-        // (WorkoutDao.getLastCompletedWorkoutByDayId); a 120-day export horizon dropped it and the
-        // row fell back to "no target set".
+        // (LoggingRepository.getLastCompletedExercisesForDay); a 120-day export horizon dropped it
+        // and the row fell back to "no target set".
         assertEquals(
             "a six-month break must not erase the target Today will serve",
             "→ 102.5×5 @8",
