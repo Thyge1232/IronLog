@@ -1085,4 +1085,6 @@ class ProgramBuilderViewModel @Inject constructor(
             slot.copy(sets = clamped.toString())
         }
     }
+
+    override fun onSave() = saveProgramFinal()
 }

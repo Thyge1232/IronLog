@@ -421,6 +421,23 @@ class ProgramBuilderViewModelTest {
         assertEquals(RetryAction.SAVE, events.last().retry)
     }
 
+    @Test
+    fun `the cockpit retry saves and reports success`() = runTest(testDispatcher) {
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            val days: List<Pair<*, *>> = secondArg()
+            42L to days.map { 100L to emptyList<Long>() }
+        }
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        val saved = mutableListOf<Long>()
+        backgroundScope.launch { viewModel.saveSuccess.collect { saved.add(it) } }
+
+        viewModel.onSave()
+        advanceUntilIdle()
+
+        assertEquals(listOf(42L), saved)
+    }
+
     // ── reset ───────────────────────────────────────────────────────
 
     @Test

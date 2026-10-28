@@ -84,6 +84,7 @@ import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.screens.training.program.create.RetryAction
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
@@ -99,7 +100,8 @@ fun VolumeCockpitScreen(
     host: VolumeCockpitHost,
     editorHost: VolumeCockpitEditorHost?,
     modifier: Modifier = Modifier,
-    vm: VolumeCockpitViewModel = hiltViewModel()
+    vm: VolumeCockpitViewModel = hiltViewModel(),
+    snackbarHostState: SnackbarHostState? = null
 ) {
     LaunchedEffect(host) { vm.bind(host) }
 
@@ -116,11 +118,11 @@ fun VolumeCockpitScreen(
     var showCalculationInfo by rememberSaveable { mutableStateOf(false) }
 
     val haptic = LocalHapticFeedback.current
-    val snackbarHostState = remember { SnackbarHostState() }
+    val hostState = remember(snackbarHostState) { snackbarHostState ?: SnackbarHostState() }
 
     LaunchedEffect(editorHost) {
         editorHost?.snackbarEvent?.collect { event ->
-            val result = snackbarHostState.showSnackbar(
+            val result = hostState.showSnackbar(
                 message = event.message,
                 actionLabel = when {
                     event.retry != null -> "Retry"
@@ -132,7 +134,10 @@ fun VolumeCockpitScreen(
             )
             if (result == SnackbarResult.ActionPerformed) {
                 haptic.perform(TouchRole.COMMIT)
-                if (event.withUndo) editorHost.undo()
+                when {
+                    event.retry == RetryAction.SAVE -> editorHost?.onSave()
+                    event.withUndo -> editorHost?.undo()
+                }
             }
         }
     }
@@ -141,7 +146,7 @@ fun VolumeCockpitScreen(
         modifier = modifier,
         snackbarHost = {
             SnackbarHost(
-                hostState = snackbarHostState,
+                hostState = hostState,
                 modifier = Modifier.padding(bottom = 80.dp + LocalBottomBarPadding.current)
             ) { data ->
                 Snackbar(
