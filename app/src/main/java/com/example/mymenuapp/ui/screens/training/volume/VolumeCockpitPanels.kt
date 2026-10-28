@@ -232,7 +232,7 @@ private fun BlockPhaseBadge(label: String, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
+            style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
@@ -350,7 +350,7 @@ internal fun KpiDashboard(
                     ) {
                         Text(
                             text = kpiTargetDeltaLabel(diff),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
+                            style = MaterialTheme.typography.labelSmall,
                             color = signalPalette(role).onTint,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
