@@ -8,6 +8,7 @@ import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.ui.components.displayName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
@@ -199,16 +200,20 @@ class ExerciseLibraryViewModel @Inject constructor(
             .filter { meta ->
                 val matchesSearch = query.isBlank() || run {
                     val q = query.trim()
-                    meta.exercise.name.contains(q, ignoreCase = true) ||
-                            meta.exercise.brand?.contains(q, ignoreCase = true) == true ||
-                            meta.exercise.equipment?.name?.contains(q, ignoreCase = true) == true
+                    val exercise = meta.exercise
+                    exercise.name.contains(q, ignoreCase = true) ||
+                            exercise.brand?.contains(q, ignoreCase = true) == true ||
+                            exercise.equipment?.name?.contains(q, ignoreCase = true) == true ||
+                            exercise.primaryMuscles.any { it.displayName().contains(q, ignoreCase = true) } ||
+                            exercise.secondaryMuscles.any { it.displayName().contains(q, ignoreCase = true) }
                 }
                 val matchesMuscle = muscle == null || meta.exercise.primaryMuscles.contains(muscle)
                 val matchesEquip = equip == null || meta.exercise.equipment == equip
                 matchesSearch && matchesMuscle && matchesEquip
             }
             .distinctBy { it.exercise.id }
-            .groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
+            .groupBy { it.libraryGroup(muscle) }
+            .toSortedMap(compareBy { it.ordinal })
             .mapValues { (_, list) ->
                 list
                     .groupBy { meta -> meta.exercise.name.trim().lowercase() to meta.exercise.equipment }
@@ -227,10 +232,12 @@ class ExerciseLibraryViewModel @Inject constructor(
                     .sortedBy { it.sortKey }
             }
 
+        // Hver primær muskel tæller i sin gruppes total; en to-primær øvelse står i begge.
         val totalExerciseCountByMuscle = exercises
             .distinctBy { it.exercise.id }
-            .groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
-            .mapValues { (_, list) -> list.size }
+            .flatMap { it.exercise.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) } }
+            .groupingBy { it }
+            .eachCount()
 
         ExerciseLibraryUiState(
             groupedExercises = filtered,
@@ -284,3 +291,12 @@ class ExerciseLibraryViewModel @Inject constructor(
             initialValue = ExerciseLibraryUiState(isLoading = true)
         )
 }
+
+/**
+ * Gruppen en øvelse vises under: det aktive muskel-filter vinder, ellers den første primære.
+ * Ellers ville et GLUTES-filter vise en QUADS+GLUTES-øvelse under QUADS.
+ */
+private fun ExerciseWithMeta.libraryGroup(activeMuscle: MuscleGroup?): MuscleGroup =
+    activeMuscle?.takeIf { exercise.primaryMuscles.contains(it) }
+        ?: exercise.primaryMuscles.firstOrNull()
+        ?: MuscleGroup.CORE
