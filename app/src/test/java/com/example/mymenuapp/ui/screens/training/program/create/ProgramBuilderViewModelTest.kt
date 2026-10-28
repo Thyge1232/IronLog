@@ -18,6 +18,7 @@ import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
@@ -787,6 +788,25 @@ class ProgramBuilderViewModelTest {
 
         assertEquals("only the write that found the row gone", 1, saves.size)
         assertEquals("no copy may be inserted for the deleted program", 0, saves.count { it == 0L })
+    }
+
+    @Test
+    fun `pressing save after the deletion is reported, not silently dropped`() = runTest(testDispatcher) {
+        coEvery { programRepository.saveFullProgram(any(), any()) } returns null
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        advanceUntilIdle()   // autosave is where the row is found to be gone
+
+        val events = mutableListOf<BuilderSnackbar>()
+        backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
+        viewModel.saveProgramFinal()
+        advanceUntilIdle()
+
+        assertTrue(
+            "the user must be told why nothing was written",
+            events.any { it.message.contains("no longer exists") }
+        )
+        coVerify(exactly = 1) { programRepository.saveFullProgram(any(), any()) }
     }
 
     /** Drives the builder to a saved, non-draft program and returns every write made after that. */

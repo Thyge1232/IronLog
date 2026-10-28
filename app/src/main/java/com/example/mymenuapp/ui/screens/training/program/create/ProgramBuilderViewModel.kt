@@ -349,6 +349,7 @@ class ProgramBuilderViewModel @Inject constructor(
             try {
                 if (performSave() == null) {
                     _uiState.update { it.copy(lastSavedText = "Not saved") }
+                    reportProgramDeleted()
                     return@launch
                 }
                 val time = SimpleDateFormat("HH:mm", Locale.US).format(Date())
@@ -991,7 +992,11 @@ class ProgramBuilderViewModel @Inject constructor(
 
     /** Autosave already persists every edit; this retries a failed write and reports it. */
     fun saveProgramFinal() {
-        if (!_uiState.value.canSave || programDeletedDuringEdit) return
+        if (!_uiState.value.canSave) return
+        if (programDeletedDuringEdit) {
+            reportProgramDeleted()
+            return
+        }
         viewModelScope.launch {
             try {
                 autoSaveJob?.cancel()
@@ -1014,6 +1019,15 @@ class ProgramBuilderViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { performSave() }
                 .onFailure { Log.e("IronLog", "Flush on exit failed", it) }
+        }
+    }
+
+    /** The row is gone, so nothing can be written; saying so beats a retry that silently does nothing (#78). */
+    private fun reportProgramDeleted() {
+        viewModelScope.launch {
+            _snackbarEvent.emit(
+                BuilderSnackbar("This program no longer exists. Your changes cannot be saved.")
+            )
         }
     }
 
