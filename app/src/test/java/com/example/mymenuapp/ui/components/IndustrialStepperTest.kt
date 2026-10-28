@@ -3,10 +3,13 @@ package com.example.mymenuapp.ui.components
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -105,6 +108,95 @@ class IndustrialStepperTest {
 
     @Test
     fun `vaerdien staar i onSurface i moerkt tema`() = assertValueIsOnSurface(dark = true)
+
+    private data class DisabledProbe(val backdrop: Color, val tint: Color)
+
+    private fun probeDisabled(dark: Boolean): DisabledProbe {
+        var result: DisabledProbe? = null
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                val scheme = MaterialTheme.colorScheme
+                result = DisabledProbe(
+                    backdrop = composite(
+                        industrialStepperButtonContainer(enabled = false),
+                        scheme.surfaceVariant
+                    ),
+                    tint = industrialStepperIconTint(enabled = false)
+                )
+            }
+        }
+        compose.waitForIdle()
+        return requireNotNull(result)
+    }
+
+    private fun assertDisabledIconContrast(dark: Boolean) {
+        val probe = probeDisabled(dark)
+        val icon = composite(probe.tint, probe.backdrop)
+        val ratio = contrast(icon, probe.backdrop)
+        val theme = if (dark) "moerkt tema" else "lyst tema"
+        val measured = String.format(java.util.Locale.US, "%.2f", ratio)
+        assertTrue(
+            "deaktiveret stepper-ikon maalte $measured:1 i $theme",
+            ratio >= 3.0
+        )
+    }
+
+    @Test
+    fun `deaktiveret ikon maaler mindst 3 til 1 i lyst tema`() =
+        assertDisabledIconContrast(dark = false)
+
+    @Test
+    fun `deaktiveret ikon maaler mindst 3 til 1 i moerkt tema`() =
+        assertDisabledIconContrast(dark = true)
+
+    private fun showPressableCard(): androidx.compose.runtime.MutableIntState {
+        val value = mutableIntStateOf(0)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    IndustrialStepperCard(
+                        label = "Step",
+                        value = value.intValue.toString(),
+                        onDecrease = { value.intValue-- },
+                        onIncrease = { value.intValue++ }
+                    )
+                }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        return value
+    }
+
+    @Test
+    fun `tryk uden slip aendrer ikke vaerdien`() {
+        val value = showPressableCard()
+        val increase = compose.onNodeWithContentDescription("Increase Step")
+        increase.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(200)
+
+        assertEquals("et tryk uden slip maa ikke aendre vaerdien", 0, value.intValue)
+
+        increase.performTouchInput { up() }
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals("slip skal give praecis et trin", 1, value.intValue)
+    }
+
+    @Test
+    fun `langt tryk gentager og slip giver ikke et ekstra trin`() {
+        val value = showPressableCard()
+        val increase = compose.onNodeWithContentDescription("Increase Step")
+        increase.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(1_000)
+
+        val held = value.intValue
+        assertTrue("langt tryk skal gentage, var $held trin", held >= 2)
+
+        increase.performTouchInput { up() }
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals("slip efter gentagelse maa ikke give et ekstra trin", held, value.intValue)
+    }
 }
 
 private fun composite(foreground: Color, background: Color): Color {
