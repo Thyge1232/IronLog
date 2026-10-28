@@ -55,7 +55,7 @@ object PrCalculator {
         }
 
         return sets
-            .filter { it.weight > 0.0 && it.reps in 1..OneRMCalculator.E1RM_RELIABLE_REP_CEILING }
+            .filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
             .groupBy { it.exerciseId }
             .flatMap { (_, rows) ->
                 var best = 0.0
