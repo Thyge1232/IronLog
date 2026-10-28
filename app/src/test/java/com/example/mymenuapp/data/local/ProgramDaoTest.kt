@@ -129,6 +129,80 @@ class ProgramDaoTest {
     }
 
     @Test
+    fun `a day and slot restored after a delete are inserted again`() = runTest {
+        // Removing a day deletes its rows; undo restores the old ids in state, so the save must
+        // insert them again instead of updating rows that are gone.
+        val programId = dao.insertProgram(ProgramTemplate(name = "PPL", isDraft = false))
+        val dayId = dao.insertDay(
+            WorkoutDayTemplate(programId = programId, name = "Push", orderIndex = 0)
+        )
+        val slotId = dao.insertSlot(
+            ExerciseSlot(workoutDayId = dayId, exerciseId = 1L, orderIndex = 0)
+        )
+        dao.updateFullProgram(ProgramTemplate(id = programId, name = "PPL", isDraft = false), emptyList())
+        assertNull(dao.getWorkoutDayById(dayId))
+
+        val ids = dao.updateFullProgram(
+            ProgramTemplate(id = programId, name = "PPL", isDraft = false),
+            listOf(
+                WorkoutDayTemplate(id = dayId, programId = programId, name = "Push", orderIndex = 0) to
+                        listOf(
+                            ExerciseSlot(
+                                id = slotId,
+                                workoutDayId = dayId,
+                                exerciseId = 1L,
+                                orderIndex = 0
+                            )
+                        )
+            )
+        )
+
+        val restoredDayId = ids.single().first
+        val restoredSlotId = ids.single().second.single()
+        assertEquals("Push", dao.getWorkoutDayById(restoredDayId)?.name)
+        assertEquals(1L, dao.getSlotById(restoredSlotId)?.exerciseId)
+        assertEquals(listOf(restoredDayId), dao.getDaysForProgramSync(programId).map { it.id })
+    }
+
+    @Test
+    fun `a slot restored after a delete is inserted again under the kept day`() = runTest {
+        val programId = dao.insertProgram(ProgramTemplate(name = "PPL", isDraft = false))
+        val dayId = dao.insertDay(
+            WorkoutDayTemplate(programId = programId, name = "Push", orderIndex = 0)
+        )
+        val slotId = dao.insertSlot(
+            ExerciseSlot(workoutDayId = dayId, exerciseId = 1L, orderIndex = 0)
+        )
+        dao.updateFullProgram(
+            ProgramTemplate(id = programId, name = "PPL", isDraft = false),
+            listOf(
+                WorkoutDayTemplate(id = dayId, programId = programId, name = "Push", orderIndex = 0)
+                        to emptyList()
+            )
+        )
+        assertNull(dao.getSlotById(slotId))
+
+        val ids = dao.updateFullProgram(
+            ProgramTemplate(id = programId, name = "PPL", isDraft = false),
+            listOf(
+                WorkoutDayTemplate(id = dayId, programId = programId, name = "Push", orderIndex = 0) to
+                        listOf(
+                            ExerciseSlot(
+                                id = slotId,
+                                workoutDayId = dayId,
+                                exerciseId = 1L,
+                                orderIndex = 0
+                            )
+                        )
+            )
+        )
+
+        assertEquals(dayId, ids.single().first)
+        assertEquals(1L, dao.getSlotById(ids.single().second.single())?.exerciseId)
+        assertEquals(listOf(dayId), dao.getDaysForProgramSync(programId).map { it.id })
+    }
+
+    @Test
     fun `a slot missing from a kept day is deleted and the kept slot survives`() = runTest {
         // The save is a diff, so a removed exercise now has to be deleted by the diff itself;
         // REPLACE + delete no longer hides a missing delete.

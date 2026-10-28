@@ -172,7 +172,9 @@ interface ProgramDao {
     @Update
     suspend fun updateSlot(slot: ExerciseSlot)
 
-    /** Diffs the saved program against the stored one so ids survive; returns each day id with its slot ids. */
+    /**
+     * Diffs against the stored program so ids survive; an id that is gone is inserted again.
+     */
     @Transaction
     suspend fun updateFullProgram(
         program: ProgramTemplate,
@@ -186,11 +188,13 @@ interface ProgramDao {
         (currentDayIds - incomingDayIds).forEach { deleteDayById(it) }
 
         return daysWithSlots.mapIndexed { dayIndex, (dayTemplate, slots) ->
-            val dayIdToUse = if (dayTemplate.id > 0) {
-                updateDay(dayTemplate.copy(programId = program.id, orderIndex = dayIndex))
-                dayTemplate.id
-            } else {
-                insertDay(dayTemplate.copy(id = 0, programId = program.id, orderIndex = dayIndex))
+            val dayIdToUse = when {
+                dayTemplate.id <= 0 || dayTemplate.id !in currentDayIds ->
+                    insertDay(dayTemplate.copy(id = 0, programId = program.id, orderIndex = dayIndex))
+                else -> {
+                    updateDay(dayTemplate.copy(programId = program.id, orderIndex = dayIndex))
+                    dayTemplate.id
+                }
             }
 
             val currentSlots = getSlotsForDaySync(dayIdToUse)
@@ -199,11 +203,13 @@ interface ProgramDao {
             (currentSlotIds - incomingSlotIds).forEach { deleteSlotById(it) }
 
             val slotIds = slots.mapIndexed { slotIndex, slot ->
-                if (slot.id > 0) {
-                    updateSlot(slot.copy(workoutDayId = dayIdToUse, orderIndex = slotIndex))
-                    slot.id
-                } else {
-                    insertSlot(slot.copy(id = 0, workoutDayId = dayIdToUse, orderIndex = slotIndex))
+                when {
+                    slot.id <= 0 || slot.id !in currentSlotIds ->
+                        insertSlot(slot.copy(id = 0, workoutDayId = dayIdToUse, orderIndex = slotIndex))
+                    else -> {
+                        updateSlot(slot.copy(workoutDayId = dayIdToUse, orderIndex = slotIndex))
+                        slot.id
+                    }
                 }
             }
             dayIdToUse to slotIds

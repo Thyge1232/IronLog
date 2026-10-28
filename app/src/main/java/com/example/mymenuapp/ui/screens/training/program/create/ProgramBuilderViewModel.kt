@@ -962,31 +962,57 @@ class ProgramBuilderViewModel @Inject constructor(
 
             stateAtSave.days.forEachIndexed { dIndex, draftDay ->
                 val realDayId = generatedIds[dIndex].first
-                if (draftDay.id < 0) dayIdMap[draftDay.id] = realDayId
+                if (realDayId > 0 && draftDay.id != realDayId) dayIdMap[draftDay.id] = realDayId
 
                 draftDay.exercises.forEachIndexed { sIndex, draftSlot ->
                     val realSlotId = generatedIds[dIndex].second.getOrNull(sIndex) ?: 0L
-                    if (draftSlot.id < 0) slotIdMap[draftSlot.id] = realSlotId
+                    if (realSlotId > 0 && draftSlot.id != realSlotId) slotIdMap[draftSlot.id] = realSlotId
                 }
             }
 
             if (dayIdMap.isNotEmpty() || slotIdMap.isNotEmpty()) {
                 _uiState.update { currentState ->
-                    val updatedDays = currentState.days.map { liveDay ->
-                        val mappedDayId = dayIdMap[liveDay.id] ?: liveDay.id
-                        liveDay.copy(
-                            id = mappedDayId,
-                            exercises = liveDay.exercises.map { liveSlot ->
-                                val mappedSlotId = slotIdMap[liveSlot.id] ?: liveSlot.id
-                                liveSlot.copy(id = mappedSlotId)
-                            }.toImmutableList()
-                        )
-                    }.toImmutableList()
-                    currentState.copy(days = updatedDays)
+                    currentState.copy(
+                        days = remapDays(currentState.days, dayIdMap, slotIdMap),
+                        expandedDayId = currentState.expandedDayId?.let { dayIdMap[it] ?: it },
+                        activeInput = currentState.activeInput?.remapped(dayIdMap, slotIdMap)
+                    )
+                }
+                remapUndoSnapshots(dayIdMap, slotIdMap)
+                _deleteConfirmDayId.update { it?.let { id -> dayIdMap[id] ?: id } }
+                _pendingRpeCustom.update { pending ->
+                    pending?.copy(
+                        dayId = dayIdMap[pending.dayId] ?: pending.dayId,
+                        slotId = slotIdMap[pending.slotId] ?: pending.slotId
+                    )
                 }
             }
 
             savedProgramId
+        }
+    }
+
+    private fun remapDays(
+        days: List<WorkoutDayDraft>,
+        dayIdMap: Map<Long, Long>,
+        slotIdMap: Map<Long, Long>
+    ) = days.map { day ->
+        day.copy(
+            id = dayIdMap[day.id] ?: day.id,
+            exercises = day.exercises.map { slot ->
+                slot.copy(id = slotIdMap[slot.id] ?: slot.id)
+            }.toImmutableList()
+        )
+    }.toImmutableList()
+
+    private fun ActiveInputTarget.remapped(dayIdMap: Map<Long, Long>, slotIdMap: Map<Long, Long>) =
+        copy(dayId = dayIdMap[dayId] ?: dayId, slotId = slotIdMap[slotId] ?: slotId)
+
+    /** Snapshots taken before a save still carry the temporary ids the save replaced. */
+    private fun remapUndoSnapshots(dayIdMap: Map<Long, Long>, slotIdMap: Map<Long, Long>) {
+        for (index in undoStack.indices) {
+            val snapshot = undoStack[index]
+            undoStack[index] = snapshot.copy(days = remapDays(snapshot.days, dayIdMap, slotIdMap))
         }
     }
 
