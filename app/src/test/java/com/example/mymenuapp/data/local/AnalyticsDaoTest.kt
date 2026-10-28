@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -171,5 +172,47 @@ class AnalyticsDaoTest {
 
         assertEquals(82.0, dao.getBodyweightOn(date) ?: 0.0, 0.001)
         assertEquals(date, dao.getLatestWeighIn(date)?.scheduledDate)
+    }
+
+    @Test
+    fun `a completed workout without planned exercises reads null exercise fields`() = runTest {
+        db.workoutDao().insertWorkout(
+            PlannedWorkout(
+                scheduledDate = LocalDate.of(2026, 3, 12),
+                programId = 1L,
+                dayId = 1L,
+                dayType = "PUSH",
+                isCompleted = true
+            )
+        )
+
+        val rows = dao.getWorkoutDataDirect(start, end, cutoff)
+
+        assertEquals(1, rows.size)
+        assertNull(rows.single().exerciseId)
+        assertNull(rows.single().baseExerciseId)
+        assertNull(rows.single().order)
+    }
+
+    @Test
+    fun `an empty workout next to a filled one exports only the real exercise`() = runTest {
+        val exerciseId = benchPress()
+        session(exerciseId, LocalDate.of(2026, 3, 10), isCompleted = true, weight = 100.0)
+        db.workoutDao().insertWorkout(
+            PlannedWorkout(
+                scheduledDate = LocalDate.of(2026, 3, 11),
+                programId = 1L,
+                dayId = 1L,
+                dayType = "PUSH",
+                isCompleted = true
+            )
+        )
+
+        val rows = dao.exportWorkoutDataFlow(start, end, cutoff).first()
+
+        assertEquals(2, rows.size)
+        val real = rows.single { it.exerciseId != null }
+        assertEquals(exerciseId, real.baseExerciseId)
+        assertEquals(100.0, real.weight ?: 0.0, 0.001)
     }
 }

@@ -254,8 +254,11 @@ class AiExportViewModel @Inject constructor(
     }
 
     private suspend fun generateCsvToFile(start: LocalDate, end: LocalDate): File = withContext(ioDispatcher) {
+        // A completed workout with no planned exercise arrives as one LEFT JOIN row with null ids;
+        // it has no name and would otherwise export as `Ex0`.
         val allRows = analyticsRepository.exportWorkoutDataFlow(start, end).first()
-        val allBaseIds = allRows.map { it.baseExerciseId }.toSet()
+            .filter { it.exerciseId != null }
+        val allBaseIds = allRows.mapNotNull { it.baseExerciseId }.toSet()
         val nameMap = exerciseRepository.getExercisesByIds(allBaseIds)
             .associate { it.id to it.displayName() }
 
@@ -282,7 +285,7 @@ class AiExportViewModel @Inject constructor(
             writer.write("date,exercise,setNumber,weight,reps,rpe,estimated1RM,volume,sleep,stress,sessionRPE,rpeAdherence,durationMinutes,blockType,weekInBlock\n")
 
             allRows.forEach { row ->
-                writer.write(buildCsvLine(row, nameMap, adherenceByWorkout))
+                buildCsvLine(row, nameMap, adherenceByWorkout)?.let { writer.write(it) }
             }
         }
         csvFile

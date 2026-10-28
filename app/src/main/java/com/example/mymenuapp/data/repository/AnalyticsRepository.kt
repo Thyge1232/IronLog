@@ -110,17 +110,18 @@ class AnalyticsRepository @Inject constructor(
             }
 
             val exerciseId = row.exerciseId ?: return@forEach
+            val baseExerciseId = row.baseExerciseId ?: return@forEach
 
             val exerciseKey = "${row.workoutId}_$exerciseId"
             val exercise = exerciseMap.getOrPut(exerciseKey) {
                 ExerciseAggregate(
                     exercise = PlannedExercise(
                         id = exerciseId,
-                        exerciseId = row.baseExerciseId,
-                        workoutId = row.workoutIdRef,
-                        order = row.order,
-                        targetSets = row.targetSets,
-                        targetReps = row.targetReps,
+                        exerciseId = baseExerciseId,
+                        workoutId = row.workoutIdRef ?: row.workoutId,
+                        order = row.order ?: 0,
+                        targetSets = row.targetSets ?: 0,
+                        targetReps = row.targetReps ?: 0,
                         targetWeight = row.targetWeight,
                         targetRpe = row.targetRpe,
                         notes = row.exerciseNotes,
@@ -128,7 +129,7 @@ class AnalyticsRepository @Inject constructor(
                         nextSessionTargetWeight = row.nextSessionTargetWeight,
                         nextSessionTargetReps = row.nextSessionTargetReps,
                         nextSessionTargetRpe = row.nextSessionTargetRpe,
-                        consecutiveFailures = row.consecutiveFailures
+                        consecutiveFailures = row.consecutiveFailures ?: 0
                     ),
                     sets = mutableListOf()
                 ).also { (workout.exercises as MutableList).add(it) }
