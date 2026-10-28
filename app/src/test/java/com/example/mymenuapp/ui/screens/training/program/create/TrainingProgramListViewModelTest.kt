@@ -24,7 +24,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/** Rename-dialog og navne-guard. `getAllProgramsDaySummary` stubbes i @Before: en relaxed Flow kaster i init. */
+/** Rename-dialog, navne-guard og aktiv-sletning. `getAllProgramsDaySummary` stubbes i @Before: en relaxed Flow kaster i init. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrainingProgramListViewModelTest {
 
@@ -138,7 +138,7 @@ class TrainingProgramListViewModelTest {
     @Test
     fun `activating a program flips the flag in state and persists the choice`() =
         runTest(testDispatcher) {
-            viewModel.onEvent(TrainingProgramListEvent.OnRequestActivateProgram(1L))
+            viewModel.onEvent(TrainingProgramListEvent.OnActivateProgram(1L))
             assertEquals(1L, viewModel.uiState.value.showActivateConfirmForId)
 
             viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(1L))

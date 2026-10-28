@@ -988,6 +988,7 @@ class WorkoutSessionViewModelTest {
                     testExercise(
                         plannedId = 110L,
                         templateId = 11L,
+                        historicalBest1RM = 100.0,
                         sets = listOf(
                             testSet(
                                 id = 1001L, setNumber = 1, weight = 200.0, reps = 10,
@@ -1005,6 +1006,8 @@ class WorkoutSessionViewModelTest {
 
         fun prFlag(plannedId: Long): Boolean = viewModel.state.value.pageCache[day]!!
             .exercises.first { it.exercise.id == plannedId }.isPrInSession
+
+        assertFalse("the fixture starts out without the flag", prFlag(100L))
 
         viewModel.setActiveInput(
             exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
@@ -1032,9 +1035,10 @@ class WorkoutSessionViewModelTest {
         settle()
         assertFalse("an exercise without a record cannot claim a PR", prFlag(100L))
 
-        // Uncompleted sets are not logged work and must stay out of the peak.
+        // Uncompleted sets are not logged work and must stay out of the peak. REPS, not RPE:
+        // Next on RPE logs the set, and a logged 10-rep set here is a real PR (#76/#78).
         viewModel.setActiveInput(
-            exerciseId = 110L, setId = 1001L, type = AdjustType.RPE, initialValue = "9"
+            exerciseId = 110L, setId = 1001L, type = AdjustType.REPS, initialValue = "8"
         )
         viewModel.onNumpadNext(day)
         settle()
