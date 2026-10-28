@@ -270,7 +270,7 @@ val IronLogDataLabel: TextStyle
 val IronLogSheetSubtitle: TextStyle
     @Composable get() = MaterialTheme.typography.bodyMedium
 
-// TextAutoSize-gulve: samme pixels ved fontScale 1,0/1,3/2,0 — rå sp hører kun til her.
+// TextAutoSize-gulve: faste sp-værdier, der skalerer med fontScale som al anden tekst — rå sp til autoSize hører kun til her.
 val IronLogAutoSizeFloorTitle: TextUnit = 12.sp
 val IronLogAutoSizeFloorMeta: TextUnit = 11.sp
 
