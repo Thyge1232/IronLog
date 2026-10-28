@@ -9,6 +9,7 @@ import com.example.mymenuapp.data.backup.PreferencesSnapshot
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.BackupDao
 import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.MuscleGroupTarget
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
@@ -245,6 +246,54 @@ class BackupRepositoryTest {
         val payload = validPayload().copy(
             sets = validPayload().sets.map { it.copy(plannedExerciseId = 999L) }
         )
+        every { context.contentResolver.openInputStream(any()) } returns
+            Json.encodeToString(BackupPayload.serializer(), payload).byteInputStream()
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is BackupVerificationException)
+        assertDatabaseUntouched()
+    }
+
+    /** Two rows with the same id would make REPLACE drop one of them without a word. */
+    @Test
+    fun `duplicate ids in the backup are rejected before the database is touched`() = runTest {
+        val payload = validPayload().let { it.copy(sets = it.sets + it.sets) }
+        every { context.contentResolver.openInputStream(any()) } returns
+            Json.encodeToString(BackupPayload.serializer(), payload).byteInputStream()
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertTrue(result.isFailure)
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue("unexpected message: $message", message.contains("twice"))
+        assertDatabaseUntouched()
+        assertTrue(
+            "validation must run before the pre-restore copy",
+            File(temporaryFolder.root, "pre-restore").listFiles().isNullOrEmpty()
+        )
+    }
+
+    @Test
+    fun `duplicate muscle targets are rejected before the database is touched`() = runTest {
+        val target = MuscleGroupTarget(muscleGroup = "Chest", weeklyTarget = 10)
+        val payload = validPayload().copy(muscleTargets = listOf(target, target))
+        every { context.contentResolver.openInputStream(any()) } returns
+            Json.encodeToString(BackupPayload.serializer(), payload).byteInputStream()
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertTrue(result.isFailure)
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue("unexpected message: $message", message.contains("twice"))
+        assertDatabaseUntouched()
+    }
+
+    /** A day whose program is gone would land as an orphan; the restore is refused before any write. */
+    @Test
+    fun `a day pointing at a missing program is rejected before the database is touched`() = runTest {
+        val payload = validPayload().copy(days = validPayload().days.map { it.copy(programId = 999L) })
         every { context.contentResolver.openInputStream(any()) } returns
             Json.encodeToString(BackupPayload.serializer(), payload).byteInputStream()
 
