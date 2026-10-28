@@ -297,3 +297,16 @@ vises ikke. 26 tests står grønne om en kæde ingen når. Ført som kandidatfun
 > `VolumeCockpitFitScreenshotTest` (4), `VolumeCockpitScreenshotTest` (3), `VolumeCockpitStatesScreenshotTest` (1),
 > `WorkoutCalendarScreenshotTest` (2) og `WorkoutSessionScreenshotTest` (2) uden at genoptage goldens.
 > Jf. `AGENTS.md` genoptages disse ikke automatisk — afventer ejerens beslutning.
+
+
+## Flyttet fra baseline.md 2026-10-28
+
+| 2026-10-26 (bølge 3) | **1260** | 125 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount` + `recordRoborazziDebug` + `verifyRoborazziDebug printTestCount` | Orkestratoren efter 4 grene (bølge 3; +8 mod 1252; `failures=0 errors=0 skipped=2`; 57 goldens optaget: 51 ændrede + 6 nye → 0 af 149). |
+| 2026-10-26 | **1252** | 123 | `./gradlew testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` | Orkestratoren efter 6 grene (bølge 1–2; +52 mod 1200; 0 unit-fejl; 19 goldens optaget #49 → 0). |
+| 2026-10-25 | **1200** | 121 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren efter 16 polish-grene (+99 mod 1101; 0 unit-fejl, 107 røde goldens §3; compile, `assembleDebug`, `designRules` og `checkDesignSync` grønne). |
+| 2026-10-23 | **1101** | 106 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren efter Fase 0 spor C, F (+13: `LoggingRepositoryTest` +7, `WorkoutSessionPageTest` +1, `BackupRepositoryTest` +3, `UserPreferencesRepositoryTest` +2; `failures=0`, 0 ændrede goldens, `results just now`). |
+
+| 2026-10-26 (bølge 3) | **0 / 149** | `./gradlew recordRoborazziDebug` + `verifyRoborazziDebug printTestCount` (`tests=1260 failures=0 skipped=2`) | Bølge 3 (#51 + #55/#57): VolumeBar-kontrast og spor, chip-kant, `KG`→`kg` + sentence case, fælles e1RM-skala; 51 ændrede + 6 nye | næste pixelrunde (numpad-omdesignet, #55) |
+| 2026-10-26 | **0 / 133** | `./gradlew recordRoborazziDebug` + `verifyRoborazziDebug printTestCount` (`tests=1252 failures=0`) | Bølge 1–2 (#49): 13 ændrede + 6 nye (AI-eksport uden sprogvælger, Progress Edit/Bodyweight, cockpit kun trænede muskler, Next session, pre-restore) | næste pixelrunde (3b/4) |
+| 2026-10-25 | **107 / 127** | `verifyDesign` via `testDebugUnitTest` (`1200 tests, 107 failed`, alle screenshot) | 16 polish-grene: tokens/roller, kortflade + `contentColor`, selektionssprog, én talregel, næste-sæt-markør, `.base`-signal, goldens fra 13 spor | re-record efter ejerens gennemgang (`golden-godkendelse`) |
+| 2026-10-22 | **0 / 70** | `./gradlew verifyRoborazziDebug` (`1061 tests, 0 failed`) | `recordRoborazziDebug` (test-JVM crashede efter skrivning af 68 PNG; verify grøn) | hver redesign-flade re-recordes, når dens runde er godkendt |
