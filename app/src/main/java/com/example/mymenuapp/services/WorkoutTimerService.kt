@@ -61,7 +61,7 @@ class WorkoutTimerService : Service() {
         private const val NOTIFICATION_ID = 142
         private const val CHANNEL_ID = "workout_timer_channel"
         private const val MUTE_DURATION_MS = 2500L
-        private const val FINISH_LINGER_MS = 3_000L
+        internal const val FINISH_LINGER_MS = 3_000L
         private const val BEEP_VOLUME = 100
         private const val BEEP_COUNT = 3
         private const val BEEP_DURATION_MS = 200
@@ -108,9 +108,18 @@ class WorkoutTimerService : Service() {
                     updateNotification(state.secondsRemaining, appInForeground = fg)
                 } else if (wasRunning) {
                     wasRunning = false
-                    // "Rest over" stays readable for 3s; +30s inside the window cancels the teardown.
-                    updateNotification(0, appInForeground = fg)
-                    finishedNotification.onFinished()
+                    // A rest started in between owns the service now; onDestroy would stop it.
+                    if (!timerManager.timerState.value.isRunning) {
+                        if (timerManager.hasExpired()) {
+                            // "Rest over" stays readable for 3s; +30s inside the window cancels the teardown.
+                            updateNotification(0, appInForeground = fg)
+                            finishedNotification.onFinished()
+                        } else {
+                            // Skipped or stopped early: no "Rest over" and no 3s window to keep alive.
+                            stopForeground(STOP_FOREGROUND_REMOVE)
+                            stopSelf()
+                        }
+                    }
                 }
             }
         }

@@ -28,6 +28,11 @@ class FinishedRestNotificationTest {
     }
 
     @Test
+    fun `the service keeps the Rest over notification for at least three seconds`() {
+        assertTrue(WorkoutTimerService.FINISH_LINGER_MS >= 3_000L)
+    }
+
+    @Test
     fun `restarting the timer inside the window cancels the teardown`() = runTest {
         var tornDown = false
         var running = false

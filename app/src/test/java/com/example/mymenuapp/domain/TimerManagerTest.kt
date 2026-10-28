@@ -307,6 +307,57 @@ class TimerManagerTest {
     }
 
     @Test
+    fun `a tick that saw expiry cannot stop a timer started while it was deciding`() = runTest {
+        val time = BlockingTimeSource()
+        val manager = timerManager(time)
+        manager.startTimer(5)
+        time.elapsed = 5_000L
+
+        time.arm()
+        val staleTick = launch(Dispatchers.Default) { manager.tick() }
+        assertTrue(time.awaitBlocked())
+
+        manager.startTimer(90)
+        time.release()
+        staleTick.join()
+
+        assertTrue(manager.timerState.value.isRunning)
+        assertEquals(90, manager.timerState.value.secondsRemaining)
+        assertEquals(90_000L, manager.deadline)
+    }
+
+    @Test
+    fun `adding time after the rest ended still gives a full thirty seconds`() = runTest {
+        val time = FakeTimeSource()
+        val manager = timerManager(time)
+        manager.startTimer(5)
+        time.elapsed = 5_000L
+        manager.tick()
+
+        time.elapsed = 7_000L // two seconds into the "Rest over" window
+        manager.addTime(30)
+
+        assertTrue(manager.timerState.value.isRunning)
+        assertEquals(30, manager.timerState.value.secondsRemaining)
+        assertEquals(37_000L, manager.deadline)
+    }
+
+    @Test
+    fun `an expired rest reports expiry while a skipped rest does not`() = runTest {
+        val time = FakeTimeSource()
+        val manager = timerManager(time)
+        manager.startTimer(5)
+        time.elapsed = 5_000L
+        manager.tick()
+        assertTrue(manager.hasExpired())
+
+        manager.startTimer(60)
+        manager.stopTimer()
+
+        assertFalse(manager.hasExpired())
+    }
+
+    @Test
     fun `stopping clears both the state and the persisted deadline`() = runTest {
         val manager = timerManager(FakeTimeSource())
         manager.startTimer(60)

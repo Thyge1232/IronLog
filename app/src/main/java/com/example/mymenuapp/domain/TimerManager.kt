@@ -65,6 +65,10 @@ class TimerManager @Inject constructor(
     fun setActivityVisible(visible: Boolean) { _activityVisible.value = visible }
     private val deadlineElapsedMs = AtomicLong(0L)
 
+    /** True when the last rest ran past its deadline instead of being stopped or skipped. */
+    fun hasExpired(): Boolean =
+        deadlineElapsedMs.get() != 0L && deadlineElapsedMs.get() <= timeSource.elapsedRealtimeMs()
+
     init {
         scope.launch {
             // Stored deadline is wall-clock (survives reboot); the countdown reruns on elapsed
@@ -73,10 +77,12 @@ class TimerManager @Inject constructor(
             if (savedWallClockDeadline != null && savedWallClockDeadline > timeSource.wallClockMs()) {
                 val remainingMs = savedWallClockDeadline - timeSource.wallClockMs()
                 val remainingSeconds = (remainingMs / 1000L).toInt().coerceAtLeast(0)
-                deadlineElapsedMs.set(timeSource.elapsedRealtimeMs() + remainingMs)
-                _timerState.value = TimerState(isRunning = true, secondsRemaining = remainingSeconds)
-                timerGeneration.incrementAndGet()
-                startTicking()
+                synchronized(stateLock) {
+                    deadlineElapsedMs.set(timeSource.elapsedRealtimeMs() + remainingMs)
+                    _timerState.value = TimerState(isRunning = true, secondsRemaining = remainingSeconds)
+                    timerGeneration.incrementAndGet()
+                    startTicking()
+                }
             } else if (savedWallClockDeadline != null) {
                 userPrefsRepository.clearTimerDeadline()
             }
@@ -114,18 +120,19 @@ class TimerManager @Inject constructor(
     }
 
     fun addTime(seconds: Int) {
-        val newRemaining: Int
-        synchronized(stateLock) {
-            deadlineElapsedMs.addAndGet(seconds * 1000L)
-            newRemaining = ((deadlineElapsedMs.get() - timeSource.elapsedRealtimeMs()) / 1000L)
-                .toInt()
-                .coerceAtLeast(0)
+        val newRemaining = synchronized(stateLock) {
+            val now = timeSource.elapsedRealtimeMs()
+            // Never add to a deadline that already passed: "+30s" after expiry is a full 30s from now.
+            val newDeadline = maxOf(now, deadlineElapsedMs.get()) + seconds * 1000L
+            val remaining = ((newDeadline - now) / 1000L).toInt().coerceAtLeast(0)
+            deadlineElapsedMs.set(newDeadline)
             _timerState.value = _timerState.value.copy(
-                secondsRemaining = newRemaining,
+                secondsRemaining = remaining,
                 isRunning = true
             )
             timerGeneration.incrementAndGet()
             startTicking()
+            remaining
         }
         // Persist as wall-clock, matching startTimer — never the raw elapsed-realtime deadline.
         val wallClockDeadline = timeSource.wallClockMs() + newRemaining * 1000L
