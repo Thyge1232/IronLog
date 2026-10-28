@@ -16,11 +16,9 @@ import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.RpeSample
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
-import io.mockk.coAnswers
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
-import io.mockk.firstArg
 import io.mockk.mockk
 import java.time.DayOfWeek
 import java.time.LocalDate
