@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -20,6 +22,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -31,6 +34,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Delete
+import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.ControlOutline
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -43,7 +48,7 @@ enum class NumpadKeyRole { DIGIT, BACKSPACE, STEP, NEXT, DONE }
 
 private val NumpadKeyGap = 8.dp
 
-/** Fire tasterækker plus mellemrum og kant, så overlays reserverer den plads fladerne fylder. */
+/** Fire tasterækker plus kant. Overlays reserverer denne + [NumpadEchoHeight]; 640dp viser stadig én sæt-række (#R3:UX-001a). */
 val NumpadHeight: Dp = PrimaryActionHeight * 4 + NumpadKeyGap * 4 + 32.dp
 
 /** LX25: echo-striben reserveres oven på [NumpadHeight]; højden følger displayLarge + luft, så stor tekst ikke klippes. */
@@ -94,7 +99,7 @@ fun CustomNumpad(
                 .fillMaxWidth()
                 .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp)
         ) {
-            // Cancel står fast i stribens forkant, væk fra taltastaturet og ⌫'s kolonne (B3-06).
+            // Cancel står fast i stribens forkant, væk fra taltastaturet og backspace-kolonnen (B3-06).
             if (config.echoLabel != null || config.onCancel != null) {
                 Row(
                     modifier = Modifier
@@ -109,7 +114,6 @@ fun CustomNumpad(
                     if (config.echoLabel != null) {
                         Text(
                             text = config.echoLabel,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontWeight = FontWeight.Bold,
@@ -118,6 +122,7 @@ fun CustomNumpad(
                         Text(
                             // Em dash when nothing is typed, so the strip keeps its height under the thumb.
                             text = config.echoValue?.ifEmpty { "—" } ?: "—",
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                             style = MaterialTheme.typography.displayLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1
@@ -151,10 +156,10 @@ private fun NumpadKeyGrid(config: NumpadConfig) {
             DigitKey("8", config)
             DigitKey("9", config)
             NumpadButton(
-                text = "⌫",
                 modifier = Modifier.weight(1f),
                 role = NumpadKeyRole.BACKSPACE,
-                contentLabel = "Backspace"
+                contentLabel = "Backspace",
+                icon = Lucide.Delete
             ) { config.onBackspace() }
         }
         NumpadKeyRow {
@@ -287,11 +292,12 @@ private val NumpadKeyRole.touchRole: TouchRole
 
 @Composable
 private fun NumpadButton(
-    text: String,
+    text: String = "",
     modifier: Modifier = Modifier,
     role: NumpadKeyRole = NumpadKeyRole.DIGIT,
-    /** P25: ContentDescription for taster som ⌫ der ikke er selvforklarende tekst. */
+    /** Taster uden selvforklarende tekst (⌫) får en label. */
     contentLabel: String? = null,
+    icon: ImageVector? = null,
     onClick: () -> Unit
 ) {
     val colors = numpadKeyColors(role)
@@ -319,14 +325,23 @@ private fun NumpadButton(
         border = colors.border
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = text,
-                style = textStyle,
-                color = colors.content,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Visible
-            )
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.content,
+                    modifier = Modifier.size(24.dp)
+                )
+            } else {
+                Text(
+                    text = text,
+                    style = textStyle,
+                    color = colors.content,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Visible
+                )
+            }
         }
     }
 }
