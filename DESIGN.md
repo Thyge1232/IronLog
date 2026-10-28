@@ -269,7 +269,7 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 
 - **Forbrugsregel:** vælg trinnet efter funktion, ikke efter størrelse. En indlejret container bruger trinnet under den ydre (overlay 28 → gruppe 16 → handling 12 → input 8), og en knap arver aldrig gruppens trin.
 - **Overlay (fjerde, separat trin):** `SheetShape`/`DialogShape` 28 og `TimerBarShape` 32; `IronLogCompactShape` 6 er kun indre led i knapgrupper, `PillShape` 999 kun periode-/dagvælger.
-- **Kortflade (ét trin, ud over de tre):** `CardShape` 20 (`Theme.kt:317`); `PickerRowShape` er alias for `ActionShape` 12 og bruges af vælger-rækker, der åbner et ark (`EditExerciseScreen.kt:465`).
+- **Kortflade (ét trin, ud over de tre):** `CardShape` 20 (`Theme.kt:293`); `PickerRowShape` er alias for `ActionShape` 12 og bruges af vælger-rækker, der åbner et ark (`EditExerciseScreen.kt:465`).
 - **Touch:** ydre hit-box minimum `48.dp`; `56.dp` på sæt færdigt, steppere, timer-knapper og FAB (`SetRowHeight = 56.dp`, `SecondaryActionHeight = 48.dp`), mens det visuelle indre felt holdes kompakt (`ChipMinHeight = 40.dp`).
 - **Bundpadding:** lister under flydende FAB eller timer-bar har bundpadding = elementets højde + `16.dp`.
 

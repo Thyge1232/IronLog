@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -229,7 +230,7 @@ class DesignSystemScreenshotTest {
 
     // ── The press highlight ──────────────────────────────────────
     // Resting and held per theme: the only thing worth proving is that the press draws.
-    // Step fires on release, so capturing a held state does not change live values.
+    // The sample's callbacks are no-ops, so a hold cannot change the value in the picture.
 
     @Composable
     private fun StepperSample() {

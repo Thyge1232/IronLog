@@ -183,6 +183,18 @@ class IndustrialStepperTest {
     }
 
     @Test
+    fun `afbrudt tryk aendrer ikke vaerdien`() {
+        val value = showPressableCard()
+        val increase = compose.onNodeWithContentDescription("Increase Step")
+        increase.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeByFrame()
+        increase.performTouchInput { cancel() }
+        compose.mainClock.advanceTimeByFrame()
+
+        assertEquals("et afbrudt tryk maa ikke aendre vaerdien", 0, value.intValue)
+    }
+
+    @Test
     fun `langt tryk gentager og slip giver ikke et ekstra trin`() {
         val value = showPressableCard()
         val increase = compose.onNodeWithContentDescription("Increase Step")

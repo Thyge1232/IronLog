@@ -239,11 +239,17 @@ internal fun RepeatablePressBox(
                         }
                         repeated = false
                         pressed = true
-                        val up = waitForUpOrCancellation()
-                        pressed = false
-                        if (up != null && !repeated) {
-                            currentOnStep()
-                            haptic.perform(TouchRole.TICK)
+                        // finally, not a line after the await: a key change on `pointerInput`
+                        // (e.g. the button turning disabled mid-press) cancels this coroutine,
+                        // and a `pressed` left true would keep the repeat loop stepping forever.
+                        try {
+                            val up = waitForUpOrCancellation()
+                            if (up != null && !repeated) {
+                                currentOnStep()
+                                haptic.perform(TouchRole.TICK)
+                            }
+                        } finally {
+                            pressed = false
                         }
                     }
                 }
