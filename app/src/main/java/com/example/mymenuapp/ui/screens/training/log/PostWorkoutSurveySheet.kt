@@ -404,7 +404,7 @@ private fun SegmentedGridCell(
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = if (isSelected) FontWeight(650) else FontWeight.SemiBold
+                    fontWeight = if (isSelected) FontWeight(650) else FontWeight(500)
                 ),
                 color = textColor
             )
