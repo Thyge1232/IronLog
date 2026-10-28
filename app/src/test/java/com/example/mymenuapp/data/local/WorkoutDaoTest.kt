@@ -564,4 +564,43 @@ class WorkoutDaoTest {
         assertEquals(110.0, single ?: 0.0, 0.001)
         assertEquals(110.0, grouped.blockBest1RM, 0.001)
     }
+
+    @Test
+    fun `renumbering closes the gaps in insertion order without moving a set`() = runTest {
+        val workoutId = workout(LocalDate.of(2026, 10, 20))
+        val bench = exercise(workoutId, order = 1)
+        val row = exercise(workoutId, order = 2)
+        listOf(8 to 80.0, 1 to 100.0, 5 to 60.0).forEach { (setNumber, weight) ->
+            dao.insertSetRaw(
+                SetInput(
+                    plannedExerciseId = bench,
+                    setNumber = setNumber,
+                    reps = 5,
+                    weight = weight,
+                    isCompleted = true,
+                    volume = weight * 5,
+                    estimated1RM = 0.0
+                )
+            )
+        }
+        dao.insertSetRaw(
+            SetInput(
+                plannedExerciseId = row,
+                setNumber = 4,
+                reps = 5,
+                weight = 50.0,
+                isCompleted = true,
+                volume = 250.0,
+                estimated1RM = 0.0
+            )
+        )
+
+        dao.renumberSetsForExercise(bench)
+
+        assertEquals(
+            listOf(1 to 80.0, 2 to 100.0, 3 to 60.0),
+            dao.getSetsForExerciseDirect(bench).sortedBy { it.id }.map { it.setNumber to it.weight }
+        )
+        assertEquals(4, dao.getSetsForExerciseDirect(row).single().setNumber)
+    }
 }

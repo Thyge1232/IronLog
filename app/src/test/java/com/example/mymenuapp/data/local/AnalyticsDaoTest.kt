@@ -7,7 +7,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -226,5 +228,47 @@ class AnalyticsDaoTest {
         val real = rows.single { it.exerciseId != null }
         assertEquals(exerciseId, real.baseExerciseId)
         assertEquals(100.0, real.weight ?: 0.0, 0.001)
+    }
+
+    private suspend fun workout(
+        programId: Long,
+        dayId: Long,
+        date: LocalDate,
+        isCompleted: Boolean
+    ): Long = db.workoutDao().insertWorkout(
+        PlannedWorkout(
+            scheduledDate = date,
+            programId = programId,
+            dayId = dayId,
+            dayType = "PUSH",
+            isCompleted = isCompleted
+        )
+    )
+
+    @Test
+    fun `completed session days come from the program that was trained`() = runTest {
+        val program = db.programDao().insertProgram(ProgramTemplate(name = "PPL"))
+        val otherProgram = db.programDao().insertProgram(ProgramTemplate(name = "Old"))
+        val push = db.programDao().insertDay(
+            WorkoutDayTemplate(programId = program, name = "Push", orderIndex = 0)
+        )
+        val pull = db.programDao().insertDay(
+            WorkoutDayTemplate(programId = program, name = "Pull", orderIndex = 1)
+        )
+        val legs = db.programDao().insertDay(
+            WorkoutDayTemplate(programId = otherProgram, name = "Legs", orderIndex = 0)
+        )
+        workout(program, push, LocalDate.of(2026, 3, 2), isCompleted = true)
+        workout(otherProgram, legs, LocalDate.of(2026, 3, 3), isCompleted = true)
+        workout(program, pull, LocalDate.of(2026, 3, 4), isCompleted = true)
+        workout(program, push, LocalDate.of(2026, 3, 5), isCompleted = false)
+        workout(program, push, LocalDate.of(2026, 2, 10), isCompleted = true)
+
+        val days = dao.getCompletedSessionDays(program, LocalDate.of(2026, 3, 1)).first()
+
+        assertEquals(
+            listOf(LocalDate.of(2026, 3, 2) to 0, LocalDate.of(2026, 3, 4) to 1),
+            days.map { it.scheduledDate to it.orderIndex }
+        )
     }
 }
