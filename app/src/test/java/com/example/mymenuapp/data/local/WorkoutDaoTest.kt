@@ -111,6 +111,7 @@ class WorkoutDaoTest {
                 scheduledDate = LocalDate.of(2026, 10, 20),
                 programId = 1L,
                 dayId = 1L,
+                dayType = "PUSH",
                 isCompleted = true,
                 blockType = "ACCUMULATION"
             )
