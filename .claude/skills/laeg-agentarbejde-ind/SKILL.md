@@ -38,6 +38,8 @@ Ved flere grene i samme bølge: flet alle reviewed grene, kør porten én gang. 
 
 Før sletning: `git status --short` i worktreen skal være tom, og reviewer-sessionen skal være afsluttet.
 
+**Opencode-sessioner:** slet rundens egne færdige sessioner (builder, reviewer, verifikator, prøvekørsel) med `opencode session list` → `opencode session delete <id>`, når deres aflevering er læst og gemt; ejerens egne sessioner og kørende sessioner røres ikke (ejer 2026-10-28).
+
 ```bash
 git -C E:/Ironlog worktree remove --force E:/ironlog-<slug>   # afregistrerer; sletning fejler på stier > 260 tegn i build/
 rm -rf /e/ironlog-<slug>; git -C E:/Ironlog worktree prune
