@@ -9,6 +9,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -17,6 +20,7 @@ import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -76,6 +80,34 @@ class CycleStripTest {
             )
         }
     }
+
+    @Test
+    fun `vertical drag over a week does not change the selected week`() {
+        selected.intValue = 0
+        render()
+
+        compose.onNodeWithContentDescription(weekDescription(1))
+            .performTouchInput { swipeUp() }
+
+        assertEquals(0, selected.intValue)
+    }
+
+    @Test
+    fun `horizontal drag over a week changes the selected week`() {
+        selected.intValue = 0
+        render()
+
+        compose.onNodeWithContentDescription(weekDescription(2))
+            .performTouchInput { swipeRight() }
+
+        assertTrue(
+            "vandret drag valgte ikke en anden uge: ${selected.intValue}",
+            selected.intValue >= 2
+        )
+    }
+
+    private fun weekDescription(index: Int) =
+        cycleWeekDescription(CyclePlan.cycle[index], index + 1, CyclePlan.cycle.size)
 
     @Test
     fun `long week chip at font scale 1_3 light`() = capture("cycle-strip-13-light", dark = false)

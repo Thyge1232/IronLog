@@ -4,7 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,7 +91,8 @@ fun CycleStrip(
                     }
                     .pointerInput(cycle.size) {
                         var last = -1
-                        detectDragGestures { change, _ ->
+                        // Kun vandret slop starter drag; lodret drag skal videre til scroll.
+                        detectHorizontalDragGestures { change, _ ->
                             change.consume()
                             val i = indexForX(change.position.x, size.width, cycle.size)
                             if (i != last) {
