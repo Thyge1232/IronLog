@@ -107,13 +107,16 @@ object PlannedVolumeCalculator {
             }
     }
 
-    /** [GATE 2-PORT] 1:1 fra ProgramBuilderScreen.kt:2597; basis-sæt tæller det cellen siger (2af01b1).
-     * volumeMultiplier er død i legacy-kroppen og beholdes kun for signatur-paritet. */
+    /** [GATE 2-PORT] 1:1 fra builder-sheetet; blokmultiplikatoren rammer sæt-kolonnen som målet (#76). */
     internal fun countedSetsFor(
         slot: SlotInput,
         strategy: ProgressionStrategy?,
         volumeMultiplier: Float
     ): Int = Gate2Port.countedSets(slot, strategy, volumeMultiplier)
+
+    /** Blokmultiplikatoren rammer sæt-kolonnen som målet; gulvet på 1 bevarer øvelsen i taper-uger. */
+    private fun scaledSets(declared: Int, volumeMultiplier: Float): Int =
+        if (declared <= 0) 0 else Math.round(declared * volumeMultiplier).coerceAtLeast(1)
 
     private object Gate2Port {
         fun countedSets(slot: SlotInput, strategy: ProgressionStrategy?, volumeMultiplier: Float): Int {
@@ -127,8 +130,9 @@ object PlannedVolumeCalculator {
 
             val declared = slot.declaredSets
             if (!ProgressionEngine.producesBackoffs(strategy)) {
-                // Basis-sæt (STRAIGHT_SETS, NONE) tæller altid det cellen siger.
-                return if (topCounts) declared else 0
+                // Kun slots uden back-offs skaleres; back-offs følger blokken via deres eget antal.
+                val scaled = scaledSets(declared, volumeMultiplier)
+                return if (topCounts) scaled else 0
             }
             // Back-offs floores af ProgressionEngine ved tærsklen, så de tæller altid;
             // kun top-sættet kan falde ud, og det er præcis ét af de genererede sæt.
