@@ -21,6 +21,7 @@ import com.example.mymenuapp.ui.screens.analytics.AiExportScreenContent
 import com.example.mymenuapp.ui.screens.analytics.AiExportUiState
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsUiState
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
+import com.example.mymenuapp.ui.screens.analytics.KeyLiftRow
 import com.example.mymenuapp.ui.screens.analytics.ProgressContent
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -45,22 +46,30 @@ class ShellInsetScreenshotTest {
     private val progressState = AnalyticsUiState(
         selectedPeriod = ChartPeriod.LAST_12_WEEKS,
         today = today,
-        keyLiftPrs = listOf(
-            ActualRepPr(
+        keyLifts = listOf(
+            KeyLiftRow(
                 exerciseId = 1L,
                 exerciseName = "Bench Press",
-                weightKg = 100.0,
-                reps = 8,
-                rpe = 8f,
-                date = today.minusDays(4)
+                topSet = ActualRepPr(
+                    exerciseId = 1L,
+                    exerciseName = "Bench Press",
+                    weightKg = 100.0,
+                    reps = 8,
+                    rpe = 8f,
+                    date = today.minusDays(4)
+                )
             ),
-            ActualRepPr(
+            KeyLiftRow(
                 exerciseId = 2L,
                 exerciseName = "Back Squat",
-                weightKg = 130.0,
-                reps = 6,
-                rpe = 8f,
-                date = today.minusDays(2)
+                topSet = ActualRepPr(
+                    exerciseId = 2L,
+                    exerciseName = "Back Squat",
+                    weightKg = 130.0,
+                    reps = 6,
+                    rpe = 8f,
+                    date = today.minusDays(2)
+                )
             )
         ),
         hardSets = 412,

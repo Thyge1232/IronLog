@@ -21,7 +21,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
@@ -68,6 +67,9 @@ class NumpadFitTest {
     private val topBarHeight = 56.dp       // CompactIndustrialTopBar.kt:40
     private val timerBarHeight = 56.dp     // ScaffoldBars.kt RestTimerBar heightIn(min = 56.dp)
     private val finishBarHeight = 68.dp    // ScaffoldBars.kt FinishWorkoutBar (52 + 8 + 8)
+
+    // WindowInsets-læsning kræver composition, så værdien fanges i render() til brug i assertionen.
+    private var navigationBarInsetDp = 0.dp
 
     private val squatExercise = Exercise(
         id = 1L,
@@ -143,6 +145,7 @@ class NumpadFitTest {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    navigationBarInsetDp = navInset
                     // Real layer: what the app leaves between the top bar and the bars at the bottom.
                     Box(
                         Modifier
@@ -206,10 +209,6 @@ class NumpadFitTest {
         }
     }
 
-    private fun navigationBarInset(): Dp = with(compose.density) {
-        WindowInsets.navigationBars.getBottom(this).toDp()
-    }
-
     private fun assertNumpadClearsThirdSet() {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val numpad = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot()
@@ -219,7 +218,7 @@ class NumpadFitTest {
         val cellInset = (SetRowHeight - (thirdWeightCell.bottom - thirdWeightCell.top)) / 2
         val rowTop = thirdWeightCell.top - cellInset
         val rowBottom = thirdWeightCell.bottom + cellInset
-        val contentBottom = root.bottom - timerBarHeight - finishBarHeight - navigationBarInset()
+        val contentBottom = root.bottom - timerBarHeight - finishBarHeight - navigationBarInsetDp
         val contentTop = topBarHeight
         // Numpad'en dækker indholdsarealet; rækken skal ligge i båndet mellem topbaren og pad'ens overkant.
         val freeBand = numpad.top - contentTop

@@ -1,10 +1,10 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.assertHeightIsAtMost
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.domain.ai.ValidatedAiPatch
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -158,7 +159,8 @@ class AiImportTabTest {
             )
         )
 
-        compose.onNode(hasSetTextAction()).assertHeightIsAtMost(72.dp)
+        val height = compose.onNode(hasSetTextAction()).getUnclippedBoundsInRoot().height
+        assertTrue("the collapsed field is ${height.value}dp tall, expected at most 72dp", height <= 72.dp)
     }
 
     @Test

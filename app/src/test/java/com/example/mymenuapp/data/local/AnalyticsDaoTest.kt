@@ -58,6 +58,7 @@ class AnalyticsDaoTest {
                 scheduledDate = date,
                 programId = 1L,
                 dayId = 1L,
+                dayType = "PUSH",
                 isCompleted = isCompleted
             )
         )
