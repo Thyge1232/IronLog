@@ -66,10 +66,7 @@ class LoggingRepository @Inject constructor(
         }
     }
 
-    /**
-     * Replaces the lift, keeps the prescription. Sets/reps/RPE and the strategy belong to the
-     * program slot; the weight belongs to the lift, so the anchor and the carried targets drop.
-     */
+    /** Replaces the lift, keeps the prescription; the weight belongs to the lift, so it drops. */
     suspend fun swapExerciseInWorkout(
         plannedExerciseId: Long,
         newExerciseId: Long,
