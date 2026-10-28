@@ -57,7 +57,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.ui.components.SetStatus
@@ -372,7 +371,6 @@ fun SetActionPill(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight(650),
-                letterSpacing = 0.5.sp,
                 color = content,
                 maxLines = 1
             )
