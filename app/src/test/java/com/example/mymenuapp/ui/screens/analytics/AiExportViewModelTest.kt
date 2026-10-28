@@ -48,6 +48,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -1130,8 +1131,8 @@ class AiExportViewModelTest {
     }
 }
 
-/** R2-SEC-02: kun CSV-eksporten i cacheDir er eksponeret via file_paths.xml.
- *  Testen bruger den rigtige provider, så en for snæver rod fejler her. */
+/** R2-SEC-02: kun CSV-eksporten i `cacheDir/exports` er eksponeret via file_paths.xml.
+ *  Testen bruger den rigtige provider, så en for snæver rod (CSV) eller en for bred rod (prompt) fejler her. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
 class AiExportCsvFileProviderTest {
@@ -1231,7 +1232,7 @@ class AiExportCsvFileProviderTest {
 
         viewModel.onShareCsvClicked()
 
-        val csv = File(context.cacheDir, "ironlog_export_latest.csv")
+        val csv = File(File(context.cacheDir, "exports"), "ironlog_export_latest.csv")
         assertTrue("the CSV must still be written to the app cache", csv.exists())
         assertTrue(csv.readLines().first().startsWith("date,exercise,setNumber,"))
         assertTrue(
@@ -1244,5 +1245,18 @@ class AiExportCsvFileProviderTest {
         )
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", csv)
         assertEquals("ironlog_export_latest.csv", uri.lastPathSegment)
+    }
+
+    @Test
+    fun `the prompt cache is not exposed through the provider`() {
+        val prompt = File(context.cacheDir, "ironlog_prompt_latest.txt")
+            .apply { writeText("2026-03-02 Back Squat 100 kg") }
+
+        assertThrows(
+            "prompt-cachen maa ikke kunne deles via FileProvider",
+            IllegalArgumentException::class.java
+        ) {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", prompt)
+        }
     }
 }

@@ -281,7 +281,8 @@ class AiExportViewModel @Inject constructor(
                 promptEngine.computeRpeAdherence(samples)?.percent
             }
 
-        val csvFile = File(context.cacheDir, "ironlog_export_latest.csv")
+        val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val csvFile = File(exportDir, "ironlog_export_latest.csv")
         csvFile.bufferedWriter().use { writer ->
             // No trailing `note` column: no screen could write set_inputs.note, so it was always empty.
             writer.write("date,exercise,setNumber,weight,reps,rpe,estimated1RM,volume,sleep,stress,sessionRPE,rpeAdherence,durationMinutes,blockType,weekInBlock\n")
