@@ -11,6 +11,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -265,6 +266,38 @@ class EditExerciseViewModelTest {
         viewModel.setEquipment(EquipmentType.CABLE)
 
         assertEquals("Gym80", viewModel.uiState.value.brand)
+    }
+
+    @Test
+    fun `switching away from machine clears the brand and warns about it`() {
+        viewModel.setEquipment(EquipmentType.MACHINE)
+        viewModel.setBrand("Hammer Strength")
+
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        val state = viewModel.uiState.value
+        assertEquals("", state.brand)
+        assertNotNull(state.noticeMessage)
+    }
+
+    @Test
+    fun `clearing an empty brand does not warn`() {
+        viewModel.setEquipment(EquipmentType.MACHINE)
+
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        assertNull(viewModel.uiState.value.noticeMessage)
+    }
+
+    @Test
+    fun `consuming the brand notice clears it`() {
+        viewModel.setEquipment(EquipmentType.MACHINE)
+        viewModel.setBrand("Hammer Strength")
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        viewModel.consumeNotice()
+
+        assertNull(viewModel.uiState.value.noticeMessage)
     }
 
     @Test

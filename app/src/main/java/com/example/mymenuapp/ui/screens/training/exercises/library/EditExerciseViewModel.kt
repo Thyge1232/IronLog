@@ -34,6 +34,8 @@ data class EditExerciseUiState(
     val isSaving: Boolean = false,
     val originalIsCustom: Boolean = true,
     val isDirty: Boolean = false,
+    /** Én-sigt besked til snackbar, fx når et udstyrsskift rydder brandet. */
+    val noticeMessage: String? = null,
     val showDiscardDialog: Boolean = false,
     val showValidationErrors: Boolean = false,
     val showDeleteDialog: Boolean = false,
@@ -166,16 +168,22 @@ class EditExerciseViewModel @Inject constructor(
             else -> current.preferredIncrementKg
         }
         val isMachineOrCable = newType == EquipmentType.MACHINE || newType == EquipmentType.CABLE
-        val newBrand = if (isMachineOrCable) current.brand else ""
+        val clearsBrand = current.brand.isNotBlank() && !isMachineOrCable
         current.copy(
             equipment = newType,
             preferredIncrementKg = newInc,
             originalPreferredIncrementKg = newType?.defaultIncrementKg()
                 ?: current.originalPreferredIncrementKg,
-            brand = newBrand,
+            brand = if (isMachineOrCable) current.brand else "",
+            noticeMessage = if (clearsBrand) {
+                "Brand cleared: it only applies to Machine or Cable."
+            } else {
+                current.noticeMessage
+            },
             isDirty = true
         )
     }
+    fun consumeNotice() = _uiState.update { it.copy(noticeMessage = null) }
     fun setBrand(brand: String) = _uiState.update { it.copy(brand = brand, isDirty = true) }
 
     fun setPreferredIncrement(increment: Float) = _uiState.update { it.copy(preferredIncrementKg = increment.coerceAtLeast(0.1f), isDirty = true) }

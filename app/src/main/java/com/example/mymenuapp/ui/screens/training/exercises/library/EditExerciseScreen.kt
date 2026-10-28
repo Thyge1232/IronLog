@@ -126,6 +126,12 @@ fun EditExerciseScreen(
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
     }
+    LaunchedEffect(uiState.noticeMessage) {
+        uiState.noticeMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.consumeNotice()
+        }
+    }
 
     BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
 
@@ -334,6 +340,9 @@ fun EditExerciseScreen(
                         }
                     }
 
+                    // #10: brand findes kun på Machine/Cable; vægttrinnet vises for alt undtagen bodyweight.
+                    val showsBrand = uiState.equipment == EquipmentType.MACHINE ||
+                            uiState.equipment == EquipmentType.CABLE
                     if (uiState.equipment != null && uiState.equipment != EquipmentType.BODYWEIGHT) {
                         item(key = "brand_increment") {
                             val incrementDefault = uiState.originalPreferredIncrementKg
@@ -341,22 +350,26 @@ fun EditExerciseScreen(
                                 kotlin.math.abs(uiState.preferredIncrementKg - incrementDefault) > 0.001f
                             val defaultLabel =
                                 if (uiState.brand.isBlank()) "Default" else "Brand default"
-                            FormSection(title = "Brand & increment (optional)") {
-                                BrandSelector(
-                                    selectedBrand = uiState.brand,
-                                    onPick = {
-                                        haptic.perform(TouchRole.TICK)
-                                        viewModel.setBrand(it)
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(Modifier.height(16.dp))
-                                Text(
-                                    text = "Weight step",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(Modifier.height(8.dp))
+                            FormSection(
+                                title = if (showsBrand) "Brand & increment (optional)" else "Weight step"
+                            ) {
+                                if (showsBrand) {
+                                    BrandSelector(
+                                        selectedBrand = uiState.brand,
+                                        onPick = {
+                                            haptic.perform(TouchRole.TICK)
+                                            viewModel.setBrand(it)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Spacer(Modifier.height(16.dp))
+                                    Text(
+                                        text = "Weight step",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                }
                                 IncrementSelector(
                                     value = uiState.preferredIncrementKg,
                                     onValueChange = viewModel::setPreferredIncrement
