@@ -63,7 +63,7 @@ class AnalyticsRepositoryTest {
     fun `a rep count logged at several RPEs contributes its best e1RM, not its first row`() = runTest {
         // getRepMaxCandidates groups by reps AND rpe now, so one rep count can return several
         // rows. The old `find` took whichever came first.
-        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
             AnalyticsDao.RepMaxCandidate(reps = 3, maxWeight = 80.0, rpe = null, maxE1RM = 0.0),
             AnalyticsDao.RepMaxCandidate(reps = 3, maxWeight = 94.44, rpe = null, maxE1RM = 0.0)
         )
@@ -73,7 +73,7 @@ class AnalyticsRepositoryTest {
 
     @Test
     fun `the heaviest single wins across RPE variants of one rep`() = runTest {
-        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
             AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 140.0, rpe = 8f, maxE1RM = 0.0),
             AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 150.0, rpe = 10f, maxE1RM = 0.0)
         )
@@ -83,14 +83,14 @@ class AnalyticsRepositoryTest {
 
     @Test
     fun `no rep-max candidates returns null`() = runTest {
-        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns emptyList()
+        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns emptyList()
 
         assertNull(repository.getActualPR(1L))
     }
 
     @Test
     fun `a true 1-rep-max candidate with real weight is used directly, not the e1RM formula`() = runTest {
-        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
             AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 150.0, rpe = 9.5f, maxE1RM = 0.0)
         )
 
@@ -99,7 +99,7 @@ class AnalyticsRepositoryTest {
 
     @Test
     fun `a 1-rep candidate with no real weight falls through to the e1RM calculation`() = runTest {
-        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
             AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 0.0, rpe = null, maxE1RM = 0.0),
             // 94.44kg @ 3 reps, no RPE -> Brzycki e1RM == 100.0 exactly.
             AnalyticsDao.RepMaxCandidate(reps = 3, maxWeight = 94.44, rpe = null, maxE1RM = 0.0)
@@ -110,7 +110,7 @@ class AnalyticsRepositoryTest {
 
     @Test
     fun `the best e1RM among 2-to-5 rep candidates wins`() = runTest {
-        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
             AnalyticsDao.RepMaxCandidate(reps = 2, maxWeight = 50.0, rpe = null, maxE1RM = 0.0),  // low e1RM
             AnalyticsDao.RepMaxCandidate(reps = 5, maxWeight = 88.88, rpe = null, maxE1RM = 0.0)  // -> 100.0
         )
@@ -123,7 +123,7 @@ class AnalyticsRepositoryTest {
         // R2: the window was 2..5, which made this a fourth definition of "PR" on one screen —
         // Recent PRs counted 1..12, the curve counted anything. A set at eight reps is inside the
         // range the app calls reliable, so it is a PR candidate like any other.
-        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
             AnalyticsDao.RepMaxCandidate(reps = 8, maxWeight = 80.0, rpe = null, maxE1RM = 0.0)
         )
 
@@ -138,7 +138,7 @@ class AnalyticsRepositoryTest {
     fun `no set inside the ceiling means no PR, not the stored column`() = runTest {
         // R2's guard: the stub is deliberately generous, so reinstating the stored-column
         // fallback fails this test.
-        coEvery { analyticsDao.getRepMaxCandidates(1L) } returns listOf(
+        coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
             AnalyticsDao.RepMaxCandidate(reps = 15, maxWeight = 80.0, rpe = null, maxE1RM = 0.0)
         )
 

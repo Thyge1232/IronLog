@@ -5,7 +5,7 @@ import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
 object AnalyticsCalculator {
     // #17: e1RM comparisons are gated on OneRMCalculator's reliable range; `prsBroken` comes
     // from ExerciseWithSets.isPrInSession and stays ungated.
-    private const val E1RM_RELIABLE_REP_CEILING = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
+
     data class SessionSummary(
         val durationMinutes: Long,
         val totalTonnage: Double,
@@ -78,7 +78,6 @@ object AnalyticsCalculator {
             // out here, in AiReportEngine and in the CSV export, and the three had drifted apart.
 
             var sessionMaxE1RM = 0.0
-            var topSetReps = 0
 
             completedSets.forEach { set ->
                 if (set.updatedAt > 0L && (firstLoggedAt == null || set.updatedAt < firstLoggedAt!!)) {
@@ -103,16 +102,16 @@ object AnalyticsCalculator {
                     if (kotlin.math.abs(signed) < 0.001f) compliantSets++
                 }
 
-                if (set.estimated1RM > sessionMaxE1RM) {
+                if (OneRMCalculator.isReliableSet(set.weight, set.reps) &&
+                    set.estimated1RM > sessionMaxE1RM
+                ) {
                     sessionMaxE1RM = set.estimated1RM
-                    topSetReps = set.reps
                 }
             }
 
             if (item.isPrInSession) prCount++
 
-            val e1RMReliable = topSetReps in 1..E1RM_RELIABLE_REP_CEILING
-            if (sessionMaxE1RM > 0.0 && item.historicalBest1RM > 0.0 && e1RMReliable) {
+            if (sessionMaxE1RM > 0.0 && item.historicalBest1RM > 0.0) {
                 hasComparable = true
                 val delta = sessionMaxE1RM - item.historicalBest1RM
                 val name = item.template?.name
@@ -127,7 +126,7 @@ object AnalyticsCalculator {
             }
 
             val blockBest = blockPRs[item.exercise.exerciseId]
-            if (blockBest != null && blockBest > 0.0 && sessionMaxE1RM > 0.0 && e1RMReliable) {
+            if (blockBest != null && blockBest > 0.0 && sessionMaxE1RM > 0.0) {
                 anyBlockComparable = true
                 val delta = sessionMaxE1RM - blockBest
                 val name = item.template?.name ?: "Exercise"

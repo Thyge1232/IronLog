@@ -165,20 +165,8 @@ class AnalyticsCalculatorTest {
         assertTrue(summary.hasRpeData)
     }
 
-    /**
-     * Reversed 2026-08-12. This test used to assert the opposite — that an auto-generated set
-     * never enters RPE compliance — and that was measuring the wrong population twice over.
-     *
-     * A back-off the lifter performed is training at a programmed load, and it is the set most
-     * likely to *miss* its target, so excluding it flattered the figure: overshoot every back-off
-     * and still read 100% compliant. The calculator right below already computes a separate
-     * expected RPE for back-offs (`if (hasBackoffs && setNumber > 1) backoffRpe`), which was dead
-     * code for precisely the sets it was written for.
-     *
-     * The flag never meant "the app made this up"; it means "the app drew this row first". An
-     * untouched preview is excluded by isCompleted, which is what the old rule was reaching for.
-     * Same reasoning as B7's hard-set change — see HardSetConstants.
-     */
+    /** The flag means "the app drew this row first", not "the app made it up"; an untouched
+     *  preview is excluded by isCompleted. Same reasoning as B7's hard-set change. */
     @Test
     fun `a performed back-off is judged on its own target, not excluded`() {
         val strategy = ProgressionStrategy.RpeAuto(targetRpe = 8.0f)
@@ -518,9 +506,8 @@ class AnalyticsCalculatorTest {
     }
 
     // ── Duration vs the previous session on the same program day ──
-    //
-    // The Duration tile was the only KPI on the post-session report with no comparison at all,
-    // while IntrinsicSize.Max stretched it to the height of the five-row Volume tile beside it.
+    // The Duration tile was the only KPI with no comparison, while Max stretched it to the
+    // height of the five-row Volume tile beside it.
 
     private fun durationSummary(
         startMinutesAgo: Long,

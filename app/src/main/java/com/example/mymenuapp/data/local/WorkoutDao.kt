@@ -575,24 +575,28 @@ ORDER BY s.setNumber ASC
     suspend fun getSessionStats(workoutIds: List<Long>): List<SessionStatsRow>
 
     // PR-01: RPE is not required. `excludeWorkoutId` is mandatory — sets persist as logged, so
-    // without it the record already contains today's work. Rep ceiling matches PrCalculator.
+    // without it the record already contains today's work. Same rep ceiling as PrCalculator and
+    // the same legacy exemption as Analytics: imported history was never "completed" here.
     @Query("""
     SELECT
     pe.exerciseId,
     MAX(s.estimated1RM) as personalRecord
     FROM set_inputs s
     JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
+    JOIN planned_workouts pw ON pe.workoutId = pw.id
     WHERE pe.exerciseId IN (:exerciseIds)
     AND s.isCompleted = 1
     AND s.estimated1RM > 0
     AND s.reps BETWEEN 1 AND :repCeiling
     AND pe.isDeleted = 0
     AND pe.workoutId != :excludeWorkoutId
+    AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
     GROUP BY pe.exerciseId
     """)
     suspend fun getPersonalRecordsForExercises(
         exerciseIds: List<Long>,
         excludeWorkoutId: Long,
+        legacyCutoff: LocalDate,
         repCeiling: Int = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
     ): List<ExercisePR>
 

@@ -23,6 +23,8 @@ class WorkoutDaoTest {
     private lateinit var db: AppDatabase
     private lateinit var dao: WorkoutDao
 
+    private val importCutoff: LocalDate = LocalDate.of(2026, 4, 23)
+
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -109,7 +111,7 @@ class WorkoutDaoTest {
         prSet(bench, reps = 1, weight = 130.0, estimated1RM = 130.0)
         prSet(bench, reps = 15, weight = 115.0, estimated1RM = 163.7)
 
-        val pr = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT).single()
+        val pr = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT, importCutoff).single()
 
         assertEquals(130.0, pr.personalRecord, 0.001)
     }
@@ -142,9 +144,19 @@ class WorkoutDaoTest {
         val open = openWorkout(LocalDate.of(2026, 10, 21))
         prSet(exercise(open, order = 1), reps = 3, weight = 140.0, estimated1RM = 154.0)
 
-        val pr = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT).single()
+        val pr = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT, importCutoff).single()
 
         assertEquals(116.7, pr.personalRecord, 0.001)
+    }
+
+    @Test
+    fun `a workout before the import cutoff sets a record without a completed flag`() = runTest {
+        val legacy = openWorkout(LocalDate.of(2026, 3, 10))
+        prSet(exercise(legacy, order = 1), reps = 5, weight = 100.0, estimated1RM = 110.0)
+
+        val pr = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT, importCutoff).single()
+
+        assertEquals(110.0, pr.personalRecord, 0.001)
     }
 
     @Test

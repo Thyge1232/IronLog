@@ -434,7 +434,7 @@ class LoggingRepository @Inject constructor(
                         val finalWeight = baseWeight
                         val finalReps = progressionReps
                         val finalRpe = progressionRpe
-                        val metrics = SetMetricsCalculator.calculate(finalWeight, finalReps)
+                        val metrics = SetMetricsCalculator.calculate(finalWeight, finalReps, finalRpe)
                         setsToInsert.add(
                             SetInput(
                                 plannedExerciseId = peId,
@@ -590,7 +590,7 @@ class LoggingRepository @Inject constructor(
         excludeWorkoutId: Long
     ): Map<Long, Double> =
         withContext(ioDispatcher) {
-            workoutDao.getPersonalRecordsForExercises(exerciseIds, excludeWorkoutId)
+            workoutDao.getPersonalRecordsForExercises(exerciseIds, excludeWorkoutId, IMPORT_CUTOFF)
                 .associate { it.exerciseId to it.personalRecord }
         }
 
