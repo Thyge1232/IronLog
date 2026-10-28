@@ -820,6 +820,9 @@ class WorkoutSessionViewModelTest {
         viewModel.onNumpadNext(day)
         settle()
 
+        val logged = viewModel.state.value.pageCache[day]!!.exercises.single().sets.single()
+        assertEquals("only the re-log is skipped; a new RPE is still committed", 9.5f, logged.rpe)
+        coVerify { loggingRepository.updateSetAtomically(1000L, any(), any(), 9.5f) }
         coVerify(exactly = 0) { loggingRepository.updateSetCompleted(any(), any()) }
         assertFalse(
             "re-logging the last set must not offer the survey again",
