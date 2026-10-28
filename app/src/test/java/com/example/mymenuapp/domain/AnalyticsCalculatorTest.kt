@@ -269,6 +269,26 @@ class AnalyticsCalculatorTest {
     }
 
     @Test
+    fun `a high-rep burnout cannot outrank a reliable top set`() {
+        // 85x16 carries the higher stored e1RM but sits above the 12-rep ceiling, so it must
+        // neither become the session's top set nor hide the valid 100x5 record.
+        val exercise = testExerciseWithSets(
+            isPrInSession = true,
+            historicalBest1RM = 110.0,
+            sets = listOf(
+                testSet(reps = 5, weight = 100.0, estimated1RM = 116.7, setNumber = 1),
+                testSet(reps = 16, weight = 85.0, estimated1RM = 136.0, setNumber = 2)
+            )
+        )
+
+        val summary = AnalyticsCalculator.calculateSessionSummary(exercises = listOf(exercise), startTimeMillis = 0L)
+
+        assertEquals("Bench Press", summary.topLiftName)
+        assertEquals(6.7, summary.topLiftDelta!!, 0.001)
+        assertEquals(1, summary.prsBroken)
+    }
+
+    @Test
     fun `top lift prefers the best positive delta over any negative deltas`() {
         val squat = testExerciseWithSets(
             exerciseId = 1L,

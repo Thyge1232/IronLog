@@ -47,6 +47,16 @@ class WorkoutDaoTest {
         )
     )
 
+    private suspend fun openWorkout(date: LocalDate): Long = dao.insertWorkout(
+        PlannedWorkout(
+            scheduledDate = date,
+            programId = 1L,
+            dayId = 1L,
+            dayType = null,
+            isCompleted = false
+        )
+    )
+
     private suspend fun exercise(workoutId: Long, order: Int, isDeleted: Boolean = false): Long =
         dao.insertExercise(
             PlannedExercise(
@@ -123,6 +133,18 @@ class WorkoutDaoTest {
         val blockPr = dao.getBlockPRForExercise(1L, "ACCUMULATION")
 
         assertEquals(130.0, blockPr ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun `an unfinished workout cannot set a personal record`() = runTest {
+        val finished = workout(LocalDate.of(2026, 10, 20))
+        prSet(exercise(finished, order = 1), reps = 5, weight = 100.0, estimated1RM = 116.7)
+        val open = openWorkout(LocalDate.of(2026, 10, 21))
+        prSet(exercise(open, order = 1), reps = 3, weight = 140.0, estimated1RM = 154.0)
+
+        val pr = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT).single()
+
+        assertEquals(116.7, pr.personalRecord, 0.001)
     }
 
     @Test
