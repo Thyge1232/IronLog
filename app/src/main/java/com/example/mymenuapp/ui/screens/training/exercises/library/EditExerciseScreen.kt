@@ -80,7 +80,6 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Tag
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.X
 import kotlinx.collections.immutable.toImmutableList
@@ -519,10 +518,9 @@ fun EditExerciseScreen(
                 header = {
                     IronLogSheetHeader(
                         onClose = { sheetExpanded = false },
-                        icon = Lucide.Tag,
                         closeContentDescription = "Close brand picker"
                     ) {
-                        Text(text = "Brand", modifier = Modifier.weight(1f))
+                        Text(text = "Choose brand", modifier = Modifier.weight(1f))
                     }
                 }
             ) {

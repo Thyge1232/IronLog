@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
@@ -9,6 +11,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,6 +72,58 @@ class BrandPickerScreenshotTest {
         }
         compose.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/$name.png")
+    }
+
+    private fun render(isSelecting: Boolean, onSelectVariant: (Long) -> Unit = {}) {
+        compose.setContent {
+            IronLogTheme {
+                BrandPickerBottomSheet(
+                    group = group,
+                    favoriteIds = setOf(5L),
+                    isSelecting = isSelecting,
+                    isSingleSelect = false,
+                    selectedIds = setOf(5L),
+                    onSelectVariant = onSelectVariant,
+                    onToggleFavorite = {},
+                    onEditVariant = {},
+                    onDeleteVariant = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `the sheet splits favorites from all brands`() {
+        render(isSelecting = true)
+
+        compose.onNodeWithText("FAVORITES").assertExists()
+        compose.onNodeWithText("ALL BRANDS").assertExists()
+    }
+
+    @Test
+    fun `the weight step is part of the clickable row`() {
+        var selectedId: Long? = null
+        render(isSelecting = true, onSelectVariant = { selectedId = it })
+
+        compose.onNodeWithText("Machine · 1.25 kg").performClick()
+
+        assertEquals(6L, selectedId)
+    }
+
+    @Test
+    fun `selecting mode tells the lifter that a tap picks the brand`() {
+        render(isSelecting = true)
+
+        compose.onNodeWithText("Machine · tap one or more brands").assertExists()
+    }
+
+    @Test
+    fun `browse mode tells the lifter that a tap opens the exercise`() {
+        render(isSelecting = false)
+
+        compose.onNodeWithText("Machine · tap a brand to open the exercise").assertExists()
     }
 
     @Test
