@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.ExperimentalTextApi
@@ -80,9 +79,6 @@ val NavigationBlueDark = Color(0xFF9DBAD8)
 
 val navigationBlue: Color
     @Composable get() = if (isDark) NavigationBlueDark else NavigationBlueLight
-
-val activeCell: Color
-    @Composable get() = MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.16f else 0.10f)
 
 private val LightColorScheme = lightColorScheme(
     // Primær handling = fuld mætning (docs/redesign/owner_decisions.md #37).
@@ -169,8 +165,37 @@ private fun ironLogTypography(grade: Int): Typography {
     val label = text
     val headline = robotoFlex(120, grade)
     val headlineTight = robotoFlex(115, grade)
-    val activeCell = robotoFlex(118, grade)
+    val activeCellFamily = robotoFlex(118, grade)
     val timer = robotoFlex(130, grade)
+    // Slots der deler én visuel rolle deler også én TextStyle (R3:DS-001b1).
+    val bodyLargeStyle = TextStyle(
+        fontFamily = text,
+        fontWeight = FontWeight(500),
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        fontFeatureSettings = "tnum"
+    )
+    val bodySmallStyle = TextStyle(
+        fontFamily = text,
+        fontWeight = FontWeight(500),
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontFeatureSettings = "tnum"
+    )
+    val labelLargeStyle = TextStyle(
+        fontFamily = label,
+        fontWeight = FontWeight(650),
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontFeatureSettings = "tnum"
+    )
+    val labelMediumStyle = TextStyle(
+        fontFamily = label,
+        fontWeight = FontWeight(650),
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontFeatureSettings = "tnum"
+    )
     return Typography(
         displayLarge = TextStyle(
             fontFamily = timer,
@@ -180,7 +205,7 @@ private fun ironLogTypography(grade: Int): Typography {
             fontFeatureSettings = "tnum"
         ),
         displayMedium = TextStyle(
-            fontFamily = activeCell,
+            fontFamily = activeCellFamily,
             fontWeight = FontWeight(800),
             fontSize = 24.sp,
             lineHeight = 28.sp,
@@ -221,63 +246,14 @@ private fun ironLogTypography(grade: Int): Typography {
             lineHeight = 24.sp,
             fontFeatureSettings = "tnum"
         ),
-        titleMedium = TextStyle(
-            fontFamily = text,
-            fontWeight = FontWeight(500),
-            fontSize = 16.sp,
-            lineHeight = 24.sp,
-            fontFeatureSettings = "tnum"
-        ),
-        titleSmall = TextStyle(
-            fontFamily = label,
-            fontWeight = FontWeight(650),
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            fontFeatureSettings = "tnum"
-        ),
-        bodyLarge = TextStyle(
-            fontFamily = text,
-            fontWeight = FontWeight(500),
-            fontSize = 16.sp,
-            lineHeight = 24.sp,
-            fontFeatureSettings = "tnum"
-        ),
-        bodyMedium = TextStyle(
-            fontFamily = text,
-            fontWeight = FontWeight(500),
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            fontFeatureSettings = "tnum"
-        ),
-        bodySmall = TextStyle(
-            fontFamily = text,
-            fontWeight = FontWeight(500),
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
-            fontFeatureSettings = "tnum"
-        ),
-        labelLarge = TextStyle(
-            fontFamily = label,
-            fontWeight = FontWeight(650),
-            fontSize = 14.sp,
-            lineHeight = 20.sp,
-            fontFeatureSettings = "tnum"
-        ),
-        labelMedium = TextStyle(
-            fontFamily = label,
-            fontWeight = FontWeight(650),
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            fontFeatureSettings = "tnum"
-        ),
-        labelSmall = TextStyle(
-            fontFamily = label,
-            fontWeight = FontWeight(650),
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            letterSpacing = 0.04.em,
-            fontFeatureSettings = "tnum"
-        )
+        titleMedium = bodyLargeStyle,
+        titleSmall = labelLargeStyle,
+        bodyLarge = bodyLargeStyle,
+        bodyMedium = bodySmallStyle,
+        bodySmall = bodySmallStyle,
+        labelLarge = labelLargeStyle,
+        labelMedium = labelMediumStyle,
+        labelSmall = labelMediumStyle.copy(letterSpacing = 0.04.em)
     )
 }
 
@@ -313,7 +289,7 @@ val SetCellShape = InputShape
 val TimerBarShape = RoundedCornerShape(32.dp)
 val SheetGutter = 20.dp
 
-// Kortflader: fliser 20, fuldbredde containere 24. Vælger-rækker åbner et ark, ikke et felt.
+// Kortflade: fliser 20. Vælger-rækker åbner et ark, ikke et felt.
 val CardShape = RoundedCornerShape(20.dp)
 val PickerRowShape = ActionShape
 
@@ -332,10 +308,9 @@ val SheetScrim: Color
 
 val PrimaryActionHeight = 56.dp
 val SecondaryActionHeight = 48.dp
-val CellHeight = 44.dp
 val SetRowHeight = 56.dp
 val CollapsedExerciseCardHeight = 64.dp
-val ChipMinHeight = 38.dp
+val ChipMinHeight = 40.dp
 
 const val HighlightAlpha = 0.15f
 
@@ -345,25 +320,15 @@ const val PressedStateAlpha = 0.50f
 /** Alfa til foreslåede placeholder-værdier (sikrer ≥4.5:1 kontrast). */
 const val PlaceholderAlpha = 0.65f
 
-/** Alfa til hviledags-dash i datostrippen (sikrer ≥4.5:1 kontrast). */
-val RestDayMarkerAlpha: Float
-    @Composable get() = if (isDark) 0.85f else 0.77f
-
 
 val ScreenPadding = 16.dp
 val SheetPadding = 20.dp
-val DialogPadding = 24.dp
 val EmptyStatePadding = 32.dp
 val BottomBarPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
-val SheetFooterPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 16.dp)
 val AccentBarWidth = 4.dp
-val RowPaddingCompact = 8.dp
 
 
 val CardHairline: Color
-    @Composable get() = MaterialTheme.colorScheme.outlineVariant
-
-val DividerHairline: Color
     @Composable get() = MaterialTheme.colorScheme.outlineVariant
 
 val ControlBorder: Color
@@ -385,9 +350,11 @@ val SelectedOutline: Color
 val CardBorder: Color
     @Composable get() = MaterialTheme.colorScheme.outlineVariant
 
-// #C62828: 5,62:1 med hvid; 3,28:1 mod mørk surface; 2,53:1 mod mørk dialogflade (surfaceContainerHigh).
-val DestructiveFill = Color(0xFFC62828)
-val OnDestructiveFill = Color.White
+// #76: #C62828 lyst / #EF5350 mørkt; tekst #FFFFFF / #1C2026 (4,08:1 mod surfaceContainerHigh, 4,69:1).
+val DestructiveFill: Color
+    @Composable get() = if (isDark) Color(0xFFEF5350) else Color(0xFFC62828)
+val OnDestructiveFill: Color
+    @Composable get() = if (isDark) Color(0xFF1C2026) else Color.White
 
 val WarningIndicator: Color
     @Composable get() = warning
@@ -400,9 +367,6 @@ val CardShadowElevation: Dp
 
 val TextBlue: Color
     @Composable get() = MaterialTheme.colorScheme.onPrimaryContainer
-
-val PureWhite: Color
-    @Composable get() = MaterialTheme.colorScheme.onTertiary
 
 
 /** Subtil 1dp overkant på sticky bund-bars i begge temaer. */
@@ -422,14 +386,7 @@ fun Modifier.footerTopEdge(): Modifier {
 }
 
 
-val LogoTile: Color
-    @Composable get() = MaterialTheme.colorScheme.primary
-
-
 val IronLogCompactShape = RoundedCornerShape(6.dp)
-
-val NeutralActionContainer: Color
-    @Composable get() = MaterialTheme.colorScheme.secondaryContainer
 
 val SignalGreenOnTint: Color
     @Composable get() = MaterialTheme.colorScheme.onTertiaryContainer
@@ -486,34 +443,6 @@ fun signalPalette(role: SignalRole): SignalPalette = when (role) {
         onTint = MaterialTheme.colorScheme.onSurfaceVariant,
         border = ControlBorder
     )
-}
-
-@Composable
-fun volumeRampColor(progress: Float): Color {
-    val scheme = MaterialTheme.colorScheme
-    val low = scheme.error
-    val mid = warning
-    val high = scheme.tertiary
-    return when {
-        progress <= 0f -> scheme.onSurface.copy(alpha = 0.7f)
-        progress > 1.3f -> warning
-        progress < 0.5f -> lerp(low, mid, progress * 2f)
-        else -> lerp(mid, high, ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f))
-    }
-}
-
-/** Farve for muskel-heatmap celle baseret på [intensity]. */
-@Composable
-fun heatRampColor(intensity: Float, emptyColor: Color): Color {
-    val scheme = MaterialTheme.colorScheme
-    val low = scheme.error
-    val mid = warning
-    val high = scheme.tertiary
-    return when {
-        intensity <= 0f -> emptyColor
-        intensity < 0.5f -> lerp(low, mid, intensity * 2f)
-        else -> lerp(mid, high, (intensity - 0.5f) * 2f)
-    }
 }
 
 fun signalRoleForDelta(delta: Double, higherIsBetter: Boolean = true): SignalRole = when {
