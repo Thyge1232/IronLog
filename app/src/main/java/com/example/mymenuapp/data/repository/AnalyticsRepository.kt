@@ -2,7 +2,6 @@ package com.example.mymenuapp.data.repository
 
 import androidx.compose.runtime.Immutable
 import com.example.mymenuapp.data.local.AnalyticsDao
-import com.example.mymenuapp.data.local.BlockSetRow
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.local.DailyRawSet
 import com.example.mymenuapp.data.local.ExerciseAggregate
@@ -163,7 +162,7 @@ class AnalyticsRepository @Inject constructor(
         start: LocalDate,
         end: LocalDate
     ): List<Pair<Long, Int>> = withContext(ioDispatcher) {
-        analyticsDao.getExerciseFrequenciesInPeriod(start, end)
+        analyticsDao.getExerciseFrequenciesInPeriod(start, end, IMPORT_CUTOFF)
             .map { it.exerciseId to it.sessionCount }
     }
 
@@ -192,7 +191,7 @@ class AnalyticsRepository @Inject constructor(
 
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
-        return analyticsDao.getCompletedSetsSince(exerciseId, startDate)
+        return analyticsDao.getCompletedSetsSince(exerciseId, startDate, IMPORT_CUTOFF)
             .map { it.toSession1RMPoints() }.flowOn(ioDispatcher)
     }
 
@@ -213,20 +212,35 @@ class AnalyticsRepository @Inject constructor(
                 rows.map { BodyweightReading(it.scheduledDate, it.bodyweightKg.toFloat()) }
             }.flowOn(ioDispatcher)
 
+    /** The weigh-in already logged on [date], so the sheet can show it before it is replaced. */
+    suspend fun getBodyweightOn(date: LocalDate): Double? = withContext(ioDispatcher) {
+        analyticsDao.getBodyweightOn(date)
+    }
+
+    /** Newest weigh-in on or before [today], for the sheet's "last" line. */
+    suspend fun getLatestWeighIn(today: LocalDate): BodyweightReading? = withContext(ioDispatcher) {
+        analyticsDao.getLatestWeighIn(today)
+            ?.let { BodyweightReading(it.scheduledDate, it.bodyweightKg.toFloat()) }
+    }
+
+    /** A weigh-in is never a completed session: logging one may create an unfinished REST row. */
     suspend fun logBodyweight(date: LocalDate, weightKg: Double) = withContext(ioDispatcher) {
-        val existing = workoutDao.getAnyWorkoutForDate(date)
-        if (existing != null) {
-            workoutDao.updateBodyweight(existing.id, weightKg)
-        } else {
-            val newWorkout = PlannedWorkout(
-                scheduledDate = date,
-                bodyweightKg = weightKg,
-                isCompleted = false,
-                programId = 0L,
-                dayId = 0L,
-                dayType = "REST"
-            )
-            workoutDao.insertWorkout(newWorkout)
+        // The sheet stops its date arrow at today; a direct call must not write the future either.
+        if (!date.isAfter(LocalDate.now())) {
+            val existing = workoutDao.getAnyWorkoutForDate(date)
+            if (existing != null) {
+                workoutDao.updateBodyweight(existing.id, weightKg)
+            } else {
+                val newWorkout = PlannedWorkout(
+                    scheduledDate = date,
+                    bodyweightKg = weightKg,
+                    isCompleted = false,
+                    programId = 0L,
+                    dayId = 0L,
+                    dayType = "REST"
+                )
+                workoutDao.insertWorkout(newWorkout)
+            }
         }
     }
 
@@ -245,7 +259,7 @@ class AnalyticsRepository @Inject constructor(
         weekEnd: LocalDate = weekStart.plusDays(6)
     ): Flow<List<MuscleVolumeStats>> {
         // 🔥 Eliminerer combine med allExercises. SQL JOIN'et håndterer relationen.
-        return analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd).map { sets ->
+        return analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd, IMPORT_CUTOFF).map { sets ->
             val accumulator = mutableMapOf<MuscleGroup, MuscleStatsAccumulator>()
 
             sets.forEach { set ->
@@ -303,7 +317,8 @@ class AnalyticsRepository @Inject constructor(
             exerciseIds = exerciseIds.toList(),
             start = start,
             end = end,
-            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
+            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING,
+            legacyCutoff = IMPORT_CUTOFF
         )
             .groupBy { it.exerciseId }
             .mapValues { (_, rows) ->
@@ -328,7 +343,8 @@ class AnalyticsRepository @Inject constructor(
             exerciseIds = ids,
             start = LocalDate.of(2000, 1, 1),
             end = LocalDate.now(),
-            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
+            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING,
+            legacyCutoff = IMPORT_CUTOFF
         ).map {
             PrCalculator.SetRow(
                 exerciseId = it.exerciseId,
@@ -356,7 +372,7 @@ class AnalyticsRepository @Inject constructor(
     /** Completed sets with the RPE they were programmed at, resolved here via
      *  `ProgressionEngine.targetRpeForSet` from the slot's strategy and the set's position. */
     fun getRpeSamples(start: LocalDate, end: LocalDate): Flow<List<RpeSample>> =
-        analyticsDao.getRpeAdherenceRows(start, end)
+        analyticsDao.getRpeAdherenceRows(start, end, IMPORT_CUTOFF)
             .map { rows ->
                 rows.map { row ->
                     val strategy = parseStrategy(row.progressionStrategyJson)
@@ -426,13 +442,7 @@ class AnalyticsRepository @Inject constructor(
     suspend fun getRawPrSetsForExercises(exerciseIds: List<Long>): List<RawPrSet> =
         withContext(ioDispatcher) {
             if (exerciseIds.isEmpty()) emptyList()
-            else analyticsDao.getRawPrSetsForExercises(exerciseIds)
-        }
-
-    suspend fun getBlockSetsForExercises(exerciseIds: List<Long>): List<BlockSetRow> =
-        withContext(ioDispatcher) {
-            if (exerciseIds.isEmpty()) emptyList()
-            else analyticsDao.getBlockSetsForExercises(exerciseIds)
+            else analyticsDao.getRawPrSetsForExercises(exerciseIds, IMPORT_CUTOFF)
         }
 
 }

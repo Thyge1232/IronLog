@@ -181,4 +181,15 @@ class AnalyticsRepositoryTest {
         assertFalse(inserted.isCompleted)
         assertEquals("REST", inserted.dayType)
     }
+
+    @Test
+    fun `a weigh-in on a future date is not written`() = runTest {
+        val future = LocalDate.now().plusDays(1)
+
+        repository.logBodyweight(future, 80.0)
+
+        coVerify(exactly = 0) { workoutDao.getAnyWorkoutForDate(any()) }
+        coVerify(exactly = 0) { workoutDao.updateBodyweight(any(), any()) }
+        coVerify(exactly = 0) { workoutDao.insertWorkout(any()) }
+    }
 }
