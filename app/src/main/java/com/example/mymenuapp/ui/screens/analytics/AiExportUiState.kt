@@ -4,6 +4,7 @@ import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.ai.AiReportEngine
 import com.example.mymenuapp.domain.ai.ExportConfig
@@ -53,7 +54,15 @@ data class AiExportUiState(
 internal data class AiImportUndo(
     val plannedExercises: Map<Long, PlannedExercise>,
     val slots: Map<Long, ExerciseSlot>,
-    val nextTargets: Map<Long, PlannedExercise> = emptyMap()
+    val nextTargets: Map<Long, PlannedExercise> = emptyMap(),
+    val touchedSets: Map<Long, List<SetInput>> = emptyMap(),
+    val swaps: Map<Long, AiSwapUndo> = emptyMap()
+)
+
+/** A swap rebuilds both the row and its sets, so undo needs the pair, not just the targets. */
+internal data class AiSwapUndo(
+    val row: PlannedExercise,
+    val sets: List<SetInput>
 )
 
 internal fun buildSplitDescription(days: List<WorkoutDayTemplate>): String {
