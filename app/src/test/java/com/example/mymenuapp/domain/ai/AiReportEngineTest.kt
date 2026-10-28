@@ -190,7 +190,7 @@ class AiReportEngineTest {
         assertFalse("a count can only ever add a way to be wrong", prompt.contains("1 back-off at"))
     }
 
-    // RPE adherence: every completed set, scored against its own target.
+    // RPE adherence: every completed work set, scored against its own target.
 
     private fun adherenceLine(sets: List<SetInput>, strategy: String?): String =
         engine.generatePrompt(
@@ -242,6 +242,59 @@ class AiReportEngineTest {
         assertTrue(line, line.contains("50% on-target"))
         assertTrue(line, line.contains("(1/2 rated sets)"))
         assertTrue("the overshoot reaches the average too", line.contains("avg +1.3"))
+    }
+
+    @Test
+    fun `warm-up sets are kept out of both counts`() {
+        // 40 and 50 kg sit under 40% of the 140 kg top set, so they are warm-ups. Logged at RPE 10
+        // they would otherwise read as two missed sets and turn a perfect session into 50%.
+        val line = adherenceLine(
+            sets = listOf(
+                loggedSet(1, 40.0, 5, 10.0f),
+                loggedSet(2, 50.0, 5, 10.0f),
+                loggedSet(3, 140.0, 5, 8.0f),
+                loggedSet(4, 140.0, 5, 8.0f)
+            ),
+            strategy = null
+        )
+
+        assertTrue(line, line.contains("100% on-target (2/2 rated sets)"))
+        assertFalse("a warm-up is not a rated set", line.contains("(2/4 rated sets)"))
+    }
+
+    @Test
+    fun `a session with only warm-up sets gets no adherence line`() {
+        val prompt = engine.generatePrompt(
+            workouts = listOf(
+                workoutWith(
+                    date = LocalDate.parse("2026-07-14"),
+                    exerciseName = "Bench Press",
+                    strategyJson = null,
+                    preset = null,
+                    sets = listOf(loggedSet(1, 140.0, 5, 8.0f))
+                ),
+                workoutWith(
+                    date = LocalDate.parse("2026-07-21"),
+                    exerciseName = "Bench Press",
+                    strategyJson = null,
+                    preset = null,
+                    sets = listOf(
+                        loggedSet(1, 40.0, 5, 10.0f),
+                        loggedSet(2, 50.0, 5, 10.0f)
+                    )
+                )
+            ),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Program_CTX)),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        // The light day has no working sets, so an adherence figure for it describes nothing;
+        // 0% would read as a failed session rather than as a technique day. Only the training-log
+        // rows count: the closing INSTRUCTIONS directive names "RPE adherence" on its own line.
+        val lines = prompt.lineSequence().filter { it.startsWith(" > RPE adherence:") }.toList()
+        assertEquals("only the session with working sets carries the line", 1, lines.size)
+        assertTrue(lines.single(), lines.single().contains("(1/1 rated sets)"))
     }
 
     @Test
