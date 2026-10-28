@@ -2,18 +2,18 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Orkestratoren = den ledende session (roller og modeller: `AGENTS.md` *Subagenter og modeller*); builders og reviewere = nye `opencode run`-sessioner (skill `skriv-brief` §Opencode); skills læses fra `.agents/skills/<navn>/SKILL.md`. Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-28 (3) (review-kode næsten grøn; næste: port-fix-ui → clean record → port)
+## 0. Status ved sessionsskifte, 2026-10-28 (4) (port 3 grøn; næste: telefon-test → fase 2)
 
-- **Stand & Worktrees:** `redesign` @ `09fd5004` + overleveringscommit; `main` @ `258cda3a` urørt; `origin/redesign` er 100 commits bagud (ikke pushet). **Eneste ikke-flettede gren:** `E:/ironlog-port-fix-ui` (`agents/port-fix-ui`, review kører); øvrige `agents/*`-worktrees er flettede og ryddes efter grøn port. Ejerens opencode-session "Review beskrevet i reviewprompt.md" bevares.
-- **Testtal & Porte:** `recordRoborazziDebug` målte **1846 tests / 23 fejl / 2 skipped** før `port-fix-ui`/`port-fix-cache`; de 20 UI- og 3 cache-fejl er rettet i grene (`port-fix-ui` review, `port-fix-cache` `74e207a0`), men **endelig port er ikke kørt** `[UMÅLT]`. Tidligere `assembleDebug` grøn; `verifyDesign` ikke kørt. Arbejdstræet har **26 nye + 22 ændrede PNG’er** fra record — ikke committet; de skal ses/optages efter sidste fletning.
-- **Udført i sessionen:** 93/93 review-påstande verificeret (`docs/redesign/review-kode-verifikation-2026-10-28.md`); 26 spor landet, bl.a. `program-undo` `eff5003f`, `numpad-ghost` `7b172875`, `backup-guard` `2fefe4ff`, `timer-service` `e70ed01f`, `week-advance` `28a8aed0`, `builder-week` `a43c3f49`, `pr-fix` `faa199f3`, `layout-log` `2989a0d5`, `layout-builder` `19d840c1`, `port-fix` `e0420c1f`, `timer-polish` `0b512177`, `layout-20` `4d0ef708`; fem lukkede runder arkiveret i `docs/arkiv/2026-10-28/`; ejerinterview #83/#84.
+- **Stand & Worktrees:** `redesign` @ `90af320e`; `main` @ `258cda3a` urørt; `origin/redesign` 460 commits bagud (ikke pushet). Eneste agent-worktree: `E:/ironlog-k-programblock` (`b2920798`, bloknavn på programkort, afventer review/fletning).
+- **Testtal & Porte:** port 3 grøn: `tests=1879 suites=179 failures=0 errors=0 skipped=1`; `assembleDebug`, `verifyDesign` og `verifyRoborazziDebug` grønne; 11 goldens optaget `[AUTO-BESLUTTET — kræver ejer-review]` (#28/#71), 0/258 røde. `baseline.md` §1/§3 opdateret i `90af320e`.
+- **Udført i sessionen:** fem P1-spor lukket/flettet (`1550a708` migration-28, `9bd1b09b` week-null, `d63de150` restore, `d7757e51` block-history); port-fix `cc2x` `d114c649` + `timer-race` `a2422839`; fase 2-spor `k-rawsp` `194c14a5`, `p2-noworkout` `185b1a8b`, `k-restorename` `099b410c`, `k-survey` `e7c9a4fd`, `p2-cyclestrip` `3e29d82e`, `p2-hardset` `e7e2b96e`; reviewrapporter arkiveret (`80dec599`), fase 1-plan arkiveret (`d4ba965a`); telefon-build installeret 21:34.
 - **Åbent / Næste handling i rækkefølge:**
-  1. Flet `agents/port-fix-ui` (`efd8dda5`, review) efter PASS; løs konflikter i `WorkoutSetRowComponents.kt`/`ProgramBuilderHeader.kt`.
-  2. `.\gradlew.bat --no-build-cache clean`, derefter `recordRoborazziDebug`, derefter `testDebugUnitTest assembleDebug verifyDesign printTestCount --continue`; se/optag alle nye 2,0-goldens + de ændrede 1,0-PNG’er; opdatér `baseline.md` §1/§3 og hovedbøger.
-  3. `migration-28` P1 (#84): `Migration_28_29` `DROP COLUMN` → tabel-rebuild; 8/25-testen er `@Ignore [UMÅLT]` indtil da.
-  4. Resten af P1/P2: `nextSessionTargetRpe`/NULL-preset (week-advance-kandidater), blok-PR/historik uden `isCompleted`, halv restore/orphan; derefter P2/P3.
-  5. Telefon-test og fletning `redesign` → `main`, når porten er grøn (#75/#83).
-- **Nye fælder:** Free-modellen ramte `429 FreeUsageLimitError` efter ~5,8 t → skift til `opencode-go/deepseek-v4.1-flash#max`; `bash tools/open-items.sh` kan ikke køre (WSL mangler), brug PowerShell-linjetælling; `record`/Gradle må ikke køre samtidig med merge (stale `SlotInput` gav falske `followsWeekConfig`-fejl); `capture`, `coAnswers`, `firstArg` er MockK-medlemmer, ikke top-level imports; `DpRect.height` kræver `import androidx.compose.ui.unit.height`; låst `classes.jar` kræver stop af Gradle- og Kotlin-daemon.
+  1. Ejer-test på telefonen (build 21:34): godkend de 11 ændrede goldens + de 26 2,0-tavler fra `d66d21dc`.
+  2. Review + flet `agents/k-programblock` (`b2920798`); kør derefter `record` for `program-list-*`.
+  3. Fase 2: `docs/redesign/plan-fase2-2026-10-28.md` spor 1–12, 21–22, 24–33 med maks. parallelisme (#71); nye spor 35–38 står under "Poster uden for de 34 spor".
+  4. Efter ejer-test: flet `redesign` → `main` (kræver "Go").
+  5. Resten: `p2-ai-trend-window`, `p2-ai-privacy` m.fl. ikke startet; P3-bunken (26 sande) senere.
+- **Nye fælder:** `CycleStripTest`-swipe skal bruge `width / cycle.size` (én ugebredde), ikke `width`; `didOverflowWidth` er falsk positiv ved `softWrap=false` (mål `getLineRight-getLineLeft`); 28→29-rebuild skal kopiere 28-tabellens faktiske kolonner (`PRAGMA table_info`), ikke entityens; Gradle-kald må ikke overlappe mellem worktrees.
 
 ## Nye fælder (ældre)
 
