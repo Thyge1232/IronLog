@@ -10,8 +10,6 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.ActualRepPrCalculator
-import com.example.mymenuapp.domain.BlockVerdict
-import com.example.mymenuapp.domain.BlockVerdictCalculator
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.PrCalculator
@@ -51,7 +49,6 @@ import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import javax.inject.Named
-import kotlin.coroutines.cancellation.CancellationException
 
 
 enum class ChartPeriod(val weeks: Int, val label: String) {
@@ -81,7 +78,6 @@ data class AnalyticsUiState(
     val keyLiftPrs: List<ActualRepPr> = emptyList(),
     /** e1RM trend per key lift, keyed by exerciseId. Empty when the period holds no sets. */
     val keyLiftE1rm: Map<Long, KeyLiftE1rmTrend> = emptyMap(),
-    val blockVerdict: BlockVerdict? = null,
     val isKeyLiftPickerVisible: Boolean = false,
     val pinnedKeyLiftIds: Set<Long> = emptySet(),
     // PR-07. Whole result, not extracted counts: a count beside its series is rule 12's trap.
@@ -95,10 +91,7 @@ data class PrRow(
     val exerciseName: String,
     val date: LocalDate,
     val weight: Double,
-    val reps: Int,
-    val gain: Double,
-    /** The lift in bodyweights, when that session recorded one. */
-    val bodyweightMultiple: Double?
+    val reps: Int
 )
 
 data class ExerciseOption(
@@ -274,11 +267,6 @@ class AnalyticsViewModel @Inject constructor(
                 } else {
                     emptyList()
                 }
-                val blockSets = if (targetIds.isNotEmpty()) {
-                    analyticsRepository.getBlockSetsForExercises(targetIds.toList())
-                } else {
-                    emptyList()
-                }
 
                 // Bedste faktiske løft i perioden, ikke all-time (docs/redesign/owner_decisions.md #14).
                 val since = windowStart(period)
@@ -303,8 +291,7 @@ class AnalyticsViewModel @Inject constructor(
                     KeyLiftSnapshot(
                         prs = orderedPrs,
                         activeIds = targetIds,
-                        trends = trends,
-                        blockVerdict = BlockVerdictCalculator.calculate(blockSets, targetIds)
+                        trends = trends
                     )
                 )
             }
@@ -313,8 +300,7 @@ class AnalyticsViewModel @Inject constructor(
                 it.copy(
                     keyLiftPrs = snapshot.prs,
                     pinnedKeyLiftIds = snapshot.activeIds,
-                    keyLiftE1rm = snapshot.trends,
-                    blockVerdict = snapshot.blockVerdict
+                    keyLiftE1rm = snapshot.trends
                 )
             }
         }.launchIn(viewModelScope)
@@ -323,8 +309,7 @@ class AnalyticsViewModel @Inject constructor(
     private data class KeyLiftSnapshot(
         val prs: List<ActualRepPr>,
         val activeIds: Set<Long>,
-        val trends: Map<Long, KeyLiftE1rmTrend>,
-        val blockVerdict: BlockVerdict?
+        val trends: Map<Long, KeyLiftE1rmTrend>
     )
 
     private fun loadAvailableExercises() {
@@ -352,21 +337,10 @@ class AnalyticsViewModel @Inject constructor(
         viewModelScope.launch {
             // A failure here must not take the screen with it: the PR card is the least
             // important thing on it, and every chart below loads independently.
-            try {
-                analyticsRepository.getBodyweightInRange(
-                    LocalDate.of(2000, 1, 1),
-                    today().plusDays(1)
-                ).collect { weighIns ->
-                    val bests = runCatching { analyticsRepository.getSetRowsForPrs() }
-                        .getOrDefault(emptyList())
-                    _allPrs.value = withContext(defaultDispatcher) {
-                        PrCalculator.findPrs(bests, weighIns)
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e("Analytics", "Failed to load PRs", e)
+            val bests = runCatching { analyticsRepository.getSetRowsForPrs() }
+                .getOrDefault(emptyList())
+            _allPrs.value = withContext(defaultDispatcher) {
+                PrCalculator.findPrs(bests)
             }
         }
     }
@@ -386,9 +360,7 @@ class AnalyticsViewModel @Inject constructor(
                             exerciseName = name,
                             date = pr.date,
                             weight = pr.weight,
-                            reps = pr.reps,
-                            gain = pr.gain,
-                            bodyweightMultiple = pr.bodyweightMultiple
+                            reps = pr.reps
                         )
                     }
                 }

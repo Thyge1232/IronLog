@@ -90,27 +90,21 @@ class ProgressScreenScreenshotTest {
                 exerciseName = "Back Squat",
                 date = today.minusDays(2),
                 weight = 130.0,
-                reps = 6,
-                gain = 6.5,
-                bodyweightMultiple = 1.58
+                reps = 6
             ),
             PrRow(
                 exerciseId = 1L,
                 exerciseName = "Bench Press",
                 date = today.minusDays(4),
                 weight = 100.0,
-                reps = 8,
-                gain = 4.0,
-                bodyweightMultiple = 1.21
+                reps = 8
             ),
             PrRow(
                 exerciseId = 4L,
                 exerciseName = "Barbell Row",
                 date = today.minusDays(11),
                 weight = 80.0,
-                reps = 10,
-                gain = 2.5,
-                bodyweightMultiple = null
+                reps = 10
             )
         ),
         frequency = TrainingFrequency(
