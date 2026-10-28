@@ -40,6 +40,10 @@ class TimerManager @Inject constructor(
     // cancel can never act on a stale reference and leave a second loop alive.
     @Volatile
     private var tickJob: Job? = null
+    // All timer-state transitions take this lock. The generation is bumped last inside it, so a
+    // tick that reads a new generation also sees the matching deadline and running state.
+    private val stateLock = Any()
+    private val timerGeneration = AtomicLong(0L)
     private val _timerState = MutableStateFlow(TimerState())
     val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
     val deadline: Long get() = deadlineElapsedMs.get()
@@ -71,6 +75,7 @@ class TimerManager @Inject constructor(
                 val remainingSeconds = (remainingMs / 1000L).toInt().coerceAtLeast(0)
                 deadlineElapsedMs.set(timeSource.elapsedRealtimeMs() + remainingMs)
                 _timerState.value = TimerState(isRunning = true, secondsRemaining = remainingSeconds)
+                timerGeneration.incrementAndGet()
                 startTicking()
             } else if (savedWallClockDeadline != null) {
                 userPrefsRepository.clearTimerDeadline()
@@ -79,9 +84,13 @@ class TimerManager @Inject constructor(
     }
 
     fun startTimer(seconds: Int) {
-        deadlineElapsedMs.set(timeSource.elapsedRealtimeMs() + seconds * 1000L)
-        _timerState.value = TimerState(isRunning = true, secondsRemaining = seconds)
-        startTicking()
+        val deadline = timeSource.elapsedRealtimeMs() + seconds * 1000L
+        synchronized(stateLock) {
+            deadlineElapsedMs.set(deadline)
+            _timerState.value = TimerState(isRunning = true, secondsRemaining = seconds)
+            timerGeneration.incrementAndGet()
+            startTicking()
+        }
         val wallClockDeadline = timeSource.wallClockMs() + seconds * 1000L
         scope.launch {
             userPrefsRepository.saveTimerDeadline(wallClockDeadline)
@@ -89,28 +98,35 @@ class TimerManager @Inject constructor(
     }
 
     fun tick() {
+        val generation = timerGeneration.get()
         if (!_timerState.value.isRunning) return
         val remaining = ((deadlineElapsedMs.get() - timeSource.elapsedRealtimeMs()) / 1000L)
             .toInt()
             .coerceAtLeast(0)
         if (remaining > 0) {
-            _timerState.value = _timerState.value.copy(secondsRemaining = remaining)
-        } else {
-            stopTimer()
+            synchronized(stateLock) {
+                if (timerGeneration.get() != generation) return
+                _timerState.value = _timerState.value.copy(secondsRemaining = remaining)
+            }
+        } else if (stopTimerIfCurrent(generation)) {
             _onTimerFinished.tryEmit(Unit)
         }
     }
 
     fun addTime(seconds: Int) {
-        deadlineElapsedMs.addAndGet(seconds * 1000L)
-        val newRemaining = ((deadlineElapsedMs.get() - timeSource.elapsedRealtimeMs()) / 1000L)
-            .toInt()
-            .coerceAtLeast(0)
-        _timerState.value = _timerState.value.copy(
-            secondsRemaining = newRemaining,
-            isRunning = true
-        )
-        startTicking()
+        val newRemaining: Int
+        synchronized(stateLock) {
+            deadlineElapsedMs.addAndGet(seconds * 1000L)
+            newRemaining = ((deadlineElapsedMs.get() - timeSource.elapsedRealtimeMs()) / 1000L)
+                .toInt()
+                .coerceAtLeast(0)
+            _timerState.value = _timerState.value.copy(
+                secondsRemaining = newRemaining,
+                isRunning = true
+            )
+            timerGeneration.incrementAndGet()
+            startTicking()
+        }
         // Persist as wall-clock, matching startTimer — never the raw elapsed-realtime deadline.
         val wallClockDeadline = timeSource.wallClockMs() + newRemaining * 1000L
         scope.launch {
@@ -119,12 +135,12 @@ class TimerManager @Inject constructor(
     }
 
     fun stopTimer() {
-        tickJob?.cancel()
-        tickJob = null
-        _timerState.value = TimerState(isRunning = false, secondsRemaining = 0)
-        scope.launch {
-            userPrefsRepository.clearTimerDeadline()
+        synchronized(stateLock) {
+            timerGeneration.incrementAndGet()
+            cancelTick()
+            _timerState.value = TimerState(isRunning = false, secondsRemaining = 0)
         }
+        clearPersistedDeadline()
     }
 
     fun skipTimer() = stopTimer()
@@ -136,6 +152,29 @@ class TimerManager @Inject constructor(
                 delay(TICK_INTERVAL_MS)
                 tick()
             }
+        }
+    }
+
+    // An expired tick may only stop the attempt it measured; a newer timer or a +30s keeps running.
+    private fun stopTimerIfCurrent(generation: Long): Boolean {
+        synchronized(stateLock) {
+            if (timerGeneration.get() != generation) return false
+            timerGeneration.incrementAndGet()
+            cancelTick()
+            _timerState.value = TimerState(isRunning = false, secondsRemaining = 0)
+        }
+        clearPersistedDeadline()
+        return true
+    }
+
+    private fun cancelTick() {
+        tickJob?.cancel()
+        tickJob = null
+    }
+
+    private fun clearPersistedDeadline() {
+        scope.launch {
+            userPrefsRepository.clearTimerDeadline()
         }
     }
 

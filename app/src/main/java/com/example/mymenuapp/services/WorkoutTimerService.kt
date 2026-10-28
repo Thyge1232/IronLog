@@ -44,12 +44,24 @@ class WorkoutTimerService : Service() {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var hasAudioFocus = false
 
+    private val finishedNotification by lazy {
+        FinishedRestNotification(
+            scope = serviceScope,
+            lingerMs = FINISH_LINGER_MS,
+            isRunning = { timerManager.timerState.value.isRunning },
+            tearDown = {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            },
+        )
+    }
+
     companion object {
         private const val TAG = "WorkoutTimerService"
         private const val NOTIFICATION_ID = 142
         private const val CHANNEL_ID = "workout_timer_channel"
         private const val MUTE_DURATION_MS = 2500L
-        private const val STOP_GRACE_MS = 1_500L
+        private const val FINISH_LINGER_MS = 3_000L
         private const val BEEP_VOLUME = 100
         private const val BEEP_COUNT = 3
         private const val BEEP_DURATION_MS = 200
@@ -92,13 +104,13 @@ class WorkoutTimerService : Service() {
             }.collect { (state, fg) ->
                 if (state.isRunning) {
                     wasRunning = true
+                    finishedNotification.onRestarted()
                     updateNotification(state.secondsRemaining, appInForeground = fg)
                 } else if (wasRunning) {
                     wasRunning = false
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    // The finish beep still needs this scope, so teardown waits out its ~1s.
-                    delay(STOP_GRACE_MS)
-                    if (!timerManager.timerState.value.isRunning) stopSelf()
+                    // "Rest over" stays readable for 3s; +30s inside the window cancels the teardown.
+                    updateNotification(0, appInForeground = fg)
+                    finishedNotification.onFinished()
                 }
             }
         }
