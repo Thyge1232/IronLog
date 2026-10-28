@@ -104,6 +104,8 @@ class ProgramBuilderViewModel @Inject constructor(
 
     private var nameEditOpen = false
     private var isSupplierEditSessionActive = false
+    /** Set once a save finds the program row gone; autosave must not recreate it (#78). */
+    private var programDeletedDuringEdit = false
 
     private val _baselines = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
     private val _hiddenMuscles = MutableStateFlow<Set<MuscleGroup>>(emptySet())
@@ -220,6 +222,7 @@ class ProgramBuilderViewModel @Inject constructor(
     fun resetForNewProgram() {
         if (entryInitialised) return
         entryInitialised = true
+        programDeletedDuringEdit = false
         autoSaveJob?.cancel()
         clearUndo()
         _uiState.value = ProgramBuilderUiState(isNewProgram = true)
@@ -336,7 +339,7 @@ class ProgramBuilderViewModel @Inject constructor(
 
     // ─── AUTO-SAVE ──────────────────────────────────────────────────────────
     private fun triggerAutoSave() {
-        if (!_uiState.value.canSave) return
+        if (!_uiState.value.canSave || programDeletedDuringEdit) return
 
         autoSaveJob?.cancel()
         autoSaveJob = viewModelScope.launch {
@@ -344,7 +347,10 @@ class ProgramBuilderViewModel @Inject constructor(
             delay(AUTOSAVE_DEBOUNCE_MS)
 
             try {
-                performSave()
+                if (performSave() == null) {
+                    _uiState.update { it.copy(lastSavedText = "Not saved") }
+                    return@launch
+                }
                 val time = SimpleDateFormat("HH:mm", Locale.US).format(Date())
                 _uiState.update { it.copy(isDirty = false, lastSavedText = "Saved $time") }
             } catch (e: CancellationException) {
@@ -615,6 +621,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 rpe = newRpe
             ).withSetsFromStrategy(json, slot.progressionStrategyJson)
         }
+        finalizeUndo()   // re-picking the active preset must not leave an empty undo step
         triggerAutoSave()
     }
 
@@ -730,6 +737,7 @@ class ProgramBuilderViewModel @Inject constructor(
             _uiState.value.draftProgramId == programId
         ) return
         entryInitialised = true
+        programDeletedDuringEdit = false
 
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
@@ -899,7 +907,7 @@ class ProgramBuilderViewModel @Inject constructor(
         triggerAutoSave()
     }
 
-    private suspend fun performSave(): Long = saveMutex.withLock {
+    private suspend fun performSave(): Long? = saveMutex.withLock {
         withContext(ioDispatcher) {
             val stateAtSave = _uiState.value
             val storedId = stateAtSave.originalProgramId ?: stateAtSave.draftProgramId
@@ -936,13 +944,17 @@ class ProgramBuilderViewModel @Inject constructor(
 
             val (savedProgramId, generatedIds) = withContext(NonCancellable) {
                 val result = repository.saveFullProgram(program, daysWithSlots)
-                _uiState.update { current ->
-                    if (current.originalProgramId == null) {
-                        current.copy(originalProgramId = result.first, draftProgramId = null)
-                    } else current
+                if (result == null) {
+                    programDeletedDuringEdit = true
+                } else {
+                    _uiState.update { current ->
+                        if (current.originalProgramId == null) {
+                            current.copy(originalProgramId = result.first, draftProgramId = null)
+                        } else current
+                    }
                 }
                 result
-            }
+            } ?: return@withContext null
 
             val dayIdMap = mutableMapOf<Long, Long>()
             val slotIdMap = mutableMapOf<Long, Long>()
@@ -979,11 +991,11 @@ class ProgramBuilderViewModel @Inject constructor(
 
     /** Autosave already persists every edit; this retries a failed write and reports it. */
     fun saveProgramFinal() {
-        if (!_uiState.value.canSave) return
+        if (!_uiState.value.canSave || programDeletedDuringEdit) return
         viewModelScope.launch {
             try {
                 autoSaveJob?.cancel()
-                val savedId = performSave()
+                val savedId = performSave() ?: return@launch
                 val time = SimpleDateFormat("HH:mm", Locale.US).format(Date())
                 _uiState.update {
                     it.copy(isDirty = false, lastSavedText = "Saved $time")
@@ -998,7 +1010,7 @@ class ProgramBuilderViewModel @Inject constructor(
     fun flushPendingSave() {
         if (autoSaveJob?.isActive != true) return
         autoSaveJob?.cancel()
-        if (!_uiState.value.canSave) return
+        if (!_uiState.value.canSave || programDeletedDuringEdit) return
         viewModelScope.launch {
             runCatching { performSave() }
                 .onFailure { Log.e("IronLog", "Flush on exit failed", it) }
