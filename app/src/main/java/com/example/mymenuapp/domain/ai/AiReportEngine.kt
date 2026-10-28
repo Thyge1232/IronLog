@@ -1,5 +1,6 @@
 package com.example.mymenuapp.domain.ai
 
+import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.OneRMCalculator
@@ -146,6 +147,12 @@ class AiReportEngine @Inject constructor(
 
         /** An exercise untrained this long drops out of the trend section. */
         const val TREND_RECENCY_DAYS = 21L
+
+        /** A set below this share of the exercise's heaviest is a warm-up, not work. */
+        const val WARMUP_SHARE_OF_MAX = 0.4
+
+        /** Below this load the share rule cannot tell a warm-up from a working set. */
+        const val WARMUP_MAX_BELOW_KG = 15.0
     }
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -269,9 +276,9 @@ class AiReportEngine @Inject constructor(
             builder.appendLine()
         }
         // 3.5 DATA QUALITY
-        appendDataQualitySection(builder, workouts, config.dateRange, weeklyVolume)
-
         val globalMaxMap = calculateGlobalMax(workouts)
+        appendDataQualitySection(builder, workouts, config.dateRange, weeklyVolume, globalMaxMap)
+
         if (config.granularity != Granularity.Insight) {
             builder.appendLine("### TRAINING LOG")
             workouts.forEach { w ->
@@ -340,9 +347,7 @@ class AiReportEngine @Inject constructor(
                 }
                 w.exercises.forEach { ex ->
                     val exMax = globalMaxMap[ex.exercise.exerciseId] ?: 0.0
-                    val validSets = ex.sets.filter {
-                        it.isCompleted && (it.weight >= (exMax * 0.4) || it.weight == 0.0 || exMax < 15.0)
-                    }
+                    val validSets = ex.sets.filter { isLoggedSet(it, exMax) }
 
                     if (validSets.isNotEmpty()) {
                         val note = programmingNote(
@@ -683,13 +688,18 @@ class AiReportEngine @Inject constructor(
         workouts: List<WorkoutWithExercisesAndSetsManual>,
         dateRange: Pair<LocalDate, LocalDate>?,
         volume: Map<Int, WeeklyVolumeData>,
+        globalMaxMap: Map<Long, Double>,
     ) {
-        val completedSets = workouts
-            .flatMap { it.exercises.flatMap { ex -> ex.sets } }
-            .filter { it.isCompleted }
+        // Same population the set log prints: one rule, counted once.
+        val loggedSets = workouts.flatMap { w ->
+            w.exercises.flatMap { ex ->
+                val exMax = globalMaxMap[ex.exercise.exerciseId] ?: 0.0
+                ex.sets.filter { isLoggedSet(it, exMax) }
+            }
+        }
 
-        val totalSets = completedSets.size
-        val setsWithRpe = completedSets.count { it.rpe != null }
+        val totalSets = loggedSets.size
+        val setsWithRpe = loggedSets.count { it.rpe != null }
         val rpePercent = if (totalSets > 0) (setsWithRpe * 100) / totalSets else 0
 
         builder.appendLine("### DATA QUALITY")
@@ -749,6 +759,11 @@ class AiReportEngine @Inject constructor(
                 .filter { it.isCompleted }
                 .maxOfOrNull { it.weight } ?: 0.0
         }
+
+    /** The report's one definition of a logged set: the set log and DATA QUALITY both use it. */
+    private fun isLoggedSet(set: SetInput, exMax: Double): Boolean =
+        set.isCompleted &&
+            (set.weight >= exMax * WARMUP_SHARE_OF_MAX || set.weight == 0.0 || exMax < WARMUP_MAX_BELOW_KG)
 
     private fun buildTrendFromWorkouts(
         workouts: List<WorkoutWithExercisesAndSetsManual>,
