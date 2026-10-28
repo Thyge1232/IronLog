@@ -81,8 +81,8 @@ class AiExportViewModel @Inject constructor(
     private var generateJob: Job? = null
     private var lastImportUndo: AiImportUndo? = null
     private var presetExerciseIds: Set<Long>? = null
-    // Channel, not SharedFlow: the collector suspends inside showSnackbar, so a one-slot buffer
-    // dropped whatever was raised meanwhile — including Open in Gemini, which then did nothing.
+    // BUFFERED rather than a one-slot channel: the collector suspends in showSnackbar, so events
+    // raised meanwhile would be dropped.
     private val _events = Channel<ExportEvent>(Channel.BUFFERED)
     val events: Flow<ExportEvent> = _events.receiveAsFlow()
 
@@ -99,11 +99,6 @@ class AiExportViewModel @Inject constructor(
 
 
     init {
-        viewModelScope.launch {
-            userPrefsRepository.lastExportDestination.collect { dest ->
-                _uiState.update { it.copy(lastExportDestination = dest) }
-            }
-        }
         viewModelScope.launch {
             val prefs = userPrefsRepository.userPreferencesFlow.first()
             _uiState.update { it.copy(hasAcceptedPrivacy = prefs.hasSeenAiDisclaimer) }
@@ -170,22 +165,15 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
-    // A#2: undo genskaber exercise; display-order er derived (known + orphans sorted),
-// så positionen gendannes deterministisk. Preview regenereres via updateConfig.
+    // Undo re-adds without raising a new undo event, or the snackbar would offer to undo itself.
     fun restoreExercise(id: Long) = onExerciseToggled(id, true)
 
-    // A#3: persistér sidst brugte export-destination.
-    fun recordExportDestination(destination: String) {
-        viewModelScope.launch { userPrefsRepository.saveLastExportDestination(destination) }
-    }
-
-    // A2: labelen lover "Select", så knappen udvider og kan ikke koste et manuelt valg
-    // (ejerbeslutning 2026-08-13). Tælleren er antallet af LOGGEDE øvelser.
+    // "Select" promises to extend, never to replace (owner_decisions 2026-08-13); the count is logged exercises.
     fun selectActiveExercises() {
         presetExerciseIds = null
         val activeIds = _uiState.value.workouts
             .flatMap { it.exercises }
-            .filter { ex -> ex.sets.any { it.isCompleted } } // ✅ Kun gennemførte sæt
+            .filter { ex -> ex.sets.any { it.isCompleted } } // Only logged sets count.
             .map { it.exercise.exerciseId }
             .toSet()
 
@@ -194,8 +182,7 @@ class AiExportViewModel @Inject constructor(
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(merged) }
     }
 
-    // A2: "Clear All" er den mest indgribende handling, så den har undo som
-    // enkelt-fjernelse (ejerbeslutning 2026-08-13).
+    // Clear All is the biggest change, so it carries the same undo as a single removal.
     fun clearAllExercises() {
         presetExerciseIds = null
         val previous = _uiState.value.config.strengthTrendExerciseIds
@@ -207,16 +194,11 @@ class AiExportViewModel @Inject constructor(
         )
     }
 
-    // Sætter mængden tilbage uden selv at udsende en ny undo — ellers ville en
-    // fortrydelse tilbyde at fortryde sig selv.
     fun restoreExercises(ids: Set<Long>) {
         presetExerciseIds = null
         updateConfig { it.copy(strengthTrendExerciseIds = ids) }
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(ids) }
     }
-
-
-
 
     // Cache copy of the prompt as the engine produced it, so the transport can be
     // inspected without the clipboard. Cache dir, so the system cleans it up.
@@ -296,11 +278,9 @@ class AiExportViewModel @Inject constructor(
 
         val csvFile = File(context.cacheDir, "ironlog_export_latest.csv")
         csvFile.bufferedWriter().use { writer ->
-            // AC1: the trailing `note` column is gone. It carried set_inputs.note, which no
-            // screen could write, so every row exported an empty final field.
+            // No trailing `note` column: no screen could write set_inputs.note, so it was always empty.
             writer.write("date,exercise,setNumber,weight,reps,rpe,estimated1RM,volume,sleep,stress,sessionRPE,rpeAdherence,durationMinutes,blockType,weekInBlock\n")
 
-            // FIX BUG-001: Skriv faktiske datarækker
             allRows.forEach { row ->
                 writer.write(buildCsvLine(row, nameMap, adherenceByWorkout))
             }
@@ -345,6 +325,14 @@ class AiExportViewModel @Inject constructor(
     fun onSharePromptClicked() = guardPrivacy {
         val prompt = _uiState.value.generatedPrompt
         _events.trySend(ExportEvent.SharePrompt(prompt))
+    }
+
+    /** The primary CTA copies a lifter's training history out of the app, so it goes through the same gate. */
+    fun onCopyPromptClicked() = guardPrivacy {
+        val prompt = _uiState.value.generatedPrompt
+        if (prompt.isBlank()) return@guardPrivacy
+        copyPromptToClipboard(context, prompt)
+        _events.trySend(ExportEvent.ShowInfo("Prompt copied to clipboard"))
     }
 
     fun onOpenInChatGptClicked() = guardPrivacy {
@@ -393,6 +381,13 @@ class AiExportViewModel @Inject constructor(
         Instant.ofEpochMilli(timeSource.wallClockMs())
             .atZone(ZoneId.systemDefault())
             .toLocalDate()
+
+    /** The screen is resumed, so `today` and the period chips must not stay on yesterday. */
+    fun refreshToday() {
+        val now = today()
+        if (now == _uiState.value.today) return
+        _uiState.update { it.copy(today = now) }
+    }
 
     private fun getDefaultDateRange(): Pair<LocalDate, LocalDate> {
         val end = today()
@@ -452,61 +447,59 @@ class AiExportViewModel @Inject constructor(
 
     fun parseImportedText() {
         val text = _uiState.value.importedRawText
-        if (text.isBlank()) return
+        if (text.isBlank() || _uiState.value.isImporting) return
 
         viewModelScope.launch(defaultDispatcher) {
-            val parseResult = AiPatchParser.parse(text)
-            parseResult.onSuccess { rawPatch ->
-                val program = withContext(ioDispatcher) {
-                    trainingProgramRepository.getActiveProgramFlow().first()
-                }
-                val daysWithSlots = program?.let { p ->
-                    withContext(ioDispatcher) {
-                        trainingProgramRepository.getDaysWithSlotsForProgram(p.id).first()
+            _uiState.update { it.copy(isAnalyzing = true) }
+            try {
+                val parseResult = AiPatchParser.parse(text)
+                parseResult.onSuccess { rawPatch ->
+                    val program = withContext(ioDispatcher) {
+                        trainingProgramRepository.getActiveProgramFlow().first()
                     }
-                } ?: emptyList()
-                val dayTemplates = daysWithSlots.map { it.day }
-                val exerciseSlots = daysWithSlots.flatMap { it.slots }
-                val exercises = withContext(ioDispatcher) {
-                    exerciseRepository.allExercises.first()
-                }
-                val latestWorkouts = _uiState.value.workouts
-                    .sortedByDescending { it.workout.scheduledDate }
-                val latestPlanned = latestWorkouts
-                    .flatMap { it.exercises }
-                    .map { it.exercise }
-                    .distinctBy { it.exerciseId }
-                    .associateBy { it.exerciseId }
-                val latestPlannedByDay = latestWorkouts
-                    .flatMap { workout ->
-                        workout.exercises.map {
-                            (workout.workout.dayId to it.exercise.exerciseId) to it.exercise
+                    val daysWithSlots = program?.let { p ->
+                        withContext(ioDispatcher) {
+                            trainingProgramRepository.getDaysWithSlotsForProgram(p.id).first()
                         }
+                    } ?: emptyList()
+                    val dayTemplates = daysWithSlots.map { it.day }
+                    val exerciseSlots = daysWithSlots.flatMap { it.slots }
+                    val exercises = withContext(ioDispatcher) {
+                        exerciseRepository.allExercises.first()
                     }
-                    .distinctBy { it.first }
-                    .toMap()
+                    val latestPlannedByDay = _uiState.value.workouts
+                        .sortedByDescending { it.workout.scheduledDate }
+                        .flatMap { workout ->
+                            workout.exercises.map {
+                                (workout.workout.dayId to it.exercise.exerciseId) to it.exercise
+                            }
+                        }
+                        .distinctBy { it.first }
+                        .toMap()
 
-                val validationContext = AiPatchValidator.ValidationContext(
-                    activeProgram = program,
-                    dayTemplates = dayTemplates,
-                    exerciseSlots = exerciseSlots,
-                    exercises = exercises,
-                    latestPlannedExercises = latestPlanned,
-                    latestPlannedByDay = latestPlannedByDay
-                )
-
-                val validated = AiPatchValidator.validate(rawPatch, validationContext)
-                _uiState.update {
-                    it.copy(
-                        parsedPatch = validated,
-                        selectedActionIds = validated.actions.map { a -> a.id }.toSet()
+                    val validationContext = AiPatchValidator.ValidationContext(
+                        activeProgram = program,
+                        dayTemplates = dayTemplates,
+                        exerciseSlots = exerciseSlots,
+                        exercises = exercises,
+                        latestPlannedByDay = latestPlannedByDay
                     )
+
+                    val validated = AiPatchValidator.validate(rawPatch, validationContext)
+                    _uiState.update {
+                        it.copy(
+                            parsedPatch = validated,
+                            selectedActionIds = validated.actions.map { a -> a.id }.toSet()
+                        )
+                    }
+                    validated.unresolvableErrors.forEach { error ->
+                        _events.trySend(ExportEvent.ShowInfo("Could not resolve action: $error"))
+                    }
+                }.onFailure {
+                    _events.trySend(ExportEvent.ShowInfo("No valid JSON patch found in text."))
                 }
-                validated.unresolvableErrors.forEach { error ->
-                    _events.trySend(ExportEvent.ShowInfo("Could not resolve action: $error"))
-                }
-            }.onFailure {
-                _events.trySend(ExportEvent.ShowInfo("No valid JSON patch found in text."))
+            } finally {
+                _uiState.update { it.copy(isAnalyzing = false) }
             }
         }
     }
@@ -523,9 +516,10 @@ class AiExportViewModel @Inject constructor(
     }
 
     fun applySelectedActions() {
-        val patch = _uiState.value.parsedPatch ?: return
-        val selectedIds = _uiState.value.selectedActionIds
-        val actionsToApply = patch.actions.filter { it.id in selectedIds }
+        val state = _uiState.value
+        if (state.isImporting || state.isAnalyzing) return
+        val patch = state.parsedPatch ?: return
+        val actionsToApply = patch.actions.filter { it.id in state.selectedActionIds }
         if (actionsToApply.isEmpty()) return
 
         viewModelScope.launch(ioDispatcher) {
@@ -534,22 +528,24 @@ class AiExportViewModel @Inject constructor(
                 lastImportUndo = db.withTransaction {
                     val plannedExercises = linkedMapOf<Long, PlannedExercise>()
                     val slots = linkedMapOf<Long, ExerciseSlot>()
+                    val nextTargets = linkedMapOf<Long, PlannedExercise>()
+                    val nextTargetRowByDay = mutableMapOf<Pair<Long, Long>, PlannedExercise>()
 
+                    // Snapshot before any write, so undo restores the rows the patch actually touched.
                     actionsToApply.forEach { action ->
                         when (action) {
                             is ValidatedAiAction.AdjustTarget -> {
-                                val dayId = action.dayId
-                                val slotId = action.slotId
-                                if (dayId != null && slotId != null) {
-                                    workoutDao.getOpenPlannedExercisesForExerciseAndDay(action.exerciseId, dayId)
-                                        .forEach { plannedExercises.getOrPut(it.id) { it } }
-                                    programDao.getSlotById(slotId)?.let { slots.getOrPut(it.id) { it } }
-                                } else {
-                                    workoutDao.getOpenPlannedExercisesForExercise(action.exerciseId)
-                                        .forEach { plannedExercises.getOrPut(it.id) { it } }
-                                    programDao.getActiveProgramSlotsForExercise(action.exerciseId)
-                                        .forEach { slots.getOrPut(it.id) { it } }
-                                }
+                                val dayId = action.dayId ?: return@forEach
+                                val slotId = action.slotId ?: return@forEach
+                                workoutDao.getOpenPlannedExercisesForExerciseAndDay(action.exerciseId, dayId)
+                                    .forEach { plannedExercises.getOrPut(it.id) { it } }
+                                programDao.getSlotById(slotId)?.let { slots.getOrPut(it.id) { it } }
+                                latestCompletedPlanned(dayId, action.exerciseId)
+                                    ?.takeIf { it.carriesNextTarget() }
+                                    ?.let { row ->
+                                        nextTargetRowByDay[dayId to action.exerciseId] = row
+                                        nextTargets.getOrPut(row.id) { row }
+                                    }
                             }
                             is ValidatedAiAction.AdjustSets -> programDao.getSlotById(action.slotId)
                                 ?.let { slots.getOrPut(it.id) { it } }
@@ -561,34 +557,31 @@ class AiExportViewModel @Inject constructor(
                     actionsToApply.forEach { action ->
                         when (action) {
                             is ValidatedAiAction.AdjustTarget -> {
-                                val dayId = action.dayId
-                                val slotId = action.slotId
-                                if (dayId != null && slotId != null) {
-                                    action.newTargetWeight?.let { weight ->
-                                        workoutDao.updateOpenPlannedExerciseWeightForDay(action.exerciseId, dayId, weight)
-                                        programDao.updateSlotWeightDirect(slotId, weight)
-                                    }
-                                    action.newTargetRpe?.let { rpe ->
-                                        workoutDao.updateOpenPlannedExerciseRpeForDay(action.exerciseId, dayId, rpe)
-                                        programDao.updateSlotRpeDirect(slotId, rpe)
-                                    }
-                                    action.newTargetReps?.let { reps ->
-                                        workoutDao.updateOpenPlannedExerciseRepsForDay(action.exerciseId, dayId, reps)
-                                        programDao.updateSlotRepsDirect(slotId, reps)
-                                    }
-                                } else {
-                                    action.newTargetWeight?.let { weight ->
-                                        workoutDao.updateOpenPlannedExerciseWeight(action.exerciseId, weight)
-                                        programDao.updateActiveProgramSlotWeightByExerciseId(action.exerciseId, weight)
-                                    }
-                                    action.newTargetRpe?.let { rpe ->
-                                        workoutDao.updateOpenPlannedExerciseRpe(action.exerciseId, rpe)
-                                        programDao.updateActiveProgramSlotRpeByExerciseId(action.exerciseId, rpe)
-                                    }
-                                    action.newTargetReps?.let { reps ->
-                                        workoutDao.updateOpenPlannedExerciseReps(action.exerciseId, reps)
-                                        programDao.updateActiveProgramSlotRepsByExerciseId(action.exerciseId, reps)
-                                    }
+                                val dayId = action.dayId ?: return@forEach
+                                val slotId = action.slotId ?: return@forEach
+                                action.newTargetWeight?.let { weight ->
+                                    workoutDao.updateOpenPlannedExerciseWeightForDay(action.exerciseId, dayId, weight)
+                                    programDao.updateSlotWeightDirect(slotId, weight)
+                                }
+                                action.newTargetRpe?.let { rpe ->
+                                    workoutDao.updateOpenPlannedExerciseRpeForDay(action.exerciseId, dayId, rpe)
+                                    programDao.updateSlotRpeDirect(slotId, rpe)
+                                }
+                                action.newTargetReps?.let { reps ->
+                                    workoutDao.updateOpenPlannedExerciseRepsForDay(action.exerciseId, dayId, reps)
+                                    programDao.updateSlotRepsDirect(slotId, reps)
+                                }
+                                nextTargetRowByDay[dayId to action.exerciseId]?.let { row ->
+                                    val rpe = action.newTargetRpe ?: row.nextSessionTargetRpe ?: return@let
+                                    workoutDao.updateNextSessionTargets(
+                                        plannedExerciseId = row.id,
+                                        weight = (action.newTargetWeight ?: row.nextSessionTargetWeight)
+                                            ?.takeIf { it > 0.0 },
+                                        reps = action.newTargetReps ?: row.nextSessionTargetReps ?: row.targetReps,
+                                        rpe = rpe,
+                                        failures = row.consecutiveFailures,
+                                        now = timeSource.wallClockMs(),
+                                    )
                                 }
                             }
                             is ValidatedAiAction.AdjustSets -> {
@@ -600,7 +593,7 @@ class AiExportViewModel @Inject constructor(
                         }
                     }
 
-                    AiImportUndo(plannedExercises, slots)
+                    AiImportUndo(plannedExercises, slots, nextTargets)
                 }
                 _events.trySend(ExportEvent.ShowImportUndo("Applied ${actionsToApply.size} AI adjustments"))
                 _uiState.update {
@@ -622,6 +615,17 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
+    /** The newest completed plan for one day — the same two queries `createSessionFromTemplate` reads. */
+    private suspend fun latestCompletedPlanned(dayId: Long, exerciseId: Long): PlannedExercise? {
+        val workoutId = workoutDao.getLastCompletedWorkoutByDayId(dayId)?.id ?: return null
+        return workoutDao.getExercisesForWorkoutDirect(workoutId)
+            .firstOrNull { it.exerciseId == exerciseId }
+    }
+
+    /** Only a row that already holds a computed target can be rewritten and restored exactly. */
+    private fun PlannedExercise.carriesNextTarget(): Boolean =
+        nextSessionTargetReps != null && nextSessionTargetRpe != null
+
     fun undoLastImport() {
         val undo = lastImportUndo ?: return
         viewModelScope.launch(ioDispatcher) {
@@ -633,6 +637,17 @@ class AiExportViewModel @Inject constructor(
                             weight = it.targetWeight,
                             rpe = it.targetRpe,
                             reps = it.targetReps
+                        )
+                    }
+                    undo.nextTargets.values.forEach {
+                        val rpe = it.nextSessionTargetRpe ?: return@forEach
+                        workoutDao.updateNextSessionTargets(
+                            plannedExerciseId = it.id,
+                            weight = it.nextSessionTargetWeight,
+                            reps = it.nextSessionTargetReps ?: it.targetReps,
+                            rpe = rpe,
+                            failures = it.consecutiveFailures,
+                            now = timeSource.wallClockMs(),
                         )
                     }
                     undo.slots.values.forEach {

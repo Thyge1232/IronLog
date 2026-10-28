@@ -49,12 +49,9 @@ class AiReportEngine @Inject constructor(
 
     data class NextSessionSlot(
         val exerciseName: String,
+        /** Resolved exactly like the Today card; null when the slot carries no target. */
+        val targetDisplay: String?,
         val sets: Int,
-        val reps: Int,
-        val rpe: Float?,
-        val weightKg: Double?,
-        /** True when the weight came from the last session's computed target rather than the slot. */
-        val weightIsProgressed: Boolean,
         val progressionStrategyJson: String? = null,
         val progressionPreset: String? = null
     )
@@ -163,7 +160,9 @@ class AiReportEngine @Inject constructor(
         weeklyVolume: Map<Int, WeeklyVolumeData>,
         muscleTargets: Map<com.example.mymenuapp.data.models.MuscleGroup, Int> = emptyMap(),
         baselineTargets: Map<com.example.mymenuapp.data.models.MuscleGroup, Int> = emptyMap(),
-        extendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null
+        extendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null,
+        /** The date the report is written for; the running week's elapsed days derive from it. */
+        today: LocalDate = LocalDate.now()
     ): Pair<String, Int> {
         val builder = StringBuilder()
 
@@ -189,8 +188,6 @@ class AiReportEngine @Inject constructor(
             }
             builder.appendLine()
         }
-        //EXECUTIVE SUMMARY
-        // K31 lukket (float ≠ "hard sets") + compliance % per muskel.
         if (weeklyVolume.isNotEmpty() && MetricType.Volume in config.includedMetrics) {
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Volume vs Targets)")
             builder.appendLine("> Volume = hard sets as PRIMARY mover — the same count the app's weekly heatmap shows and the targets are set against, so the percentages here and in the app agree.")
@@ -388,7 +385,7 @@ class AiReportEngine @Inject constructor(
                         builder.appendLine()
                     }
 
-                    // AC1: set-level notes are unreachable; exercise notes are the real channel.
+                    // Set-level notes have no screen; exercise notes are the only channel.
                     if (MetricType.Notes in config.includedMetrics) {
                         ex.exercise.notes?.takeIf { it.isNotBlank() }?.let { note ->
                             builder.appendLine("  Note [${ex.exerciseName}]: \"$note\"")
@@ -406,23 +403,17 @@ class AiReportEngine @Inject constructor(
             val next = activeProgram.nextSession
             builder.appendLine("### NEXT SESSION (as programmed, not yet performed)")
             builder.appendLine("- Day: ${next.dayName}")
-            if (next.slots.any { it.weightIsProgressed }) {
-                // "(computed)" means a number was worked out, not that it rose; unmarked weights
-                // are stored values and may be stale.
-                builder.appendLine("> (computed) = worked out from the last time the lift was trained: may be an increase, or an unchanged prescription the lifter did not reach. Unmarked weights are the program's stored value and may be stale.")
-            }
+            // One resolver for Today and this section, so the two cannot name different targets.
+            builder.appendLine("> The target is the one Today shows: \"→\" is computed from the last session, everything else is the stored prescription.")
             next.slots.forEach { slot ->
                 val note = programmingNote(
                     slot.progressionStrategyJson,
                     slot.progressionPreset,
                     isPrescription = true
                 )
-                val rpe = slot.rpe?.let { " ${formatRpeTarget(it)}" } ?: ""
-                val weight = slot.weightKg?.takeIf { it > 0.0 }?.let {
-                    " · ${formatWeight(it)} kg" + if (slot.weightIsProgressed) " (computed)" else ""
-                } ?: " · weight not set"
                 builder.appendLine(
-                    "- ${slot.exerciseName}$note: ${slot.sets}×${slot.reps}$rpe$weight"
+                    "- ${slot.exerciseName}$note: ${plural(slot.sets, "set")} · " +
+                        (slot.targetDisplay ?: "no target set")
                 )
             }
             builder.appendLine()
@@ -448,7 +439,7 @@ class AiReportEngine @Inject constructor(
                 val sortedWeeks = freqWeeks.toSortedMap()
                 val maxDetailWeeks = 8
 
-                val currentWeekKey = LocalDate.now().let {
+                val currentWeekKey = today.let {
                     it.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
                             it.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
                 }
@@ -457,7 +448,7 @@ class AiReportEngine @Inject constructor(
                 fun restDaysIn(weekKey: Int, days: List<LocalDate>): Int {
                     val daysTrained = days.map { it.dayOfWeek }.toSet().size
                     val daysElapsed =
-                        if (weekKey == currentWeekKey) LocalDate.now().dayOfWeek.value else 7
+                        if (weekKey == currentWeekKey) today.dayOfWeek.value else 7
                     return (daysElapsed - daysTrained).coerceAtLeast(0)
                 }
 
@@ -535,7 +526,6 @@ class AiReportEngine @Inject constructor(
         return prompt to (prompt.length / 4.0).roundToInt()
     }
 
-    // Hjælper til dag‑forkortelser
     private fun dayOfWeekAbbreviation(day: java.time.DayOfWeek): String = when (day) {
         java.time.DayOfWeek.MONDAY -> "Mon"
         java.time.DayOfWeek.TUESDAY -> "Tue"
@@ -545,9 +535,6 @@ class AiReportEngine @Inject constructor(
         java.time.DayOfWeek.SATURDAY -> "Sat"
         java.time.DayOfWeek.SUNDAY -> "Sun"
     }
-
-
-    // ─── HJÆLPEFUNKTIONER (
 
 
     private fun appendStrengthTrendSection(
@@ -631,7 +618,7 @@ class AiReportEngine @Inject constructor(
                 val diff = lastVal - firstVal
                 val pct = if (firstVal > 0) (diff / firstVal) * 100.0 else 0.0
 
-                // ✅ FIX D: Tjek om RPE-kilden er konsistent mellem første og sidste datapunkt
+                // An e1RM with RPE at one endpoint and without it at the other is not a like-for-like move.
                 val isFirstLogged = firstWindow.any {
                     isRpeLoggedForExerciseOnDate(workouts, exId, it.key)
                 }
@@ -697,16 +684,16 @@ class AiReportEngine @Inject constructor(
         dateRange: Pair<LocalDate, LocalDate>?,
         volume: Map<Int, WeeklyVolumeData>,
     ) {
-        val completedManualSets = workouts
+        val completedSets = workouts
             .flatMap { it.exercises.flatMap { ex -> ex.sets } }
-            .filter { it.isCompleted && !it.isAutoGenerated }
+            .filter { it.isCompleted }
 
-        val totalSets = completedManualSets.size
-        val setsWithRpe = completedManualSets.count { it.rpe != null }
+        val totalSets = completedSets.size
+        val setsWithRpe = completedSets.count { it.rpe != null }
         val rpePercent = if (totalSets > 0) (setsWithRpe * 100) / totalSets else 0
 
         builder.appendLine("### DATA QUALITY")
-        builder.appendLine("- Manual sets logged: $totalSets")
+        builder.appendLine("- Sets logged: $totalSets")
         builder.appendLine("- Sets with RPE: $setsWithRpe/$totalSets (${formatPercent(rpePercent)})")
 
         if (rpePercent < 70 && totalSets > 5) {
@@ -756,10 +743,10 @@ class AiReportEngine @Inject constructor(
 
     private fun calculateGlobalMax(workouts: List<WorkoutWithExercisesAndSetsManual>) = workouts
         .flatMap { it.exercises }
-        .groupBy { it.exercise.exerciseId } // ✅ Global nøgle
+        .groupBy { it.exercise.exerciseId }
         .mapValues { (_, exercises) ->
             exercises.flatMap { it.sets }
-                .filter { it.isCompleted && !it.isAutoGenerated }
+                .filter { it.isCompleted }
                 .maxOfOrNull { it.weight } ?: 0.0
         }
 
@@ -777,7 +764,7 @@ class AiReportEngine @Inject constructor(
                     // Same rep ceiling the extended (DB-side) trend applies, so the two sources
                     // of this exact number cannot disagree about which sets count.
                     .filter {
-                        it.isCompleted && !it.isAutoGenerated &&
+                        it.isCompleted &&
                                 it.reps in 1..OneRMCalculator.E1RM_RELIABLE_REP_CEILING
                     }
                     .maxOfOrNull { set ->
@@ -785,7 +772,7 @@ class AiReportEngine @Inject constructor(
                             set.weight,
                             set.reps,
                             set.rpe
-                        ) // ✅ Bevarer float-præcision (Bug 1)
+                        )
                     } ?: 0.0
                 if (maxE1rm > 0) {
                     acc.getOrPut(ex.exercise.exerciseId) { mutableListOf() }

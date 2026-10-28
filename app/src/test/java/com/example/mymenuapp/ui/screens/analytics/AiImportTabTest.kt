@@ -1,10 +1,14 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertHeightIsAtMost
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.domain.ai.ValidatedAiPatch
@@ -113,5 +117,54 @@ class AiImportTabTest {
         compose.onNodeWithText("Apply Selected (1)").assertExists().assertIsEnabled()
         compose.onNodeWithText("Weight · −2.5 kg").assertExists()
         compose.onNodeWithText("Before 125 kg → After 122.5 kg").assertExists()
+    }
+
+    @Test
+    fun `analyze is disabled while an analysis is running`() {
+        setImport(
+            AiExportUiState(
+                today = today,
+                importedRawText = "{\"summary\":\"Deload bench\",\"actions\":[]}",
+                isAnalyzing = true
+            )
+        )
+
+        compose.onNodeWithText("Analyze").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `apply is disabled while an import is running`() {
+        setImport(
+            AiExportUiState(
+                today = today,
+                importedRawText = "{\"summary\":\"Deload bench\",\"actions\":[]}",
+                parsedPatch = patch,
+                selectedActionIds = setOf("action_0"),
+                isImporting = true
+            )
+        )
+
+        compose.onNodeWithText("Apply Selected (1)").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `the pasted field collapses once a patch is parsed`() {
+        setImport(
+            AiExportUiState(
+                today = today,
+                importedRawText = "{\"summary\":\"Deload bench\",\"actions\":[]}",
+                parsedPatch = patch,
+                selectedActionIds = setOf("action_0")
+            )
+        )
+
+        compose.onNode(hasSetTextAction()).assertHeightIsAtMost(72.dp)
+    }
+
+    @Test
+    fun `the pasted field is tall while there is no patch to read`() {
+        setImport(AiExportUiState(today = today))
+
+        compose.onNode(hasSetTextAction()).assertHeightIsAtLeast(120.dp)
     }
 }

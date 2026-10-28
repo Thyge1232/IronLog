@@ -37,12 +37,33 @@ class AiPatchValidatorTest {
         dayTemplates = listOf(day1, day2),
         exerciseSlots = listOf(slotBench, slotJm, slotSquat, slotBenchDay2),
         exercises = listOf(bench, jmPress, squat, ssbSquat),
-        latestPlannedExercises = mapOf(1L to latestPlannedBench),
         latestPlannedByDay = mapOf(
             (101L to 1L) to latestPlannedBenchUpper,
             (102L to 1L) to latestPlannedBenchLower
         )
     )
+
+    @Test
+    fun validate_adjustTargetWithoutDay_isRejectedWithAReason() {
+        val patchRaw = AiPatchRaw(
+            summary = "Adjust bench target",
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "bench press",
+                    targetWeightKg = 97.5
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals("a day-less target would rewrite every day", 0, result.actions.size)
+        val error = result.unresolvableErrors.single()
+        assertTrue(error, error.contains("ADJUST_TARGET"))
+        assertTrue(error, error.contains("day"))
+        assertTrue(error, error.contains("every day"))
+    }
 
     @Test
     fun validate_adjustTarget_resolvesCorrectly() {
@@ -52,6 +73,7 @@ class AiPatchValidatorTest {
                 AiActionRaw(
                     type = "ADJUST_TARGET",
                     exercise = "bench press",
+                    day = "Day 1 - Upper",
                     targetWeightKg = 97.5,
                     targetRpe = 8.0f,
                     reason = "Deload"
@@ -66,11 +88,39 @@ class AiPatchValidatorTest {
         val action = result.actions[0] as ValidatedAiAction.AdjustTarget
         assertEquals(1L, action.exerciseId)
         assertEquals("Bench Press", action.exerciseName)
-        assertEquals(100.0, action.currentTargetWeight!!, 0.01)
+        assertEquals(95.0, action.currentTargetWeight!!, 0.01)
         assertEquals(97.5, action.newTargetWeight!!, 0.01)
         assertEquals(8.0f, action.newTargetRpe!!, 0.01f)
-        assertNull(action.slotId)
-        assertNull(action.dayId)
+        assertEquals(1001L, action.slotId)
+        assertEquals(101L, action.dayId)
+    }
+
+    @Test
+    fun validate_adjustTargetWithoutCompletedPlan_showsTheDaySlotAsBeforeValue() {
+        val withSlotTarget = context.copy(
+            exerciseSlots = context.exerciseSlots.map {
+                if (it.id == 1001L) it.copy(targetWeight = 90.0, targetRpe = 7.5f) else it
+            },
+            latestPlannedByDay = emptyMap()
+        )
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "Bench Press",
+                    day = "Day 1 - Upper",
+                    targetWeightKg = 95.0
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, withSlotTarget)
+
+        // "Before −" made an unchanged field look like an unknown one.
+        val action = result.actions.single() as ValidatedAiAction.AdjustTarget
+        assertEquals(90.0, action.currentTargetWeight!!, 0.01)
+        assertEquals(slotBench.targetReps, action.currentTargetReps)
+        assertEquals(7.5f, action.currentTargetRpe!!, 0.01f)
     }
 
     @Test
@@ -280,12 +330,12 @@ class AiPatchValidatorTest {
     @Test
     fun validate_adjustTargetNumbersOutsideRanges_recordsError() {
         val invalid = listOf(
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetWeightKg = 0.4),
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetWeightKg = 500.5),
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetReps = 0),
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetReps = 101),
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetRpe = 0.9f),
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetRpe = 10.1f)
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetWeightKg = 0.4),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetWeightKg = 500.5),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetReps = 0),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetReps = 101),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetRpe = 0.9f),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetRpe = 10.1f)
         )
 
         invalid.forEach { action ->
@@ -298,12 +348,12 @@ class AiPatchValidatorTest {
     @Test
     fun validate_adjustTargetNumbersAtRangeEdges_areAccepted() {
         val edges = listOf(
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetWeightKg = 0.5),
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetWeightKg = 500.0),
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetReps = 1),
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetReps = 100),
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetRpe = 1.0f),
-            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetRpe = 10.0f)
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetWeightKg = 0.5),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetWeightKg = 500.0),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetReps = 1),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetReps = 100),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetRpe = 1.0f),
+            AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetRpe = 10.0f)
         )
 
         val result = AiPatchValidator.validate(AiPatchRaw(actions = edges), context)
@@ -402,10 +452,23 @@ class AiPatchValidatorTest {
 
     @Test
     fun validate_brandedExercise_matchesExactDisplayName() {
-        val brandedContext = context.copy(exercises = context.exercises + legPressMatrix + legPressGym80)
+        val brandedContext = context.copy(
+            exercises = context.exercises + legPressMatrix + legPressGym80,
+            exerciseSlots = context.exerciseSlots + ExerciseSlot(
+                id = 1005L,
+                workoutDayId = day1.id,
+                exerciseId = legPressMatrix.id,
+                orderIndex = 3
+            )
+        )
         val patchRaw = AiPatchRaw(
             actions = listOf(
-                AiActionRaw(type = "ADJUST_TARGET", exercise = "Leg Press · MATRIX", targetWeightKg = 100.0)
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "Leg Press · MATRIX",
+                    day = "Day 1 - Upper",
+                    targetWeightKg = 100.0
+                )
             )
         )
 
@@ -420,7 +483,12 @@ class AiPatchValidatorTest {
         val brandedContext = context.copy(exercises = context.exercises + legPressMatrix + legPressGym80)
         val patchRaw = AiPatchRaw(
             actions = listOf(
-                AiActionRaw(type = "ADJUST_TARGET", exercise = "Leg Press", targetWeightKg = 100.0)
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "Leg Press",
+                    day = "Day 1 - Upper",
+                    targetWeightKg = 100.0
+                )
             )
         )
 
@@ -436,7 +504,7 @@ class AiPatchValidatorTest {
         val patchRaw = AiPatchRaw(
             actions = listOf(
                 AiActionRaw(type = "ADJUST_SETS", exercise = "Bench Press", day = "Day 1 - Upper", targetSets = 0),
-                AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", targetWeightKg = 95.0)
+                AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetWeightKg = 95.0)
             )
         )
 

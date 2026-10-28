@@ -141,8 +141,7 @@ class AiCoachStudioScreenshotTest {
             dateRange = today.minusWeeks(12) to today
         ),
         generatedPrompt = "# Training summary\nBench Press 100 kg x 5",
-        tokenCount = 3400,
-        lastExportDestination = "gemini"
+        tokenCount = 3400
     )
 
     private fun capture(name: String, dark: Boolean, state: AiExportUiState, initialTab: Int = 1) {

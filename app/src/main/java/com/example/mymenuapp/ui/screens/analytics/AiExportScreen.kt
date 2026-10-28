@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -50,7 +49,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -63,8 +61,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
@@ -83,7 +83,6 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.perform
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 
@@ -100,13 +99,17 @@ fun AiExportScreen(
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // A18: ModalBottomSheet tegner i sit eget vindue, så Scaffold'ens host er dækket.
-    // Arket har derfor sin egen host; enkelt-fjern bruger Scaffold'ens.
+    // The picker sheet draws in its own window, so it hosts its own snackbar; single removal uses this one.
     val pickerSnackbarHostState = remember { SnackbarHostState() }
 
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
     var showMetricHelp by rememberSaveable { mutableStateOf(false) }
+
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshToday()
+        onPauseOrDispose { }
+    }
 
     // Sequential collect: avoids stacked snackbars.
     LaunchedEffect(uiState.errorMessage) {
@@ -175,8 +178,6 @@ fun AiExportScreen(
         }
     }
 
-    val scope = rememberCoroutineScope()
-
     AiExportScreenContent(
         uiState = uiState,
         initialTab = 0,
@@ -196,7 +197,7 @@ fun AiExportScreen(
         onExportCsv = { viewModel.onShareCsvClicked() },
         onChatGpt = { viewModel.onOpenInChatGptClicked() },
         onGemini = { viewModel.onOpenInGeminiClicked() },
-        onRecordDestination = { viewModel.recordExportDestination(it) },
+        onCopyPrompt = { viewModel.onCopyPromptClicked() },
         snackbarHostState = snackbarHostState
     )
 
@@ -206,8 +207,7 @@ fun AiExportScreen(
             onDismiss = { showFullPrompt = false },
             onCopy = {
                 haptic.perform(TouchRole.COMMIT)
-                copyPromptToClipboard(context, uiState.generatedPrompt)
-                scope.launch { snackbarHostState.showSnackbar("Prompt copied to clipboard") }
+                viewModel.onCopyPromptClicked()
             }
         )
     }
@@ -275,12 +275,10 @@ fun AiExportScreenContent(
     onExportCsv: () -> Unit = {},
     onChatGpt: () -> Unit = {},
     onGemini: () -> Unit = {},
-    onRecordDestination: (String) -> Unit = {},
+    onCopyPrompt: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() }
 ) {
     val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var selectedStudioTab by rememberSaveable { mutableStateOf(initialTab) }
 
     Scaffold(
@@ -319,27 +317,28 @@ fun AiExportScreenContent(
         bottomBar = {
             if (selectedStudioTab == 0) {
                 PromptExportBar(
-                    tokenCount = uiState.tokenCount,
-                    enabled = !uiState.isLoading,
+                    statusLabel = promptStatusLabel(
+                        tokenCount = uiState.tokenCount,
+                        prompt = uiState.generatedPrompt,
+                        isBusy = uiState.isLoading || uiState.isGenerating
+                    ),
+                    enabled = !uiState.isLoading && !uiState.isGenerating &&
+                        uiState.generatedPrompt.isNotBlank(),
                     onShowFullPrompt = onShowFullPrompt,
                     onCopyPrompt = {
                         haptic.perform(TouchRole.COMMIT)
-                        copyPromptToClipboard(context, uiState.generatedPrompt)
-                        scope.launch { snackbarHostState.showSnackbar("Prompt copied to clipboard") }
+                        onCopyPrompt()
                     },
                     onExportCsv = {
                         haptic.perform(TouchRole.COMMIT)
-                        onRecordDestination("csv")
                         onExportCsv()
                     },
                     onGemini = {
                         haptic.perform(TouchRole.COMMIT)
-                        onRecordDestination("gemini")
                         onGemini()
                     },
                     onChatGpt = {
                         haptic.perform(TouchRole.COMMIT)
-                        onRecordDestination("chatgpt")
                         onChatGpt()
                     }
                 )
@@ -467,7 +466,7 @@ private fun StudioTabSelector(
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .height(SecondaryActionHeight)
+                    .heightIn(min = SecondaryActionHeight)
                     .then(
                         if (selected) {
                             Modifier.background(MaterialTheme.colorScheme.secondaryContainer, shape)
@@ -501,7 +500,8 @@ private fun StudioTabSelector(
                     } else {
                         MaterialTheme.colorScheme.onSurface
                     },
-                    maxLines = 1
+                    maxLines = 2,
+                    textAlign = TextAlign.Center
                 )
             }
         }
@@ -542,7 +542,7 @@ private fun ExportSection(
 
 @Composable
 private fun PromptExportBar(
-    tokenCount: Int,
+    statusLabel: String,
     enabled: Boolean,
     onShowFullPrompt: () -> Unit,
     onCopyPrompt: () -> Unit,
@@ -572,7 +572,7 @@ private fun PromptExportBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = tokenLabel(tokenCount),
+                    text = statusLabel,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
@@ -671,7 +671,11 @@ private fun segmentShape(index: Int, count: Int): RoundedCornerShape = RoundedCo
 
 private const val PromptLongThreshold = 1_500
 
-// Tærskel for "long": 1.500 tokens ≈ 6.000 tegn (AiReportEngine.kt:535 deler promptlængden med 4).
+// Tærskel for "long": 1.500 tokens ≈ 6.000 tegn (AiReportEngine deler promptlængden med 4).
 // Mærket viser kun længden: ejerbeslutning #62 fjerner både tallet og ordet "tokens" fra fladen.
 internal fun tokenLabel(tokenCount: Int): String =
     if (tokenCount >= PromptLongThreshold) "Prompt · long" else "Prompt · short"
+
+/** A generation in flight keeps the previous label; an empty period says why Copy is disabled. */
+internal fun promptStatusLabel(tokenCount: Int, prompt: String, isBusy: Boolean): String =
+    if (!isBusy && prompt.isBlank()) "No sessions in this period" else tokenLabel(tokenCount)
