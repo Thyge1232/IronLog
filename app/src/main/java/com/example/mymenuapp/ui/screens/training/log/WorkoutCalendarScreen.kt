@@ -303,10 +303,12 @@ fun WorkoutCalendarScreen(
                         }
 
                     PickerWrite.ADD_TO_WORKOUT ->
-                        viewModel.addExercisesToWorkout(
-                            exerciseIds = uiMeta.exercisePickerSelected.toList(),
-                            date = targetDate
-                        )
+                        if (uiMeta.exercisePickerSelected.isNotEmpty()) {
+                            viewModel.addExercisesToWorkout(
+                                exerciseIds = uiMeta.exercisePickerSelected.toList(),
+                                date = targetDate
+                            )
+                        }
 
                     PickerWrite.NEW_SESSION ->
                         exercisePickerTargetDate?.let { viewModel.buildSessionFromScratch(it) }
