@@ -206,6 +206,8 @@ internal class WorkoutSessionSets(
         resolvedBackoffIds.keys.removeAll(staleKeys)
     }
 
+    // SET DELETE UNDO (owner #8): in-memory re-insert, no migration. Payload captured BEFORE delete;
+    // undo restores setNumber from originalOrder; deleteSetAndRenumber is untouched.
     fun deleteSetWithUndo(setId: Long, date: LocalDate) {
         val page = state.value.pageCache[date] ?: return
         val ex = page.exercises.find { it.sets.any { s -> s.id == setId } } ?: return
