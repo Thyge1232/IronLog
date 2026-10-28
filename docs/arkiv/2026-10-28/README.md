@@ -12,4 +12,4 @@ Flyttet hertil ved afslutningen af review-kode-runden. Runderne er lukket; de be
 
 **Bemærk:** `owner_decisions.md` #74 (skeleton-kant i mørkt tema) er stadig `[ÅBEN]` og ligger fortsat i `docs/redesign/owner_decisions.md`; arkiveringen af `designstyrke-2026-10-27.md` ændrer ikke den post.
 
-**Aktive dokumenter i `docs/redesign/`:** `fundregister-2026-10-28.md`, `review-kode-phase1-2026-10-28.md`, `review-kode-verifikation-2026-10-28.md`, `implementation_log.md`, `owner_decisions.md`, `logik-inventar.md` og golden-manifesterne.
+**Aktive dokumenter i `docs/redesign/`:** `fundregister-2026-10-28.md`, `review-kode-verifikation-2026-10-28.md`, `implementation_log.md`, `owner_decisions.md`, `logik-inventar.md` og golden-manifesterne.

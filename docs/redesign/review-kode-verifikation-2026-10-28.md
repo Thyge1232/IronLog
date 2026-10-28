@@ -115,7 +115,7 @@
 
 ## Læsning
 
-- **Bygges nu:** de fem P0/P1-spor i `review-kode-phase1-2026-10-28.md` plus `pr-join`, `calendar-state`, `edit-exercise` og `keylift`.
+- **Bygges nu:** de fem P0/P1-spor i `docs/arkiv/2026-10-28/review-kode-phase1-2026-10-28.md` plus `pr-join`, `calendar-state`, `edit-exercise` og `keylift`.
 - **Bygges i fase 2:** `week-advance`, `ai-patch`, `pr-fix`, `format-weight`, `program-builder-state`, `cache-refresh`, `layout-log`, `layout-builder`, `toggle-error`, `set-update-channel`, `tests` — hver kun efter de filer, den deler, er landet.
 - **Udskudt:** P2/P3-fund uden for blocker-kæden; de har dom og bevis i tabellen og bygges i en senere runde.
 - **Afvist:** falske præmisser og allerede rettede fund; de bygges ikke.
