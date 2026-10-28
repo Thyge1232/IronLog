@@ -70,7 +70,7 @@ class ProgramBuilderCockpitFeedbackTest {
     private fun inputs() = ProgramVolumeInputs(
         days = listOf(DayInput(1, "Dag 1", 0, false)),
         slots = listOf(
-            SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 16, 0)
+            SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 16, 1)
         ),
         restDaysPerRotation = 3,
         blockType = BlockType.ACCUMULATION,
