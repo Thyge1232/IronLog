@@ -1,568 +1,534 @@
-Analyzed reviewprompt.md:L1-66
+Analyzed reviewprompt.md:L1-117
 Analyzed START-HER.md:L1-24
 Analyzed WORKFLOW.md:L1-29
 Analyzed PROJEKTKORT.md:L1-383
+Analyzed SKILL.md:L1-114
+Analyzed DESIGN.md:L1-320
+Ran list screenshot golden files
 Analyzed SKILL.md:L1-76
-Ran list screenshot files
-Analyzed workout-session-active-dark.png
-Analyzed workout-session-active-light.png
-Analyzed workout-session-editing-dark.png
-Analyzed workout-session-editing-light.png
-Analyzed workout-session-collapsed-dark.png
-Analyzed workout-session-collapsed-light.png
-Analyzed workout-session-per-side-dark.png
-Analyzed workout-session-per-side-light.png
-Analyzed workout-session-empty-dark.png
-Analyzed numpad-fit-640-dark.png
-Analyzed numpad-fit-640-light.png
-Analyzed numpad-fit-873-dark.png
-Analyzed numpad-fit-873-light.png
-Analyzed numpad-dark.png
-Analyzed numpad-light.png
-Analyzed set-status-dark.png
-Analyzed set-status-light.png
-Analyzed workout-calendar-dark.png
-Analyzed workout-calendar-light.png
-Analyzed workout-calendar-expanded-dark.png
-Analyzed workout-calendar-expanded-light.png
-Analyzed workout-calendar-empty-past-dark.png
-Analyzed workout-calendar-empty-past-light.png
-Analyzed workout-calendar-empty-future-dark.png
-Analyzed workout-calendar-empty-future-light.png
-Analyzed workout-calendar-loading-dark.png
-Analyzed workout-calendar-loading-light.png
-Analyzed post-session-report-dark.png
-Analyzed post-session-report-light.png
-Analyzed post-session-report-backed-up.png
-Analyzed post-session-report-block-is-alltime.png
-Analyzed post-session-report-first-session.png
-Analyzed post-session-report-no-sets.png
-Analyzed post-session-next-dark.png
-Analyzed post-session-next-light.png
-Analyzed post-session-survey-empty-dark.png
-Analyzed post-session-survey-empty-light.png
-Analyzed post-session-survey-incomplete-dark.png
-Analyzed post-session-survey-incomplete-light.png
-Analyzed post-session-survey-selected-dark.png
-Analyzed post-session-survey-selected-light.png
-Analyzed exercise-notes-dark.png
-Analyzed exercise-notes-light.png
-Analyzed copy-history-dark.png
-Analyzed copy-history-light.png
-Analyzed copy-history-expanded-dark.png
-Analyzed copy-history-expanded-light.png
-Analyzed picker-dark.png
-Analyzed picker-light.png
-Analyzed picker-only-replaced-dark.png
-Analyzed picker-only-replaced-light.png
-Analyzed backup-age-line-dark.png
-Analyzed backup-age-line-light.png
-Analyzed k1-datestrip-dark.png
-Analyzed k1-datestrip-light.png
-Analyzed k1-musclebar-dark.png
-Analyzed k1-musclebar-light.png
+Analyzed SKILL.md:L1-26
+Analyzed Theme.kt:L1-450
+Analyzed Theme.kt:L451-561
+Analyzed SKILL.md:L1-48
+Used tool: invoke_subagent
+Used tool: invoke_subagent
+Used tool: invoke_subagent
+Used tool: invoke_subagent
+Used tool: invoke_subagent
+Analyzed IronLogScaffold.kt:L1-511
+Analyzed ScaffoldBars.kt:L1-267
+Analyzed BottomNavDestination.kt:L1-50
+Ran check uimeasure CLI options
+Ran run WCAG contrast measurements with uimeasure.py
+Analyzed ChipColors.kt:L1-197
+Analyzed WorkoutSetRowComponents.kt:L1-300
+Analyzed WorkoutSetRowComponents.kt:L301-529
+Analyzed DateStrip.kt:L1-204
+
+Jeg har sat 5 parallelle, uvildige `research`-subagenter i gang (100 % read-only) til at gennemgå kildekoden, domænelogikken og samtlige 187 Roborazzi-goldens på tværs af områderne A–E, mens jeg sideløbende har kørt de første kontrastmålinger med `uimeasure.py`. Jeg samler og verificerer alle fund til den samlede rapport, så snart subagenterne melder tilbage.
+
+Analyzed IndustrialStepper.kt:L1-240
+Analyzed IronLogRows.kt:L75-270
+Ran measure IndustrialStepper rest and pressed contrasts
 Analyzed k1-resttimer-dark.png
-Analyzed k1-resttimer-light.png
-Analyzed nav-bottom-dark.png
-Analyzed nav-bottom-light.png
-Analyzed nav-bottom-none-light.png
-Analyzed nav-topbar-dark.png
-Analyzed nav-topbar-light.png
-Analyzed sl-chips-dark.png
-Analyzed sl-chips-light.png
-Analyzed sl-confirm-dialog-dark.png
-Analyzed sl-confirm-dialog-light.png
-Analyzed sl-empty-dark.png
-Analyzed sl-empty-light.png
-Analyzed sl-sheet-dark.png
-Analyzed sl-sheet-light.png
-Analyzed sl-skeleton-dark.png
-Analyzed sl-skeleton-light.png
-Analyzed stepper-press-dark.png
+Analyzed numpad-fit-640-dark.png
 Analyzed stepper-press-light.png
-Analyzed stepper-rest-dark.png
-Analyzed stepper-rest-light.png
-Analyzed tokens-dark.png
-Analyzed tokens-light.png
-Analyzed undo-snackbar-dark.png
-Analyzed undo-snackbar-light.png
-Analyzed program-list-empty-dark.png
-Analyzed program-list-empty-light.png
-Analyzed program-list-loading-dark.png
-Analyzed program-list-loading-light.png
-Analyzed program-list-populated-dark.png
-Analyzed program-list-populated-light.png
-Analyzed program-builder-dark.png
-Analyzed program-builder-light.png
-Analyzed program-builder-empty-light.png
-Analyzed program-builder-new-dark.png
-Analyzed program-builder-new-light.png
-Analyzed program-builder-edit-sheet-dark.png
-Analyzed program-builder-edit-sheet-light.png
-Analyzed progression-preset-tag-dark.png
-Analyzed progression-preset-tag-light.png
-Analyzed redesign-periodization-sheet-dark.png
-Analyzed redesign-periodization-sheet-light.png
-Analyzed redesign-progression-sheet-dark.png
-Analyzed redesign-progression-sheet-light.png
-Analyzed configure-volume-footer-dark.png
-Analyzed configure-volume-footer-light.png
-Analyzed volume-cockpit-dark.png
-Analyzed volume-cockpit-light.png
-Analyzed volume-cockpit-empty-light.png
-Analyzed volume-cockpit-loading-light.png
-Analyzed volume-cockpit-fit-dark.png
-Analyzed volume-cockpit-fit-light.png
-Analyzed volume-cockpit-fit-dark-large-font.png
-Analyzed volume-cockpit-fit-light-large-font.png
-Analyzed volume-cockpit-light-large-font.png
-Analyzed exercise-library-dark.png
-Analyzed exercise-library-light.png
-Analyzed exercise-library-empty-dark.png
-Analyzed exercise-library-empty-light.png
-Analyzed exercise-library-chip-fade-dark.png
-Analyzed exercise-library-chip-fade-light.png
-Analyzed create-exercise-dark.png
-Analyzed create-exercise-light.png
-Analyzed edit-exercise-dark.png
-Analyzed edit-exercise-light.png
+
+Jeg har modtaget og verificeret rapporten for **Område A (Designsystem & Global Skal)** samt gennemført de tilhørende pixel- og kontrastmålinger med `uimeasure.py`. Jeg afventer nu rapporterne fra de 4 øvrige subagenter (Område B, C, D og E).
+
+Jeg har nu også modtaget rapporten for **Område E (Progress, AI Coach, Settings & Backup)** og afventer de resterende 3 subagenter (Område B, C og D).
+
+Jeg har nu modtaget rapporten for **Område B (Today — Kalender, Aktiv træning, Sæt-editor, Timer & Post-Session)** og afventer de sidste 2 subagenter (Område C og D).
+
+Jeg har nu modtaget rapporten for **Område D (Exercises — Bibliotek, Filtrering & Opret/Redigér)** og afventer den sidste subagent for **Område C (Program & Volume Cockpit)**.
+
+Analyzed TrainingProgramNavHost.kt:L1-212
+Analyzed WorkoutCalendarScreen.kt:L260-350
+Analyzed WorkoutSessionViewModel.kt:L1820-1875
+Analyzed ProgramBuilderViewModel.kt:L270-320
+Analyzed ExerciseLibraryList.kt:L65-260
+Analyzed ProgramBuilderViewModel.kt:L690-840
+Analyzed ExerciseLibraryList.kt:L261-428
+Analyzed BrandPickerBottomSheet.kt:L1-256
 Analyzed brand-picker-dark.png
-Analyzed brand-picker-light.png
-Analyzed progress-screen-dark.png
-Analyzed progress-screen-light.png
-Analyzed progress-screen-empty-dark.png
-Analyzed progress-screen-empty-light.png
-Analyzed progress-screen-loading-dark.png
-Analyzed progress-screen-loading-light.png
-Analyzed progress-screen-refresh-dark.png
-Analyzed progress-screen-refresh-light.png
-Analyzed progress-keylifts-large-font-dark.png
-Analyzed progress-keylifts-large-font-light.png
-Analyzed progress-keylift-picker-dark.png
-Analyzed progress-keylift-picker-light.png
-Analyzed progress-bodyweight-empty-dark.png
-Analyzed progress-bodyweight-empty-light.png
+Analyzed ProgramBuilderViewModel.kt:L640-695
+Analyzed ai-coach-studio-export-large-font-dark.png
+Analyzed program-list-populated-large-font-dark.png
 Analyzed progress-bodyweight-sheet-dark.png
-Analyzed progress-bodyweight-sheet-light.png
-Analyzed ai-coach-studio-export-dark.png
-Analyzed ai-coach-studio-export-light.png
-Analyzed ai-coach-studio-import-diff-dark.png
-Analyzed ai-coach-studio-import-diff-light.png
-Analyzed ai-coach-studio-import-empty-dark.png
-Analyzed ai-coach-studio-picker-dark.png
-Analyzed ai-coach-studio-picker-light.png
-Analyzed full-prompt-dark.png
-Analyzed full-prompt-light.png
-Analyzed custom-date-range-dark.png
-Analyzed custom-date-range-light.png
-Analyzed metric-help-dark.png
-Analyzed metric-help-light.png
-Analyzed settings-dark.png
-Analyzed settings-light.png
-Analyzed backup-dark.png
-Analyzed backup-light.png
-Analyzed backup-pre-restore-dark.png
-Analyzed backup-pre-restore-light.png
-Analyzed restore-dialog-dark.png
-Analyzed restore-dialog-light.png
+Analyzed volume-cockpit-dark.png
+Analyzed ProgramBuilderViewModel.kt:L900-996
+Analyzed WorkoutCalendarScreen.kt:L500-560
+Analyzed ProgramBuilderViewModel.kt:L150-270
+Analyzed LoggingRepository.kt:L295-345
 
-Her er det komplette visuelle UI/UX-review af **IronLog Redesign** baseret udelukkende på gennemgang af samtlige **159 screenshots** i `E:/ironlog-redesign/app/src/test/screenshots/*.png` (mørkt og lyst tema, tom-/loading-tilstande, skærmhøjder og stor skriftstørrelse).
+# Komplet, Uvildigt UX/UI-, Tilgængeligheds- og Forretningslogik-Review af IronLog Redesign
+
+**Grundlag:** 100 % uvildigt clean-room review af kildekoden i [`app/src/main/java/com/example/mymenuapp/`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp), [`DESIGN.md`](file:///c:/IronLog/IronLog_REDESIGN/DESIGN.md), [`PROJEKTKORT.md`](file:///c:/IronLog/IronLog_REDESIGN/docs/arkitektur/PROJEKTKORT.md) og samtlige **187 Roborazzi-goldens** i [`app/src/test/screenshots/`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots), suppleret med eksakte kontrast- og luminansmålinger via [`uimeasure.py`](file:///c:/IronLog/IronLog_REDESIGN/.agents/skills/ui-measure/uimeasure.py).
 
 ---
 
-## Samlet Prioriteret Oversigt (`UI-01` – `UI-46`)
+## 1. Executive Summary
 
-| ID | Prioritet | Skærmgruppe | Kort beskrivelse af fund |
-|---|---|---|---|
-| **UI-05** | **P0 – Kritisk** | S02 – Numpad (`numpad-fit-640-*`) | Aktivt sæt (`Squat · Set 3`) er 100 % skjult bag numpad-sheetet ved lav skærmhøjde – brugeren taster i blinde. |
-| **UI-01** | **P1 – Høj** | S01 – Aktiv Træning (`workout-session-*`) | Destruktiv `⊖ Remove sets` ligger klos op ad `+ Add set` i samme bundrække med flertals-tvetydighed. |
-| **UI-06** | **P1 – Høj** | S02 – Numpad (`numpad-fit-873/640-*`) | `+ Add exercise`-knappen skæres midt over horisontalt over numpad, og `Target 140×5 @8` trunkeres unødigt. |
-| **UI-09** | **P1 – Høj** | S03 – Kalender (`workout-calendar-*`, `k1-datestrip-*`) | Valgt dato-cirkel viser et flueben-badge (`✓`) selv på hviledage (`Rest day`) og tomme dage (`Nothing logged`). |
-| **UI-10** | **P1 – Høj** | S03 – MuscleBar (`k1-musclebar-*`) | 4. muskelgruppe (`Quads 10/16`) klippes midt i ord og tal (`Qua`, `10/1`) ved kortets højre kant. |
-| **UI-12** | **P1 – Høj** | S04 – Post-Session (`post-session-next-*`) | `e1RM vs Intensification Best`-kortet skæres midt igennem teksten (`JM Press Smith`) mod sticky footer. |
-| **UI-16** | **P1 – Høj** | S05 – Erstat Øvelse (`sl-sheet-*`, `picker-only-replaced-*`) | `Bench Press` er forudvalgt med `✓` og aktiv `Replace`-knap, så en øvelse kan erstattes med sig selv + inkonsistent titel (`Replace` vs. `Swap`). |
-| **UI-21** | **P1 – Høj** | S07 – Programliste (`program-list-populated-*`) | Svævende `+ Create program` FAB dækker `⋮`-overflow-menuen på det 3. programkort (`5/3/1 BBB Strength`). |
-| **UI-23** | **P1 – Høj** | S08 – Program Builder (`program-builder-edit-sheet-*`) | Ingen af de 4 parameter-bokse (`Sets`, `Reps`, `kg`, `RPE`) har aktiv/valgt markering, mens stepperen nedenunder viser `100` med blå ramme. |
-| **UI-35** | **P1 – Høj** | S12 – Opret/Redigér Øvelse (`edit-exercise-*`, `create-exercise-*`) | `Target muscles *`-chips skæres midt over af sticky footer og titter frem *under* selve `Save exercise`-knappen. |
-| **UI-38** | **P1 – Høj** | S13 – Progress (`progress-keylifts-large-font-*`) | Ved stor skrift kolliderer `Key liftse1RM · change over`, `✓ 12W` bliver til `✓ 12`, og datoerne `18 Oct`/`16 Oct` mister måneden. |
-| **UI-02** | **P2 – Middel** | S01 – Aktiv Træning (`workout-session-active-*`, `set-status-*`) | Udførte sæt mister deres input-bokse omkring `140`, `5`, `8` og ligner ikke-redigerbar tekst. |
-| **UI-03** | **P2 – Middel** | S01 – Aktiv Træning (`workout-session-per-side-*`) | Undertitlen `Per side 25 · 15` mangler enhed (`kg`) og kontekst (skiver pr. side vs. håndvægt pr. side). |
-| **UI-07** | **P2 – Middel** | S02 – Numpad (`numpad-*`) | Asymmetrisk diagonal placering af steppere (`-2.5` i række 3 kol. 4 vs. `+2.5` i række 4 kol. 3). |
-| **UI-08** | **P2 – Middel** | S02 – Numpad (`numpad-dark/light` vs. `numpad-fit-*`) | To forskellige numpad-headers (`WEIGHT 102.5` uden `Cancel` vs. `KG 150` med `Cancel`). |
-| **UI-11** | **P2 – Middel** | S03 – Tom-tilstande (`workout-session-empty-*`, `workout-calendar-empty-*`, `sl-empty-*`) | 3 vidt forskellige tom-tilstands-designs til samme træningsskærm. |
-| **UI-13** | **P2 – Middel** | S04 – Post-Session (`post-session-report-*`) | Fuld skillelinje mellem `Lat Pulldown` og dens egen `vs all-time best`-række + inkonsistent grå styling af 2. blok-PR (`Another Intensification PR`). |
-| **UI-14** | **P2 – Middel** | S04 – Post-Session Survey (`post-session-survey-*`) | Dobbelt højre-label (`Maximal` + `Max effort` stablet), klemte `✓ 10`-knapper og permanent blå fokusramme på `Bodyweight (kg)`. |
-| **UI-15** | **P2 – Middel** | S04 – Post-Session (`post-session-report-no-sets.png`) | `Export CSV`-knap vises ved en tom træning (`0 sets`, `0 kg`). |
-| **UI-17** | **P2 – Middel** | S05 – Kopiér Træning (`copy-history-*`, `copy-history-expanded-*`) | Ingen synlig `Copy`-knap på rækkerne, og `expanded`-billedet er 100 % identisk med det kollapsede billede. |
-| **UI-19** | **P2 – Middel** | S06 – Stepper (`stepper-rest-*`, `stepper-press-*`) | Skæv diagonal asymmetri (`CHEST` i hjørnet, `- 8 +` i midten) og usynlige knap-rammer i hviletilstand. |
-| **UI-24** | **P2 – Middel** | S08 – Program Builder (`program-builder-*`) | Fastlåst `+ Add day`-knap klipper allerede dag nr. 2 (`Upper 1 — Be...`). |
-| **UI-25** | **P2 – Middel** | S08 – Program Builder (`program-builder-*`) | Todelt fremdriftsbjælke med vertikal streg i `Volume per rotation` er uforklaret (selv `0/6` har udfyldte grå felter). |
-| **UI-26** | **P2 – Middel** | S08 – Program Builder (`program-builder-*`) | `+ Add exercise` FAB overlapper nederste øvelseskort (`Romanian Deadlift`). |
-| **UI-27** | **P2 – Middel** | S09 – Periodisering (`redesign-periodization-sheet-*`) | Tvetydighed mellem klikbare blok-chips i toppen (`✓ Accum.`, `Intens.`) og `Change block or week...` i bunden. |
-| **UI-28** | **P2 – Middel** | S09 – Volumen-mål (`configure-volume-footer-*`) | Titel siger `Weekly set targets`, men bundtekst siger `per rotation` (som kan være 8 dage). |
-| **UI-30** | **P2 – Middel** | S10 – Volume Cockpit (`volume-cockpit-*`) | Søjlerne `1..10` mangler enhed/label og står lige under `Rotation: 8 days`, så uger forveksles med dage. |
-| **UI-31** | **P2 – Middel** | S10 – Volume Cockpit (`volume-cockpit-empty-light.png`) | Teksten `All programs · saved immediately` i bunden skæres horisontalt midt over. |
-| **UI-33** | **P2 – Middel** | S11 – Øvelsesbibliotek (`exercise-library-*`) | Sektionen `Back` viser badget `3 exercises`, men indeholder kun 2 synlige øvelsesrækker (`2 brands` er samlet i én række). |
-| **UI-34** | **P2 – Middel** | S11 – Øvelsesbibliotek (`exercise-library-*`) | `+ Create exercise` FAB overlapper nederste kort (`Plank`). |
-| **UI-36** | **P2 – Middel** | S12 – Opret Øvelse (`create-exercise-*`) | Primær `✓ Save exercise`-knap er fuldt aktiv på en helt tom formular trods påkrævede `*`-felter. |
-| **UI-37** | **P2 – Middel** | S12 – Brand Picker (`brand-picker-*`) | Blå valg-markering på `★ Hammer Strength` stopper før `⋮`-ikonet til højre. |
-| **UI-39** | **P2 – Middel** | S13 – Progress (`progress-screen-*`) | Sparklines i `Key lifts` er helt flade grå streger trods fremgang på `+4.0 kg` og `+6.5 kg`. |
-| **UI-40** | **P2 – Middel** | S13 – Progress (`progress-screen-*`) | Udfyldt `Bodyweight`-kort (`82.4 kg`) har ingen klik-indikator (`+`/`›`) og ligner de statiske kort ved siden af. |
-| **UI-41** | **P2 – Middel** | S13 – Log Bodyweight (`progress-bodyweight-sheet-*`) | Fremad-pilen `>` ved `Today, 20 Oct` er fuldt aktiv, som om man kan logge vægt i fremtiden. |
-| **UI-42** | **P2 – Middel** | S14 – AI Coach Export (`ai-coach-studio-export-*`) | Datointervallet `Dec 8 – Mar 2 · 3 sessions` mangler årstal/kontekst, og nederste kort skæres tæt mod sticky footer. |
-| **UI-43** | **P2 – Middel** | S14 – Filter/Key Lift Picker (`ai-coach-studio-picker-*`, `progress-keylift-picker-*`) | Uvalgte rækker svæver som rå tekst uden tjekboks, cirkel eller kort-ramme. |
-| **UI-45** | **P2 – Middel** | S15 – Settings (`settings-light.png`) | Skærmen er i lyst tema, men `Theme`-vælgeren har markeret `✓ Dark` som valgt. |
-| **UI-04** | **P3 – Lav** | S01 – Aktiv Træning (`workout-session-*`, `workout-calendar-*`) | `Machine · Hammer Stren...` trunkeres trods fri plads, og `Bench Press` mangler undertitel i `workout-calendar-*`. |
-| **UI-18** | **P3 – Lav** | S05 – Sheets (`picker-*`, `exercise-notes-*`, `sl-sheet-*`) | Filter-chip klippes i højre kant uden fade i `picker-*`, og sheets har både `✕` i top og `Cancel` i bund. |
-| **UI-20** | **P3 – Lav** | S06 – Tokens (`tokens-dark/light.png`) | `displayMedium`/`headlineLarge` klippes i højre kant, og mørke overflader/hairlines er svære at skelne i `tokens-dark.png`. |
-| **UI-22** | **P3 – Lav** | S07 – Programliste (`program-list-*`) | Skeleton viser 2 bundknapper mod 1 i virkeligheden, og metadata-linje slutter med hængende prik (`4 training days ·`). |
-| **UI-29** | **P3 – Lav** | S09 – Volumen-mål (`configure-volume-footer-*`) | `Undo changes` har meget svag kontrast og mangler sekundær knap-indramning. |
-| **UI-32** | **P3 – Lav** | S10 – Volume Cockpit (`volume-cockpit-loading-light`, `volume-cockpit-fit-*`) | Loading bruger lille spinner på tom skærm i stedet for skeleton-kort, og chip skriver `+1 sets` i flertal. |
-| **UI-44** | **P3 – Lav** | S14 – AI Coach Import (`ai-coach-studio-import-empty-dark.png`) | `Analyze`-knappen er helt skjult i tom tilstand, indtil `Paste` er brugt. |
-| **UI-46** | **P3 – Lav** | S15 – Backup (`backup-pre-restore-*`) | To `Restore`-knapper i samme kort uden info om antal træningspas i sikkerhedskopien. |
+### Helhedsdom
+
+IronLog Redesign hviler på et stærkt, domænebevidst arkitektur- og designfundament ("Tactile Industrial Precision"), hvor tabulære tal (`tnum`), geometriske sæt-statusformer (`SetStatusShape`), in-place numpad (`CustomNumpad`) og en gennemarbejdet progressionsmotor (`ProgressionEngine`, `RotationCalculator`) adskiller appen positivt fra generiske fitness-trackere.
+
+Under overfladen lider applikationen imidlertid af **otte kritiske `P0`-fejl** på tværs af kerneflows og **sytten `P1`-fejl**, hvor UI-lag, navigation og forretningslogik modarbejder hinanden. Flere kernehandlinger medfører direkte datatab (bl.a. sletter `+ Add exercise` under et aktivt pas samtlige eksisterende øvelser og loggede sæt via `buildSessionFromScratch`), auto-afslutning (`shouldTriggerSurvey`) ignorerer auto-genererede back-off-sæt og afbryder passet før sidste øvelse er færdig, og det vertikale pladsbudget på `Today` efterlader kun **88–124dp** synlig sæt-liste på en 640dp-skærm.
+
+### De 5 største styrker
+
+1. **Kompromisløst, støjfrit themesystem på overflader (`0.dp` elevation):** [`Theme.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L61-L157) implementerer en stram 5-trins neutral luminans-trappe (`#121418` → `#2F3640` i mørk; `#F4F5F7` → `#FFFFFF` i lys) med `1.dp` `outlineVariant`-rammer i stedet for skygger.
+2. **Typografisk præcision på træningstal (`Roboto Flex` + `tnum`):** Brugen af [`Type.numbers`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L350-L384) med variabel `wdth`/`GRAD` og `fontFeatureSettings = "tnum"` sikrer, at vægt, reps, RPE og nedtælling står snorlige i tabeller og rækker uden horisontal jitter.
+3. **Farveblind-sikker sæt- og volumenkodning (form + tekst + farve):** [`SetStatusShape.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/SetStatusShape.kt#L43-L61) (cirkel/squircle/pill/afrundet firkant) og [`VolumeBar.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/VolumeBar.kt#L37-L115) (gevind-ticks for MEV/MAV/MRV) bærer semantik via geometri fremfor farve alene.
+4. **Avanceret domænemotor for progression og asymmetrisk mikro-cyklus:** [`ProgressionEngine.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/engine/ProgressionEngine.kt#L17-L95), [`RotationCalculator.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/RotationCalculator.kt#L16-L42) og [`PlannedVolumeCalculator.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/PlannedVolumeCalculator.kt#L36-L155) håndterer Epley/Brzycki e1RM, RPE-tabeller, rullende mikro-cyklusser (`7 / totalSlotCount`) og fraktionel muskelvolumen (1.0 primær / 0.5 sekundær).
+5. **Indbygget sikkerhedsnet ved backup/restore og atomisk sæt-tjek:** [`BackupRepository.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/BackupRepository.kt#L94-L169) validerer `PRAGMA integrity_check` i temp-fil før overskrivning, og [`SwipeAdjustCell`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSetRowComponents.kt#L350-L530) kombinerer swipe-justering og tap-to-numpad uden systemtastatur.
+
+### De 5 mest kritiske svagheder (`P0`)
+
+1. **Destruktiv `+ Add exercise` under aktiv træning (`LOGIC-001`):** Klik på `+ Add exercise` i et aktivt pas kalder [`viewModel.buildSessionFromScratch(it)`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L302), som via [`insertExerciseBatch`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/LoggingRepository.kt#L681) kører `workoutDao.deleteExercisesForWorkout(workoutId)` og **sletter hele det igangværende pas inkl. alle loggede sæt**.
+2. **For tidlig auto-afslutning ved back-off-sæt (`LOGIC-002`):** [`shouldTriggerSurvey`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionLogic.kt#L154-L155) filtrerer `!it.isAutoGenerated`, så afslutnings-surveyen popper op midt i sidste øvelse, så snart top-sættet (Sæt 1) er logget — før løfteren har udført sine back-off-sæt.
+3. **Vertikal pladskrise på 640dp-skærme under træning (`UX-001`):** Fordi [`NumpadOverlay`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L541-L548) stables _oven på_ både `RestTimerBar` (`56.dp`) og `FinishWorkoutBar` (`68.dp`), optager UI-chrome **540dp ud af 640dp (84 %)** og efterlader kun **100dp** (heraf 32dp dækket af gradient) uden scroll til den aktive sætrække.
+4. **Datatab ved oprettelse af nyt program og i Deload-uge (`LOGIC-003`, `LOGIC-004`):** Retur fra `ExerciseLibraryScreen` til et nyt program (`programId == -1L`) genudløser [`resetForNewProgram()`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/TrainingProgramNavHost.kt#L94-L100) og sletter programnavn og dage; i Deload-ugen (`baseRpe = 6.5`) falder alle `Block sync`-øvelser under `RPE_THRESHOLD = 7.0f` og tæller som **0 sæt** i Volume Cockpit.
+5. **AI-patch og Biblioteks-selection svigter i kerneflows (`LOGIC-005`, `LOGIC-006`, `UX-002`):** Anvendte `ADJUST_TARGET`-patches ignoreres af næste pas, fordi [`createSessionFromTemplate`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/LoggingRepository.kt#L427-L430) læser `nextSessionTarget*` fra forrige pas før `slot.target*`; long-press i `Exercises`-fanen åbner en "Ghost Selection Mode", hvor `Add (N)` er en ren NO-OP; og `BottomNavBar` tegnes direkte hen over bundknapper på `AiExport`, `Settings` og `Backup`.
+
+### De vigtigste strategiske anbefalinger
+
+1. **Isolér og fiks de 8 `P0` datatabs- og navigationsfejl øjeblikkeligt** (Fase 1), før der røres ved kosmetik.
+2. **Kollaps bund-chrome under åben `CustomNumpad`:** Under aktiv sæt-indtastning skal `FinishWorkoutBar` skjules og `RestTimerBar` komprimeres eller dokkes i topbaren, så sæt-tabellen får +124dp synlig højde, og scroll-ankret skal ramme den konkrete sætrække.
+3. **Forenkl Program Builder-persistens og Øvelsesvælger:** Skift fra destruktiv `REPLACE` hvert 1,5 sekund til diff-baseret [`ProgramDao.updateFullProgram`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/dao/ProgramDao.kt#L202-L240), og konsolidér de to uforenelige øvelsesvælgere (`ExerciseLibraryScreen` vs. `QuickExercisePickerSheet`).
 
 ---
 
-### Screenshot S01 – Aktiv Træning, Sæt-tabel & Kort-tilstande (`workout-session-active-*`, `workout-session-editing-*`, `workout-session-collapsed-*`, `workout-session-per-side-*`, `set-status-*`, `progression-preset-tag-*`)
+## 2. Bevar / Fjern / Forenkl (Strategisk oprydning)
 
-**Kort vurdering & styrker:**
-- Meget stærkt visuelt hierarki på det aktive øvelseskort (`Squat`): tydelig øvelsestitel, letlæselig target-linje (`Barbell · Target 140×5 @8`) og høj kontrast på input-tallene under `KG`, `REPS` og `RPE`.
-- Det aktive sæt (`Set 2` i `workout-session-editing-*` og `Active` i `set-status-*`) skiller sig øjeblikkeligt ud med venstre-indikatorstreg, subtil rækketint og tydelig blå fokusramme på det valgte felt.
-- Kollapsede øvelseskort (`workout-session-collapsed-*`) giver et roligt overblik med status-badge (`1/2` med gul prik for igangværende vs. `0/3` for ikke-startet).
+### Bevar (Høj værdi og kvalitet)
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-01 | P1 - Høj`
-  - **Område:** *Øvelseskort – Bundhandlinger (`+ Add set` / `⊖ Remove sets`)*
-  - **Observation & Problem:** I bunden af det åbne øvelseskort (`workout-session-active-*`, `workout-session-editing-*`, `workout-session-per-side-*`) ligger den destruktive knap `⊖ Remove sets` side om side med `+ Add set`. Under tung træning med svedige eller rystende hænder øger det risikoen for at slette et sæt ved en fejl, når man vil tilføje et ekstra sæt. Desuden er flertalsformen `Remove sets` tvetydig: brugeren kan ikke se, om et tryk sletter det nederste sæt med det samme eller åbner en slette-tilstand for flere sæt.
-  - **Konkret anbefaling:** Lad `+ Add set` være den eneste primære bundhandling i fuld bredde (eller venstrejusteret alene), og flyt sletning af sæt til swipe-to-delete på den enkelte sæt-række eller ind i kortets `⋮`-menu (alternativt omdøb til `Remove last set` med sekundær placering og undo-snackbar).
-- **ID & Prioritet:** `UI-02 | P2 - Middel`
-  - **Område:** *Sæt-tabel – Udførte sæt (`Set 1` i `workout-session-active-*` og `Done` i `set-status-*`)*
-  - **Observation & Problem:** På igangværende og planlagte sæt (`Set 2`, `Set 3`) står værdierne `140`, `5` og `8` inde i tydelige, afrundede input-bokse. Så snart sættet markeres som udført (`Set 1`), fjernes input-boksene helt, så tallene står på den flade kortbaggrund. Det får udførte sæt til at ligne låst, ikke-redigerbar tekst, selvom brugeren ofte har brug for at rette en tastefejl lige efter at have trykket på fluebenet.
-  - **Konkret anbefaling:** Bevar en dæmpet container-kontur eller subtil overflade-forskel omkring `KG`, `REPS` og `RPE` på udførte sæt, så det fortsat er tydeligt, at værdierne kan tappes og rettes.
-- **ID & Prioritet:** `UI-03 | P2 - Middel`
-  - **Område:** *Øvelseskort – Per-side undertitel (`workout-session-per-side-*`)*
-  - **Observation & Problem:** Under `Barbell · Target 100×5 @8` står der `Per side 25 · 15`. Fordi der hverken er enhed (`kg`) eller plustegn/skive-indikation, kan `25 · 15` let læses som en asymmetrisk vægt mellem venstre og højre side (25 vs. 15) eller som target-vægt × reps, fremfor at man skal lægge en `25 kg` + `15 kg` vægtskive på hver side af en 20 kg stang.
-  - **Konkret anbefaling:** Gør skiveberegningen selvforklarende med plustegn og enhed, fx `Plates/side: 25 + 15 kg` eller små skive-badges `[25] + [15] kg/side`.
-- **ID & Prioritet:** `UI-04 | P3 - Lav`
-  - **Område:** *Øvelseskort – Undertitel-trunkering og konsistens (`workout-session-active-*`, `workout-calendar-*`)*
-  - **Observation & Problem:** På det kollapsede kort `Chest Press` trunkeres undertitlen til `Machine · Hammer Stren...`, selvom der er god horisontal luft før `HIT`-chippen og `0/3`-badget. Samtidig mangler det kollapsede `Bench Press`-kort i `workout-calendar-dark/light.png` helt undertitlen (`Barbell · Target 100×5 @8`), som ellers vises på `Bench Press` i `workout-session-collapsed-*`.
-  - **Konkret anbefaling:** Lad undertitlen udnytte den tilgængelige bredde frem til progressions-chippen, og vis altid udstyr + target konsekvent på kollapsede øvelseskort.
+- **Geometriske sæt-indikatorer og Volumenbar-ticks:** [`SetStatusShape.kt:43-61`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/SetStatusShape.kt#L43-L61) og [`VolumeBar.kt:37-115`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/VolumeBar.kt#L37-L115) giver umiddelbar, farveblind-sikker aflæsning.
+- **5-trins overflade-trappe og border-first kort-æstetik:** [`Theme.kt:61-157`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L61-L157) og [`IronLogCard.kt:44-120`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogCard.kt#L44-L120) (`0.dp` tonalElevation, `1.dp` `outlineVariant`-kant).
+- **Tabulær tal-typografi (`Type.numbers`):** [`Theme.kt:350-384`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L350-L384) med `tnum` på alle numeriske displays.
+- **Swipe + In-place Numpad-interaktionsmodel:** [`SwipeAdjustCell`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSetRowComponents.kt#L350-L530) og [`CustomNumpad.kt:43-220`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/CustomNumpad.kt#L43-L220) eliminerer Androids systemtastatur under tunge løft.
+- **Atomisk DB-restore med `PRAGMA integrity_check`:** [`BackupRepository.kt:94-169`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/BackupRepository.kt#L94-L169).
 
----
+### Fjern (Død kode, dubletter, støj og blinde veje)
 
-### Screenshot S02 – Custom Numpad & Skærmhøjde-tilpasning (`numpad-dark/light`, `numpad-fit-640-*`, `numpad-fit-873-*`)
+- **Død `RowDragZone`-overlay i `IronLogRow`:** [`IronLogRows.kt:82-92, 190`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogRows.kt#L82-L92) sluger klik i venstre 33 % af rækken, selvom linje `254-257` dokumenterer, at drag er flyttet til et eksplicit håndtag.
+- **Død `RestDaysEditorRow` (142 linjer):** [`VolumeCockpitScreen.kt:617-758`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/VolumeCockpitScreen.kt#L617-L758) er `private` og kaldes 0 steder, mens [`VolumeCockpitPanels.kt:335`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/VolumeCockpitPanels.kt#L335) sender brugeren på en blindgyde (`"Edit in Program Builder"`).
+- **Døde tokens, hjælpefunktioner og skeletter:**
+  - [`Theme.kt:20, 84-85, 315, 323-325, 344, 391-392, 488-503`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L20): `PureWhite` (som i mørkt tema er mørkegrøn `#032A1C`!), `DividerHairline`, `NeutralActionContainer`, `LogoTile`, `SheetFooterPadding`, `RowPaddingCompact`, `DialogPadding`, `RestDayMarkerAlpha`, `volumeRampColor()`, `heatRampColor()`.
+  - [`Motion.kt:12, 34, 41`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Motion.kt#L12): `pressSpring`, `sheetEnterSpring`, `expandSpring`.
+  - [`Skeleton.kt:107-171`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/Skeleton.kt#L107-L171): `ProgramListSkeleton` og `ProgramCardSkeleton` (forældet 2-knaps layout, 0 kald).
+  - [`AxisScale.kt:1-43`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/analytics/AxisScale.kt#L1-L43): 0 kald i kodebasen.
+- **Spildte reaktive beregninger i `AnalyticsViewModel`:** [`AnalyticsViewModel.kt:168-199, 276-281`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/AnalyticsViewModel.kt#L168-L199) (`BlockVerdict` og `RelativeStrength.ratioSegments` beregnes i DB-flows, men tegnes 0 steder i [`ProgressScreen.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt)).
+- **Død `savedExerciseName` / `snackbarHostState` i `ExerciseLibraryScreen`:** [`ExerciseLibraryScreen.kt:101-102, 113`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryScreen.kt#L101-L113) (`saved_exercise_name` sættes aldrig i [`EditExerciseScreen.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/EditExerciseScreen.kt)).
+- **4 eksakte seed-dubletter i `ExerciseSeedData.kt`:** [`ExerciseSeedData.kt:560 vs 939`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/seed/ExerciseSeedData.kt#L560) (`id=52L` vs `100L`), `158 vs 851` (`11L` vs `121L`), `190 vs 882` (`14L` vs `124L`), `209 vs 901` (`16L` vs `126L`).
 
-**Kort vurdering & styrker:**
-- Store, træningsvenlige taster med høj kontrast og en tydelig primær `Done`-knap i nederste højre hjørne.
-- Kontekst-headeren i toppen af numpad'en (`KG 150`, `Squat · Set 3`) viser tydeligt den aktuelle værdi under indtastning.
+### Forenkl (Sammenlægning og reduktion af klik/kompleksitet)
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-05 | P0 - Kritisk`
-  - **Område:** *Numpad & Sæt-tabel på lav skærmhøjde (`numpad-fit-640-dark.png`, `numpad-fit-640-light.png`)*
-  - **Observation & Problem:** Numpad-headeren viser, at brugeren er i gang med at redigere `Squat · Set 3` (`KG 150`). Men i den synlige del af øvelseskortet over numpad'en ses kun `Set 1` (`140 / 5 / 8`)! Både `Set 2` og det aktive `Set 3` er fuldstændigt dækket af numpad-sheetet. Brugeren taster dermed i blinde uden at kunne se det aktive sæts `REPS`/`RPE` eller hvad der blev løftet i `Set 2`.
-  - **Konkret anbefaling:** Sørg for automatisk at scrolle listen (og evt. komprimere kort-headeren midlertidigt på lave skærme), så den aktive sæt-række med blå fokusramme altid er fuldt synlig lige over numpad-kanten.
-- **ID & Prioritet:** `UI-06 | P1 - Høj`
-  - **Område:** *Viewport over Numpad (`numpad-fit-873-*`, `numpad-fit-640-*`)*
-  - **Observation & Problem:** I `numpad-fit-873-dark/light.png` skæres den blå `+ Add exercise`-knap midt over på langs lige ved numpad'ens overkant. I `numpad-fit-640-dark/light.png` er `Barbell · Target 140×5 @8` trunkeret til `Barbell · Target 140×5 ...`, selvom der er masser af fri plads til højre før `Block default`-chippen.
-  - **Konkret anbefaling:** Tilføj korrekt bund-inset på scroll-containeren, når numpad er åben, og fjern den faste breddebegrænsning, der klipper `@8` af target-teksten.
-- **ID & Prioritet:** `UI-07 | P2 - Middel`
-  - **Område:** *Numpad – Stepper-taster (`-2.5` og `+2.5`)*
-  - **Observation & Problem:** Tasten `-2.5` er placeret i 3. række, 4. kolonne (over `Done`), mens `+2.5` er placeret i 4. række, 3. kolonne (til venstre for `Done`). Den diagonale placering bryder det mentale billede af en op/ned- eller venstre/højre-stepper og gør det sværere at skifte hurtigt mellem `+2.5` og `-2.5` uden at kigge.
-  - **Konkret anbefaling:** Saml `-2.5` og `+2.5` som et logisk par – enten vertikalt over hinanden i højre kolonne eller side om side i en dedikeret hurtig-justeringsrække.
-- **ID & Prioritet:** `UI-08 | P2 - Middel`
-  - **Område:** *Numpad – Header-konsistens (`numpad-dark/light.png` vs. `numpad-fit-*`)*
-  - **Observation & Problem:** I `numpad-dark/light.png` står der `WEIGHT 102.5` og `Bench Press (Speed) - Set 2` (med bindestreg) uden `Cancel`-knap, mens der i `numpad-fit-*` står `KG 150` og `Squat · Set 3` (med midterprik) samt en `Cancel`-knap til højre.
-  - **Konkret anbefaling:** Ensret header-layoutet på tværs af alle numpad-visninger, så enheden matcher kolonneoverskriften (`KG`), øvelse og sæt adskilles med `·`, og `Cancel` altid er tilgængelig.
+- **Foren `KeyLiftsCard` og `PersonalRecordsCard` på `ProgressScreen`:** [`ProgressScreen.kt:381-593`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L381-L593) viser to næsten identiske kort lige under hinanden med modstridende "top set"-definitioner (`LOGIC-015`). Saml dem i ét konsistent Key Lifts & PR-kort med synligt `gain` (`+X kg`) og `×BW`-badge.
+- **Foren `IronLogFilterChip` og `IronLogSheetFilterChip` samt `IronLogTextField` og `IronLogSheetSearchField`:** [`IronLogChips.kt:61 vs 254`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogChips.kt#L61) og [`IronLogInput.kt:47 vs 108`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogInput.kt#L47) løser præcis samme opgave med divergerende højder, farver og radier.
+- **Foren øvelsesvælger-arkitekturen:** [`QuickExercisePickerSheet.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/QuickExercisePickerSheet.kt) og [`ExerciseLibraryScreen.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryScreen.kt) duplikerer søge- og filterlogik, mens `ExerciseLibraryScreen` kører et tungt SQL-JOIN for `lastPerformanceLabel` ([`ExerciseDao.kt:13-34`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/dao/ExerciseDao.kt#L13-L34)) uden nogensinde at vise værdien i [`ExerciseLibraryList.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryList.kt).
+- **Kollaps `"Paste AI Response"` efter `"Analyze"`:** [`AiExportSections.kt:372-609`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/AiExportSections.kt#L372-L609) bør automatisk klappe tekstboksen sammen, når en gyldig JSON-patch er parset, så diff-preview og `"Apply selected"` løftes over folden.
 
 ---
 
-### Screenshot S03 – Træningskalender, DateStrip, MuscleBar & Tom-tilstande (`workout-calendar-*`, `workout-session-empty-dark`, `sl-empty-*`, `k1-datestrip-*`, `k1-musclebar-*`, `k1-resttimer-*`)
+## 3. Evaluering af Designsystemet (`Theme.kt`, `DESIGN.md` & `ui/components/`)
 
-**Kort vurdering & styrker:**
-- `DateStrip` giver et hurtigt ugeoverblik med tydelig `Today`-markering, og `RestTimerBar` (`1:42`, `-30`, `+30`, `Skip`) er kompakt og let at aflæse uden at dække skærmen.
-- `workout-calendar-loading-*` har velafbalancerede skeleton-kort, der matcher skærmens struktur.
+### Farvepalette & Semantiske Tokens (Mørkt & Lyst tema)
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-09 | P1 - Høj`
-  - **Område:** *DateStrip – Valgt dato-indikator (`workout-calendar-empty-past-*`, `workout-calendar-empty-future-*`, `workout-calendar-loading-*`, `k1-datestrip-*`)*
-  - **Observation & Problem:** Den valgte dato-cirkel (fx `Tue 25`, `Sat 29` og `Sat 24`) har et lille flueben (`✓`) i øverste højre hjørne af cirklen. I en træningskalender betyder `✓` universelt "Træning gennemført" (hvilket også er præcis det symbol, der bruges under ugedagene `Mon 19`, `Tue 20`, `Thu 22` i `k1-datestrip-*`). Når brugeren står på en tom fortidsdag (`Nothing logged on Oct 25`) eller en fremtidig hviledag (`Rest day`), er det direkte misvisende, at datoen har et `✓`-badge.
-  - **Konkret anbefaling:** Fjern `✓`-badget fra selve "valgt dato"-cirklen. Brug udelukkende den fyldte cirkel + kontrastfarve til at vise hvilken dag der er valgt, og reserver `✓` 100 % til dage med gennemført træning.
-- **ID & Prioritet:** `UI-10 | P1 - Høj`
-  - **Område:** *MuscleBar (`k1-musclebar-dark.png`, `k1-musclebar-light.png`)*
-  - **Observation & Problem:** Når rækken med muskelvolumen indeholder 4 muskelgrupper (`Chest 6/12`, `Triceps 3/8`, `Back 12/12`, `Quads 10/16`), bliver den 4. kolonne skåret brat midt over ved kortets højre kant, så der kun står `Qua` og `10/1`. Der er ingen horisontal scroll-fade eller ombrydning.
-  - **Konkret anbefaling:** Vis muskelgrupperne i et 2×2 (eller 2-kolonne) grid, når der er mere end 3 muskelgrupper, eller tilføj en tydelig horisontal fade-gradient mod højre kant.
-- **ID & Prioritet:** `UI-11 | P2 - Middel`
-  - **Område:** *Tom-tilstande (`workout-session-empty-dark.png`, `workout-calendar-empty-past/future-*`, `sl-empty-*`)*
-  - **Observation & Problem:** Samme tom-tilstand ("Nothing logged on Oct 25" / "Rest day") optræder i 3 helt forskellige visuelle designs:
-    1. `workout-session-empty-dark.png`: Frithængende håndvægt-ikon, Title Case og 4 fuldbredde fyldte knapper (`+ Add Exercise`, `Copy from History`, `Import Template`, `Jump to Today`).
-    2. `workout-calendar-empty-past/future-*`: Håndvægt i cirkel, én smal primær pill-knap (`Log it now` / `Add a workout`) og 3 tekst-links (`Copy from history`, `Import template`, `Jump to today`) uden knap-ramme med meget stor vertikal afstand.
-    3. `sl-empty-*`: Kun `Log it now`-knap uden sekundære genveje.
-  - **Konkret anbefaling:** Ensret tom-tilstanden til ét konsistent design med én primær pill-knap og sekundære handlinger som tydelige outlinede chips/knapper i sentence case.
+Overflade-hierarkiet i [`Theme.kt:61-157`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L61-L157) er velkalibreret for primær tekst (`#F2F4F7` på `#121418` = **16.58:1** i mørk; `#14171C` på `#F4F5F7` = **16.29:1** i lys) og sekundær tekst (`#A3AAB5` på `#1C2026` = **6.88:1** i mørk; `#555D6B` på `#FFFFFF` = **6.65:1** i lys).
 
----
+Der er dog **fire systemiske brud** i farve- og token-systemet (jf. `DS-001` og `A11Y-001`):
 
-### Screenshot S04 – Post-Session Rapport & Survey (`post-session-report-*`, `post-session-next-*`, `post-session-survey-*`)
+1. **Rød farve ved tilbagegang bryder `DESIGN.md`:** [`DESIGN.md:206`](file:///c:/IronLog/IronLog_REDESIGN/DESIGN.md#L206) fastslår: _"Negativ træningsudvikling (lavere volumen eller e1RM) er neutral information og må ikke farves rød"_. Men [`signalRoleForDelta(delta)`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L519-L523), som kaldes direkte på Key Lifts i [`ProgressScreen.kt:474`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L474), returnerer `SignalRole.DANGER` (`colorScheme.error`, rød) ved `delta < 0f`.
+2. **Tre konkurrerende blå tokens:** Ud over `colorScheme.primary` (`#4C9AFF` mørk / `#1560D0` lys) definerer [`Theme.kt:78, 129, 449`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L78) `navigationBlue` (`#2B7DE9` / `#1D6BF3`, kun brugt 1 sted i [`IronLogScaffold.kt:490`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogScaffold.kt#L490)) samt `TextBlue` (`#93C5FD`) og `SelectionBlueOnTint` (`#60A5FA` / `#2563EB`) i [`ChipColors.kt:13-14`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/ChipColors.kt#L13-L14).
+3. **`DestructiveFill` (`#C62828`) fejler WCAG 1.4.11 (3.0:1) i mørkt tema:** Målt med `uimeasure.py` har `#C62828` kun **2.53:1** mod dialogbaggrunden (`surfaceContainerHigh` `#262B33` i [`IronLogConfirmDialog.kt:74`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogConfirmDialog.kt#L74)) og **1.85:1** som ikoncirkel mod kortbaggrunden (`surfaceContainer` `#1C2026` i [`BackupScreen.kt:234`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/BackupScreen.kt#L234)).
+4. **Dobbelt alpha-dæmpning i `IndustrialStepperButton`:** [`industrialStepperContainerColor()`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IndustrialStepper.kt#L118-L126) returnerer `pressedStateTone()` (`onSurfaceVariant` @ `0.50` alpha) i **hviletilstand**, og ved tryk ([`linje 141`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IndustrialStepper.kt#L141)) lægges _endnu_ et lag `pressedStateTone()` ovenpå. Det giver **2.08:1** fladekontrast i lys hvile, **2.79:1** i mørk hvile og sænker ikonkontrasten ved mørkt tryk til **2.91:1** (< 3.0:1).
 
-**Kort vurdering & styrker:**
-- Flot 2×2 nøgletals-grid (`Duration 58m`, `Volume 12,450 kg`, `RPE vs plan +0.3`, `Sets 18 / 18`) med pædagogisk forklaring af volumen-ændringen i `Intensification`.
-- Tydelig blok-fremdriftsbjælke (`Intensification · session 1 of 5`) og god forhåndsvisning af næste pas (`Next session: Lower A`).
+### Typografiskala (`Roboto Flex`)
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-12 | P1 - Høj`
-  - **Område:** *Post-Session Next – Kort-klipning mod bundbar (`post-session-next-dark.png`, `post-session-next-light.png`)*
-  - **Observation & Problem:** Nederst på skærmen skæres kortet `e1RM vs Intensification Best` brat over midt i teksten (`JM Press Smith` og `+1.7 kg` halveres horisontalt) lige mod den faste bundbar (`Export CSV` / `Done`) uden nogen skillelinje eller fade-gradient.
-  - **Konkret anbefaling:** Tilføj en subtil top-fade og skillelinje på den faste bundbar (ligesom i `configure-volume-footer-*`), så indhold under scroll afsluttes rent.
-- **ID & Prioritet:** `UI-13 | P2 - Middel`
-  - **Område:** *Post-Session Rapport – `e1RM vs Intensification Best`-kortet (`post-session-report-dark/light.png`, `post-session-report-pr-only.png`)*
-  - **Observation & Problem:** Kortet har to hierarki-problemer:
-    1. Række 1 (`New block PR` i grøn + stor fed `Lat Pulldown` + `+3.9 kg`) og Række 2 (`All-time — same lift` / `vs all-time best` / `-7.9 kg`) er adskilt af en fuldbredde horisontal skillelinje. Det får `vs all-time best` til at ligne en separat øvelse fremfor en sekundær sammenligning, der hører til `Lat Pulldown`.
-    2. Række 3 (`Another Intensification PR` i dæmpet grå + lille, ikke-fed `JM Press Smith` + `+1.7 kg`) bruger en helt anden skriftstørrelse, vægt og farve end `Lat Pulldown`, selvom begge er blok-PR'er, og teksten `Another Intensification PR` virker uformel sammenlignet med `New block PR`.
-  - **Konkret anbefaling:** Fjern skillelinjen mellem `Lat Pulldown` og dens `vs all-time best (-7.9 kg)`-undertitel, så de tydeligt hører sammen, og giv alle øvelser med blok-PR samme typografiske niveau og badge (`Block PR`).
-- **ID & Prioritet:** `UI-14 | P2 - Middel`
-  - **Område:** *Post-Session Survey (`post-session-survey-empty-*`, `post-session-survey-incomplete-*`, `post-session-survey-selected-*`)*
-  - **Observation & Problem:**
-    1. Når `10` vælges under `Session effort` (`post-session-survey-selected-*`), vises labelen `Max effort` lige under den faste højre-label `Maximal`, så der står to synonyme labels stablet oven på hinanden (`Maximal` / `Max effort`).
-    2. I 10-punkts-skalaen tilføjes et `✓` inde i den valgte knap (`✓ 5`, `✓ 10`), hvilket presser tallet og gør knappen markant bredere end naboknapperne.
-    3. Tekstfeltet `Bodyweight (kg)` har en aktiv, lysende blå fokusramme på samtlige screenshots (`empty`, `incomplete` og `selected`), selv når brugeren trykker på knapperne ovenover.
-  - **Konkret anbefaling:** Vis den valgte sværhedsgrad (`Max effort`) til højre for sektionstitlen `Session effort` i stedet for under `Maximal`, udelad `✓`-ikonet i de smalle 1–10 knapper (den fyldte blå farve + hvid tekst er nok), og vis kun blå fokusramme på `Bodyweight (kg)`, når feltet er aktivt valgt.
-- **ID & Prioritet:** `UI-15 | P2 - Middel`
-  - **Område:** *Post-Session No Sets (`post-session-report-no-sets.png`)*
-  - **Observation & Problem:** Selvom træningen indeholder `0 / 0 Sets` og `0 kg Volume`, vises `Export CSV` som en fuldbredde knap over `Done`.
-  - **Konkret anbefaling:** Skjul eller deaktiver `Export CSV`, når sessionen ikke har nogen loggede sæt.
+- **3 par duplikerede M3-slots i [`Theme.kt:224-265`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L224-L265):**
+  - `bodyMedium` (`linje 246`) == `bodySmall` (`linje 250`): Begge er `13.sp`, `lineHeight = 18.sp`, `W500`.
+  - `titleMedium` (`linje 232`) == `bodyLarge` (`linje 242`): Begge er `16.sp`, `lineHeight = 22.sp`, `W500`.
+  - `titleSmall` (`linje 237`) == `labelLarge` (`linje 255`): Begge er `14.sp`, `lineHeight = 18.sp`, `W650`.
+- **Manglende fontvægte i `robotoFlex` ([`Theme.kt:42-54`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L42-L54)):** Kun vægtene `500`, `650` og `800` er registreret i `FontFamily`. Når skærme bruger `FontWeight.Normal` (`400`) eller `FontWeight.Bold` (`700`), kollapser Compose dem til hhv. `500` og `800`.
+
+### Komponentbibliotek & Drift mod `DESIGN.md`
+
+- **`activeCell` og `SetStatus.Active` er døde i produktion:** [`DESIGN.md:205, 292`](file:///c:/IronLog/IronLog_REDESIGN/DESIGN.md#L205) specificerer en `activeCell`-flade med afrundet firkant (`SetStatus.Active`), når en celle redigeres. Men [`WorkoutSetRowComponents.kt:87, 507`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSetRowComponents.kt#L87) bruger aldrig `activeCell` eller `SetStatus.Active` — den tegner i stedet en `2.dp` `primary`-kant på `SwipeAdjustCell`, mens status-indikatoren forbliver cirkel (`Planned`).
+- **`CardShapeWide` (`24.dp`) mangler:** Specificeret i [`DESIGN.md:271, 277`](file:///c:/IronLog/IronLog_REDESIGN/DESIGN.md#L271), men findes ikke i [`Theme.kt:316-318`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L316-L318).
 
 ---
 
-### Screenshot S05 – Øvelsesvælger, Historik-kopiering & Noter (`picker-*`, `sl-sheet-*`, `copy-history-*`, `exercise-notes-*`)
+## 4. Dybdegående Gennemgang pr. Område (UI + UX + Kildekode-logik)
 
-**Kort vurdering & styrker:**
-- `Add exercise` (`picker-dark/light.png`) fungerer rigtig godt med søgefelt, hurtige filter-chips, historik-kontekst (`Last: 97.5×6`) og en tydelig multi-select CTA (`Add 2 exercises`).
+_(Bemærk: Hvert fund er beskrevet udtømmende med kaldsvej og løsningsforslag i **Sektion 6**; nedenstående gennemgang analyserer arkitekturen pr. område og krydshenviser med ID)._
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-16 | P1 - Høj`
-  - **Område:** *Replace / Swap Exercise Sheet (`sl-sheet-dark/light.png` vs. `picker-only-replaced-dark/light.png`)*
-  - **Observation & Problem:** I `sl-sheet-dark/light.png` (`Replace exercise · Bench Press`) optræder `Bench Press` som den allerførste valgmulighed under `Replace with`, er forudvalgt med `✓`, og den primære blå `Replace`-knap i bunden er aktiv. Brugeren kan altså "erstatte" `Bench Press` med `Bench Press`. Samtidig hedder sheetet `Replace exercise` i `sl-sheet-*`, men `Swap exercise` i `picker-only-replaced-*`.
-  - **Konkret anbefaling:** Filtrér altid den øvelse, der er ved at blive skiftet ud, væk fra `Replace with`-listen (ligesom i `picker-only-replaced-*`), deaktiver den primære knap indtil en ny øvelse er valgt, og brug konsekvent ét begreb (`Replace exercise` eller `Swap exercise`).
-- **ID & Prioritet:** `UI-17 | P2 - Middel`
-  - **Område:** *Copy Workout (`copy-history-dark/light.png`, `copy-history-expanded-dark/light.png`)*
-  - **Observation & Problem:** Hver træningsrække (`Upper Heavy`, `Lower A`, `Push Hypertrophy`) har kun en lille nedad-chevron (`⌄`) til højre og ingen eksplicit `Copy`-knap eller bund-CTA. Brugeren kan ikke se, om et tryk på rækken folder øvelserne ud for at se dem, eller om det kopierer træningen med det samme. Desuden er `copy-history-expanded-dark/light.png` visuelt 100 % identisk med `copy-history-dark/light.png` – ingen række er foldet ud.
-  - **Konkret anbefaling:** Vis en tydelig `Copy`-handling (enten som sekundær knap på rækken eller som en primær `Copy workout`-knap, når en række foldes ud) og sørg for, at udfoldede rækker viser øvelseslisten.
-- **ID & Prioritet:** `UI-18 | P3 - Lav`
-  - **Område:** *Filter-chips & Luk-handlinger (`picker-dark/light.png`, `exercise-notes-*`, `sl-sheet-*`)*
-  - **Observation & Problem:** I `picker-dark/light.png` ses en brat afskåret kant af en 5. filter-chip til højre for `Cable` uden den fade-gradient, som ellers er brugt i `exercise-library-chip-fade-*`. I `exercise-notes-*` og `sl-sheet-*` er der både en `✕`-knap i øverste højre hjørne og en `Cancel`-knap i nederste venstre hjørne.
-  - **Konkret anbefaling:** Tilføj samme højre-fade på filter-chips i `picker-*` som i `exercise-library-chip-fade-*`.
+### A. Global skal, Navigation & Vertikalt pladsbudget (`IronLogScaffold`, bars, sheets)
 
----
+- **Navigations- og Back-stack-arkitektur:** [`BottomNavDestination.kt:18-48`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/navigation/BottomNavDestination.kt#L18-L48) definerer 4 faner (`Log`, `Program`, `Exercises`, `Progress`), mens `Settings`, `Backup` og `AiExport` er globale ruter. Fordi [`IronLogScaffold.kt:142-147`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogScaffold.kt#L142-L147) sætter `showBottomBar = true` på _alle_ skærme undtagen åben `WorkoutCalendar` og `ProgramBuilder`, vises bundbaren også på `Settings`, `Backup`, `AiExport` og i `ExerciseLibrary(isSelectionMode = true)` (`nav-bottom-none-light.png`). Værre endnu: [`IronLogScaffold.kt:428-445`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogScaffold.kt#L428-L445) sender **ikke** bundbarens højde (`80.dp`) med i `Scaffold`s `innerPadding`, men eksponerer den kun via `LocalBottomBarPadding`. Da [`AiExportScreen.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/AiExportScreen.kt), [`SettingsScreen.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/SettingsScreen.kt) og [`BackupScreen.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/BackupScreen.kt) aldrig aflæser `LocalBottomBarPadding.current`, tegnes den faste `80.dp` `BottomNavBar` direkte hen over de nederste knapper og kort (`UX-002`).
+- **Eksakt Vertikalt Pladsbudget på `Today` (Målt i kode + goldens):**
 
-### Screenshot S06 – Fælles Komponenter, Navigation & Tokens (`nav-*`, `sl-*`, `stepper-*`, `tokens-*`, `undo-snackbar-*`, `backup-age-line-*`)
+| Komponent                      | Kilde (`fil:linje`)                                                                                                                                                                                                                                                                                |      Højde (`1.0x`)       | Højde (`1.3x` large-font) | Synlig i Scenarie A (Overblik, aktivt pas)  | Synlig i Scenarie B (Kort åbent + Numpad + Timer) |
+| :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-----------------------: | :-----------------------: | :-----------------------------------------: | :-----------------------------------------------: |
+| `CompactIndustrialTopBar`      | [`CompactIndustrialTopBar.kt:40`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/CompactIndustrialTopBar.kt#L40)                                                                                                                                        |          `56.dp`          |          `56.dp`          |                Ja (`56.dp`)                 |                   Ja (`56.dp`)                    |
+| `DateStrip` (inkl. legend)     | [`DateStrip.kt:62, 101, 159-202`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/DateStrip.kt#L62)                                                                                                                                                      |         `104.dp`          |        `113.6.dp`         |                Ja (`104.dp`)                |       Skjult (`expandedExerciseId != null`)       |
+| `RotationVolumeBar` (2×2 grid) | [`WorkoutCalendarComponents.kt:139-234`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarComponents.kt#L139-L234)                                                                                                                            | `152.dp` _(92/152/212dp)_ |        `177.2.dp`         |                Ja (`152.dp`)                |       Skjult (`isNumpadOpen \|\| expanded`)       |
+| `RestTimerBar`                 | [`ScaffoldBars.kt:73-192`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/ScaffoldBars.kt#L73-L192)                                                                                                                                                     |          `56.dp`          |          `56.dp`          |                Ja (`56.dp`)                 |                   Ja (`56.dp`)                    |
+| `FinishWorkoutBar`             | [`ScaffoldBars.kt:51-70`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/ScaffoldBars.kt#L51-L70)                                                                                                                                                       |          `68.dp`          |          `68.dp`          |                Ja (`68.dp`)                 |                   Ja (`68.dp`)                    |
+| `BottomNavBar`                 | [`IronLogScaffold.kt:456`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogScaffold.kt#L456)                                                                                                                                                      |          `80.dp`          |          `80.dp`          |                Ja (`80.dp`)                 |           Skjult (`isWorkoutFocusMode`)           |
+| `CustomNumpad` + clearance     | [`CustomNumpad.kt:47-53`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/CustomNumpad.kt#L47-L53), [`WorkoutSessionScreen.kt:152`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L152) |         `360.dp`          |         `372.dp`          |                     Nej                     |                   Ja (`360.dp`)                   |
+| **Samlet Chrome-forbrug**      | —                                                                                                                                                                                                                                                                                                  |             —             |             —             | **`516.dp` (`1.0x`) / `550.8.dp` (`1.3x`)** |     **`540.dp` (`1.0x`) / `552.dp` (`1.3x`)**     |
+| **Fri højde på 873dp skærm**   | Standard golden (`411×873dp`)                                                                                                                                                                                                                                                                      |             —             |             —             |             **`357.dp` (41 %)**             |                **`333.dp` (38 %)**                |
+| **Fri højde på 640dp skærm**   | [`numpad-fit-640-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/numpad-fit-640-dark.png)                                                                                                                                                                                  |             —             |             —             | **`124.dp` (19 %)** / **`89.2.dp` (14 %)**  |     **`100.dp` (16 %)** / **`88.dp` (14 %)**      |
 
-**Kort vurdering & styrker:**
-- Bundnavigationen (`Workout`, `Program`, `Exercises`, `Progress`) er ren og letlæselig med tydelig aktiv pill-markering (`nav-bottom-*`), og `sl-confirm-dialog-*` har et klart hierarki mellem `Cancel` og destruktiv rød `Discard`.
-- `backup-age-line-*` kommunikerer backup-status tydeligt med farve + ikon (`✓ Fresh`, `⚠ Aging`, `⚠ Overdue`).
+- **Relaterede fund i Sektion 6:** `UX-001`, `UX-002`, `UX-005`, `UI-001`, `A11Y-001`, `DS-001`, `LOGIC-019`.
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-19 | P2 - Middel`
-  - **Område:** *Stepper-komponent (`stepper-rest-dark/light.png`, `stepper-press-dark/light.png`)*
-  - **Observation & Problem:** I `stepper-rest-*` står labelen `CHEST` helt oppe i øverste venstre hjørne, mens `-   8   +` står centreret længere nede med store tomme flader på begge sider. Samtidig har `-` og `+` ingen synlig knap-baggrund eller ramme i hviletilstand (`stepper-rest-*`), men får først en stor firkantet container ved tryk (`stepper-press-*`).
-  - **Konkret anbefaling:** Placér label (`CHEST`) til venstre og stepperen (`[-] 8 [+]`) til højre på samme horisontale linje (som i `configure-volume-footer-*`), og giv `-`/`+` tydelige hvile-containere.
-- **ID & Prioritet:** `UI-20 | P3 - Lav`
-  - **Område:** *Tokens-oversigt (`tokens-dark.png`, `tokens-light.png`)*
-  - **Observation & Problem:** De store typografi-prøver `displayMedium` og `headlineLarge` klippes i højre kant (`120.5 x 8 @`). I `tokens-dark.png` er farveprøverne under `SURFACES & LINES` og `DividerHairline` vs. `CardHairline` så tæt på baggrundsfarven, at de næsten ikke kan skelnes visuelt.
-  - **Konkret anbefaling:** Giv `SURFACES & LINES`-prøverne en subtil 1px kant i token-oversigten og afkort eksempelteksten på de største display-styles, så den ikke klippes.
+### B. Today — Kalender, Aktiv træning, Sæt-editor, Timer & Post-Session
 
----
+- **Klik-tælling og interaktionsfriktion i kerneflows:**
 
-### Screenshot S07 – Programliste (`program-list-empty-*`, `program-list-loading-*`, `program-list-populated-*`)
+| Kerneopgave                                                           |                       Antal taps                       | Klik-sekvens & friktionspunkter                                                                                                                                                                                                                                                                                                                                                                            |
+| :-------------------------------------------------------------------- | :----------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. Start dagens planlagte pas og log Sæt 1 med foreslåede værdier** |   **2 taps** _(1 tap hvis kortet allerede er åbent)_   | Tap 1: Åbn øvelseskort (alle kort starter sammenklappede ved nyt pas pga. `reveal = false` i [`WorkoutSessionScreen.kt:166-178`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L166-L178), `UX-004`). Tap 2: Tryk på tjek-feltet (`UnifiedSetRow`) -> sæt 1 markeres gennemført og hviletimer starter.                                    |
+| **2. Ret vægt (+2,5 kg) og reps (-1) på et sæt og log det**           | **2 swipes + 1 tap** _(eller **5–6 taps** via Numpad)_ | Via swipe: Swipe højre på `KG`-cellen (+2,5 kg) -> swipe venstre på `REPS`-cellen (-1 rep) -> tap på tjek-feltet. Via Numpad: Tap `KG` -> tap `+2.5` -> tap `Next` (**Fejl `LOGIC-007`:** `Next` sætter `currentValue = ""`, hvilket overskriver de foreslåede reps med `0` hvis man trykker `Next` igen!) -> indtast cifre -> tap `Done` -> tap på tjek-feltet (da `Done` på RPE ikke fuldfører sættet!). |
+| **3. Tilføj en ekstra øvelse midt i et igangværende pas**             |               **3 taps (DESTRUKTIVT!)**                | Tap 1: `+ Add exercise` ([`WorkoutSessionScreen.kt:328`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L328)) -> Tap 2: Vælg øvelse i `QuickExercisePickerSheet` -> Tap 3: `Add 1`. **Kritisk fejl (`LOGIC-001`):** Kalder `buildSessionFromScratch`, som sletter hele det eksisterende pas!                                              |
 
-**Kort vurdering & styrker:**
-- Programkortene i `program-list-populated-*` giver et rigtig godt overblik over rotationslængde, træningsdage, aktuel blok/uge (`Accumulation week 1/4`) og tydelig forskel på det aktive program (`✓ Active` + `▶ Continue`) og inaktive programmer (`Inactive` + `Activate`).
+- **Domæne- og træningslogik:**
+  - _Single-accordion blokerer supersets (`UX-004`):_ [`WorkoutSessionScreen.kt:128`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L128) tillader kun ét `expandedExerciseId: Long?` ad gangen. Løfteren kan ikke veksle mellem A1 og A2 uden at åbne/lukke kort ved hvert sæt.
+  - _Auto-genererede back-offs og RPE-progression (`LOGIC-002`, `LOGIC-008`):_ `ProgressionEngine` og `WorkoutSessionLogic.regenerateAutoSets` beregner back-off-vægte korrekt ud fra top-sættet, men `shouldTriggerSurvey` ignorerer alle sæt med `isAutoGenerated == true`, og øvelses-swap (`confirmSwapFromLibrary`) sletter `progressionStrategyJson` og hardcoder `3×8 @8`.
+- **Relaterede fund i Sektion 6:** `LOGIC-001`, `LOGIC-002`, `LOGIC-007`, `LOGIC-008`, `LOGIC-016`, `UX-001`, `UX-004`, `UX-008`, `UI-001`, `UI-002`, `UI-003`, `A11Y-002`.
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-21 | P1 - Høj`
-  - **Område:** *Programliste – Svævende `+ Create program` FAB (`program-list-populated-dark/light.png`)*
-  - **Observation & Problem:** Den svævende blå `+ Create program`-knap i nederste højre hjørne ligger direkte hen over det 3. programkort (`5/3/1 BBB Strength`) og dækker kortets `⋮`-overflow-menu fuldstændigt, så man ikke kan tilgå menuen uden først at scrolle.
-  - **Konkret anbefaling:** Tilføj tilstrækkelig bund-padding til listen og overvej at placere `+ Create program` i topbaren eller som en kompakt handling, der ikke skjuler kortenes `⋮`-menu.
-- **ID & Prioritet:** `UI-22 | P3 - Lav`
-  - **Område:** *Programliste – Skeleton-layout & hængende midterprik (`program-list-loading-*`, `program-list-populated-*`)*
-  - **Observation & Problem:** Skeleton-kortene i `program-list-loading-*` viser to store knap-placeholders i bunden af hvert kort, mens de faktiske kort kun har én smal knap til venstre (`Continue` / `Activate`). På de udfyldte kort slutter første metadata-linje med en hængende midterprik (`7-day rotation · 4 training days ·`), fordi `Accumulation week 1/4` står på linjen nedenunder.
-  - **Konkret anbefaling:** Fjern den hængende `·` ved linjeslut, og tilpas skeleton-kortets bund til én knap-placeholder.
+### C. Program — Programliste, Builder, Periodisering/Progression & Volume Cockpit
 
----
+- **Klik-tælling i Program Builder:**
+  - **Åbn et eksisterende program til redigering:** Kræver **2 taps** (`⋮` -> `Edit program`), fordi selve [`ProgramCard`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/TrainingProgramListScreen.kt#L489) ikke har nogen `onClick`-handler (`UX-008`).
+  - **Tilføj øvelse til et helt nyt program (`programId == -1L`):** **Fejler (`LOGIC-003`)** — ved retur fra `ExerciseLibraryScreen` nulstilles hele programmet af `LaunchedEffect(route.programId)`.
+- **Persistens, Periodisering og Volume Cockpit-matematik:**
+  - _Destruktiv auto-save hvert 1,5 sekund (`LOGIC-009`):_ [`ProgramRepository.saveFullProgram`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/ProgramRepository.kt#L26-L47) sletter alle `training_days` og `exercise_slots` og genindsætter dem med nye auto-increment ID'er, selvom en diff-baseret [`ProgramDao.updateFullProgram`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/dao/ProgramDao.kt#L202-L240) allerede findes i koden og blot aldrig kaldes!
+  - _Deload-uge = 0 sæt (`LOGIC-004`) og afkoblet CycleStrip (`LOGIC-010`):_ I Deload-ugen sættes `Block sync`-øvelser til RPE `6.5`, hvilket ekskluderer dem100 % fra Volume Cockpit (`RPE_THRESHOLD = 7.0f`). Og når brugeren scrubber mellem uger i `CycleStrip`, genberegner [`VolumeCockpitViewModel.kt:200-239`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/VolumeCockpitViewModel.kt#L200-L239) ikke ugens `Block sync` back-off-antal i `planned`, så de blå volumen-barer slet ikke bevæger sig.
+- **Relaterede fund i Sektion 6:** `LOGIC-003`, `LOGIC-004`, `LOGIC-009`, `LOGIC-010`, `LOGIC-011`, `LOGIC-017`, `UX-002`, `UX-005`, `UX-006`, `UX-008`, `UI-002`, `A11Y-001`.
 
-### Screenshot S08 – Program Builder & Øvelses-redigering (`program-builder-*`, `program-builder-edit-sheet-*`)
+### D. Exercises — Bibliotek, Filtrering & Opret/Redigér
 
-**Kort vurdering & styrker:**
-- Stærk kobling mellem programlægning og volumen-analyse via `Volume per rotation`-kortet med direkte genvej (`Open cockpit ›`) samt tydelige øvelseskort med drag-handles (`⋮⋮`).
+- **Datamodel vs. UI-virkelighed (`LOGIC-012`, `LOGIC-013`, `LOGIC-018`):**
+  - _Tab af 2. primære muskel ved redigering (`LOGIC-012`):_ 15+ seed-øvelser (bl.a. Squat `"Quads, Glutes"`, Deadlift `"Back, Hamstrings"`, Dips `"Chest, Triceps"`) har kommaseparerede `primaryMuscle` i [`ExerciseSeedData.kt`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/seed/ExerciseSeedData.kt#L41). Men [`EditExerciseViewModel.kt:23, 57`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/EditExerciseViewModel.kt#L23) holder kun en enkelt `primaryMuscle: String?` (`split(",").first()`), så enhver redigering overskriver og sletter den anden primære muskel permanent.
+  - _`SCREAMING_SNAKE_CASE` brands og dubletter (`LOGIC-013`):_ Seed-data gemmer `"HAMMER_STRENGTH"` og `"TECHNOGYM"`, mens `EditExerciseScreen` gemmer `"Hammer Strength"` og `"Technogym"`, og `BrandPickerBottomSheet` viser strengen råt.
+  - _Ghost Selection Mode (`LOGIC-006`):_ Long-press i den normale `Exercises`-fane åbner multi-select med en `"Add (N)"`-knap, hvis callback i [`TrainingProgramNavHost.kt:184-192`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/TrainingProgramNavHost.kt#L184-L192) er en NO-OP uden for `isSelectionMode`.
+- **Relaterede fund i Sektion 6:** `LOGIC-006`, `LOGIC-012`, `LOGIC-013`, `LOGIC-018`, `UX-007`, `UX-008`, `UI-001`, `UI-002`, `A11Y-002`.
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-23 | P1 - Høj`
-  - **Område:** *Program Builder Edit Sheet (`program-builder-edit-sheet-dark/light.png`)*
-  - **Observation & Problem:** I redigerings-sheetet for `Bench Press` vises 4 parameter-bokse på række: `Sets (3)`, `Reps (8)`, `kg (100)` og `RPE (7.5)`. Samtlige 4 bokse har nøjagtig samme neutrale grå kant og baggrund! Lige nedenunder vises en stor stepper `[-2.5] [ 100 ] [+2.5]`, hvor den midterste værdiboks `100` har en tyk blå fokusramme. Brugeren kan ikke visuelt se på de 4 parameter-bokse, at det er `kg`, der er valgt, eller at man kan trykke på `Sets`, `Reps` eller `RPE` for at skifte, hvad stepperen styrer.
-  - **Konkret anbefaling:** Giv den aktuelt valgte parameter-boks (`kg`) den tydelige blå fokusramme + en aktiv baggrundstint, og vis enheden i stepperens midterfelt (`100 kg`), så sammenhængen mellem parameter-valg og stepper er 100 % entydig.
-- **ID & Prioritet:** `UI-24 | P2 - Middel`
-  - **Område:** *Program Builder – Dags-tabs (`program-builder-dark/light.png`)*
-  - **Observation & Problem:** I rækken med træningsdage (`✓ Lower 1 — Squat`, `Upper 1 — Be`, `+ Add day`) optager den fastlåste `+ Add day`-knap i højre side så meget bredde, at allerede dag nr. 2 bliver klippet midt i ordet (`Upper 1 — Be`).
-  - **Konkret anbefaling:** Gør `+ Add day` til en kompakt `+`-ikonknap, når der allerede er oprettet dage, eller lad `+ Add day` ligge som det sidste element inde i den horisontale scroll-række.
-- **ID & Prioritet:** `UI-25 | P2 - Middel`
-  - **Område:** *Program Builder – `Volume per rotation`-bjælker (`program-builder-dark/light.png`)*
-  - **Observation & Problem:** Hver muskelrække (`Chest 3/8 · -5`, `Back 0/6 · -6`, `Glutes 6/5 · +1`) viser en todelt horisontal bjælke med en vertikal markørstreg i højre halvdel. Selv ved `Back 0/6 · -6` er højre del af bjælken udfyldt med lysegrå på begge sider af stregen. Uden legende eller forklaring er det svært at afkode, hvad venstre vs. højre del af bjælken og den vertikale streg viser.
-  - **Konkret anbefaling:** Brug én sammenhængende fremdriftsbjælke pr. muskel (fra `0` til `target`) med tydelig farvekodning for under/i/over target, eller tilføj en kort forklaringslinje i kortets bund.
-- **ID & Prioritet:** `UI-26 | P2 - Middel`
-  - **Område:** *Program Builder – `+ Add exercise` FAB (`program-builder-dark/light.png`)*
-  - **Observation & Problem:** Den svævende `+ Add exercise`-knap dækker nederste højre del af `Romanian Deadlift`-kortet.
-  - **Konkret anbefaling:** Tilføj ekstra bund-padding til øvelseslisten, så sidste kort kan læses og betjenes frit over FAB'en.
+### E. Progress, AI Coach, Settings & Backup
+
+- **Progress-analyse (`LOGIC-015`, `LOGIC-016`, `UX-003`):**
+  - _Forkert "top set" på `KeyLiftsCard` (`LOGIC-015`):_ [`ActualRepPrCalculator.kt:8-26`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/analytics/ActualRepPrCalculator.kt#L8-L26) vælger sættet med **færrest reps** (`minOf { it.reps }`) før højeste vægt. Et opvarmningssæt på `1×60 kg` slår derfor et top-sæt på `5×100 kg`!
+  - _Kropsvægt låst ude i Empty State og `4W` (`UX-003`):_ På en ny profil skjules hele kropsvægt-sektionen (`!hasProgressData`), så man slet ikke kan logge sin start-kropsvægt fra `ProgressScreen`, og i `LogBodyweightSheet` starter stepperen altid på hardcoded `80.0 kg` i stedet for seneste kropsvægt (`last 82.4 kg`).
+- **AI Coach roundtrip (`LOGIC-005`, `LOGIC-014`):**
+  - Selv når brugeren eksporterer en rapport, indsætter AI JSON-svar og trykker `"Apply selected"`, slår ændringer af `targetReps` ikke igennem ved næste træningspas (`LOGIC-005`), og udelades `"day"` i `ADJUST_TARGET` (præcis som vist i UI'ets eget JSON-eksempel i [`AiExportSections.kt:501-503`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/AiExportSections.kt#L501-L503)), overskrives samtlige programdage med den pågældende øvelse (`LOGIC-014`).
+- **Relaterede fund i Sektion 6:** `LOGIC-005`, `LOGIC-014`, `LOGIC-015`, `LOGIC-016`, `LOGIC-017`, `LOGIC-019`, `UX-002`, `UX-003`, `UX-008`, `UI-002`, `A11Y-001`, `DS-001`.
 
 ---
 
-### Screenshot S09 – Periodisering, Progression & Volumen-mål (`redesign-periodization-sheet-*`, `redesign-progression-sheet-*`, `configure-volume-footer-*`)
+## 5. Træningsergonomi ("Træt hjerne") & Tilgængelighed (WCAG)
 
-**Kort vurdering & styrker:**
-- `Progression`-sheetet (`redesign-progression-sheet-*`) er eksemplarisk opbygget med klar adskillelse mellem `Follows the block` (`Block default`) og `Fixed scheme · ignores the block` (`HIT Standard`, `Straight sets` osv.).
-- `Weekly set targets` (`configure-volume-footer-*`) har en rigtig pæn bund-fade over sticky footeren.
+### Eksakte Kontrastmålinger (`uimeasure.py`)
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-27 | P2 - Middel`
-  - **Område:** *Periodization Sheet (`redesign-periodization-sheet-dark/light.png`)*
-  - **Observation & Problem:** Øverst under `10-week cycle · Week 1 of 4 in Accumulation` vises 4 chips (`✓ Accum.`, `Intens.`, `Peak`, `Deload`), som ligner interaktive filter-chips, man kan trykke på for at skifte blok. Samtidig er der nederst i sheetet en separat knap `Change block or week...`. Det gør det uklart, om de 4 chips i toppen skifter aktiv blok, kun forhåndsviser blokkens multiplikatorer, eller blot er en passiv status-indikator.
-  - **Konkret anbefaling:** Hvis top-rækken er en passiv tidslinje for de 4 faser, bør den styles som en sammenhængende step-indikator (`Accum. → Intens. → Peak → Deload`) fremfor klikbare filter-chips. Hvis man kan klikke på dem for at forhåndsvise en fase, bør der stå fx `Previewing: Accumulation` over tabellen.
-- **ID & Prioritet:** `UI-28 | P2 - Middel`
-  - **Område:** *Weekly Set Targets (`configure-volume-footer-dark/light.png`)*
-  - **Observation & Problem:** Skærmtitlen hedder `Weekly set targets`, men forklaringen i bunden siger `Baseline × 1.20 in Accumulation, rounded to whole sets per rotation.` Når brugerens program kører en 8-dages rotation (`volume-cockpit-*`), skaber det forvirring om, hvorvidt målene gælder pr. 7 kalenderdage ("Weekly") eller pr. 8-dages rotation ("per rotation").
-  - **Konkret anbefaling:** Brug samme begreb i både titel og forklaringstekst (fx `Rotation set targets` eller tilføj `(per rotation)` i undertitlen).
-- **ID & Prioritet:** `UI-29 | P3 - Lav`
-  - **Område:** *Weekly Set Targets – `Undo changes`-handling (`configure-volume-footer-*`)*
-  - **Observation & Problem:** `Undo changes` i nederste venstre hjørne står som dæmpet tekst uden knap-ramme og forsvinder visuelt ved siden af den brede blå `Save all`-knap.
-  - **Konkret anbefaling:** Giv `Undo changes` en sekundær outlined knap-container, så den matcher højden og tydeligheden af `Save all`.
+| Element / Token-par                                                                 | Kilde (`fil:linje`)                                                                                                                                                                                                                                                         |   Mørkt tema (`:1`)    | Lyst tema (`:1`) |       WCAG-krav        | Dom                                |
+| :---------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------: | :--------------: | :--------------------: | :--------------------------------- |
+| Primær tekst (`onSurface` på `surface`)                                             | [`Theme.kt:64-65, 115-116`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L64-L65)                                                                                                                                          |       `16.58:1`        |    `16.29:1`     |    ≥ 4.5:1 (1.4.3)     | Bestået (AAA)                      |
+| Sekundær tekst (`onSurfaceVariant` på `surfaceContainer`)                           | [`Theme.kt:68, 92, 119, 143`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L68)                                                                                                                                            |        `6.88:1`        |     `6.65:1`     |    ≥ 4.5:1 (1.4.3)     | Bestået (AA)                       |
+| Primær accent (`primary` på `surfaceContainer`)                                     | [`Theme.kt:71, 92, 122, 143`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L71)                                                                                                                                            |        `5.84:1`        |     `5.62:1`     |    ≥ 4.5:1 (1.4.3)     | Bestået (AA)                       |
+| Volumenbar-fyld mod spor (`primary` vs `outlineVariant`)                            | [`VolumeBar.kt:55-68`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/VolumeBar.kt#L55-L68)                                                                                                                                      |        `3.66:1`        |     `3.46:1`     |    ≥ 3.0:1 (1.4.11)    | Bestået                            |
+| **`DestructiveFill` (`#C62828`) på `DialogContainer` (`#262B33`)**                  | [`Theme.kt:389`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L389), [`IronLogConfirmDialog.kt:74`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogConfirmDialog.kt#L74) |      **`2.53:1`**      |     `5.62:1`     |    ≥ 3.0:1 (1.4.11)    | **FEJLER i mørk** (`A11Y-001`)     |
+| **`DestructiveFill` (`#C62828`) på `surfaceContainer` (`#1C2026`)**                 | [`BackupScreen.kt:234`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/BackupScreen.kt#L234) (`backup-dark.png`)                                                                                                                    |      **`1.85:1`**      |     `4.95:1`     |    ≥ 3.0:1 (1.4.11)    | **FEJLER i mørk** (`A11Y-001`)     |
+| **`IndustrialStepperButton` hvileflade mod `surfaceVariant`**                       | [`IndustrialStepper.kt:118-126`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IndustrialStepper.kt#L118-L126)                                                                                                                  |      **`2.79:1`**      |   **`2.08:1`**   |    ≥ 3.0:1 (1.4.11)    | **FEJLER i begge** (`A11Y-001`)    |
+| **`IndustrialStepperButton` ikon mod trykflade (`pressed`)**                        | [`IndustrialStepper.kt:139-150`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IndustrialStepper.kt#L139-L150)                                                                                                                  |      **`2.91:1`**      |     `4.58:1`     |    ≥ 3.0:1 (1.4.11)    | **FEJLER i mørk** (`A11Y-001`)     |
+| **`Secondary`-badge (`surfaceVariant`) i valgt muskel-chip (`secondaryContainer`)** | [`EditExerciseScreen.kt:417-445`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/EditExerciseScreen.kt#L417-L445)                                                                                                                   | `1.54:1` _(har tekst)_ |   **`1.12:1`**   |    ≥ 3.0:1 (1.4.11)    | **FEJLER i lys** (`A11Y-001`)      |
+| Lys `tertiary` (`#0B7A53`) på `surfaceContainer` (`#E6E9EE`)                        | [`Theme.kt:133, 143`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L133)                                                                                                                                                   |        `8.51:1`        |   **`4.40:1`**   | ≥ 4.5:1 (normal tekst) | **Grænsefald i lys** (4.40 < 4.50) |
 
----
+### Touch Targets (`48×48dp`) & Fejlbeskyttelse ved "Træt hjerne"
 
-### Screenshot S10 – Volume Cockpit (`volume-cockpit-*`, `volume-cockpit-fit-*`, `volume-cockpit-empty-light`, `volume-cockpit-loading-light`, `volume-cockpit-light-large-font`)
+- **Touch targets er gennemgående ≥ `48.dp`:** `TouchTargetMin = 48.dp`, `StepperButtonSize = 48.dp`, `UnifiedSetRow` tjek-boks = `48.dp`, `CustomNumpad`-taster = `56.dp` høje.
+- ** Utilsigtet datamutation ved scroll (`UX-005`):** [`RepeatablePressBox`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IndustrialStepper.kt#L201-L239) i `IndustrialStepper` fyrer `currentOnStep()` **øjeblikkeligt ved `awaitFirstDown()`** (linje `224`) før Compose ved, om brugeren er ved at scrolle vertikalt! Enhver scroll-bevægelse, der starter på en `+`/`−`-knap i `ProgramBuilder`, `MuscleTargetEditorSheet` eller `LogBodyweightSheet`, muterer tallet ved et uheld.
 
-**Kort vurdering & styrker:**
-- Gode top-KPI'er (`Block Status`, `Total Targets`) og en meget brugbar `Planned vs Target`-sektion, der skalerer flot selv ved stor skriftstørrelse (`volume-cockpit-fit-*-large-font.png`).
+### Skalerbarhed ved `fontScale = 1.3f` (`large-font` goldens)
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-30 | P2 - Middel`
-  - **Område:** *Volume Cockpit – `Cycle & block`-kortet (`volume-cockpit-dark/light.png`, `volume-cockpit-light-large-font.png`)*
-  - **Observation & Problem:** I `Cycle & block`-kortet står der øverst `Rotation: 8 days | Rest days: 3 | Block ×: 1.40`, og lige nedenunder vises 10 vertikale søjler nummereret `1` til `10` (med søjle `3` markeret i blå). Fordi `Rotation: 8 days` står umiddelbart over søjlerne `1..10` uden nogen overskrift på grafen, læser øjet let søjlerne som dage (hvilket skaber forvirring: hvorfor 10 søjler, når rotationen er 8 dage?), selvom søjlerne reelt viser de 10 uger i mesocyklussen (`Week 3 of 4`).
-  - **Konkret anbefaling:** Tilføj en kort label over eller under søjlerne (fx `10-week cycle (Week 3 active)` eller fase-grupperinger `Accum · Intens · Peak · Deload`), så det er tydeligt, at søjlerne `1..10` er uger og ikke dage i rotationen.
-- **ID & Prioritet:** `UI-31 | P2 - Middel`
-  - **Område:** *Volume Cockpit Empty (`volume-cockpit-empty-light.png`)*
-  - **Observation & Problem:** Nederst i kortet `Rest days & baselines` under `Baselines / 0 muscles` bliver forklaringsteksten `All programs · saved immediately` skåret horisontalt midt over af skærmens bundkant.
-  - **Konkret anbefaling:** Tilføj bund-padding under `Rest days & baselines`-kortet, så hele kortet og dets bundtekst er synlig.
-- **ID & Prioritet:** `UI-32 | P3 - Lav`
-  - **Område:** *Volume Cockpit Loading & Grammatik (`volume-cockpit-loading-light.png`, `volume-cockpit-fit-*`)*
-  - **Observation & Problem:** `volume-cockpit-loading-light.png` viser kun en lille centreret spinner på en helt tom hvid skærm (modsat de øvrige hovedskærme som `program-list-loading-*` og `progress-screen-loading-*`, der bruger skeleton-kort). I `volume-cockpit-fit-*` står der `+1 sets` (flertal ved tallet `1`) på `Rear Delts` og `Calves`.
-  - **Konkret anbefaling:** Brug skeleton-kort ved loading på Volume Cockpit og ret entalsformen til `+1 set` / `-1 set`.
+Inspektion af samtlige `*-large-font-*.png`-goldens påviser 4 kritiske layoutbrud ved `1.3x` tekstskalering (`A11Y-001`):
+
+1. **AI Coach Studio ([`ai-coach-studio-export-large-font-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/ai-coach-studio-export-large-font-dark.png)):** Topbar-knappen [`"Import AI response"`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/AiExportScreen.kt#L381-L394) skæres midt over til **`"Import AI"`**, fordi `CompactIndustrialTopBar` bruger `weight(1f)` på titlen uden bredde-allokering til lange `actions`.
+2. **Progress Screen ([`progress-keylifts-large-font-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/progress-keylifts-large-font-dark.png)):** I det 3-spaltede [`SummaryTileGrid`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L685-L699) klippes `"Bodyweight"` til **`"Bodywe..."`**.
+3. **Programliste ([`program-list-populated-large-font-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/program-list-populated-large-font-dark.png)):** I [`ProgramCard`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/TrainingProgramListScreen.kt#L510-L515) mangler `maxLines = 1` + `TextOverflow.Ellipsis` på `meta`-strengen, så `"6 training days"` knækker midt i ordet (`"6 training d"` / `"ays"`), og `+ New program`-FAB'en dækker `⋮`-menuen på nederste kort.
+4. **Settings ([`settings-large-font-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/settings-large-font-dark.png)):** I [`SettingsSegmentedRow`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/SettingsScreen.kt#L267-L273) klemmes `Title`-kolonnen sammen af den faste `200.dp` `SegmentedButtonRow`, så `"RPE auto-fill"` og `"Default rest timer"` tvinges ud på 2–3 linjer.
 
 ---
 
-### Screenshot S11 – Øvelsesbibliotek (`exercise-library-*`, `exercise-library-empty-*`, `exercise-library-chip-fade-*`)
+## 6. Samlet Prioriteret Problemregister
 
-**Kort vurdering & styrker:**
-- Overskuelig gruppering efter muskelgruppe (`Chest`, `Back`, `Quads`, `Core`), tydelig favorit-stjerne (`★`) og en pæn højre-fade på filter-chipsene i `exercise-library-chip-fade-*`.
+### 6.1 Komplet Oversigtstabel (`P0` → `P3`)
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-33 | P2 - Middel`
-  - **Område:** *Øvelsesbibliotek – Sektionstæller under `Back` (`exercise-library-dark/light.png`, `exercise-library-chip-fade-*`)*
-  - **Observation & Problem:** Overskriften for `Back` viser badget `3 exercises` til højre, men kortet nedenunder indeholder kun **2 rækker** (`Lat Pulldown · Machine · 2 brands` og `Barbell Row · Barbell`). Fordi de 2 udstyrsvarianter/brands under `Lat Pulldown` er foldet sammen på én række, virker tælleren `3 exercises` som en tællefejl, når brugeren kun ser 2 øvelser i listen.
-  - **Konkret anbefaling:** Lad tælleren afspejle antallet af øvelser i gruppen (`2 exercises`), eller præcisér når der er flere varianter (fx `2 exercises · 3 variants`).
-- **ID & Prioritet:** `UI-34 | P2 - Middel`
-  - **Område:** *Øvelsesbibliotek – `+ Create exercise` FAB (`exercise-library-dark/light.png`)*
-  - **Observation & Problem:** Den svævende `+ Create exercise`-knap ligger hen over nederste højre del af `Core / Plank`-kortet.
-  - **Konkret anbefaling:** Tilføj bund-padding til listen, så nederste muskelgruppe-kort kan scrolles helt fri af FAB'en.
-
----
-
-### Screenshot S12 – Opret / Redigér Øvelse & Brand Picker (`create-exercise-*`, `edit-exercise-*`, `brand-picker-*`)
-
-**Kort vurdering & styrker:**
-- God mikro-copy under `Target muscles *` (`Tap to select your primary muscle. Tap up to 2 more for secondary.`) og tydelige `[Primary]`/`[Secondary]`-badges på de valgte muskel-chips.
-- `Weight step`-sektionen i `edit-exercise-*` forklarer klart forskellen mellem `Brand default 2.5 kg` og `Override 5 kg`.
-
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-35 | P1 - Høj`
-  - **Område:** *Create / Edit Exercise – Sticky footer & `Target muscles *` (`edit-exercise-dark/light.png`, `create-exercise-dark/light.png`)*
-  - **Observation & Problem:** I `edit-exercise-*` skæres første række af `Target muscles *` (`✓ Chest [Primary]`, `Back`) midt over af den faste bundbar (`Save exercise` / `Delete exercise`), så de øvrige 9 muskel-chips er skjult uden nogen scroll-fade. I `create-exercise-dark.png` mangler bundbaren dækkende baggrund helt til skærmens bundkant, så de afrundede bunde af muskel-chipsene (`Delts`, `Biceps`, `Triceps`) titter frem *nedenunder* selve `✓ Save exercise`-knappen.
-  - **Konkret anbefaling:** Giv bundbaren en fuldt uigennemsigtig baggrund helt til skærmbunden + en top-fade/skillelinje, så bagvedliggende chips aldrig titter ud under knappen eller klippes brat.
-- **ID & Prioritet:** `UI-36 | P2 - Middel`
-  - **Område:** *Create Exercise – Validering af primærknap (`create-exercise-dark/light.png`)*
-  - **Observation & Problem:** I `Create exercise` er både `Name *` og `Target muscles *` tomme (`0/1 primary · 0/2 secondary`), men knappen `✓ Save exercise` er fuldt aktiv og lysende blå.
-  - **Konkret anbefaling:** Vis `Save exercise` i deaktiveret tilstand, indtil de påkrævede `*`-felter (`Name` og mindst 1 primær muskel) er udfyldt.
-- **ID & Prioritet:** `UI-37 | P2 - Middel`
-  - **Område:** *Brand Picker – Valgt række-highlight (`brand-picker-dark/light.png`)*
-  - **Observation & Problem:** På den valgte række `★ Hammer Strength` stopper den blå highlight-container før `⋮`-menu-ikonet til højre, så `⋮`-ikonet svæver uden for den blå boks, mens rækken nedenunder (`Gym80`) bruger hele bredden.
-  - **Konkret anbefaling:** Lad række-containeren gå i fuld bredde inkl. `⋮`-knappen, så alle rækker i `Select brand` flugter langs højre kant.
-
----
-
-### Screenshot S13 – Progress, Key Lifts & Bodyweight (`progress-screen-*`, `progress-keylifts-large-font-*`, `progress-keylift-picker-*`, `progress-bodyweight-*`)
-
-**Kort vurdering & styrker:**
-- Meget stærkt dashboard-overblik (`Key lifts`, `New records`, `Sessions`, `Hard sets`, `Bodyweight`) med en tydelig kontekstuel genvej til AI-coachen nederst (`Ask the coach about these 12 weeks`).
-- Flotte, rolige skeleton-kort i `progress-screen-loading-*`.
-
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-38 | P1 - Høj`
-  - **Område:** *Progress ved stor skriftstørrelse (`progress-keylifts-large-font-dark.png`, `progress-keylifts-large-font-light.png`)*
-  - **Observation & Problem:** Ved forstørret skrift bryder layoutet tre steder:
-    1. Den valgte periode-chip `✓ 12W` bliver klippet til `✓ 12` (mens `4W`, `8W`, `ALL` bevarer bogstavet).
-    2. I `Key lifts`-kortets top støder titlen og undertitlen direkte ind i hinanden uden mellemrum (`Key liftse1RM · change over`), og slutningen (`12 weeks`) klippes væk.
-    3. I `New records` mister de to første datoer månedsnavnet og viser kun `18` og `16`, mens den tredje række viser `9 Oct`.
-  - **Konkret anbefaling:** Giv periode-chips fleksibel bredde (`wrapContentWidth`), lad undertitlen `e1RM · change over 12 weeks` falde ned på sin egen linje under `Key lifts` ved stor tekst, og sørg for at datokolonnen i `New records` ikke klipper måneden af.
-- **ID & Prioritet:** `UI-39 | P2 - Middel`
-  - **Område:** *Progress – Sparklines i `Key lifts` (`progress-screen-dark/light.png`)*
-  - **Observation & Problem:** Selvom `Bench Press` har en fremgang på `+4.0 kg` (`e1RM 112.5 kg`) og `Back Squat` er steget `+6.5 kg` (`e1RM 155.0 kg`), vises udviklingsgrafen i midterkolonnen som en 100 % flad, vandret grå streg, der ligner en tom tankestreg eller skillelinje.
-  - **Konkret anbefaling:** Skaler hver sparkline efter øvelsens eget min/max-interval i den valgte periode, så en stigning på `+4.0 kg` / `+6.5 kg` ses som en tydelig opadgående kurve med et markeret slutpunkt.
-- **ID & Prioritet:** `UI-40 | P2 - Middel`
-  - **Område:** *Progress – `Bodyweight`-kortets klik-affordance (`progress-screen-dark/light.png` vs. `progress-bodyweight-empty-*`)*
-  - **Observation & Problem:** Når kropsvægt er tom (`progress-bodyweight-empty-*`), står der `Tap to log`. Når der er logget en vægt (`82.4 kg · -0.8`), har `Bodyweight`-kortet hverken `+`-ikon, blyant eller chevron (`›`) og ser 100 % identisk ud med de to ikke-interaktive statistik-kort ved siden af (`Sessions 31` og `Hard sets 418`).
-  - **Konkret anbefaling:** Tilføj et diskret `+` eller `›`-ikon i øverste højre hjørne af `Bodyweight`-kortet, så det altid er tydeligt, at man kan trykke på kortet for at logge en ny vejning.
-- **ID & Prioritet:** `UI-41 | P2 - Middel`
-  - **Område:** *Log Bodyweight Sheet (`progress-bodyweight-sheet-dark/light.png`)*
-  - **Observation & Problem:** I datovælgeren `< Today, 20 Oct >` er fremad-pilen `>` til højre fuldt aktiv med samme kontrast som tilbage-pilen `<`, selvom datoen allerede er `Today`.
-  - **Konkret anbefaling:** Deaktiver eller dæmp fremad-pilen `>`, når den valgte dato er `Today`.
+| ID              | Prio | Kategori                  | Goldens                                                                                                                     | Fil:Linje                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Problem                                                                                                                                                                                                                                                                                                                                                       | Konkret anbefaling                                                                                                                                                                                                                               | Omfang |           Sikkerhed            |
+| :-------------- | :--: | :------------------------ | :-------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----: | :----------------------------: |
+| **`LOGIC-001`** | `P0` | Logic / Data Loss         | `picker-dark.png`                                                                                                           | [`WorkoutCalendarScreen.kt:302`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L302), [`LoggingRepository.kt:681`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/LoggingRepository.kt#L681)                                                                                                                                                                                                                                                                                                                                                          | `+ Add exercise` under aktivt pas kalder `buildSessionFromScratch`, som sletter alle eksisterende øvelser og loggede sæt i passet (`deleteExercisesForWorkout`).                                                                                                                                                                                              | Kald `viewModel.addExercisesToWorkout(selectedExerciseIds.toList(), targetDate)` når `workout != null`, og ryd `selectedExerciseIds` efter tilføjelse.                                                                                           | **S**  |            `Påvist`            |
+| **`LOGIC-002`** | `P0` | Logic / UX                | `post-session-survey-empty-dark.png`                                                                                        | [`WorkoutSessionLogic.kt:154-155`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionLogic.kt#L154-L155), [`WorkoutSessionViewModel.kt:1968`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L1968)                                                                                                                                                                                                                                                                                                                                        | `shouldTriggerSurvey` filtrerer `!it.isAutoGenerated`, så finish-survey popper op så snart top-sættet på sidste øvelse logges — før back-off-sættene er udført.                                                                                                                                                                                               | Tæl _alle_ sæt (`val allSets = newExercises.flatMap { it.sets }`) i `shouldTriggerSurvey`, efter at `regenerateAutoSets` har indsat evt. nye back-off-sæt.                                                                                       | **S**  |            `Påvist`            |
+| **`LOGIC-003`** | `P0` | Logic / Data Loss         | `program-builder-new-dark.png`                                                                                              | [`TrainingProgramNavHost.kt:94-100`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/TrainingProgramNavHost.kt#L94-L100), [`ProgramBuilderViewModel.kt:214-217`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ProgramBuilderViewModel.kt#L214-L217)                                                                                                                                                                                                                                                                                                                                          | Ved retur fra `ExerciseLibraryScreen` til et nyt program (`route.programId == -1L`) genudløses `resetForNewProgram()` og sletter programnavn og dage.                                                                                                                                                                                                         | Tilføj en vagt i `resetForNewProgram()` (eller flyt init til `rememberSaveable`), så den er en NO-OP hvis `draftProgramId != null \|\| days.isNotEmpty() \|\| name.isNotBlank()`.                                                                | **S**  |            `Påvist`            |
+| **`LOGIC-004`** | `P0` | Logic / Domain            | `volume-cockpit-dark.png`                                                                                                   | [`BlockType.kt:71-74`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/BlockType.kt#L71-L74), [`PlannedVolumeCalculator.kt:123-137`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/PlannedVolumeCalculator.kt#L123-L137)                                                                                                                                                                                                                                                                                                                                                         | I Deload-ugen (`baseRpe = 6.5f`) falder alle `Block sync`-øvelser under `RPE_THRESHOLD = 7.0f` og tæller som `0` planlagte sæt i Volume Cockpit.                                                                                                                                                                                                              | Lad `PlannedVolumeCalculator.slotCountingSets` anvende en bloksencitiv tærskel (`6.0f` i `DELOAD`) eller skalér målbåndene (`MEV/MAV/MRV`) med `BlockType.volumeMultiplier`.                                                                     | **M**  |            `Påvist`            |
+| **`LOGIC-005`** | `P0` | Logic / AI Coach          | `ai-coach-studio-import-diff-dark.png`                                                                                      | [`AiExportViewModel.kt:579-592`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/AiExportViewModel.kt#L579-L592), [`LoggingRepository.kt:427-430`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/LoggingRepository.kt#L427-L430)                                                                                                                                                                                                                                                                                                                                              | Anvendt `ADJUST_TARGET`-patch opdaterer ikke `nextSessionTarget*` på seneste gennemførte pas; `targetReps` ignoreres ved næste pas og `targetWeight` i `### NEXT SESSION`.                                                                                                                                                                                    | Lad `applySelectedActions` nulstille eller opdatere `nextSessionTargetWeight/Reps/Rpe` på det seneste gennemførte pas for øvelsen, når en `ADJUST_TARGET`-patch anvendes.                                                                        | **M**  |            `Påvist`            |
+| **`LOGIC-006`** | `P0` | Logic / UX                | `exercise-library-selected-dark.png`                                                                                        | [`ExerciseLibraryList.kt:104-108`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryList.kt#L104-L108), [`TrainingProgramNavHost.kt:184-192`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/TrainingProgramNavHost.kt#L184-L192)                                                                                                                                                                                                                                                                                                                                                  | Long-press i normalt øvelsesbibliotek (`isSelectionMode == false`) aktiverer "Ghost Selection Mode", hvor `Add (N)`-knappen er en ren NO-OP.                                                                                                                                                                                                                  | Deaktivér `onLongClick`-selection når `!isSelectionMode` i `ExerciseLibraryScreen`.                                                                                                                                                              | **S**  |            `Påvist`            |
+| **`UX-001`**    | `P0` | UX / Layout               | `numpad-fit-640-dark.png`, `numpad-fit-640-light.png`                                                                       | [`WorkoutCalendarScreen.kt:541-548`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L541-L548), [`WorkoutSessionScreen.kt:188-204`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L188-L204)                                                                                                                                                                                                                                                                                                                                       | På 640dp-skærm optager TopBar + RestTimer + FinishBar + Numpad `540dp` (kun `100dp` synligt), og listen scroller kun til toppen af øvelseskortet, så sæt 3–5 skjules under numpad.                                                                                                                                                                            | Skjul `FinishWorkoutBar` når `isNumpadOpen == true`, komprimér `RestTimerBar`, og giv `animateScrollToItem` et `scrollOffset` beregnet ud fra `activeSetRowIndex`.                                                                               | **M**  |            `Påvist`            |
+| **`UX-002`**    | `P0` | UX / Navigation           | `nav-bottom-none-light.png`                                                                                                 | [`IronLogScaffold.kt:142-147, 428-445`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogScaffold.kt#L142-L147), [`ProgramBuilderScreen.kt:112-132`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderScreen.kt#L112-L132)                                                                                                                                                                                                                                                                                                                                       | `BottomNavBar` vises på `Settings`, `Backup`, `AiExport` og `ExerciseLibrary(isSelectionMode=true)` og dækker bundindhold; System-Back i `VolumeCockpit` popper hele `ProgramBuilder`.                                                                                                                                                                        | Vis kun `BottomNavBar` på de 4 rod-faner (når `!isSelectionMode`), og flyt `BackHandler` i `ProgramBuilderScreen` op _før_ `if (showVolumeCockpit) return`.                                                                                      | **S**  |            `Påvist`            |
+| **`LOGIC-007`** | `P1` | Logic / Ergonomi          | `workout-session-editing-dark.png`                                                                                          | [`WorkoutSessionViewModel.kt:803-834, 875-955`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L803-L834)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Numpad `Next` sætter `currentValue = ""` (viser `"—"`, overskriver forslagsværdi med `0.0` ved næste `Next`, og `+2.5` starter fra `0`), og `Done` på `RPE` fuldfører ikke sættet.                                                                                                                                                                            | Pre-udfyld `currentValue` med sættets aktuelle/foreslåede værdi i replace-on-first-digit tilstand, og lad `Done` på sidste felt (`RPE`) markere sættet `isCompleted = true` + starte timer.                                                      | **M**  |            `Påvist`            |
+| **`LOGIC-008`** | `P1` | Logic / Domain            | `picker-only-replaced-dark.png`                                                                                             | [`LoggingRepository.kt:82-96, 427-431`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/LoggingRepository.kt#L82-L96), [`WorkoutSessionViewModel.kt:2242-2258`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L2242-L2258)                                                                                                                                                                                                                                                                                                                         | Øvelses-swap sletter `progressionStrategyJson` og hardcoder `3×8 @8`; `createSessionFromTemplate` ignorerer `nextSessionTargetRpe` og bruger altid `slot.targetRpe`.                                                                                                                                                                                          | Bevar originalens sæt-antal, `targetReps`, `targetRpe` og `progressionStrategyJson` ved swap, og læs `matchedLastExercise?.nextSessionTargetRpe ?: slot.targetRpe` ved ny session.                                                               | **S**  |            `Påvist`            |
+| **`LOGIC-009`** | `P1` | Logic / DB                | `program-builder-new-dark.png`                                                                                              | [`ProgramRepository.kt:26-47`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/ProgramRepository.kt#L26-L47), [`ProgramDao.kt:202-240`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/dao/ProgramDao.kt#L202-L240), [`ProgramBuilderViewModel.kt:316-349`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ProgramBuilderViewModel.kt#L316-L349)                                                                                                                                                                                       | `saveFullProgram` bruger destruktiv `REPLACE` + `DELETE` ved hvert 1,5s auto-save (ignorerer `ProgramDao.updateFullProgram`), flimrer `"Save program"`-FAB væk og skaber orphan-drafts.                                                                                                                                                                       | Kald `programDao.updateFullProgram(...)` ved eksisterende program, hold `hasUnsavedChanges` adskilt fra baggrunds-draft-sync, og ryd forladte `isDraft = true` rækker op.                                                                        | **M**  |            `Påvist`            |
+| **`LOGIC-010`** | `P1` | Logic / Volume Cockpit    | `volume-cockpit-dark.png`, `configure-volume-footer-dark.png`                                                               | [`PlannedVolumeCalculator.kt:110-137`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/PlannedVolumeCalculator.kt#L110-L137), [`MuscleTargetEditorSheet.kt:71, 250`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/MuscleTargetEditorSheet.kt#L71), [`VolumeCockpitViewModel.kt:248`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/VolumeCockpitViewModel.kt#L248)                                                                                                                                                                     | (a) `CycleStrip`-scrubbing opdaterer ikke `Block sync` back-offs i `planned`; (b) `MuscleTargetEditorSheet` bruger `@Deprecated` `×1.20` og ignorerer `rotationFactor`; (c) tomme dage tælles forskelligt; (d) `0`-sæt muskler ignoreres i `"all in band"`.                                                                                                   | Beregn ugens `backoffSets` dynamisk pr. `selectedWeek` i `PlannedVolumeCalculator`, brug `BlockType.volumeMultiplier` + `rotationFactor` i `MuscleTargetEditorSheet`, og medtag alle aktive målmuskler i `inBandCount`.                          | **M**  |            `Påvist`            |
+| **`LOGIC-011`** | `P1` | Logic / Builder           | `volume-cockpit-dark.png`                                                                                                   | [`ProgramBuilderViewModel.kt:381-520`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ProgramBuilderViewModel.kt#L381-L520), [`VolumeCockpitPanels.kt:308-341`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/VolumeCockpitPanels.kt#L308-L341), [`VolumeCockpitScreen.kt:617-758`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/VolumeCockpitScreen.kt#L617-L758)                                                                                                                                                                      | In-memory ændring af `Reps`/`RPE` i Builder opdaterer ikke `slot.progressionStrategyJson` før DB-save; `Rest days` siger `"Edit in Program Builder"` mens UI mangler og `RestDaysEditorRow` er død kode.                                                                                                                                                      | Synkronisér `slot.progressionStrategyJson` straks i `updateExerciseSlot`, og genforbind `RestDaysEditorRow` eller tilføj hviledags-stepper i `ProgramPeriodizationSheet`.                                                                        | **M**  |            `Påvist`            |
+| **`LOGIC-012`** | `P1` | Logic / Data Loss         | `edit-exercise-dark.png`, `exercise-library-dark.png`                                                                       | [`EditExerciseViewModel.kt:23, 57, 230`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/EditExerciseViewModel.kt#L23), [`ExerciseLibraryViewmodel.kt:207, 233`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ExerciseLibraryViewmodel.kt#L207), [`WorkoutSessionViewModel.kt:1585`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L1585)                                                                                                                                                                 | Redigering i `EditExerciseScreen` sletter permanent 2. primære muskel på 15+ seed-øvelser (`Squat`, `Deadlift`, `RDL`, `Dips`), viser forkert gruppeheader i biblioteket og udelader dem i `QuickExercisePickerSheet`.                                                                                                                                        | Lad `EditExerciseViewModel` holde `primaryMuscles: Set<String>`, gruppér under aktivt filter i `ExerciseLibraryViewmodel`, og brug `split(",")` i `QuickExercisePickerSheet`.                                                                    | **M**  |            `Påvist`            |
+| **`LOGIC-013`** | `P1` | Logic / Seed & Nav        | `brand-picker-dark.png`                                                                                                     | [`ExerciseSeedData.kt:158, 560, 851, 939`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/seed/ExerciseSeedData.kt#L158), [`TrainingProgramNavHost.kt:173-196`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/TrainingProgramNavHost.kt#L173-L196)                                                                                                                                                                                                                                                                                                                                             | Seed-brands er gemt som `SCREAMING_SNAKE_CASE` (`"HAMMER_STRENGTH"`), har 4 eksakte dubletter i `ExerciseSeedData.kt`, og `⋮ → Edit exercise` i `BrandPickerBottomSheet` er en NO-OP i Selection Mode.                                                                                                                                                        | Normalisér seed-brands til Title Case via migration, fjern de 4 seed-dubletter, og send `onEditExerciseClick` med til `ExerciseLibraryScreen` i `TrainingProgramNavHost`.                                                                        | **S**  | `Påvist` (`Testdata` i golden) |
+| **`LOGIC-014`** | `P1` | Logic / AI Coach          | `ai-coach-studio-import-empty-dark.png`, `ai-coach-studio-export-dark.png`                                                  | [`AiExportSections.kt:501-503`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/AiExportSections.kt#L501-L503), [`AiExportViewModel.kt:144-150, 581`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/AiExportViewModel.kt#L144-L150), [`AiExportScreen.kt:207-211`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/AiExportScreen.kt#L207-L211)                                                                                                                                                                                             | `ADJUST_TARGET` uden `"day"` (som i UI'ets eget JSON-eksempel!) overskriver samtlige dage med øvelsen og viser `"Before −"`, og primærknappen `"Copy prompt"` omgår `guardPrivacy`.                                                                                                                                                                           | Tilføj `"day"` i JSON-eksemplet, match `beforeSlot` med samme fallback i diff-preview som i `applySelectedActions`, og pak `"Copy prompt"` ind i `guardPrivacy`.                                                                                 | **S**  |            `Påvist`            |
+| **`LOGIC-015`** | `P1` | Logic / Analytics         | `progress-screen-dark.png`                                                                                                  | [`ActualRepPrCalculator.kt:8-26`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/analytics/ActualRepPrCalculator.kt#L8-L26), [`AnalyticsViewModel.kt:93-101`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/AnalyticsViewModel.kt#L93-L101), [`ProgressScreen.kt:381-593`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L381-L593)                                                                                                                                                                                        | `KeyLiftsCard` vælger laveste reps (`minOf { it.reps }`) som "top set" (opvarmning `1×60 kg` slår `5×100 kg`), skjuler pinned Key Lifts uden sæt `≤12 reps`, og duplikerer `PersonalRecordsCard`.                                                                                                                                                             | Vælg sættet med højeste e1RM (`OneRMCalculator.calculateBestOneRM`) som `topSet`, vis altid alle fastgjorte Key Lifts, og konsolidér `KeyLiftsCard` + `PersonalRecordsCard`.                                                                     | **M**  |            `Påvist`            |
+| **`UX-003`**    | `P1` | UX / Progress             | `progress-screen-empty-dark.png`, `progress-bodyweight-sheet-dark.png`                                                      | [`ProgressScreen.kt:139-143, 627`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L139-L143), [`RelativeStrength.kt:159`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/analytics/RelativeStrength.kt#L159), [`LogBodyweightSheet.kt:56, 70`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/LogBodyweightSheet.kt#L56)                                                                                                                                                                                                       | Kropsvægt kan ikke logges i Empty State (`!hasProgressData`), forsvinder ved `<2` målinger i `4W`, og `LogBodyweightSheet` starter altid på hardcoded `80.0 kg` samt tillader fremtidige datoer.                                                                                                                                                              | Tillad altid kropsvægt-logning fra `ProgressScreen`, initialisér `LogBodyweightSheet` med `lastKnownWeight ?: 80.0`, og sæt `SelectableDates` med `utcTimeMillis <= todayMillis`.                                                                | **S**  |            `Påvist`            |
+| **`UX-004`**    | `P1` | UX / Workout Flow         | `workout-calendar-dark.png`, `workout-session-active-dark.png`                                                              | [`WorkoutSessionScreen.kt:128, 166-178`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L128), [`WorkoutCalendarScreen.kt:221-230, 597-609`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L221-L230), [`WorkoutSessionViewModel.kt:648-654`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L648-L654)                                                                                                                                                       | Alle øvelseskort starter sammenklappede ved nyt pas, single-accordion blokerer supersets, åbent kort skjuler `BottomNavBar`/`DateStrip`, og blå `NextSetMarker` fryser ved un-log/sletning.                                                                                                                                                                   | Auto-ekspandér første ufuldendte øvelse ved åbning, tillad `expandedExerciseIds: Set<Long>`, skjul kun bundbar når `isNumpadOpen == true`, og genberegn `nextTargetSetId` ved enhver sætændring.                                                 | **M**  |            `Påvist`            |
+| **`UX-005`**    | `P1` | UX / Touch & Gestures     | `stepper-press-dark.png`                                                                                                    | [`IndustrialStepper.kt:201-239`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IndustrialStepper.kt#L201-L239), [`IronLogRows.kt:82-92, 190`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogRows.kt#L82-L92)                                                                                                                                                                                                                                                                                                                                                          | `RepeatablePressBox` i `IndustrialStepper` fyrer `onStep()` ved `pointerDown` (muterer data under vertikal scroll), og `IronLogRow` har en død `RowDragZone`-overlay i venstre 33 % der sluger taps.                                                                                                                                                          | Fyr enkelt-step ved `waitForUpOrCancellation()` (og hold-repeat først efter `400ms` uden scroll-annullering), og fjern `RowDragZone`-blokken i `IronLogRow`.                                                                                     | **S**  |            `Påvist`            |
+| **`UX-006`**    | `P1` | UX / Builder              | `program-builder-dark.png`                                                                                                  | [`ProgramBuilderExerciseCard.kt:101-106`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderExerciseCard.kt#L101-L106), [`ProgramBuilderDayTabs.kt:213-220`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderDayTabs.kt#L213-L220)                                                                                                                                                                                                                                                                                                                           | `ExerciseSlotCard` skjuler Target Reps fuldstændigt på øvelser med back-offs (`"1 top + 2 B @8 · 102.5 kg"`), og dag-handlinger (omdøb/slet/hviledag) er skjult bag uannonceret long-press på dag-tabs.                                                                                                                                                       | Formatér top+backoff som `"1×5 + 2 B @8 · 102.5 kg"`, og tilføj et synligt redigerings-affordance på den valgte dag-tab.                                                                                                                         | **S**  |            `Påvist`            |
+| **`UX-007`**    | `P1` | UX / Architecture         | `exercise-library-dark.png`, `picker-dark.png`                                                                              | [`ExerciseDao.kt:13-34`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/dao/ExerciseDao.kt#L13-L34), [`ExerciseLibraryList.kt:112-252`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryList.kt#L112-L252), [`QuickExercisePickerSheet.kt:94-350`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/QuickExercisePickerSheet.kt#L94-L350)                                                                                                                                                                                        | To uforenelige øvelsesvælgere (`ExerciseLibraryScreen` vs `QuickExercisePickerSheet`); `ExerciseLibraryScreen` kører tungt `set_inputs` SQL-JOIN for `lastPerformanceLabel` uden at vise det i UI.                                                                                                                                                            | Vis `lastPerformanceLabel` som sublabel i `ExerciseLibraryList` (eller fjern det tunge SQL-JOIN), og del filter-/gruppekomponenter mellem de to vælgere.                                                                                         | **M**  |            `Påvist`            |
+| **`UI-001`**    | `P1` | UI / Visual Bugs          | `k1-resttimer-dark.png`, `brand-picker-dark.png`, `numpad-fit-640-dark.png`                                                 | [`ScaffoldBars.kt:91-190`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/ScaffoldBars.kt#L91-L190), [`BrandPickerBottomSheet.kt:146-250`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/BrandPickerBottomSheet.kt#L146-L250), [`WorkoutSetRowComponents.kt:407, 515-527`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSetRowComponents.kt#L407)                                                                                                                                                                               | (a) `RestTimerBar` (`32.dp` pill, `0.dp` padding) klipper `Skip`-knappens højre kant skævt; (b) `BrandPickerBottomSheet` placerer `"2.5 kg"` og `⋮` uden for `IronLogSelectableRow`-rammen; (c) `SwipeAdjustCell` blæser alle 3 celler i rækken op i `24sp W800` og klipper `150` mod den blå kant.                                                           | Giv `RestTimerBar` indre padding + `Color.Transparent` yder-boks; læg `"2.5 kg"` og `⋮` ind i `trailing`-slot på `IronLogSelectableRow`; og lad kun den _aktive celle_ (`isEditing == true`) få `activeCell`-fremhævelse.                        | **M**  |            `Påvist`            |
+| **`A11Y-001`**  | `P1` | A11Y / Contrast & Scale   | `sl-confirm-dialog-dark.png`, `backup-dark.png`, `stepper-rest-light.png`, `ai-coach-studio-export-large-font-dark.png`     | [`Theme.kt:389`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L389), [`IndustrialStepper.kt:118-156`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IndustrialStepper.kt#L118-L156), [`AiExportScreen.kt:381`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/AiExportScreen.kt#L381), [`ProgressScreen.kt:693`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L693)                                                                                                 | Kontrast < 3.0:1 på `DestructiveFill` (`2.53:1` dialog, `1.85:1` Backup-kort), `IndustrialStepperButton` (`2.08:1` lys hvile, `2.79:1` mørk hvile, `2.91:1` mørk tryk-ikon) og `Secondary`-badge (`1.12:1` i lys) + tekst-afskæringer ved `1.3x` fontScale (`"Import AI"`, `"Bodywe..."`, ProgramCard `meta`).                                                | Brug temabevidst destruktiv flade (`#E53935` i mørk) eller `errorContainer` til ikoner; giv `IndustrialStepperButton` solid `surfaceContainerHigh` + `1.dp` `outlineVariant`-kant i hvile; og ret `1.3x`-trunkeringerne.                         | **M**  |            `Påvist`            |
+| **`DS-001`**    | `P1` | Design System             | `progress-screen-dark.png`, `workout-session-editing-dark.png`                                                              | [`Theme.kt:42-54, 224-265, 519-523`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L42-L54), [`WorkoutSetRowComponents.kt:87, 507`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSetRowComponents.kt#L87)                                                                                                                                                                                                                                                                                                                                                           | (a) `signalRoleForDelta` farver negativt delta rødt i modstrid med `DESIGN.md:206`; (b) 3 par identiske typografi-slots og manglende `400`/`700` i `robotoFlex`; (c) 3 konkurrerende blå roller + duplikerede FilterChips/SearchFields; (d) `activeCell` og `SetStatus.Active` er ubrugte.                                                                    | Returnér `SignalRole.NEUTRAL` ved `delta <= 0f`; differentier typografi-slots; saml blå roller omkring `primary`; og bind `activeCell` + `SetStatus.Active` til den aktivt redigerede sætcelle.                                                  | **M**  |            `Påvist`            |
+| **`LOGIC-016`** | `P2` | Logic / Metrics           | `progress-screen-dark.png`                                                                                                  | [`SetMetricsCalculator.kt:11`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/analytics/SetMetricsCalculator.kt#L11), [`OneRMCalculator.kt:19`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/OneRMCalculator.kt#L19), [`HardSetConstants.kt:42`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/HardSetConstants.kt#L42), [`AiReportEngine.kt:94`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/engine/AiReportEngine.kt#L94)                                                                        | `BODYWEIGHT`-øvelser med `0 kg` giver `0` volumen/e1RM/PR; `Hard sets` (`"RPE ≥ 7"`) tæller `rpe == null` som RPE `8.0`; og `AiReportEngine` ekskluderer gennemførte back-off-sæt (`!it.isAutoGenerated`).                                                                                                                                                    | Medtag gennemførte `isAutoGenerated`-sæt i `AiReportEngine`, håndtér `BODYWEIGHT` via brugerens kropsvægt eller rep-PR, og gør `rpe == null`-antagelsen eksplicit.                                                                               | **M**  |            `Påvist`            |
+| **`LOGIC-017`** | `P2` | Logic / State & DB        | `configure-volume-footer-dark.png`, `backup-dark.png`                                                                       | [`MuscleTargetEditorSheet.kt:229-234`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/MuscleTargetEditorSheet.kt#L229-L234), [`BackupRepository.kt:110, 177`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/BackupRepository.kt#L110), [`ProgramDao.kt:53-74`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/dao/ProgramDao.kt#L53-L74)                                                                                                                                                                                               | `Switch` i `MuscleTargetEditorSheet` gemmer uden om `Save all`/`Undo`; restore af en `pre-restore` backup overskriver pre-restore-ringen med den dårlige tilstand; `ProgramDao` bruger uordnet `GROUP_CONCAT` og tæller hviledage som `"training days"`; 12 builder-metoder mangler `pushUndo()`.                                                             | Lad `Switch` opdatere lokal draft-state, spring `savePreRestoreSnapshot` over når kilden selv er en pre-restore slot, filtrér `isRestDay = 0` i `dayCount`, og tilføj `pushUndo()`.                                                              | **M**  |            `Påvist`            |
+| **`LOGIC-018`** | `P2` | Logic / Exercises         | `edit-exercise-dark.png`                                                                                                    | [`EditExerciseViewModel.kt:80-131, 159`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/EditExerciseViewModel.kt#L80-L131), [`EditExerciseScreen.kt:200, 337`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/EditExerciseScreen.kt#L200)                                                                                                                                                                                                                                                                                                                                          | `setEquipment` sletter `brand` for `BARBELL`/`DUMBBELL` selvom UI tillader det; `secondaryMuscles` ignoreres i alle filtre og Progress; og `isCustom = false` kan slettes fra bibliotekets `⋮`-menu men ikke fra `EditExerciseScreen`.                                                                                                                        | Fjern `brand = ""`-tvangen for `BARBELL`/`DUMBBELL`, ensret sletningsreglen for `isCustom`, og medtag `secondaryMuscles` (0.5x) i Progress-volumen.                                                                                              | **S**  |            `Påvist`            |
+| **`LOGIC-019`** | `P2` | Logic / Performance       | `k1-resttimer-dark.png`                                                                                                     | [`IronLogScaffold.kt:153-157`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogScaffold.kt#L153-L157), [`WorkoutCalendarScreen.kt:130-134`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L130-L134), [`AnalyticsViewModel.kt:168-199`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/AnalyticsViewModel.kt#L168-L199)                                                                                                                                                                                 | Dobbelt `TouchRole.ALERT` i samme frame ved timer-udløb, samt ubrugte DB-flows i `AnalyticsViewModel` (`BlockVerdict`, `ratioSegments`) og død `AxisScale.kt`.                                                                                                                                                                                                | Fjern det duplikerede `performSemanticHaptic(TouchRole.ALERT)`-kald i `WorkoutCalendarScreen.kt:133` og slet de ubrugte beregninger i `AnalyticsViewModel`.                                                                                      | **S**  |            `Påvist`            |
+| **`UX-008`**    | `P2` | UX / Click Friction       | `program-list-populated-dark.png`, `brand-picker-dark.png`                                                                  | [`TrainingProgramListScreen.kt:489`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/TrainingProgramListScreen.kt#L489), [`ProgramBuilderExerciseCard.kt:213-216`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderExerciseCard.kt#L213-L216), [`CopyHistoryBottomSheet.kt:149-238`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/CopyHistoryBottomSheet.kt#L149-L238), [`ExerciseLibraryScreen.kt:458`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryScreen.kt#L458) | `ProgramCard` er ikke klikbart og mangler `"Duplicate program"`; `ExerciseSlotEditSheet` lukker brat ved klik på `Sets/Reps/kg/RPE`; `ProgressionStrategySheet` lukker før `Min/Max reps`; `CopyHistoryBottomSheet` viser ikke øvelser; `BrandPickerBottomSheet` lukker efter 1 tap i multi-select; `ProgressScreen` gemmer `Settings` bag 1-punkts `⋮`-menu. | Gør `ProgramCard` klikbart, tilføj `"Duplicate"`, hold sheets åbne ved delvalg, vis øvelsesnavne i `CopyHistoryBottomSheet`, og sæt direkte tandhjulsikon på `ProgressScreen`.                                                                   | **M**  |            `Påvist`            |
+| **`UI-002`**    | `P2` | UI / Clipping & Polish    | `workout-calendar-empty-past-dark.png`, `picker-dark.png`, `edit-exercise-dark.png`, `ai-coach-studio-import-diff-dark.png` | [`DateStrip.kt:159-188`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/DateStrip.kt#L159-L188), [`QuickExercisePickerSheet.kt:259-303`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/QuickExercisePickerSheet.kt#L259-L303), [`EditExerciseScreen.kt:238-243`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/EditExerciseScreen.kt#L238-L243), [`ProgressScreen.kt:795-800`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L795-L800)                                      | `DateStrip`-legend støder mod tirsdags-ikon; `QuickExercisePickerSheet` klipper filter-chips ved 24dp-kant; `ProgramBuilderDayTabs` trunkerer ved `128.dp`; `EditExerciseScreen` klipper chips ved bundbar; `E1rmSparkline` forstørrer `0.5 kg` til 100 % højde; `AiExportSections` holder tekstboks åben over diff-kort.                                     | Øg afstand til `DateStrip`-legend, brug `contentPadding = PaddingValues(horizontal = 24.dp)` på filter-rækken, giv `EditExerciseScreen` bundpadding, anvend minimumsspænd i `E1rmSparkline`, og kollaps `"Paste AI Response"` efter `"Analyze"`. | **M**  |            `Påvist`            |
+| **`A11Y-002`**  | `P2` | A11Y / Semantics          | `workout-session-active-dark.png`, `brand-picker-dark.png`                                                                  | [`WorkoutSetRowComponents.kt:284-292`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSetRowComponents.kt#L284-L292), [`BrandPickerBottomSheet.kt:160`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/BrandPickerBottomSheet.kt#L160), [`ExerciseLibraryScreen.kt:350`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryScreen.kt#L350)                                                                                                                                                                                | `UnifiedSetRow` mangler sætnummer i `"Log set"`/`"Unlog set"`, `BrandPickerBottomSheet` bruger `Role.Checkbox` i browse-mode, og `"Clear"` i `EquipmentFilterSheet` lukker ikke sheetet.                                                                                                                                                                      | Inkludér sætnummer (`"Log set $setNumber"`), brug `Role.Button` når `!isSelectionMode`, og kald `onDismiss()` ved `"Clear"`.                                                                                                                     | **S**  |            `Påvist`            |
+| **`UI-003`**    | `P3` | UI / Micro-polish         | `post-session-survey-selected-dark.png`, `workout-session-empty-dark.png`                                                   | [`PostWorkoutSurveySheet.kt:202-239, 316-346`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/PostWorkoutSurveySheet.kt#L202-L239), [`WorkoutSessionScreen.kt:340-393`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L340-L393), [`IronLogConfirmDialog.kt:80-103`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogConfirmDialog.kt#L80-L103)                                                                                                                                                            | `PostWorkoutSurveySheet` auto-fokuserer `Bodyweight`, venstrejusterer `"—"` i centreret felt og viser dobbelt label ved RPE 10 (`Maximal` + `Max effort`); `EmptyWorkoutContent` bruger Title Case; `IronLogConfirmDialog` bruger `FilledTonalButton` til `Cancel`.                                                                                           | Centrér placeholder i `PostWorkoutSurveySheet`, ensret til sentence case i `EmptyWorkoutContent`, og brug `IronLogSecondaryButton` til `Cancel` i `IronLogConfirmDialog`.                                                                        | **S**  |            `Påvist`            |
+| **`DS-002`**    | `P3` | Design System / Dead Code | —                                                                                                                           | [`Theme.kt:20, 315, 323-325, 391-392, 488-503`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L20), [`Motion.kt:12, 34, 41`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Motion.kt#L12), [`Skeleton.kt:107-171`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/Skeleton.kt#L107-L171)                                                                                                                                                                                                                                           | 10 ubrugte tokens/funktioner i `Theme.kt` (inkl. `PureWhite = #032A1C`), 3 ubrugte springs i `Motion.kt` og forældet `ProgramListSkeleton` i `Skeleton.kt`.                                                                                                                                                                                                   | Slet de ubrugte tokens, springs og skelet-funktioner.                                                                                                                                                                                            | **S**  |            `Påvist`            |
 
 ---
 
-### Screenshot S14 – AI Coach Studio & Hjælpe-sheets (`ai-coach-studio-*`, `full-prompt-*`, `custom-date-range-*`, `metric-help-*`)
+### 6.2 Detaljeret Gennemgang af Samtlige Fund (`P0` → `P3`)
 
-**Kort vurdering & styrker:**
-- Meget overskuelig `Import AI Coaching`-skærm (`ai-coach-studio-import-diff-*`), hvor AI-forslagene præsenteres som strukturerede diff-kort med `Before → After`-badges (`100 kg → 102.5 kg`, `RPE 7.5 → 8`), begrundelse og individuelle tjekbokse + `Apply Selected (3)`.
-- `Metric descriptions` (`metric-help-*`) og `Custom date range` (`custom-date-range-*`) er rene og lette at afkode.
+#### `LOGIC-001` (`P0`): `+ Add exercise` under aktiv træning kalder `buildSessionFromScratch` og sletter hele passet
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-42 | P2 - Middel`
-  - **Område:** *AI Coach Studio – Prompt Export (`ai-coach-studio-export-dark/light.png`)*
-  - **Observation & Problem:** Under `Period` er `✓ 12 weeks` valgt, men undertitlen viser `Dec 8 – Mar 2 · 3 sessions` (uden årstal, og i et andet kalendervindue end resten af appens oktober-datoer i `full-prompt-*` og `custom-date-range-*`). Nederst på skærmen skæres `Data granularity`-kortet (`Raw · All logged sets`) desuden meget tæt mod den faste bundbar uden scroll-fade.
-  - **Konkret anbefaling:** Vis et konsistent datointerval med årstal ved årsskifte, og tilføj bund-padding/top-fade over den faste bundbar (`Preview` / `Share` / `Copy Prompt`).
-- **ID & Prioritet:** `UI-43 | P2 - Middel`
-  - **Område:** *Exercise Filter & Key Lifts Picker (`ai-coach-studio-picker-dark/light.png`, `progress-keylift-picker-dark/light.png`)*
-  - **Observation & Problem:** De valgte øvelser (`Bench Press`, `Back Squat`) har en tydelig blå kort-container med `✓` til højre, men de uvalgte øvelser (`Deadlift`, `Overhead Press`, `Barbell Row`, `Lat Pulldown`) svæver som rå tekst på baggrunden uden hverken kort-ramme, skillelinje eller en tom tjekboks/cirkel til højre.
-  - **Konkret anbefaling:** Giv uvalgte rækker en tom tjekboks/cirkel til højre og en subtil række-container eller divider (ligesom i `picker-dark/light.png`), så alle rækker tydeligt fremstår som valgbare elementer.
-- **ID & Prioritet:** `UI-44 | P3 - Lav`
-  - **Område:** *AI Coach Studio – Import Empty (`ai-coach-studio-import-empty-dark.png`)*
-  - **Observation & Problem:** I den tomme import-tilstand vises kun en fuldbredde `Paste`-knap under tekstfeltet, mens `Analyze`-knappen først dukker op i `ai-coach-studio-import-diff-*`. Hvis brugeren indsætter tekst via systemets tastatur/langt tryk i tekstfeltet i stedet for at bruge `Paste`-knappen, er det uklart, hvor `Analyze`-knappen befinder sig.
-  - **Konkret anbefaling:** Vis både `Paste` og `Analyze` (med `Analyze` i deaktiveret tilstand, indtil tekstfeltet indeholder tekst) fra start.
+- **Evidens (`fil:linje` & kaldsvej):**
+  1. I et aktivt træningspas trykker brugeren på `+ Add exercise` i bunden af [`WorkoutSessionScreen.kt:328`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L328) (`onAddExerciseClick`).
+  2. I [`WorkoutCalendarScreen.kt:502-505`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L502-L505) sætter `onAddExerciseClick`: `exercisePickerTargetDate = selectedDate; showExercisePickerSheet = true`.
+  3. Når brugeren vælger en øvelse i `QuickExercisePickerSheet` og trykker `Add`, udfører `onConfirmSelection` i [`WorkoutCalendarScreen.kt:300-305`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L300-L305):
+     `exercisePickerTargetDate?.let { viewModel.buildSessionFromScratch(it) }`.
+  4. [`WorkoutSessionViewModel.buildSessionFromScratch(date)`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L1832-L1872) kalder [`LoggingRepository.createSessionFromScratch(date, exerciseIds)`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/LoggingRepository.kt#L302-L322), som kalder [`insertExerciseBatch(workoutId, plannedList)`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/LoggingRepository.kt#L674-L692).
+  5. På [`LoggingRepository.kt:681`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/LoggingRepository.kt#L681) kører `insertExerciseBatch`: **`workoutDao.deleteExercisesForWorkout(workoutId)`**!
+  6. Den korrekte funktion [`WorkoutSessionViewModel.addExercisesToWorkout(exerciseIds, date)`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L1214-L1390) (som tilføjer øvelser med korrekt `order`, slår historik op og kopierer `progressionStrategyJson` fra programmet) kaldes kun fra en forældet `savedStateHandle["selected_exercises"]`-observer i [`TrainingProgramNavHost.kt:46-56`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/TrainingProgramNavHost.kt#L46-L56) og er 100 % død kode i `QuickExercisePickerSheet`-flowet!
+- **Løsning:** I [`WorkoutCalendarScreen.kt:300-305`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L300-L305) tjekkes om der allerede findes et pas på `targetDate`: Hvis `uiState.workout != null && uiState.workout.exercises.isNotEmpty()`, kaldes `viewModel.addExercisesToWorkout(uiState.selectedExerciseIds.toList(), targetDate)` efterfulgt af `viewModel.clearSelectedExercises()`; kun ved tomt scratch-pas kaldes `buildSessionFromScratch`.
+
+#### `LOGIC-002` (`P0`): Auto-afslutning (`shouldTriggerSurvey`) ignorerer back-off-sæt og åbner finish-survey midt i sidste øvelse
+
+- **Evidens (`fil:linje` & goldens):** [`WorkoutSessionLogic.kt:154-155`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionLogic.kt#L154-L155) (`val manualSets = newExercises.flatMap { it.sets }.filter { !it.isAutoGenerated }`; `val allDone = manualSets.isNotEmpty() && manualSets.all { it.isCompleted }`) kaldt fra [`WorkoutSessionViewModel.kt:1951-1968`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L1951-L1968). Goldens: [`post-session-survey-empty-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/post-session-survey-empty-dark.png).
+- **Konsekvens:** På enhver øvelse med `Block sync` eller `RpeAuto` (`backoffSets > 0`) er kun Sæt 1 `isAutoGenerated = false`, mens Sæt 2..N er `isAutoGenerated = true`. Når løfteren tjekker Sæt 1 af på passets sidste øvelse, er alle `manualSets` gennemført, og `PostWorkoutSurveySheet` popper op midt i øvelsen — og gen-popper efter hvert enkelt back-off-sæt!
+- **Løsning:** I [`WorkoutSessionLogic.kt:154-155`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionLogic.kt#L154-L155) fjernes `.filter { !it.isAutoGenerated }`, så `allDone` kræver at **samtlige** sæt i `newExercises` (efter at `regenerateAutoSets` har indsat back-offs) er `isCompleted == true`.
+
+#### `LOGIC-003` (`P0`): `LaunchedEffect(route.programId)` nulstiller nyt program (`programId == -1L`) ved retur fra `ExerciseLibraryScreen`
+
+- **Evidens (`fil:linje`):** [`TrainingProgramNavHost.kt:94-100`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/TrainingProgramNavHost.kt#L94-L100) kører `LaunchedEffect(route.programId) { if (route.programId != -1L) viewModel.loadProgram(route.programId) else viewModel.resetForNewProgram() }`. Mens [`loadProgram`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ProgramBuilderViewModel.kt#L676-L679) har en vagt mod genindlæsning, overskriver [`resetForNewProgram()`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ProgramBuilderViewModel.kt#L214-L217) ubetinget `_uiState.value = ProgramBuilderUiState()`. Når brugeren fra et nyt program (`programId = -1L`) åbner `ExerciseLibraryScreen` for at vælge øvelser og vender tilbage (`popBackStack()`), genindtræder `ProgramOverview` i composition med `route.programId == -1L`, og `resetForNewProgram()` sletter programnavn og dage.
+- **Løsning:** Brug en `rememberSaveable { mutableStateOf(false) }` `isInitialized`-flag i `TrainingProgramNavHost.kt:94`, eller tilføj en vagt i `resetForNewProgram()`, så den kun nulstiller, når brugeren eksplicit starter et nyt program fra programlisten.
+
+#### `LOGIC-004` (`P0`): I Deload-ugen (`baseRpe = 6.5`) tæller alle `Block sync`-øvelser som `0` planlagte sæt i Volume Cockpit
+
+- **Evidens (`fil:linje`):** [`BlockType.kt:71-74`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/BlockType.kt#L71-L74) definerer `DELOAD(volumeMultiplier = 0.50f, baseRpe = 6.5f)`. Når [`ProgramBuilderViewModel.applyPeriodization`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ProgramBuilderViewModel.kt#L632-L645) synkroniserer slots til `DELOAD`, sættes `targetRpe = 6.5f`. Men [`PlannedVolumeCalculator.slotCountingSets`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/PlannedVolumeCalculator.kt#L123-L137) filtrerer hårdt på `topRpe >= HardSetConstants.RPE_THRESHOLD` (`7.0f`).
+- **Konsekvens:** Samtlige `Block sync`-øvelser i et Deload-program får `0.0` planlagte sæt i både `ProgramBuilderVolumeCard` og `VolumeCockpitScreen`.
+- **Løsning:** Lad `PlannedVolumeCalculator.calculate` acceptere en parameter for blok-kontekst (eller sænk tærsklen til `6.0f` for planlagte Deload-slots), og skalér målbåndene (`MEV/MAV/MRV`) med `BlockType.volumeMultiplier`.
+
+#### `LOGIC-005` (`P0`): Anvendt AI `ADJUST_TARGET`-patch ignoreres af næste træningspas og af `### NEXT SESSION`
+
+- **Evidens (`fil:linje`):** [`AiExportViewModel.applySelectedActions`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/AiExportViewModel.kt#L579-L592) opdaterer kun `exercise_slots` i programmet samt åbne (`isCompleted = 0`) `planned_exercises`. Men når næste pas genereres i [`LoggingRepository.createSessionFromTemplate`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/LoggingRepository.kt#L427-L430), sættes `targetReps = matchedLastExercise?.nextSessionTargetReps ?: slot.targetReps` (hvor `matchedLastExercise` er seneste `isCompleted = 1` pas!). Tilsvarende læser [`AiExportDataLoader.buildNextSession`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/AiExportDataLoader.kt#L276-L287) `ex.exercise.nextSessionTargetWeight ?: slot.targetWeight`.
+- **Løsning:** Når `applySelectedActions` anvender `ADJUST_TARGET` for en øvelse, skal den samtidig opdatere (eller nulstille) `nextSessionTargetWeight`, `nextSessionTargetReps` og `nextSessionTargetRpe` på det seneste gennemførte `planned_exercises`-row for samme øvelse.
+
+#### `LOGIC-006` (`P0`): Long-press i normalt øvelsesbibliotek (`Browse`-mode) aktiverer "Ghost Selection Mode" hvor `Add (N)` er en NO-OP
+
+- **Evidens (`fil:linje` & goldens):** [`ExerciseLibraryList.kt:104-108`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryList.kt#L104-L108) kalder `onStartSelection(exercise.id)` ved `onLongClick` uanset om biblioteket blev åbnet fra bundbaren (`isSelectionMode = false`). Topbaren skifter til `"1 selected"` med knappen `"Add (1)"` ([`ExerciseLibraryScreen.kt:172-193`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryScreen.kt#L172-L193), [`exercise-library-selected-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/exercise-library-selected-dark.png)), men i [`TrainingProgramNavHost.kt:184-192`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/TrainingProgramNavHost.kt#L184-L192) er `onBatchAdd` tom når `!route.isSelectionMode`.
+- **Løsning:** Giv kun `onLongClick`-selection til `ExerciseLibraryList`, når `route.isSelectionMode == true`.
+
+#### `UX-001` (`P0`): Vertikal pladskrise på 640dp-skærme under aktiv træning (kun 88–100dp synligt) + manglende scroll til aktiv sætrække
+
+- **Evidens (`fil:linje` & goldens):** [`WorkoutCalendarScreen.kt:541-548`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L541-L548) tegner `NumpadOverlay` (`344.dp` + `16.dp` clearance) _inde i_ `IronLogScaffold`s `innerPadding`, så den stabler sig oven på `RestTimerBar` (`56.dp`) og `FinishWorkoutBar` (`68.dp`). Sammen med `CompactIndustrialTopBar` (`56.dp`) optager chrome **540.dp** (`552.dp` ved `1.3x`). På en 640dp-skærm ([`numpad-fit-640-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/numpad-fit-640-dark.png)) er der kun **100.dp** tilbage (heraf dækkes 32.dp af `NumpadEdgeFade`), og [`WorkoutSessionScreen.kt:202`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L202) kalder kun `listState.animateScrollToItem(index)` (toppen af øvelseskortet), så sæt 3–5 ligger skjult under numpad'en!
+- **Løsning:** (1) Skjul `FinishWorkoutBar` når `isNumpadOpen == true` (+68dp); (2) vis nedtælling som kompakt badge i `TopBar` under åben numpad (+56dp); (3) beregn `scrollOffset` i `animateScrollToItem(index, scrollOffset)` ud fra den aktive sætrækkes indeks (`activeSetIdx * 52.dp`).
+
+#### `UX-002` (`P0`): `BottomNavBar` dækker bundindhold på `Settings`, `Backup` og `AiExport` + System-Back i `VolumeCockpit` popper hele `ProgramBuilder`
+
+- **Evidens (`fil:linje` & goldens):**
+  1. [`IronLogScaffold.kt:142-147`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogScaffold.kt#L142-L147) viser `BottomNavBar` på `Settings`, `Backup`, `AiExport` og `ExerciseLibrary(isSelectionMode = true)` ([`nav-bottom-none-light.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/nav-bottom-none-light.png)), og fordi [`IronLogScaffold.kt:428-445`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogScaffold.kt#L428-L445) ikke trækker `BottomNavBar` (`80.dp`) fra `innerPadding`, dækkes bundknapperne på `AiExport`, `Settings` og `Backup`.
+  2. I [`ProgramBuilderScreen.kt:112-132`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderScreen.kt#L112-L132) står `if (showVolumeCockpit) { VolumeCockpitScreen(...); return }` _før_ `BackHandler(onBack = handleBack)` på linje `132`, og `VolumeCockpitScreen` har ingen egen `BackHandler`. Et fysisk Back-swipe lukker derfor hele `ProgramBuilderScreen` i stedet for kun at lukke Volume Cockpit!
+- **Løsning:** Sæt `showBottomBar = currentDestination in BottomNavDestination.entries && !isWorkoutFocusMode && !isSelectionMode` i `IronLogScaffold.kt`, og tilføj `BackHandler { showVolumeCockpit = false }` inde i `if (showVolumeCockpit)`-blokken i `ProgramBuilderScreen.kt:112`.
+
+#### `LOGIC-007` (`P1`): Numpad `Next` nulstiller `currentValue = ""` (overskriver forslagsværdi med `0.0`) og `Done` på `RPE` fuldfører ikke sættet
+
+- **Evidens (`fil:linje` & goldens):** [`WorkoutSessionViewModel.kt:803-834, 875-955, 1023-1024`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L803-L834), [`workout-session-editing-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/workout-session-editing-dark.png). Når `openNumpad` eller `onNumpadNext` kaldes, sættes `currentValue = ""` (viser `"—"` i echo-strippen). Trykker brugeren `+2.5`, lægges `2.5` til `0.0` i stedet for forslagsvægten, og trykker brugeren `Next` for at acceptere en foreslået værdi, gemmes `"".toDoubleOrNull() ?: 0.0`! Når brugeren trykker `Done` på `RPE`, kaldes blot `closeNumpad()` uden at markere sættet gennemført eller starte hviletimeren.
+- **Løsning:** Initialisér `currentValue` med sættets eksisterende/foreslåede talværdi med en `isFreshSelection = true`-flag (så første ciffer erstatter værdien, mens `Next` og `+2.5` tager udgangspunkt i den), og lad `Done` på `RPE` kalde `completeSet` hvis vægt og reps > 0.
+
+#### `LOGIC-008` (`P1`): Øvelses-swap sletter `progressionStrategyJson` og hardcoder `3×8 @8`, og `createSessionFromTemplate` ignorerer `nextSessionTargetRpe`
+
+- **Evidens (`fil:linje` & goldens):** [`LoggingRepository.kt:82-96, 427-431`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/LoggingRepository.kt#L82-L96), [`WorkoutSessionViewModel.kt:2242-2258`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L2242-L2258), [`picker-only-replaced-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/picker-only-replaced-dark.png).
+- **Løsning:** Kopiér `targetSets`, `targetReps`, `targetRpe` og `progressionStrategyJson` fra den udskiftede `PlannedExercise` ved swap, og brug `matchedLastExercise?.nextSessionTargetRpe ?: slot.targetRpe` i `LoggingRepository.kt:430`.
+
+#### `LOGIC-009` (`P1`): `ProgramRepository.saveFullProgram` bruger destruktiv `REPLACE` + `DELETE` ved hvert 1,5s auto-save, flimrer FAB væk og efterlader orphan-drafts
+
+- **Evidens (`fil:linje`):** [`ProgramRepository.kt:26-47`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/ProgramRepository.kt#L26-L47) vs. [`ProgramDao.kt:202-240`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/dao/ProgramDao.kt#L202-L240), [`ProgramBuilderViewModel.kt:316-349, 899`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ProgramBuilderViewModel.kt#L316-L349), [`ProgramBuilderScreen.kt:298-307, 325-338`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderScreen.kt#L298-L307). Hvert 1,5s auto-save sætter `hasUnsavedChanges = false`, hvilket fjerner `"Save program"`-FAB'en og omgår `showActiveEditConfirm`-dialogen på aktive programmer.
+- **Løsning:** Brug `ProgramDao.updateFullProgram` i `ProgramRepository.saveFullProgram`, og lad kun eksplicit bruger-save nulstille `hasUnsavedChanges` / promovere draft.
+
+#### `LOGIC-010` (`P1`): 4 beregningsfejl i Volume Cockpit (`CycleStrip`-scrubbing, `@Deprecated` `×1.20` i `MuscleTargetEditorSheet`, tomme dage i `rotationFactor`, og `0`-sæt muskler i `"all in band"`)
+
+- **Evidens (`fil:linje` & goldens):** [`PlannedVolumeCalculator.kt:64-66, 110-137`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/PlannedVolumeCalculator.kt#L64-L66), [`MuscleTargetEditorSheet.kt:71, 250`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/MuscleTargetEditorSheet.kt#L71), [`ProgramBuilderVolumeSummary.kt:29`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ProgramBuilderVolumeSummary.kt#L29) vs. [`ProgramBuilderModel.kt:318`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ProgramBuilderModel.kt#L318), [`VolumeCockpitViewModel.kt:248-249`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/VolumeCockpitViewModel.kt#L248-L249). Goldens: [`volume-cockpit-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/volume-cockpit-dark.png), [`configure-volume-footer-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/configure-volume-footer-dark.png).
+- **Løsning:** Lad `PlannedVolumeCalculator` simulere `Block sync` back-off-antal for `selectedWeek`, brug `BlockType.volumeMultiplier * rotationFactor` i `MuscleTargetEditorSheet`, ensret `trainingDayCount`, og medtag alle aktive målmuskler (også dem med `0` sæt) i `countedTargets()`.
+
+#### `LOGIC-011` (`P1`): In-memory ændring af `Reps`/`RPE` i Builder opdaterer ikke `slot.progressionStrategyJson` før DB-save, og `Rest days` peger på manglende UI
+
+- **Evidens (`fil:linje`):** [`ProgramBuilderViewModel.kt:381-520, 868-888`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ProgramBuilderViewModel.kt#L381-L520), [`VolumeCockpitPanels.kt:308-341`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/VolumeCockpitPanels.kt#L308-L341), [`VolumeCockpitScreen.kt:617-758`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/VolumeCockpitScreen.kt#L617-L758).
+- **Løsning:** Opdatér `progressionStrategyJson` synkront i `updateExerciseSlot`, og gør `RestDaysEditorRow` aktiv eller tilføj hviledags-stepper i `ProgramPeriodizationSheet`.
+
+#### `LOGIC-012` (`P1`): Redigering i `EditExerciseScreen` sletter permanent 2. primære muskel på 15+ seed-øvelser (`Squat`, `Deadlift`, `RDL`, `Dips`)
+
+- **Evidens (`fil:linje`):** [`EditExerciseViewModel.kt:23, 57, 230`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/EditExerciseViewModel.kt#L23), [`ExerciseLibraryViewmodel.kt:207, 212, 233`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ExerciseLibraryViewmodel.kt#L207), [`WorkoutSessionViewModel.kt:1585`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L1585).
+- **Løsning:** Udvid `EditExerciseViewModel` til `primaryMuscles: Set<String>`, gruppér øvelser under det aktive filter i `ExerciseLibraryViewmodel`, og split på komma i `WorkoutSessionViewModel.kt:1585`.
+
+#### `LOGIC-013` (`P1`): Seed-brands er `SCREAMING_SNAKE_CASE`, har 4 eksakte dubletter i `ExerciseSeedData.kt`, og `⋮ → Edit exercise` fejler i Selection Mode
+
+- **Evidens (`fil:linje` & goldens):** [`ExerciseSeedData.kt:158, 190, 209, 560, 851, 882, 901, 939`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/seed/ExerciseSeedData.kt#L158), [`TrainingProgramNavHost.kt:173-196`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/TrainingProgramNavHost.kt#L173-L196), [`brand-picker-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/brand-picker-dark.png) (`Testdata`).
+- **Løsning:** Normalisér seed-brands til Title Case, fjern de 4 dubletter i `ExerciseSeedData.kt`, og send `onEditExerciseClick = { id -> navController.navigate(Screen.EditExercise(id)) }` med i `TrainingProgramNavHost.kt:173-196`.
+
+#### `LOGIC-014` (`P1`): `ADJUST_TARGET` uden `"day"` (som i UI'ets eget JSON-eksempel!) overskriver samtlige programdage og `"Copy prompt"` omgår `guardPrivacy`
+
+- **Evidens (`fil:linje` & goldens):** [`AiExportSections.kt:501-503`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/AiExportSections.kt#L501-L503), [`AiExportViewModel.kt:144-150, 579-592`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/AiExportViewModel.kt#L144-L150), [`AiExportScreen.kt:207-211, 248`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/AiExportScreen.kt#L207-L211), [`ai-coach-studio-import-diff-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/ai-coach-studio-import-diff-dark.png).
+- **Løsning:** Tilføj `"day"` i JSON-eksemplet i `AiExportSections.kt:501`, brug samme fallback ved opslag af `beforeSlot` i `AiExportViewModel.kt:146`, og pak `"Copy prompt"` ind i `guardPrivacy`.
+
+#### `LOGIC-015` (`P1`): `KeyLiftsCard` vælger laveste reps (`minOf { it.reps }`) som "top set", skjuler pinned Key Lifts uden sæt `≤12 reps`, og duplikerer `PersonalRecordsCard`
+
+- **Evidens (`fil:linje` & goldens):** [`ActualRepPrCalculator.kt:8-26`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/analytics/ActualRepPrCalculator.kt#L8-L26), [`AnalyticsViewModel.kt:93-101, 286-308`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/AnalyticsViewModel.kt#L93-L101), [`ProgressScreen.kt:381-593`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L381-L593), [`progress-screen-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/progress-screen-dark.png).
+- **Løsning:** Vælg sættet med højeste e1RM som `topSet`, vis altid brugerens fastgjorte Key Lifts (med `"—"` hvis ingen sæt i perioden), og flet `KeyLiftsCard` og `PersonalRecordsCard`.
+
+#### `UX-003` (`P1`): Kropsvægt kan ikke logges i Empty State, forsvinder ved `4W`, og `LogBodyweightSheet` starter altid på `80.0 kg` og tillader fremtidige datoer
+
+- **Evidens (`fil:linje` & goldens):** [`ProgressScreen.kt:139-143, 627`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L139-L143), [`RelativeStrength.kt:159`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/analytics/RelativeStrength.kt#L159), [`LogBodyweightSheet.kt:56, 70, 156-169`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/LogBodyweightSheet.kt#L56), [`progress-bodyweight-sheet-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/progress-bodyweight-sheet-dark.png).
+- **Løsning:** Giv adgang til `LogBodyweightSheet` i Empty State, hent seneste kropsvægt uafhængigt af `4W`-filteret hvis perioden har `<2` målinger, initialisér `LogBodyweightSheet` med `lastKnownWeight ?: 80.0`, og begræns `DatePicker` til `<= today`.
+
+#### `UX-004` (`P1`): Øvelseskort starter sammenklappede ved nyt pas, single-accordion blokerer supersets, åbent kort skjuler bundbar, og `NextSetMarker` fryser ved un-log
+
+- **Evidens (`fil:linje` & goldens):** [`WorkoutSessionScreen.kt:128, 166-178`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L128), [`WorkoutCalendarScreen.kt:221-230, 597-609`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L221-L230), [`WorkoutSessionViewModel.kt:648-654, 1954-1956`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L648-L654), [`workout-calendar-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/workout-calendar-dark.png).
+- **Løsning:** Auto-ekspandér første ufuldendte øvelse ved åbning af aktivt pas, skift til `expandedExerciseIds: Set<Long>`, hold `BottomNavBar` synlig indtil `isNumpadOpen == true`, og genberegn `nextTargetSetId` ved både check, un-check og sletning.
+
+#### `UX-005` (`P1`): `RepeatablePressBox` i `IndustrialStepper` fyrer ved `pointerDown` (muterer data ved scroll) og `IronLogRow` har død `RowDragZone`-overlay
+
+- **Evidens (`fil:linje`):** [`IndustrialStepper.kt:201-239`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IndustrialStepper.kt#L201-L239), [`IronLogRows.kt:82-92, 190`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogRows.kt#L82-L92).
+- **Løsning:** Udløs første step ved tap-release (eller efter `400ms` long-press uden scroll), og fjern `RowDragZone` i `IronLogRow`.
+
+#### `UX-006` (`P1`): `ExerciseSlotCard` i Program Builder skjuler Target Reps på øvelser med back-offs, og dag-handlinger er gemt bag skjult long-press
+
+- **Evidens (`fil:linje` & goldens):** [`ProgramBuilderExerciseCard.kt:101-106`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderExerciseCard.kt#L101-L106), [`ProgramBuilderDayTabs.kt:213-220`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderDayTabs.kt#L213-L220), [`program-builder-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/program-builder-dark.png).
+- **Løsning:** Inkludér `slot.targetReps` i teksten når `backoffSets > 0` (`"${slot.targetSets}×${slot.targetReps} + ${slot.backoffSets} B"`), og vis et synligt `⋮`/blyant-ikon på den aktive dag-tab.
+
+#### `UX-007` (`P1`): To uforenelige øvelsesvælgere og spildt `set_inputs` SQL-JOIN i `ExerciseLibraryScreen`
+
+- **Evidens (`fil:linje`):** [`ExerciseDao.kt:13-34`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/dao/ExerciseDao.kt#L13-L34), [`ExerciseLibraryViewmodel.kt:108-126`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/ExerciseLibraryViewmodel.kt#L108-L126), [`ExerciseLibraryList.kt:112-252`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryList.kt#L112-L252).
+- **Løsning:** Vis `lastPerformanceLabel` i `ExerciseLibraryList` og konsolidér picker-komponenterne.
+
+#### `UI-001` (`P1`): Visuelle kollisioner i `RestTimerBar`, `BrandPickerBottomSheet` og `SwipeAdjustCell`
+
+- **Evidens (`fil:linje` & goldens):**
+  - (a) [`ScaffoldBars.kt:91-190`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/ScaffoldBars.kt#L91-L190) ([`k1-resttimer-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/k1-resttimer-dark.png)): `56.dp` høje knapper i en `56.dp` pill (`32.dp` radius) med `vertical = 0.dp` padding klipper `Skip`-knappens højre kant skævt.
+  - (b) [`BrandPickerBottomSheet.kt:146-250`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/BrandPickerBottomSheet.kt#L146-L250) ([`brand-picker-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/brand-picker-dark.png)): `"2.5 kg"` og `⋮` ligger uden for `IronLogSelectableRow`, så den blå `2.dp` valgramme skærer rækken midt over.
+  - (c) [`WorkoutSetRowComponents.kt:407, 515-527`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSetRowComponents.kt#L407) ([`numpad-fit-640-dark.png`](file:///c:/IronLog/IronLog_REDESIGN/app/src/test/screenshots/numpad-fit-640-dark.png)): `isRowActive` blæser alle 3 celler (inkl. placeholders) op i `24sp W800`, og `150` støder mod den `2.dp` blå kant.
+- **Løsning:** Giv `RestTimerBar` `4.dp` indre padding og `Color.Transparent` yder-boks; flyt `"2.5 kg"` og `⋮` ind i `trailing`-slot på `IronLogSelectableRow`; og begræns fremhævelse i `SwipeAdjustCell` til `isEditing == true`.
+
+#### `A11Y-001` (`P1`): Kontrastfejl (< 3.0:1) på `DestructiveFill`, `IndustrialStepperButton` og `Secondary`-badge + tekst-afskæringer ved `1.3x` fontScale
+
+- **Evidens (`fil:linje` & goldens):** Se den komplette måletabel i **Sektion 5** ([`Theme.kt:389`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L389), [`BackupScreen.kt:234`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/BackupScreen.kt#L234), [`IndustrialStepper.kt:118-156`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IndustrialStepper.kt#L118-L156), [`EditExerciseScreen.kt:417-445`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/EditExerciseScreen.kt#L417-L445), [`AiExportScreen.kt:381`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/AiExportScreen.kt#L381), [`ProgressScreen.kt:693`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L693), [`TrainingProgramListScreen.kt:510`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/TrainingProgramListScreen.kt#L510), [`SettingsScreen.kt:267`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/SettingsScreen.kt#L267)).
+- **Løsning:** Brug `errorContainer` til Restore-ikoncirklen i `BackupScreen.kt:234`; giv `IndustrialStepperButton` solid `surfaceContainerHigh` + `1.dp` `outlineVariant`-kant i hvile; tilføj `1.dp` `outline`-kant på `Secondary`-badget i `EditExerciseScreen`; og ret layoutvægtene på `AiExport`, `ProgressScreen`, `TrainingProgramListScreen` og `SettingsScreen` ved `1.3x` fontScale.
+
+#### `DS-001` (`P1`): Systemisk drift mellem `DESIGN.md` og `Theme.kt`/UI
+
+- **Evidens (`fil:linje`):** [`Theme.kt:42-54, 84-85, 224-265, 519-523`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L42-L54), [`ChipColors.kt:13-14`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/ChipColors.kt#L13-L14), [`IronLogChips.kt:61, 254`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogChips.kt#L61), [`IronLogInput.kt:47, 108`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogInput.kt#L47), [`WorkoutSetRowComponents.kt:87, 507`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSetRowComponents.kt#L87).
+- **Løsning:** Ret `signalRoleForDelta` til `SignalRole.NEUTRAL` ved negativt delta; registrér `400`/`700` i `robotoFlex` og differentier de 3 duplikerede typografi-par; konsolidér blå tokens og chip/input-komponenter; og anvend `activeCell` + `SetStatus.Active` på den aktivt redigerede celle.
+
+#### `LOGIC-016` (`P2`): `BODYWEIGHT`-øvelser med `0 kg` giver `0` volumen/e1RM/PR, `Hard sets` tæller `rpe == null` som `8.0`, og `AiReportEngine` ignorerer back-offs
+
+- **Evidens (`fil:linje`):** [`SetMetricsCalculator.kt:11`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/analytics/SetMetricsCalculator.kt#L11), [`OneRMCalculator.kt:19`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/OneRMCalculator.kt#L19), [`PrCalculator.kt:108`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/analytics/PrCalculator.kt#L108), [`HardSetConstants.kt:42`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/model/HardSetConstants.kt#L42), [`AiReportEngine.kt:94, 151, 224`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/domain/engine/AiReportEngine.kt#L94).
+- **Løsning:** Medtag gennemførte `isAutoGenerated`-sæt i `AiReportEngine`, fald tilbage på seneste kropsvægt for `EquipmentType.BODYWEIGHT` når `weight == 0.0`, og præcisér `Hard sets`-sublabel.
+
+#### `LOGIC-017` (`P2`): `MuscleTargetEditorSheet` Switch gemmer uden om `Save all`, `BackupRepository` overskriver pre-restore ring ved pre-restore gendannelse, og `ProgramDao` tæller hviledage som `"training days"`
+
+- **Evidens (`fil:linje`):** [`MuscleTargetEditorSheet.kt:229-234`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/MuscleTargetEditorSheet.kt#L229-L234), [`BackupRepository.kt:110, 177`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/BackupRepository.kt#L110), [`ProgramDao.kt:53-74`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/local/dao/ProgramDao.kt#L53-L74), [`ProgramBuilderScreen.kt:285-297`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderScreen.kt#L285-L297).
+- **Løsning:** Hold `Switch` i lokal draft-state i `MuscleTargetEditorSheet`, undlad at rotere `pre_restore_slot` når brugeren gendanner _fra_ en `pre_restore_slot`, filtrér `WHERE isRestDay = 0` i `ProgramDao.getAllProgramsWithDetails`, og tæl `Block sync` på tværs af alle dage i `ProgramPeriodizationSheet`.
+
+#### `LOGIC-018` (`P2`): `EditExerciseViewModel.setEquipment` sletter `brand` for `BARBELL`/`DUMBBELL`, `secondaryMuscles` ignoreres i filtre/Progress, og `isCustom`-sletning er inkonsistent
+
+- **Evidens (`fil:linje`):** [`EditExerciseViewModel.kt:80-131, 159`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/EditExerciseViewModel.kt#L80-L131), [`EditExerciseScreen.kt:200, 337`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/EditExerciseScreen.kt#L200), [`ExerciseLibraryScreen.kt:489-515`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryScreen.kt#L489-L515).
+- **Løsning:** Bevar `brand` ved skift til `BARBELL`/`DUMBBELL`, medtag `secondaryMuscles` i filtre og Progress, og ensret sletningsreglen for `isCustom`.
+
+#### `LOGIC-019` (`P2`): Dobbelt haptisk `TouchRole.ALERT` ved timer-udløb og ubrugte DB-flows i `AnalyticsViewModel`
+
+- **Evidens (`fil:linje`):** [`IronLogScaffold.kt:153-157`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogScaffold.kt#L153-L157) + [`WorkoutCalendarScreen.kt:130-134`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L130-L134), [`AnalyticsViewModel.kt:168-199, 276-281`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/AnalyticsViewModel.kt#L168-L199).
+- **Løsning:** Fjern det duplikerede `TouchRole.ALERT`-kald i `WorkoutCalendarScreen.kt:133` og slet de ubrugte beregninger i `AnalyticsViewModel`.
+
+#### `UX-008` (`P2`): Klik-friktion på tværs af Programliste, Builder-sheets, Copy History, BrandPicker og Progress
+
+- **Evidens (`fil:linje`):** [`TrainingProgramListScreen.kt:489`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/TrainingProgramListScreen.kt#L489), [`ProgramBuilderExerciseCard.kt:213-216`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderExerciseCard.kt#L213-L216), [`ProgressionStrategySheet.kt:122`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressionStrategySheet.kt#L122), [`CopyHistoryBottomSheet.kt:149-238`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/CopyHistoryBottomSheet.kt#L149-L238), [`ExerciseLibraryScreen.kt:458`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryScreen.kt#L458), [`ProgressScreen.kt:268-290`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L268-L290).
+- **Løsning:** Gør `ProgramCard` klikbart + tilføj `"Duplicate program"`, hold sheets åbne ved delvalg, vis øvelsesnavne i `CopyHistoryBottomSheet`, hold `BrandPickerBottomSheet` åben i multi-select, og erstat 1-punkts `⋮`-menuen på `ProgressScreen` med et direkte tandhjulsikon.
+
+#### `UI-002` (`P2`): Clipping og poleringsfejl i `DateStrip`, `QuickExercisePickerSheet`, `ProgramBuilderDayTabs`, `EditExerciseScreen`, `E1rmSparkline` og `AiExportSections`
+
+- **Evidens (`fil:linje` & goldens):** [`DateStrip.kt:159-188`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/DateStrip.kt#L159-L188), [`QuickExercisePickerSheet.kt:259-303`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/QuickExercisePickerSheet.kt#L259-L303), [`ProgramBuilderDayTabs.kt:238`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderDayTabs.kt#L238), [`EditExerciseScreen.kt:238-243`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/EditExerciseScreen.kt#L238-L243), [`ProgressScreen.kt:795-800`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgressScreen.kt#L795-L800), [`AiExportSections.kt:372-609`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/AiExportSections.kt#L372-L609).
+- **Løsning:** Øg top-spacing på `DateStrip`-legend, brug `contentPadding` på filter-chips i `QuickExercisePickerSheet`, hæv `widthIn(max = 180.dp)` på dag-tabs, tilføj bundpadding i `EditExerciseScreen`, indfør minimum Y-spænd på `2.5 kg` i `E1rmSparkline`, og kollaps `"Paste AI Response"` efter `"Analyze"`.
+
+#### `A11Y-002` (`P2`): Semantik på `UnifiedSetRow`, `BrandPickerBottomSheet` og `"Clear"` i `EquipmentFilterSheet`
+
+- **Evidens (`fil:linje`):** [`WorkoutSetRowComponents.kt:284-292`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSetRowComponents.kt#L284-L292), [`BrandPickerBottomSheet.kt:160`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/BrandPickerBottomSheet.kt#L160), [`ExerciseLibraryScreen.kt:350`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ExerciseLibraryScreen.kt#L350).
+- **Løsning:** Inkludér sætnummer i `contentDescription`, sæt `Role.Button` når `!isSelectionMode`, og kald `onDismiss()` efter `"Clear"`.
+
+#### `UI-003` & `DS-002` (`P3`): Mikro-polering i `PostWorkoutSurveySheet`, `EmptyWorkoutContent`, `IronLogConfirmDialog` samt oprydning af døde tokens/skeletter
+
+- **Evidens (`fil:linje`):** [`PostWorkoutSurveySheet.kt:202-239, 316-346`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/PostWorkoutSurveySheet.kt#L202-L239), [`WorkoutSessionScreen.kt:340-393`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L340-L393), [`IronLogConfirmDialog.kt:80-103`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogConfirmDialog.kt#L80-L103), [`Theme.kt:20, 315, 323-325, 391-392, 488-503`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Theme.kt#L20), [`Motion.kt:12, 34, 41`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/theme/Motion.kt#L12), [`Skeleton.kt:107-171`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/Skeleton.kt#L107-L171).
+- **Løsning:** Centrér `"—"`-placeholder i `PostWorkoutSurveySheet`, skift til sentence case i `EmptyWorkoutContent`, brug `IronLogSecondaryButton` i `IronLogConfirmDialog`, og fjern døde tokens/skeletter.
 
 ---
 
-### Screenshot S15 – Settings & Backup / Restore (`settings-*`, `backup-*`, `backup-pre-restore-*`, `restore-dialog-*`)
+## 7. Kvalitetsscoring (1–5)
 
-**Kort vurdering & styrker:**
-- Rolig og velstruktureret `Settings`-skærm med hurtig adgang til `Theme`, `Default rest`, `Backup & Restore` og `AI Coach Studio`.
-- Tryghedsskabende `Backup & Restore`-flow med automatiske `Pre-restore copies` (`backup-pre-restore-*`) og en meget tydelig bekræftelsesdialog (`Restore from file?` i `restore-dialog-*`).
+| Dimension                                                   | Score (1–5)  | Begrundelse (baseret på målte fund)                                                                                                                                                                                                                                                                                                                                                                                          |
+| :---------------------------------------------------------- | :----------: | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. Visuelt hierarki & Fokus**                             | **3.5 / 5**  | Overflade-trappen og kort-strukturen er skarp, men når en sætrække redigeres, blæses alle 3 celler (inkl. placeholders) op i `24sp W800` (`UI-001`), og på `AiExport` skubber den åbne tekstboks diff-kortene ned under folden (`UI-002`).                                                                                                                                                                                   |
+| **2. Typografi & Læsbarhed**                                | **4.0 / 5**  | `Roboto Flex` med `tnum` på alle tal er eksemplarisk. Trækkes ned af 3 par identiske M3-typografi-slots, manglende `400`/`700` vægte i `robotoFlex` (`DS-001`) og 4 tekst-afskæringer ved `fontScale = 1.3f` (`A11Y-001`).                                                                                                                                                                                                   |
+| **3. Farvesystem & Kontrast (Mørk & Lys)**                  | **3.5 / 5**  | Tekst- og overfladekontraster holder AAA/AA (`16.58:1` / `6.88:1`), men `DestructiveFill` (`1.85:1` / `2.53:1`), `IndustrialStepperButton` (`2.08:1` / `2.79:1` / `2.91:1`) og `Secondary`-badge (`1.12:1`) fejler WCAG 1.4.11 (`A11Y-001`), og `signalRoleForDelta` bryder `DESIGN.md:206` (`DS-001`).                                                                                                                      |
+| **4. Layout, Spacing & Vertikalt pladsbudget**              | **2.0 / 5**  | Alvorlig pladskrise på 640dp-skærme under aktiv træning (`540dp` chrome, kun `100dp` synligt og ingen scroll til aktiv sætrække, `UX-001`), samt `BottomNavBar` der tegnes direkte hen over bundindhold på `AiExport`, `Settings` og `Backup` (`UX-002`).                                                                                                                                                                    |
+| **5. Navigation & Informationsarkitektur**                  | **2.5 / 5**  | Svækket af `BottomNavBar` på sekundære/modale skærme (`UX-002`), manglende `BackHandler` i `VolumeCockpit` (`UX-002`), Ghost Selection Mode i `Exercises` (`LOGIC-006`) og to uforenelige øvelsesvælgere (`UX-007`).                                                                                                                                                                                                         |
+| **6. Træningsergonomi ("Træt hjerne" / 1-hånds-brug)**      | **2.5 / 5**  | Swipe + CustomNumpad er et stærkt koncept, men undermineres i praksis af at Numpad `Next` overskriver forslagsværdi med `0.0` (`LOGIC-007`), `Done` på RPE ikke fuldfører sættet, `IndustrialStepper` muterer ved scroll-touch (`UX-005`), og single-accordion blokerer supersets (`UX-004`).                                                                                                                                |
+| **7. Domæne- & Forretningslogik (Styrketræningsfaglighed)** | **2.0 / 5**  | Kritiske logikbrud i kerneflows: `+ Add exercise` sletter hele passet (`LOGIC-001`), auto-afslutning ignorerer back-offs (`LOGIC-002`), nyt program nulstilles ved retur fra bibliotek (`LOGIC-003`), Deload tæller som `0` sæt (`LOGIC-004`), AI-patch ignoreres af næste pas (`LOGIC-005`), redigering af øvelse sletter 2. primære muskel (`LOGIC-012`), og `KeyLiftsCard` vælger laveste reps som top-sæt (`LOGIC-015`). |
+| **8. Komponentkonsistens & Design System-modenhed**         | **3.0 / 5**  | God grundstamme i `ui/components/`, men dublerede komponenter (`IronLogFilterChip` vs `IronLogSheetFilterChip`, `IronLogTextField` vs `IronLogSheetSearchField`), ubrugte kerne-tokens (`activeCell`, `SetStatus.Active`) og død `RowDragZone` i `IronLogRow` (`DS-001`, `UX-005`).                                                                                                                                          |
+| **9. Tilgængelighed (WCAG / A11y / Skalerbarhed)**          | **3.0 / 5**  | Stærk form-kodning (`SetStatusShape`, `VolumeBar`) og `48dp` touch targets, men 4 kritiske trunkeringer ved `fontScale = 1.3f` (`A11Y-001`), manglende sætnummer i `UnifiedSetRow`-semantik (`A11Y-002`) og kontrastbrud på stepper og destruktive elementer.                                                                                                                                                                |
+| **10. Kodekvalitet i UI/ViewModel-laget**                   | **2.5 / 5**  | Destruktiv `REPLACE`-auto-save hvert 1,5s (`LOGIC-009`), 142 linjers død `RestDaysEditorRow` (`LOGIC-011`), ubrugte DB-flows i `AnalyticsViewModel` (`LOGIC-019`) og død `addExercisesToWorkout`-vej.                                                                                                                                                                                                                        |
+| **SAMLET HELHEDSSCORE (Gennemsnit)**                        | **2.85 / 5** | Et ambitiøst og visuelt distinkt redesign med stærke grundkomponenter, som akut bremses af `P0`/`P1` forretningslogik- og pladsbudgetfejl.                                                                                                                                                                                                                                                                                   |
 
-**Konkrete UI/UX-fund:**
-- **ID & Prioritet:** `UI-45 | P2 - Middel`
-  - **Område:** *Settings – Theme-vælger i lyst tema (`settings-light.png`)*
-  - **Observation & Problem:** I `settings-light.png` er hele skærmen gengivet i lyst tema, men i den segmenterede `Theme`-kontrol (`System`, `Light`, `Dark`) er det `✓ Dark`, der er markeret som valgt!
-  - **Konkret anbefaling:** Sørg for, at det valgte segment i `Theme`-kontrollen altid stemmer overens med det aktive tema (`✓ Light` på den lyse skærm).
-- **ID & Prioritet:** `UI-46 | P3 - Lav`
-  - **Område:** *Backup & Restore – `Pre-restore copies` (`backup-pre-restore-dark/light.png`)*
-  - **Observation & Problem:** I `Restore`-kortet ligger den primære knap `Restore from file` lige over listen `Pre-restore copies`, hvor hver række kun viser et tidsstempel (`Oct 26, 2026 14:32`) og en `Restore`-knap uden info om, hvor mange træningspas eller programmer sikkerhedskopien indeholder.
-  - **Konkret anbefaling:** Tilføj en kort datalinje under tidsstemplet (fx `Oct 26, 2026 14:32 · 31 workouts`), så brugeren trygt kan skelne mellem sikkerhedskopierne før gendannelse.
+---
 
-**Spørgsmål / Behov for afklaring (kun hvis relevant):**
-- Enkelte komponent-screenshots (`k1-datestrip-*`, `k1-musclebar-*`, `k1-resttimer-*`, `stepper-*`, `set-status-*`, `progression-preset-tag-*`, `backup-age-line-*`, `undo-snackbar-*`) er isolerede komponent-udsnit uden top- og bundbar og er derfor vurderet som enkeltkomponenter i sammenhæng med deres respektive fuldskærms-screenshots.
+## 8. Prioriteret Handlingsplan
 
-Skills: ux-review · fravalgt: ui-measure (kun visuel vurdering uden pixel-/kontrastmålingsscripts jf. reviewprompt.md), verificer-paastand (ingen ekstern rapport), planlaegning (read-only review)
+### Fase 1: Kritiske rettelser (`P0` & akutte `P1` — Datatab, Blokerede kerneflows & Pladsbudget)
+
+1. **Red aktiv træning og sæt-editor (`LOGIC-001`, `LOGIC-002`, `LOGIC-007`, `LOGIC-008`):**
+   - Forbind `+ Add exercise` i [`WorkoutCalendarScreen.kt:302`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutCalendarScreen.kt#L302) til `viewModel.addExercisesToWorkout(...)` i stedet for `buildSessionFromScratch`.
+   - Medtag auto-genererede back-off-sæt i [`WorkoutSessionLogic.shouldTriggerSurvey`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionLogic.kt#L154-L155).
+   - Bevar forslagsværdi i `CustomNumpad` ved `Next`/`+2.5` og lad `Done` på `RPE` fuldføre sættet ([`WorkoutSessionViewModel.kt:803-955`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/viewmodel/WorkoutSessionViewModel.kt#L803-L955)).
+   - Bevar `progressionStrategyJson` ved øvelses-swap og læs `nextSessionTargetRpe` ved ny session ([`LoggingRepository.kt:82-96, 430`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/data/repository/LoggingRepository.kt#L82-L96)).
+2. **Frigør vertikal plads under aktiv træning og fiks bundbar/Back-navigation (`UX-001`, `UX-002`, `UX-004`):**
+   - Skjul `FinishWorkoutBar` og komprimér `RestTimerBar` når `isNumpadOpen == true`, og scroll direkte til den aktive sætrække i [`WorkoutSessionScreen.kt:202`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/WorkoutSessionScreen.kt#L202).
+   - Begræns `BottomNavBar` i [`IronLogScaffold.kt:142-147`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/components/IronLogScaffold.kt#L142-L147) til de 4 rod-faner, og tilføj `BackHandler` for `VolumeCockpit` i [`ProgramBuilderScreen.kt:112`](file:///c:/IronLog/IronLog_REDESIGN/app/src/main/java/com/example/mymenuapp/ui/screens/ProgramBuilderScreen.kt#L112).
+3. **Stop datatab i Program Builder, Volume Cockpit, Øvelsesbibliotek og AI Coach (`LOGIC-003`..`006`, `LOGIC-009`..`015`):**
+   - Beskyt `resetForNewProgram()` ved retur fra `ExerciseLibraryScreen` (`LOGIC-003`) og skift `saveFullProgram` til `ProgramDao.updateFullProgram` (`LOGIC-009`).
+   - Fiks Deload-tærskel og `CycleStrip`-simulering i `PlannedVolumeCalculator` (`LOGIC-004`, `LOGIC-010`).
+   - Opdatér `nextSessionTarget*` ved AI `ADJUST_TARGET` (`LOGIC-005`, `LOGIC-014`), deaktiver Ghost Selection Mode i `Exercises` (`LOGIC-006`), bevar multi-primære muskler i `EditExerciseViewModel` (`LOGIC-012`), og vælg højeste e1RM som top-sæt i `KeyLiftsCard` (`LOGIC-015`).
+
+### Fase 2: Designsystem- og Komponentkonsolidering (`A11Y-001`, `UI-001`, `UX-005`, `DS-001`)
+
+1. **Kontrast og touch-sikkerhed:** Ret `IndustrialStepperButton`-fladen til `surfaceContainerHigh` + `1.dp` `outlineVariant`-kant og flyt step-trigger fra `pointerDown` til tap-release (`A11Y-001`, `UX-005`); ret `DestructiveFill` på mørke dialoger/kort; og fjern den døde `RowDragZone` i `IronLogRow`.
+2. **Komponent- og typografi-oprydning:** Ret `RestTimerBar`-clipping, `BrandPickerBottomSheet`-valgramme og `SwipeAdjustCell` (`activeCell` + `SetStatus.Active` kun på den redigerede celle); ret `signalRoleForDelta` til neutral ved tilbagegang; og fiks de 4 `fontScale = 1.3f`-trunkeringer.
+
+### Fase 3: Forenklinger, Reduktion af Klik-friktion & Visuel Finish (`P2` & `P3`)
+
+1. **Forenkl dublerede kort og vælgere:** Flet `KeyLiftsCard` og `PersonalRecordsCard` på `ProgressScreen`; konsolidér `IronLogFilterChip`/`IronLogSheetFilterChip` og de to øvelsesvælgere (`UX-007`).
+2. **Fjern død kode og polér mikro-interaktioner:** Slet ubrugte tokens i `Theme.kt`/`Motion.kt`/`Skeleton.kt`/`AxisScale.kt` og spildte flows i `AnalyticsViewModel` (`DS-002`, `LOGIC-019`), gør `ProgramCard` direkte klikbart (`UX-008`), og kollaps `"Paste AI Response"` efter `"Analyze"` (`UI-002`).
+
+Skills: ux-review, ui-measure, verificer-paastand · fravalgt: ui-builder, domain-builder, testing, laeg-agentarbejde-ind, golden-godkendelse, run-ironlog (readonly uvildigt kode- og golden-review uden ændringer eller telefonkørsel)
