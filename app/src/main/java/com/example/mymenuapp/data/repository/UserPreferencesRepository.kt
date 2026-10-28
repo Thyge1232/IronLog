@@ -201,8 +201,9 @@ class UserPreferencesRepository @Inject constructor(
         prefs[AI_SELECTED_EXERCISES]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
     }
 
-    fun getPinnedKeyLiftIds(): Flow<Set<Long>> = prefsData.map { prefs ->
-        prefs[PINNED_KEY_LIFT_IDS]?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+    /** Null means the key was never written; an empty set means the user cleared every lift. */
+    fun getPinnedKeyLiftIds(): Flow<Set<Long>?> = prefsData.map { prefs ->
+        prefs[PINNED_KEY_LIFT_IDS]?.mapNotNull { it.toLongOrNull() }?.toSet()
     }
 
     suspend fun savePinnedKeyLiftIds(ids: Set<Long>) {
