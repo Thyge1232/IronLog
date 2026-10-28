@@ -43,6 +43,13 @@ internal class WorkoutSessionToggle(
     private val startRestTimer: (Int) -> Unit,
 ) {
 
+    fun stopRestTimer() {
+        timerManager.stopTimer()
+        // A refused stopService must never turn a successful set write into a failure.
+        runCatching { context.stopService(Intent(context, WorkoutTimerService::class.java)) }
+            .onFailure { Log.w(TAG, "Stopping the timer service failed", it) }
+    }
+
     internal suspend fun drainToggleDbChannel() {
         val barrier = CompletableDeferred<Unit>()
         toggleDbChannel.send { barrier.complete(Unit) }
@@ -141,12 +148,7 @@ internal class WorkoutSessionToggle(
                 }
             }
             if (shouldStartTimer) startRestTimer(timerDuration)
-            if (shouldStopTimer) {
-                timerManager.stopTimer(); context.startService(
-                    Intent(
-                        context, WorkoutTimerService::class.java
-                    ).apply { action = "ACTION_SKIP" })
-            }
+            if (shouldStopTimer) stopRestTimer()
             val capturedRemove = backoffsToRemove
             val capturedPersist = backoffsToPersist
             val capturedExId = exerciseId

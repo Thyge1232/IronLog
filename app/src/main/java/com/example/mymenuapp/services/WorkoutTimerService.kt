@@ -14,14 +14,12 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.IBinder
-import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.mymenuapp.R
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -38,7 +36,6 @@ class WorkoutTimerService : Service() {
     lateinit var userPrefsRepository: com.example.mymenuapp.data.repository.UserPreferencesRepository
 
     private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    private var timerJob: Job? = null
 
     private var isSoundEnabled = true
     private var isBeepEnabled = false
@@ -52,6 +49,7 @@ class WorkoutTimerService : Service() {
         private const val NOTIFICATION_ID = 142
         private const val CHANNEL_ID = "workout_timer_channel"
         private const val MUTE_DURATION_MS = 2500L
+        private const val STOP_GRACE_MS = 1_500L
         private const val BEEP_VOLUME = 100
         private const val BEEP_COUNT = 3
         private const val BEEP_DURATION_MS = 200
@@ -84,19 +82,23 @@ class WorkoutTimerService : Service() {
                 }
 
                 if (isBeepEnabled) playBeep()
-
-                updateNotification(0, appInForeground = timerManager.appInForeground.value)
-                delay(3000)
-                if (!timerManager.timerState.value.isRunning) stopSelf()
             }
         }
 
         serviceScope.launch {
+            var wasRunning = false
             combine(timerManager.timerState, timerManager.appInForeground) { state, fg ->
                 state to fg
             }.collect { (state, fg) ->
                 if (state.isRunning) {
+                    wasRunning = true
                     updateNotification(state.secondsRemaining, appInForeground = fg)
+                } else if (wasRunning) {
+                    wasRunning = false
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    // The finish beep still needs this scope, so teardown waits out its ~1s.
+                    delay(STOP_GRACE_MS)
+                    if (!timerManager.timerState.value.isRunning) stopSelf()
                 }
             }
         }
@@ -163,7 +165,6 @@ class WorkoutTimerService : Service() {
         when (intent?.action) {
             "ACTION_START" -> {
                 val seconds = intent.getIntExtra("SECONDS", 120)
-                startTimerLoop()
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
 
                     startForeground(NOTIFICATION_ID, buildNotification(seconds, appInForeground = timerManager.appInForeground.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -174,29 +175,15 @@ class WorkoutTimerService : Service() {
             "ACTION_ADD_30S" -> {
                 abandonAudioFocus()
                 timerManager.addTime(30)
-                startTimerLoop()
             }
             "ACTION_SKIP" -> {
                 abandonAudioFocus()
                 timerManager.stopTimer()
+                stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
         }
         return START_NOT_STICKY
-    }
-
-    private fun startTimerLoop() {
-        timerJob?.cancel()
-        timerJob = serviceScope.launch {
-            while (timerManager.timerState.value.isRunning) {
-                timerManager.tick()
-                val now = SystemClock.elapsedRealtime()
-                val remainingMs = timerManager.deadline - now
-                if (remainingMs <= 0) break
-                val msUntilNextSecond = remainingMs % 1000L
-                delay(if (msUntilNextSecond == 0L) 1000L else msUntilNextSecond)
-            }
-        }
     }
 
     private fun updateNotification(seconds: Int, appInForeground: Boolean) {

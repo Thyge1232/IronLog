@@ -1,7 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import android.content.Context
-import android.content.Intent
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
@@ -24,8 +23,6 @@ import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkConstructor
-import io.mockk.unmockkConstructor
 import io.mockk.verify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -1354,24 +1351,36 @@ class WorkoutSessionPageTest {
     }
 
     @Test
-    fun `finishing tells the timer service to skip`() {
+    fun `finishing stops the rest timer and its service`() {
         observePages()
         givenLoggedSession()
         viewModel.preloadDates(setOf(day))
         settle()
-        // isReturnDefaultValues: the stub Intent cannot report its action back, so verify the setter.
-        mockkConstructor(Intent::class)
-        try {
-            every { anyConstructed<Intent>().setAction(any()) } answers { self as Intent }
 
-            viewModel.finishWorkout(day, 7, 3, 6f)
-            settle()
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
 
-            verify { anyConstructed<Intent>().setAction("ACTION_SKIP") }
-            verify { context.startService(any()) }
-        } finally {
-            unmockkConstructor(Intent::class)
-        }
+        verify { timerManager.stopTimer() }
+        verify { context.stopService(any()) }
+        verify(exactly = 0) { context.startService(any()) }
+    }
+
+    @Test
+    fun `finishing still succeeds when the timer service refuses to stop`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        // Android refuses background service starts; neither call may turn into "failed to save".
+        every { context.startService(any()) } throws IllegalStateException("not allowed")
+        every { context.stopService(any()) } throws IllegalStateException("not allowed")
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val meta = viewModel.uiMetaFlow.value
+        assertTrue(meta.isSessionFinished)
+        assertNull(meta.errorMessage)
     }
 
     @Test
