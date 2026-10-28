@@ -323,7 +323,8 @@ class TimerManagerTest {
 
         assertTrue(manager.timerState.value.isRunning)
         assertEquals(90, manager.timerState.value.secondsRemaining)
-        assertEquals(90_000L, manager.deadline)
+        // The new deadline is rebased on the current clock (5s elapsed), not on zero.
+        assertEquals(5_000L + 90_000L, manager.deadline)
     }
 
     @Test
