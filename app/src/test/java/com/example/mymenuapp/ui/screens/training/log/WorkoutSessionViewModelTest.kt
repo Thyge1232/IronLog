@@ -799,6 +799,50 @@ class WorkoutSessionViewModelTest {
         coVerify { loggingRepository.updateSetCompleted(1000L, true) }
     }
 
+    // ── swap keeps the program's prescription (#R3:LOGIC-008a) ───────
+
+    @Test
+    fun `swapping an exercise keeps the prescription and the strategy on screen`() {
+        val day = LocalDate.of(2026, 3, 4)
+        val strategy = ProgressionStrategy.RpeAuto(
+            targetReps = 6,
+            targetRpe = 9.5f,
+            backoffPercentage = 0.9f,
+            backoffSetCount = 1,
+            smallestIncrementKg = 2.5f
+        )
+        val prescribed = testExercise(
+            plannedId = 100L,
+            sets = listOf(
+                testSet(id = 1000L, setNumber = 1),
+                testSet(id = 1001L, setNumber = 2)
+            ),
+            strategy = strategy
+        ).let { ex ->
+            ex.copy(exercise = ex.exercise.copy(targetReps = 6, targetRpe = 9.5f))
+        }
+        pageLoader.givePage(testPage(day, exercises = listOf(prescribed)))
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        coEvery { trainingProgramRepository.getExercise(999L) } returns Exercise(
+            id = 999L, name = "Incline Press", primaryMuscles = listOf(MuscleGroup.CHEST)
+        )
+        coEvery { loggingRepository.swapExerciseInWorkout(100L, 999L) } returns
+                listOf(2001L, 2002L)
+
+        viewModel.confirmSwapFromLibrary(plannedExerciseId = 100L, newTemplateId = 999L, date = day)
+        settle()
+
+        val swapped = viewModel.state.value.pageCache[day]!!.exercises.single()
+        assertEquals(999L, swapped.exercise.exerciseId)
+        assertEquals(strategy, swapped.progressionStrategy)
+        assertEquals(6, swapped.exercise.targetReps)
+        assertEquals(9.5f, swapped.exercise.targetRpe)
+        assertEquals(listOf(6, 6), swapped.sets.map { it.reps })
+        assertEquals(listOf(9.5f, 9.5f), swapped.sets.map { it.rpe })
+    }
+
     @Test
     fun `rotation length follows an eight-day program rotation`() {
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(
