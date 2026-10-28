@@ -231,7 +231,7 @@ private fun PeriodizationChip(
     ) {
         Row(
             modifier = Modifier
-                .height(32.dp)
+                .heightIn(min = 32.dp)
                 .clip(PillShape)
                 .background(MaterialTheme.colorScheme.secondaryContainer)
                 .padding(start = 12.dp, end = 8.dp),

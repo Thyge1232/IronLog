@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -8,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.computeEffectiveTarget
@@ -36,13 +39,14 @@ class MuscleTargetEditorSheetTest {
         block: BlockType? = BlockType.ACCUMULATION,
         multiplier: Float? = 1.5f,
         rotationDays: Int = RotationCalculator.DEFAULT_LENGTH_DAYS,
+        baselines: Map<MuscleGroup, Int> = mapOf(MuscleGroup.CHEST to 12),
         onDismiss: () -> Unit = {},
         onToggleVisibility: (MuscleGroup) -> Unit = {}
     ) {
         compose.setContent {
             IronLogTheme {
                 MuscleTargetEditorSheet(
-                    currentBaselines = mapOf(MuscleGroup.CHEST to 12),
+                    currentBaselines = baselines,
                     hiddenMuscles = emptySet(),
                     activeBlock = block,
                     volumeMultiplier = multiplier,
@@ -191,5 +195,40 @@ class MuscleTargetEditorSheetTest {
         compose.onNodeWithText("Reset").performClick()
 
         compose.onNodeWithContentDescription("Hide Chest on volume bar").assertExists()
+    }
+
+    /** Værdien havde 32dp fast bredde og klippede "20" ved stor skrift. */
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.5f)
+    @Test
+    fun `baseline 20 stays on one line at fontScale 1_5`() {
+        show(baselines = mapOf(MuscleGroup.CHEST to 20))
+
+        assertStepperValueIsOneLine("20")
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `baseline 20 stays on one line at fontScale 2_0`() {
+        show(baselines = mapOf(MuscleGroup.CHEST to 20))
+
+        assertStepperValueIsOneLine("20")
+    }
+
+    private fun assertStepperValueIsOneLine(value: String) {
+        val node = compose.onNodeWithText(value, useUnmergedTree = true)
+        val results = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action!!
+            .invoke(results)
+        val layout = results.first()
+
+        assertEquals("$value skal stå på én linje", 1, layout.lineCount)
+        assertFalse("$value må ikke ombrydes", layout.layoutInput.softWrap)
+        assertFalse("$value må ikke klippes", layout.didOverflowWidth)
+        assertTrue(
+            "værdien skal være mindst 32dp bred, var ${node.getUnclippedBoundsInRoot().width.value}",
+            node.getUnclippedBoundsInRoot().width.value >= 32f
+        )
     }
 }

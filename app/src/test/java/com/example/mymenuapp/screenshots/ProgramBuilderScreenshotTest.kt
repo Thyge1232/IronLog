@@ -151,7 +151,7 @@ class ProgramBuilderScreenshotTest {
         restDaysPerRotation = 2
     )
 
-    private fun capture(name: String, dark: Boolean, state: ProgramBuilderUiState) {
+    private fun showBuilder(state: ProgramBuilderUiState, dark: Boolean = false) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -166,6 +166,10 @@ class ProgramBuilderScreenshotTest {
                 }
             }
         }
+    }
+
+    private fun capture(name: String, dark: Boolean, state: ProgramBuilderUiState) {
+        showBuilder(state, dark)
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
@@ -368,4 +372,50 @@ class ProgramBuilderScreenshotTest {
     @Test
     fun `program builder day tabs large font dark`() =
         captureDayTabs("program-builder-day-tabs-large-font-dark", dark = true)
+
+    /** Chippen havde fast højde 32dp; ved fontScale 2,0 skal den kunne vokse med teksten. */
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.5f)
+    @Test
+    fun `periodization chip does not clip at fontScale 1_5`() {
+        showBuilder(populatedState)
+
+        assertPeriodizationChipIsNotClipped(minTextHeightDp = 24f)
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `periodization chip does not clip at fontScale 2_0`() {
+        showBuilder(populatedState)
+
+        assertPeriodizationChipIsNotClipped(minTextHeightDp = 32f)
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `program builder header large font light`() =
+        capture("program-builder-header-large-font-light", dark = false, state = populatedState)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `program builder header large font dark`() =
+        capture("program-builder-header-large-font-dark", dark = true, state = populatedState)
+
+    private fun assertPeriodizationChipIsNotClipped(minTextHeightDp: Float) {
+        val node = compose.onNodeWithText("ACC · week 1/4", useUnmergedTree = true)
+        val results = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action!!
+            .invoke(results)
+        val layout = results.first()
+
+        assertEquals("chippen skal stå på én linje", 1, layout.lineCount)
+        assertFalse("chippen må ikke klippes lodret", layout.didOverflowHeight)
+        assertFalse("chippen må ikke klippes vandret", layout.didOverflowWidth)
+        assertTrue(
+            "chippen skal kunne rumme ${minTextHeightDp}dp tekst, var " +
+                "${node.getUnclippedBoundsInRoot().height.value}",
+            node.getUnclippedBoundsInRoot().height.value >= minTextHeightDp
+        )
+    }
 }

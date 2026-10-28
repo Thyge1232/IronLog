@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -685,11 +684,11 @@ private fun ProgramStatusPill(active: Boolean) {
     if (active) {
         Surface(
             color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = RoundedCornerShape(14.dp)
+            shape = RoundedCornerShape(percent = 50)
         ) {
             Row(
                 modifier = Modifier
-                    .height(28.dp)
+                    .heightIn(min = 28.dp)
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -710,12 +709,12 @@ private fun ProgramStatusPill(active: Boolean) {
     } else {
         Surface(
             color = Color.Transparent,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(percent = 50),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
             Box(
                 modifier = Modifier
-                    .height(28.dp)
+                    .heightIn(min = 28.dp)
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center
             ) {

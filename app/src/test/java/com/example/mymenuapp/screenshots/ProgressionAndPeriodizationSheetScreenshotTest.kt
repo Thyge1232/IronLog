@@ -1,7 +1,15 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -13,6 +21,9 @@ import com.example.mymenuapp.ui.screens.training.program.create.ProgressionStrat
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -91,5 +102,105 @@ class ProgressionAndPeriodizationSheetScreenshotTest {
             onDismiss = {},
             onSave = { _, _, _ -> }
         )
+    }
+
+    private fun showDoubleProgression(dark: Boolean = false) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                ProgressionStrategySheet(
+                    currentPreset = ProgressionPreset.DOUBLE_PROGRESSION,
+                    exerciseName = "Bench Press",
+                    equipment = "Barbell",
+                    dayName = "Push",
+                    blockPreview = BlockDefaultPreview(
+                        blockType = BlockType.ACCUMULATION,
+                        weekInBlock = 2,
+                        topSetReps = "8",
+                        topSetRpe = 7.5f
+                    ),
+                    minReps = 8,
+                    maxReps = 12,
+                    onSelectPreset = {},
+                    onOpenCustom = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        // Scroll til Max, så både Min- og Max-kortet er i billedet ved 1,5.
+        compose.onNodeWithText("Max reps").performScrollTo()
+        compose.waitForIdle()
+    }
+
+    /** To kort à 48dp-knapper må ikke overløbe kortet eller skærmen, og værdien må ikke klippes ved 360dp. */
+    private fun assertDoubleProgressionPairFits() {
+        val buttons = listOf(
+            "Decrease Min reps",
+            "Increase Min reps",
+            "Decrease Max reps",
+            "Increase Max reps"
+        ).map { compose.onNodeWithContentDescription(it).getUnclippedBoundsInRoot() }
+
+        buttons.forEach {
+            assertEquals("knappen skal være 48dp bred", 48f, it.width.value, 0.5f)
+            assertEquals("knappen skal være 48dp høj", 48f, it.height.value, 0.5f)
+        }
+        assertTrue(
+            "Min-kortets knapper overlapper Max-kortet",
+            buttons[1].bottom <= buttons[2].top
+        )
+        assertTrue("Max-kortet løber ud over skærmen", buttons[3].right <= 340.dp)
+
+        assertValueFits("8")
+        assertValueFits("12")
+    }
+
+    private fun assertValueFits(value: String) {
+        val node = compose.onNodeWithText(value, useUnmergedTree = true)
+        val results = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action!!
+            .invoke(results)
+        val layout = results.first()
+
+        assertEquals("$value skal stå på én linje", 1, layout.lineCount)
+        assertFalse("$value må ikke ombrydes", layout.layoutInput.softWrap)
+        assertFalse("$value må ikke klippes", layout.didOverflowWidth)
+        assertTrue(
+            "værdien skal være mindst 40dp bred, var ${node.getUnclippedBoundsInRoot().width.value}",
+            node.getUnclippedBoundsInRoot().width.value >= 40f
+        )
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.5f)
+    @Test
+    fun `double progression pair fits 360dp at fontScale 1_5`() {
+        showDoubleProgression()
+
+        assertDoubleProgressionPairFits()
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `double progression pair fits 360dp at fontScale 2_0`() {
+        showDoubleProgression()
+
+        assertDoubleProgressionPairFits()
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.5f)
+    @Test
+    fun `double progression pair 360 light`() {
+        showDoubleProgression(dark = false)
+
+        captureScreenRoboImage("src/test/screenshots/progression-pair-360-light.png")
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.5f)
+    @Test
+    fun `double progression pair 360 dark`() {
+        showDoubleProgression(dark = true)
+
+        captureScreenRoboImage("src/test/screenshots/progression-pair-360-dark.png")
     }
 }
