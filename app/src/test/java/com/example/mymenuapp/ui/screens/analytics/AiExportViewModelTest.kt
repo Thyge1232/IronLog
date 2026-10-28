@@ -74,6 +74,15 @@ class AiExportViewModelTest {
             today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
 
+    private fun millis(date: LocalDate): Long =
+        date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /** A clock the test can move forward, so midnight can be crossed without sleeping. */
+    private class AdjustableClock(var nowMs: Long) : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long = nowMs
+    }
+
     private lateinit var viewModel: AiExportViewModel
 
     private fun buildViewModel(
@@ -151,6 +160,40 @@ class AiExportViewModelTest {
         now += java.time.Duration.ofDays(1).toMillis()
         viewModel.refreshToday()
 
+        assertEquals(today.plusDays(1), viewModel.uiState.value.today)
+    }
+
+    @Test
+    fun `a preset period moves with the clock past midnight`() {
+        val clock = AdjustableClock(millis(today))
+        buildViewModel(timeSource = clock)
+        assertEquals(
+            "the 4W preset is the default window",
+            today.minusWeeks(4) to today,
+            viewModel.uiState.value.config.dateRange
+        )
+
+        clock.nowMs += java.time.Duration.ofDays(1).toMillis()
+        viewModel.refreshToday()
+
+        // A range left on yesterday no longer matches any chip, so the row would flip to Custom.
+        assertEquals(
+            today.plusDays(1).minusWeeks(4) to today.plusDays(1),
+            viewModel.uiState.value.config.dateRange
+        )
+    }
+
+    @Test
+    fun `a custom window keeps the dates the lifter picked`() {
+        val clock = AdjustableClock(millis(today))
+        buildViewModel(timeSource = clock)
+        val custom = today.minusDays(10) to today.minusDays(1)
+        viewModel.setCustomDateRange(custom.first, custom.second)
+
+        clock.nowMs += java.time.Duration.ofDays(1).toMillis()
+        viewModel.refreshToday()
+
+        assertEquals(custom, viewModel.uiState.value.config.dateRange)
         assertEquals(today.plusDays(1), viewModel.uiState.value.today)
     }
 
