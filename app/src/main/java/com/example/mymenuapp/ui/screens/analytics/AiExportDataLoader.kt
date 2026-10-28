@@ -1,7 +1,9 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.models.displayName
@@ -13,6 +15,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
 import com.example.mymenuapp.domain.RotationSession
@@ -20,11 +23,16 @@ import com.example.mymenuapp.domain.ai.AiReportEngine
 import com.example.mymenuapp.domain.ai.ExerciseWithSetsManual
 import com.example.mymenuapp.domain.ai.WeeklyVolumeData
 import com.example.mymenuapp.domain.ai.WorkoutWithExercisesAndSetsManual
+import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.screens.training.log.adjustStrategyForBlock
+import com.example.mymenuapp.ui.screens.training.log.buildTargetDisplay
+import com.example.mymenuapp.ui.screens.training.program.create.resolveProgressionPreset
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -53,6 +61,8 @@ internal class AiExportDataLoader(
     private val ioDispatcher: CoroutineDispatcher,
     private val defaultDispatcher: CoroutineDispatcher,
 ) {
+
+    private val jsonParser = Json { ignoreUnknownKeys = true }
 
     suspend fun load(
         range: Pair<LocalDate, LocalDate>,
@@ -247,8 +257,8 @@ internal class AiExportDataLoader(
         )
     }
 
-    // `nextSessionTargetWeight` is what the session will be created with; the slot's
-    // `targetWeight` only tracks it with auto-sync on and is the fallback, not a prediction.
+    // `nextSessionTarget*` outranks the slot in the Today card, so the export asks the same
+    // function rather than re-deriving a weight of its own.
     private suspend fun buildNextSession(
         program: ProgramTemplate?,
         history: List<WorkoutWithExercisesAndSetsManual>,
@@ -263,20 +273,26 @@ internal class AiExportDataLoader(
         val nextDayId = withContext(ioDispatcher) { loggingRepository.getNextScheduledDayId() }
         val day = days.firstOrNull { it.day.id == nextDayId } ?: days.first()
 
-        // Latest computed target per exercise, newest session wins.
-        val progressed = history
+        val blockType = BlockType.fromString(program.blockType)
+        val week = program.weekInBlock.coerceAtLeast(1)
+        val periodization = ProgramPeriodization(
+            programId = program.id,
+            programName = program.name,
+            blockType = blockType,
+            weekInBlock = week,
+            currentWeek = week,
+            progressionScheme = ""
+        )
+
+        // The newest completed plan for this day, i.e. the row LoggingRepository reads next targets from.
+        val lastPlannedByExercise = history
+            .filter { it.workout.dayId == day.day.id }
             .sortedBy { it.workout.scheduledDate }
             .flatMap { it.exercises }
-            .mapNotNull { ex ->
-                ex.exercise.nextSessionTargetWeight
-                    ?.takeIf { it > 0.0 }
-                    ?.let { ex.exercise.exerciseId to it }
-            }
-            .toMap()
+            .associateBy { it.exercise.exerciseId }
 
         // The lookup only holds exercises that were logged in the window. A slot the lifter has
-        // not trained recently would otherwise print as "Exercise 41" — and the whole point of
-        // this section is the lifts that are coming, including ones they have been skipping.
+        // not trained recently would otherwise print as "Exercise 41".
         val missing = day.slots.map { it.exerciseId }.toSet() - exerciseLookup.keys
         val names = if (missing.isEmpty()) exerciseLookup else exerciseLookup +
                 withContext(ioDispatcher) {
@@ -286,15 +302,16 @@ internal class AiExportDataLoader(
         return AiReportEngine.NextSession(
             dayName = day.day.name,
             slots = day.slots.sortedBy { it.orderIndex }.map { slot ->
-                val computed = progressed[slot.exerciseId]
                 AiReportEngine.NextSessionSlot(
                     exerciseName = names[slot.exerciseId]?.displayName()
                         ?: "Exercise ${slot.exerciseId}",
+                    targetDisplay = resolveNextSessionTarget(
+                        slot = slot,
+                        planned = lastPlannedByExercise[slot.exerciseId],
+                        periodization = periodization,
+                        jsonParser = jsonParser
+                    ),
                     sets = slot.targetSets,
-                    reps = slot.targetReps,
-                    rpe = slot.targetRpe,
-                    weightKg = computed ?: slot.targetWeight,
-                    weightIsProgressed = computed != null,
                     progressionStrategyJson = slot.progressionStrategyJson,
                     progressionPreset = slot.progressionPreset
                 )
@@ -377,3 +394,36 @@ internal class AiExportDataLoader(
         )
     }
 }
+
+/** One next-session row resolved like Today's card: a complete computed target wins, else the slot. */
+internal fun resolveNextSessionTarget(
+    slot: ExerciseSlot,
+    planned: PlannedExercise?,
+    periodization: ProgramPeriodization,
+    jsonParser: Json,
+): String? {
+    val preset = resolveProgressionPreset(
+        jsonParser = jsonParser,
+        storedPreset = slot.progressionPreset,
+        strategyJson = slot.progressionStrategyJson,
+        blockType = periodization.blockType,
+        weekInBlock = periodization.weekInBlock
+    )
+    val strategy = parseRpeAuto(slot.progressionStrategyJson, jsonParser)
+        ?.let { adjustStrategyForBlock(it, periodization, preset) }
+    return buildTargetDisplay(
+        nextWeight = planned?.nextSessionTargetWeight,
+        nextReps = planned?.nextSessionTargetReps,
+        nextRpe = planned?.nextSessionTargetRpe,
+        prescribedWeight = slot.targetWeight,
+        strategy = strategy,
+        periodization = periodization
+    )
+}
+
+internal fun parseRpeAuto(json: String?, jsonParser: Json): ProgressionStrategy.RpeAuto? = json
+    ?.takeIf { it.isNotBlank() }
+    ?.let {
+        runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }
+            .getOrNull() as? ProgressionStrategy.RpeAuto
+    }
