@@ -23,7 +23,7 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 | `ui-measure` | Orkestrator | kontrast-, pixel- eller størrelsespåstand |
 | `run-ironlog` | Orkestrator | appen skal bygges, installeres eller ses på telefonen |
 | `canvas` | Orkestrator | målbillede-canvasset skal rettes |
-| `retro` | Orkestrator | workflow, skills eller tokenforbrug evalueres |
+| `retro` (global: `~/.claude/skills/retro/SKILL.md`) | Orkestrator | workflow, skills eller tokenforbrug evalueres |
 | `ui-builder` | Flash | UI, komponent eller skærm bygges |
 | `domain-builder` | Flash | domain, data, Room, Flow, beregninger |
 | `testing` | Flash | tests skrives eller fejlsøges |
