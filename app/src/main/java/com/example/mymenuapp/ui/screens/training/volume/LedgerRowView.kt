@@ -104,6 +104,9 @@ internal fun volumeRowLabel(status: VolumeRowStatus, planned: Int, target: Int):
     return "${volumeStatusWord(status)} · $delta"
 }
 
+/** #76: "faktisk" er den valgte uge; en uge uden data (fx en fremtidig uge) vises som "—". */
+internal fun actualWeekLabel(actual: Int?): String = "Actual ${actual ?: "—"}"
+
 /** Overskridelse er data, ikke fare (DESIGN.md:295 regel 7). */
 internal fun volumeOvershootRole(): SignalRole = SignalRole.NEUTRAL
 
@@ -321,14 +324,12 @@ fun LedgerRowView(
             ) {
                 DeltaLabel(status = row.status, planned = row.planned, target = row.chain.target)
                 Spacer(Modifier.weight(1f))
-                if (actual != null) {
-                    Text(
-                        text = "Last rotation $actual",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
+                Text(
+                    text = actualWeekLabel(actual),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
             }
 
             if (expanded) {

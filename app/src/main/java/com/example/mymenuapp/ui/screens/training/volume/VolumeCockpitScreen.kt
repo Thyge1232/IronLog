@@ -491,7 +491,7 @@ private fun VolumeLedger(
                 activeRows.forEachIndexed { index, row ->
                     LedgerRowView(
                         row = row,
-                        actual = s.actualByMuscle?.get(row.muscle),
+                        actual = s.actualByMuscle?.let { it[row.muscle] ?: 0 },
                         expanded = expanded == row.muscle,
                         onToggle = { onToggle(row.muscle) },
                         onSupplier = onSupplier,
@@ -542,7 +542,7 @@ private fun VolumeLedger(
                         zeroRows.forEachIndexed { index, row ->
                             LedgerRowView(
                                 row = row,
-                                actual = s.actualByMuscle?.get(row.muscle),
+                                actual = s.actualByMuscle?.let { it[row.muscle] ?: 0 },
                                 expanded = expanded == row.muscle,
                                 onToggle = { onToggle(row.muscle) },
                                 onSupplier = onSupplier,

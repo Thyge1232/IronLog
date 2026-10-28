@@ -154,6 +154,8 @@ class VolumeCockpitUiStateTest {
         // ellers er rækken uden for viewporten.
         compose.onNodeWithText("Chest").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("16 / 16").assertIsDisplayed()
+        // #76: uden aktive data (intet program) står der "—", ikke et gammelt rotationstal.
+        compose.onAllNodesWithText("Actual —", useUnmergedTree = true).onFirst().assertExists()
         compose.onAllNodesWithText("In band · On target").onFirst().assertIsDisplayed()   // status + delta i ét svar
         compose.onNodeWithText("Quads").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("8 / 16").assertIsDisplayed()

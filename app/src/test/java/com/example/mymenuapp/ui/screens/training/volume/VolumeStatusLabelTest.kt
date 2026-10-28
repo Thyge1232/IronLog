@@ -92,6 +92,11 @@ class VolumeStatusLabelTest {
         assertEquals(SignalRole.NEUTRAL, volumeOvershootRole())
     }
 
+    @Test fun `actual names the selected week and shows a dash without data`() {
+        assertEquals("Actual 12", actualWeekLabel(12))
+        assertEquals("Actual —", actualWeekLabel(null))
+    }
+
     @Test fun `et LedgerRow med target over nul faar to forskellige baandkanter`() {
         val row = ledgerRow(planned = 25, target = 25)
         val edges = volumeBandEdges(row.chain.target)
