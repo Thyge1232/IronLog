@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.components
 
+import android.content.Context
 import android.graphics.Matrix
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
@@ -108,36 +109,39 @@ private fun petalPolygon(lobes: Int, amplitude: Float, phase: Float): RoundedPol
 internal fun statusAnimationEnabled(animatorDurationScale: Float): Boolean =
     animatorDurationScale > 0f
 
-@Composable
-private fun rememberStatusAnimationEnabled(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        statusAnimationEnabled(
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            )
-        )
-    }
-}
+/** Læses ved hvert statusskift, så en ændring i systemindstillingen virker uden genstart. */
+internal fun systemAnimationScale(context: Context): Float =
+    Settings.Global.getFloat(
+        context.contentResolver,
+        Settings.Global.ANIMATOR_DURATION_SCALE,
+        1f
+    )
+
+/** Et statusskift; `animate = false` betyder, at formen skifter i samme frame (#L55). */
+internal data class StatusMorph(val from: SetStatus, val to: SetStatus, val animate: Boolean)
+
+internal fun statusMorph(from: SetStatus, target: SetStatus, animationsEnabled: Boolean): StatusMorph? =
+    if (from == target) null else StatusMorph(from = from, to = target, animate = animationsEnabled)
 
 @Composable
 fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
     var from by remember { mutableStateOf(status) }
     var to by remember { mutableStateOf(status) }
     val progress = remember { Animatable(1f) }
-    val animationsEnabled = rememberStatusAnimationEnabled()
-    LaunchedEffect(status, animationsEnabled) {
-        if (status != to) {
-            from = to
-            to = status
-            if (animationsEnabled) {
-                progress.snapTo(0f)
-                progress.animateTo(1f, SpatialFastSpring)
-            } else {
-                progress.snapTo(1f)
-            }
+    val context = LocalContext.current
+    LaunchedEffect(status, context) {
+        val morph = statusMorph(
+            from = to,
+            target = status,
+            animationsEnabled = statusAnimationEnabled(systemAnimationScale(context))
+        ) ?: return@LaunchedEffect
+        from = morph.from
+        to = morph.to
+        if (morph.animate) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, SpatialFastSpring)
+        } else {
+            progress.snapTo(1f)
         }
     }
 

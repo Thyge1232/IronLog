@@ -103,8 +103,11 @@ class SetRowVisualTest {
             (p.active.style.fontWeight ?: FontWeight.Normal).weight >
                 (p.planned.style.fontWeight ?: FontWeight.Normal).weight
         )
-        assertEquals(p.scheme.surfaceContainerHighest, p.active.container)
+        // activeCell = primary 10 % i lyst og 16 % i moerkt (Fundament.dc.html:46).
+        val activeFillAlpha = if (dark) 0.16f else 0.10f
+        assertEquals(p.scheme.primary.copy(alpha = activeFillAlpha), p.active.container)
         assertEquals(p.scheme.surfaceContainerHighest, p.planned.container)
+        assertNotEquals(p.scheme.surfaceContainerHighest, p.active.container)
     }
 
     private fun assertLabelsAreNeutral(dark: Boolean) {
@@ -145,7 +148,7 @@ class SetRowVisualTest {
     fun `foreslaaet vaerdi forbliver daempet i den aktive raekke`() {
         val p = probe(dark = false)
         assertEquals(p.scheme.onSurface.copy(alpha = PlaceholderAlpha), p.placeholderInActiveRow.color)
-        assertEquals(p.scheme.surfaceContainerHighest, p.placeholderInActiveRow.container)
+        assertEquals(p.scheme.primary.copy(alpha = 0.10f), p.placeholderInActiveRow.container)
     }
 
     @Test
