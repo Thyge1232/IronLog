@@ -77,6 +77,7 @@ class ProgressionAndPeriodizationSheetScreenshotTest {
                 topSetReps = "8",
                 topSetRpe = 7.5f
             ),
+            incrementKg = 2.5f,
             onSelectPreset = {},
             onOpenCustom = {},
             onDismiss = {}
@@ -119,6 +120,7 @@ class ProgressionAndPeriodizationSheetScreenshotTest {
                         topSetReps = "8",
                         topSetRpe = 7.5f
                     ),
+                    incrementKg = 2.5f,
                     minReps = 8,
                     maxReps = 12,
                     onSelectPreset = {},
