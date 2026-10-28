@@ -607,9 +607,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 // The weekly target expressed over this rotation, so the bar compares like with
                 // like. Without it an 8-day rotation reads as overtraining on every muscle.
                 val rotationDays = window?.lengthDays ?: RotationCalculator.DEFAULT_LENGTH_DAYS
-                // N1: include the day's muscles even with no hard-set stats / saved
-                // target yet, so e.g. QUADS surfaces on a LOWER day instead of hiding
-                // behind the horizontal fade. The hidden-toggle still wins.
+                // A day's muscle with no stats or saved target still gets a row; hidden wins.
                 dayMuscles
                     .filter { !hidden.contains(it) }
                     .map { muscle ->
