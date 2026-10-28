@@ -55,7 +55,7 @@ internal class WorkoutSessionFinish(
 
     private val caches: PageSupportCaches get() = pageLoader.caches
 
-    private fun observeNextDayTemplate() {
+    fun observeNextDayTemplate() {
         scope.launch(ioDispatcher) {
             combine(
                 trainingProgramRepository.getActiveProgramFlow(),
