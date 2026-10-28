@@ -34,24 +34,26 @@ Ved flere grene i samme bølge: flet alle reviewed grene, kør porten én gang. 
 
 `implementation_log.md` flettes automatisk (`.gitattributes` `merge=union`); tjek derefter for dubletter (`[ÅBEN]` + `[LUKKET]` om samme post). Øvrige konflikter: vis kun markørlinjer ±3 linjer, aldrig hele blokke.
 
-## 4. Oprydning (kun efter grøn port)
+## 4. Oprydning — Orkestratorens ansvar (ejer 2026-10-28)
 
-Før sletning: `git status --short` i worktreen skal være tom, og reviewer-sessionen skal være afsluttet.
+Alt, som runden skaber, og som ellers vokser uden loft, ryddes af Orkestratoren — løbende efter hver fletning og ved sessionsslut, uden at måle eller spørge først. Andre projekters filer og ejerens egne sessioner røres aldrig.
 
-**Opencode-sessioner:** slet rundens egne færdige sessioner (builder, reviewer, verifikator, prøvekørsel) med `opencode session list` → `opencode session delete <id>`, når deres aflevering er læst og gemt; ejerens egne sessioner og kørende sessioner røres ikke (ejer 2026-10-28).
+| Vokser | Hvornår | Hvordan |
+|---|---|---|
+| Worktrees `C:/IronLog/ironlog-<slug>` (inkl. deres `build/`) | når grenen er flettet og porten grøn; `git status --short` tom | `git worktree remove --force` → `rm -rf` → `git worktree prune` |
+| Grene `agents/<slug>` | samme tidspunkt, når `git branch --merged redesign` viser den | `git branch -D agents/<slug>` |
+| Opencode-sessioner | når afleveringen er læst og gemt; kørende røres ikke | `opencode session list` → `opencode session delete <id>` |
+| Rundens kladde (`oc-*.jsonl`, briefs, logs i scratchpad) | når sporet er lukket | slettes med den gamle Claude-sessions mappe (næste række) |
+| `Temp\claude\c--IronLog-IronLog-REDESIGN\<andre sessioner>` | løbende | se kommando |
+| `Temp\opencode` (agenternes kladdefiler) | alt, når ingen af rundens sessioner kører; ellers filer > 30 min | se kommando |
+| Test-rester i `Temp` (mockk, sqlite, conscrypt, kotlin-daemon-log) | efter hver Gradle-kørsel | se kommando |
 
-**`%LOCALAPPDATA%\Temp`:** slet løbende alt, der vedrører IronLog, uden at måle først (ejer 2026-10-28) — efter hver fletning og ved sessionsslut. Kun den kørende sessions egen kladdemappe og andre projekters mapper bliver.
 ```bash
-T=/c/Users/thyge/AppData/Local/Temp
+R=C:/IronLog/IronLog_REDESIGN; T=/c/Users/thyge/AppData/Local/Temp
+git -C $R worktree remove --force C:/IronLog/ironlog-<slug>; rm -rf /c/IronLog/ironlog-<slug>; git -C $R worktree prune
+git -C $R branch -D agents/<slug>
 rm -f $T/mockk_boot*.jar $T/sqlite-*-sqlitejdbc.dll* $T/conscrypt_openjdk_jni-*.dll $T/kotlin-daemon.*.log
 find $T/claude/c--IronLog-IronLog-REDESIGN -mindepth 1 -maxdepth 1 -not -name "<denne sessions id>" -exec rm -rf {} +
-# opencode-agenternes kladdefiler: alt, når ingen af rundens sessioner kører; ellers kun filer > 30 min
 find $T/opencode -mindepth 1 -mmin +30 -exec rm -rf {} +
 ```
-
-```bash
-git -C E:/Ironlog worktree remove --force E:/ironlog-<slug>   # afregistrerer; sletning fejler på stier > 260 tegn i build/
-rm -rf /e/ironlog-<slug>; git -C E:/Ironlog worktree prune
-git -C E:/Ironlog branch -D agents/<slug>                     # efter `git branch --merged <målgren>` viser grenen
-```
-`Remove-Item -LiteralPath "\\?\E:\..."` blokeres som systemsti (målt 2026-10-24).
+`~/.gradle` (delt med andre projekter) rydder Gradle selv; den røres ikke. `docs/arkiv/` vokser med vilje.
