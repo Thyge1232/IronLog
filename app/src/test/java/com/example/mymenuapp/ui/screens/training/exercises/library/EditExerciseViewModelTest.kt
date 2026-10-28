@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
+import androidx.lifecycle.SavedStateHandle
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -24,11 +25,12 @@ class EditExerciseViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val exerciseRepository = mockk<ExerciseRepository>()
+    private val savedStateHandle = SavedStateHandle()
     private lateinit var viewModel: EditExerciseViewModel
 
     @Before
     fun setUp() {
-        viewModel = EditExerciseViewModel(exerciseRepository)
+        viewModel = EditExerciseViewModel(exerciseRepository, savedStateHandle)
     }
 
     private fun existingExercise(
@@ -426,5 +428,76 @@ class EditExerciseViewModelTest {
         viewModel.toggleMuscle(MuscleGroup.TRICEPS)
         assertEquals(MuscleGroup.CHEST, viewModel.uiState.value.primaryMuscle)
         assertEquals(setOf(MuscleGroup.SHOULDERS), viewModel.uiState.value.secondaryMuscles)
+    }
+
+    @Test
+    fun `reloading the same exercise keeps unsaved edits and skips the repository`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        viewModel.loadExercise(5L)
+        viewModel.updateName("Edited Bench Press")
+        viewModel.setEquipment(EquipmentType.MACHINE)
+        viewModel.setBrand("Eleiko")
+        viewModel.toggleSecondaryMuscle(MuscleGroup.BICEPS)
+
+        viewModel.loadExercise(5L)
+
+        val state = viewModel.uiState.value
+        assertEquals("Edited Bench Press", state.name)
+        assertEquals(EquipmentType.MACHINE, state.equipment)
+        assertEquals("Eleiko", state.brand)
+        assertEquals(setOf(MuscleGroup.TRICEPS, MuscleGroup.BICEPS), state.secondaryMuscles)
+        assertTrue(state.isDirty)
+        coVerify(exactly = 1) { exerciseRepository.getExerciseById(5L) }
+    }
+
+    @Test
+    fun `loading a different exercise still replaces the form`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.getExerciseById(9L) } returns existingExercise().copy(
+            id = 9L,
+            name = "Squat",
+            primaryMuscles = listOf(MuscleGroup.QUADS),
+            secondaryMuscles = emptyList()
+        )
+        viewModel.loadExercise(5L)
+        viewModel.updateName("Edited Bench Press")
+
+        viewModel.loadExercise(9L)
+
+        val state = viewModel.uiState.value
+        assertEquals("Squat", state.name)
+        assertEquals(MuscleGroup.QUADS, state.primaryMuscle)
+        assertTrue(state.secondaryMuscles.isEmpty())
+        assertFalse(state.isDirty)
+    }
+
+    @Test
+    fun `edits survive view model recreation through SavedStateHandle`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        val first = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+        first.loadExercise(5L)
+        first.updateName("My Bench")
+        first.setPrimaryMuscle(MuscleGroup.BACK)
+        first.toggleSecondaryMuscle(MuscleGroup.BICEPS)
+        first.setEquipment(EquipmentType.MACHINE)
+        first.setBrand("Gym80")
+        first.setPreferredIncrement(5f)
+
+        val recreated = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+
+        val restored = recreated.uiState.value
+        assertFalse(restored.isLoading)
+        assertEquals("My Bench", restored.name)
+        assertEquals(MuscleGroup.BACK, restored.primaryMuscle)
+        assertEquals(setOf(MuscleGroup.TRICEPS, MuscleGroup.BICEPS), restored.secondaryMuscles)
+        assertEquals(EquipmentType.MACHINE, restored.equipment)
+        assertEquals("Gym80", restored.brand)
+        assertEquals(5f, restored.preferredIncrementKg, 0f)
+        assertTrue(restored.isDirty)
+
+        recreated.loadExercise(5L)
+
+        assertEquals("My Bench", recreated.uiState.value.name)
+        coVerify(exactly = 1) { exerciseRepository.getExerciseById(5L) }
     }
 }
