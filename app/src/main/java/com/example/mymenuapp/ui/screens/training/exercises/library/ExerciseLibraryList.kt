@@ -153,13 +153,13 @@ fun ExerciseLibraryRow(
     var showRowMenu by remember { mutableStateOf(false) }
 
     val primaryText = if (variantOf != null) {
-        meta.exercise.brand?.trim()?.takeIf { it.isNotBlank() } ?: meta.exercise.name
+        brandDisplayName(meta.exercise.brand).ifBlank { meta.exercise.name }
     } else meta.exercise.name
 
     val metaLabel = if (variantOf == null) {
         listOfNotNull(
             meta.exercise.equipment?.displayName(),
-            meta.exercise.brand?.takeIf { it.isNotBlank() }
+            brandDisplayName(meta.exercise.brand).takeIf { it.isNotBlank() }
         ).joinToString(" · ").ifEmpty { null }
     } else null
 

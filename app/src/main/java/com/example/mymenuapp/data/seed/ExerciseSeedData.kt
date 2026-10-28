@@ -795,14 +795,6 @@ object ExerciseSeedData {
     )
 
     // ===================== CHEST (MACHINES EXPANSION) =====================
-    val chestPressTechnogym = Exercise(
-        id = 100L, name = "Chest Press",
-        primaryMuscles = listOf(MuscleGroup.CHEST),
-        secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
-        equipment = EquipmentType.MACHINE,
-        brand = "TECHNOGYM",
-        preferredIncrementKg = 2.5f
-    )
     val chestPressPrecor = Exercise(
         id = 101L, name = "Seated Chest Press",
         primaryMuscles = listOf(MuscleGroup.CHEST),
@@ -971,14 +963,6 @@ object ExerciseSeedData {
         brand = "HAMMER_STRENGTH",
         preferredIncrementKg = 5.0f
     )
-    val seatedLegCurlMatrix = Exercise(
-        id = 121L, name = "Seated Leg Curl",
-        primaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
-        secondaryMuscles = emptyList(),
-        equipment = EquipmentType.MACHINE,
-        brand = "MATRIX",
-        preferredIncrementKg = 2.5f
-    )
     val seatedLegCurlPrecor = Exercise(
         id = 122L, name = "Seated Leg Curl",
         primaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
@@ -1051,7 +1035,6 @@ object ExerciseSeedData {
         seatedFly,
         cableCrossover,
         pecDeck,
-        chestPressTechnogym,
         chestPressPrecor,
         pecFlyMatrix,
         inclinePressHammer,
@@ -1142,7 +1125,6 @@ object ExerciseSeedData {
         hipAbduction,
         gluteKickback,
         reverseHyper,
-        seatedLegCurlMatrix,
         seatedLegCurlPrecor,
         lyingLegCurlTechnogym,
         gluteTrainerMatrix,

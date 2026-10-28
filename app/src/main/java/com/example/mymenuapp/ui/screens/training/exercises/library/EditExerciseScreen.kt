@@ -485,7 +485,7 @@ fun EditExerciseScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = selectedBrand.ifBlank { "Standard / custom" },
+                    text = brandDisplayName(selectedBrand).ifBlank { "Standard / custom" },
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

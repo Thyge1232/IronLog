@@ -60,6 +60,21 @@ import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import java.util.Locale
+
+/** "HAMMER_STRENGTH" → "Hammer Strength"; ord med blandet case bevares som brugeren skrev dem. */
+internal fun brandDisplayName(brand: String?): String =
+    brand.orEmpty()
+        .trim()
+        .split('_', ' ')
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { word ->
+            if (word.length > 1 && word.none { it.isLowerCase() }) {
+                word.lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+            } else {
+                word
+            }
+        }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -136,8 +151,7 @@ internal fun BrandPickerBottomSheet(
                         )
                 ) {
                     items(variants, key = { it.exercise.id }) { variant ->
-                        val brandName = variant.exercise.brand?.ifBlank { "Standard / custom" }
-                            ?: "Standard / custom"
+                        val brandName = brandDisplayName(variant.exercise.brand).ifBlank { "Standard / custom" }
                         val supporting = variant.exercise.equipment?.displayName()
                         val isFav = variant.exercise.id in favoriteIds
                         val isPicked = isSelecting && variant.exercise.id in selectedIds
