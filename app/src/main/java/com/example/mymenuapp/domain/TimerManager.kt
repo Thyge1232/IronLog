@@ -36,6 +36,9 @@ class TimerManager @Inject constructor(
     @Named("io_dispatcher") ioDispatcher: CoroutineDispatcher,
 ) {
     private val scope = CoroutineScope(ioDispatcher + SupervisorJob())
+    // Written from the main thread (start/stop) and the tick loop's io thread; volatile so a
+    // cancel can never act on a stale reference and leave a second loop alive.
+    @Volatile
     private var tickJob: Job? = null
     private val _timerState = MutableStateFlow(TimerState())
     val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
