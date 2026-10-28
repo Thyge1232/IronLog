@@ -119,3 +119,7 @@ Fravalg: `CompactIndustrialTopBar` (fælles skal, afvist); Cockpit som egen skæ
 
 - [LUKKET 2026-10-28 — opslugt af `fundregister-2026-10-28.md` (Review3/review4 rører samme filer; L-numrene dér peger på linjerne i denne fil)] Næste: opret de 10 worktrees og send opgavebeskrivelser efter `SKABELONER.md` §1.
 - [ÅBEN] Næste: handleplanen i `fundregister-2026-10-28.md` (fase 0 → 3). Telefon-test og fletning `redesign` → `main`, når ejeren siger til (#75).
+
+## Runde 2026-10-28 — review-kode (review-kode-1/2)
+
+- [ÅBEN — `09fd5004`] 93 påstande verificeret i `docs/redesign/review-kode-verifikation-2026-10-28.md`; 26 spor bygget/flettet, register og plan i `review-kode-phase1-2026-10-28.md`. Porten er ikke grøn: flet `agents/port-fix-ui`, kør `--no-build-cache clean`, `recordRoborazziDebug`, derefter fuld port. `Migration_28_29` `DROP COLUMN` er P1 (#84).
