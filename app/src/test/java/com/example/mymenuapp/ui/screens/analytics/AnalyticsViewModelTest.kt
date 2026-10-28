@@ -508,6 +508,99 @@ class AnalyticsViewModelTest {
     }
 
     @Test
+    fun `refreshToday reloads PRs logged earlier the same day`() {
+        coEvery { analyticsRepository.getAllUsedExerciseIds() } returns listOf(1L)
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Bench Press")
+        )
+        var rows = listOf(prSet(weight = 100.0))
+        coEvery { analyticsRepository.getSetRowsForPrs() } coAnswers { rows }
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(100.0, vm.uiState.value.recentPrs.single().weight, 0.001)
+
+        rows = listOf(prSet(weight = 120.0))
+        vm.refreshToday()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(120.0, vm.uiState.value.recentPrs.single().weight, 0.001)
+    }
+
+    @Test
+    fun `refreshToday reloads key lifts trained earlier the same day`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Back Squat")
+        )
+        var sets = listOf(
+            RawPrSet(1L, "Back Squat", weight = 100.0, reps = 5, rpe = 8f, date = today)
+        )
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } coAnswers { sets }
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(100.0, vm.uiState.value.keyLifts.single().topSet!!.weightKg, 0.001)
+
+        sets = sets + RawPrSet(1L, "Back Squat", weight = 130.0, reps = 5, rpe = 8f, date = today)
+        vm.refreshToday()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(130.0, vm.uiState.value.keyLifts.single().topSet!!.weightKg, 0.001)
+    }
+
+    @Test
+    fun `refreshToday reloads the library names behind the exercise picker`() {
+        coEvery { analyticsRepository.getAllUsedExerciseIds() } returns listOf(1L)
+        var exercises = listOf(com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Bench Press"))
+        coEvery { exerciseRepository.getExercisesByIds(any()) } coAnswers { exercises }
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+        dispatcher.scheduler.advanceTimeBy(301)
+        dispatcher.scheduler.runCurrent()
+        assertEquals("Bench Press", vm.uiState.value.availableExercises.single().name)
+
+        exercises = listOf(com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Incline Press"))
+        vm.refreshToday()
+        dispatcher.scheduler.runCurrent()
+        dispatcher.scheduler.advanceTimeBy(301)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals("Incline Press", vm.uiState.value.availableExercises.single().name)
+    }
+
+    @Test
+    fun `retryLoad reloads PRs as well as the library`() {
+        var fail = true
+        coEvery { analyticsRepository.getAllUsedExerciseIds() } coAnswers {
+            if (fail) throw IllegalStateException("database closed") else listOf(1L)
+        }
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Bench Press")
+        )
+        var rows = listOf(prSet(weight = 100.0))
+        coEvery { analyticsRepository.getSetRowsForPrs() } coAnswers { rows }
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.loadFailed)
+        assertTrue(vm.uiState.value.recentPrs.isEmpty())
+
+        rows = listOf(prSet(weight = 120.0))
+        fail = false
+        vm.retryLoad()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(120.0, vm.uiState.value.recentPrs.single().weight, 0.001)
+    }
+
+    private fun prSet(weight: Double, date: LocalDate = today.minusDays(1)) =
+        com.example.mymenuapp.domain.PrCalculator.SetRow(
+            exerciseId = 1L, date = date, weight = weight, reps = 5, rpe = 8f
+        )
+
+    @Test
     fun `relative strength keeps weigh-ins when no exercise is selected`() {
         every { analyticsRepository.getBodyweightInRange(any(), any()) } returns flowOf(
             listOf(
