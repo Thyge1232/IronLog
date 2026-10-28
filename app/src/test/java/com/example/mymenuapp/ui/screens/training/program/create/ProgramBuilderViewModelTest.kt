@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ExerciseSlot
@@ -24,6 +25,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -1135,6 +1137,34 @@ class ProgramBuilderViewModelTest {
 
         viewModel.undo()          // an unremapped snapshot would bring a temporary day id back
         assertEquals(100L, viewModel.uiState.value.days.single().id)
+    }
+
+    @Test
+    fun `a flush that reached the database lands even when the screen scope is cancelled`() = runTest(testDispatcher) {
+        // The row write is wrapped in NonCancellable (performSave): a save already inside the
+        // repository must land, or the last edit in the debounce window dies with the screen.
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var writesLanded = 0
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            entered.complete(Unit)
+            release.await()
+            writesLanded++
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            42L to days.map { 100L to emptyList<Long>() }
+        }
+
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        viewModel.flushPendingSave()
+        assertTrue("the flush must be inside the repository first", entered.isCompleted)
+
+        viewModel.viewModelScope.cancel()
+        release.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("a cancelled scope must not abort the row write", 1, writesLanded)
+        assertEquals(42L, viewModel.uiState.value.originalProgramId)
     }
 
     @Test
