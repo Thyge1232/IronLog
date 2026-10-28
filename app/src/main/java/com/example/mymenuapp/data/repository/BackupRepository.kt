@@ -11,13 +11,24 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
+import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
 
 // BK-02: kept apart because it is the export failure the user must not read as "saved".
 class BackupVerificationException(message: String) : Exception(message)
+
+/** Largest file the importer will read; anything bigger is not an IronLog backup. */
+internal const val MAX_BACKUP_BYTES = 25 * 1024 * 1024
+
+/** `runCatching` also catches coroutine cancellation; an import must not swallow it. */
+private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> =
+    runCatching(block).onFailure { if (it is CancellationException) throw it }
 
 // BK-Q3: a newer schema is refused because restore() clears every table and has no undo.
 class BackupTooNewException(val fileDbVersion: Int, val appDbVersion: Int) :
@@ -40,7 +51,7 @@ class BackupRepository @Inject constructor(
     private val currentDbVersion: Int get() = db.openHelper.readableDatabase.version
 
     suspend fun exportBackup(uri: Uri): Result<Unit> = withContext(ioDispatcher) {
-        runCatching {
+        runCatchingCancellable {
             val text = json.encodeToString(BackupPayload.serializer(), buildPayload())
             // BK-01: "wt" truncates; "w" leaves the tail of a longer previous export.
             context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) }
@@ -49,19 +60,22 @@ class BackupRepository @Inject constructor(
         }
     }
 
-    private suspend fun buildPayload(): BackupPayload = BackupPayload(
-        exportedAtMillis = timeSource.wallClockMs(),
-        dbVersion = currentDbVersion,
-        exercises = backupDao.getAllExercises(),
-        programs = backupDao.getAllPrograms(),
-        days = backupDao.getAllDays(),
-        slots = backupDao.getAllSlots(),
-        workouts = backupDao.getAllWorkouts(),
-        plannedExercises = backupDao.getAllPlannedExercises(),
-        sets = backupDao.getAllSets(),
-        muscleTargets = backupDao.getAllMuscleTargets(),
-        preferences = userPrefsRepository.exportSnapshot()
-    )
+    // One transaction so the file holds a single point in time, not eight table reads.
+    private suspend fun buildPayload(): BackupPayload = db.withTransaction {
+        BackupPayload(
+            exportedAtMillis = timeSource.wallClockMs(),
+            dbVersion = currentDbVersion,
+            exercises = backupDao.getAllExercises(),
+            programs = backupDao.getAllPrograms(),
+            days = backupDao.getAllDays(),
+            slots = backupDao.getAllSlots(),
+            workouts = backupDao.getAllWorkouts(),
+            plannedExercises = backupDao.getAllPlannedExercises(),
+            sets = backupDao.getAllSets(),
+            muscleTargets = backupDao.getAllMuscleTargets(),
+            preferences = userPrefsRepository.exportSnapshot()
+        )
+    }
 
     // BK-02: a backup counts as taken only once read back and decoded.
     private fun verifyWritten(uri: Uri, written: String) {
@@ -78,11 +92,25 @@ class BackupRepository @Inject constructor(
     }
 
     suspend fun importBackup(uri: Uri): Result<Unit> = withContext(ioDispatcher) {
-        runCatching {
-            val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader(Charsets.UTF_8).readText() }
+        runCatchingCancellable {
+            val text = context.contentResolver.openInputStream(uri)?.use { readBounded(it) }
                 ?: error("Cannot open input stream")
             importDecoded(json.decodeFromString(BackupPayload.serializer(), text))
         }
+    }
+
+    private fun readBounded(input: InputStream): String {
+        val bytes = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            total += read
+            if (total > MAX_BACKUP_BYTES) throw BackupVerificationException(TOO_LARGE_MESSAGE)
+            bytes.write(buffer, 0, read)
+        }
+        return bytes.toString(Charsets.UTF_8.name())
     }
 
     suspend fun listPreRestoreCopies(): List<PreRestoreCopy> = withContext(ioDispatcher) {
@@ -93,10 +121,12 @@ class BackupRepository @Inject constructor(
     }
 
     suspend fun importPreRestoreCopy(fileName: String): Result<Unit> = withContext(ioDispatcher) {
-        runCatching {
+        runCatchingCancellable {
             val file = preRestoreFile(fileName)
             if (!file.isFile) throw BackupVerificationException("the pre-restore copy $fileName is missing")
-            importDecoded(json.decodeFromString(BackupPayload.serializer(), file.readText(Charsets.UTF_8)))
+            file.inputStream().use { input ->
+                importDecoded(json.decodeFromString(BackupPayload.serializer(), readBounded(input)))
+            }
         }
     }
 
@@ -107,8 +137,36 @@ class BackupRepository @Inject constructor(
         }
         // An empty object decodes to an all-default payload, so this is also the foreign-file guard.
         if (payload.hasNoContent()) throw BackupVerificationException(NO_DATA_MESSAGE)
+        payload.preferences.startDate?.let {
+            if (runCatching { LocalDate.parse(it) }.isFailure) {
+                throw BackupVerificationException(BAD_START_DATE_MESSAGE)
+            }
+        }
+        val normalized = payload.withZeroIdsNormalized()
+        normalized.requireValidIdsAndReferences()
         writePreRestoreCopy()
-        restore(payload)
+        restore(normalized)
+    }
+
+    // Fails before the safety copy is written, so a damaged file leaves the database untouched.
+    private fun BackupPayload.requireValidIdsAndReferences() {
+        val hasNegativeId = exercises.any { it.id < 0 } || programs.any { it.id < 0 } ||
+            days.any { it.id < 0 } || slots.any { it.id < 0 } || workouts.any { it.id < 0 } ||
+            plannedExercises.any { it.id < 0 } || sets.any { it.id < 0 }
+        if (hasNegativeId) throw BackupVerificationException(NEGATIVE_ID_MESSAGE)
+
+        val programIds = programs.map { it.id }.toSet()
+        val dayIds = days.map { it.id }.toSet()
+        val workoutIds = workouts.map { it.id }.toSet()
+        val plannedExerciseIds = plannedExercises.map { it.id }.toSet()
+
+        // The four declared foreign keys; undeclared exercise refs are historical and tolerated.
+        val hasDanglingReference =
+            days.any { it.programId !in programIds } ||
+                slots.any { it.workoutDayId !in dayIds } ||
+                plannedExercises.any { it.workoutId !in workoutIds } ||
+                sets.any { it.plannedExerciseId !in plannedExerciseIds }
+        if (hasDanglingReference) throw BackupVerificationException(DANGLING_REFERENCE_MESSAGE)
     }
 
     private fun BackupPayload.hasNoContent(): Boolean =
@@ -148,27 +206,27 @@ class BackupRepository @Inject constructor(
         // AC8: a row with id 0 cannot survive a Room insert; normalized before anything is cleared.
         val p = payload.withZeroIdsNormalized()
 
-        // FK OFF under bulk-restore: insert with original IDs, no order constraints.
-        db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = OFF")
-        try {
-            db.withTransaction {
-                backupDao.clearSets(); backupDao.clearPlannedExercises(); backupDao.clearWorkouts()
-                backupDao.clearSlots(); backupDao.clearDays(); backupDao.clearPrograms(); backupDao.clearExercises()
-                backupDao.clearMuscleTargets()
+        db.withTransaction {
+            // Checks are postponed to the explicit foreign_key_check below, before commit.
+            db.openHelper.writableDatabase.execSQL("PRAGMA defer_foreign_keys = ON")
+            backupDao.clearSets(); backupDao.clearPlannedExercises(); backupDao.clearWorkouts()
+            backupDao.clearSlots(); backupDao.clearDays(); backupDao.clearPrograms(); backupDao.clearExercises()
+            backupDao.clearMuscleTargets()
 
-                backupDao.insertExercises(p.exercises)
-                backupDao.insertPrograms(p.programs)
-                backupDao.insertDays(p.days)
-                backupDao.insertSlots(p.slots)
-                backupDao.insertWorkouts(p.workouts)
-                backupDao.insertPlannedExercises(p.plannedExercises)
-                backupDao.insertSets(p.sets)
-                backupDao.insertMuscleTargets(p.muscleTargets)
+            backupDao.insertExercises(p.exercises)
+            backupDao.insertPrograms(p.programs)
+            backupDao.insertDays(p.days)
+            backupDao.insertSlots(p.slots)
+            backupDao.insertWorkouts(p.workouts)
+            backupDao.insertPlannedExercises(p.plannedExercises)
+            backupDao.insertSets(p.sets)
+            backupDao.insertMuscleTargets(p.muscleTargets)
+
+            db.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use { violations ->
+                if (violations.moveToFirst()) throw BackupVerificationException(FOREIGN_KEY_MESSAGE)
             }
-            userPrefsRepository.importSnapshot(p.preferences)
-        } finally {
-            db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = ON")
         }
+        userPrefsRepository.importSnapshot(p.preferences)
     }
 
     private companion object {
@@ -179,6 +237,17 @@ class BackupRepository @Inject constructor(
         const val NO_DATA_MESSAGE =
             "This file holds no IronLog data — restoring it would erase everything on this phone. " +
                 "Choose a file made in IronLog."
+        const val TOO_LARGE_MESSAGE =
+            "This file is larger than 25 MB, so it is not an IronLog backup. Nothing on this phone was changed."
+        const val BAD_START_DATE_MESSAGE =
+            "This backup carries a program start date that cannot be read. Nothing on this phone was changed."
+        const val NEGATIVE_ID_MESSAGE =
+            "This backup carries a negative row id, which IronLog never writes. Nothing on this phone was changed."
+        const val DANGLING_REFERENCE_MESSAGE =
+            "This backup refers to rows it does not contain, so it was not restored. " +
+                "Nothing on this phone was changed."
+        const val FOREIGN_KEY_MESSAGE =
+            "This backup breaks its own references, so it was not restored. Nothing on this phone was changed."
         val PRE_RESTORE_NAME = Regex("""$PRE_RESTORE_PREFIX[^/\\]+\.json""")
     }
 }

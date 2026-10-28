@@ -111,7 +111,7 @@ class UserPreferencesRepository @Inject constructor(
         }.toSet()
 
         UserPreferences(
-            startDate = dateString?.let { LocalDate.parse(it) },
+            startDate = dateString?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
             nextWorkoutIndex = preferences[NEXT_WORKOUT_INDEX_KEY] ?: 0,
             hasSeenAiDisclaimer = preferences[HAS_SEEN_AI_DISCLAIMER_KEY] ?: false,
             isTimerSoundEnabled = preferences[TIMER_SOUND_ENABLED_KEY] ?: true,
@@ -152,13 +152,18 @@ class UserPreferencesRepository @Inject constructor(
             p[TIMER_SOUND_ENABLED_KEY] = s.timerSoundEnabled
             p[HAS_SEEN_AI_DISCLAIMER_KEY] = s.hasSeenAiDisclaimer
             p[NEXT_WORKOUT_INDEX_KEY] = s.nextWorkoutIndex
-            if (s.startDate != null) p[START_DATE_KEY] = s.startDate else p.remove(START_DATE_KEY)
+            val startDate = s.startDate?.takeIf { runCatching { LocalDate.parse(it) }.isSuccess }
+            if (startDate != null) p[START_DATE_KEY] = startDate else p.remove(START_DATE_KEY)
             s.pinnedKeyLiftIds?.let { p[PINNED_KEY_LIFT_IDS] = it.map { id -> id.toString() }.toSet() }
             s.restTimerSeconds?.let { p[REST_TIMER_SECONDS_KEY] = it.coerceIn(30, 600) }
             s.aiSelectedExercises?.let { p[AI_SELECTED_EXERCISES] = it.map { id -> id.toString() }.toSet() }
             s.timerBeepEnabled?.let { p[TIMER_BEEP_ENABLED_KEY] = it }
             s.themeMode?.let { p[THEME_MODE_KEY] = it }
             s.volumeCockpitEnabled?.let { p[VOLUME_COCKPIT_ENABLED_KEY] = it }
+            // A restored timer would count down against a session from the old database.
+            p.remove(SESSION_START_TIME_KEY)
+            p.remove(SESSION_START_DATE_KEY)
+            p.remove(TIMER_DEADLINE_KEY)
         }
     }
 
@@ -171,10 +176,9 @@ class UserPreferencesRepository @Inject constructor(
 
     fun getSessionStart(): Flow<Pair<Long, LocalDate>?> = prefsData.map { prefs ->
         val time = prefs[SESSION_START_TIME_KEY]
-        val dateString = prefs[SESSION_START_DATE_KEY]
-        if (time != null && dateString != null) {
-            time to LocalDate.parse(dateString)
-        } else null
+        val date = prefs[SESSION_START_DATE_KEY]
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        if (time != null && date != null) time to date else null
     }
     suspend fun clearSessionStart() {
         dataStore.edit { prefs ->
