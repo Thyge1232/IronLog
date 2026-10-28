@@ -165,7 +165,7 @@ internal fun DayTabsRow(
                 ) {
                     Icon(
                         Icons.Default.MoreVert,
-                        contentDescription = selectedDay?.let { "Options for ${it.name}" } ?: "Day options",
+                        contentDescription = selectedDay?.let { "More options for ${it.name}" } ?: "Day options",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp)
                     )
