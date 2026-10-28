@@ -58,14 +58,14 @@ class EditExerciseViewModel @Inject constructor(
             val exercise = exerciseRepository.getExerciseById(exerciseId)
             _uiState.update {
                 if (exercise != null) {
-                    val primary = exercise.primaryMuscles.firstOrNull()
+                    val primaryForEditor = exercise.primaryMuscles.firstOrNull()
                     val extraPrimaries = exercise.primaryMuscles.drop(1)
                     it.copy(
                         isLoading = false, name = exercise.name,
-                        primaryMuscle = primary,
+                        primaryMuscle = primaryForEditor,
                         extraPrimaryMuscles = extraPrimaries,
                         secondaryMuscles = exercise.secondaryMuscles
-                            .filter { muscle -> muscle != primary && muscle !in extraPrimaries }
+                            .filter { muscle -> muscle != primaryForEditor && muscle !in extraPrimaries }
                             .toSet(),
                         equipment = exercise.equipment,
                         brand = exercise.brand ?: "",

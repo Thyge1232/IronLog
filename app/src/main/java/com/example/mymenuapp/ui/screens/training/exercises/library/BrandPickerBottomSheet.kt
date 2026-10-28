@@ -215,10 +215,7 @@ private fun BrandVariantRow(
     val haptic = LocalHapticFeedback.current
     var showBrandMenu by remember { mutableStateOf(false) }
     val brandName = brandDisplayName(variant.exercise.brand).ifBlank { "Standard / custom" }
-    val supporting = listOfNotNull(
-        variant.exercise.equipment?.displayName(),
-        "${fmtInc(variant.exercise.preferredIncrementKg)} kg"
-    ).joinToString(" · ")
+    val supporting = "Weight step ${fmtInc(variant.exercise.preferredIncrementKg)} kg"
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
