@@ -713,6 +713,61 @@ class WorkoutSessionPageTest {
         assertEquals(8.0f, set.rpe)
     }
 
+    // DATA-08: feltet tager "12"; rækken må ikke. Guarden sidder i skrivestien, før DB-kaldet.
+    @Test
+    fun `an RPE above 10 is clamped before the row is written`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L,
+                        sets = listOf(
+                            testSet(id = 1000L, plannedExerciseId = 100L, weight = 100.0, reps = 5, rpe = 8f, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "12")
+        viewModel.commitActiveInput(day)
+        settle()
+
+        assertEquals("rækken står på loftet", 10f, sets().single { it.id == 1000L }.rpe)
+        coVerify { loggingRepository.updateSetAtomically(1000L, any(), any(), 10f) }
+    }
+
+    @Test
+    fun `an RPE above 10 typed before Next is clamped before the row is written`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L,
+                        sets = listOf(
+                            testSet(id = 1000L, plannedExerciseId = 100L, weight = 100.0, reps = 5, rpe = 8f, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "10.5")
+        viewModel.onNextInputRequested(day)
+        settle()
+
+        assertEquals("rækken står på loftet", 10f, sets().single { it.id == 1000L }.rpe)
+        coVerify { loggingRepository.updateSetAtomically(1000L, any(), any(), 10f) }
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
     // Adding and removing sets
     // ═══════════════════════════════════════════════════════════════════════
