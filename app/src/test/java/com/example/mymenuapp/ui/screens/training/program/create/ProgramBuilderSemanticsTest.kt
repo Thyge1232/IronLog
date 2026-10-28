@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -276,6 +277,26 @@ class ProgramBuilderSemanticsTest {
 
         assertNotNull("Day 2 skal have custom actions", day2Actions)
         assertEquals("Sidste dag må kun have 'up' action", listOf("Move Day 2 up"), day2Actions!!.map { it.label })
+    }
+
+    @Test
+    fun `day actions are reachable from a visible overflow menu`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithTag(DayTabsMenuTag).performClick()
+
+        compose.onNodeWithText("Rename day").assertExists()
     }
 
     @Test
