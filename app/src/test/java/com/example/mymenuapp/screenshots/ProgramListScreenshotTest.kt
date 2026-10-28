@@ -17,6 +17,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramCardTestTagPrefix
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEffect
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEvent
@@ -203,13 +204,29 @@ class ProgramListScreenshotTest {
         compose.onNodeWithText("1 day ·\u00A0next\u00A0Upper Heavy").assertExists()
     }
 
+    /** Formatet låses i `TrainingProgramListMetaTest`; her bevises blokbinding pr. kort og ingen "Week N of M". */
     @Test
-    fun `program list shows the week in one format`() {
-        render(dark = false, state = populatedState)
+    fun `program list shows the block name in the week line`() {
+        render(
+            dark = false,
+            state = TrainingProgramListUiState(
+                programs = listOf(
+                    populatedPrograms.first(),
+                    populatedPrograms[1].copy(
+                        program = populatedPrograms[1].program.copy(
+                            blockType = BlockType.INTENSIFICATION.name,
+                            weekInBlock = 2
+                        )
+                    )
+                ),
+                isLoading = false
+            )
+        )
 
-        compose.onAllNodesWithText("Week 1 of 4").assertCountEquals(populatedPrograms.size)
-        // Den gamle "week 1/4"-form må ikke komme tilbage i nogen af kortets linjer.
-        compose.onAllNodesWithText("week 1/4", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Accumulation", substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText("Intensification", substring = true).assertCountEquals(1)
+        // Formen "Week N of M" må ikke kunne dukke op i nogen af kortets linjer.
+        compose.onAllNodesWithText(" of ", substring = true).assertCountEquals(0)
     }
 
     @Test

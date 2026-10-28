@@ -27,7 +27,7 @@ class TrainingProgramListMetaTest {
 
         assertEquals("7-day rotation, 4 training days", meta)
         assertFalse(meta.contains("·"))
-        assertEquals("Week 2 of 3", programWeekLabel(summary))
+        assertEquals("Intensification week 2/3", programWeekLabel(summary))
     }
 
     @Test
