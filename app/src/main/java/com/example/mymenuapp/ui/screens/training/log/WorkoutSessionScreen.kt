@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -117,12 +118,20 @@ fun WorkoutSessionScreen(
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val isReadOnly = pageState.workout?.isCompleted == true
 
-    // Første uafsluttede kort åbnes ved indgang til passet; en manuel lukning bliver stående (R3:UX-004a).
+    // Første uafsluttede kort åbnes ved indgang; en manuel lukning bliver stående (R3:UX-004a).
+    // STATE-11: pageren komponerer nabodatoer, mens den forrige dates nøgler stadig står i mappet;
+    // seedet venter derfor på forælderens clear ved settle i stedet for at brænde sidens ene seed.
     val seededDate = remember { mutableStateOf<LocalDate?>(null) }
-    LaunchedEffect(pageState.date, pageState.exercises) {
+    val mapEmpty = remember(expandedStates) { derivedStateOf { expandedStates.isEmpty() } }
+    LaunchedEffect(pageState.date, pageState.exercises, mapEmpty.value) {
         if (seededDate.value == pageState.date || pageState.exercises.isEmpty()) return@LaunchedEffect
+        if (pageState.exercises.any { expandedStates[it.clientId] == true }) {
+            // Siden har allerede et åbent kort: den er seedet, også hvis kortet lukkes igen.
+            seededDate.value = pageState.date
+            return@LaunchedEffect
+        }
+        if (!mapEmpty.value) return@LaunchedEffect
         seededDate.value = pageState.date
-        if (expandedStates.isNotEmpty()) return@LaunchedEffect
         firstUnfinishedClientId(pageState.exercises)?.let { expandedStates[it] = true }
     }
 
