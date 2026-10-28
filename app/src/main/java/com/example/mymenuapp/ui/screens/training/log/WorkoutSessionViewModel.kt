@@ -805,7 +805,11 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun onContextSub() = input.onContextSub()
 
-    fun onNumpadNext(date: LocalDate) = input.onNumpadNext(date)
+    fun onNumpadNext(date: LocalDate) {
+        // Owner #76: Next on RPE is the log action; the set it names is ticked like the row's check.
+        val setToLog = input.onNumpadNext(date)
+        if (setToLog != null) toggleSetCompleted(setToLog, isCompleted = true, date = date)
+    }
 
     fun onNumpadKey(key: String) = input.onNumpadKey(key)
 
@@ -1412,8 +1416,11 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
 
-    fun toggleSetCompleted(setId: Long, isCompleted: Boolean, date: LocalDate) =
+    fun toggleSetCompleted(setId: Long, isCompleted: Boolean, date: LocalDate) {
+        // The field may hold a typed, uncommitted value; tick must log that number, not the old one.
+        if (_activeInput.value?.setId == setId) input.commitActiveInput(date)
         toggle.toggleSetCompleted(setId, isCompleted, date)
+    }
 
     fun deleteWorkout(date: LocalDate) {
         viewModelScope.launch {
