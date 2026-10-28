@@ -124,7 +124,7 @@ private fun DeltaLabel(status: VolumeRowStatus, planned: Int, target: Int) {
             Spacer(Modifier.width(4.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 maxLines = 2
             )

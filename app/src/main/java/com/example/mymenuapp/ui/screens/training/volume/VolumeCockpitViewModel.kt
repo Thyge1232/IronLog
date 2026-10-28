@@ -214,7 +214,12 @@ class VolumeCockpitViewModel @Inject constructor(
     companion object {
         private const val KEY_WEEK = "vc_week"
         private const val KEY_EXPANDED = "vc_expanded"
-        private const val ROTATION_LOOKBACK_DAYS = 90L
+
+        /** Længste rotation vinduet skal kunne rumme. */
+        private const val LONGEST_ROTATION_DAYS = 14L
+
+        /** Stripen går op til `cycle.lastIndex` uger tilbage; hver kræver en hel rotation med data. */
+        private val ROTATION_LOOKBACK_DAYS = CyclePlan.cycle.lastIndex * LONGEST_ROTATION_DAYS
     }
 }
 

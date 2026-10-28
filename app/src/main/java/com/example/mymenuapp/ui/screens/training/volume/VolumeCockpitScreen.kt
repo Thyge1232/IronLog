@@ -367,7 +367,7 @@ private fun CycleBlockCard(
             val targetWeek = CyclePlan.cycle[selectedWeek]
             Text(
                 text = "Set ${targetWeek.block.stripCode} · Wk ${targetWeek.weekInBlock} as current",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -528,7 +528,7 @@ private fun VolumeLedger(
                         ) {
                             Text(
                                 text = zeroVolumeSummary(zeroRows.size),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -583,7 +583,7 @@ private fun InBandLine(s: VolumeCockpitViewModel.CockpitState) {
             Spacer(Modifier.width(6.dp))
             Text(
                 text = inBandSummary(s.inBandCount),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else if (s.hasTargets) {
@@ -597,7 +597,7 @@ private fun InBandLine(s: VolumeCockpitViewModel.CockpitState) {
             Spacer(Modifier.width(6.dp))
             Text(
                 text = inBandSummary(0),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
+                style = MaterialTheme.typography.labelSmall,
                 color = warnPalette.onTint
             )
         } else {

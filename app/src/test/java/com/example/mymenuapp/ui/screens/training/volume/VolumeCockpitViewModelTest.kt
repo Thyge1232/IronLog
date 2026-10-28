@@ -361,6 +361,72 @@ class VolumeCockpitViewModelTest {
         assertEquals(5, v.state.value!!.actualByMuscle?.get(MuscleGroup.CHEST))
     }
 
+    // ── Lookback: 14-dages rotation (T5) ─────────────────────────────────
+
+    /** 7 træningsdage + 7 hviledage = 14 dage pr. rotation; i dag er dag 1 i den nyeste. */
+    private fun fourteenDayProgram() = ProgramVolumeInputs(
+        days = (0..6).map { DayInput(it.toLong(), "Dag ${it + 1}", it, false) },
+        slots = (0..6).map { day ->
+            SlotInput(
+                slotId = day + 1L, exerciseId = 1, exerciseName = "Bænk",
+                primaryMuscles = listOf(MuscleGroup.CHEST), strategyJson = null,
+                rpe = "9.0", declaredSets = 1, dayId = day.toLong()
+            )
+        },
+        restDaysPerRotation = 7,
+        blockType = BlockType.DELOAD,
+        weekInBlock = 1,
+        hiddenMuscles = emptySet()
+    )
+
+    /** 100 dage med data; ældste rotation starter 95 dage tilbage — 11 dage efter den næste. */
+    private fun hundredDaysOfRotations(): List<RotationSession> {
+        val starts = (0..6).map { today.minusDays(14L * it) } +
+            listOf(today.minusDays(95), today.minusDays(100))
+        return starts
+            .flatMap { start ->
+                listOf(RotationSession(start, 0), RotationSession(start.plusDays(2), 1))
+            }
+            .distinct()
+            .filter { !it.date.isAfter(today) }
+            .sortedBy { it.date }
+    }
+
+    @Test
+    fun `the deepest week in the strip counts its whole rotation 126 days back`() =
+        runTest(testDispatcher) {
+            val sessions = hundredDaysOfRotations()
+            every { analyticsRepository.getCompletedSessionDays(42L, any()) } answers {
+                val since = secondArg<LocalDate>()
+                flowOf(sessions.filter { !it.date.isBefore(since) })
+            }
+            every { analyticsRepository.getMuscleVolume(any(), any()) } answers {
+                val hardSets = if (firstArg<LocalDate>() == LocalDate.of(2025, 10, 10)) 6 else 3
+                flowOf(listOf(MuscleVolumeStats(MuscleGroup.CHEST, hardSets, hardSets, 0.0)))
+            }
+
+            val v = vm()
+            collect(v, backgroundScope)
+            v.bind(
+                FakeHost(MutableStateFlow(fourteenDayProgram()), programId = flowOf(42L))
+            )
+            advanceUntilIdle()
+            assertEquals(CyclePlan.cycle.lastIndex, v.selectedWeekIndex.value)
+
+            v.selectWeek(2)   // syv rotationer tilbage: den ældste ligger uden for 90 dage
+            advanceUntilIdle()
+
+            assertEquals(6, v.state.value!!.actualByMuscle?.get(MuscleGroup.CHEST))
+            verify {
+                analyticsRepository.getMuscleVolume(
+                    LocalDate.of(2025, 10, 10), LocalDate.of(2025, 10, 20)
+                )
+            }
+            verify {
+                analyticsRepository.getCompletedSessionDays(42L, LocalDate.of(2025, 9, 9))
+            }
+        }
+
     // ── Tomme dage og bånd (#76) ─────────────────────────────────────────
 
     @Test

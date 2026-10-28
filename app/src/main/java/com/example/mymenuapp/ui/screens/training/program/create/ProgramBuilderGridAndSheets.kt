@@ -279,7 +279,7 @@ internal fun StackRoundChip(label: String) {
             Spacer(Modifier.width(3.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
+                style = MaterialTheme.typography.labelSmall,
                 color = signalPalette(SignalRole.WARNING).onTint,
                 maxLines = 1
             )
