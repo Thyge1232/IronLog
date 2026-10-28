@@ -90,7 +90,7 @@ class AnalyticsViewModelTest {
 
         // isLoading kvitteres først, når hard sets og frequency har emitteret; begge emitter tomt her.
         assertFalse(vm.uiState.value.isLoading)
-        assertNull(vm.uiState.value.errorMessage)
+        assertFalse(vm.uiState.value.loadFailed)
         assertEquals(ChartPeriod.LAST_12_WEEKS, vm.uiState.value.selectedPeriod)
     }
 
@@ -291,6 +291,26 @@ class AnalyticsViewModelTest {
         val trend = vm.uiState.value.keyLifts.single().trend
         assertEquals(listOf(121f, 125f), trend.series)
         assertEquals(4.0f, trend.delta ?: 0f, 0.001f)
+    }
+
+    @Test
+    fun `a failed exercise read is a failure with a retry, not an empty library`() {
+        var fail = true
+        coEvery { analyticsRepository.getAllUsedExerciseIds() } coAnswers {
+            if (fail) throw IllegalStateException("database closed") else emptyList()
+        }
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(vm.uiState.value.loadFailed)
+        assertFalse(vm.uiState.value.isLoading)
+
+        fail = false
+        vm.retryLoad()
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(vm.uiState.value.loadFailed)
     }
 
     @Test

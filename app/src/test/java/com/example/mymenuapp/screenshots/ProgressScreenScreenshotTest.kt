@@ -218,6 +218,27 @@ class ProgressScreenScreenshotTest {
         capture("progress-screen-empty-dark", dark = true, state = emptyState)
 
     @Test
+    fun `a failed load offers a retry instead of the empty state`() {
+        var retried = false
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = emptyState.copy(loadFailed = true),
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _ -> },
+                    onRetry = { retried = true }
+                )
+            }
+        }
+
+        compose.onNodeWithText("Could not load progress").assertExists()
+        compose.onNodeWithText("No progress yet").assertDoesNotExist()
+        compose.onNodeWithText("Try again").performClick()
+
+        assertTrue("the failure screen must retry the read", retried)
+    }
+
+    @Test
     fun `progress empty offers both a workout and a weigh-in`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(emptyState) }

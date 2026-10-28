@@ -87,7 +87,8 @@ data class AnalyticsUiState(
     val selectedPeriod: ChartPeriod = ChartPeriod.LAST_12_WEEKS,
     val availableExercises: List<ExerciseOption> = emptyList(),
     val recentPrs: List<PrRow> = emptyList(),
-    val errorMessage: String? = null,
+    /** A failed read is not an empty library: the screen must offer a retry instead. */
+    val loadFailed: Boolean = false,
     /** Completed sets in the period at or above HardSetConstants.RPE_THRESHOLD; null until loaded. */
     val hardSets: Int? = null,
     val frequency: TrainingFrequency? = null,
@@ -347,13 +348,18 @@ class AnalyticsViewModel @Inject constructor(
                         id = ex.id, name = ex.name, equipment = ex.equipment?.name, brand = ex.brand
                     )
                 }.sortedBy { it.name }
+                _uiState.update { it.copy(loadFailed = false) }
             } catch (e: Exception) {
                 Log.e("Analytics", "Failed to load exercises", e)
-                _uiState.update {
-                    it.copy(errorMessage = "Failed to load exercises: ${e.message}")
-                }
+                _uiState.update { it.copy(loadFailed = true, isLoading = false) }
             }
         }
+    }
+
+    /** A failed read keeps its own screen; retrying is the only way forward from it. */
+    fun retryLoad() {
+        _uiState.update { it.copy(loadFailed = false, isLoading = true) }
+        loadAvailableExercises()
     }
 
     private fun loadPrs() {

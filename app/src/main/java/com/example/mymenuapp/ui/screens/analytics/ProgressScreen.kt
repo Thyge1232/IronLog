@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,12 +34,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -117,7 +115,8 @@ fun ProgressScreen(
         onOpenBodyweightSheet = viewModel::openBodyweightSheet,
         onBodyweightDateChange = viewModel::moveBodyweightDate,
         onDismissBodyweightSheet = viewModel::dismissBodyweightSheet,
-        onLogBodyweight = viewModel::logBodyweight
+        onLogBodyweight = viewModel::logBodyweight,
+        onRetry = viewModel::retryLoad
     )
 }
 
@@ -134,12 +133,9 @@ internal fun ProgressContent(
     onOpenBodyweightSheet: () -> Unit = {},
     onBodyweightDateChange: (Int) -> Unit = {},
     onDismissBodyweightSheet: () -> Unit = {},
-    onLogBodyweight: (Double) -> Unit = {}
+    onLogBodyweight: (Double) -> Unit = {},
+    onRetry: () -> Unit = {}
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(uiState.errorMessage) {
-        uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
-    }
     val hasProgressData = uiState.keyLifts.any { it.topSet != null } ||
         uiState.recentPrs.isNotEmpty() ||
         (uiState.hardSets ?: 0) > 0 ||
@@ -148,12 +144,6 @@ internal fun ProgressContent(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = {
-            SnackbarHost(
-                snackbarHostState,
-                Modifier.padding(bottom = LocalBottomBarPadding.current)
-            )
-        },
         topBar = {
             IronLogScreenHeader(
                 title = "Progress",
@@ -179,27 +169,40 @@ internal fun ProgressContent(
                     onSelect = onSelectPeriod,
                     modifier = Modifier.padding(horizontal = ScreenPadding)
                 )
-                EmptyStateCompact(
-                    title = "No progress yet",
-                    subtitle = "Log a workout and your key lifts and records show up here.",
-                    icon = Lucide.TrendingUp,
-                    actionLabel = "Log a workout",
-                    onAction = onNavigateToLog,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                )
-                // A weigh-in is progress too, and the KPI tile is not on screen while empty.
-                IronLogTertiaryButton(
-                    text = "Log bodyweight",
-                    onClick = onOpenBodyweightSheet,
-                    height = SecondaryActionHeight,
-                    shape = PillShape,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ScreenPadding)
-                        .padding(bottom = ScreenPadding)
-                )
+                if (uiState.loadFailed) {
+                    EmptyStateCompact(
+                        title = "Could not load progress",
+                        subtitle = "Your training is still saved. Try again.",
+                        icon = Icons.Default.ErrorOutline,
+                        actionLabel = "Try again",
+                        onAction = onRetry,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                } else {
+                    EmptyStateCompact(
+                        title = "No progress yet",
+                        subtitle = "Log a workout and your key lifts and records show up here.",
+                        icon = Lucide.TrendingUp,
+                        actionLabel = "Log a workout",
+                        onAction = onNavigateToLog,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                    // A weigh-in is progress too, and the KPI tile is not on screen while empty.
+                    IronLogTertiaryButton(
+                        text = "Log bodyweight",
+                        onClick = onOpenBodyweightSheet,
+                        height = SecondaryActionHeight,
+                        shape = PillShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ScreenPadding)
+                            .padding(bottom = ScreenPadding)
+                    )
+                }
             }
 
             else -> LazyColumn(
