@@ -12,17 +12,19 @@ import io.mockk.mockk
 import io.mockk.Runs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/** Rename-dialog og navne-guard. `getAllProgramsDaySummary` stubbes i @Before: en relaxed Flow kaster i init. */
+/** Rename-dialog, navne-guard og aktiv-sletning. `getAllProgramsDaySummary` stubbes i @Before: en relaxed Flow kaster i init. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrainingProgramListViewModelTest {
 
@@ -55,6 +57,8 @@ class TrainingProgramListViewModelTest {
             )
         )
         coEvery { repository.renameProgram(any(), any()) } just Runs
+        coEvery { repository.activateProgram(any()) } just Runs
+        coEvery { repository.deleteProgram(any()) } just Runs
         viewModel = TrainingProgramListViewModel(repository)
     }
 
@@ -130,4 +134,51 @@ class TrainingProgramListViewModelTest {
         coVerify(exactly = 0) { repository.renameProgram(any(), any()) }
         assertNull(viewModel.uiState.value.showRenameForId)
     }
+
+    @Test
+    fun `activating a program flips the flag in state and persists the choice`() =
+        runTest(testDispatcher) {
+            viewModel.onEvent(TrainingProgramListEvent.OnActivateProgram(1L))
+            assertEquals(1L, viewModel.uiState.value.showActivateConfirmForId)
+
+            viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(1L))
+
+            val programs = viewModel.uiState.value.programs
+            assertTrue(
+                "the chosen program becomes active",
+                programs.first { it.program.id == 1L }.program.isActive
+            )
+            assertFalse(
+                "only one program is active",
+                programs.first { it.program.id == 2L }.program.isActive
+            )
+            assertNull(viewModel.uiState.value.showActivateConfirmForId)
+            coVerify(exactly = 1) { repository.activateProgram(1L) }
+        }
+
+    @Test
+    fun `deleting the active program shows an error and writes nothing`() =
+        runTest(testDispatcher) {
+            viewModel.onEvent(TrainingProgramListEvent.OnRequestDeleteProgram(2L))
+            assertEquals(2L, viewModel.uiState.value.showDeleteConfirmForId)
+
+            viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(2L))
+
+            val effect = viewModel.effect.first()
+            assertEquals(
+                "Cannot delete the active program. Activate another program first.",
+                (effect as TrainingProgramListEffect.ShowError).message
+            )
+            coVerify(exactly = 0) { repository.deleteProgram(any()) }
+            assertNull(viewModel.uiState.value.showDeleteConfirmForId)
+        }
+
+    @Test
+    fun `deleting an inactive program deletes it through the repository`() =
+        runTest(testDispatcher) {
+            viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(1L))
+
+            coVerify(exactly = 1) { repository.deleteProgram(1L) }
+            assertNull(viewModel.uiState.value.showDeleteConfirmForId)
+        }
 }
