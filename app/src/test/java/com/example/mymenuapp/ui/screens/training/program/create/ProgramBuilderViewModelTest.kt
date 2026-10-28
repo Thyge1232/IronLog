@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.json.Json
@@ -874,6 +875,108 @@ class ProgramBuilderViewModelTest {
         assertEquals(-1, viewModel.uiState.value.restDaysPerRotation)
         assertTrue("undo must reach the database", writes.isNotEmpty())
         assertEquals(-1, writes.last().restDaysPerRotation)
+    }
+
+    @Test
+    fun `undo of a deleted day saves its original ids so the rows can be found`() = runTest(testDispatcher) {
+        val payloads = mutableListOf<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+        var nextDayId = 100L
+        var nextSlotId = 200L
+        val liveDayIds = mutableSetOf<Long>()
+        val liveSlotIds = mutableSetOf<Long>()
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            payloads.add(days)
+            // Stands in for ProgramDao: a positive id the program no longer holds is inserted anew.
+            liveDayIds.retainAll(days.map { it.first.id }.filter { it > 0 }.toSet())
+            liveSlotIds.retainAll(days.flatMap { it.second }.map { it.id }.filter { it > 0 }.toSet())
+            42L to days.map { (day, slots) ->
+                val dayId = if (day.id > 0 && day.id in liveDayIds) day.id
+                else (nextDayId++).also { liveDayIds.add(it) }
+                dayId to slots.map { slot ->
+                    if (slot.id > 0 && slot.id in liveSlotIds) slot.id
+                    else (nextSlotId++).also { liveSlotIds.add(it) }
+                }
+            }
+        }
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns
+                listOf(Exercise(id = 7L, name = "Bench Press"))
+        coEvery { programRepository.getProgramById(42L) } returns
+                ProgramTemplate(id = 42L, name = "PPL", isDraft = false)
+
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        viewModel.onExercisesBatchSelected(viewModel.uiState.value.days.single().id, listOf(7L))
+        advanceUntilIdle()
+        val savedDayId = viewModel.uiState.value.days.single().id
+        val savedSlotId = viewModel.uiState.value.days.single().exercises.single().id
+
+        viewModel.removeDay(savedDayId)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.days.isEmpty())
+
+        viewModel.undo()
+        advanceUntilIdle()
+
+        // The undo restores the deleted row's ids; the insert hands out new ones, and the state
+        // must take those, or the next save inserts yet another copy.
+        val restoredDayId = viewModel.uiState.value.days.single().id
+        val restoredSlotId = viewModel.uiState.value.days.single().exercises.single().id
+        assertEquals(setOf(restoredDayId), liveDayIds)
+        assertEquals(setOf(restoredSlotId), liveSlotIds)
+        assertTrue(restoredDayId > 0 && restoredDayId != savedDayId)
+        assertEquals(savedDayId, payloads.last().single().first.id)
+        assertEquals(savedSlotId, payloads.last().single().second.single().id)
+    }
+
+    @Test
+    fun `undo after autosaving a new day keeps the ids the save handed out`() = runTest(testDispatcher) {
+        val payloads = mutableListOf<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+        var nextDayId = 100L
+        var nextSlotId = 200L
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            payloads.add(days)
+            42L to days.map { (day, slots) ->
+                val dayId = day.id.takeIf { it > 0 } ?: nextDayId++
+                dayId to slots.map { slot -> slot.id.takeIf { it > 0 } ?: nextSlotId++ }
+            }
+        }
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 7L, name = "Bench Press"),
+            Exercise(id = 8L, name = "Incline Press")
+        )
+
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        val tempDayId = viewModel.uiState.value.days.single().id
+        viewModel.onExercisesBatchSelected(tempDayId, listOf(7L))
+        viewModel.onExercisesBatchSelected(tempDayId, listOf(8L))
+        runCurrent()
+        viewModel.onCellTapped(
+            tempDayId,
+            viewModel.uiState.value.days.single().exercises.last().id,
+            SlotField.REPS
+        )
+        advanceUntilIdle()
+
+        val savedDayId = viewModel.uiState.value.days.single().id
+        assertEquals(100L, savedDayId)
+        assertEquals(savedDayId, viewModel.uiState.value.expandedDayId)
+        assertEquals(
+            viewModel.uiState.value.days.single().exercises.last().id,
+            viewModel.uiState.value.activeInput?.slotId
+        )
+
+        viewModel.undo()
+        advanceUntilIdle()
+
+        val day = viewModel.uiState.value.days.single()
+        assertTrue("state must not keep a temporary day id", day.id > 0)
+        assertTrue("state must not keep a temporary slot id", day.exercises.all { it.id > 0 })
+        val restored = payloads.last().single()
+        assertTrue("a temporary id would make the save insert a duplicate", restored.first.id > 0)
+        assertTrue(restored.second.all { it.id > 0 })
     }
 
     // ── rest days ───────────────────────────────────────────────────
