@@ -3,16 +3,7 @@ package com.example.mymenuapp.domain
 
 object OneRMCalculator {
 
-    /**
-     * Above this rep count an e1RM estimate is not worth acting on. Brzycki is validated to
-     * roughly ten to twelve reps; beyond that it drifts badly, and a single high-rep set can
-     * produce phantom swings — a 20-rep top set once yielded a -63.9 KG "change" in the session
-     * report. Anything comparing peaks across periods should filter on this first.
-     *
-     * SSOT: this used to be a private constant inside AnalyticsCalculator, which meant the
-     * session summary refused to trust a high-rep e1RM while the analytics comparisons happily
-     * built a period peak out of one.
-     */
+    /** Above this rep count a Brzycki e1RM drifts badly; anything comparing peaks filters on it. */
     const val E1RM_RELIABLE_REP_CEILING = 12
 
     fun estimate1RM(weight: Double, reps: Int, rpe: Float? = null): Double {
@@ -25,11 +16,7 @@ object OneRMCalculator {
         return weight / (1.0278 - 0.0278 * effectiveReps)
     }
 
-    /**
-     * SSOT for inverse 1RM lookup.
-     * Håndterer RPE-justering internt med float-præcision.
-     * Uniform 15-cap sikrer konsistente forslag på tværs af alle call-sites.
-     */
+    /** Inverse of [estimate1RM]; the 15-cap keeps every suggestion on the same effective reps. */
     fun estimateLoad(target1RM: Double, targetReps: Int, targetRpe: Float? = null): Double {
         if (target1RM <= 0.0 || targetReps <= 0) return 0.0
 
