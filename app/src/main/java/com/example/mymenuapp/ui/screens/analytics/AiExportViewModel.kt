@@ -384,9 +384,20 @@ class AiExportViewModel @Inject constructor(
 
     /** The screen is resumed, so `today` and the period chips must not stay on yesterday. */
     fun refreshToday() {
+        val state = _uiState.value
         val now = today()
-        if (now == _uiState.value.today) return
-        _uiState.update { it.copy(today = now) }
+        if (now == state.today) return
+        // The chips are relative to `today`: a preset must stay selected instead of silently
+        // turning into a custom window. A custom window keeps the dates the lifter picked.
+        val movedRange = state.config.dateRange
+            ?.let { range -> periodPresets(state.today).firstOrNull { it.second == range } }
+            ?.let { preset -> periodPresets(now).firstOrNull { it.first == preset.first }?.second }
+        _uiState.update {
+            it.copy(
+                today = now,
+                config = if (movedRange != null) it.config.copy(dateRange = movedRange) else it.config
+            )
+        }
     }
 
     private fun getDefaultDateRange(): Pair<LocalDate, LocalDate> {
@@ -447,10 +458,12 @@ class AiExportViewModel @Inject constructor(
 
     fun parseImportedText() {
         val text = _uiState.value.importedRawText
-        if (text.isBlank() || _uiState.value.isImporting) return
+        if (text.isBlank() || _uiState.value.isImporting || _uiState.value.isAnalyzing) return
 
+        // Set before the coroutine starts: the button is only disabled on the next frame, so two
+        // taps in the same frame would otherwise both parse and race for `parsedPatch`.
+        _uiState.update { it.copy(isAnalyzing = true) }
         viewModelScope.launch(defaultDispatcher) {
-            _uiState.update { it.copy(isAnalyzing = true) }
             try {
                 val parseResult = AiPatchParser.parse(text)
                 parseResult.onSuccess { rawPatch ->
@@ -522,8 +535,10 @@ class AiExportViewModel @Inject constructor(
         val actionsToApply = patch.actions.filter { it.id in state.selectedActionIds }
         if (actionsToApply.isEmpty()) return
 
+        // Same reason as `parseImportedText`: a second tap before the disabled state lands would
+        // snapshot the rows the first tap already changed, and undo would restore the wrong values.
+        _uiState.update { it.copy(isImporting = true) }
         viewModelScope.launch(ioDispatcher) {
-            _uiState.update { it.copy(isImporting = true) }
             try {
                 lastImportUndo = db.withTransaction {
                     val plannedExercises = linkedMapOf<Long, PlannedExercise>()
