@@ -225,19 +225,22 @@ class AnalyticsRepository @Inject constructor(
 
     /** A weigh-in is never a completed session: logging one may create an unfinished REST row. */
     suspend fun logBodyweight(date: LocalDate, weightKg: Double) = withContext(ioDispatcher) {
-        val existing = workoutDao.getAnyWorkoutForDate(date)
-        if (existing != null) {
-            workoutDao.updateBodyweight(existing.id, weightKg)
-        } else {
-            val newWorkout = PlannedWorkout(
-                scheduledDate = date,
-                bodyweightKg = weightKg,
-                isCompleted = false,
-                programId = 0L,
-                dayId = 0L,
-                dayType = "REST"
-            )
-            workoutDao.insertWorkout(newWorkout)
+        // The sheet stops its date arrow at today; a direct call must not write the future either.
+        if (!date.isAfter(LocalDate.now())) {
+            val existing = workoutDao.getAnyWorkoutForDate(date)
+            if (existing != null) {
+                workoutDao.updateBodyweight(existing.id, weightKg)
+            } else {
+                val newWorkout = PlannedWorkout(
+                    scheduledDate = date,
+                    bodyweightKg = weightKg,
+                    isCompleted = false,
+                    programId = 0L,
+                    dayId = 0L,
+                    dayType = "REST"
+                )
+                workoutDao.insertWorkout(newWorkout)
+            }
         }
     }
 

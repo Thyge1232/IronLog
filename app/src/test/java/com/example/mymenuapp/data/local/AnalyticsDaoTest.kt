@@ -153,4 +153,22 @@ class AnalyticsDaoTest {
 
         assertEquals(1, sets.size)
     }
+
+    @Test
+    fun `a weigh-in on an unfinished rest day is still read`() = runTest {
+        val date = LocalDate.of(2026, 3, 12)
+        db.workoutDao().insertWorkout(
+            PlannedWorkout(
+                scheduledDate = date,
+                programId = 0L,
+                dayId = 0L,
+                dayType = "REST",
+                bodyweightKg = 82.0,
+                isCompleted = false
+            )
+        )
+
+        assertEquals(82.0, dao.getBodyweightOn(date) ?: 0.0, 0.001)
+        assertEquals(date, dao.getLatestWeighIn(date)?.scheduledDate)
+    }
 }
