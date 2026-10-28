@@ -969,39 +969,76 @@ class WorkoutSessionViewModelTest {
     @Test
     fun `editing the RPE of a 15-rep set does not make it a session PR`() {
         // With Next skipping the re-log, this optimistic update is the only meta refresh left;
-        // it must judge the session by the same ceiling as the stored record (#78).
+        // it must judge the session by the same two rules as the stored record (#78).
         val day = LocalDate.of(2026, 3, 4)
         pageLoader.givePage(
             testPage(
                 day,
                 exercises = listOf(
                     testExercise(
+                        plannedId = 100L,
+                        templateId = 10L,
                         sets = listOf(
-                            testSet(id = 1000L, weight = 200.0, reps = 15, isCompleted = true)
+                            testSet(
+                                id = 1000L, setNumber = 1, weight = 200.0, reps = 10,
+                                isCompleted = true
+                            )
+                        )
+                    ),
+                    testExercise(
+                        plannedId = 110L,
+                        templateId = 11L,
+                        sets = listOf(
+                            testSet(
+                                id = 1001L, setNumber = 1, weight = 200.0, reps = 10,
+                                isCompleted = false
+                            )
                         )
                     )
                 )
             )
         )
-        pageLoader.caches.putPersonalRecords(1L, mapOf(10L to 100.0))
+        pageLoader.caches.putPersonalRecords(1L, mapOf(10L to 100.0, 11L to 100.0))
         viewModel.setCurrentPageDate(day)
         viewModel.preloadDates(setOf(day))
         settle()
-        assertFalse(
-            "the fixture starts out without the flag",
-            viewModel.state.value.pageCache[day]!!.exercises.single().isPrInSession
-        )
+
+        fun prFlag(plannedId: Long): Boolean = viewModel.state.value.pageCache[day]!!
+            .exercises.first { it.exercise.id == plannedId }.isPrInSession
 
         viewModel.setActiveInput(
             exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
         )
         viewModel.onNumpadNext(day)
         settle()
+        assertTrue("a completed 10-rep set above the record is a PR", prFlag(100L))
 
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.REPS, initialValue = "15"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
         assertFalse(
             "a 15-rep e1RM must not out-claim the 12-rep-capped record",
-            viewModel.state.value.pageCache[day]!!.exercises.single().isPrInSession
+            prFlag(100L)
         )
+
+        // No stored record: there is no bar to clear, however valid the set is.
+        pageLoader.caches.putPersonalRecords(1L, mapOf(10L to 0.0))
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.REPS, initialValue = "10"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+        assertFalse("an exercise without a record cannot claim a PR", prFlag(100L))
+
+        // Uncompleted sets are not logged work and must stay out of the peak.
+        viewModel.setActiveInput(
+            exerciseId = 110L, setId = 1001L, type = AdjustType.RPE, initialValue = "9"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+        assertFalse("an uncompleted set is not a session PR", prFlag(110L))
     }
 
     // ── swap keeps the program's prescription (#R3:LOGIC-008a) ───────
