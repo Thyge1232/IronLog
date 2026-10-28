@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -336,12 +337,17 @@ fun IronLogScaffold(navController: NavHostController) {
         val onLog = currentDestination?.hierarchy?.any { it.hasRoute(Screen.WorkoutUnified::class) } == true
         val navPadding = if (onLog) innerPadding else PaddingValues(top = innerPadding.calculateTopPadding())
         // Owner #35: the bottom bar can be animated away; the system inset still applies.
+        val navigationBarInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val navInsetFloor = if (onLog) {
-            (WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() -
-                innerPadding.calculateBottomPadding()).coerceAtLeast(0.dp)
+            (navigationBarInset - innerPadding.calculateBottomPadding()).coerceAtLeast(0.dp)
         } else 0.dp
         CompositionLocalProvider(
-            LocalBottomBarPadding provides if (onLog) 0.dp else innerPadding.calculateBottomPadding()
+            LocalBottomBarPadding provides bottomBarContentPadding(
+                onLog = onLog,
+                showBottomBar = showBottomBar,
+                scaffoldBottomPadding = innerPadding.calculateBottomPadding(),
+                navigationBarInset = navigationBarInset
+            )
         ) {
             TrainingProgramNavHost(
                 navController = navController,
@@ -373,6 +379,19 @@ internal fun bottomNavVisible(
     isOnBuilderGraph -> !builderNavHidden
     // Owner #35: an expanded exercise card gives the space to the log grid.
     else -> !isExerciseCardExpanded
+}
+
+// A hidden AnimatedVisibility bar leaves a 0-height slot, so innerPadding drops to 0;
+// without the inset, Settings/Backup/AiExport bottom content is drawn under the system bar.
+internal fun bottomBarContentPadding(
+    onLog: Boolean,
+    showBottomBar: Boolean,
+    scaffoldBottomPadding: Dp,
+    navigationBarInset: Dp
+): Dp = when {
+    onLog -> 0.dp
+    showBottomBar -> scaffoldBottomPadding
+    else -> scaffoldBottomPadding.coerceAtLeast(navigationBarInset)
 }
 
 internal fun countLoggedSets(page: WorkoutPageState?): Int =
