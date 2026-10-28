@@ -1,0 +1,247 @@
+package com.example.mymenuapp.screenshots.coverage
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.volume.Supplier
+import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.screens.training.program.create.CustomProgressionBottomSheet
+import com.example.mymenuapp.ui.screens.training.program.create.ExerciseSlotDraft
+import com.example.mymenuapp.ui.screens.training.program.create.ProgramPeriodizationSheet
+import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEffect
+import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListScreen
+import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListUiState
+import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListViewModel
+import com.example.mymenuapp.ui.screens.training.volume.SupplierSetEditorSheet
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.serialization.json.Json
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/** Fase 2b g-program: dialoger, ark og menu i lys og mørk. Temaet flippes i samme komposition. */
+@OptIn(ExperimentalRoborazziApi::class)
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class ProgramStatesScreenshotTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private var darkTheme by mutableStateOf(false)
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private val programs = listOf(
+        ProgramSummary(
+            program = ProgramTemplate(
+                id = 1L,
+                name = "Upper/Lower Bench Specialization",
+                isActive = true
+            ),
+            dayNames = "Upper Heavy, Lower Quad, Upper Hypertrophy, Lower Hams",
+            daysCount = 4,
+            exerciseCount = 22,
+            lastTrainedDate = LocalDate.now()
+        ),
+        ProgramSummary(
+            program = ProgramTemplate(
+                id = 2L,
+                name = "Push Pull Legs Hypertrophy",
+                isActive = false
+            ),
+            dayNames = "Push 1, Pull 1, Legs 1, Push 2, Pull 2, Legs 2",
+            daysCount = 6,
+            exerciseCount = 30,
+            lastTrainedDate = LocalDate.now().minusDays(3)
+        )
+    )
+
+    private val periodization = ProgramPeriodization(
+        programId = 1L,
+        programName = "Push · Pull · Legs",
+        blockType = BlockType.ACCUMULATION,
+        weekInBlock = 2,
+        currentWeek = 2,
+        progressionScheme = "RPE-based"
+    )
+
+    private val customSlot = ExerciseSlotDraft(
+        id = 202L,
+        exerciseId = 2L,
+        exerciseName = "Bench Press",
+        equipment = "BARBELL",
+        sets = "3",
+        reps = "6",
+        weight = "102.5",
+        rpe = "8.0",
+        progressionStrategyJson = """{"type":"RpeAuto","targetRpe":8.0,"targetReps":6,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}""",
+        progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
+        preferredIncrementKg = 2.5f
+    )
+
+    private fun captureBoth(
+        name: String,
+        interact: () -> Unit = {},
+        content: @Composable () -> Unit
+    ) {
+        darkTheme = false
+        compose.setContent {
+            IronLogTheme(darkTheme = darkTheme) {
+                Surface(color = MaterialTheme.colorScheme.background) { content() }
+            }
+        }
+        compose.waitForIdle()
+        interact()
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name-light.png")
+        compose.runOnIdle { darkTheme = true }
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name-dark.png")
+    }
+
+    private fun listContent(state: TrainingProgramListUiState): @Composable () -> Unit {
+        val viewModel = mockk<TrainingProgramListViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(state)
+        every { viewModel.effect } returns emptyFlow<TrainingProgramListEffect>()
+        return {
+            TrainingProgramListScreen(
+                onNavigateToProgramBuilder = {},
+                onCreateNewProgram = {},
+                onStartWorkout = {},
+                viewModel = viewModel
+            )
+        }
+    }
+
+    private fun populatedList(
+        deleteFor: Long? = null,
+        activateFor: Long? = null
+    ): @Composable () -> Unit = listContent(
+        TrainingProgramListUiState(
+            programs = programs,
+            isLoading = false,
+            showDeleteConfirmForId = deleteFor,
+            showActivateConfirmForId = activateFor
+        )
+    )
+
+    private fun periodizationSheet(): @Composable () -> Unit = {
+        ProgramPeriodizationSheet(
+            current = periodization,
+            onDismiss = {},
+            onSave = { _, _, _ -> }
+        )
+    }
+
+    private fun customProgression(): @Composable () -> Unit = {
+        CustomProgressionBottomSheet(
+            jsonParser = json,
+            initialJson = customSlot.progressionStrategyJson,
+            slot = customSlot,
+            onDismiss = {},
+            onSave = { _, _, _, _ -> }
+        )
+    }
+
+    @Test
+    fun `program list delete confirm`() = captureBoth(
+        name = "program-list-delete-confirm",
+        content = populatedList(deleteFor = 2L)
+    )
+
+    @Test
+    fun `program list switch active`() = captureBoth(
+        name = "program-list-switch-active",
+        content = populatedList(activateFor = 2L)
+    )
+
+    @Test
+    fun `program list row menu`() = captureBoth(
+        name = "program-list-row-menu",
+        interact = {
+            compose.onNodeWithContentDescription(
+                "More options for Push Pull Legs Hypertrophy"
+            ).performClick()
+        },
+        content = populatedList()
+    )
+
+    @Test
+    fun `program builder periodization edit`() = captureBoth(
+        name = "program-builder-periodization-edit",
+        interact = {
+            compose.onNodeWithText("Change block or week…")
+                .performSemanticsAction(SemanticsActions.OnClick)
+        },
+        content = periodizationSheet()
+    )
+
+    @Test
+    fun `program builder advance dialog`() = captureBoth(
+        name = "program-builder-advance-dialog",
+        interact = {
+            compose.onNodeWithText("Advance to week 3")
+                .performSemanticsAction(SemanticsActions.OnClick)
+        },
+        content = periodizationSheet()
+    )
+
+    @Test
+    fun `program builder custom progression`() = captureBoth(
+        name = "program-builder-custom-progression",
+        content = customProgression()
+    )
+
+    @Test
+    fun `program builder custom progression discard`() = captureBoth(
+        name = "program-builder-custom-progression-discard",
+        interact = {
+            compose.onNodeWithText("6.5").performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithText("Cancel").performSemanticsAction(SemanticsActions.OnClick)
+        },
+        content = customProgression()
+    )
+
+    @Test
+    fun `volume supplier set editor`() = captureBoth(
+        name = "volume-supplier-set-editor",
+        content = {
+            SupplierSetEditorSheet(
+                supplier = Supplier(
+                    exerciseName = "Bench Press",
+                    dayName = "Push A",
+                    dayId = 1L,
+                    slotId = 1L,
+                    countedSets = 4
+                ),
+                onUpdateSets = {},
+                onDismiss = {}
+            )
+        }
+    )
+}
