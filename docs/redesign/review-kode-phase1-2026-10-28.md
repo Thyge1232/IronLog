@@ -37,6 +37,13 @@
 | `pr-join` | R2 BUG-04 | sandt nu: `WorkoutExerciseSetJoin.kt:20-23` non-null `Long`; `AnalyticsRepository.kt:112` elvis er død | `pe.*` nullable; filtrér null i Analytics og CSV |
 | `calendar-state` | R2 STATE-03, R1 STATE-10 | sandt nu: `WorkoutCalendarScreen.kt:262-270` blander `rememberSaveable` og `remember` | `rememberSaveable` for dato/mode; test efter genskabelse |
 
+## Landet (målte commits)
+
+- [LUKKET 2026-10-28 — `5a8d6229`; PASS] `pr-join`: R2 BUG-04 fantom-øvelser; 8 filer, 223 linjer, 7 nye tests.
+- [LUKKET 2026-10-28 — `5ffe042a`; PASS] `keylift`: R2 STATE-05 fravalg/hurtige tryk; 3 filer, 159 linjer, 5 tests.
+- [LUKKET 2026-10-28 — `3398f69d`; PASS] `edit-exercise`: R2 STATE-01 genskabelse; 2 filer, 190 linjer, 3 tests.
+- [LUKKET 2026-10-28 — `7b172875`; PASS] `numpad-ghost`: R2 BUG-02/03/10; 6 filer, 267 linjer, 6 tests.
+
 ## Fravalg og næste
 
 - **Fase 2** åbnes først, når det fulde register foreligger. Den tager de resterende P1-fund (uge-skift, PR-join, AI-patch, EditExercise/caches, kalender, KeyLift, formatWeight, layout, program-builder-state).
