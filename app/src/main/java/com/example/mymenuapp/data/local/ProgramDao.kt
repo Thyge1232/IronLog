@@ -114,7 +114,7 @@ interface ProgramDao {
     @Query("UPDATE program_templates SET isActive = 0")
     suspend fun clearAllActive()
 
-    @Query("UPDATE program_templates SET isActive = 1 WHERE id = :programId")
+    @Query("UPDATE program_templates SET isActive = 1, isDraft = 0 WHERE id = :programId")
     suspend fun setProgramActive(programId: Long)
 
     data class WorkoutDayWithSlots(

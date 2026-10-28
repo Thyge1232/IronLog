@@ -65,6 +65,18 @@ class ProgramDaoTest {
     }
 
     @Test
+    fun `activating a draft makes it a real program`() = runTest {
+        // Drafts are now reachable from the list; activating one must not leave it flagged as a
+        // draft, or it drops out of the queries that feed the rest of the app.
+        val programId = dao.insertProgram(ProgramTemplate(name = "Unfinished", isDraft = true))
+
+        dao.activateProgram(programId)
+
+        assertEquals(true, dao.getProgramById(programId)?.isActive)
+        assertEquals(false, dao.getProgramById(programId)?.isDraft)
+    }
+
+    @Test
     fun `saving an existing program keeps its day and slot ids`() = runTest {
         val programId = dao.insertProgram(ProgramTemplate(name = "PPL", isDraft = true))
         val dayId = dao.insertDay(WorkoutDayTemplate(programId = programId, name = "Push", orderIndex = 0))
