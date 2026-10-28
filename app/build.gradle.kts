@@ -35,6 +35,9 @@ android {
 
     sourceSets {
         getByName("androidTest").assets.srcDirs("$projectDir/schemas")
+        // Robolectric læser app-variantens merged assets (AGP kopierer debug-assets til unit test);
+        // test-assets bliver ikke flettet ind, så skema-JSON skal ligge i debug.
+        getByName("debug").assets.srcDirs("$projectDir/schemas")
     }
 
     buildTypes {
@@ -115,8 +118,8 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation("androidx.room:room-testing:$roomVersion")
     androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation("androidx.room:room-testing:$roomVersion")
     androidTestImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
