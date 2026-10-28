@@ -37,6 +37,7 @@ import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -693,6 +694,109 @@ class WorkoutSessionViewModelTest {
             )
         }
         assertEquals(listOf(100L), captured.single().map { it.plannedExerciseId })
+    }
+
+    // ── finish guard (R4:LOGIC-001b) ─────────────────────────────────
+
+    @Test
+    fun `finishing a session with no logged sets reports it and writes nothing`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(sets = listOf(testSet(id = 1000L, isCompleted = false)))
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, sleep = 7, stress = 3, fatigueRating = 6f)
+        settle()
+
+        assertNotNull(
+            "the lifter must be told why nothing was saved",
+            viewModel.state.value.errorMessage
+        )
+        assertFalse(viewModel.state.value.isSessionFinished)
+        coVerify(exactly = 0) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
+        coVerify(exactly = 0) { userPrefsRepository.clearSessionStart() }
+    }
+
+    // ── the tick logs what was typed (R4:LOGIC-002) ──────────────────
+
+    @Test
+    fun `ticking a set logs the value typed into its field`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, weight = 100.0, reps = 5, rpe = 8f)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.WEIGHT, initialValue = "137.5"
+        )
+        viewModel.toggleSetCompleted(setId = 1000L, isCompleted = true, date = day)
+        settle()
+
+        val logged = viewModel.state.value.pageCache[day]!!.exercises.single().sets.single()
+        assertEquals(137.5, logged.weight, 0.001)
+        coVerify { loggingRepository.updateSetAtomically(1000L, 137.5, any(), any()) }
+        coVerify { loggingRepository.updateSetCompleted(1000L, true) }
+    }
+
+    // ── Next on RPE logs the set (owner #76) ─────────────────────────
+
+    @Test
+    fun `Next on the RPE field logs the set and moves the focus to the next one`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, rpe = 8f),
+                            testSet(id = 1001L, setNumber = 2, rpe = 8f)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+
+        val sets = viewModel.state.value.pageCache[day]!!.exercises.single().sets
+        val logged = sets.first { it.id == 1000L }
+        assertTrue("Next on RPE is the log action", logged.isCompleted)
+        assertEquals(9.5f, logged.rpe)
+        assertFalse(sets.first { it.id == 1001L }.isCompleted)
+        assertEquals(2, viewModel.activeFocusTarget.value?.setNumber)
+        coVerify { loggingRepository.updateSetCompleted(1000L, true) }
     }
 
     @Test
