@@ -202,16 +202,15 @@ Fire bindinger gælder hele systemet: **én blå hue i to mætninger** (handling
 Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColorScheme()`/`darkColorScheme()`.
 - **To blå roller (ejerordre #37):** `primary` = primær handling med **fuld mætning** (lys `#1560D0`, mørk `#4C9AFF`); `navigationBlue` = navigation og aktiv/valgt tilstand, **dæmpet** (lys `#2F5A86`, mørk `#9DBAD8`). Knap, FAB og CTA er `primary`; navigation er `navigationBlue` (`IronLogScaffold.kt:468-469`). Fane og aktiv række er ikke wired endnu. Rollerne må ikke byttes.
 - **Målt kontrast (WCAG 2.1):** `navigationBlue` som tekst/ikon 6,86:1 mod `surface` og 5,15:1 mod `surfaceContainerHighest` (lys), 9,17:1 / 6,06:1 (mørk) — ≥ 4,5:1. `primary` som flade 5,56:1 mod `surface` (lys) og 6,47:1 (mørk) — ≥ 3:1; tekst på `primary` er `onPrimary` 5,81:1 (lys) / 5,74:1 (mørk); `navigationBlue` på `primaryContainer`-indikatoren i bundbjælken måler 5,86:1 (lys) / 7,21:1 (mørk).
-- **`activeCell`:** `primary` med 10 % (lys) / 16 % (mørk) alfa som flade bag det aktive inputfelt — ikke en tekstrolle; `onSurface` på fladen måler 11,38:1 (lys) / 7,84:1 (mørk). Selve tinten er kun 1,13:1 / 1,27:1 mod cellens bund, så betydningen bæres af 2dp `primary`-kanten (`WorkoutSetRowComponents.kt:375`, 4,17:1 / 4,27:1 mod `surfaceContainerHighest`) og må aldrig være tinten alene.
 - **Grøn = fremgang:** `tertiary` = færdigt sæt, PR og positivt delta; tilbagegang vises neutralt, aldrig rødt. Grøn **tekst** under 18,66px bruger `onTertiaryContainer` (6,78:1 lys / 10,73:1 mørk på `surfaceContainer`), fordi `tertiary` kun måler 4,40:1 der; `tertiary` er flader, ikoner og store tal.
 - **Advarsel og fejl:** `warning`/`warningContainer` (udvidet rolle) kun ved reel risiko; `error`/`errorContainer` til fejl og slet.
+- **Destruktiv flade (#76):** `DestructiveFill` = `#C62828` lyst / `#EF5350` mørkt; `OnDestructiveFill` = `#FFFFFF` lyst / `#1C2026` mørkt. Mørkt måler 4,08:1 mod `surfaceContainerHigh` og 4,69:1 tekst.
 
 - **Flader:** baggrund = `surface`; kort = `surfaceContainer`; sæt-celler = `surfaceContainerHighest`; timer-bar = `surfaceContainerHigh`; `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene. Kortet sætter `contentColor = onSurface`, fordi `surfaceVariant` og `surfaceContainer` er samme farve i begge temaer og ellers giver `contentColorFor` → `onSurfaceVariant`; kort mod skærmbaggrund måler 1,16:1 (lys) / 1,13:1 (mørk).
 **Signaltekst på `surface` = `signalPalette(role).base`:** `base` er tekstrollen (målt 10,37:1 WARNING / 10,86:1 DANGER mørk, 5,67:1 / 6,18:1 lys, alle ≥ 4,5:1); `onTint` er forbeholdt tekst på `tint`-fladen (`Theme.kt:414-419`).
 - **Flader:** baggrund = `surface`; kort = `surfaceContainer`; sæt-celler = `surfaceContainerHighest`; timer-bar = `surfaceContainerHigh`; `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene.
 
 - **Kanter:** `outline` til ringe, ikoner og kanter (≥ 3:1 mod fladen); `outlineVariant` kun til hairline-adskillelse.
-- **`activeCell`:** `primary` med 16 % alfa i mørkt tema og 10 % i lyst.
 - **Blokke:** `primaryContainer` (Accumulation), `warningContainer` (Intensification), `errorContainer` (Peak), `tertiaryContainer` (Deload).
 - **Tonal mapping:** samme rolle pr. element i begge temaer; lyst tema giver kort en 1px `outlineVariant`-kant mod genskin.
 - **`onPrimary` pr. tema (DS-08):** hvid på `primary` i lyst tema (5,81:1) og `#04203F` i mørkt (5,74:1); begge ≥ 4,5:1, og snackbar (4,73:1) samt sekundær grå (5,20–7,88:1) er målt og uændret.
@@ -240,7 +239,7 @@ Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `I
 ### Rollefordeling (bindende)
 | Rolle | Token | M3-slot | Må bruges til | Må ikke bruges til |
 |---|---|---|---|---|
-| Sætværdi | `IronLogHeroValue` | `displayMedium` 24/28, 800 | Det loggede tal i sættets kerne — ét pr. række; timeren har sin egen `displayLarge` | Plan-/target-tal, labels, knaptekst |
+| Sætværdi | `IronLogHeroValue` (åbent input) / `IronLogCellValue` (færdigt sæt) | `displayMedium` 24/28, 800 / `titleLarge` 18/24, 500 | Det loggede tal i sættets kerne — 24/800 kun mens feltet redigeres; færdige sæt dæmpes til 18/500 i `onSurfaceVariant` (#20, `WorkoutSetRowComponents.kt:515-527`) | Plan-/target-tal, labels, knaptekst |
 | Target | `IronLogCellValue` | `titleLarge` 18/24, 500 (650 ved fremhævning) | Foreskrevet vægt×reps og andre plan-tal i celler | Kerneværdi, knaptekst |
 | Label | `IronLogDataLabel` + `overline` til kolonnehoveder | `labelMedium` / `labelSmall` 12/16, 650 | Felt-, kolonne- og sektionslabels | Sætværdier, metadata |
 | Metadata | `IronLogSheetSubtitle` / `bodySmall` | `bodyMedium` / `bodySmall` 13/18, 500 | Sekundær metadata i `onSurfaceVariant`: tidligere vægt, tid, tællere | Tal der konkurrerer med sætværdien |
@@ -254,28 +253,24 @@ Bevægelse følger M3s standardmotion-scheme som `spring`-specs i `ui/theme/Moti
 | Token | dampingRatio | stiffness | Brug |
 |---|---|---|---|
 | `SpatialFastSpring` | 0,9 | 1400 | spatial, hurtig |
-| `SpatialStandardSpring` | 0,9 | 700 | spatial, standard |
-| `EffectsSpring` | 1,0 | 1600 | effekter (alpha, farve) |
-| `ExpressiveSpring` | 0,6 | 800 | fejring: PR og afsluttet pas |
 
-Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldrig forsinke logning. Komponenterne tager tokens i brug i K1; reduceret bevægelse (systemindstilling) gør formskift og fejring øjeblikkelige og er ikke implementeret endnu.
+Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldrig forsinke logning. Reduceret bevægelse (systemindstilling) gør formskift og fejring øjeblikkelige og er ikke implementeret endnu.
 
 ## Spacing & radius
 - **4dp-gitter:** afstand kun `4 · 8 · 12 · 16 · 24 · 32 · 48`; `ScreenPadding = 16.dp` horisontalt på primære skærme.
-- **Radieskala — tre funktionelle trin + to korttrin** (`Theme.kt`; de tre trin findes i front-matter `rounded:`):
+- **Radieskala — tre funktionelle trin + ét korttrin** (`Theme.kt`; de tre trin findes i front-matter `rounded:`):
 
   | Trin | Token | dp | M3-slot | Må bruges til | Forbrugseksempel |
   |---|---|---|---|---|---|
   | Gruppe/kort | `GroupShape` | 16 | `shapes.large` | kort, sektionsrammer, listecontainere | `IndustrialSectionCard.kt:47` |
   | Kort/flise | `CardShape` | 20 | — | statistik- og indholdsfliser | `PostSessionFlashScreen.kt:701` |
-  | Kort/fuld bredde | `CardShapeWide` | 24 | — | fuldbredde containere | `WorkoutCalendarComponents.kt:155` |
   | Handling/knap | `ActionShape` | 12 | `shapes.medium` | knapper, FAB, stepperknapper, vælger-rækker (`PickerRowShape`) | `IronLogButtons.kt:56` |
   | Input/celle | `InputShape` | 8 | `shapes.small`, `shapes.extraSmall`, `SetCellShape` | sæt-celler, chips, mærker, inputfelter (`IronLogTextField.kt:71,114`) | `WorkoutSetRowComponents.kt:369` |
 
 - **Forbrugsregel:** vælg trinnet efter funktion, ikke efter størrelse. En indlejret container bruger trinnet under den ydre (overlay 28 → gruppe 16 → handling 12 → input 8), og en knap arver aldrig gruppens trin.
 - **Overlay (fjerde, separat trin):** `SheetShape`/`DialogShape` 28 og `TimerBarShape` 32; `IronLogCompactShape` 6 er kun indre led i knapgrupper, `PillShape` 999 kun periode-/dagvælger.
-- **Kortflader (to trin, ud over de tre):** `CardShape` 20 og `CardShapeWide` 24 (`Theme.kt:317-318`); `PickerRowShape` er alias for `ActionShape` 12 og bruges af vælger-rækker, der åbner et ark (`EditExerciseScreen.kt:465`). `CardShapeWide` 24 er ikke et trin i front-matter `rounded:` (8/12/16/20/28).
-- **Touch:** ydre hit-box minimum `48.dp`; `56.dp` på sæt færdigt, steppere, timer-knapper og FAB (`SetRowHeight = 56.dp`, `SecondaryActionHeight = 48.dp`), mens det visuelle indre felt holdes kompakt (`CellHeight = 44.dp`, `ChipMinHeight = 38.dp`).
+- **Kortflade (ét trin, ud over de tre):** `CardShape` 20 (`Theme.kt:317`); `PickerRowShape` er alias for `ActionShape` 12 og bruges af vælger-rækker, der åbner et ark (`EditExerciseScreen.kt:465`).
+- **Touch:** ydre hit-box minimum `48.dp`; `56.dp` på sæt færdigt, steppere, timer-knapper og FAB (`SetRowHeight = 56.dp`, `SecondaryActionHeight = 48.dp`), mens det visuelle indre felt holdes kompakt (`ChipMinHeight = 40.dp`).
 - **Bundpadding:** lister under flydende FAB eller timer-bar har bundpadding = elementets højde + `16.dp`.
 
 ## Elevation, tonale flader og overlays
@@ -289,7 +284,7 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 1. **Fortryd frem for bekræft:** ingen dialog under træning; slet og færdig fortrydes via snackbar. Dialog kun ved blokskifte og gendannelse.
 2. **Tommelzone:** handlinger under logning ligger i nederste halvdel — timer-bar og sæt-knap til højre.
 3. **Kontrast:** tekst 4,5:1; kg/reps/RPE ≥ 7:1 (færdige sæt dæmpet med vilje: ≥ 4,5:1); stor tekst (≥ 24px / ≥ 18,66px fed) 3:1; ringe, ikoner og kanter ≥ 3:1 (`outline`, aldrig `outlineVariant`).
-4. **Næste sæt er altid markeret:** første uafsluttede sæt bærer 3dp `primary`-accent til venstre (`CircleShape`) og `primary` sætnummer, og markeringen består uden åbent input. Aktiv-felt-tilstanden — 24sp `displayMedium`, `activeCell`, 2dp `primary`-kant og `SetStatus.Active` — kræver et åbent numpad. Færdige sæt dæmpes og får aldrig accenten (`WorkoutSetRowComponents.kt:86,129,147-156`).
+4. **Næste sæt er altid markeret:** første uafsluttede sæt bærer 3dp `primary`-accent til venstre (`CircleShape`) og `primary` sætnummer, og markeringen består uden åbent input. Aktiv-felt-tilstanden — 24sp `displayMedium`, 2dp `primary`-kant og `SetStatus.Active` — kræver et åbent numpad. Færdige sæt dæmpes og får aldrig accenten (`WorkoutSetRowComponents.kt:86,129,147-156`).
 5. **Input blokeres aldrig:** ingen animation eller overgang forsinker logning.
 6. **Afvigelse er ikke fejl:** plan-afvigelse vises neutralt; advarsel kun ved reel risiko (belastningsgrænse, misset reps).
 7. **Data er neutral:** søjler, grafer og sparklines i `onSurfaceVariant`; blå kun til fokus. Overskridelse er neutral tekst, aldrig farve.
@@ -305,11 +300,10 @@ Gentages et UI-mønster 2+ steder, skal det bruge standardkomponenten i `ui/comp
 - `IndustrialSectionCard` — tonal fladeadskillelse, semantisk heading, intern 16dp polstring.
 - `KpiTile` — 3-/2-kolonne KPI-flise med tal-token som primærværdi og `LabelSmall`-sublabel.
 - `IronLogSheetHeader` — `titleLarge`, valgfrit ikon i 36dp `primaryContainer`-cirkel, luk i 40dp cirkel med 48dp touch.
-- `IronLogSheetFooter`, `IronLogSheetSearchField`, `IronLogSheetFilterChip`, `IronLogSelectableRow`, `IronLogConfirmDialog` — faste sheet- og dialogmønstre (`SheetShape` 28dp, `DialogShape` 28dp, `PillShape` til primær handling).
+- `IronLogSheetFooter`, `IronLogSheetSearchField`, `IronLogSelectableRow`, `IronLogConfirmDialog` — faste sheet- og dialogmønstre (`SheetShape` 28dp, `DialogShape` 28dp, `PillShape` til primær handling).
 - `NumericKeypad` — tonale talfelter (56dp), auto-advance, direkte RPE-trin, decimalbeskyttelse.
 - `UnifiedSetRow` — `SetRowHeight = 56dp`, kompakte input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), `primary`-accent på næste uafsluttede sæt og `SetStatus.Done` (tertiary scallop + check) på fuldførte sæt.
-- `MetaBadge` — kompakte statusmærkater (PR, WARMUP, DROP, BODYWEIGHT).
-- **Anti-nesting:** maksimalt ét ydre kort-lag; indvendig opdeling med sektionsluft (8–16dp) eller `DividerHairline`.
+- **Anti-nesting:** maksimalt ét ydre kort-lag; indvendig opdeling med sektionsluft (8–16dp) eller 1dp `outlineVariant`.
 
 ## Do's and Don'ts
 - **DO:** brug `MaterialTheme.typography` eller de navngivne tokens; tal-stilarter har `tnum` og tabulære cifre.
