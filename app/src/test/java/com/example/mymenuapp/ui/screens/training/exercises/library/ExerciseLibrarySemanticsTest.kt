@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -26,6 +27,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,7 +88,9 @@ class ExerciseLibrarySemanticsTest {
         state: ExerciseLibraryUiState,
         isBatchAddMode: Boolean = false,
         savedExerciseName: String? = null,
-        stateFlow: MutableStateFlow<ExerciseLibraryUiState>? = null
+        stateFlow: MutableStateFlow<ExerciseLibraryUiState>? = null,
+        brandPickerGroup: ExerciseListItem.VariantGroup? = null,
+        onEditExerciseClick: ((Long) -> Unit)? = null
     ): ExerciseLibraryViewModel {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
         val uiStateFlow = stateFlow ?: MutableStateFlow(state)
@@ -94,7 +98,7 @@ class ExerciseLibrarySemanticsTest {
         every { viewModel.selectedIds } returns MutableStateFlow<Set<Long>>(emptySet())
         every { viewModel.selectionMode } returns MutableStateFlow(false)
         every { viewModel.searchQuery } returns MutableStateFlow("")
-        every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
+        every { viewModel.activeBrandPickerGroup } returns MutableStateFlow(brandPickerGroup)
         every { viewModel.deleteConfirmId } returns MutableStateFlow<Long?>(null)
 
         compose.setContent {
@@ -105,6 +109,7 @@ class ExerciseLibrarySemanticsTest {
                         onExerciseClick = {},
                         onBatchAdd = {},
                         onAddExerciseClick = {},
+                        onEditExerciseClick = onEditExerciseClick,
                         isBatchAddMode = isBatchAddMode,
                         savedExerciseName = savedExerciseName,
                         viewModel = viewModel
@@ -129,6 +134,35 @@ class ExerciseLibrarySemanticsTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Incline Smith Press saved").assertExists()
+    }
+
+    @Test
+    fun `brand picker edit in the program builder picker calls the edit handler`() {
+        var editedId: Long? = null
+        val group = ExerciseListItem.VariantGroup(
+            groupKey = "Chest Press|MACHINE",
+            name = "Chest Press",
+            equipment = EquipmentType.MACHINE,
+            variants = listOf(
+                meta(id = 5L, name = "Chest Press", equipment = EquipmentType.MACHINE, brand = "CYBEX"),
+                meta(id = 6L, name = "Chest Press", equipment = EquipmentType.MACHINE, brand = "TECHNOGYM")
+            )
+        )
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(MuscleGroup.CHEST to listOf(group))
+            ),
+            isBatchAddMode = true,
+            brandPickerGroup = group,
+            onEditExerciseClick = { editedId = it }
+        )
+        compose.mainClock.advanceTimeBy(1_000)   // ModalBottomSheet-animationen
+
+        compose.onAllNodesWithContentDescription("Brand options")[0].performClick()
+        compose.onNodeWithText("Edit exercise").performClick()
+
+        assertEquals(5L, editedId)
     }
 
     @Test

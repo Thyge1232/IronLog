@@ -170,6 +170,10 @@ fun TrainingProgramNavHost(
                         }
                     }
             }
+            // #38: brand-vælgerens Edit er samme redigering i browse og vælger-mode.
+            val openExerciseEditor: (Long) -> Unit = { exerciseId ->
+                navController.navigate(Screen.EditExercise(exerciseId = exerciseId))
+            }
             ExerciseLibraryScreen(
                 isBatchAddMode = isBatchAddMode,
                 savedExerciseName = savedExerciseName,
@@ -178,9 +182,10 @@ fun TrainingProgramNavHost(
                 onBack = { navController.popBackStack() },
                 onExerciseClick = { exerciseId ->
                     if (!route.isSelectionMode) {
-                        navController.navigate(Screen.EditExercise(exerciseId = exerciseId))
+                        openExerciseEditor(exerciseId)
                     }
                 },
+                onEditExerciseClick = openExerciseEditor,
                 onBatchAdd = { selectedIds ->
                     if (route.isSelectionMode) {
                         navController.previousBackStackEntry?.savedStateHandle?.set(
