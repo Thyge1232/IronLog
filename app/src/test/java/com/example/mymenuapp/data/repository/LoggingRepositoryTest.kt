@@ -640,6 +640,9 @@ class LoggingRepositoryTest {
         assertEquals(2, updated.captured.targetSets)
         assertEquals(6, updated.captured.targetReps)
         assertEquals(9.5f, updated.captured.targetRpe)
+        // The old lift's weight belongs to the old lift, e.g. a barbell load on a new dumbbell lift.
+        assertNull(updated.captured.targetWeight)
+        assertEquals(listOf(0.0, 0.0), inserted.captured.map { it.weight })
         assertEquals(listOf(6, 6), inserted.captured.map { it.reps })
         assertEquals(listOf(9.5f, 9.5f), inserted.captured.map { it.rpe })
         assertEquals(2, inserted.captured.size)

@@ -221,7 +221,8 @@ class DefaultWorkoutPageLoader @Inject constructor(
         )
     }
 
-    /** The stored strategy, parsed once per distinct JSON string. */
+    /** Parsed once per JSON string. The second decode is not redundant: pre-sealed rows hold a
+     *  bare `RpeAuto` that the polymorphic decoder rejects. */
     private fun parseStrategy(strategyJson: String?): ProgressionStrategy? {
         val json = strategyJson?.takeIf { it.isNotBlank() } ?: return null
         caches.parsedStrategy(json)?.let { return it }
