@@ -1465,7 +1465,6 @@ class WorkoutSessionViewModel @Inject constructor(
                 ); return@launch
             }
             try {
-                // ✅ Fang de nye Set-ID'er fra databasen
                 val newSetIds = withContext(ioDispatcher) {
                     loggingRepository.swapExerciseInWorkout(plannedExerciseId, newTemplateId)
                 }
@@ -1474,15 +1473,15 @@ class WorkoutSessionViewModel @Inject constructor(
                     val page = s.pageCache[date] ?: return@update s
                     val updatedExercises = page.exercises.map { ex ->
                         if (ex.exercise.id == plannedExerciseId) {
-                            // ✅ FIX: Opbyg en helt frisk liste baseret på de faktiske DB-indtastninger (targetSets = 3)
                             val swappedSets = newSetIds.mapIndexed { index, realId ->
                                 SetInput(
                                     id = realId,
                                     plannedExerciseId = plannedExerciseId,
                                     setNumber = index + 1,
                                     weight = 0.0,
-                                    reps = 8,
-                                    rpe = 8.0f,
+                                    // The slot's prescription stays; only the lift changed.
+                                    reps = ex.exercise.targetReps,
+                                    rpe = ex.exercise.targetRpe,
                                     volume = 0.0,
                                     estimated1RM = 0.0,
                                     isCompleted = false,
@@ -1494,17 +1493,13 @@ class WorkoutSessionViewModel @Inject constructor(
                                 template = newTemplate,
                                 exercise = ex.exercise.copy(
                                     exerciseId = newTemplateId,
-                                    progressionStrategyJson = null,
-                                    targetSets = 3,
-                                    targetReps = 8,
-                                    targetRpe = 8.0f,
+                                    targetWeight = null,
                                     nextSessionTargetWeight = null,
                                     nextSessionTargetReps = null,
                                     nextSessionTargetRpe = null,
                                     consecutiveFailures = 0
                                 ),
                                 sets = swappedSets,
-                                progressionStrategy = null,
                                 targetDisplay = null,
                                 suggestedWeight = null,
                                 isPrInSession = false,
