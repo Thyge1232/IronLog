@@ -963,7 +963,8 @@ class WorkoutSessionViewModel @Inject constructor(
                         val (newCache, evicted) = addPageToCacheLimited(
                             s.pageCache, date, pageState, visibleDates, LocalDate.now()
                         )
-                        evictedKeys = evicted; s.copy(pageCache = newCache)
+                        evictedKeys = evicted
+                        s.copy(pageCache = newCache).withLabelFrom(date, pageState.workout)
                     }
                     evictedKeys.forEach { evictedDate ->
                         loadGenerations.remove(evictedDate)
@@ -1276,9 +1277,29 @@ class WorkoutSessionViewModel @Inject constructor(
                 return@launch
             }
             val visibleDates = getCurrentVisibleDates()
-            visibleDates.forEach { date ->
-                if (_state.value.pageCache.containsKey(date)) invalidateCache(date, visibleDates)
-            }
+            dropPagesOutside(visibleDates)
+            // Library edits, AI patches and restores land in the DB without touching these.
+            caches.clearTemplates()
+            caches.clearPersonalRecords()
+            visibleDates.forEach { date -> invalidateCache(date, visibleDates) }
+        }
+    }
+
+    /** The screen cannot reach a page outside one swipe; the loader rebuilds it on the next preload. */
+    private fun dropPagesOutside(visibleDates: Set<LocalDate>) {
+        val dropped = (pageJobs.keys + _state.value.pageCache.keys)
+            .filter { it !in visibleDates }
+        if (dropped.isEmpty()) return
+        _state.update { current ->
+            var pageCache = current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+            dropped.forEach { date -> pageCache = pageCache.remove(date) }
+            current.copy(pageCache = pageCache)
+        }
+        dropped.forEach { date ->
+            pageJobs[date]?.cancel(); pageJobs.remove(date)
+            loadGenerations.remove(date)
+            resolvedBackoffIds.keys.removeAll { it.date == date }
+            pendingBackoffDeletes.removeAll { it.date == date }
         }
     }
 
@@ -1576,6 +1597,20 @@ class WorkoutSessionViewModel @Inject constructor(
                 showUndoSnackbar = false, deletedExerciseId = null, deletedDate = null
             )
         }
+    }
+
+    /** The loaded page is the freshest source for the date strip: create, restore and delete all pass it. */
+    private fun WorkoutSessionState.withLabelFrom(
+        date: LocalDate, workout: PlannedWorkout?
+    ): WorkoutSessionState {
+        val labels = dayLabels as PersistentMap<LocalDate, DayLabel>
+        val dayType = workout?.dayType
+        val updated = if (workout != null && dayType != null) {
+            labels.put(date, DayLabel(dayType, workout.isCompleted))
+        } else {
+            labels.remove(date)
+        }
+        return if (updated == labels) this else copy(dayLabels = updated)
     }
 
     private fun invalidateCache(

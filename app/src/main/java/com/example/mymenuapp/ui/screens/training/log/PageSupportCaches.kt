@@ -90,6 +90,16 @@ class PageSupportCaches {
 
     // ── Eviction ────────────────────────────────────────────────────────────
 
+    /** Library edits, AI patches and restores write outside the page path; drop the names. */
+    fun clearTemplates() {
+        templates.value = emptyMap()
+    }
+
+    /** A new set anywhere changes what every other page must beat. */
+    fun clearPersonalRecords() {
+        personalRecords.value = emptyMap()
+    }
+
     /** Drops everything no cached page still refers to; the caller owns what counts as in use. */
     fun prune(
         activeTemplateIds: Set<Long>,

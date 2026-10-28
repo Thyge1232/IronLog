@@ -9,14 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * AC5 — the five caches that were private fields on `WorkoutSessionViewModel`.
- *
- * The record cache in particular carried a bug worth pinning: it is keyed on *(workout, exercise)*
- * because the value is "best e1RM excluding this workout". Keyed on the exercise alone, whichever
- * page loaded first decided the number for every other page, and the number it stored was scoped
- * to a different session's exclusion.
- */
+/** AC5 — the five caches. Records are keyed on (workout, exercise): "best e1RM excluding that workout". */
 class PageSupportCachesTest {
 
     private val caches = PageSupportCaches()
@@ -179,6 +172,39 @@ class PageSupportCachesTest {
     fun `releasing an id that was never assigned reports null instead of throwing`() {
         // The insert-failure path releases unconditionally in a `finally`.
         assertNull(caches.releaseClientId(-99L))
+    }
+
+    // ── Invalidation ────────────────────────────────────────────────────────
+
+    @Test
+    fun `clearing templates drops stale names but keeps the parsed strategies`() {
+        // EditExercise and a backup restore rewrite names outside the page path.
+        caches.putTemplates(mapOf(10L to exercise(10L)))
+        caches.putFallbackStrategy(10L, strategy)
+        caches.putParsedStrategy("live", strategy)
+        caches.assignClientId(100L, "keep")
+
+        caches.clearTemplates()
+
+        assertTrue(caches.templateSnapshot().isEmpty())
+        assertEquals(listOf(10L), caches.missingTemplateIds(listOf(10L)))
+        assertEquals(strategy, caches.parsedStrategy("live"))
+        assertEquals(strategy, caches.fallbackStrategy(10L))
+        assertEquals("keep", caches.clientIdFor(100L))
+    }
+
+    @Test
+    fun `clearing personal records keeps templates and re-asks every page`() {
+        caches.putTemplates(mapOf(10L to exercise(10L)))
+        caches.putPersonalRecords(1L, mapOf(10L to 140.0))
+        caches.putParsedStrategy("live", strategy)
+
+        caches.clearPersonalRecords()
+
+        assertEquals(0.0, caches.personalRecord(1L, 10L), 0.001)
+        assertEquals(listOf(10L), caches.missingPrIds(1L, listOf(10L)))
+        assertEquals("Bench Press", caches.template(10L)?.name)
+        assertEquals(strategy, caches.parsedStrategy("live"))
     }
 
     // ── Pruning ─────────────────────────────────────────────────────────────
