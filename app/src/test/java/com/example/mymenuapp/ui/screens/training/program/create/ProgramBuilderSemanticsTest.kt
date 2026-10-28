@@ -279,6 +279,46 @@ class ProgramBuilderSemanticsTest {
     }
 
     @Test
+    fun `the header shows the save status instead of a save button`() {
+        // #76: the FAB went away; autosave reports itself in the header.
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState.copy(originalProgramId = 1L, lastSavedText = "Saved 07:24"),
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithText("Saved 07:24").assertExists()
+        compose.onAllNodesWithText("Save program").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the RPE question is shown over the builder`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions(),
+                    pendingRpeCustom = PendingRpeCustom(1L, 101L, opensInput = true)
+                )
+            }
+        }
+
+        compose.onNodeWithText("Use a custom RPE?").assertExists()
+        compose.onNodeWithText("Custom RPE").assertExists()
+    }
+
+    @Test
     fun `periodization sheet folds the next week into one line`() {
         compose.setContent {
             IronLogTheme {

@@ -52,7 +52,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// Goldens must stay date-free: the builder renders no clock or date, only Saving… while a save runs.
+// Goldens stay date-free: the fixture's "Saved 07:24" is a fixed string, never the clock.
 private const val VolumeCardStackTag = "program-builder-volume-card-stack"
 
 @OptIn(ExperimentalRoborazziApi::class)

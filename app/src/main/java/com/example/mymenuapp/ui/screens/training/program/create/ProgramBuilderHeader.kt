@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
@@ -92,6 +93,16 @@ internal fun ProgramBuilderHeader(
                 )
             }
             Spacer(Modifier.weight(1f))
+            if (uiState.lastSavedText.isNotBlank()) {
+                Text(
+                    text = uiState.lastSavedText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(end = 4.dp)
+                )
+            }
             if (canUndo) {
                 IconButton(onClick = onUndo, modifier = Modifier.size(SecondaryActionHeight)) {
                     Icon(
