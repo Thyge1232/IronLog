@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +53,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+/** Værdiboksens gulv. Ved 1,0 holder 40dp to cifre fast; fra 2,0 vokser det med skriften,
+ *  fordi "12" ved 2,0 er ~41dp bred og ellers klippes af gulvet (didOverflowWidth). */
+private val StepperValueMinWidth = 40.dp
+private const val StepperValueGrowFontScale = 2.0f
+
 @Composable
 internal fun IndustrialStepperCard(
     label: String,
@@ -63,6 +69,9 @@ internal fun IndustrialStepperCard(
     increaseEnabled: Boolean = true,
     repeatable: Boolean = true
 ) {
+    val fontScale = LocalDensity.current.fontScale
+    val valueMinWidth =
+        if (fontScale >= StepperValueGrowFontScale) StepperValueMinWidth * fontScale else StepperValueMinWidth
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.large,
@@ -104,10 +113,10 @@ internal fun IndustrialStepperCard(
                     maxLines = 1,
                     softWrap = false,
                     // 40dp holder værdien fast ved 1,0 og lader den vokse ved stor skrift; fill=false
-                    // lader den vige i en række, der er for smal til 2×48dp + 40dp (BUG-11).
+                    // lader den vige i en række, der er for smal til 2×48dp + værdiboksen (BUG-11).
                     modifier = Modifier
                         .weight(1f, fill = false)
-                        .widthIn(min = 40.dp)
+                        .widthIn(min = valueMinWidth)
                 )
                 IndustrialStepperButton(
                     Icons.Default.Add, onIncrease,
