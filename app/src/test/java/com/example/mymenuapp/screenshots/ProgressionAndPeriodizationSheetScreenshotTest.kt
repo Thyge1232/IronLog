@@ -126,11 +126,12 @@ class ProgressionAndPeriodizationSheetScreenshotTest {
                 )
             }
         }
-        compose.onNodeWithText("Min reps").performScrollTo()
+        // Scroll til Max, så både Min- og Max-kortet er i billedet ved 1,5.
+        compose.onNodeWithText("Max reps").performScrollTo()
         compose.waitForIdle()
     }
 
-    /** To kort à 48dp-knapper må ikke overløbe hinanden eller skærmen ved 360dp. */
+    /** To kort à 48dp-knapper må ikke overløbe kortet eller skærmen, og værdien må ikke klippes ved 360dp. */
     private fun assertDoubleProgressionPairFits() {
         val buttons = listOf(
             "Decrease Min reps",
@@ -144,25 +145,31 @@ class ProgressionAndPeriodizationSheetScreenshotTest {
             assertEquals("knappen skal være 48dp høj", 48f, it.height.value, 0.5f)
         }
         assertTrue(
-            "Min-kortets plus-knap overløber Max-kortet",
-            buttons[1].right + 24.dp <= buttons[2].left + 0.5.dp
+            "Min-kortets knapper overlapper Max-kortet",
+            buttons[1].bottom <= buttons[2].top
         )
         assertTrue("Max-kortet løber ud over skærmen", buttons[3].right <= 340.dp)
 
-        assertValueOnOneLine("8")
-        assertValueOnOneLine("12")
+        assertValueFits("8")
+        assertValueFits("12")
     }
 
-    private fun assertValueOnOneLine(value: String) {
+    private fun assertValueFits(value: String) {
+        val node = compose.onNodeWithText(value, useUnmergedTree = true)
         val results = mutableListOf<TextLayoutResult>()
-        compose.onNodeWithText(value, useUnmergedTree = true)
-            .fetchSemanticsNode()
+        node.fetchSemanticsNode()
             .config[SemanticsActions.GetTextLayoutResult]
             .action!!
             .invoke(results)
         val layout = results.first()
+
         assertEquals("$value skal stå på én linje", 1, layout.lineCount)
         assertFalse("$value må ikke ombrydes", layout.layoutInput.softWrap)
+        assertFalse("$value må ikke klippes", layout.didOverflowWidth)
+        assertTrue(
+            "værdien skal være mindst 40dp bred, var ${node.getUnclippedBoundsInRoot().width.value}",
+            node.getUnclippedBoundsInRoot().width.value >= 40f
+        )
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.5f)

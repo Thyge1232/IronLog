@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
@@ -103,8 +103,11 @@ internal fun IndustrialStepperCard(
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
-                    // Deler rækken med de to 48dp-knapper: to kort kan stå side om side på 360dp.
-                    modifier = Modifier.weight(1f)
+                    // 40dp holder værdien fast ved 1,0 og lader den vokse ved stor skrift; fill=false
+                    // lader den vige i en række, der er for smal til 2×48dp + 40dp (BUG-11).
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .widthIn(min = 40.dp)
                 )
                 IndustrialStepperButton(
                     Icons.Default.Add, onIncrease,

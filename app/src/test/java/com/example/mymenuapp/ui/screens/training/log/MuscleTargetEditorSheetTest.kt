@@ -197,7 +197,7 @@ class MuscleTargetEditorSheetTest {
         compose.onNodeWithContentDescription("Hide Chest on volume bar").assertExists()
     }
 
-    /** Værdien havde 32dp fast bredde og knækkede "20" til to tegn ved stor skrift. */
+    /** Værdien havde 32dp fast bredde og klippede "20" ved stor skrift. */
     @Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.5f)
     @Test
     fun `baseline 20 stays on one line at fontScale 1_5`() {
@@ -227,8 +227,8 @@ class MuscleTargetEditorSheetTest {
         assertFalse("$value må ikke ombrydes", layout.layoutInput.softWrap)
         assertFalse("$value må ikke klippes", layout.didOverflowWidth)
         assertTrue(
-            "værdien skal være mindst 48dp bred, var ${node.getUnclippedBoundsInRoot().width.value}",
-            node.getUnclippedBoundsInRoot().width.value >= 48f
+            "værdien skal være mindst 32dp bred, var ${node.getUnclippedBoundsInRoot().width.value}",
+            node.getUnclippedBoundsInRoot().width.value >= 32f
         )
     }
 }

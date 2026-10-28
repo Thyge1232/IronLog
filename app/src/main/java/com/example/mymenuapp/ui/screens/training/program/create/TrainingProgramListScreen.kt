@@ -684,7 +684,7 @@ private fun ProgramStatusPill(active: Boolean) {
     if (active) {
         Surface(
             color = MaterialTheme.colorScheme.secondaryContainer,
-            shape = RoundedCornerShape(14.dp)
+            shape = RoundedCornerShape(percent = 50)
         ) {
             Row(
                 modifier = Modifier
@@ -709,7 +709,7 @@ private fun ProgramStatusPill(active: Boolean) {
     } else {
         Surface(
             color = Color.Transparent,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(percent = 50),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
         ) {
             Box(

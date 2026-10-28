@@ -417,18 +417,19 @@ private fun FixedSchemeGroup(
             },
             content = if (currentPreset == ProgressionPreset.DOUBLE_PROGRESSION) {
                 {
-                    Row(
+                    // To kort à 2×48dp knapper kan ikke dele 360dp; stablet får hvert kort 276dp.
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 32.dp, end = 12.dp, bottom = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         IndustrialStepperCard(
                             label = "Min reps",
                             value = minReps.toString(),
                             onDecrease = { onRangeChange(minReps - 1, maxReps) },
                             onIncrease = { onRangeChange(minReps + 1, maxReps) },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                             decreaseEnabled = minReps > 1,
                             increaseEnabled = minReps < maxReps
                         )
@@ -437,7 +438,7 @@ private fun FixedSchemeGroup(
                             value = maxReps.toString(),
                             onDecrease = { onRangeChange(minReps, maxReps - 1) },
                             onIncrease = { onRangeChange(minReps, maxReps + 1) },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.fillMaxWidth(),
                             decreaseEnabled = maxReps > minReps,
                             increaseEnabled = maxReps < 30
                         )

@@ -27,12 +27,16 @@ class MuscleTargetEditorSheetScreenshotTest {
     val compose = createComposeRule()
 
     // Baselines pinned (not getDefaultTarget) so a default change cannot redraw the golden.
-    private fun show(dark: Boolean, hiddenMuscles: Set<MuscleGroup> = setOf(MuscleGroup.CALVES)) {
+    private fun show(
+        dark: Boolean,
+        hiddenMuscles: Set<MuscleGroup> = setOf(MuscleGroup.CALVES),
+        chestBaseline: Int = 12
+    ) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 MuscleTargetEditorSheet(
                     currentBaselines = mapOf(
-                        MuscleGroup.CHEST to 12,
+                        MuscleGroup.CHEST to chestBaseline,
                         MuscleGroup.BACK to 16,
                         MuscleGroup.SHOULDERS to 10,
                         MuscleGroup.QUADS to 10
@@ -65,5 +69,21 @@ class MuscleTargetEditorSheetScreenshotTest {
         show(dark = false, hiddenMuscles = setOf(MuscleGroup.CHEST))
 
         compose.onNodeWithContentDescription("Show Chest on volume bar").assertIsOff()
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.5f)
+    @Test
+    fun `muscle target 20 large font light`() {
+        show(dark = false, chestBaseline = 20)
+
+        captureScreenRoboImage("src/test/screenshots/muscle-target-20-large-font-light.png")
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.5f)
+    @Test
+    fun `muscle target 20 large font dark`() {
+        show(dark = true, chestBaseline = 20)
+
+        captureScreenRoboImage("src/test/screenshots/muscle-target-20-large-font-dark.png")
     }
 }

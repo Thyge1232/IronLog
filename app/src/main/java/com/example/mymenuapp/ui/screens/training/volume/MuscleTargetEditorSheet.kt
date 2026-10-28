@@ -297,7 +297,8 @@ fun MuscleTargetEditorSheet(
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.widthIn(min = 48.dp)
+                            // Tavlens 32dp er et minimum; bredden vokser med "20" ved stor skrift.
+                            modifier = Modifier.widthIn(min = 32.dp)
                         )
                         StepButton(
                             shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp),
