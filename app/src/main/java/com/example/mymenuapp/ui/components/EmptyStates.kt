@@ -31,6 +31,7 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetPadding
+import com.example.mymenuapp.ui.theme.SpacingLarge
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
 
@@ -54,7 +55,7 @@ fun EmptyStateCompact(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = SheetPadding, vertical = 24.dp),
+            .padding(horizontal = SheetPadding, vertical = SpacingLarge),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {

@@ -322,6 +322,8 @@ const val PlaceholderAlpha = 0.65f
 
 
 val ScreenPadding = 16.dp
+// DESIGN.md spacing.lg: luft over og under en tom-tilstand.
+val SpacingLarge = 24.dp
 val SheetPadding = 20.dp
 val EmptyStatePadding = 32.dp
 val BottomBarPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)

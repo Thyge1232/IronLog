@@ -307,7 +307,7 @@ internal class AiExportDataLoader(
                         ?: "Exercise ${slot.exerciseId}",
                     targetDisplay = resolveNextSessionTarget(
                         slot = slot,
-                        planned = lastPlannedByExercise[slot.exerciseId],
+                        planned = lastPlannedByExercise[slot.exerciseId]?.exercise,
                         periodization = periodization,
                         jsonParser = jsonParser
                     ),

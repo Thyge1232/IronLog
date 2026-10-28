@@ -355,7 +355,7 @@ fun ProgramBuilderContent(
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = LocalBottomBarPadding.current + 80.dp)
+                modifier = Modifier.padding(bottom = LocalBottomBarPadding.current + 16.dp)
             ) { data ->
                 Snackbar(
                     snackbarData = data,
