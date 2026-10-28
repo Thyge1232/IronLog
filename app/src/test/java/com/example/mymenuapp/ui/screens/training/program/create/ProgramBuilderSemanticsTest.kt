@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -279,6 +280,26 @@ class ProgramBuilderSemanticsTest {
     }
 
     @Test
+    fun `day actions are reachable from a visible overflow menu`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithTag(DayTabsMenuTag).performClick()
+
+        compose.onNodeWithText("Rename day").assertExists()
+    }
+
+    @Test
     fun `periodization sheet folds the next week into one line`() {
         compose.setContent {
             IronLogTheme {
@@ -298,7 +319,7 @@ class ProgramBuilderSemanticsTest {
         }
 
         compose.onAllNodesWithText("Volume target").assertCountEquals(1)
-        compose.onNodeWithText("Next · Accumulation week 3", substring = true).assertExists()
+        compose.onNodeWithText("Next: Accumulation, Week 3 of 4", substring = true).assertExists()
         compose.onNodeWithText("×1.40 · RPE 7.5 · 3 × 85%", substring = true).assertExists()
     }
 }

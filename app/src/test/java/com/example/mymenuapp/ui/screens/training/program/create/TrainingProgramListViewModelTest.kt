@@ -11,25 +11,18 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.Runs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
-/**
- * P-13: Rename lever i ⋮-menuen og skriver direkte til repository'et uden at gå
- * gennem ProgramBuilderScreen. Testene her dækker ViewModel-siden af den vej —
- * dialogens state-triade og den defensive navne-guard.
- *
- * CLAUDE.md regel #10: `init{}` collecter `getAllProgramsDaySummary()`. Uden en
- * RIGTIG Flow her (ikke en relaxed mock-Flow) kaster collect'en inde i
- * viewModelScope.launch, og fejlen dukker op som `UncaughtExceptionsBeforeTest`
- * i en HELT ANDEN testfil. Derfor stubbes den i @Before, for alle tests.
- */
+/** Rename-dialog og navne-guard. `getAllProgramsDaySummary` stubbes i @Before: en relaxed Flow kaster i init. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrainingProgramListViewModelTest {
 
@@ -86,6 +79,16 @@ class TrainingProgramListViewModelTest {
             assertNull(viewModel.uiState.value.showRenameForId)
             coVerify(exactly = 0) { repository.renameProgram(any(), any()) }
         }
+
+    @Test
+    fun `the list starts in loading state before the first emission`() {
+        val pendingRepository = mockk<TrainingProgramRepository>()
+        every { pendingRepository.getAllProgramsDaySummary() } returns emptyFlow()
+
+        val pendingViewModel = TrainingProgramListViewModel(pendingRepository)
+
+        assertTrue(pendingViewModel.uiState.value.isLoading)
+    }
 
     @Test
     fun `confirming a new name trims it, persists it and closes the dialog`() =

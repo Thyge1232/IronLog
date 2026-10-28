@@ -121,7 +121,9 @@ internal fun ExerciseSlotCard(
     val doubleMaxReps = doubleProgression?.maxReps ?: doubleMinReps + 4
 
     val blockLabel = remember(blockPreview) {
-        blockPreview?.let { "${it.blockType.stripCode} week ${it.weekInBlock}" }
+        blockPreview?.let {
+            "${it.blockType.stripCode}, Week ${it.weekInBlock} of ${it.blockType.maxWeeks}"
+        }
     }
     val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -246,6 +248,7 @@ internal fun ExerciseSlotCard(
             equipment = equipmentText(slot),
             dayName = dayName,
             blockPreview = blockPreview,
+            incrementKg = slot.preferredIncrementKg,
             minReps = doubleMinReps,
             maxReps = doubleMaxReps,
             onDoubleProgressionRange = onSetDoubleProgressionRange,
@@ -332,7 +335,7 @@ private fun ExerciseSlotEditSheet(
     onRemove: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val lockedSetsValue = backoffCount?.let { "1 + $it B" } ?: slot.sets
+    val lockedSetsValue = backoffCount?.let { backoffSetsText(slot.reps, it) } ?: slot.sets
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -375,20 +378,33 @@ private fun ExerciseSlotEditSheet(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ProgressionButton(preset = slot.progressionPreset, onClick = onEditPreset)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // #35-teksten kan ikke stå i en kvart bredde, så den låste celle fylder rækken.
+            if (setsLocked) {
                 SheetFieldCell(
                     label = "Sets",
                     value = lockedSetsValue,
-                    shape = fieldCellShape(0, 4),
-                    locked = setsLocked,
-                    onClick = { if (setsLocked) onShowSetsInfo() else onCellTap(SlotField.SETS) },
-                    onSwipeStep = if (setsLocked) null else ({ delta -> onSwipeStep(SlotField.SETS, delta) }),
-                    modifier = Modifier.weight(1f)
+                    shape = fieldCellShape(0, 1),
+                    locked = true,
+                    onClick = onShowSetsInfo,
+                    modifier = Modifier.fillMaxWidth()
                 )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val fieldCount = if (setsLocked) 3 else 4
+                if (!setsLocked) {
+                    SheetFieldCell(
+                        label = "Sets",
+                        value = slot.sets,
+                        shape = fieldCellShape(0, fieldCount),
+                        onClick = { onCellTap(SlotField.SETS) },
+                        onSwipeStep = { delta -> onSwipeStep(SlotField.SETS, delta) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
                 SheetFieldCell(
                     label = "Reps",
                     value = slot.reps,
-                    shape = fieldCellShape(1, 4),
+                    shape = fieldCellShape(if (setsLocked) 0 else 1, fieldCount),
                     onClick = { onCellTap(SlotField.REPS) },
                     onSwipeStep = { delta -> onSwipeStep(SlotField.REPS, delta) },
                     modifier = Modifier.weight(1f)
@@ -396,7 +412,7 @@ private fun ExerciseSlotEditSheet(
                 SheetFieldCell(
                     label = "kg",
                     value = slot.weight.ifEmpty { "-" },
-                    shape = fieldCellShape(2, 4),
+                    shape = fieldCellShape(if (setsLocked) 1 else 2, fieldCount),
                     placeholder = slot.weight.isEmpty(),
                     onClick = { onCellTap(SlotField.WEIGHT) },
                     onSwipeStep = { delta -> onSwipeStep(SlotField.WEIGHT, delta) },
@@ -405,7 +421,7 @@ private fun ExerciseSlotEditSheet(
                 SheetFieldCell(
                     label = "RPE",
                     value = slot.rpe,
-                    shape = fieldCellShape(3, 4),
+                    shape = fieldCellShape(if (setsLocked) 2 else 3, fieldCount),
                     onClick = { onCellTap(SlotField.RPE) },
                     onSwipeStep = { delta -> onSwipeStep(SlotField.RPE, delta) },
                     modifier = Modifier.weight(1f)
@@ -413,7 +429,7 @@ private fun ExerciseSlotEditSheet(
             }
             if (setsLocked && backoffCount != null && backoffCount > 0) {
                 Text(
-                    text = "Sets follow the block: ${blockLabel ?: "the block"} gives " +
+                    text = "Sets follow the block (${blockLabel ?: "the block"}): " +
                         (if (backoffCount == 1) "1 back-off" else "$backoffCount back-offs") +
                         ". Change Progression to Manual to set them yourself.",
                     style = MaterialTheme.typography.bodySmall,
@@ -481,9 +497,12 @@ private fun ProgressionButton(preset: ProgressionPreset, onClick: () -> Unit) {
     }
 }
 
+// #35: back-off-sættet er ét top-sæt plus strategiens back-offs (ProgressionEngine.topSetCount).
+internal fun backoffSetsText(reps: String, backoffCount: Int): String =
+    "1 × $reps + $backoffCount back-off"
+
 internal fun prescriptionText(slot: ExerciseSlotDraft, backoffCount: Int?): String {
-    // A back-off slot is one top set plus the strategy's back-offs (ProgressionEngine.topSetCount).
-    val sets = if (backoffCount != null) "1 top + $backoffCount B"
+    val sets = if (backoffCount != null) backoffSetsText(slot.reps, backoffCount)
     else "${slot.sets} × ${slot.reps}"
     val rpe = slot.rpe.takeIf { it.isNotBlank() }?.let { " ${formatRpeText(it)}" }.orEmpty()
     val load = slot.weight.takeIf { it.isNotBlank() }?.let { "$it kg" }
