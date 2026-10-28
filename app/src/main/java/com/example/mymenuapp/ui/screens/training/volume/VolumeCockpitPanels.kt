@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -54,7 +55,6 @@ import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -210,6 +210,34 @@ internal fun SupplierSetEditorSheet(
     }
 }
 
+/** Fase-badgen er information om blokken — ikke et valg. Der findes ingen valgt tilstand,
+ *  så den bærer den neutrale flade og det neutrale indhold fra `DESIGN.md`; valgt-fladens
+ *  blå `onPrimaryContainer` er forbeholdt en valgt chip (#34). */
+internal data class BlockPhaseBadgeVisual(val container: Color, val content: Color)
+
+@Composable
+internal fun blockPhaseBadgeVisual(): BlockPhaseBadgeVisual = BlockPhaseBadgeVisual(
+    container = MaterialTheme.colorScheme.surfaceContainerHigh,
+    content = MaterialTheme.colorScheme.onSurfaceVariant
+)
+
+@Composable
+private fun BlockPhaseBadge(label: String, modifier: Modifier = Modifier) {
+    val visual = blockPhaseBadgeVisual()
+    Surface(
+        color = visual.container,
+        contentColor = visual.content,
+        shape = RoundedCornerShape(50),
+        modifier = modifier
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}
+
 /** KPI-badgen er kun SUCCESS ved præcis match; enhver afvigelse er NEUTRAL. */
 internal fun kpiDiffRole(diff: Int): SignalRole =
     if (diff == 0) SignalRole.SUCCESS else SignalRole.NEUTRAL
@@ -263,17 +291,7 @@ internal fun KpiDashboard(
                 )
                 if (week.block == BlockType.PEAK || week.block == BlockType.DELOAD) {
                     Spacer(Modifier.height(8.dp))
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Text(
-                            text = if (week.block == BlockType.PEAK) "Taper" else "Deload",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
-                            color = SelectionBlueOnTint,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
+                    BlockPhaseBadge(label = if (week.block == BlockType.PEAK) "Taper" else "Deload")
                 }
             }
         }
