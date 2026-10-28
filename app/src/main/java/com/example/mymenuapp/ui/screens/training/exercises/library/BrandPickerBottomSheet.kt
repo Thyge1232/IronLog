@@ -97,7 +97,9 @@ internal fun BrandPickerBottomSheet(
     val variants = if (query.isBlank()) {
         group.variants
     } else {
-        group.variants.filter { it.exercise.brand?.contains(query.trim(), ignoreCase = true) == true }
+        group.variants.filter {
+            brandDisplayName(it.exercise.brand).contains(query.trim(), ignoreCase = true)
+        }
     }
 
     val modeHint = when {

@@ -202,7 +202,7 @@ class ExerciseLibraryViewModel @Inject constructor(
                     val q = query.trim()
                     val exercise = meta.exercise
                     exercise.name.contains(q, ignoreCase = true) ||
-                            exercise.brand?.contains(q, ignoreCase = true) == true ||
+                            brandDisplayName(exercise.brand).contains(q, ignoreCase = true) ||
                             exercise.equipment?.name?.contains(q, ignoreCase = true) == true ||
                             exercise.primaryMuscles.any { it.displayName().contains(q, ignoreCase = true) } ||
                             exercise.secondaryMuscles.any { it.displayName().contains(q, ignoreCase = true) }

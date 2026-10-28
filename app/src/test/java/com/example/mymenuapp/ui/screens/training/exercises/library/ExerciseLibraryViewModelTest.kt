@@ -239,6 +239,18 @@ class ExerciseLibraryViewModelTest {
     }
 
     @Test
+    fun `search matches the title-cased brand shown in the UI`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Chest Press", equipment = EquipmentType.MACHINE, brand = "HAMMER_STRENGTH")))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onSearchQueryChanged("Hammer Strength")
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.groupedExercises.values.flatten().size)
+    }
+
+    @Test
     fun `muscle and equipment filters combine with AND semantics`() = runTest(testDispatcher) {
         setUp(
             listOf(
