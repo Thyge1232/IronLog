@@ -35,7 +35,8 @@ data class ActiveInputTarget(
 class ProgramBuilderActions(
     val onBack: () -> Unit = {},
     val onUndo: () -> Unit = {},
-    val onSaveProgramFinal: () -> Unit = {},
+    val onConfirmRpeCustom: () -> Unit = {},
+    val onCancelRpeCustom: () -> Unit = {},
     val onProgramNameChange: (String) -> Unit = {},
     val onNameEditEnd: () -> Unit = {},
     val onPeriodizationEditClick: () -> Unit = {},
@@ -86,8 +87,8 @@ internal data class ProgramSnapshot(
     val restDaysPerRotation: Int
 )
 
-/** Which operation a RETRY action should repeat. A bare Boolean could not say. */
-enum class RetryAction { SAVE, REVERT }
+/** Which operation a RETRY action should repeat. */
+enum class RetryAction { SAVE }
 
 data class BuilderSnackbar(
     val message: String,
@@ -97,6 +98,13 @@ data class BuilderSnackbar(
 
 /** BLD-06: shared with the top bar, whose "Saving…" precedence must not drift from this constant. */
 internal const val SavingLabel = "Saving…"
+
+/** A block-synced slot asks before an RPE edit turns it into a custom prescription (#76). */
+data class PendingRpeCustom(
+    val dayId: Long,
+    val slotId: Long,
+    val opensInput: Boolean
+)
 
 data class ProgramBuilderUiState(
     val restDaysPerRotation: Int = -1,
@@ -108,8 +116,8 @@ data class ProgramBuilderUiState(
     val programName: String = "",
     val days: ImmutableList<WorkoutDayDraft> = persistentListOf(),
     val expandedDayId: Long? = null,
-    val isSaving: Boolean = false,
     val isLoading: Boolean = false,
+    val isNewProgram: Boolean = false,
     val canSave: Boolean = false,
     val isDirty: Boolean = false,
     val originalProgramId: Long? = null,
@@ -123,7 +131,8 @@ data class ProgramBuilderUiState(
     val hiddenMuscleGroups: Set<MuscleGroup> = emptySet(),
     val showVolumeCockpit: Boolean = false
 ) {
-    val isEditMode: Boolean get() = originalProgramId != null
+    // A new program keeps its create-mode chrome after autosave has given it an id.
+    val isEditMode: Boolean get() = !isNewProgram && originalProgramId != null
 }
 
 @Immutable
@@ -157,22 +166,25 @@ internal fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
     progressionScheme = s.progressionScheme, restDaysPerRotation = s.restDaysPerRotation
 )
 
-internal fun evaluateCanSave(name: String, days: List<WorkoutDayDraft>): Boolean =
-    name.isNotBlank() && days.isNotEmpty()
+internal fun evaluateCanSave(name: String): Boolean = name.isNotBlank()
 
 internal fun parseStrategy(json: Json, raw: String?): ProgressionStrategy? = raw
     ?.let { runCatching { json.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
 
+/** Keeps the Sets column and the strategy in step: one top set under back-offs, the total they produced when they go. */
 internal fun ExerciseSlotDraft.withSetsFromStrategy(
     json: Json,
     previousJson: String?
 ): ExerciseSlotDraft {
     val next = parseStrategy(json, progressionStrategyJson)
+    val previous = parseStrategy(json, previousJson)
+    val declaredSets = sets.toIntOrNull() ?: 1
     return when {
         ProgressionEngine.producesBackoffs(next) ->
-            copy(sets = ProgressionEngine.topSetCount(next, sets.toIntOrNull() ?: 1).toString())
+            copy(sets = ProgressionEngine.topSetCount(next, declaredSets).toString())
 
-        ProgressionEngine.producesBackoffs(parseStrategy(json, previousJson)) -> copy(sets = "1")
+        ProgressionEngine.producesBackoffs(previous) ->
+            copy(sets = ProgressionEngine.generatedSetCount(previous, declaredSets).toString())
 
         else -> this
     }
@@ -283,6 +295,8 @@ internal fun buildDayDrafts(
 ): ImmutableList<WorkoutDayDraft> = daysWithSlots.map { item ->
     val exerciseDrafts = item.slots.sortedBy { it.orderIndex }.map { slot ->
         val exercise = exerciseMap[slot.exerciseId]
+        // The stored row is already the builder's own output; re-deriving the sets here rewrote
+        // legacy counts on every open (R4:UX-013b).
         ExerciseSlotDraft(
             id = slot.id,
             exerciseId = slot.exerciseId,
@@ -303,7 +317,7 @@ internal fun buildDayDrafts(
             notes = slot.notes,
             preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
             primaryMuscles = exercise?.primaryMuscles ?: emptyList()
-        ).withSetsFromStrategy(json, previousJson = null)
+        )
     }
     WorkoutDayDraft(
         id = item.day.id,

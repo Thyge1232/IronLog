@@ -20,7 +20,6 @@ import java.time.LocalDate
 interface ProgramDao {
     // I ProgramDao.kt
 
-
     @Query("SELECT * FROM program_templates WHERE isActive = 1 LIMIT 1")
     fun getActiveProgramFlow(): Flow<ProgramTemplate?>
 
@@ -46,15 +45,21 @@ interface ProgramDao {
     data class ProgramSummary(
         @Embedded val program: ProgramTemplate,
         val dayNames: String?,
-        val daysCount: Int,                // COUNT(DISTINCT workout_day_templates.id) — SSOT dag-antal
+        val daysCount: Int,                // training days only; rest days excluded (R3:LOGIC-017c)
         val exerciseCount: Int,            // COUNT exercise_slots pr. program (via day)
         val lastTrainedDate: LocalDate?    // MAX(planned_workouts.scheduledDate) WHERE isCompleted=1; null = aldrig kørt
     )
     @Query("""
     SELECT 
         pt.*,
-        GROUP_CONCAT(wdt.name, ', ') as dayNames,
-        COUNT(DISTINCT wdt.id) as daysCount,
+        (SELECT GROUP_CONCAT(day_name, ', ')
+           FROM (SELECT name AS day_name
+                   FROM workout_day_templates
+                  WHERE programId = pt.id AND isRestDay = 0
+                  ORDER BY orderIndex)) as dayNames,
+        (SELECT COUNT(*)
+           FROM workout_day_templates
+          WHERE programId = pt.id AND isRestDay = 0) as daysCount,
         COALESCE((
             SELECT COUNT(*)
             FROM exercise_slots es
@@ -67,8 +72,6 @@ interface ProgramDao {
          WHERE w.programId = pt.id AND w.isCompleted = 1
         ) as lastTrainedDate
     FROM program_templates pt
-    LEFT JOIN workout_day_templates wdt ON pt.id = wdt.programId
-    WHERE pt.isDraft = 0
     GROUP BY pt.id
     ORDER BY pt.isActive DESC, pt.name ASC
 """)
@@ -81,31 +84,6 @@ interface ProgramDao {
     // Hjælpe-metode hvis vi kun skal bruge slots (bruges i import-motoren)
     @Query("SELECT * FROM exercise_slots WHERE workoutDayId = :dayId ORDER BY orderIndex ASC")
     suspend fun getSlotsForDaySync(dayId: Long): List<ExerciseSlot>
-
-
-
-    @Transaction
-    suspend fun saveFullProgram(
-        program: ProgramTemplate,
-        daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
-    ): Long {
-        // 1. Indsæt program (genererer ID hvis nyt)
-        val programId = insertProgram(program)
-
-        // 2. 🔥 DRÆB ZOMBIES MANUELT: Slet alle gamle dage for dette program.
-        // (Hvis slots har CASCADE til days, slettes de automatisk her.
-        // Hvis IKKE, skal du også lave en deleteExerciseSlotsByDayId).
-        deleteDaysByProgramId(programId)
-
-        // 3. Indsæt friske data
-        daysWithSlots.forEach { (dayTemplate, slots) ->
-            val dayId = insertWorkoutDay(dayTemplate.copy(id = 0, programId = programId))
-            val slotsWithCorrectId = slots.map { it.copy(id = 0, workoutDayId = dayId) }
-            insertExerciseSlots(slotsWithCorrectId)
-        }
-        return programId
-    }
-
 
 
     @Query("SELECT * FROM program_templates WHERE isDraft = 0 ORDER BY createdAt DESC")
@@ -136,7 +114,7 @@ interface ProgramDao {
     @Query("UPDATE program_templates SET isActive = 0")
     suspend fun clearAllActive()
 
-    @Query("UPDATE program_templates SET isActive = 1 WHERE id = :programId")
+    @Query("UPDATE program_templates SET isActive = 1, isDraft = 0 WHERE id = :programId")
     suspend fun setProgramActive(programId: Long)
 
     data class WorkoutDayWithSlots(
@@ -177,13 +155,10 @@ interface ProgramDao {
     suspend fun insertDay(day: WorkoutDayTemplate): Long
 
     @Insert
-    suspend fun insertSlot(slot: ExerciseSlot)
+    suspend fun insertSlot(slot: ExerciseSlot): Long
 
-    // Tilføj disse to hjælpefunktioner til DAO'en for at hente data synkront i transaktionen
     @Query("SELECT * FROM workout_day_templates WHERE programId = :programId")
     suspend fun getDaysForProgramSync(programId: Long): List<WorkoutDayTemplate>
-
-
 
     @Query("DELETE FROM workout_day_templates WHERE id = :id")
     suspend fun deleteDayById(id: Long)
@@ -197,25 +172,21 @@ interface ProgramDao {
     @Update
     suspend fun updateSlot(slot: ExerciseSlot)
 
-    // DEN NYE DIFF-ENGINE (Overskriv den gamle updateFullProgram)
+    /** Diffs the saved program against the stored one so ids survive; returns each day id with its slot ids. */
     @Transaction
     suspend fun updateFullProgram(
         program: ProgramTemplate,
         daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
-    ) {
+    ): List<Pair<Long, List<Long>>> {
         updateProgram(program)
 
         val currentDays = getDaysForProgramSync(program.id)
         val currentDayIds = currentDays.map { it.id }.toSet()
-
         val incomingDayIds = daysWithSlots.map { it.first.id }.filter { it > 0 }.toSet()
+        (currentDayIds - incomingDayIds).forEach { deleteDayById(it) }
 
-        val daysToDelete = currentDayIds - incomingDayIds
-        daysToDelete.forEach { deleteDayById(it) }
-
-        daysWithSlots.forEachIndexed { dayIndex, (dayTemplate, slots) ->
+        return daysWithSlots.mapIndexed { dayIndex, (dayTemplate, slots) ->
             val dayIdToUse = if (dayTemplate.id > 0) {
-                // Findes allerede -> Opdater
                 updateDay(dayTemplate.copy(programId = program.id, orderIndex = dayIndex))
                 dayTemplate.id
             } else {
@@ -225,17 +196,17 @@ interface ProgramDao {
             val currentSlots = getSlotsForDaySync(dayIdToUse)
             val currentSlotIds = currentSlots.map { it.id }.toSet()
             val incomingSlotIds = slots.map { it.id }.filter { it > 0 }.toSet()
+            (currentSlotIds - incomingSlotIds).forEach { deleteSlotById(it) }
 
-            val slotsToDelete = currentSlotIds - incomingSlotIds
-            slotsToDelete.forEach { deleteSlotById(it) }
-
-            slots.forEachIndexed { slotIndex, slot ->
+            val slotIds = slots.mapIndexed { slotIndex, slot ->
                 if (slot.id > 0) {
                     updateSlot(slot.copy(workoutDayId = dayIdToUse, orderIndex = slotIndex))
+                    slot.id
                 } else {
                     insertSlot(slot.copy(id = 0, workoutDayId = dayIdToUse, orderIndex = slotIndex))
                 }
             }
+            dayIdToUse to slotIds
         }
     }
 

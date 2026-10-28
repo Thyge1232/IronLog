@@ -49,7 +49,7 @@ fun jsonToPreset(
     blockType: BlockType,
     weekInBlock: Int
 ): ProgressionPreset {
-    if (json.isNullOrEmpty()) return ProgressionPreset.HIT_STANDARD
+    if (json.isNullOrEmpty()) return ProgressionPreset.NONE
     val strategy = try {
         jsonParser.decodeFromString<ProgressionStrategy>(json)
     } catch (e: Exception) {

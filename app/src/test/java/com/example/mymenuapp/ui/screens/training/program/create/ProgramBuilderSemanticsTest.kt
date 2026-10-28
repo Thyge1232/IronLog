@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import android.app.Application
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -297,6 +298,47 @@ class ProgramBuilderSemanticsTest {
         compose.onNodeWithTag(DayTabsMenuTag).performClick()
 
         compose.onNodeWithText("Rename day").assertExists()
+    }
+
+    @Test
+    fun `the header shows the save status instead of a save button`() {
+        // #76: the FAB went away; autosave reports itself in the header.
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState.copy(originalProgramId = 1L, lastSavedText = "Saved 07:24"),
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithText("Saved 07:24")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onAllNodesWithText("Save program").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the RPE question is shown over the builder`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions(),
+                    pendingRpeCustom = PendingRpeCustom(1L, 101L, opensInput = true)
+                )
+            }
+        }
+
+        compose.onNodeWithText("Use a custom RPE?").assertExists()
+        compose.onNodeWithText("Custom RPE").assertExists()
     }
 
     @Test
