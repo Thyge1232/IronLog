@@ -551,7 +551,7 @@ class AiExportViewModelTest {
         coEvery { programDao.getSlotById(21L) } returns slot
     }
 
-    private fun stubSwapImport() {
+    private fun stubSwapImport(extraOpenRow: PlannedExercise? = null) {
         val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
         val squatSlot = slot.copy(id = 23L, targetWeight = 150.0)
         val squat = openPlannedExercise.copy(id = 13L, targetWeight = 150.0)
@@ -561,7 +561,8 @@ class AiExportViewModelTest {
         every { exerciseRepository.allExercises } returns flowOf(
             listOf(Exercise(id = 7L, name = "Back Squat"), Exercise(id = 8L, name = "Front Squat"))
         )
-        coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns listOf(squat)
+        coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns
+            listOfNotNull(squat, extraOpenRow)
         coEvery { programDao.getSlotById(23L) } returns squatSlot
     }
 
@@ -713,6 +714,66 @@ class AiExportViewModelTest {
     }
 
     @Test
+    fun `an rpe-only target leaves the open sets' weight for coalesce`() {
+        stubAdjustTargetImport()
+
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","day":"Day 1","exercise":"Bench Press","targetRpe":8.0}]}"""
+        )
+        viewModel.parseImportedText()
+        viewModel.applySelectedActions()
+
+        coVerify {
+            workoutDao.updateOpenSetInputsForDay(
+                exerciseId = 7L,
+                dayId = 5L,
+                weight = null,
+                reps = 5,
+                rpe = 8.0f,
+                now = any()
+            )
+        }
+    }
+
+    @Test
+    fun `a weight-only target keeps the open row's rpe over the slot's`() {
+        stubAdjustTargetImport()
+        coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns
+            listOf(openPlannedExercise.copy(targetRpe = 6.5f))
+
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","day":"Day 1","exercise":"Bench Press","targetWeightKg":100.0}]}"""
+        )
+        viewModel.parseImportedText()
+        viewModel.applySelectedActions()
+
+        coVerify {
+            workoutDao.updateOpenSetInputsForDay(
+                exerciseId = 7L,
+                dayId = 5L,
+                weight = 100.0,
+                reps = 5,
+                rpe = 6.5f,
+                now = any()
+            )
+        }
+    }
+
+    @Test
+    fun `a swap turns every open row of the day into the new lift`() {
+        stubSwapImport(extraOpenRow = openPlannedExercise.copy(id = 14L, targetWeight = 140.0))
+
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"SWAP_EXERCISE","day":"Day 1","currentExercise":"Back Squat","replacementExercise":"Front Squat"}]}"""
+        )
+        viewModel.parseImportedText()
+        viewModel.applySelectedActions()
+
+        coVerify { loggingRepository.swapExerciseInWorkout(13L, 8L) }
+        coVerify { loggingRepository.swapExerciseInWorkout(14L, 8L) }
+    }
+
+    @Test
     fun `a swap drops the old lift's weight on the slot and in the open plan`() {
         stubSwapImport()
 
@@ -751,6 +812,7 @@ class AiExportViewModelTest {
         coVerify { workoutDao.deleteSetsByPlannedExercise(13L) }
         coVerify { workoutDao.insertSets(listOf(squatSet)) }
         coVerify { workoutDao.updatePlannedExercise(openPlannedExercise.copy(id = 13L, targetWeight = 150.0)) }
+        coVerify { programDao.restoreSlotTargets(23L, 150.0, 7.0f, 5, 3, 7L) }
     }
 
     @Test
