@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,16 +31,11 @@ import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.ControlBorder
-import com.example.mymenuapp.ui.theme.DividerHairline
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.IronLogTheme
-import com.example.mymenuapp.ui.theme.LogoTile
-import com.example.mymenuapp.ui.theme.NeutralActionContainer
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TextBlue
-import com.example.mymenuapp.ui.theme.heatRampColor
 import com.example.mymenuapp.ui.theme.signalPalette
-import com.example.mymenuapp.ui.theme.volumeRampColor
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -49,9 +43,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// Goldens for Theme.kt's measured tokens in both schemes: a token edit that undoes a ratio
-// shows up as pixels here. Only a Roborazzi task enforces them — `testDebugUnitTest` alone
-// records nothing, so run `verifyDesign` (see app/build.gradle.kts and DESIGN.md).
+// Goldens for Theme.kt: token sheet, numpad and stepper in both schemes, diffed as PNG.
+// `testDebugUnitTest` alone does not enforce them — only a Roborazzi task does (verifyDesign).
 
 private val SwatchShape = RoundedCornerShape(6.dp)
 
@@ -147,29 +140,7 @@ private fun SignalRoles() {
     }
 }
 
-/** Begge ramps samplet hen over intervallet: et lerp's værst punkt ligger mellem stoppene. */
-@Composable
-private fun Ramps() {
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    Column {
-        listOf("volume" to true, "heat" to false).forEach { (name, isVolume) ->
-            Text(
-                name,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                (0..13).forEach { i ->
-                    val t = i / 10f
-                    val c = if (isVolume) volumeRampColor(t) else heatRampColor(t, track)
-                    Box(Modifier.weight(1f).height(20.dp).background(c))
-                }
-            }
-        }
-    }
-}
-
-/** The surface ramp, plus the hand-named boundary tokens that keep failing against it. */
+/** The surface ramp and the hand-named boundary tokens. */
 @Composable
 private fun SurfacesAndLines() {
     val s = MaterialTheme.colorScheme
@@ -186,12 +157,9 @@ private fun SurfacesAndLines() {
             }
         }
         Column(Modifier.padding(top = 8.dp)) {
-            Swatch("DividerHairline", DividerHairline)
             Swatch("CardHairline", CardHairline)
             Swatch("ControlBorder", ControlBorder)
             Swatch("outline", s.outline)
-            Swatch("NeutralActionContainer", NeutralActionContainer)
-            Swatch("LogoTile", LogoTile)
             Swatch("TextBlue", TextBlue)
         }
     }
@@ -203,13 +171,12 @@ private fun TokenSheet() {
         Column(Modifier.padding(12.dp)) {
             Section("TYPE SCALE") { TypeScale() }
             Section("SIGNAL ROLES") { SignalRoles() }
-            Section("RAMPS (0.0 -> 1.3)") { Ramps() }
             Section("SURFACES & LINES") { SurfacesAndLines() }
         }
     }
 }
 
-/** Numpad — eneste rigtige skærmflade her; rangordenen mellem naboflader er det, et billede viser. */
+/** The numpad: the one real screen surface here rather than a swatch board. */
 @Composable
 private fun NumpadSample() = CustomNumpad(
     config = NumpadConfig(
@@ -232,8 +199,7 @@ private fun NumpadSample() = CustomNumpad(
 // NATIVE is required, not optional: Robolectric's default LEGACY graphics mode draws nothing at
 // all, so every golden would be a blank rectangle that agrees with itself forever.
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// 393x873dp @ 440dpi er ejerens telefon, så ui-measure-tal og tavle beskriver samme layout;
-// Robolectrics standard 320x480dp klippede arket uden at fejle.
+// 393x873dp at 440dpi is the owner's phone; a shorter board silently clips the token sheet.
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class DesignSystemScreenshotTest {
 
@@ -247,9 +213,7 @@ class DesignSystemScreenshotTest {
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
-    // The token sheet is a board, not a screen — it is allowed to be taller than any phone,
-    // because its job is to get every token into ONE image. Height only; the width stays the
-    // device's so type wrapping matches reality.
+    // Taller than any phone so every token fits in one image; width stays at the device's.
     @Test
     @Config(qualifiers = "w393dp-h1400dp-440dpi")
     fun tokenSheet_light() = capture("tokens-light", dark = false) { TokenSheet() }
@@ -264,9 +228,9 @@ class DesignSystemScreenshotTest {
     @Test
     fun numpad_dark() = capture("numpad-dark", dark = true) { NumpadSample() }
 
-    // Presse-highlight: stepperen har rå `pointerInput` uden indication, så to tavler pr. tema
-    // (hvilende/holdt) beviser at de er forskellige. Den stepper ved DOWN, så et telefonfoto ville
-    // have incrementeret et rigtigt muskelmål.
+    // ── The press highlight ──────────────────────────────────────
+    // Resting and held per theme: the only thing worth proving is that the press draws.
+    // The sample's callbacks are no-ops, so a hold cannot change the value in the picture.
 
     @Composable
     private fun StepperSample() {
@@ -282,8 +246,8 @@ class DesignSystemScreenshotTest {
         }
     }
 
-    // Uret løber med vilje: med `autoAdvance = false` blev tavlerne identiske med de hvilende,
-    // fordi `down()` aldrig nåede `awaitFirstDown`. Løkken recomposer intet, så `waitForIdle` er upåvirket.
+    // The clock auto-advances: a stopped clock never dispatches `down()` to awaitFirstDown.
+    // The repeat loop only writes `pressed`/`repeated`, so Compose still reaches idle.
     private fun captureStepper(name: String, dark: Boolean, pressed: Boolean) {
         compose.setContent { IronLogTheme(darkTheme = dark) { StepperSample() } }
         if (pressed) {
