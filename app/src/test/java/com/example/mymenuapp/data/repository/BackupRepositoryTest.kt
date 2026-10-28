@@ -304,6 +304,22 @@ class BackupRepositoryTest {
         assertDatabaseUntouched()
     }
 
+    /** An id 0 means "new row" in an older file; two of them must be renumbered, not read as duplicates. */
+    @Test
+    fun `two id-0 rows are renumbered instead of rejected as duplicates`() = runTest {
+        val payload = validPayload().copy(
+            exercises = listOf(Exercise(id = 0L, name = "Squat"), Exercise(id = 0L, name = "Bench"))
+        )
+        every { context.contentResolver.openInputStream(any()) } returns
+            Json.encodeToString(BackupPayload.serializer(), payload).byteInputStream()
+        coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertTrue("two id-0 rows must be renumbered: ${result.exceptionOrNull()}", result.isSuccess)
+        coVerify(exactly = 1) { backupDao.insertExercises(any()) }
+    }
+
     @Test
     fun `a negative row id is rejected before the database is touched`() = runTest {
         val payload = validPayload().copy(exercises = listOf(Exercise(id = -1L, name = "invalid")))
