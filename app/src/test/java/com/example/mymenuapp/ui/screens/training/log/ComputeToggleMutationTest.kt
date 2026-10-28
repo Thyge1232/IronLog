@@ -341,6 +341,10 @@ class ComputeToggleMutationTest {
             "a performed back-off is logged work",
             result.exercises.single().sets.any { it.id == 2001L }
         )
+        assertTrue(
+            "the unperformed preview leaves the state too",
+            result.exercises.single().sets.none { it.id == 2002L }
+        )
         assertTrue(result.backoffsToPersist.isEmpty())
     }
 
