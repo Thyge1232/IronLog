@@ -36,12 +36,6 @@ object CyclePlan {
         }
     }.mapIndexed { i, w -> w.copy(index = i) }
 
-    /** Bloksegmenter til strip-etiketter — afledt, ingen hardcodede indekser. */
-    val blockSegments: List<Pair<String, IntRange>> = BLOCK_ORDER.mapIndexed { bi, b ->
-        val start = BLOCK_ORDER.take(bi).sumOf { it.maxWeeks }
-        b.stripCode to (start until (start + b.maxWeeks))
-    }
-
     fun currentWeekIndex(blockType: BlockType, weekInBlock: Int): Int? =
         cycle.indexOfFirst { it.block == blockType && it.weekInBlock == weekInBlock }
             .takeIf { it >= 0 }

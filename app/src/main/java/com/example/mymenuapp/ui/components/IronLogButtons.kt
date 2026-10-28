@@ -108,7 +108,7 @@ internal fun IronLogPrimaryButton(
             softWrap = false,
             overflow = TextOverflow.Visible,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = 11.sp,
+                minFontSize = MaterialTheme.typography.labelMedium.fontSize,
                 maxFontSize = MaterialTheme.typography.labelLarge.fontSize
             )
         )
@@ -171,7 +171,7 @@ internal fun IronLogTertiaryButton(
             softWrap = false,
             overflow = TextOverflow.Visible,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = 11.sp,
+                minFontSize = MaterialTheme.typography.labelMedium.fontSize,
                 maxFontSize = MaterialTheme.typography.labelLarge.fontSize
             )
         )
