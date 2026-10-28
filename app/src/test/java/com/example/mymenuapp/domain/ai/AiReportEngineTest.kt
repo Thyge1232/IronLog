@@ -325,7 +325,7 @@ class AiReportEngineTest {
         ).first
 
         // The heaviest set of the session was dropped from the trend while the log printed it.
-        assertTrue(prompt.contains("Bench Press: 225.0 kg (single data point, no trend yet)"))
+        assertTrue(prompt.contains("Bench Press: 240.0 kg (single data point, no trend yet)"))
     }
 
     @Test
