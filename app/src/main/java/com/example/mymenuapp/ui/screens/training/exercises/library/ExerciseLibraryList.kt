@@ -101,11 +101,10 @@ internal fun LazyListScope.exerciseLibraryGroups(
                             onToggleFavorite = { viewModel.toggleFavorite(meta.exercise.id) },
                             onEdit = { onEditExerciseClick?.invoke(meta.exercise.id) ?: onExerciseClick(meta.exercise.id) },
                             onDelete = { viewModel.requestDelete(meta.exercise.id) },
-                            onLongClick = {
-                                if (!selectionMode && !isBatchAddMode) {
-                                    viewModel.startSelectionWithItem(meta.exercise.id)
-                                }
-                            },
+                            // Langt tryk starter kun multi-select hvor "Add (N)" faktisk tilføjer.
+                            onLongClick = if (isBatchAddMode) {
+                                { viewModel.startSelectionWithItem(meta.exercise.id) }
+                            } else null,
                             onClick = {
                                 if (isBatchAddMode || selectionMode) {
                                     viewModel.toggleExerciseSelection(meta.exercise.id)
@@ -143,7 +142,8 @@ fun ExerciseLibraryRow(
     onToggleFavorite: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onLongClick: () -> Unit,
+    /** Null når langt tryk ikke har en handling (fx browse-mode, hvor "Add (N)" er en no-op). */
+    onLongClick: (() -> Unit)?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSingleSelect: Boolean = false,
@@ -178,7 +178,12 @@ fun ExerciseLibraryRow(
         startPadding = ScreenPadding,
         minHeight = SetRowHeight,
         onClick = onClick,
-        onLongClick = { haptic.perform(TouchRole.GRAB); onLongClick() },
+        onLongClick = onLongClick?.let { callback ->
+            {
+                haptic.perform(TouchRole.GRAB)
+                callback()
+            }
+        },
         leading = {
             if (selectionMode) {
                 SelectionIndicator(isSelected = isSelected, isSingleSelect = isSingleSelect)
