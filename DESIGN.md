@@ -200,14 +200,14 @@ Fire bindinger gælder hele systemet: **én blå hue i to mætninger** (handling
 
 ## Colors
 Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColorScheme()`/`darkColorScheme()`.
-- **To blå roller (ejerordre #37):** `primary` = primær handling med **fuld mætning** (lys `#1560D0`, mørk `#4C9AFF`); `navigationBlue` = navigation og aktiv/valgt tilstand, **dæmpet** (lys `#2F5A86`, mørk `#9DBAD8`). Knap, FAB og CTA er `primary`; navigation er `navigationBlue` (`IronLogScaffold.kt:468-469`). Fane og aktiv række er ikke wired endnu. Rollerne må ikke byttes.
+- **To blå roller (ejerordre #37):** `primary` = primær handling med **fuld mætning** (lys `#1560D0`, mørk `#4C9AFF`); `navigationBlue` = navigation og aktiv/valgt tilstand, **dæmpet** (lys `#2F5A86`, mørk `#9DBAD8`). Knap, FAB og CTA er `primary`; navigation er `navigationBlue` (`IronLogScaffold.kt:587-589`). Rollerne må ikke byttes.
 - **Målt kontrast (WCAG 2.1):** `navigationBlue` som tekst/ikon 6,86:1 mod `surface` og 5,15:1 mod `surfaceContainerHighest` (lys), 9,17:1 / 6,06:1 (mørk) — ≥ 4,5:1. `primary` som flade 5,56:1 mod `surface` (lys) og 6,47:1 (mørk) — ≥ 3:1; tekst på `primary` er `onPrimary` 5,81:1 (lys) / 5,74:1 (mørk); `navigationBlue` på `secondaryContainer`-indikatoren i bundbjælken måler 5,28:1 (lys) / 6,13:1 (mørk).
 - **Grøn = fremgang:** `tertiary` = færdigt sæt, PR og positivt delta; tilbagegang vises neutralt, aldrig rødt. Grøn **tekst** under 18,66px bruger `onTertiaryContainer` (6,78:1 lys / 10,73:1 mørk på `surfaceContainer`), fordi `tertiary` kun måler 4,40:1 der; `tertiary` er flader, ikoner og store tal.
 - **Advarsel og fejl:** `warning`/`warningContainer` (udvidet rolle) kun ved reel risiko; `error`/`errorContainer` til fejl og slet.
 - **Destruktiv flade (#76):** `DestructiveFill` = `#C62828` lyst / `#EF5350` mørkt; `OnDestructiveFill` = `#FFFFFF` lyst / `#1C2026` mørkt. Mørkt måler 4,08:1 mod `surfaceContainerHigh` og 4,69:1 tekst.
 
 - **Flader:** baggrund = `surface`; kort = `surfaceContainer`; sæt-celler = `surfaceContainerHighest`; timer-bar = `surfaceContainerHigh`; `surfaceTint = Color.Transparent`, så dybde kommer fra trinnene alene. Kortet sætter `contentColor = onSurface`, fordi `surfaceVariant` og `surfaceContainer` er samme farve i begge temaer og ellers giver `contentColorFor` → `onSurfaceVariant`; kort mod skærmbaggrund måler 1,16:1 (lys) / 1,13:1 (mørk).
-**Signaltekst på `surface` = `signalPalette(role).base`:** `base` er tekstrollen (målt 10,37:1 WARNING / 10,86:1 DANGER mørk, 5,67:1 / 6,18:1 lys, alle ≥ 4,5:1); `onTint` er forbeholdt tekst på `tint`-fladen (`Theme.kt:422-448`).
+**Signaltekst på `surface` = `signalPalette(role).base`:** `base` er tekstrollen (målt 10,37:1 WARNING / 10,86:1 DANGER mørk, 5,67:1 / 6,18:1 lys, alle ≥ 4,5:1); `onTint` er forbeholdt tekst på `tint`-fladen (`Theme.kt:427-453`).
 
 - **Kanter:** `outline` til ringe, ikoner og kanter (≥ 3:1 mod fladen); `outlineVariant` kun til hairline-adskillelse.
 - **Blokke:** `primaryContainer` (Accumulation), `warningContainer` (Intensification), `errorContainer` (Peak), `tertiaryContainer` (Deload).
@@ -244,7 +244,7 @@ Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `I
 | Metadata | `IronLogSheetSubtitle` / `bodySmall` | `bodyMedium` / `bodySmall` 13/18, 500 | Sekundær metadata i `onSurfaceVariant`: tidligere vægt, tid, tællere | Tal der konkurrerer med sætværdien |
 
 - **Vægtregel:** 800 er kun sætværdi og timer; 650 er titler og labels; 500 er target, body og metadata. En tekst har præcis én rolle — vægt alene må ikke gøre metadata til en sætværdi.
-- **`IronLogCellValue`-forbrugere:** `CustomNumpad.kt:102`, `WorkoutSetRowComponents.kt:445-446`, `DesignSystemScreenshotTest.kt:138`; tokenet slettes ikke.
+- **`IronLogCellValue`-forbrugere:** `WorkoutSetRowComponents.kt:594-595`; tokenet slettes ikke.
 
 ## Motion
 Bevægelse følger M3s standardmotion-scheme som `spring`-specs i `ui/theme/Motion.kt` (dampingRatio / stiffness):

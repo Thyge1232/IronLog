@@ -319,9 +319,10 @@ frem for `libs.*` (Room, DataStore, Vico, reorderable, hilt-navigation-compose).
 
 **Egne tasks (begge i `app/build.gradle.kts`):**
 
-- **`verifyDesign`** = `designRules` + `verifyRoborazziDebug`. Den eneste task der faktisk
-  **sammenligner** goldens — `testDebugUnitTest` kører screenshot-testene, men `captureRoboImage`
-  er en no-op uden en Roborazzi-task i grafen, så en forældet golden består.
+- **`verifyDesign`** = `designRules` + `designRulesRatchetSelfTest` + `verifyRoborazziDebug` +
+  `checkAgentRulesSync` + `checkDesignSync` (`app/build.gradle.kts:138-148`). Den eneste task der
+  faktisk **sammenligner** goldens — `testDebugUnitTest` kører screenshot-testene, men
+  `captureRoboImage` er en no-op uden en Roborazzi-task i grafen, så en forældet golden består.
 - **`printTestCount`** — parser `app/build/test-results/`. Bevidst uden `dependsOn`; udskriver
   resultaternes alder. Under ~50 suites betyder det at sidste kørsel var filtreret.
 
