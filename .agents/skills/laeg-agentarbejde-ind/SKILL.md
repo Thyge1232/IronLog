@@ -45,6 +45,8 @@ Før sletning: `git status --short` i worktreen skal være tom, og reviewer-sess
 T=/c/Users/thyge/AppData/Local/Temp
 rm -f $T/mockk_boot*.jar $T/sqlite-*-sqlitejdbc.dll* $T/conscrypt_openjdk_jni-*.dll $T/kotlin-daemon.*.log
 find $T/claude/c--IronLog-IronLog-REDESIGN -mindepth 1 -maxdepth 1 -not -name "<denne sessions id>" -exec rm -rf {} +
+# opencode-agenternes kladdefiler: alt, når ingen af rundens sessioner kører; ellers kun filer > 30 min
+find $T/opencode -mindepth 1 -mmin +30 -exec rm -rf {} +
 ```
 
 ```bash
