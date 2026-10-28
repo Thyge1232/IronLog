@@ -43,18 +43,18 @@ Ejerens diagnose er rigtig: tekstrollerne er stærke, kontrolrollerne er underde
 
 | # | Emne | Review-ID | Dom | Rettelse |
 |---|---|---|---|---|
-| 1 | Kontrolgrænser | UI-23, UI-36, UI-43, B8-10, B8-14, B9-02 | sand | `ControlOutline`, tomt valgfelt, disabled Save, label-notch |
-| 2 | Dato- og statussprog | UI-09, B9-13 | sand visuel konflikt | ✓ kun gennemført; valgt = flade |
-| 3 | Muskelbar | UI-10, B9-17 | sand | 2×2-grid som C1 |
-| 4 | Numpad ved 640dp | UI-05, B3-05/09/10 | sand | auto-scroll aktiv række + assert |
-| 5 | Fast bund/FAB | UI-12/21/26/34/35, B4-11, B7-18, B11-02 | delvist sand | fælles footer-kant + list-inset |
-| 6 | Hierarki/primære handlinger | B6-02, B6-11, B13-02/04 | sand | én fyldt primær pr. skærm |
-| 7 | Stor tekst | UI-38, B10-15/16/17, B7-13 | sand | chips, header, datokolonne, cockpit |
-| 8 | Sparkline | UI-39, B10-01 | sand regression | egen skala + slutpunkt |
-| 9 | Farehandlinger | B2-09, B13-08/15, B8-16, B12-12 | delvist sand | `DestructiveFill`, overflow/væk fra tommelfingerzone |
-| 10 | Tom/loading | UI-32, B7-05/15, B8-05, B6-17 | delvist sand | skeleton + levende handling |
-| 11 | Dataærlighed | B4-10, B5-09, B11-01, B13-16/19, B12-01/05 | delvist sand | RPE-mangel, årstal, backup-alder |
-| 12 | Golden-bevis | B5-12, UI-45, UI-09 | testhuller | clock/assert, korrekt tema/fixture |
+| 1 | Kontrolgrænser | UI-23, UI-36, UI-43, B8-10, B8-14, B9-02 | sand | `ControlOutline`, tomt valgfelt, disabled Save, label-notch [LUKKET 2026-10-28] |
+| 2 | Dato- og statussprog | UI-09, B9-13 | sand visuel konflikt | ✓ kun gennemført; valgt = flade [LUKKET 2026-10-28] |
+| 3 | Muskelbar | UI-10, B9-17 | sand | 2×2-grid som C1 [LUKKET 2026-10-28] |
+| 4 | Numpad ved 640dp | UI-05, B3-05/09/10 | sand | auto-scroll aktiv række + assert [LUKKET 2026-10-28] |
+| 5 | Fast bund/FAB | UI-12/21/26/34/35, B4-11, B7-18, B11-02 | delvist sand | fælles footer-kant + list-inset [LUKKET 2026-10-28] |
+| 6 | Hierarki/primære handlinger | B6-02, B6-11, B13-02/04 | sand | én fyldt primær pr. skærm [LUKKET 2026-10-28] |
+| 7 | Stor tekst | UI-38, B10-15/16/17, B7-13 | sand | chips, header, datokolonne, cockpit [LUKKET 2026-10-28] |
+| 8 | Sparkline | UI-39, B10-01 | sand regression | egen skala + slutpunkt [LUKKET 2026-10-28] |
+| 9 | Farehandlinger | B2-09, B13-08/15, B8-16, B12-12 | delvist sand | `DestructiveFill`, overflow/væk fra tommelfingerzone [LUKKET 2026-10-28] |
+| 10 | Tom/loading | UI-32, B7-05/15, B8-05, B6-17 | delvist sand | skeleton + levende handling [LUKKET 2026-10-28] |
+| 11 | Dataærlighed | B4-10, B5-09, B11-01, B13-16/19, B12-01/05 | delvist sand | RPE-mangel, årstal, backup-alder [LUKKET 2026-10-28] |
+| 12 | Golden-bevis | B5-12, UI-45, UI-09 | testhuller | clock/assert, korrekt tema/fixture [LUKKET 2026-10-28] |
 
 ## 4. Handleplan
 
