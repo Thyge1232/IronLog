@@ -225,7 +225,7 @@ internal class AiExportDataLoader(
                     buildSplitDescription(days)
                 }
             splitCache = program.id to splitDesc
-            val nextSession = buildNextSession(program, workoutsForUi, exerciseLookup)
+            val nextSession = buildNextSession(program, now, exerciseLookup)
 
             AiReportEngine.ActiveProgramContext(
                 name = program.name,
@@ -263,7 +263,7 @@ internal class AiExportDataLoader(
     // function rather than re-deriving a weight of its own.
     private suspend fun buildNextSession(
         program: ProgramTemplate?,
-        history: List<WorkoutWithExercisesAndSetsManual>,
+        now: LocalDate,
         exerciseLookup: Map<Long, Exercise>,
     ): AiReportEngine.NextSession? {
         val programId = program?.id ?: return null
@@ -271,6 +271,14 @@ internal class AiExportDataLoader(
             trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
         }.filter { !it.day.isRestDay }
         if (days.isEmpty()) return null
+
+        // Its own window, not the export's: the target sits on the newest completed plan for the
+        // day, which outlives a one-week export. LOOKBACK_DAYS is also the rotation horizon below,
+        // so a plan older than it cannot be the one the lifter is rotating into.
+        val history = analyticsRepository.getCompletedWorkoutsAggregated(
+            now.minusDays(LOOKBACK_DAYS),
+            now
+        )
 
         val nextDayId = withContext(ioDispatcher) { loggingRepository.getNextScheduledDayId() }
         val day = days.firstOrNull { it.day.id == nextDayId } ?: days.first()
@@ -371,7 +379,7 @@ internal class AiExportDataLoader(
         if (trainingDays <= 0) return null
 
         val sessions = withContext(ioDispatcher) {
-            analyticsRepository.getCompletedSessionDays(programId, today.minusDays(120)).first()
+            analyticsRepository.getCompletedSessionDays(programId, today.minusDays(LOOKBACK_DAYS)).first()
         }
         if (sessions.isEmpty()) return null
 
@@ -394,6 +402,11 @@ internal class AiExportDataLoader(
             restDaysInList = restDaysInList,
             today = today
         )
+    }
+
+    private companion object {
+        /** Both the rotation anchor and the next-session plan must be found within this horizon. */
+        const val LOOKBACK_DAYS = 120L
     }
 }
 
