@@ -519,6 +519,44 @@ class SetRowAndStatusTest {
         }
     }
 
+    private fun renderPlaceholderCell(onCommit: (Double) -> Unit) {
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    SwipeAdjustCell(
+                        currentValue = 0.0,
+                        activeInputFlow = cellInput,
+                        setId = 1L,
+                        adjustType = AdjustType.WEIGHT,
+                        fallbackText = "0",
+                        isCompleted = false,
+                        modifier = Modifier.size(width = 96.dp, height = 56.dp),
+                        step = 2.5,
+                        targetValue = 140.0,
+                        onCommit = onCommit,
+                        onTap = {}
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `langt tryk uden traek gemmer ikke pladsholderen`() {
+        val committed = mutableListOf<Double>()
+        renderPlaceholderCell { committed += it }
+
+        compose.onNodeWithText("140").performTouchInput {
+            down(center)
+            advanceEventTime(1_000L)
+            up()
+        }
+        compose.waitForIdle()
+
+        assertTrue("langt tryk uden traek gemte $committed", committed.isEmpty())
+        compose.onNodeWithText("140").assertIsDisplayed()
+    }
+
     @Test
     fun `afbrudt traek gemmer ikke og ruller tilbage`() {
         val committed = mutableListOf<Double>()

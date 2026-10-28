@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
 import com.example.mymenuapp.ui.screens.training.log.AdjustType
+import com.example.mymenuapp.ui.screens.training.log.SetRoleLabel
 import com.example.mymenuapp.ui.screens.training.log.UnifiedSetRow
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -102,4 +103,64 @@ class WorkoutSetRowScreenshotTest {
 
     @Test
     fun `workout set row light`() = capture("workout-set-row-light", dark = false)
+
+    private val backoffSet = SetInput(
+        id = 3L,
+        plannedExerciseId = 1L,
+        setNumber = 2,
+        weight = 85.0,
+        reps = 6,
+        rpe = 7.0f,
+        isCompleted = false,
+        volume = 0.0,
+        estimated1RM = 0.0
+    )
+
+    private fun captureBackoff(name: String, dark: Boolean) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column(Modifier.padding(16.dp)) {
+                        UnifiedSetRow(
+                            set = backoffSet,
+                            isNextSet = true,
+                            activeInputFlow = closedInput,
+                            onToggleCompleted = {},
+                            onUpdateSet = { _, _, _ -> },
+                            onCellTap = { _, _ -> },
+                            onDelete = {},
+                            setRole = SetRoleLabel(title = "Back-off", subtitle = "set 2 · 85 %")
+                        )
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Test
+    fun `workout set row backoff light`() = captureBackoff("workout-set-row-backoff-light", dark = false)
+
+    @Test
+    fun `workout set row backoff dark`() = captureBackoff("workout-set-row-backoff-dark", dark = true)
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `workout set row backoff large font light`() =
+        captureBackoff("workout-set-row-backoff-large-font-light", dark = false)
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `workout set row backoff large font dark`() =
+        captureBackoff("workout-set-row-backoff-large-font-dark", dark = true)
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `workout set row backoff 2x light`() =
+        captureBackoff("workout-set-row-backoff-2x-light", dark = false)
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `workout set row backoff 2x dark`() =
+        captureBackoff("workout-set-row-backoff-2x-dark", dark = true)
 }
