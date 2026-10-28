@@ -290,8 +290,7 @@ internal fun buildDayDrafts(
     daysWithSlots: List<ProgramDao.WorkoutDayWithSlots>,
     exerciseMap: Map<Long, Exercise>,
     blockType: BlockType,
-    weekInBlock: Int,
-    json: Json
+    weekInBlock: Int
 ): ImmutableList<WorkoutDayDraft> = daysWithSlots.map { item ->
     val exerciseDrafts = item.slots.sortedBy { it.orderIndex }.map { slot ->
         val exercise = exerciseMap[slot.exerciseId]
@@ -310,10 +309,7 @@ internal fun buildDayDrafts(
                 Locale.US, blockType.weekConfig(weekInBlock).baseRpe
             ),
             progressionStrategyJson = slot.progressionStrategyJson,
-            progressionPreset = resolveProgressionPreset(
-                json, slot.progressionPreset, slot.progressionStrategyJson,
-                blockType, weekInBlock
-            ),
+            progressionPreset = ProgressionPreset.fromStored(slot.progressionPreset),
             notes = slot.notes,
             preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
             primaryMuscles = exercise?.primaryMuscles ?: emptyList()

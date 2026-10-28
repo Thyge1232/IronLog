@@ -34,7 +34,13 @@ enum class ProgressionPreset {
     STRAIGHT_SETS,
     NONE,
     CUSTOM,
-    DOUBLE_PROGRESSION
+    DOUBLE_PROGRESSION;
+
+    companion object {
+        /** NULL er kolonnens erklærede default, og en ukendt værdi må ikke stille blive CUSTOM. */
+        fun fromStored(raw: String?): ProgressionPreset =
+            entries.firstOrNull { it.name == raw?.trim() } ?: BLOCK_DEFAULT
+    }
 }
 
 /** Blok-default følger den valgte uge; CUSTOM og navngivne presets beholder deres egne tal. */

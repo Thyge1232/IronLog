@@ -378,10 +378,8 @@ class LoggingRepository @Inject constructor(
                     val strategy = slot.progressionStrategyJson?.let { parsedStrategies[it] }
 
                     val hasBackoffs = ProgressionEngine.producesBackoffs(strategy)
-                    val preset = slot.progressionPreset
-                        ?.let { runCatching { ProgressionPreset.valueOf(it) }.getOrNull() }
-
-
+                    // NULL/ukendt er kolonnens BLOCK_DEFAULT, så ugen ejer også næste pas' RPE.
+                    val preset = ProgressionPreset.fromStored(slot.progressionPreset)
 
 // Periodiseringen regulerer kun strategiens back-offs. Basis-sæt er brugerens
 // manuelle input og auto-skaleres ikke. Brugeren justerer selv ved deload/peak.
@@ -410,7 +408,7 @@ class LoggingRepository @Inject constructor(
                             targetWeight = baseWeight.takeIf { it > 0.0 },
                             notes = slot.notes ?: "",
                             progressionStrategyJson = slot.progressionStrategyJson,
-                            progressionPreset = slot.progressionPreset,
+                            progressionPreset = preset.name,
                             consecutiveFailures = matchedLastExercise?.consecutiveFailures ?: 0
                         )
                     )
@@ -419,8 +417,8 @@ class LoggingRepository @Inject constructor(
                         ?.nextSessionTargetReps
                         ?.takeIf { it > 0 }
                         ?: slot.targetReps
-                    // Owner #76/#2a: an explicit next-session RPE wins; otherwise the slot's
-                    // target, which the builder writes from the block's baseRpe.
+                    // Owner #76: an explicit next-session RPE wins; otherwise the slot's target,
+                    // which the builder writes from the block's baseRpe.
                     val progressionRpe = matchedLastExercise
                         ?.nextSessionTargetRpe
                         ?.takeIf { it > 0f }

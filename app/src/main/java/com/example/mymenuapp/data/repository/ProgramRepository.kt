@@ -73,9 +73,9 @@ class ProgramRepository @Inject constructor(
         }
     }
 
-    /** Moves the program to [blockType] week [weekInBlock]; only BLOCK_DEFAULT slots follow the
-     *  week, and open planned rows are rewritten in the same transaction so the next session
-     *  neither inherits the old RPE nor loses the back-off sets it had. */
+    /** Moves the program to [blockType] week [weekInBlock]; BLOCK_DEFAULT slots follow the week,
+     *  and a NULL column is that default too. Open planned rows are rewritten in the same
+     *  transaction so the next session neither inherits the old RPE nor loses its back-off sets. */
     suspend fun advanceProgramToWeek(
         program: ProgramTemplate,
         blockType: BlockType,
@@ -93,7 +93,10 @@ class ProgramRepository @Inject constructor(
             val config = blockType.weekConfig(weekInBlock)
             programDao.getDaysForProgramSync(program.id).forEach { day ->
                 programDao.getSlotsForDaySync(day.id)
-                    .filter { it.progressionPreset == ProgressionPreset.BLOCK_DEFAULT.name }
+                    .filter {
+                        ProgressionPreset.fromStored(it.progressionPreset) ==
+                            ProgressionPreset.BLOCK_DEFAULT
+                    }
                     .forEach { slot ->
                         val targets = BlockWeekSync.targetsFor(
                             currentSets = slot.targetSets,

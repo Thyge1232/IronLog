@@ -15,6 +15,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
@@ -26,7 +27,6 @@ import com.example.mymenuapp.domain.ai.WorkoutWithExercisesAndSetsManual
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.log.adjustStrategyForBlock
 import com.example.mymenuapp.ui.screens.training.log.buildTargetDisplay
-import com.example.mymenuapp.ui.screens.training.program.create.resolveProgressionPreset
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -402,13 +402,7 @@ internal fun resolveNextSessionTarget(
     periodization: ProgramPeriodization,
     jsonParser: Json,
 ): String? {
-    val preset = resolveProgressionPreset(
-        jsonParser = jsonParser,
-        storedPreset = slot.progressionPreset,
-        strategyJson = slot.progressionStrategyJson,
-        blockType = periodization.blockType,
-        weekInBlock = periodization.weekInBlock
-    )
+    val preset = ProgressionPreset.fromStored(slot.progressionPreset)
     val strategy = parseRpeAuto(slot.progressionStrategyJson, jsonParser)
         ?.let { adjustStrategyForBlock(it, periodization, preset) }
     return buildTargetDisplay(
