@@ -8,11 +8,11 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-10-28 (fase 1b) | **1643** | 165 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren @ `378eb410` efter k-cleanup, k-ai, k-builder, k-session (#78; −11 med død kode, +10 nye; `failures=0 errors=0 skipped=0`; 0 ændrede goldens) |
 | 2026-10-28 (fase 1 optaget) | **1644** | 166 | `./gradlew recordRoborazziDebug` + `testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren @ `1980903b` efter fix-golden-wraps (`failures=0 errors=0 skipped=0`; 141 tavler optaget: 131 ændrede + 10 nye → 0 af 200; `verifyDesign` grøn) |
 | 2026-10-28 (fase 1 + fix) | **1644** | 166 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren efter fix-volume (#77), fix-comp, fix-volume-rot @ `53441b7c` (`failures=135 errors=0`, alle 135 Roborazzi: 125 ændrede + 10 nye; 0 unit-fejl; `verifyDesign` ikke nået, da testDebugUnitTest er rød) |
 | 2026-10-28 (bølge 2) | **1446** | 152 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` + `recordRoborazziDebug` + `verifyRoborazziDebug` | Orkestratoren efter 33 grene (bølge 2; +142 mod 1304; `failures=0 errors=0 skipped=0`; 156 tavler optaget: 127 ændrede + 29 nye → 0 af 190; `designRules` 32 linjer mod baseline 66) |
 | 2026-10-26 (bølge 6–7) | **1304** | 135 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount` + `recordRoborazziDebug` + `verifyRoborazziDebug printTestCount` | Orkestratoren efter 6 grene (bølge 6–7; +19 mod 1285; `failures=0 errors=0`; 35 tavler optaget: 27 ændrede + 8 nye → 0 af 161; `ScreenHeaderAdoptionTest` havde to forkerte stier og blev rettet). |
-| 2026-10-26 (bølge 5) | **1285** | 128 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount` + `recordRoborazziDebug` + `verifyRoborazziDebug printTestCount` | Orkestratoren efter 6 grene (bølge 5; +14 mod 1271; `failures=0 errors=0 skipped=0`; 33 tavler optaget: 29 ændrede + 4 nye → 0 af 153; to compile-fejl fra `onNode`-import rettet før porten). |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
