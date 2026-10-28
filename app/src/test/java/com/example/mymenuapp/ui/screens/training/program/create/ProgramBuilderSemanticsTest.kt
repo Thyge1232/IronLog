@@ -298,7 +298,7 @@ class ProgramBuilderSemanticsTest {
         }
 
         compose.onAllNodesWithText("Volume target").assertCountEquals(1)
-        compose.onNodeWithText("Next · Accumulation week 3", substring = true).assertExists()
+        compose.onNodeWithText("Next: Accumulation, Week 3 of 4", substring = true).assertExists()
         compose.onNodeWithText("×1.40 · RPE 7.5 · 3 × 85%", substring = true).assertExists()
     }
 }
