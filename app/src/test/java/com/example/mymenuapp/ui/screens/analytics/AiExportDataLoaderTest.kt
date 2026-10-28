@@ -75,7 +75,9 @@ class AiExportDataLoaderTest {
         window: Pair<LocalDate, LocalDate>,
         today: LocalDate,
         trendPoints: List<Pair<LocalDate, Double>> = emptyList(),
-    ): Loaded = runTest {
+    ): Loaded {
+        var result: Loaded? = null
+        runTest {
         val reportWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
         val trendWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
 
@@ -117,7 +119,9 @@ class AiExportDataLoaderTest {
             cachedSplitProgramId = null,
         )
 
-        Loaded(data, reportWindows.single(), trendWindows.single())
+        result = Loaded(data, reportWindows.single(), trendWindows.single())
+        }
+        return checkNotNull(result)
     }
 
     @Test
