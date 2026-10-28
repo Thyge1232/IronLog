@@ -35,8 +35,9 @@ android {
 
     sourceSets {
         getByName("androidTest").assets.srcDirs("$projectDir/schemas")
-        // MigrationTest kører på JVM (Robolectric) og læser skema-JSON fra assets.
-        getByName("test").assets.srcDirs("$projectDir/schemas")
+        // Robolectric læser app-variantens merged assets (AGP kopierer debug-assets til unit test);
+        // test-assets bliver ikke flettet ind, så skema-JSON skal ligge i debug.
+        getByName("debug").assets.srcDirs("$projectDir/schemas")
     }
 
     buildTypes {
