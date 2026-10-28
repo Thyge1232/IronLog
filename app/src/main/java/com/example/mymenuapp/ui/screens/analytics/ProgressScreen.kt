@@ -87,8 +87,6 @@ import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
-import com.example.mymenuapp.ui.theme.signalPalette
-import com.example.mymenuapp.ui.theme.signalRoleForDelta
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -512,15 +510,14 @@ private fun KeyLiftRowItem(row: KeyLiftRow) {
                     )
                 }
                 trend.delta?.let { delta ->
-                    val deltaRole = signalRoleForDelta(delta.toDouble())
                     Text(
                         text = formatDeltaKg(delta),
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.SemiBold,
-                        color = if (deltaRole == SignalRole.SUCCESS) {
+                        color = if (deltaSignalRole(delta) == SignalRole.SUCCESS) {
                             MaterialTheme.colorScheme.onTertiaryContainer
                         } else {
-                            signalPalette(deltaRole).base
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
                         maxLines = 1
                     )
@@ -811,6 +808,10 @@ private fun bodyweightSub(weighIns: List<Float>, weeks: Int): String =
     } else {
         "kg"
     }
+
+/** Progression may be green; a regression is neutral, never a danger signal (DESIGN.md:206). */
+internal fun deltaSignalRole(delta: Float): SignalRole =
+    if (delta > 0f) SignalRole.SUCCESS else SignalRole.NEUTRAL
 
 /** Delta i kg: "±0 kg" ved nul som på tavlen, ellers fortegn med ægte minus (B10-P2-6). */
 private fun formatDeltaKg(delta: Float): String =

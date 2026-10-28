@@ -24,8 +24,10 @@ import com.example.mymenuapp.ui.screens.analytics.KeyLiftRow
 import com.example.mymenuapp.ui.screens.analytics.LogBodyweightSheet
 import com.example.mymenuapp.ui.screens.analytics.PrRow
 import com.example.mymenuapp.ui.screens.analytics.ProgressContent
+import com.example.mymenuapp.ui.screens.analytics.deltaSignalRole
 import com.example.mymenuapp.ui.screens.analytics.sparklineFractions
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.example.mymenuapp.ui.theme.SignalRole
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -264,6 +266,13 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithText("Overhead Press").assertExists()
         compose.onNodeWithContentDescription("No e1RM for Overhead Press").assertExists()
         compose.onNodeWithText("0 kg").assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress regression is neutral, not a danger signal`() {
+        assertEquals(SignalRole.SUCCESS, deltaSignalRole(2.5f))
+        assertEquals(SignalRole.NEUTRAL, deltaSignalRole(0f))
+        assertEquals(SignalRole.NEUTRAL, deltaSignalRole(-2.5f))
     }
 
     @Test
