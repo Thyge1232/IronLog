@@ -43,6 +43,14 @@
 - [LUKKET 2026-10-28 — `5ffe042a`; PASS] `keylift`: R2 STATE-05 fravalg/hurtige tryk; 3 filer, 159 linjer, 5 tests.
 - [LUKKET 2026-10-28 — `3398f69d`; PASS] `edit-exercise`: R2 STATE-01 genskabelse; 2 filer, 190 linjer, 3 tests.
 - [LUKKET 2026-10-28 — `7b172875`; PASS] `numpad-ghost`: R2 BUG-02/03/10; 6 filer, 267 linjer, 6 tests.
+- [LUKKET 2026-10-28 — `e70ed01f`; PASS] `timer-service`: R2 BUG-13/R1 STATE-03/04/05; 9 filer, 153 linjer.
+- [LUKKET 2026-10-28 — `91b28d5c`; PASS] `calendar-state`: R2 STATE-03/R1 STATE-10/R2 BUG-08; 5 filer, 281 linjer, 2 nye testklasser.
+- [LUKKET 2026-10-28 — `eff5003f`; PASS] `program-undo`: R2 DATA-01/STATE-02; 4 filer, 294 linjer, 12 tests.
+
+## Kandidater fra reviews (bygges i fase 2)
+
+- `backoff-retick`: `WorkoutSessionLogic.kt:118-119` + `WorkoutSessionSets.kt:88-89` — re-tick af topsæt med gennemført backoff sletter DB-rækken, mens state beholder den; addSet kan give to sæt samme nummer.
+- `builder-race`: `ProgramBuilderViewModel.kt:1013-1016` — `remapUndoSnapshots` muterer `ArrayDeque` fra `ioDispatcher`, mens `pushUndo`/`undo` kører på main.
 
 ## Fravalg og næste
 
