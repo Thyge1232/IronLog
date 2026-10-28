@@ -30,6 +30,13 @@
 | `timer-service` | `TimerManager.kt`, `WorkoutTimerService.kt`, `WorkoutSessionFinish.kt`, `WorkoutSessionToggle.kt`, `IronLogScaffold.kt`, `AndroidManifest.xml` + tests | `testDebugUnitTest --tests "*TimerManagerTest"`; `grep` 0 `startService(skipIntent)` |
 | `migration-seq` | `Migration_39_40.kt`, `MigrationTest.kt` | `assembleDebug`; migrationstest (JVM hvis muligt, ellers `androidTest` med grund) |
 
+## Fase 2a — verificeret før det fulde register
+
+| Branch | Fund | Dom/bevis | Rettelse |
+|---|---|---|---|
+| `pr-join` | R2 BUG-04 | sandt nu: `WorkoutExerciseSetJoin.kt:20-23` non-null `Long`; `AnalyticsRepository.kt:112` elvis er død | `pe.*` nullable; filtrér null i Analytics og CSV |
+| `calendar-state` | R2 STATE-03, R1 STATE-10 | sandt nu: `WorkoutCalendarScreen.kt:262-270` blander `rememberSaveable` og `remember` | `rememberSaveable` for dato/mode; test efter genskabelse |
+
 ## Fravalg og næste
 
 - **Fase 2** åbnes først, når det fulde register foreligger. Den tager de resterende P1-fund (uge-skift, PR-join, AI-patch, EditExercise/caches, kalender, KeyLift, formatWeight, layout, program-builder-state).
