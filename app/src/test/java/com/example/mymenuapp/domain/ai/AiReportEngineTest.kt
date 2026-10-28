@@ -272,6 +272,36 @@ class AiReportEngineTest {
     }
 
     @Test
+    fun `data quality counts the sets the set log prints, not the warm-ups`() {
+        val prompt = engine.generatePrompt(
+            workouts = listOf(
+                workoutWith(
+                    date = LocalDate.parse("2026-07-14"),
+                    exerciseName = "Bench Press",
+                    strategyJson = null,
+                    preset = null,
+                    sets = listOf(
+                        loggedSet(1, 40.0, 5, null),
+                        loggedSet(2, 50.0, 5, null),
+                        loggedSet(3, 140.0, 5, 8.0f),
+                        loggedSet(4, 140.0, 5, 8.0f),
+                        loggedSet(5, 140.0, 5, 8.0f)
+                    )
+                )
+            ),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Program_CTX)),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        // 40 and 50 kg sit under 40% of the 140 kg top set, so the log prints three sets. DATA
+        // QUALITY counted all five and scored the RPE share against the warm-ups.
+        assertTrue(prompt.contains("3x 140 kg × 5"))
+        assertTrue(prompt.contains("Sets logged: 3"))
+        assertTrue(prompt.contains("Sets with RPE: 3/3 (100%)"))
+    }
+
+    @Test
     fun `a completed back-off the app generated still sets the trend`() {
         val prompt = engine.generatePrompt(
             workouts = listOf(
