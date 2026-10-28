@@ -116,10 +116,11 @@ fun DateStrip(
                         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
                     ) {
                         // Valgt = flade + 1dp SelectedOutline; ✓ kun for gennemførte pas (#64, #76).
+                        // labelMedium er 650 i temaet (DESIGN.md:233), så "Today" bæres af farven
+                        // alene — en vægtgren her ville være identisk i begge ben.
                         Text(
                             text = if (isToday) "Today" else date.format(DATE_STRIP_DAY_FORMATTER),
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isToday) FontWeight(650) else null,
                             color = if (isToday) scheme.primary else scheme.onSurfaceVariant
                         )
                         Box(
