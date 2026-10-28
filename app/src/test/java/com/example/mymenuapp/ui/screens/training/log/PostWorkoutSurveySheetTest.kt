@@ -60,7 +60,7 @@ class PostWorkoutSurveySheetTest {
         assertEquals(before.top.value, deselected.top.value, 0.5f)
     }
 
-    /** B5-06/#70: den valgte flise rammes af SelectedOutline, ikke af containerfylden. */
+    /** B5-06/#70: den valgte flise rammes af SelectedOutline, ikke af containerfylden (`secondaryContainer`, #51). */
     @Test
     fun `the selected cell border is the selected outline`() {
         var border: BorderStroke? = null
@@ -70,7 +70,7 @@ class PostWorkoutSurveySheetTest {
             IronLogTheme {
                 border = segmentCellBorder(isSelected = true)
                 primary = MaterialTheme.colorScheme.primary
-                container = MaterialTheme.colorScheme.primaryContainer
+                container = MaterialTheme.colorScheme.secondaryContainer
             }
         }
 

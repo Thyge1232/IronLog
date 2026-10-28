@@ -560,7 +560,7 @@ internal fun BottomNavBar(
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = navigationBlue,
                     selectedTextColor = navigationBlue,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                    indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )

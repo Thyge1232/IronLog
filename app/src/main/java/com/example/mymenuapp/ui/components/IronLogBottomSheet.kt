@@ -56,7 +56,6 @@ import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectedOutline
-import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetGutter
 import com.example.mymenuapp.ui.theme.SheetScrim
@@ -177,13 +176,13 @@ internal fun IronLogSelectableRow(
 ) {
     val haptic = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
-    val contentColor = if (selected) SelectionBlueOnTint else colors.onSurface
+    val contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(SheetSectionShape)
-            .background(if (selected) colors.primaryContainer else Color.Transparent)
+            .background(if (selected) colors.secondaryContainer else Color.Transparent)
             .then(
                 if (selected) {
                     Modifier.border(BorderStroke(1.dp, SelectedOutline), SheetSectionShape)
@@ -214,7 +213,7 @@ internal fun IronLogSelectableRow(
                 Text(
                     text = supportingText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (selected) SelectionBlueOnTint else colors.onSurfaceVariant
+                    color = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant
                 )
             }
         }
@@ -223,7 +222,7 @@ internal fun IronLogSelectableRow(
             Icon(
                 imageVector = Lucide.Check,
                 contentDescription = null,
-                tint = SelectionBlueOnTint,
+                tint = colors.onSecondaryContainer,
                 modifier = Modifier.size(20.dp)
             )
         }
