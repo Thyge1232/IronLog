@@ -311,6 +311,7 @@ class AnalyticsViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         assertFalse(vm.uiState.value.loadFailed)
+        assertFalse(vm.uiState.value.isLoading)
     }
 
     @Test

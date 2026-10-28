@@ -350,6 +350,7 @@ class AnalyticsViewModel @Inject constructor(
                     )
                 }.sortedBy { it.name }
                 _uiState.update { it.copy(loadFailed = false) }
+                clearLoadingWhenStatsEmitted()
             } catch (e: Exception) {
                 Log.e("Analytics", "Failed to load exercises", e)
                 _uiState.update { it.copy(loadFailed = true, isLoading = false) }
