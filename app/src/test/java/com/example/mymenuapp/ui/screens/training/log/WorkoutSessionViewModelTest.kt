@@ -154,6 +154,20 @@ class WorkoutSessionViewModelTest {
     }
 
     @Test
+    fun `deleting a workout still drops the label the page put there`() {
+        val day = LocalDate.of(2026, 10, 20)
+        pageLoader.givePage(testPage(day))
+        viewModel.preloadDates(setOf(day))
+        settle()
+        assertEquals(DayLabel("PUSH", isCompleted = false), viewModel.state.value.dayLabels[day])
+
+        viewModel.deleteWorkout(day)
+        settle()
+
+        assertNull(viewModel.state.value.dayLabels[day])
+    }
+
+    @Test
     fun `resume drops off-screen pages and rebuilds the visible one from the database`() {
         val day = LocalDate.of(2026, 3, 4)
         val offScreen = day.minusDays(5)
