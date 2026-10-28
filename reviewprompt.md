@@ -14,41 +14,38 @@ Du er et uafhængigt, tværfagligt ekspertpanel inden for:
 
 ---
 
-## 2. KRITISK KILDEAFGRÆNSNING — KUN REDESIGN-KODEN (`E:/ironlog-redesign`)
+## 2. KILDEAFGRÆNSNING — KUN REDESIGN-KODEN
 
-> **ADVARSEL — FORKERT WORKTREE = UGYLDIGT REVIEW:**
-> - `E:/Ironlog` er `main` (den **gamle** app). Læs **ALDRIG** filer eller billeder fra `E:/Ironlog`.
-> - **AL analyse skal udelukkende læse fra `E:/ironlog-redesign/`** (gren `redesign`, `applicationId = com.example.ironlog.redesign`).
+Repo-roden er `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`, `applicationId = com.example.ironlog.redesign`). Alle stier nedenfor er relative til roden. Læs ikke andre kopier af projektet.
 
-### Dine 2 eneste tilladte kilder i `E:/ironlog-redesign/`:
+### Dine 3 tilladte kilder:
 
-1. **VISUELT UI → De 137 Roborazzi Goldens (`app/src/test/screenshots/*.png`):**
-   - Indeholder både `-light.png` og `-dark.png` for skærme, tilstande (tom, loading, aktiv, kollapset, large-font), bottom sheets, dialoger og enkeltkomponenter.
-   - Se screenshot-testene i `E:/ironlog-redesign/app/src/test/java/com/example/mymenuapp/screenshots/` og `.../ui/screens/**/screenshots/` for at se præcis hvilke testdata og states hvert golden-billede er genereret med.
-   - **Vigtigt om helskærms-kontekst vs. crops:** Flere goldens renderer skærmindholdet eller en enkelt bar isoleret (`k1-datestrip-*`, `k1-musclebar-*`, `k1-resttimer-*`, `nav-bottom-*`, `nav-topbar-*`, `workout-session-*`). Du **skal** sammenholde dem med `nav/IronLogScaffold.kt`, `nav/ScaffoldBars.kt` og `ui/screens/training/log/WorkoutCalendarScreen.kt` for at vurdere, hvordan topbar, datostribe, muskelbar, hviletimer og bundnavigation stabler sig på en rigtig telefon — og hvor meget reel vertikal plads der er tilbage til indholdet.
+1. **VISUELT UI → Roborazzi-goldens (`app/src/test/screenshots/*.png`):**
+   - Ca. 190 billeder (≈100 tilstande × `-light`/`-dark`, heraf en række `*-large-font-*`). Tæl selv; tallet ændrer sig.
+   - Screenshot-testene i `app/src/test/java/com/example/mymenuapp/screenshots/` og `.../ui/screens/**/screenshots/` viser præcis hvilke testdata og tilstande hvert billede er lavet med.
+   - **Goldens viser testdata, ikke ejerens data:** Før du kalder et tal, et navn eller en tom flade for en fejl, så slå op i testens fixture, om det er appen eller testdataene, der er forkerte. Fund, der kun skyldes fixture, mærkes `Testdata` (se §3).
+   - **Helskærm vs. udsnit:** Flere goldens renderer en enkelt bar eller kun skærmindholdet (`k1-datestrip-*`, `k1-musclebar-*`, `k1-resttimer-*`, `nav-bottom-*`, `nav-topbar-*`, `workout-session-*`). Sammenhold dem med `nav/IronLogScaffold.kt`, `nav/ScaffoldBars.kt` og `ui/screens/training/log/WorkoutCalendarScreen.kt` for at regne ud, hvordan barerne stabler sig på en rigtig telefon, og hvor meget lodret plads der er tilbage til indholdet.
 
 2. **FORRETNINGSLOGIK, FLOWS OG STYLING → Kildekoden (`app/src/main/java/com/example/mymenuapp/`):**
-   - **Navigation & Skal (`nav/`):** `BottomNavDestination.kt` (4 bundfaner: **Today · Program · Exercises · Progress**), `TrainingProgramNavHost.kt`, `IronLogScaffold.kt`, `ScaffoldBars.kt`.
-   - **Today / Log (`ui/screens/training/log/`):** `WorkoutCalendarScreen.kt`, `WorkoutSessionScreen.kt`, `WorkoutSessionViewModel.kt`, `WorkoutSessionLogic.kt`, `WorkoutSetUpdates.kt`, `ExerciseGridCard.kt`, `WorkoutSetRowComponents.kt`, `DateStrip.kt`, `WorkoutCalendarComponents.kt`, `PostSessionFlashScreen.kt`, `PostWorkoutSurveySheet.kt`, `QuickExercisePickerSheet.kt`, `CopyHistoryBottomSheet.kt`, `ExerciseNotesSheet.kt`.
-   - **Program & Builder (`ui/screens/training/program/create/`):** `TrainingProgramListScreen.kt`, `ProgramBuilderScreen.kt`, `ProgramBuilderViewModel.kt`, `ProgramBuilderExerciseCard.kt`, `ProgramBuilderDayTabs.kt`, `ProgramBuilderHeader.kt`, `ProgramBuilderVolumeCard.kt`, `ProgramBuilderSheets.kt`, `CustomProgressionBottomSheet.kt`, `ProgressionUtils.kt`.
-   - **Volume Cockpit (`ui/screens/training/volume/` + `domain/volume/`):** `VolumeCockpitScreen.kt`, `VolumeCockpitPanels.kt`, `VolumeCockpitViewModel.kt`, `LedgerRowView.kt`, `CycleStrip.kt`, `MuscleTargetEditorSheet.kt`, `PlannedVolumeCalculator.kt`, `EffectiveWeeklyTarget.kt`, `VolumeTolerance.kt`.
-   - **Exercises (`ui/screens/training/exercises/library/`):** `ExerciseLibraryScreen.kt`, `ExerciseLibraryList.kt`, `EditExerciseScreen.kt`, `EditExerciseViewModel.kt`, `BrandPickerBottomSheet.kt`.
-   - **Progress & AI Coach (`ui/screens/analytics/` + `domain/ai/`):** `ProgressScreen.kt` (bemærk: gammel `AnalyticsScreen.kt` er udgået), `AnalyticsViewModel.kt`, `LogBodyweightSheet.kt`, `KeyLiftPickerSheet.kt`, `AiExportScreen.kt`, `AiExportSections.kt`, `AiExportViewModel.kt`, `AiReportEngine.kt`, `AiPatchParser.kt`, `AiPatchValidator.kt`.
-   - **Settings & Backup (`ui/screens/settings/` + `data/backup/`):** `SettingsScreen.kt`, `SettingsViewModel.kt`, `BackupScreen.kt`, `BackupViewModel.kt`, `BackupRepository.kt`.
-   - **Designsystem & Fælles komponenter (`ui/theme/` + `ui/components/`):** `Theme.kt`, `IronLogButtons.kt`, `IronLogBottomSheet.kt`, `IronLogRows.kt`, `GroupedCardItem.kt`, `CustomNumpad.kt`, `ChipColors.kt`, `IndustrialStepper.kt`, `IronLogOverflowMenu.kt`, `MonoDigits.kt`, `Formatters.kt`.
-   - **Domæne & Repositories (`domain/` + `data/repository/`):** `ProgressionEngine.kt`, `BlockType.kt`, `ProgressionStrategy.kt`, `RotationCalculator.kt`, `TimerManager.kt`, `PrCalculator.kt`, `ActualRepPrCalculator.kt`, `LoggingRepository.kt`, `AnalyticsRepository.kt`, `ProgramRepository.kt`.
+   - Brug `docs/arkitektur/PROJEKTKORT.md` som kort over pakker og filer (det er et kodekort, ikke en beslutningslog, og er tilladt). Find selv filerne med søgning; stol ikke på filnavne fra hukommelsen.
+   - Områderne: `nav/` (skal, 4 bundfaner **Today · Program · Exercises · Progress**, top-/bundbarer, hviletimer, afslut-bar) · `ui/screens/training/log/` (Today, aktiv træning, sæt-rækker, datostribe, muskelbar, post-session) · `ui/screens/training/program/` (programliste, builder, progression) · `ui/screens/training/volume/` + `domain/volume/` (Volume Cockpit) · `ui/screens/training/exercises/` (katalog, opret/redigér) · `ui/screens/analytics/` + `domain/ai/` (Progress, AI Coach-eksport/-import) · `ui/screens/settings/` + `data/backup/` · `ui/theme/` + `ui/components/` (designsystem) · `domain/` + `data/repository/` (progression, rotation, timer, PR, repositories).
+
+3. **DESIGNSYSTEMETS BESKRIVELSE → `DESIGN.md` i roden** — som undersøgelsesobjekt, ikke facit. Hvor `DESIGN.md` og koden er uenige, er det et `DS`-fund.
 
 ---
 
 ## 3. ARBEJDSPRINCIPPER & EVIDENSKRAV
 
-1. **Nul gætteri — verificér i koden:** Du har fuld adgang til kildekoden. Skriv aldrig "det vides ikke hvad der sker, når man trykker her". Slå kaldsvejen op fra Composable → ViewModel → Domain/Repository og dokumentér den faktiske adfærd med `fil:linje`.
-2. **Mål frem for at skønne:** Brug eksakte tal fra `Theme.kt` / Composable-koden (`dp`, `sp`, hex-farver, alpha) og mål reel kontrast/pixel-alignment på goldens (evt. med `python E:/ironlog-redesign/.agents/skills/ui-measure/uimeasure.py`).
-3. **Skeln skarpt mellem:**
+1. **Nul gætteri — verificér i koden:** Skriv aldrig "det vides ikke hvad der sker, når man trykker her". Slå kaldsvejen op fra Composable → ViewModel → Domain/Repository og dokumentér den faktiske adfærd med `fil:linje`.
+2. **`fil:linje` beviser at kode findes, ikke at den bruges:** Påstår du at en skærm viser noget, eller at en gren/tilstand kan nås, så find hvem der **sætter** betingelsen (søg på flaget/feltet), ikke kun hvor den læses. Påstår du at noget er dødt, så skriv søgningen.
+3. **Mål frem for at skønne:** Brug eksakte tal fra `ui/theme/` og Composable-koden (`dp`, `sp`, farver, alpha), og mål kontrast/pixel-alignment på goldens med `python .agents/skills/ui-measure/uimeasure.py` (se `.agents/skills/ui-measure/SKILL.md`). Skriv målingen og hvordan, ikke "verificeret". Et tal, du selv har regnet ud, mærkes `[SKØN]`.
+4. **Skeln skarpt mellem:**
    - **Visuelt/kode-dokumenteret problem:** Påvist direkte i golden (`<filnavn>.png`) og/eller kildekode (`fil:linje`).
    - **Domæne-/logisk brist:** Hvor koden gør noget teknisk tilsigtet, men som opleves ulogisk, overraskende eller misvisende for en trænende bruger.
-   - **Runtime-forhold:** Forhold der kræver test på fysisk telefon (f.eks. swipe-følsomhed, animationer, haptik).
-4. **Ingen generiske floskler:** Foreslå aldrig "gør designet mere moderne" eller "skab bedre hierarki". Angiv præcis hvilket element, hvilken komponent/fil, hvorfor det fejler i dag, og hvilken konkret ændring der løser det.
+   - **Testdata:** Fejlen ligger i screenshot-testens fixture, ikke i appen.
+   - **Runtime-forhold:** Forhold der kræver test på fysisk telefon (f.eks. swipe-følsomhed, animationer, haptik). Mærkes `[UMÅLT]` og tæller ikke som påvist.
+5. **Kun læsning:** Du skal ikke køre Gradle, tests eller appen, og du ændrer ingen filer.
+6. **Ingen generiske floskler:** Foreslå aldrig "gør designet mere moderne" eller "skab bedre hierarki". Angiv præcis hvilket element, hvilken komponent/fil, hvorfor det fejler i dag, og hvilken konkret ændring der løser det.
 
 ---
 
@@ -89,7 +86,8 @@ Registrér alle fund med entydigt ID:
 Hvert fund skal angive:
 - **ID & Prioritet:** `P0` (Kritisk: blokeret kerneopgave, datatab eller forkert træningsdata), `P1` (Høj: væsentlig friktion i kerneflow eller alvorlig aflæsnings-/kontrastfejl), `P2` (Middel: mærkbar inkonsistens, støj eller omvej), `P3` (Lav: visuel finish/polering).
 - **Golden-evidens:** Eksakte filnavne i `app/src/test/screenshots/`.
-- **Kode-evidens:** Eksakt `fil:linje` i `E:/ironlog-redesign/app/src/main/java/...`.
+- **Kode-evidens:** Eksakt `fil:linje` i `app/src/main/java/...` — og for logik/rækkevidde: kaldsvejen fra skærmen og ned.
+- **Sikkerhed:** `Påvist` (golden/kode/måling), `[SKØN]` eller `[UMÅLT]`.
 - **Observation, Problem & Brugerkonsekvens:** Hvad gør appen nu, hvorfor er det problematisk, og hvordan rammer det brugeren?
 - **Konkret løsningsforslag:** Præcis hvad der bør ændres (lokalt eller i designsystemet/domænet).
 
@@ -97,8 +95,7 @@ Hvert fund skal angive:
 
 ## 6. RAPPORTSTRUKTUR
 
-Udarbejd én samlet, dybdegående rapport direkte ud fra `E:/ironlog-redesign/`:
-
+Udarbejd én samlet rapport. **Hvert fund beskrives fuldt ét sted** (registeret, punkt 6); områdeafsnittene (punkt 4) henviser med ID i stedet for at gentage.
 1. **Executive Summary:** Helhedsdom over appen, de 5 største styrker, de 5 mest kritiske svagheder og de vigtigste strategiske anbefalinger.
 2. **Bevar / Fjern / Forenkl (Strategisk oprydning):**
    - *Bevar:* Hvilke komponenter, flows og greb er appens stærkeste kort og må ikke røres?
