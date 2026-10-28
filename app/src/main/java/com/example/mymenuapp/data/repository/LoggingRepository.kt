@@ -378,7 +378,7 @@ class LoggingRepository @Inject constructor(
                     val strategy = slot.progressionStrategyJson?.let { parsedStrategies[it] }
 
                     val hasBackoffs = ProgressionEngine.producesBackoffs(strategy)
-                    // NULL/ukendt er kolonnens BLOCK_DEFAULT, så ugen ejer også næste pas' RPE.
+                    // NULL/ukendt læses som BLOCK_DEFAULT, så ugen ejer også næste pas' RPE.
                     val preset = ProgressionPreset.fromStored(slot.progressionPreset)
 
 // Periodiseringen regulerer kun strategiens back-offs. Basis-sæt er brugerens

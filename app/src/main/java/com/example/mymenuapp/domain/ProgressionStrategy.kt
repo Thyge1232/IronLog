@@ -37,7 +37,7 @@ enum class ProgressionPreset {
     DOUBLE_PROGRESSION;
 
     companion object {
-        /** NULL er kolonnens erklærede default, og en ukendt værdi må ikke stille blive CUSTOM. */
+        /** NULL og ukendte værdier læses som BLOCK_DEFAULT, ikke CUSTOM, så en gammel slot følger ugen. */
         fun fromStored(raw: String?): ProgressionPreset =
             entries.firstOrNull { it.name == raw?.trim() } ?: BLOCK_DEFAULT
     }
