@@ -10,6 +10,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -18,6 +19,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class TimerManagerTest {
 
@@ -30,11 +34,35 @@ class TimerManagerTest {
         override fun wallClockMs(): Long = wallClock
     }
 
+    /** One-shot gate: the next clock read blocks until [release], emulating a tick stalled post-expiry. */
+    private class BlockingTimeSource(
+        @Volatile var elapsed: Long = 0L,
+        @Volatile var wallClock: Long = 0L
+    ) : TimeSource {
+        private val armed = AtomicBoolean(false)
+        private val entered = CountDownLatch(1)
+        private val gate = CountDownLatch(1)
+
+        fun arm() = armed.set(true)
+        fun awaitBlocked(): Boolean = entered.await(5, TimeUnit.SECONDS)
+        fun release() = gate.countDown()
+
+        override fun elapsedRealtimeMs(): Long {
+            if (armed.compareAndSet(true, false)) {
+                entered.countDown()
+                gate.await(5, TimeUnit.SECONDS)
+            }
+            return elapsed
+        }
+
+        override fun wallClockMs(): Long = wallClock
+    }
+
     private val userPrefs = mockk<UserPreferencesRepository>()
     private val testDispatcher = UnconfinedTestDispatcher()
 
     private fun timerManager(
-        timeSource: FakeTimeSource,
+        timeSource: TimeSource,
         savedDeadline: Long? = null,
         dispatcher: CoroutineDispatcher = testDispatcher
     ): TimerManager {
@@ -255,6 +283,27 @@ class TimerManagerTest {
 
         assertTrue(manager.timerState.value.isRunning)
         assertEquals(30, manager.timerState.value.secondsRemaining)
+        assertEquals(35_000L, manager.deadline)
+    }
+
+    @Test
+    fun `a tick that saw expiry cannot stop a timer extended while it was deciding`() = runTest {
+        val time = BlockingTimeSource(elapsed = 0L, wallClock = 1_700_000_000_000L)
+        val manager = timerManager(time)
+        manager.startTimer(5)
+        time.elapsed = 5_000L
+
+        time.arm()
+        val staleTick = launch(Dispatchers.Default) { manager.tick() }
+        assertTrue(time.awaitBlocked())
+
+        manager.addTime(30)
+        time.release()
+        staleTick.join()
+
+        assertTrue(manager.timerState.value.isRunning)
+        assertEquals(30, manager.timerState.value.secondsRemaining)
+        assertEquals(35_000L, manager.deadline)
     }
 
     @Test
