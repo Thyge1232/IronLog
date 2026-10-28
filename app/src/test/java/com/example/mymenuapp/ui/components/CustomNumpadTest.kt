@@ -524,11 +524,13 @@ class SetRowAndStatusTest {
         val committed = mutableListOf<Double>()
         renderCell { committed += it }
 
+        // Eet trin er 35dp = 96px ved 440dpi. Det andet traek er 150px, saa det passerer praecis
+        // eet trin, og begge traek tilsammen (170px) bliver ikke to.
         compose.onNodeWithText("100").performTouchInput {
             down(center)
             advanceEventTime(1_000L)
             moveBy(Offset(0f, -20f))
-            moveBy(Offset(0f, -20f))
+            moveBy(Offset(0f, -150f))
             cancel()
         }
         compose.waitForIdle()
@@ -541,7 +543,7 @@ class SetRowAndStatusTest {
             down(center)
             advanceEventTime(1_000L)
             moveBy(Offset(0f, -20f))
-            moveBy(Offset(0f, -20f))
+            moveBy(Offset(0f, -150f))
             up()
         }
         compose.waitForIdle()
@@ -559,7 +561,7 @@ class SetRowAndStatusTest {
             down(center)
             advanceEventTime(1_000L)
             moveBy(Offset(0f, -20f))
-            moveBy(Offset(0f, -20f))
+            moveBy(Offset(0f, -150f))
             up()
         }
         compose.waitForIdle()

@@ -24,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,8 +48,11 @@ import com.example.mymenuapp.ui.theme.PressedStateAlpha
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun IndustrialStepperCard(
@@ -207,18 +209,6 @@ internal fun RepeatablePressBox(
     val haptic = LocalHapticFeedback.current
     val shape = pressedShape ?: MaterialTheme.shapes.medium
 
-    LaunchedEffect(pressed) {
-        if (!pressed) return@LaunchedEffect
-        delay(initialDelayMs)
-        var first = true
-        while (isActive && pressed) {
-            repeated = true
-            currentOnStep()
-            haptic.perform(if (first) TouchRole.TICK else TouchRole.TICK_REPEAT)
-            first = false
-            delay(repeatDelayMs)
-        }
-    }
     Box(
         modifier = modifier
             // Applied unconditionally with a transparent colour rather than wrapped in an `if`,
@@ -228,27 +218,45 @@ internal fun RepeatablePressBox(
                 else Color.Transparent,
                 shape
             )
-            .pointerInput(enabled) {
-                forEachGesture {
-                    awaitPointerEventScope {
-                        awaitFirstDown(requireUnconsumed = false)
-                        if (!enabled) {
-                            haptic.perform(TouchRole.REJECT)
-                            waitForUpOrCancellation()
-                            return@awaitPointerEventScope
-                        }
-                        repeated = false
-                        pressed = true
-                        // finally, not a line after the await: a key change on `pointerInput`
-                        // (e.g. the button turning disabled mid-press) cancels this coroutine,
-                        // and a `pressed` left true would keep the repeat loop stepping forever.
-                        try {
-                            val up = waitForUpOrCancellation()
-                            if (up != null && !repeated) {
+            .pointerInput(enabled, initialDelayMs, repeatDelayMs) {
+                coroutineScope {
+                    forEachGesture {
+                        // Started by the gesture itself: a loop that waits for a recomposition
+                        // would not repeat a hold until the frame after the press.
+                        val repeats = launch(start = CoroutineStart.LAZY) {
+                            delay(initialDelayMs)
+                            var first = true
+                            while (isActive) {
+                                repeated = true
                                 currentOnStep()
-                                haptic.perform(TouchRole.TICK)
+                                haptic.perform(if (first) TouchRole.TICK else TouchRole.TICK_REPEAT)
+                                first = false
+                                delay(repeatDelayMs)
+                            }
+                        }
+                        try {
+                            awaitPointerEventScope {
+                                awaitFirstDown(requireUnconsumed = false)
+                                if (!enabled) {
+                                    haptic.perform(TouchRole.REJECT)
+                                    waitForUpOrCancellation()
+                                    return@awaitPointerEventScope
+                                }
+                                repeated = false
+                                pressed = true
+                                repeats.start()
+                                val up = waitForUpOrCancellation()
+                                repeats.cancel()
+                                if (up != null && !repeated) {
+                                    currentOnStep()
+                                    haptic.perform(TouchRole.TICK)
+                                }
                             }
                         } finally {
+                            // finally, not a line after the await: a key change on `pointerInput`
+                            // (e.g. the button turning disabled mid-press) cancels this coroutine,
+                            // and a loop left running would keep stepping.
+                            repeats.cancel()
                             pressed = false
                         }
                     }

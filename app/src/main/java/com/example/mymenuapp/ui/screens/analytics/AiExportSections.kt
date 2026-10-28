@@ -47,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -490,13 +492,19 @@ internal fun AiImportSection(
                         )
 
                         IronLogPrimaryButton(
-                            text = if (uiState.isImporting) "Applying..." else "Apply Selected ($selectedCount)",
+                            // The label stays put while importing: a swap to "Applying..." takes
+                            // the action off screen exactly when the thumb is already on it.
+                            text = "Apply Selected ($selectedCount)",
                             onClick = {
                                 haptic.perform(TouchRole.COMMIT)
                                 onApplyActions()
                             },
                             enabled = !uiState.isImporting && !uiState.isAnalyzing && selectedCount > 0,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics {
+                                    if (uiState.isImporting) stateDescription = "Applying"
+                                }
                         )
                     }
                 }
