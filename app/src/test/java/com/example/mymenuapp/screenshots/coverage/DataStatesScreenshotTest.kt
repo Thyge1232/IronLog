@@ -98,9 +98,11 @@ class DataStatesScreenshotTest {
         }
         compose.waitForIdle()
         interact()
+        compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         shot("src/test/screenshots/$name-light.png", fullScreen)
         darkTheme.value = true
+        compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         shot("src/test/screenshots/$name-dark.png", fullScreen)
     }
