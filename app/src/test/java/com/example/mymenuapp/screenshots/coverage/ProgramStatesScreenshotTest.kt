@@ -273,7 +273,12 @@ class ProgramStatesScreenshotTest {
         val plus = compose.onNodeWithContentDescription("Increase Reps").getUnclippedBoundsInRoot()
 
         assertEquals("12 skal stå på én linje", 1, layout.lineCount)
-        assertFalse("12 må ikke klippes", layout.didOverflowWidth)
+        // didOverflowWidth sammenligner nodens bredde med layoutets max-constraint og er altid
+        // sand ved softWrap=false; mål i stedet den faktiske linjebredde mod nodens bredde.
+        assertTrue(
+            "12 må ikke klippes",
+            layout.getLineRight(0) - layout.getLineLeft(0) <= layout.size.width + 0.5f
+        )
         assertTrue("værdien overlapper minus", value.left >= minus.right - 0.5.dp)
         assertTrue("plus overlapper værdien", plus.left >= value.right - 0.5.dp)
         assertTrue("plus-knappen stikker ud af kortet", plus.right <= card.right + 0.5.dp)
