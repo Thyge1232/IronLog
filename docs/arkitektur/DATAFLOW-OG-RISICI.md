@@ -154,10 +154,6 @@ det ville brække med det samme, hvis `domain` blev et selvstændigt Gradle-modu
 `AiExportViewModel.kt:151-152` injicerer `ProgramDao` og `WorkoutDao` direkte. Det er den eneste
 ViewModel der gør det; de ni andre går gennem repositories.
 
-**`MockDataRepository` og `MockDataDao` er ubrugte.**
-`grep -rn "MockDataRepository"` giver ét træf: en kommentar i `di/Domainmodule.kt:10`.
-`MockDataDao` refereres kun fra `AppDatabase` og `DatabaseModule` — ingen forbruger.
-
 **`MainActivity.db` er ubrugt.** `@Inject lateinit var db: AppDatabase` (linje 23) optræder på
 netop én linje i filen — sin egen erklæring.
 
@@ -218,9 +214,8 @@ Rangeret efter forholdet mellem risiko og indsats. **Ingen af dem er en byggeopg
 1. **Kør `MigrationTest` én gang mod en telefon uden data** (eller en emulator). Det er den eneste
    af disse punkter der beskytter mod noget, der ikke kan repareres bagefter. Kræver en beslutning
    om *hvordan*, eftersom `connectedAndroidTest` er forbudt af gode grunde.
-2. **Fjern `MockDataRepository` + `MockDataDao`** og `mockDataDao()` fra `AppDatabase`/`DatabaseModule`.
-   Nul forbrugere. Bemærk: at fjerne DAO'en fra `AppDatabase` ændrer ikke skemaet — men verificér
-   det med `verifyRoborazziDebug`-uafhængig `assembleDebug`, ikke ved skøn.
+2. ~~**Fjern `MockDataRepository` + `MockDataDao`** og `mockDataDao()` fra `AppDatabase`/`DatabaseModule`.~~
+   *(Udført: `85291bd5`; `grep -rn "MockDataRepository\|MockDataDao" app/src` giver 0 træf.)*
 3. **Fjern `MainActivity.db` og `LoggingRepository.exerciseDao`.** Sidstnævnte kræver en samtidig
    rettelse i `LoggingRepositoryTest.kt:64`.
 4. **Beslut om `firebase-ai` skal blive.** Enten er den planlagt (skriv det ned), eller også er

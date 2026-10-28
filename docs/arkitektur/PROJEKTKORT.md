@@ -22,7 +22,7 @@ Se [§ Vedligeholdelse](#vedligeholdelse) for hvad der forældes hurtigst.
 | Migrationer | 34 (i 30 filer) | `grep -o 'val MIGRATION_[0-9_]*'` — alle 34 er registreret i `ALL_MIGRATIONS` |
 | Room-version | 41 | `AppDatabase.kt:60` |
 | `@HiltViewModel` | 10 | `grep -rn '@HiltViewModel'` |
-| Repositories | 10 | `data/repository/` + `MuscleGroupTargetRepository` |
+| Repositories | 9 | `data/repository/` + `MuscleGroupTargetRepository` |
 | Interfaces i `main` | 11 = 7 DAO'er + `TimeSource` + `WorkoutPageLoader` + `VolumeCockpitHost` + `VolumeCockpitEditorHost` | `grep -rn '^interface '` |
 | `@Binds` | **1** | `di/PageLoaderModule.kt` |
 | Use cases / interactors | **0 filer** | `find -iname '*usecase*'` → tom |
@@ -142,7 +142,7 @@ Tests: `BackupViewModelTest`, `BackupRepositoryTest`, `BackupExportIntegrityTest
 
 ## 3. Dependency Injection — hele billedet
 
-**Hilt/Dagger med KSP. Alt ligger i `SingletonComponent`. Fem moduler + ét tomt.**
+**Hilt/Dagger med KSP. Alt ligger i `SingletonComponent`. Fem moduler.**
 
 | Modul | Leverer | Scope |
 |---|---|---|
@@ -151,7 +151,6 @@ Tests: `BackupViewModelTest`, `BackupRepositoryTest`, `BackupExportIntegrityTest
 | `di/DataStoreModule.kt` | `DataStore<Preferences>` fra `Context.dataStore` | `@Singleton` |
 | `di/TimeSourceModule.kt` | `TimeSource` (anonymt objekt over `SystemClock`/`System`) | `@Singleton` |
 | `di/PageLoaderModule.kt` | `@Binds WorkoutPageLoader → DefaultWorkoutPageLoader` | **bevidst uscoped** (kommentaren i filen forklarer hvorfor) |
-| `di/Domainmodule.kt` | Intet — `object AppModule` er tom | — |
 
 **Alt andet kommer fra `@Inject constructor`.** Der er ingen manuelle providers for repositories,
 `TimerManager`, `DataSeeder` eller `AiReportEngine`.
@@ -197,7 +196,6 @@ konstruktøren i testen — ikke via DI.
 | `WorkoutRepository` | `WorkoutDao` | `AnalyticsViewModel`, `WorkoutSessionViewModel`, `DefaultWorkoutPageLoader` | ingen |
 | `BackupRepository` | `BackupDao` (lazy), `Context`, `UserPreferencesRepository` | `BackupViewModel` | `BackupRepositoryTest`, `BackupExportIntegrityTest` |
 | `MuscleGroupTargetRepository` ⚠️ ligger i `data/models/` | `MuscleGroupTargetDao` | `WorkoutSessionViewModel`, `AnalyticsViewModel`, `AiExportViewModel`, `ProgramBuilderViewModel`, `VolumeCockpitViewModel` | ingen (modellen dækkes af `MuscleGroupTargetTest`) |
-| `MockDataRepository` | `MockDataDao` | **ingen** — se risici | ingen |
 
 **To repositories deler `ProgramDao`** (`ProgramRepository` + `TrainingProgramRepository`) og
 **to deler `WorkoutDao`** (`LoggingRepository` + `WorkoutRepository`). Skal du ændre en
