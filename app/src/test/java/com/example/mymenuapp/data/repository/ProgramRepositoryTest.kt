@@ -58,15 +58,31 @@ class ProgramRepositoryTest {
     }
 
     @Test
-    fun `saving an existing program clears its days first, so the save is a replace not an append`() = runTest {
+    fun `saving an existing program updates it in place instead of deleting its days`() = runTest {
+        // REPLACE + delete recreated every day row on each autosave, so ids churned and a failed
+        // write could leave the program without days (R3:LOGIC-009a).
         val program = ProgramTemplate(id = 5L, name = "Existing Program")
-        coEvery { programDao.insertProgram(program) } returns 5L
-        coEvery { programDao.insertDay(any()) } returns 50L
-        coEvery { programDao.insertSlots(any()) } returns listOf(500L)
+        coEvery { programDao.getProgramById(5L) } returns ProgramTemplate(id = 5L, name = "Existing Program")
+        coEvery { programDao.updateFullProgram(any(), any()) } returns listOf(50L to listOf(500L))
 
         repository.saveFullProgram(program, listOf(day("Push") to listOf(exerciseSlot(1L))))
 
-        coVerify { programDao.deleteDaysByProgramId(5L) }
+        coVerify { programDao.updateFullProgram(any(), any()) }
+        coVerify(exactly = 0) { programDao.deleteDaysByProgramId(any()) }
+        coVerify(exactly = 0) { programDao.insertProgram(any()) }
+    }
+
+    @Test
+    fun `saving keeps the stored creation time so the list does not reorder`() = runTest {
+        val stored = ProgramTemplate(id = 5L, name = "Existing Program", createdAt = 1234L)
+        val incoming = ProgramTemplate(id = 5L, name = "Existing Program", createdAt = 9999L)
+        val captured = slot<ProgramTemplate>()
+        coEvery { programDao.getProgramById(5L) } returns stored
+        coEvery { programDao.updateFullProgram(capture(captured), any()) } returns emptyList()
+
+        repository.saveFullProgram(incoming, emptyList())
+
+        assertEquals(1234L, captured.captured.createdAt)
     }
 
     @Test
