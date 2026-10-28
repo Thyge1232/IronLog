@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -88,6 +89,10 @@ import java.time.LocalDate
 
 internal val METRIC_TYPES = MetricType.entries
 
+/** BUG-05: a share sheet that cannot open must not read as a successful share. */
+internal const val SHARE_SHEET_FAILED =
+    "Could not open the share sheet. Use Copy prompt instead."
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AiExportScreen(
@@ -160,7 +165,13 @@ fun AiExportScreen(
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, event.prompt)
                     }
-                    runCatching { context.startActivity(Intent.createChooser(send, "Share prompt")) }
+                    val opened = try {
+                        context.startActivity(Intent.createChooser(send, "Share prompt"))
+                        true
+                    } catch (e: ActivityNotFoundException) {
+                        false
+                    }
+                    if (!opened) snackbarHostState.showSnackbar(SHARE_SHEET_FAILED)
                 }
                 is ExportEvent.CopyAndOpenChatGpt -> {
                     haptic.perform(TouchRole.COMMIT)

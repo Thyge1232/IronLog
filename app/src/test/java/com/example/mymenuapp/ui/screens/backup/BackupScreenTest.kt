@@ -1,12 +1,22 @@
 package com.example.mymenuapp.ui.screens.backup
 
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.core.app.ActivityOptionsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.repository.PreRestoreCopy
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -179,4 +189,98 @@ class BackupScreenTest {
 
         compose.onNodeWithText("Overwrites your current data").assertExists()
     }
+
+    /** STATE-09: a recreate must keep the dialog for the file the owner already picked. */
+    @Test
+    fun `the picked restore file and its dialog survive a recreate`() {
+        val registry = TestActivityResultRegistry()
+        every { viewModel.uiState } returns MutableStateFlow(BackupViewModel.UiState())
+        val tester = StateRestorationTester(compose)
+        tester.setContent {
+            CompositionLocalProvider(
+                LocalActivityResultRegistryOwner provides TestRegistryOwner(registry)
+            ) {
+                IronLogTheme(darkTheme = false) {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        BackupScreen(
+                            onBack = {},
+                            viewModel = viewModel,
+                            nowMillis = Instant.parse("2026-10-25T12:00:00Z").toEpochMilli()
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Restore from file").performClick()
+        compose.runOnIdle {
+            registry.deliver(
+                Intent().setData(
+                    Uri.parse("content://test/ironlog-backup-2026-10-27-193000.json")
+                )
+            )
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Restore from file?").assertExists()
+
+        tester.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Restore from file?").assertExists()
+        compose.onNodeWithText("Exported 27 Oct 2026 19:30", substring = true).assertExists()
+        verify(exactly = 0) { viewModel.onRestoreUri(any()) }
+    }
+
+    /** STATE-09: the same rule for a pre-restore copy chosen from the list. */
+    @Test
+    fun `the pre-restore copy dialog survives a recreate`() {
+        every { viewModel.uiState } returns
+            MutableStateFlow(BackupViewModel.UiState(preRestoreCopies = listOf(copy)))
+        val tester = StateRestorationTester(compose)
+        tester.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    BackupScreen(
+                        onBack = {},
+                        viewModel = viewModel,
+                        nowMillis = Instant.parse("2026-10-25T12:00:00Z").toEpochMilli()
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        clickRestoreOnCopy()
+        compose.onNodeWithText("Restore this copy?").assertExists()
+
+        tester.emulateSavedInstanceStateRestore()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Restore this copy?").assertExists()
+        compose.onNodeWithText("copy from 26 Oct 2026 14:32", substring = true).assertExists()
+        verify(exactly = 0) { viewModel.restorePreRestoreCopy(any()) }
+    }
 }
+
+/** SAF answers through the registry; the test needs the same door to pick a file. */
+private class TestActivityResultRegistry : ActivityResultRegistry() {
+    private var requestCode: Int? = null
+
+    override fun <I, O> onLaunch(
+        requestCode: Int,
+        contract: ActivityResultContract<I, O>,
+        input: I,
+        options: ActivityOptionsCompat?
+    ) {
+        this.requestCode = requestCode
+    }
+
+    fun deliver(intent: Intent) {
+        dispatchResult(checkNotNull(requestCode), Activity.RESULT_OK, intent)
+    }
+}
+
+private class TestRegistryOwner(
+    override val activityResultRegistry: ActivityResultRegistry
+) : ActivityResultRegistryOwner

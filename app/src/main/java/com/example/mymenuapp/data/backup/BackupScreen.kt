@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.backup
 
 import android.content.Context
+import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +36,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,7 +104,7 @@ internal fun restoreExportedAtLabel(fileName: String): String? {
 }
 
 /** SAF exposes the picked file's real name through DISPLAY_NAME; the Uri path is only a fallback. */
-private fun pickedFileName(context: Context, uri: android.net.Uri): String =
+private fun pickedFileName(context: Context, uri: Uri): String =
     runCatching {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
@@ -140,9 +143,30 @@ private const val BACKUP_COVERAGE =
     "Included: workouts, sets, programs, exercises, muscle targets and your settings."
 
 private data class PendingRestore(
-    val uri: android.net.Uri,
+    val uri: Uri,
     val fileName: String,
     val exportedAtLabel: String?
+)
+
+/** STATE-09: a recreate must keep the file the owner already picked. */
+private val PendingRestoreSaver = Saver<PendingRestore?, ArrayList<String>>(
+    save = { pending ->
+        pending?.let {
+            arrayListOf(it.uri.toString(), it.fileName, it.exportedAtLabel.orEmpty())
+        }
+    },
+    restore = { saved ->
+        PendingRestore(
+            uri = Uri.parse(saved[0]),
+            fileName = saved[1],
+            exportedAtLabel = saved[2].ifBlank { null }
+        )
+    }
+)
+
+private val PreRestoreCopySaver = Saver<PreRestoreCopy?, ArrayList<String>>(
+    save = { copy -> copy?.let { arrayListOf(it.fileName, it.exportedAtMillis.toString()) } },
+    restore = { saved -> PreRestoreCopy(saved[0], saved[1].toLong()) }
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -156,8 +180,12 @@ fun BackupScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
-    var pendingRestore by remember { mutableStateOf<PendingRestore?>(null) }
-    var pendingPreRestoreCopy by remember { mutableStateOf<PreRestoreCopy?>(null) }
+    var pendingRestore by rememberSaveable(stateSaver = PendingRestoreSaver) {
+        mutableStateOf<PendingRestore?>(null)
+    }
+    var pendingPreRestoreCopy by rememberSaveable(stateSaver = PreRestoreCopySaver) {
+        mutableStateOf<PreRestoreCopy?>(null)
+    }
 
     val backupLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
