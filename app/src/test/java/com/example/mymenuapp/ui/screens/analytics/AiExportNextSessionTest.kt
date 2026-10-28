@@ -109,4 +109,22 @@ class AiExportNextSessionTest {
 
         assertEquals("Deload 95×5 @6.5", display)
     }
+
+    @Test
+    fun `a strategy stored before the hierarchy still prints the plan Today shows`() {
+        // No "type" key: the shape most rows had before ProgressionStrategy became sealed.
+        // Today's loader decodes those in a second pass; a single polymorphic decode here made
+        // the export print "no target set" for a lift the log screen was prescribing.
+        val legacyJson =
+            """{"targetRpe":8.0,"targetReps":5,"backoffPercentage":0.85,"backoffSetCount":0,"smallestIncrementKg":2.5}"""
+
+        val display = resolveNextSessionTarget(
+            slot = slot.copy(progressionStrategyJson = legacyJson),
+            planned = null,
+            periodization = periodization(),
+            jsonParser = json
+        )
+
+        assertEquals("Plan: 100×5 @8", display)
+    }
 }

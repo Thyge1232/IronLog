@@ -424,6 +424,10 @@ internal fun resolveNextSessionTarget(
 internal fun parseRpeAuto(json: String?, jsonParser: Json): ProgressionStrategy.RpeAuto? = json
     ?.takeIf { it.isNotBlank() }
     ?.let {
-        runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }
-            .getOrNull() as? ProgressionStrategy.RpeAuto
+        // Second decode is not redundant: rows written before ProgressionStrategy became a
+        // sealed hierarchy hold a bare RpeAuto with no discriminator, and the polymorphic
+        // decoder rejects them. Today's loader reads those rows, so the export must too.
+        (runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }.getOrNull()
+            ?: runCatching { jsonParser.decodeFromString<ProgressionStrategy.RpeAuto>(it) }.getOrNull())
+            as? ProgressionStrategy.RpeAuto
     }

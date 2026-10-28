@@ -160,7 +160,9 @@ class AiReportEngine @Inject constructor(
         weeklyVolume: Map<Int, WeeklyVolumeData>,
         muscleTargets: Map<com.example.mymenuapp.data.models.MuscleGroup, Int> = emptyMap(),
         baselineTargets: Map<com.example.mymenuapp.data.models.MuscleGroup, Int> = emptyMap(),
-        extendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null
+        extendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null,
+        /** The date the report is written for; the running week's elapsed days derive from it. */
+        today: LocalDate = LocalDate.now()
     ): Pair<String, Int> {
         val builder = StringBuilder()
 
@@ -402,7 +404,7 @@ class AiReportEngine @Inject constructor(
             builder.appendLine("### NEXT SESSION (as programmed, not yet performed)")
             builder.appendLine("- Day: ${next.dayName}")
             // One resolver for Today and this section, so the two cannot name different targets.
-            builder.appendLine("> The target is the one Today shows: \"→\" is computed from the last session, \"Plan:\" is the stored prescription.")
+            builder.appendLine("> The target is the one Today shows: \"→\" is computed from the last session, everything else is the stored prescription.")
             next.slots.forEach { slot ->
                 val note = programmingNote(
                     slot.progressionStrategyJson,
@@ -437,7 +439,7 @@ class AiReportEngine @Inject constructor(
                 val sortedWeeks = freqWeeks.toSortedMap()
                 val maxDetailWeeks = 8
 
-                val currentWeekKey = LocalDate.now().let {
+                val currentWeekKey = today.let {
                     it.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
                             it.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
                 }
@@ -446,7 +448,7 @@ class AiReportEngine @Inject constructor(
                 fun restDaysIn(weekKey: Int, days: List<LocalDate>): Int {
                     val daysTrained = days.map { it.dayOfWeek }.toSet().size
                     val daysElapsed =
-                        if (weekKey == currentWeekKey) LocalDate.now().dayOfWeek.value else 7
+                        if (weekKey == currentWeekKey) today.dayOfWeek.value else 7
                     return (daysElapsed - daysTrained).coerceAtLeast(0)
                 }
 

@@ -921,4 +921,41 @@ class AiReportEngineTest {
         // so the line read "2/1 weeks".
         assertTrue(prompt.contains("Weeks with logged sessions: 0/2"))
     }
+
+    @Test
+    fun `the running week's rest days are measured from the injected date`() {
+        // Mon/Tue/Wed trained. On Friday two days remain, on Sunday four — the same data, and
+        // the only thing that may move the number is the date the report is written for.
+        val weekKey = LocalDate.of(2026, 10, 30).let {
+            it.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
+                    it.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+        }
+        val trained = listOf(
+            LocalDate.of(2026, 10, 26),
+            LocalDate.of(2026, 10, 27),
+            LocalDate.of(2026, 10, 28)
+        )
+
+        fun promptOn(today: LocalDate): String = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Program_CTX)),
+            activeProgram = AiReportEngine.ActiveProgramContext(
+                name = "Upper/Lower",
+                blockType = BlockType.ACCUMULATION,
+                week = 1,
+                extendedFrequencyWeeks = mapOf(weekKey to trained)
+            ),
+            weeklyVolume = emptyMap(),
+            today = today
+        ).first
+
+        assertTrue(
+            promptOn(LocalDate.of(2026, 10, 30))
+                .contains("3 sessions (Mon, Tue, Wed) – 2 rest days (in progress)")
+        )
+        assertTrue(
+            promptOn(LocalDate.of(2026, 11, 1))
+                .contains("3 sessions (Mon, Tue, Wed) – 4 rest days (in progress)")
+        )
+    }
 }
