@@ -26,8 +26,9 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
-import com.example.mymenuapp.domain.volume.RotationFactor
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.TimerManager
+import com.example.mymenuapp.domain.volume.RotationFactor
 import com.example.mymenuapp.services.WorkoutTimerService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -75,8 +76,10 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.DayOfWeek
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -101,6 +104,7 @@ class WorkoutSessionViewModel @Inject constructor(
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
     @Named("main_dispatcher") private val mainDispatcher: CoroutineDispatcher,
+    private val timeSource: TimeSource,
 ) : ViewModel() {
 
     companion object {
@@ -143,7 +147,9 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _setDeletedEvent = Channel<SetUndoPayload>(Channel.BUFFERED)
     val setDeletedEvent: Flow<SetUndoPayload> = _setDeletedEvent.receiveAsFlow()
 
-    private val _state = MutableStateFlow(WorkoutSessionState(isLoading = true))
+    private val _state = MutableStateFlow(
+        WorkoutSessionState(isLoading = true, currentPageDate = today())
+    )
     private val loadGenerations = ConcurrentHashMap<LocalDate, AtomicLong>()
     private val toggleDbChannel = Channel<suspend () -> Unit>(capacity = Channel.UNLIMITED)
     private val _activeFocusTarget = MutableStateFlow<FocusTarget?>(null)
@@ -151,8 +157,14 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _muscleStats = MutableStateFlow<Map<MuscleGroup, Int>>(emptyMap())
     private val _hiddenMuscleGroups = MutableStateFlow<Set<MuscleGroup>>(emptySet())
     val hiddenMuscleGroups: StateFlow<Set<MuscleGroup>> = _hiddenMuscleGroups.asStateFlow()
-    private val _reactiveToday = MutableStateFlow(LocalDate.now())
+    private val _reactiveToday = MutableStateFlow(today())
     val reactiveToday: StateFlow<LocalDate> = _reactiveToday.asStateFlow()
+
+    /** The app's calendar day on the injected clock; the rest of the screen reads dates through it. */
+    private fun today(): LocalDate =
+        Instant.ofEpochMilli(timeSource.wallClockMs())
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
 
     suspend fun getPreviousNotesForExercise(templateExerciseId: Long, date: LocalDate): List<Pair<String, String>> {
         return withContext(ioDispatcher) {
@@ -274,7 +286,7 @@ class WorkoutSessionViewModel @Inject constructor(
     }.distinctUntilChanged().stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = initialUiMetaSnapshot()
+        initialValue = initialUiMetaSnapshot(today())
     )
 
     private fun getVolumeMultiplier(): Float =
@@ -371,7 +383,7 @@ class WorkoutSessionViewModel @Inject constructor(
         toggleMutex = toggleMutex, toggleDbChannel = toggleDbChannel,
         resolvedBackoffIds = resolvedBackoffIds, pendingBackoffDeletes = pendingBackoffDeletes,
         invalidateCache = ::invalidateCache, dbSyncError = _dbSyncError,
-        sets = sets, startRestTimer = ::startRestTimer,
+        sets = sets, startRestTimer = ::startRestTimer, timeSource = timeSource,
     )
 
     private val input = WorkoutSessionInput(
@@ -384,7 +396,7 @@ class WorkoutSessionViewModel @Inject constructor(
         loggingRepository = loggingRepository, userPrefsRepository = userPrefsRepository,
         workoutRepository = workoutRepository, programRepository = programRepository,
         trainingProgramRepository = trainingProgramRepository, jsonParser = jsonParser,
-        toggle = toggle,
+        toggle = toggle, timeSource = timeSource,
     )
 
     init {
@@ -492,10 +504,10 @@ class WorkoutSessionViewModel @Inject constructor(
         // 5. Initial Preload
         viewModelScope.launch {
             preloadCompletedDayTypes()
-            val today = LocalDate.now()
-            preloadDates(setOf(today))
+            val todayDate = today()
+            preloadDates(setOf(todayDate))
             delay(300)
-            val weekStart = today.with(DayOfWeek.MONDAY)
+            val weekStart = todayDate.with(DayOfWeek.MONDAY)
             val weekDates = (0..6).map { weekStart.plusDays(it.toLong()) }.toSet()
             preloadDates(weekDates)
         }
@@ -526,8 +538,8 @@ class WorkoutSessionViewModel @Inject constructor(
         viewModelScope.launch {
             userPrefsRepository.getSessionStart().first()?.let { (time, date) ->
                 val sixHoursInMs = 6 * 60 * 60 * 1000L
-                if (System.currentTimeMillis() - time < sixHoursInMs && date >= LocalDate.now()
-                        .minusDays(1)
+                if (timeSource.wallClockMs() - time < sixHoursInMs &&
+                    date >= today().minusDays(1)
                 ) {
                     _state.update { it.copy(sessionStartTime = time) }
                 } else {
@@ -719,7 +731,9 @@ class WorkoutSessionViewModel @Inject constructor(
         //     +500ms buffer + coerceAtLeast(1000) prevent spin on clock skew.
         viewModelScope.launch {
             while (isActive) {
-                val now = LocalDateTime.now()
+                val now = LocalDateTime.ofInstant(
+                    Instant.ofEpochMilli(timeSource.wallClockMs()), ZoneId.systemDefault()
+                )
                 val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
                 val millis = Duration.between(now, nextMidnight).toMillis().coerceAtLeast(1_000L)
                 delay(millis + 500L)
@@ -939,7 +953,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 _state.update { s ->
                     val (newCache, evicted) = addPageToCacheLimited(
                         s.pageCache, date, WorkoutPageState.loading(date),
-                        visibleDates, LocalDate.now()
+                        visibleDates, today()
                     )
                     evictedKeys = evicted
                     s.copy(pageCache = newCache)
@@ -961,7 +975,7 @@ class WorkoutSessionViewModel @Inject constructor(
                     var evictedKeys: List<LocalDate> = emptyList()
                     _state.update { s ->
                         val (newCache, evicted) = addPageToCacheLimited(
-                            s.pageCache, date, pageState, visibleDates, LocalDate.now()
+                            s.pageCache, date, pageState, visibleDates, today()
                         )
                         evictedKeys = evicted
                         s.copy(pageCache = newCache).withLabelFrom(date, pageState.workout)
@@ -988,7 +1002,7 @@ class WorkoutSessionViewModel @Inject constructor(
                         if (existing == null) {
                             val (newCache, evicted) = addPageToCacheLimited(
                                 s.pageCache, date, WorkoutPageState.empty(date),
-                                visibleDates, LocalDate.now()
+                                visibleDates, today()
                             )
                             evictedKeys = evicted; s.copy(pageCache = newCache)
                         } else {
@@ -1259,7 +1273,7 @@ class WorkoutSessionViewModel @Inject constructor(
     fun onDeleteSet(setId: Long, date: LocalDate) = sets.onDeleteSet(setId, date)
 
     fun refreshToday() {
-        val realToday = LocalDate.now()
+        val realToday = today()
         if (_reactiveToday.value != realToday) {
             _reactiveToday.value = realToday
         }

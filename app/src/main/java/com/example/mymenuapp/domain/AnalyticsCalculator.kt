@@ -39,6 +39,7 @@ object AnalyticsCalculator {
     fun calculateSessionSummary(
         exercises: List<ExerciseWithSets>,
         startTimeMillis: Long,
+        nowMillis: Long,
         blockPRs: Map<Long, Double> = emptyMap(),
         previousSessionTonnage: Double? = null,
         previousSessionDurationMinutes: Long? = null
@@ -149,8 +150,8 @@ object AnalyticsCalculator {
 
         // Ends at the last set logged, not at "now". The summary can be opened long after the
         // final set — or simply left on screen — and anchoring to the clock counted that idle
-        // time as training. Falls back to now only when nothing carries a timestamp.
-        val endAnchor = lastLoggedAt?.takeIf { it >= startAnchor } ?: System.currentTimeMillis()
+        // time as training. Falls back to the caller's clock only when nothing carries a timestamp.
+        val endAnchor = lastLoggedAt?.takeIf { it >= startAnchor } ?: nowMillis
 
         val durationMinutes = if (startAnchor <= 0L) {
             0L

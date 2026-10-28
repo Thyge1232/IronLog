@@ -15,6 +15,7 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TimerState
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.every
@@ -52,6 +53,12 @@ class ComputeToggleMutationTest {
     private val timerManager = mockk<TimerManager>(relaxed = true)
     private val context = mockk<android.content.Context>(relaxed = true)
 
+    /** Wall clock only; this test is about the pure toggle mutation, not dates. */
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs() = 0L
+        override fun wallClockMs() = System.currentTimeMillis()
+    }
+
     private lateinit var viewModel: WorkoutSessionViewModel
 
     private val date = LocalDate.of(2026, 1, 1)
@@ -75,7 +82,8 @@ class ComputeToggleMutationTest {
             exerciseRepository, programRepository, targetRepository, analyticsRepository,
             workoutRepository, FakeWorkoutPageLoader(), timerManager,
             Json { ignoreUnknownKeys = true }, context,
-            testDispatcher, testDispatcher, testDispatcher
+            testDispatcher, testDispatcher, testDispatcher,
+            timeSource
         )
     }
 
