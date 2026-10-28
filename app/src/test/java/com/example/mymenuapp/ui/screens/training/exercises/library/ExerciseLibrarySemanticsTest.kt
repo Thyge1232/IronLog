@@ -85,6 +85,7 @@ class ExerciseLibrarySemanticsTest {
     private fun renderLibrary(
         state: ExerciseLibraryUiState,
         isBatchAddMode: Boolean = false,
+        savedExerciseName: String? = null,
         stateFlow: MutableStateFlow<ExerciseLibraryUiState>? = null
     ): ExerciseLibraryViewModel {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
@@ -105,12 +106,29 @@ class ExerciseLibrarySemanticsTest {
                         onBatchAdd = {},
                         onAddExerciseClick = {},
                         isBatchAddMode = isBatchAddMode,
+                        savedExerciseName = savedExerciseName,
                         viewModel = viewModel
                     )
                 }
             }
         }
         return viewModel
+    }
+
+    @Test
+    fun `returning from a save shows a saved snackbar`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            ),
+            savedExerciseName = "Incline Smith Press"
+        )
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Incline Smith Press saved").assertExists()
     }
 
     @Test

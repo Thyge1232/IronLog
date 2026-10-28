@@ -164,6 +164,13 @@ fun ExerciseLibraryScreen(
             !hasFilters &&
             !favouritesUnstarted
 
+    // Gemt-øvelse kommer tilbage fra edit-ruten med navnet på savedStateHandle.
+    LaunchedEffect(savedExerciseName) {
+        val name = savedExerciseName ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar("$name saved")
+        onConsumeSavedExercise()
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
