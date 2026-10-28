@@ -46,6 +46,10 @@
 - [LUKKET 2026-10-28 — `e70ed01f`; PASS] `timer-service`: R2 BUG-13/R1 STATE-03/04/05; 9 filer, 153 linjer.
 - [LUKKET 2026-10-28 — `91b28d5c`; PASS] `calendar-state`: R2 STATE-03/R1 STATE-10/R2 BUG-08; 5 filer, 281 linjer, 2 nye testklasser.
 - [LUKKET 2026-10-28 — `eff5003f`; PASS] `program-undo`: R2 DATA-01/STATE-02; 4 filer, 294 linjer, 12 tests.
+- [LUKKET 2026-10-28 — `2fefe4ff`; PASS] `backup-guard`: R1 DATA-01..04 + R2 DATA-03/04 + SEC-01; 6 filer, 436 linjer.
+- [LUKKET 2026-10-28 — `5d10892f`; PASS] `set-update-channel`: R2 STATE-04; 2 filer, 97 linjer, 3 tests.
+- [LUKKET 2026-10-28 — `c84eb61f`; PASS] `format-weight`: R2 BUG-07; 4 filer, 123 linjer, 6 tests (3 kontrafaktiske).
+- [LUKKET 2026-10-28 — `739df134`; PASS] `tests`: R2 TEST-01; 2 testfiler, 101 linjer; compile-fejl fanget af reviewer.
 
 ## Kandidater fra reviews (bygges i fase 2)
 
