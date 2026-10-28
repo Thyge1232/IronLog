@@ -45,6 +45,18 @@ Runden omfatter **alle** `byg`-rækker (#69) og opslugte runden "oprydning før 
 | `s-type` [LUKKET 2026-10-28 — `22e137d2`; 8 rå `letterSpacing` fjernet i 3 filer, grep 0; PASS rv uden rettelser] | R4:DS-010b, R4:DS-002a | rå `letterSpacing` → typografi-tokens | 0 `letterSpacing` uden for `ui/theme/` |
 | `s-selection` [LUKKET 2026-10-28 — `233e69be`; 6 filer: valgt = `secondaryContainer` + 1dp `SelectedOutline` + `onSecondaryContainer` (11,50/9,62:1); PASS rv `e4aaa65b`] | R4:DS-004 | 7 valgt-opskrifter → én rolle (datostribe/sætcelle undtaget, #64/#25) | `detect_antipatterns.py` 0; goldens talt |
 
+## Fase 2b — golden-dækning (ejer 2026-10-28 "Start"; #82)
+
+Kilde: to læse-audits af tilstande pr. flade @ `61c59ee4` (41 manglende; P1 = ses ofte eller fejl kan skjule data). Kun testkode: hvert spor skriver **én ny testklasse** i `app/src/test/java/com/example/mymenuapp/screenshots/coverage/`; eksisterende tests og produktionskode røres ikke. En tilstand, der ikke kan nås uden produktionsændring, meldes `BLOCKED` og bygges ikke.
+
+| Spor | Tilstande (P1 **fed**, resten P2) | Ny fil | Accept |
+|---|---|---|---|
+| `g-log` | **Today i dag uden pas** (`WorkoutCalendarComponents.kt:94`), **afsluttet pas read-only** (`ExerciseGridCard.kt:268`), **"Log a set first"** (`ScaffoldBars.kt:57`); Editing-mode + topbar-menu (`IronLogScaffold.kt:247,435`), kort i slet-tilstand + kortmenu (`ExerciseGridCard.kt:357,469`), "Leave this session?"/"Delete exercise?", hviletimer-presetmenu (`ScaffoldBars.kt:93`), kopi-historik tom (`CopyHistoryBottomSheet.kt:83`), noter: History-fane + "Discard note?", JumpToDate (`WorkoutCalendarScreen.kt:798`), PostSession advance (`PostSessionFlashScreen.kt:481`), Backup isWorking (`BackupScreen.kt:311`) | `LogStatesScreenshotTest.kt` | hver række → 2 PNG (lys/mørk) eller `BLOCKED` med grund |
+| `g-program` | Programliste: slet-bekræftelse, skift aktivt, rækkemenu åben (`TrainingProgramListScreen.kt:182,198,592`); builder: periodisering i redigering (`ProgramBuilderSheets.kt:610`), advance-dialog (`:694`), CustomProgression + "Discard?" (`CustomProgressionBottomSheet.kt:87,164`), SupplierSetEditor (`VolumeCockpitPanels.kt:160`) | `ProgramStatesScreenshotTest.kt` | som ovenfor |
+| `g-data` | **Exercises selektion/batch** (`ExerciseLibraryScreen.kt:186`), **"No matching exercises"** (`:357`), loadFailed (`:336`), "Discard changes?"/"Delete exercise?" (`EditExerciseScreen.kt:137,153`); **Progress fejlflade** (`ProgressScreen.kt:172`); **Volume hasError** (`VolumeCockpitScreen.kt:466`), zero-volume udfoldet (`:541`); **AiExport privacy-gate** (`AiExportScreen.kt:245`) | `DataStatesScreenshotTest.kt` | som ovenfor |
+
+**Fravalg:** P3-rækkerne (info-dialoger, numpad uden decimal, Settings-menu, omdøb-dialoger, mørk udgave af enkelttavler); stor skrift som helskærm (eget spørgsmål); nye UI-tests for dialoger uden test.
+
 ## Fase 3 — port og afslutning
 
 Én fuld port i hovedtræet; goldens efter `golden-godkendelse`; telefon-test og fletning `redesign` → `main`, når ejeren siger til (#75). R4:DS-009b og B7-18 måles på telefonen.
