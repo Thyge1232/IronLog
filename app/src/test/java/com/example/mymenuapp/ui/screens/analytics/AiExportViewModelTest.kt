@@ -481,17 +481,19 @@ class AiExportViewModelTest {
         nextSessionTargetReps = 5,
         nextSessionTargetRpe = 8.0f
     )
-    private val completedWorkout = WorkoutAggregate(
-        workout = PlannedWorkout(
-            id = 300L,
+
+    private fun stubCompletedPlan(dayId: Long = 5L, workoutId: Long = 300L) {
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(dayId) } returns PlannedWorkout(
+            id = workoutId,
             scheduledDate = LocalDate.of(2026, 2, 26),
             programId = 1L,
-            dayId = 5L,
+            dayId = dayId,
             dayType = null,
             isCompleted = true
-        ),
-        exercises = listOf(ExerciseAggregate(completedPlannedExercise, emptyList()))
-    )
+        )
+        coEvery { workoutDao.getExercisesForWorkoutDirect(workoutId) } returns
+            listOf(completedPlannedExercise)
+    }
 
     private fun stubAdjustTargetImport() {
         val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
@@ -612,8 +614,8 @@ class AiExportViewModelTest {
 
     @Test
     fun `an applied target also rewrites the last completed plan's next-session values`() {
-        buildViewModel(workoutAggregates = listOf(completedWorkout))
         stubAdjustTargetImport()
+        stubCompletedPlan()
 
         parseAndApplyAdjustTarget()
 
@@ -709,8 +711,8 @@ class AiExportViewModelTest {
 
     @Test
     fun `undo restores the next-session values the patch rewrote`() {
-        buildViewModel(workoutAggregates = listOf(completedWorkout))
         stubAdjustTargetImport()
+        stubCompletedPlan()
         parseAndApplyAdjustTarget()
 
         viewModel.undoLastImport()

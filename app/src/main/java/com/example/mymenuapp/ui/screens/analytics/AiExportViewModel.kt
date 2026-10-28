@@ -615,15 +615,12 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
-    /** Newest completed plan for one day, i.e. the row that carries the computed next-session targets. */
-    private fun latestCompletedPlanned(dayId: Long, exerciseId: Long): PlannedExercise? =
-        _uiState.value.workouts
-            .asSequence()
-            .filter { it.workout.dayId == dayId }
-            .sortedByDescending { it.workout.scheduledDate }
-            .flatMap { it.exercises.asSequence() }
-            .firstOrNull { it.exercise.exerciseId == exerciseId }
-            ?.exercise
+    /** The newest completed plan for one day — the same two queries `createSessionFromTemplate` reads. */
+    private suspend fun latestCompletedPlanned(dayId: Long, exerciseId: Long): PlannedExercise? {
+        val workoutId = workoutDao.getLastCompletedWorkoutByDayId(dayId)?.id ?: return null
+        return workoutDao.getExercisesForWorkoutDirect(workoutId)
+            .firstOrNull { it.exerciseId == exerciseId }
+    }
 
     /** Only a row that already holds a computed target can be rewritten and restored exactly. */
     private fun PlannedExercise.carriesNextTarget(): Boolean =
