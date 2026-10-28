@@ -1,10 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,10 +22,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,7 +61,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronLeft
@@ -85,6 +85,9 @@ import com.example.mymenuapp.ui.theme.perform
 
 internal const val DayTabsRowTag = "program-builder-day-tabs"
 
+// ⋮ er den synlige vej til dagens handlinger; long-press var den eneste før (R3:UX-006b).
+internal const val DayTabsMenuTag = "program-builder-day-tabs-menu"
+
 @Composable
 internal fun DayTabsRow(
     days: List<WorkoutDayDraft>,
@@ -99,6 +102,11 @@ internal fun DayTabsRow(
 ) {
     val segmentCount = days.size + 1
     val scrollState = rememberScrollState()
+    val selectedIndex = days.indexOfFirst { it.id == selectedDayId }
+    val selectedDay = days.getOrNull(selectedIndex)
+    val haptic = LocalHapticFeedback.current
+    var showMenu by remember { mutableStateOf(false) }
+    var showRename by rememberSaveable { mutableStateOf(false) }
     Row(
         modifier = modifier
             .testTag(DayTabsRowTag)
@@ -133,10 +141,7 @@ internal fun DayTabsRow(
                         shape = segmentShape(index, segmentCount),
                         onSelect = { onSelect(day.id) },
                         onMoveBack = { days.getOrNull(index - 1)?.let { onReorderDay(day.id, it.id) } },
-                        onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } },
-                        onRename = { name -> onRenameDay(day.id, name) },
-                        onToggleRestDay = { onToggleRestDay(day.id) },
-                        onDelete = { onRequestDeleteDay(day.id) }
+                        onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } }
                     )
                 }
             }
@@ -146,8 +151,162 @@ internal fun DayTabsRow(
                 shape = segmentShape(days.size, segmentCount),
                 isFirst = false
             )
+            Spacer(Modifier.width(4.dp))
+            Box {
+                IconButton(
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        showMenu = true
+                    },
+                    enabled = selectedDay != null,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag(DayTabsMenuTag)
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = selectedDay?.let { "Options for ${it.name}" } ?: "Day options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                if (selectedDay != null) {
+                    IronLogOverflowMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false },
+                        header = selectedDay.name,
+                        offset = DpOffset(0.dp, 4.dp)
+                    ) {
+                        DayMenuItems(
+                            day = selectedDay,
+                            canMoveBack = selectedIndex > 0,
+                            canMoveForward = selectedIndex < days.lastIndex,
+                            onDismiss = { showMenu = false },
+                            onRename = { showRename = true },
+                            onMoveBack = {
+                                days.getOrNull(selectedIndex - 1)?.let { onReorderDay(selectedDay.id, it.id) }
+                            },
+                            onMoveForward = {
+                                days.getOrNull(selectedIndex + 1)?.let { onReorderDay(selectedDay.id, it.id) }
+                            },
+                            onToggleRestDay = { onToggleRestDay(selectedDay.id) },
+                            onDelete = { onRequestDeleteDay(selectedDay.id) }
+                        )
+                    }
+                }
+            }
         }
     }
+    if (showRename && selectedDay != null) {
+        RenameDayDialog(
+            name = selectedDay.name,
+            onDismiss = { showRename = false },
+            onConfirm = { name ->
+                showRename = false
+                onRenameDay(selectedDay.id, name)
+            }
+        )
+    }
+}
+
+@Composable
+private fun DayMenuItems(
+    day: WorkoutDayDraft,
+    canMoveBack: Boolean,
+    canMoveForward: Boolean,
+    onDismiss: () -> Unit,
+    onRename: () -> Unit,
+    onMoveBack: () -> Unit,
+    onMoveForward: () -> Unit,
+    onToggleRestDay: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    DropdownMenuItem(
+        text = { Text("Rename day") },
+        leadingIcon = {
+            Icon(
+                Lucide.Pencil,
+                null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            onDismiss()
+            onRename()
+        }
+    )
+    DropdownMenuItem(
+        text = { Text("Move left") },
+        enabled = canMoveBack,
+        leadingIcon = {
+            Icon(
+                Lucide.ChevronLeft,
+                null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            onDismiss()
+            onMoveBack()
+        }
+    )
+    DropdownMenuItem(
+        text = { Text("Move right") },
+        enabled = canMoveForward,
+        leadingIcon = {
+            Icon(
+                Lucide.ChevronRight,
+                null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            onDismiss()
+            onMoveForward()
+        }
+    )
+    HorizontalDivider()
+    DropdownMenuItem(
+        text = { Text(if (day.isRestDay) "Mark as training day" else "Mark as rest day") },
+        enabled = day.exercises.isEmpty(),
+        leadingIcon = {
+            Icon(
+                if (day.isRestDay) Lucide.Dumbbell else Lucide.Moon,
+                null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            onDismiss()
+            onToggleRestDay()
+        }
+    )
+    HorizontalDivider()
+    DropdownMenuItem(
+        text = { Text("Delete day", color = MaterialTheme.colorScheme.error) },
+        leadingIcon = {
+            Icon(
+                Lucide.Trash2,
+                null,
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp)
+            )
+        },
+        onClick = {
+            haptic.perform(TouchRole.REJECT)
+            onDismiss()
+            onDelete()
+        }
+    )
 }
 
 // Dagvælger-ender er pill (24dp ved 48dp højde) og indre led deler 6dp-kanten (DESIGN.md §Spacing & radius).
@@ -158,7 +317,6 @@ private fun segmentShape(index: Int, count: Int): Shape = RoundedCornerShape(
     bottomEnd = if (index == count - 1) 24.dp else 6.dp
 )
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DayTab(
     day: WorkoutDayDraft,
@@ -168,14 +326,8 @@ private fun DayTab(
     shape: Shape,
     onSelect: () -> Unit,
     onMoveBack: () -> Unit,
-    onMoveForward: () -> Unit,
-    onRename: (String) -> Unit,
-    onToggleRestDay: () -> Unit,
-    onDelete: () -> Unit
+    onMoveForward: () -> Unit
 ) {
-    var showMenu by remember { mutableStateOf(false) }
-    var showRename by rememberSaveable { mutableStateOf(false) }
-    val haptic = LocalHapticFeedback.current
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val colors = MaterialTheme.colorScheme
     val contentColor = when {
@@ -196,11 +348,7 @@ private fun DayTab(
             .clip(shape)
             .background(if (isSelected) colors.secondaryContainer else Color.Transparent)
             .then(if (isSelected) Modifier else Modifier.border(1.dp, colors.outline, shape))
-            .combinedClickable(
-                role = Role.Tab,
-                onClick = onSelect,
-                onLongClick = { showMenu = true }
-            )
+            .clickable(role = Role.Tab, onClick = onSelect)
             .semantics {
                 selected = isSelected
                 customActions = listOfNotNull(
@@ -229,118 +377,15 @@ private fun DayTab(
                     modifier = Modifier.size(16.dp)
                 )
             }
-            // 88dp holder to dagsnavne + Add day i rækken ved fontScale 1,3; længere navne får "…".
+            // Rækken scroller, så fulde dagnavne vises også ved fontScale 1,3 (R3:UI-002c).
             Text(
                 text = day.name,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 88.dp)
+                maxLines = 1
             )
         }
-        IronLogOverflowMenu(
-            expanded = showMenu,
-            onDismissRequest = { showMenu = false },
-            header = day.name
-        ) {
-            DropdownMenuItem(
-                text = { Text("Rename day") },
-                leadingIcon = {
-                    Icon(
-                        Lucide.Pencil,
-                        null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    showMenu = false
-                    showRename = true
-                }
-            )
-            DropdownMenuItem(
-                text = { Text("Move left") },
-                enabled = canMoveBack,
-                leadingIcon = {
-                    Icon(
-                        Lucide.ChevronLeft,
-                        null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    showMenu = false
-                    onMoveBack()
-                }
-            )
-            DropdownMenuItem(
-                text = { Text("Move right") },
-                enabled = canMoveForward,
-                leadingIcon = {
-                    Icon(
-                        Lucide.ChevronRight,
-                        null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    showMenu = false
-                    onMoveForward()
-                }
-            )
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text(if (day.isRestDay) "Mark as training day" else "Mark as rest day") },
-                enabled = day.exercises.isEmpty(),
-                leadingIcon = {
-                    Icon(
-                        if (day.isRestDay) Lucide.Dumbbell else Lucide.Moon,
-                        null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    showMenu = false
-                    onToggleRestDay()
-                }
-            )
-            HorizontalDivider()
-            DropdownMenuItem(
-                text = { Text("Delete day", color = MaterialTheme.colorScheme.error) },
-                leadingIcon = {
-                    Icon(
-                        Lucide.Trash2,
-                        null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
-                },
-                onClick = {
-                    haptic.perform(TouchRole.REJECT)
-                    showMenu = false
-                    onDelete()
-                }
-            )
-        }
-    }
-    if (showRename) {
-        RenameDayDialog(
-            name = day.name,
-            onDismiss = { showRename = false },
-            onConfirm = { name ->
-                showRename = false
-                onRename(name)
-            }
-        )
     }
 }
 

@@ -29,11 +29,24 @@ class ProgramBuilderCardTextTest {
             weight = "100"
         )
 
-        assertEquals("1 top + 2 B @7.5 · 100 kg", prescriptionText(slot, backoffCount = 2))
+        assertEquals("1 × 5 + 2 back-off @7.5 · 100 kg", prescriptionText(slot, backoffCount = 2))
     }
 
     @Test
-    fun `a single back-off keeps the B unit`() {
+    fun `the locked sets cell shows the same back-off text as the card`() {
+        val slot = ExerciseSlotDraft(
+            exerciseId = 1L,
+            sets = "3",
+            reps = "5",
+            rpe = "7.5",
+            weight = "100"
+        )
+
+        assertEquals("1 × 5 + 2 back-off", backoffSetsText(slot.reps, backoffCount = 2))
+    }
+
+    @Test
+    fun `a single back-off keeps the same wording as the card`() {
         val slot = ExerciseSlotDraft(
             exerciseId = 1L,
             sets = "1",
@@ -42,7 +55,7 @@ class ProgramBuilderCardTextTest {
             weight = "130"
         )
 
-        assertEquals("1 top + 1 B @8.5 · 130 kg", prescriptionText(slot, backoffCount = 1))
+        assertEquals("1 × 5 + 1 back-off @8.5 · 130 kg", prescriptionText(slot, backoffCount = 1))
     }
 
     @Test
@@ -82,6 +95,12 @@ class ProgramBuilderCardTextTest {
         )
 
         assertEquals("3 × 8", prescriptionText(slot, backoffCount = null))
+    }
+
+    @Test
+    fun `the progression sheet names the weight increment`() {
+        assertEquals("Increment +2.5 kg", incrementLabel(2.5f))
+        assertEquals("Increment +5 kg", incrementLabel(5f))
     }
 
     @Test
