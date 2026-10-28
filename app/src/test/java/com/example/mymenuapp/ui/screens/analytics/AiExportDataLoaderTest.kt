@@ -1,10 +1,14 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import com.example.mymenuapp.data.local.ExerciseAggregate
+import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.WorkoutAggregate
 import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -45,6 +49,7 @@ class AiExportDataLoaderTest {
         val data: AiExportLoadResult,
         val reportWindow: Pair<LocalDate, LocalDate>,
         val trendWindow: Pair<LocalDate, LocalDate>,
+        val historyWindows: List<Pair<LocalDate, LocalDate>> = emptyList(),
     )
 
     private fun aggregate(date: LocalDate) = WorkoutAggregate(
@@ -71,19 +76,71 @@ class AiExportDataLoaderTest {
         )
     )
 
+    private val program = ProgramTemplate(id = 1L, name = "Block", isActive = true, weekInBlock = 1)
+    private val programDay =
+        WorkoutDayTemplate(id = 1L, programId = 1L, name = "Upper A", orderIndex = 0)
+
+    private fun slot(targetWeight: Double) = ExerciseSlot(
+        id = 1L,
+        workoutDayId = programDay.id,
+        exerciseId = exerciseId,
+        orderIndex = 0,
+        targetSets = 3,
+        targetReps = 5,
+        targetWeight = targetWeight,
+        targetRpe = 8f,
+    )
+
+    /** A completed plan carrying the target the app wrote for the next session. */
+    private fun plannedTarget(date: LocalDate) = WorkoutAggregate(
+        workout = PlannedWorkout(
+            id = 2L,
+            scheduledDate = date,
+            programId = program.id,
+            dayId = programDay.id,
+            dayType = programDay.name,
+            isCompleted = true,
+        ),
+        exercises = listOf(
+            ExerciseAggregate(
+                exercise = PlannedExercise(
+                    id = 20L,
+                    exerciseId = exerciseId,
+                    workoutId = 2L,
+                    order = 0,
+                    targetSets = 3,
+                    targetReps = 5,
+                    nextSessionTargetWeight = 102.5,
+                    nextSessionTargetReps = 5,
+                    nextSessionTargetRpe = 8f,
+                ),
+                sets = emptyList(),
+            )
+        )
+    )
+
     private fun load(
         window: Pair<LocalDate, LocalDate>,
         today: LocalDate,
         trendPoints: List<Pair<LocalDate, Double>> = emptyList(),
+        withProgram: Boolean = false,
+        history: List<WorkoutAggregate> = emptyList(),
     ): Loaded {
         var result: Loaded? = null
         runTest {
         val reportWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
         val trendWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
+        val historyWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
 
         coEvery { analyticsRepository.getCompletedWorkoutsAggregated(any(), any()) } answers {
-            reportWindows += firstArg<LocalDate>() to secondArg<LocalDate>()
-            listOf(aggregate(secondArg()))
+            // The loader asks for the export window first; any later call is next-session history.
+            if (reportWindows.isEmpty()) {
+                reportWindows += firstArg<LocalDate>() to secondArg<LocalDate>()
+                listOf(aggregate(secondArg()))
+            } else {
+                historyWindows += firstArg<LocalDate>() to secondArg<LocalDate>()
+                history
+            }
         }
         coEvery { analyticsRepository.getCompletedWorkoutDatesInRange(any(), any()) } returns emptyList()
         coEvery { analyticsRepository.getExtended1RMTrendData(any(), any(), any()) } answers {
@@ -99,8 +156,18 @@ class AiExportDataLoaderTest {
         coEvery { exerciseRepository.getExercisesByIds(any()) } returns
                 listOf(Exercise(id = exerciseId, name = "Back Squat"))
         every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(setOf(exerciseId))
-        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns
+                flowOf(if (withProgram) program else null)
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
+        if (withProgram) {
+            every { trainingProgramRepository.getWorkoutDaysForProgram(program.id) } returns
+                    flowOf(listOf(programDay))
+            every { trainingProgramRepository.getDaysWithSlotsForProgram(program.id) } returns
+                    flowOf(listOf(ProgramDao.WorkoutDayWithSlots(programDay, listOf(slot(100.0)))))
+            every { analyticsRepository.getCompletedSessionDays(program.id, any()) } returns
+                    flowOf(emptyList())
+            coEvery { loggingRepository.getNextScheduledDayId() } returns programDay.id
+        }
 
         val data = AiExportDataLoader(
             analyticsRepository = analyticsRepository,
@@ -119,7 +186,7 @@ class AiExportDataLoaderTest {
             cachedSplitProgramId = null,
         )
 
-        result = Loaded(data, reportWindows.single(), trendWindows.single())
+        result = Loaded(data, reportWindows.single(), trendWindows.single(), historyWindows)
         }
         return checkNotNull(result)
     }
@@ -176,5 +243,37 @@ class AiExportDataLoaderTest {
 
         assertTrue(prompt, prompt.contains("Back Squat: 100.0 → 110.0 kg (2 sessions"))
         assertFalse(prompt, prompt.contains("80.0"))
+    }
+
+    @Test
+    fun `next session target reads history older than the export window`() {
+        val today = LocalDate.of(2026, 10, 28)
+        val longExport = load(
+            window = today.minusDays(90) to today,
+            today = today,
+            withProgram = true,
+            history = listOf(plannedTarget(today.minusDays(30))),
+        )
+        val shortExport = load(
+            window = today.minusDays(6) to today,
+            today = today,
+            withProgram = true,
+            history = listOf(plannedTarget(today.minusDays(30))),
+        )
+
+        assertEquals(
+            "a one-week export must still show the target written by the last session",
+            "→ 102.5×5 @8",
+            shortExport.data.programContext?.nextSession?.slots?.single()?.targetDisplay
+        )
+        assertEquals(
+            "the next-session history must not move with the export window",
+            longExport.historyWindows,
+            shortExport.historyWindows
+        )
+        assertFalse(
+            "the next-session history must not be the export window itself",
+            shortExport.historyWindows.contains(shortExport.reportWindow)
+        )
     }
 }
