@@ -863,6 +863,44 @@ class WorkoutSessionViewModelTest {
         assertFalse(viewModel.state.value.showSurvey)
     }
 
+    @Test
+    fun `editing the RPE of a 15-rep set does not make it a session PR`() {
+        // With Next skipping the re-log, this optimistic update is the only meta refresh left;
+        // it must judge the session by the same ceiling as the stored record (#78).
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, weight = 200.0, reps = 15, isCompleted = true)
+                        )
+                    )
+                )
+            )
+        )
+        pageLoader.caches.putPersonalRecords(1L, mapOf(10L to 100.0))
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        assertFalse(
+            "the fixture starts out without the flag",
+            viewModel.state.value.pageCache[day]!!.exercises.single().isPrInSession
+        )
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+
+        assertFalse(
+            "a 15-rep e1RM must not out-claim the 12-rep-capped record",
+            viewModel.state.value.pageCache[day]!!.exercises.single().isPrInSession
+        )
+    }
+
     // ── swap keeps the program's prescription (#R3:LOGIC-008a) ───────
 
     @Test
