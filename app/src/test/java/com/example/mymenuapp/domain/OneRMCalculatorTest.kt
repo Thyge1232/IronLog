@@ -77,4 +77,11 @@ class OneRMCalculatorTest {
         val load = OneRMCalculator.estimateLoad(target1RM = 100.0, targetReps = 1, targetRpe = 9f)
         assertEquals(97.22, load, 0.001)
     }
+
+    @Test
+    fun `estimateLoad keeps null RPE as a max-effort set`() {
+        // estimate1RM treats null as @8; the inverse keeps its old null == @10 meaning (R1-DATA-06).
+        val load = OneRMCalculator.estimateLoad(target1RM = 100.0, targetReps = 5, targetRpe = null)
+        assertEquals(88.88, load, 0.001)
+    }
 }

@@ -26,10 +26,11 @@ class SetMetricsCalculatorTest {
 
     @Test
     fun `calculate combines volume and estimated 1RM for the same set`() {
-        // reps=5, rpe=null: effectiveReps=5, denom=0.8888. 88.88 / 0.8888 == 100.0 exactly.
+        // reps=5, rpe=null is a hard set at @8 (HardSetConstants.DEFAULT_RPE): effectiveReps=7,
+        // denom=0.8332. 88.88 / 0.8332 == 106.673.
         val metrics = SetMetricsCalculator.calculate(weight = 88.88, reps = 5, rpe = null)
 
         assertEquals(444.4, metrics.volume, 0.001)
-        assertEquals(100.0, metrics.estimated1RM, 0.001)
+        assertEquals(106.673, metrics.estimated1RM, 0.001)
     }
 }
