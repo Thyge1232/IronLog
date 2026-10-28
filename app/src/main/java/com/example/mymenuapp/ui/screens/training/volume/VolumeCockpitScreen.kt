@@ -353,7 +353,6 @@ private fun CycleBlockCard(
         Spacer(Modifier.height(12.dp))
         CycleStrip(
             cycle = CyclePlan.cycle,
-            segments = CyclePlan.blockSegments,
             selectedIndex = selectedWeek,
             currentIndex = s.currentIndex,
             onSelect = onSelectWeek
@@ -599,7 +598,7 @@ private fun InBandLine(s: VolumeCockpitViewModel.CockpitState) {
             Text(
                 text = inBandSummary(0),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -738,7 +737,7 @@ private fun RestDaysCard(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = "${s.rows.size} muscles",
+                        text = "${s.rows.size} of ${MuscleGroup.entries.size} muscles",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -754,7 +753,7 @@ private fun RestDaysCard(
                 }
             }
             Text(
-                text = "All programs · saved immediately",
+                text = "All programs · saved on Save all",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, top = 2.dp)
