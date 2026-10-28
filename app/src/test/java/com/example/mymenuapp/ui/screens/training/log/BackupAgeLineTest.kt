@@ -55,4 +55,20 @@ class BackupAgeLineTest {
         compose.onNodeWithText("Last backup $BACKUP_OVERDUE_DAYS days ago · overdue")
             .assertIsDisplayed()
     }
+
+    @Test
+    fun `a critical backup is named critical, not the same word as overdue`() {
+        show(lastBackupAt = now - BACKUP_CRITICAL_DAYS * day)
+
+        compose.onNodeWithText("Last backup $BACKUP_CRITICAL_DAYS days ago · critical")
+            .assertIsDisplayed()
+        compose.onAllNodesWithText("· overdue", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `never backed up reads as a warning, not as a deletion error`() {
+        show(lastBackupAt = null)
+
+        compose.onNodeWithText("No backup taken").assertIsDisplayed()
+    }
 }
