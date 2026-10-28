@@ -452,7 +452,8 @@ private fun VolumeLedger(
                 )
             }
 
-            InBandLine(s = s)
+            // Fejlen ejer fladen; båndstatus oveni ville være en dom uden mål (#35).
+            if (!s.hasError) InBandLine(s = s)
 
             val totalMuscles = MuscleGroup.entries.size
             val hiddenCount = totalMuscles - s.rows.size

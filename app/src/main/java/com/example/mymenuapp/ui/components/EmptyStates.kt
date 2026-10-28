@@ -36,9 +36,11 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
 
 @Composable
-private fun Modifier.cardBorder(): Modifier =
-    if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) this
-    else border(BorderStroke(1.dp, CardHairline), CircleShape)
+private fun Modifier.cardBorder(dark: Boolean): Modifier =
+    border(
+        BorderStroke(1.dp, if (dark) MaterialTheme.colorScheme.outline else CardHairline),
+        CircleShape
+    )
 
 /** Tom-tilstand til sheet, picker eller liste; [subtitle] kun når årsagen ikke står i [title]. */
 @Composable
@@ -52,6 +54,7 @@ fun EmptyStateCompact(
     /** Farver ikonet; [SignalRole.DANGER] når listen er tom pga. fejl. */
     role: SignalRole = SignalRole.NEUTRAL
 ) {
+    val dark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -63,8 +66,12 @@ fun EmptyStateCompact(
             Box(
                 modifier = Modifier
                     .size(72.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
-                    .cardBorder(),
+                    .background(
+                        if (dark) MaterialTheme.colorScheme.surfaceContainerHigh
+                        else MaterialTheme.colorScheme.surfaceContainer,
+                        CircleShape
+                    )
+                    .cardBorder(dark),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

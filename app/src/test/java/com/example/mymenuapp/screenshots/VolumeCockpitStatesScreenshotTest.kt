@@ -103,6 +103,12 @@ class VolumeCockpitStatesScreenshotTest {
     }
 
     @Test
+    fun `empty state dark`() {
+        setContent(dark = true, host = FakeHost(MutableStateFlow(inputs(allHidden = true))), allHidden = true)
+        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-empty-dark.png")
+    }
+
+    @Test
     fun `empty state names hidden muscles and the full baseline count`() {
         setContent(dark = false, host = FakeHost(MutableStateFlow(inputs(allHidden = true))), allHidden = true)
 
