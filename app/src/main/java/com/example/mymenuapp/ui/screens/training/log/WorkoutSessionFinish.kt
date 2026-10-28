@@ -1,7 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import android.content.Context
-import android.content.Intent
 import android.util.Log
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.PlannedExercise
@@ -16,7 +14,6 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.LoggedSetData
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
-import com.example.mymenuapp.services.WorkoutTimerService
 import com.example.mymenuapp.ui.screens.training.program.create.resolveProgressionPreset
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentListOf
@@ -49,7 +46,6 @@ internal class WorkoutSessionFinish(
     private val programRepository: ProgramRepository,
     private val trainingProgramRepository: TrainingProgramRepository,
     private val jsonParser: Json,
-    private val context: Context,
     private val toggle: WorkoutSessionToggle,
 ) {
 
@@ -385,11 +381,8 @@ internal class WorkoutSessionFinish(
                     sessionStartedAt = summary.sessionStartedAt
                 )
 
-                context.startService(
-                    Intent(context, WorkoutTimerService::class.java).apply {
-                        action = "ACTION_SKIP"
-                    }
-                )
+                // Saved; a refused service stop must not surface as "Failed to save workout".
+                toggle.stopRestTimer()
 
                 state.update { current ->
                     val p = current.pageCache[date] ?: return@update current

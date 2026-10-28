@@ -3,7 +3,10 @@ package com.example.mymenuapp.domain
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +36,7 @@ class TimerManager @Inject constructor(
     @Named("io_dispatcher") ioDispatcher: CoroutineDispatcher,
 ) {
     private val scope = CoroutineScope(ioDispatcher + SupervisorJob())
+    private var tickJob: Job? = null
     private val _timerState = MutableStateFlow(TimerState())
     val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
     val deadline: Long get() = deadlineElapsedMs.get()
@@ -56,17 +60,15 @@ class TimerManager @Inject constructor(
 
     init {
         scope.launch {
-            // The stored deadline is WALL-CLOCK (see saveTimerDeadline calls below), so it
-            // survives a reboot. Convert it back to an elapsed-realtime deadline for the
-            // countdown itself, which must not be affected if the user changes the system
-            // clock mid-rest. Persisting elapsed-realtime directly would be wrong: it
-            // resets to zero on reboot, so a stored value would then read as hours away.
+            // Stored deadline is wall-clock (survives reboot); the countdown reruns on elapsed
+            // realtime so a system clock change mid-rest cannot move it.
             val savedWallClockDeadline = userPrefsRepository.getTimerDeadline().first()
             if (savedWallClockDeadline != null && savedWallClockDeadline > timeSource.wallClockMs()) {
                 val remainingMs = savedWallClockDeadline - timeSource.wallClockMs()
                 val remainingSeconds = (remainingMs / 1000L).toInt().coerceAtLeast(0)
                 deadlineElapsedMs.set(timeSource.elapsedRealtimeMs() + remainingMs)
                 _timerState.value = TimerState(isRunning = true, secondsRemaining = remainingSeconds)
+                startTicking()
             } else if (savedWallClockDeadline != null) {
                 userPrefsRepository.clearTimerDeadline()
             }
@@ -76,6 +78,7 @@ class TimerManager @Inject constructor(
     fun startTimer(seconds: Int) {
         deadlineElapsedMs.set(timeSource.elapsedRealtimeMs() + seconds * 1000L)
         _timerState.value = TimerState(isRunning = true, secondsRemaining = seconds)
+        startTicking()
         val wallClockDeadline = timeSource.wallClockMs() + seconds * 1000L
         scope.launch {
             userPrefsRepository.saveTimerDeadline(wallClockDeadline)
@@ -104,6 +107,7 @@ class TimerManager @Inject constructor(
             secondsRemaining = newRemaining,
             isRunning = true
         )
+        startTicking()
         // Persist as wall-clock, matching startTimer — never the raw elapsed-realtime deadline.
         val wallClockDeadline = timeSource.wallClockMs() + newRemaining * 1000L
         scope.launch {
@@ -112,6 +116,8 @@ class TimerManager @Inject constructor(
     }
 
     fun stopTimer() {
+        tickJob?.cancel()
+        tickJob = null
         _timerState.value = TimerState(isRunning = false, secondsRemaining = 0)
         scope.launch {
             userPrefsRepository.clearTimerDeadline()
@@ -119,4 +125,18 @@ class TimerManager @Inject constructor(
     }
 
     fun skipTimer() = stopTimer()
+
+    private fun startTicking() {
+        tickJob?.cancel()
+        tickJob = scope.launch {
+            while (isActive && _timerState.value.isRunning) {
+                delay(TICK_INTERVAL_MS)
+                tick()
+            }
+        }
+    }
+
+    private companion object {
+        const val TICK_INTERVAL_MS = 1000L
+    }
 }

@@ -384,7 +384,7 @@ class WorkoutSessionViewModel @Inject constructor(
         loggingRepository = loggingRepository, userPrefsRepository = userPrefsRepository,
         workoutRepository = workoutRepository, programRepository = programRepository,
         trainingProgramRepository = trainingProgramRepository, jsonParser = jsonParser,
-        context = context, toggle = toggle,
+        toggle = toggle,
     )
 
     init {

@@ -8,6 +8,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -34,12 +35,13 @@ class TimerManagerTest {
 
     private fun timerManager(
         timeSource: FakeTimeSource,
-        savedDeadline: Long? = null
+        savedDeadline: Long? = null,
+        dispatcher: CoroutineDispatcher = testDispatcher
     ): TimerManager {
         every { userPrefs.getTimerDeadline() } returns flowOf(savedDeadline)
         coEvery { userPrefs.saveTimerDeadline(any()) } just Runs
         coEvery { userPrefs.clearTimerDeadline() } just Runs
-        return TimerManager(userPrefs, timeSource, testDispatcher)
+        return TimerManager(userPrefs, timeSource, dispatcher)
     }
 
     @Test
@@ -68,11 +70,8 @@ class TimerManagerTest {
 
     @Test
     fun `a deadline saved before a reboot does not resurrect as a huge countdown`() = runTest {
-        // THE REGRESSION THIS GUARDS: elapsed-realtime resets to ~0 on reboot. A deadline
-        // persisted as elapsed-realtime (e.g. 432000120, from a device up ~5 days) would,
-        // after reboot, compare as "still in the future" and produce a ~120-hour timer.
-        // Because the stored value is wall-clock, an expired rest is correctly seen as
-        // expired regardless of how long the device had been up when it was saved.
+        // Regression: elapsed-realtime resets on reboot, so a deadline stored that way would
+        // read as hours away after a restart. Wall-clock storage expires correctly.
         val wallClockDeadlineInThePast = 1_700_000_000_000L
         val afterReboot = FakeTimeSource(
             elapsed = 30_000L,                      // 30s since boot
@@ -99,6 +98,49 @@ class TimerManagerTest {
         assertEquals(90, manager.timerState.value.secondsRemaining)
         // The countdown deadline is rebased onto the *current* elapsed-realtime clock.
         assertEquals(30_000L + 90_000L, manager.deadline)
+    }
+
+    @Test
+    fun `a restored deadline counts down without the service`() = runTest {
+        val time = FakeTimeSource(elapsed = 0L, wallClock = 1_700_000_000_000L)
+        val manager = timerManager(
+            timeSource = time,
+            savedDeadline = 1_700_000_060_000L,
+            dispatcher = UnconfinedTestDispatcher(testScheduler)
+        )
+        assertEquals(60, manager.timerState.value.secondsRemaining)
+
+        time.elapsed = 1_000L
+        testScheduler.advanceTimeBy(1_000)
+        testScheduler.runCurrent()
+        assertEquals(59, manager.timerState.value.secondsRemaining)
+
+        time.elapsed = 2_000L
+        testScheduler.advanceTimeBy(1_000)
+        testScheduler.runCurrent()
+        assertTrue(manager.timerState.value.isRunning)
+        assertEquals(58, manager.timerState.value.secondsRemaining)
+        manager.stopTimer()
+    }
+
+    @Test
+    fun `skipping clears the countdown and the tick loop`() = runTest {
+        val time = FakeTimeSource()
+        val manager = timerManager(time, dispatcher = UnconfinedTestDispatcher(testScheduler))
+        manager.startTimer(60)
+
+        time.elapsed = 1_000L
+        testScheduler.advanceTimeBy(1_000)
+        testScheduler.runCurrent()
+        assertEquals(59, manager.timerState.value.secondsRemaining)
+
+        manager.skipTimer()
+        time.elapsed = 10_000L
+        testScheduler.advanceTimeBy(5_000)
+        testScheduler.runCurrent()
+
+        assertFalse(manager.timerState.value.isRunning)
+        assertEquals(0, manager.timerState.value.secondsRemaining)
     }
 
     @Test
