@@ -1,0 +1,451 @@
+package com.example.mymenuapp.ui.screens.training.log
+
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import com.example.mymenuapp.data.models.DayLabel
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.data.repository.LoggingRepository
+import com.example.mymenuapp.data.repository.ProgramRepository
+import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.data.repository.WorkoutRepository
+import com.example.mymenuapp.domain.AnalyticsCalculator
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.LoggedSetData
+import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.services.WorkoutTimerService
+import com.example.mymenuapp.ui.screens.training.program.create.resolveProgressionPreset
+import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
+
+private const val TAG = "IronLog"
+
+internal class WorkoutSessionFinish(
+    private val state: MutableStateFlow<WorkoutSessionState>,
+    private val scope: CoroutineScope,
+    private val ioDispatcher: CoroutineDispatcher,
+    private val defaultDispatcher: CoroutineDispatcher,
+    private val pageLoader: WorkoutPageLoader,
+    private val loggingRepository: LoggingRepository,
+    private val userPrefsRepository: UserPreferencesRepository,
+    private val workoutRepository: WorkoutRepository,
+    private val programRepository: ProgramRepository,
+    private val trainingProgramRepository: TrainingProgramRepository,
+    private val jsonParser: Json,
+    private val context: Context,
+    private val toggle: WorkoutSessionToggle,
+) {
+
+    private val caches: PageSupportCaches get() = pageLoader.caches
+
+    fun observeNextDayTemplate() {
+        scope.launch(ioDispatcher) {
+            combine(
+                trainingProgramRepository.getActiveProgramFlow(),
+                loggingRepository.getAllCompletedWorkouts()
+            ) { program, _ -> program }.collect { program ->
+                if (program == null) return@collect
+                val nextId = loggingRepository.getNextScheduledDayId()
+                state.update { it.copy(nextDayTemplateId = nextId) }
+            }
+        }
+    }
+
+    fun loadRecentCompletedSessions() {
+        scope.launch {
+            val sessions = loggingRepository.getRecentCompletedSessions(15)
+            val stats = loggingRepository.getSessionStats(sessions.map { it.id })
+            state.update {
+                it.copy(
+                    recentCompletedSessions = sessions.toImmutableList(),
+                    recentSessionSummaries = stats.toImmutableMap()
+                )
+            }
+        }
+    }
+
+    fun clearRecentCompletedSessions() {
+        state.update {
+            it.copy(
+                recentCompletedSessions = persistentListOf(),
+                recentSessionSummaries = persistentMapOf()
+            )
+        }
+    }
+
+    fun openSurvey() {
+        state.update { it.copy(showSurvey = true) }
+    }
+
+    fun closeSurvey() {
+        state.update { it.copy(showSurvey = false) }
+    }
+
+    fun loadAllTemplateDays() {
+        scope.launch {
+            val allPrograms = trainingProgramRepository.getAllPrograms()
+            val result = allPrograms.sortedByDescending { it.isActive }.associateWith { program -> // F3: aktivt program først
+                trainingProgramRepository.getWorkoutDaysForProgram(program.id).first()
+                    .filter { !it.isRestDay }.toImmutableList()
+            }.toImmutableMap()
+            state.update { it.copy(availableTemplatesByProgram = result) }
+        }
+    }
+
+    fun finishWorkout(
+        date: LocalDate,
+        sleep: Int?,
+        stress: Int?,
+        fatigueRating: Float?,
+        bodyweightKg: Double? = null
+    ) {
+        scope.launch {
+            try {
+                toggle.drainToggleDbChannel()
+                userPrefsRepository.clearSessionStart()
+                val page = state.value.pageCache[date] ?: run {
+                    Log.w(TAG, "finishWorkout: no page for $date")
+                    return@launch
+                }
+                val workout = page.workout ?: return@launch
+                val sessionStartTime = state.value.sessionStartTime
+                val periodization = state.value.activeProgramPeriodization
+
+                val exercisesForSummary: List<ExerciseWithSets>
+                val progressionData: List<Pair<PlannedExercise, List<LoggedSetData>>>
+
+                if (page.exercises.isEmpty() || page.isLoading) {
+                    val dbData = withContext(ioDispatcher) {
+                        loggingRepository.getExercisesWithSetsSync(workout.id)
+                    }
+                    exercisesForSummary = withContext(ioDispatcher) {
+                        dbData.map { rel ->
+                            val parsedStrategy =
+                                rel.exercise.progressionStrategyJson?.takeIf { it.isNotBlank() }
+                                    ?.let { jsonStr ->
+                                        runCatching {
+                                            jsonParser.decodeFromString<ProgressionStrategy>(jsonStr)
+                                        }.getOrElse {
+                                            runCatching {
+                                                jsonParser.decodeFromString<ProgressionStrategy.RpeAuto>(
+                                                    jsonStr
+                                                ) as ProgressionStrategy
+                                            }.getOrNull()
+                                        }
+                                    }
+                            val parsedPreset = resolveProgressionPreset(
+                                jsonParser = jsonParser,
+                                storedPreset = rel.exercise.progressionPreset,
+                                strategyJson = rel.exercise.progressionStrategyJson,
+                                blockType = periodization?.blockType ?: BlockType.ACCUMULATION,
+                                weekInBlock = periodization?.weekInBlock ?: 1
+                            )
+                            val activeStrategy = (parsedStrategy as? ProgressionStrategy.RpeAuto)?.let {
+                                adjustStrategyForBlock(it, periodization, parsedPreset)
+                            } ?: parsedStrategy
+                            ExerciseWithSets(
+                                clientId = caches.clientIdFor(rel.exercise.id),
+                                exercise = rel.exercise,
+                                template = caches.template(rel.exercise.exerciseId),
+                                sets = rel.sets.toImmutableList(),
+                                historicalBest1RM = caches.personalRecord(
+                                    rel.exercise.workoutId, rel.exercise.exerciseId
+                                ),
+                                isPrInSession = false,
+                                progressionStrategy = activeStrategy,
+                                progressionPreset = parsedPreset
+                            )
+                        }
+                    }
+                    progressionData = dbData.map { rel ->
+                        rel.exercise to rel.sets.map { it.toLoggedSetData() }
+                    }
+                } else {
+                    exercisesForSummary = page.exercises
+                    progressionData = page.exercises.map { ex ->
+                        ex.exercise to ex.sets.map { it.toLoggedSetData() }
+                    }
+                }
+
+                val (targetUpdates, slotUpdates, nextSessionTargets) = withContext(ioDispatcher) {
+                    val activeProgram = periodization?.programId?.let { programId ->
+                        programRepository.getProgramById(programId)
+                    }
+                    val isAutoSyncEnabled =
+                        activeProgram != null && workout.dayId > 0L
+
+                    val templateSlots = if (isAutoSyncEnabled) {
+                        programRepository.getSlotsForDay(workout.dayId)
+                    } else {
+                        emptyList()
+                    }
+
+                    val slotsByExercise = templateSlots.groupBy { it.exerciseId }
+                        .mapValues { (_, list) -> list.sortedBy { it.orderIndex } }
+
+                    val occurrenceCounters = mutableMapOf<Long, Int>()
+                    val localTargetUpdates = mutableListOf<LoggingRepository.TargetUpdate>()
+                    val localSlotUpdates = mutableListOf<LoggingRepository.SlotUpdate>()
+                    val localNextTargets = mutableListOf<NextSessionTargetUi>()
+                    val nameByPlannedId = exercisesForSummary
+                        .associate { it.exercise.id to (it.template?.name ?: "Unknown") }
+
+                    progressionData.forEach { (exercise, loggedSets) ->
+                        if (loggedSets.none { it.isCompleted }) return@forEach
+
+                        val rpeStrategy =
+                            exercise.progressionStrategyJson?.takeIf { it.isNotBlank() }
+                                ?.let { jsonStr ->
+                                    runCatching {
+                                        jsonParser.decodeFromString(
+                                            ProgressionStrategy.serializer(), jsonStr
+                                        )
+                                    }.getOrElse {
+                                        runCatching {
+                                            jsonParser.decodeFromString<ProgressionStrategy.RpeAuto>(
+                                                jsonStr
+                                            ) as ProgressionStrategy
+                                        }.getOrNull()
+                                    }
+                                } ?: return@forEach
+
+                        // The weight this session was prescribed at. Null is "unknown", which blocks
+                        // nothing — a slot that never carried a weight must not stall progression.
+                        val prescribedWeight = exercise.targetWeight?.takeIf { it > 0.0 }
+
+                        var isRpeMissing = false
+                        val (nextTarget, newFailures) = when (rpeStrategy) {
+                            is ProgressionStrategy.DoubleProgression ->
+                                ProgressionEngine.calculateDoubleProgressionTarget(
+                                    strategy = rpeStrategy,
+                                    sets = loggedSets,
+                                    prescribedWeight = prescribedWeight,
+                                ) to 0
+
+                            is ProgressionStrategy.RpeAuto -> {
+                                // Same resolution as the display path, so shown and judged targets cannot drift.
+                                val preset = resolveProgressionPreset(
+                                    jsonParser = jsonParser,
+                                    storedPreset = exercise.progressionPreset,
+                                    strategyJson = exercise.progressionStrategyJson,
+                                    blockType = periodization?.blockType ?: BlockType.ACCUMULATION,
+                                    weekInBlock = periodization?.weekInBlock ?: 1
+                                )
+
+                                val adjustedStrategy = adjustStrategyForBlock(
+                                    rpeStrategy, periodization, preset
+                                )
+
+                                val isFailure = ProgressionEngine.isFailedSession(
+                                    strategy = adjustedStrategy,
+                                    sets = loggedSets,
+                                    prescribedWeight = prescribedWeight,
+                                )
+
+                                val oldFailures = exercise.consecutiveFailures ?: 0
+                                val newFailures = if (isFailure) oldFailures + 1 else 0
+
+                                // Same rule that makes the engine hold: an unmeasured governing set
+                                // cannot be a verdict, so the screen must say why the number stayed.
+                                isRpeMissing = ProgressionEngine.governingSets(adjustedStrategy, loggedSets)
+                                    .any { it.rpe == null }
+
+                                ProgressionEngine.calculateNextSessionTarget(
+                                    strategy = adjustedStrategy,
+                                    sets = loggedSets,
+                                    failureStreak = oldFailures,
+                                    prescribedWeight = prescribedWeight,
+                                ) to newFailures
+                            }
+
+                            else -> return@forEach
+                        }
+
+                        localTargetUpdates.add(
+                            LoggingRepository.TargetUpdate(
+                                plannedExerciseId = exercise.id,
+                                weight = nextTarget.weight,
+                                reps = nextTarget.reps,
+                                rpe = nextTarget.rpe,
+                                failures = newFailures
+                            )
+                        )
+                        // 0.0 is "no decision" and reaches the DB as NULL, so the summary must not
+                        // present a 0 kg target the exercise will not start at.
+                        if (nextTarget.weight > 0.0) {
+                            localNextTargets.add(
+                                NextSessionTargetUi(
+                                    exerciseName = nameByPlannedId[exercise.id] ?: "Unknown",
+                                    weight = nextTarget.weight,
+                                    reps = nextTarget.reps,
+                                    rpe = nextTarget.rpe,
+                                    isRpeMissing = isRpeMissing
+                                )
+                            )
+                        }
+
+                        if (isAutoSyncEnabled && nextTarget.weight > 0.0) {
+                            val occurrence = occurrenceCounters.getOrDefault(exercise.exerciseId, 0)
+                            occurrenceCounters[exercise.exerciseId] = occurrence + 1
+
+                            val matchedSlot =
+                                slotsByExercise[exercise.exerciseId]?.getOrNull(occurrence)
+
+                            if (matchedSlot != null) {
+                                localSlotUpdates.add(
+                                    LoggingRepository.SlotUpdate(
+                                        slotId = matchedSlot.id, targetWeight = nextTarget.weight
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    Triple(localTargetUpdates, localSlotUpdates, localNextTargets)
+                }
+
+                val previousSessionVolume = withContext(ioDispatcher) {
+                    workoutRepository.getPreviousSessionVolume(
+                        dayId = workout.dayId,
+                        beforeDate = workout.scheduledDate
+                    )
+                }
+
+                val previousSessionDuration = withContext(ioDispatcher) {
+                    workoutRepository.getPreviousSessionDuration(
+                        dayId = workout.dayId,
+                        beforeDate = workout.scheduledDate
+                    )
+                }
+
+                // The exclusion is stated now. It used to be carried by the fact that this
+                // workout's blockType column is still NULL right here — true, but only because
+                // markWorkoutCompleteWithSurvey runs a dozen lines BELOW. See WorkoutRepository.
+                val blockPRs: Map<Long, Double> = if (periodization != null) {
+                    val exerciseTemplateIds = exercisesForSummary
+                        .map { it.exercise.exerciseId }
+                        .distinct()
+                    workoutRepository.getBlockPRsForExercises(
+                        exerciseTemplateIds,
+                        periodization.blockType.name,
+                        excludeWorkoutId = workout.id
+                    )
+                } else emptyMap()
+
+                val summary = withContext(defaultDispatcher) {
+                    AnalyticsCalculator.calculateSessionSummary(
+                        exercises = exercisesForSummary,
+                        startTimeMillis = sessionStartTime,
+                        previousSessionTonnage = previousSessionVolume,
+                        previousSessionDurationMinutes = previousSessionDuration,
+                        blockPRs = blockPRs
+                    )
+                }
+
+                loggingRepository.completeWorkoutAndProgressTargets(
+                    workoutId = workout.id,
+                    sleep = sleep,
+                    stress = stress,
+                    fatigueRating = fatigueRating,
+                    bodyweightKg = bodyweightKg,
+                    targetUpdates = targetUpdates,
+                    slotUpdates = slotUpdates,
+                    durationMinutes = summary.durationMinutes.takeIf { it > 0L },
+                    blockType = periodization?.blockType?.name,
+                    weekInBlock = periodization?.weekInBlock,
+                    sessionStartedAt = summary.sessionStartedAt
+                )
+
+                context.startService(
+                    Intent(context, WorkoutTimerService::class.java).apply {
+                        action = "ACTION_SKIP"
+                    }
+                )
+
+                state.update { current ->
+                    val p = current.pageCache[date] ?: return@update current
+                    val persistentLabels =
+                        current.dayLabels as PersistentMap<LocalDate, DayLabel>
+                    val dayType = p.workout?.dayType ?: "Custom"
+                    p.workout?.let { w ->
+                        val updatesById = targetUpdates.associateBy { it.plannedExerciseId }
+                        val mergedExercises = p.exercises.map { exWithSets ->
+                            // targetDisplay must flip before the update lookup; rows without an
+                            // update otherwise keep the open-session form.
+                            val completed =
+                                exWithSets.copy(targetDisplay = completedSummary(exWithSets.sets))
+                            val update =
+                                updatesById[exWithSets.exercise.id] ?: return@map completed
+                            completed.copy(
+                                exercise = exWithSets.exercise.copy(
+                                    nextSessionTargetWeight = update.weight,
+                                    nextSessionTargetReps = update.reps,
+                                    nextSessionTargetRpe = update.rpe,
+                                    consecutiveFailures = update.failures
+                                )
+                            )
+                        }.toImmutableList()
+                        val persistentCache =
+                            current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+                        current.copy(
+                            pageCache = persistentCache.put(
+                                date, p.copy(
+                                    workout = w.copy(isCompleted = true),
+                                    exercises = mergedExercises
+                                )
+                            ),
+                            dayLabels = persistentLabels.put(
+                                date, DayLabel(dayType, isCompleted = true)
+                            )
+                        )
+                    } ?: current
+                }
+                state.update {
+                    it.copy(
+                        showSurvey = false,
+                        isSessionFinished = true,
+                        sessionSummary = summary,
+                        nextSessionTargets = nextSessionTargets.toImmutableList()
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Finish workout failed", e)
+                state.update {
+                    it.copy(
+                        showSurvey = false,
+                        errorMessage = "Failed to save workout: ${e.localizedMessage}"
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** `rpe` stays nullable: substituting the target made an unmeasured set look like it hit target. */
+private fun SetInput.toLoggedSetData(): LoggedSetData = LoggedSetData(
+    setNumber = setNumber,
+    weight = weight,
+    reps = reps,
+    rpe = rpe,
+    isCompleted = isCompleted,
+    isAutoGenerated = isAutoGenerated,
+)
