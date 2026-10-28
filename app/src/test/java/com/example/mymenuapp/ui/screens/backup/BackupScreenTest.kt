@@ -135,7 +135,12 @@ class BackupScreenTest {
     fun `restore dialog names the data in the backup file as the replacement`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) {
-                RestoreConfirmDialog(onConfirm = {}, onDismiss = {})
+                RestoreConfirmDialog(
+                    fileName = "ironlog-backup-2026-10-27-193000.json",
+                    exportedAtLabel = "27 Oct 2026 19:30",
+                    onConfirm = {},
+                    onDismiss = {}
+                )
             }
         }
         compose.waitForIdle()
@@ -143,6 +148,9 @@ class BackupScreenTest {
         compose.onNodeWithText("replaced with the data in the backup file", substring = true)
             .assertExists()
         compose.onAllNodesWithText("replaced by the file", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("ironlog-backup-2026-10-27-193000.json", substring = true)
+            .assertExists()
+        compose.onNodeWithText("27 Oct 2026 19:30", substring = true).assertExists()
     }
 
     /** B12-04: the Restore card names the danger in words, not only in red. */

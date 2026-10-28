@@ -84,7 +84,12 @@ class BackupScreenshotTest {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    RestoreConfirmDialog(onConfirm = {}, onDismiss = {})
+                    RestoreConfirmDialog(
+                        fileName = "ironlog-backup-2026-10-27-193000.json",
+                        exportedAtLabel = "27 Oct 2026 19:30",
+                        onConfirm = {},
+                        onDismiss = {}
+                    )
                 }
             }
         }

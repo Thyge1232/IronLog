@@ -1,5 +1,7 @@
 package com.example.mymenuapp.ui.screens.backup
 
+import android.content.Context
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -39,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -87,6 +90,25 @@ internal fun preRestoreTimeLabel(exportedAtMillis: Long): String =
     Instant.ofEpochMilli(exportedAtMillis).atZone(ZoneId.systemDefault())
         .format(BACKUP_DATE_TIME_STAMP)
 
+private val BACKUP_NAME_STAMP = Regex("""ironlog-backup-(\d{4}-\d{2}-\d{2}-\d{6})\.json""")
+
+/** IronLog stamps the export time into its own file names; a foreign name carries none. */
+internal fun restoreExportedAtLabel(fileName: String): String? {
+    val stamp = BACKUP_NAME_STAMP.find(fileName)?.groupValues?.getOrNull(1) ?: return null
+    val exportedAt = runCatching { LocalDateTime.parse(stamp, BACKUP_FILE_STAMP) }.getOrNull()
+        ?: return null
+    return exportedAt.format(BACKUP_DATE_TIME_STAMP)
+}
+
+/** SAF exposes the picked file's real name through DISPLAY_NAME; the Uri path is only a fallback. */
+private fun pickedFileName(context: Context, uri: android.net.Uri): String =
+    runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+    }.getOrNull()
+        ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+        ?: uri.toString()
+
 /** Same 24-hour unit as the Today banner: one backup has one age across the app. */
 internal fun backupAgeLabel(lastBackupAt: Long?, nowMillis: Long): String {
     if (lastBackupAt == null) return "No backup yet"
@@ -117,6 +139,12 @@ internal fun backupSizeLabel(bytes: Long?): String = when {
 private const val BACKUP_COVERAGE =
     "Included: workouts, sets, programs, exercises, muscle targets and your settings."
 
+private data class PendingRestore(
+    val uri: android.net.Uri,
+    val fileName: String,
+    val exportedAtLabel: String?
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BackupScreen(
@@ -127,7 +155,8 @@ fun BackupScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    var pendingRestoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val context = LocalContext.current
+    var pendingRestore by remember { mutableStateOf<PendingRestore?>(null) }
     var pendingPreRestoreCopy by remember { mutableStateOf<PreRestoreCopy?>(null) }
 
     val backupLauncher = rememberLauncherForActivityResult(
@@ -135,7 +164,12 @@ fun BackupScreen(
     ) { viewModel.onBackupUri(it) }
     val restoreLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
-    ) { uri -> if (uri != null) pendingRestoreUri = uri }
+    ) { uri ->
+        if (uri != null) {
+            val fileName = pickedFileName(context, uri)
+            pendingRestore = PendingRestore(uri, fileName, restoreExportedAtLabel(fileName))
+        }
+    }
 
     LaunchedEffect(uiState.message) {
         uiState.message?.let {
@@ -143,14 +177,16 @@ fun BackupScreen(
         }
     }
 
-    if (pendingRestoreUri != null) {
+    val restoreToConfirm = pendingRestore
+    if (restoreToConfirm != null) {
         RestoreConfirmDialog(
+            fileName = restoreToConfirm.fileName,
+            exportedAtLabel = restoreToConfirm.exportedAtLabel,
             onConfirm = {
-                val uri = pendingRestoreUri
-                pendingRestoreUri = null
-                viewModel.onRestoreUri(uri)
+                pendingRestore = null
+                viewModel.onRestoreUri(restoreToConfirm.uri)
             },
-            onDismiss = { pendingRestoreUri = null }
+            onDismiss = { pendingRestore = null }
         )
     }
 
@@ -321,10 +357,20 @@ fun BackupScreen(
 }
 
 @Composable
-internal fun RestoreConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun RestoreConfirmDialog(
+    fileName: String,
+    exportedAtLabel: String?,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val source = if (exportedAtLabel != null) {
+        "File: $fileName\nExported $exportedAtLabel"
+    } else {
+        "File: $fileName"
+    }
     IronLogConfirmDialog(
         title = "Restore from file?",
-        body = "All workouts, programs and exercises on this phone are replaced with the data in the backup file. A copy of the current data is saved first.",
+        body = "$source\n\nAll workouts, programs and exercises on this phone are replaced with the data in the backup file. A copy of the current data is saved first.",
         confirmLabel = "Restore",
         icon = Lucide.TriangleAlert,
         onConfirm = onConfirm,
