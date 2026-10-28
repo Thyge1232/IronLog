@@ -78,7 +78,11 @@ internal class AiExportDataLoader(
 
         val now = currentDateProvider()
         val frequencyEnd = windowEnd
+        // The frequency rows are padded from Monday and each is counted as seven days, so the
+        // sessions must be fetched from that Monday too: a Wednesday start left the first row
+        // holding five days of work while the report called the missing two rest days.
         val frequencyStart = minOf(windowStart, now.minusWeeks(8))
+            .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
 
         val exerciseLookupDeferred = async { exerciseRepository.getExercisesByIds(allBaseIds).associateBy { it.id } }
         val savedIdsDeferred = async { userPrefsRepository.getAiSelectedExercises().first() }
@@ -273,10 +277,10 @@ internal class AiExportDataLoader(
         if (days.isEmpty()) return null
 
         // Its own window, not the export's: the target sits on the newest completed plan for the
-        // day, which outlives a one-week export. LOOKBACK_DAYS is also the rotation horizon below,
-        // so a plan older than it cannot be the one the lifter is rotating into.
+        // day, and Today reads that plan with no date bound, so a lifter back from a long break
+        // still sees the target the app will serve.
         val history = analyticsRepository.getCompletedWorkoutsAggregated(
-            now.minusDays(LOOKBACK_DAYS),
+            PLAN_HISTORY_START,
             now
         )
 
@@ -405,8 +409,12 @@ internal class AiExportDataLoader(
     }
 
     private companion object {
-        /** Both the rotation anchor and the next-session plan must be found within this horizon. */
+        /** The rotation anchor must be found within this horizon. */
         const val LOOKBACK_DAYS = 120L
+
+        /** The plan lookup has no horizon: Today reads the newest completed plan with no date bound,
+         *  so this only turns "all history" into a BETWEEN. A training log cannot start earlier. */
+        val PLAN_HISTORY_START: LocalDate = LocalDate.of(1970, 1, 1)
     }
 }
 
