@@ -36,4 +36,24 @@ class AiExportCopyTest {
             assertFalse("The label must not show the count: $label", label.any { it.isDigit() })
         }
     }
+
+    @Test
+    fun `an empty period says why there is nothing to copy`() {
+        assertEquals(
+            "No sessions in this period",
+            promptStatusLabel(tokenCount = 0, prompt = "", isBusy = false)
+        )
+    }
+
+    @Test
+    fun `a generation in flight keeps the previous label instead of claiming an empty period`() {
+        assertEquals(
+            "Prompt · short",
+            promptStatusLabel(tokenCount = 0, prompt = "", isBusy = true)
+        )
+        assertEquals(
+            "Prompt · long",
+            promptStatusLabel(tokenCount = 3_400, prompt = "long prompt", isBusy = false)
+        )
+    }
 }

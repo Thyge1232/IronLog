@@ -336,6 +336,14 @@ class AiExportViewModel @Inject constructor(
         _events.trySend(ExportEvent.SharePrompt(prompt))
     }
 
+    /** The primary CTA copies a lifter's training history out of the app, so it goes through the same gate. */
+    fun onCopyPromptClicked() = guardPrivacy {
+        val prompt = _uiState.value.generatedPrompt
+        if (prompt.isBlank()) return@guardPrivacy
+        copyPromptToClipboard(context, prompt)
+        _events.trySend(ExportEvent.ShowInfo("Prompt copied to clipboard"))
+    }
+
     fun onOpenInChatGptClicked() = guardPrivacy {
         val prompt = _uiState.value.generatedPrompt
         _events.trySend(ExportEvent.CopyAndOpenChatGpt(prompt))

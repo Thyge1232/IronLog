@@ -217,6 +217,27 @@ class AiExportViewModelTest {
         assertTrue(viewModel.uiState.value.hasAcceptedPrivacy)
     }
 
+    @Test
+    fun `copying the prompt before consent opens the privacy dialog instead of copying`() {
+        collectEvents()
+
+        viewModel.onCopyPromptClicked()
+
+        assertTrue(viewModel.uiState.value.showPrivacyDialog)
+        assertTrue("nothing may leave the app before consent", emitted.isEmpty())
+    }
+
+    @Test
+    fun `copying an empty prompt neither copies nor confirms`() {
+        buildViewModel(hasSeenAiDisclaimer = true)
+        collectEvents()
+
+        viewModel.onCopyPromptClicked()
+
+        assertFalse(viewModel.uiState.value.showPrivacyDialog)
+        assertTrue(emitted.isEmpty())
+    }
+
     // ── exercise selection ──────────────────────────────────────────
 
     @Test

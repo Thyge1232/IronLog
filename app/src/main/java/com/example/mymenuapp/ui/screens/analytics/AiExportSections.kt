@@ -372,6 +372,9 @@ internal fun AiImportSection(
     val haptic = LocalHapticFeedback.current
     // Parserens fælles indgang: uden "actions" findes der intet patch at analysere.
     val canAnalyze = uiState.importedRawText.contains("\"actions\"")
+    val isBusy = uiState.isAnalyzing || uiState.isImporting
+    // A parsed patch is the answer; the pasted text is no longer the thing being read.
+    val collapsed = uiState.parsedPatch != null
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -386,7 +389,10 @@ internal fun AiImportSection(
                     singleLine = false,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 120.dp, max = 220.dp)
+                        .heightIn(
+                            min = if (collapsed) 56.dp else 120.dp,
+                            max = if (collapsed) 72.dp else 220.dp
+                        )
                 )
 
                 if (!canAnalyze) {
@@ -424,6 +430,7 @@ internal fun AiImportSection(
                                 onParseClick()
                             }
                         },
+                        enabled = !isBusy,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -437,7 +444,7 @@ internal fun AiImportSection(
                             haptic.perform(TouchRole.COMMIT)
                             onParseClick()
                         },
-                        enabled = canAnalyze,
+                        enabled = canAnalyze && !isBusy,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -488,7 +495,7 @@ internal fun AiImportSection(
                                 haptic.perform(TouchRole.COMMIT)
                                 onApplyActions()
                             },
-                            enabled = !uiState.isImporting && selectedCount > 0,
+                            enabled = !uiState.isImporting && !uiState.isAnalyzing && selectedCount > 0,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
