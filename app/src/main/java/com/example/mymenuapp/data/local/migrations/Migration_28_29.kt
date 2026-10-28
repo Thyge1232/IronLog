@@ -36,17 +36,12 @@ val MIGRATION_28_29 = object : Migration(28, 29) {
             """.trimIndent()
         )
 
-        db.execSQL(
-            """
-            INSERT INTO `program_templates_new` (
-                `id`, `name`, `isActive`, `isDraft`, `blockType`, `currentWeek`,
-                `weekInBlock`, `mesoName`, `progressionScheme`, `createdAt`
+        copyRows(
+            db, "program_templates", "program_templates_new",
+            listOf(
+                "id", "name", "isActive", "isDraft", "blockType", "currentWeek",
+                "weekInBlock", "mesoName", "progressionScheme", "createdAt"
             )
-            SELECT
-                `id`, `name`, `isActive`, `isDraft`, `blockType`, `currentWeek`,
-                `weekInBlock`, `mesoName`, `progressionScheme`, `createdAt`
-            FROM `program_templates`
-            """.trimIndent()
         )
 
         db.execSQL("DROP TABLE `program_templates`")
@@ -72,15 +67,9 @@ val MIGRATION_28_29 = object : Migration(28, 29) {
             """.trimIndent()
         )
 
-        db.execSQL(
-            """
-            INSERT INTO `workout_day_templates_new` (
-                `id`, `programId`, `name`, `orderIndex`, `isRestDay`
-            )
-            SELECT
-                `id`, `programId`, `name`, `orderIndex`, `isRestDay`
-            FROM `workout_day_templates`
-            """.trimIndent()
+        copyRows(
+            db, "workout_day_templates", "workout_day_templates_new",
+            listOf("id", "programId", "name", "orderIndex", "isRestDay")
         )
 
         db.execSQL("DROP TABLE `workout_day_templates`")
@@ -117,19 +106,13 @@ val MIGRATION_28_29 = object : Migration(28, 29) {
             """.trimIndent()
         )
 
-        db.execSQL(
-            """
-            INSERT INTO `exercise_slots_new` (
-                `id`, `workoutDayId`, `exerciseId`, `orderIndex`, `targetSets`,
-                `targetReps`, `targetWeight`, `targetRpe`, `notes`,
-                `progressionStrategyJson`, `progression_preset`
+        copyRows(
+            db, "exercise_slots", "exercise_slots_new",
+            listOf(
+                "id", "workoutDayId", "exerciseId", "orderIndex", "targetSets",
+                "targetReps", "targetWeight", "targetRpe", "notes",
+                "progressionStrategyJson", "progression_preset"
             )
-            SELECT
-                `id`, `workoutDayId`, `exerciseId`, `orderIndex`, `targetSets`,
-                `targetReps`, `targetWeight`, `targetRpe`, `notes`,
-                `progressionStrategyJson`, `progression_preset`
-            FROM `exercise_slots`
-            """.trimIndent()
         )
 
         db.execSQL("DROP TABLE `exercise_slots`")
@@ -167,19 +150,13 @@ val MIGRATION_28_29 = object : Migration(28, 29) {
             """.trimIndent()
         )
 
-        db.execSQL(
-            """
-            INSERT INTO `exercises_new` (
-                `id`, `name`, `primaryMuscles`, `secondaryMuscles`, `isCustom`,
-                `parentId`, `equipment`, `notes`, `defaultCues`, `isDeleted`,
-                `movementPattern`, `brand`, `preferredIncrementKg`, `sledWeightKg`
+        copyRows(
+            db, "exercises", "exercises_new",
+            listOf(
+                "id", "name", "primaryMuscles", "secondaryMuscles", "isCustom",
+                "parentId", "equipment", "notes", "defaultCues", "isDeleted",
+                "movementPattern", "brand", "preferredIncrementKg", "sledWeightKg"
             )
-            SELECT
-                `id`, `name`, `primaryMuscles`, `secondaryMuscles`, `isCustom`,
-                `parentId`, `equipment`, `notes`, `defaultCues`, `isDeleted`,
-                `movementPattern`, `brand`, `preferredIncrementKg`, `sledWeightKg`
-            FROM `exercises`
-            """.trimIndent()
         )
 
         db.execSQL("DROP TABLE `exercises`")
@@ -220,23 +197,15 @@ val MIGRATION_28_29 = object : Migration(28, 29) {
             """.trimIndent()
         )
 
-        db.execSQL(
-            """
-            INSERT INTO `planned_exercises_new` (
-                `id`, `exerciseId`, `workoutId`, `order`, `targetSets`, `targetReps`,
-                `targetWeight`, `notes`, `createdAt`, `updatedAt`, `isDeleted`,
-                `consecutive_failures`, `progression_preset`, `progressionStrategyJson`,
-                `targetRpe`, `backoffPercentage`, `backoffSetCount`,
-                `nextSessionTargetWeight`, `nextSessionTargetReps`, `nextSessionTargetRpe`
+        copyRows(
+            db, "planned_exercises", "planned_exercises_new",
+            listOf(
+                "id", "exerciseId", "workoutId", "order", "targetSets", "targetReps",
+                "targetWeight", "notes", "createdAt", "updatedAt", "isDeleted",
+                "consecutive_failures", "progression_preset", "progressionStrategyJson",
+                "targetRpe", "backoffPercentage", "backoffSetCount",
+                "nextSessionTargetWeight", "nextSessionTargetReps", "nextSessionTargetRpe"
             )
-            SELECT
-                `id`, `exerciseId`, `workoutId`, `order`, `targetSets`, `targetReps`,
-                `targetWeight`, `notes`, `createdAt`, `updatedAt`, `isDeleted`,
-                `consecutive_failures`, `progression_preset`, `progressionStrategyJson`,
-                `targetRpe`, `backoffPercentage`, `backoffSetCount`,
-                `nextSessionTargetWeight`, `nextSessionTargetReps`, `nextSessionTargetRpe`
-            FROM `planned_exercises`
-            """.trimIndent()
         )
 
         db.execSQL("DROP TABLE `planned_exercises`")
@@ -247,15 +216,30 @@ val MIGRATION_28_29 = object : Migration(28, 29) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_planned_exercises_exerciseId` ON `planned_exercises` (`exerciseId`)")
     }
 
-    private fun hasColumn(db: SupportSQLiteDatabase, table: String, column: String): Boolean {
+    // 26-28 blev aldrig eksporteret; kopiér kun de kolonner, den faktiske tabel har.
+    private fun copyRows(
+        db: SupportSQLiteDatabase,
+        source: String,
+        target: String,
+        columns: List<String>
+    ) {
+        val present = columnNames(db, source)
+        val shared = columns.filter { it in present }
+        val list = shared.joinToString(", ") { "`$it`" }
+        db.execSQL("INSERT INTO `$target` ($list) SELECT $list FROM `$source`")
+    }
+
+    private fun columnNames(db: SupportSQLiteDatabase, table: String): Set<String> {
+        val names = mutableSetOf<String>()
         db.query("PRAGMA table_info($table)").use { cursor ->
             val nameIndex = cursor.getColumnIndexOrThrow("name")
-            while (cursor.moveToNext()) {
-                if (cursor.getString(nameIndex) == column) return true
-            }
+            while (cursor.moveToNext()) names += cursor.getString(nameIndex)
         }
-        return false
+        return names
     }
+
+    private fun hasColumn(db: SupportSQLiteDatabase, table: String, column: String): Boolean =
+        column in columnNames(db, table)
 
     private fun sequenceOf(db: SupportSQLiteDatabase, table: String): Long =
         db.query("SELECT seq FROM sqlite_sequence WHERE name = ?", arrayOf(table)).use { cursor ->
