@@ -66,8 +66,10 @@ class VolumeCockpitFitScreenshotTest {
             SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 12, 0),
             SlotInput(2, 2, "Squat", listOf(MuscleGroup.QUADS), null, "9.0", 16, 0),
             SlotInput(3, 3, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 21, 0),
-            SlotInput(4, 4, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 3),
-            SlotInput(5, 5, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 4)
+            SlotInput(4, 4, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 1),
+            SlotInput(5, 5, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 2),
+            SlotInput(6, 6, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 3),
+            SlotInput(7, 7, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 4)
         ),
         restDaysPerRotation = 3,
         blockType = BlockType.ACCUMULATION,
