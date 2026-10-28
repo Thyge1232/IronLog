@@ -79,7 +79,7 @@ class VolumeCockpitViewModelTest {
         override val programInputs: Flow<ProgramVolumeInputs> = flow
     }
 
-    /** CHEST 12 planlagt (IN_BAND mod target 11), BACK 4 (UNDER) — enum-orden ≠ alfabetisk. */
+    /** CHEST 13 planlagt (IN_BAND mod target 11), BACK 4 (UNDER) — enum-orden ≠ alfabetisk. */
     private fun sampleInputs() = ProgramVolumeInputs(
         days = listOf(DayInput(0, "Dag A", 0, false), DayInput(1, "Dag B", 1, false)),
         slots = listOf(
@@ -276,12 +276,12 @@ class VolumeCockpitViewModelTest {
         )
         advanceUntilIdle()
 
-        v.selectWeek(3)   // INT uge 1 ligger efter programmets ACC uge 3
+        v.selectWeek(3)   // ACC uge 4 ligger efter programmets ACC uge 3
         advanceUntilIdle()
 
         assertNull(v.state.value!!.actualByMuscle)
         verify(exactly = 0) {
-            analyticsRepository.getMuscleVolume(match { isAfter(today) }, any())
+            analyticsRepository.getMuscleVolume(match { it.isAfter(today) }, any())
         }
     }
 
