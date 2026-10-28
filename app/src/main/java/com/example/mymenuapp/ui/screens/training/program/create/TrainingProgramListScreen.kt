@@ -115,10 +115,10 @@ internal fun programMeta(summary: ProgramSummary): String {
     }
 }
 
-/** "Week 3 of 4" — samme uge-format som Builderens ark (R4:DS-009a). */
+/** "Intensification week 1/3" — bloknavn + uge som i målbilledet (C1-Programs). */
 internal fun programWeekLabel(summary: ProgramSummary): String {
     val block = BlockType.fromString(summary.program.blockType)
-    return "Week ${summary.program.weekInBlock} of ${block.maxWeeks}"
+    return "${block.displayName} week ${summary.program.weekInBlock}/${block.maxWeeks}"
 }
 
 // Testhåndtag: FAB-testen måler kortets flade mod FAB'ens ramme.
@@ -517,7 +517,8 @@ private fun ProgramCard(
                         text = week,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (recency != null) {
                         Text(

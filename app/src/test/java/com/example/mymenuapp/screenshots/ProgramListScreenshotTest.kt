@@ -207,9 +207,9 @@ class ProgramListScreenshotTest {
     fun `program list shows the week in one format`() {
         render(dark = false, state = populatedState)
 
-        compose.onAllNodesWithText("Week 1 of 4").assertCountEquals(populatedPrograms.size)
-        // Den gamle "week 1/4"-form må ikke komme tilbage i nogen af kortets linjer.
-        compose.onAllNodesWithText("week 1/4", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Accumulation week 1/4").assertCountEquals(populatedPrograms.size)
+        // Den gamle "Week 1 of 4"-form må ikke komme tilbage i nogen af kortets linjer.
+        compose.onAllNodesWithText("Week 1 of 4").assertCountEquals(0)
     }
 
     @Test
