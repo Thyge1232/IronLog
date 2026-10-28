@@ -458,6 +458,21 @@ class ComputeToggleMutationTest {
         assertFalse(result.exercises.single().isPrInSession)
     }
 
+    @Test
+    fun `a 15-rep set with the higher e1RM is not a session PR`() {
+        // Above the reliable ceiling the e1RM drifts, so it cannot be compared to the record.
+        val p = page(
+            exerciseWithSets(
+                sets = listOf(set(10L, 1, weight = 200.0, reps = 15)),
+                historicalBest1RM = 100.0
+            )
+        )
+
+        val result = toggle(p, setId = 10L, isCompleted = true)
+
+        assertFalse(result.exercises.single().isPrInSession)
+    }
+
     // ── focus advance ───────────────────────────────────────────────
 
     @Test

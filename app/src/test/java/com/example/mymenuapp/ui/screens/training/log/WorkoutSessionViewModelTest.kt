@@ -799,6 +799,67 @@ class WorkoutSessionViewModelTest {
         coVerify { loggingRepository.updateSetCompleted(1000L, true) }
     }
 
+    @Test
+    fun `Next on RPE for an already-logged set does not log it again`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(sets = listOf(testSet(id = 1000L, isCompleted = true)))
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+
+        coVerify(exactly = 0) { loggingRepository.updateSetCompleted(any(), any()) }
+        assertFalse(
+            "re-logging the last set must not offer the survey again",
+            viewModel.state.value.showSurvey
+        )
+    }
+
+    @Test
+    fun `Next on RPE for an already-logged top set creates no new backoffs`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, isCompleted = true),
+                            testSet(id = 1001L, setNumber = 2, isCompleted = true)
+                        ),
+                        strategy = ProgressionStrategy.RpeAuto(
+                            backoffPercentage = 0.85f, backoffSetCount = 2
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+
+        coVerify(exactly = 0) { loggingRepository.addSetToExerciseAndReturnId(any(), any()) }
+        assertFalse(viewModel.state.value.showSurvey)
+    }
+
     // ── swap keeps the program's prescription (#R3:LOGIC-008a) ───────
 
     @Test

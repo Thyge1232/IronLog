@@ -224,6 +224,24 @@ class DefaultWorkoutPageLoaderTest {
         }
 
     @Test
+    fun `a 15-rep set with the higher e1RM is not a session PR`() = runTest(testDispatcher) {
+        givenWorkout(
+            exercises = listOf(
+                PlannedExerciseWithSets(
+                    plannedExercise(), listOf(loggedSet(1L, 1, weight = 200.0, reps = 15))
+                )
+            )
+        )
+        coEvery {
+            loggingRepository.getPersonalRecordsForExercises(any(), any())
+        } returns mapOf(templateId to 150.0)
+
+        val loaded = loader.load(day, null)
+
+        assertFalse(loaded.exercises.single().isPrInSession)
+    }
+
+    @Test
     fun `a first-ever session is not a PR, however heavy it was`() = runTest(testDispatcher) {
         givenWorkout(
             exercises = listOf(
