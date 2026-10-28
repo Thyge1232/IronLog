@@ -67,7 +67,7 @@ object ExerciseSeedData {
         brand = "HAMMER_STRENGTH",
         preferredIncrementKg = 1.25f
     )
-    val chestPressCybex = Exercise(
+    val chestPressTechnogym = Exercise(
         id = 52L, name = "Chest Press",
         primaryMuscles = listOf(MuscleGroup.CHEST),
         secondaryMuscles = listOf(MuscleGroup.TRICEPS, MuscleGroup.SHOULDERS),
@@ -1031,7 +1031,7 @@ object ExerciseSeedData {
         inclinePressTechnogym,
         chestPressMatrix,
         chestPressHammer,
-        chestPressCybex,
+        chestPressTechnogym,
         seatedFly,
         cableCrossover,
         pecDeck,
