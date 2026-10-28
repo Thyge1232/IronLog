@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +65,7 @@ import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.formatWeightInput
 import com.example.mymenuapp.ui.theme.IronLogCellValue
+import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.SetCellShape
 import com.example.mymenuapp.ui.theme.SetRowHeight
@@ -420,6 +422,8 @@ fun SwipeAdjustCell(
 ) {
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val isActive = activeInput?.setId == setId && activeInput?.type == adjustType
+    // Tavlen giver alle tre felter i den redigerede række activeCell-fladen (C1-Set-Weight.dc.html:125).
+    val isActiveRow = activeInput?.setId == setId
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val dragStepThresholdPx = with(density) { 35.dp.toPx() }
@@ -456,6 +460,7 @@ fun SwipeAdjustCell(
     val isEmptyValue = displayText == EmptyCellValue
     val visual = setCellVisual(
         isEditing = isActive,
+        isActiveRow = isActiveRow,
         isCompleted = isCompleted,
         isReadOnly = isReadOnly,
         showPlaceholder = showPlaceholder,
@@ -546,16 +551,37 @@ internal data class SetCellVisual(
     val container: Color
 )
 
+/** `activeCell` (Fundament.dc.html:46): primary 16 % i mørkt tema og 10 % i lyst. */
+private const val ActiveCellFillAlphaDark = 0.16f
+private const val ActiveCellFillAlphaLight = 0.10f
+
+@Composable
+internal fun activeCellFill(): Color {
+    val alpha = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
+        ActiveCellFillAlphaDark
+    } else {
+        ActiveCellFillAlphaLight
+    }
+    return MaterialTheme.colorScheme.primary.copy(alpha = alpha)
+}
+
+/** Den redigerede celle og resten af dens række bærer `activeCell`; færdige og læste rækker er fladeløse.
+ *  Kun det fokuserede felt får `displayMedium`. */
 @Composable
 internal fun setCellVisual(
     isEditing: Boolean,
+    isActiveRow: Boolean = false,
     isCompleted: Boolean,
     isReadOnly: Boolean,
     showPlaceholder: Boolean,
     isEmptyValue: Boolean = false
 ): SetCellVisual {
     val scheme = MaterialTheme.colorScheme
-    val container = if (isCompleted || isReadOnly) Color.Transparent else scheme.surfaceContainerHighest
+    val container = when {
+        isCompleted || isReadOnly -> Color.Transparent
+        isEditing || isActiveRow -> activeCellFill()
+        else -> scheme.surfaceContainerHighest
+    }
     if (isEmptyValue) {
         return SetCellVisual(
             style = MaterialTheme.typography.bodySmall,

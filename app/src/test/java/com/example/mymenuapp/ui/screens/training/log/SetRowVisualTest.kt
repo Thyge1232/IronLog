@@ -37,6 +37,7 @@ class SetRowVisualTest {
         val planned: SetCellVisual,
         val completed: SetCellVisual,
         val active: SetCellVisual,
+        val activeRowUnfocused: SetCellVisual,
         val placeholderInActiveRow: SetCellVisual,
         val emptyCell: SetCellVisual,
         val emptyCellCompleted: SetCellVisual,
@@ -60,8 +61,19 @@ class SetRowVisualTest {
                     active = setCellVisual(
                         isEditing = true, isCompleted = false, isReadOnly = false, showPlaceholder = false
                     ),
+                    activeRowUnfocused = setCellVisual(
+                        isEditing = false,
+                        isActiveRow = true,
+                        isCompleted = false,
+                        isReadOnly = false,
+                        showPlaceholder = false
+                    ),
                     placeholderInActiveRow = setCellVisual(
-                        isEditing = true, isCompleted = false, isReadOnly = false, showPlaceholder = true
+                        isEditing = false,
+                        isActiveRow = true,
+                        isCompleted = false,
+                        isReadOnly = false,
+                        showPlaceholder = true
                     ),
                     emptyCell = setCellVisual(
                         isEditing = false,
@@ -103,8 +115,13 @@ class SetRowVisualTest {
             (p.active.style.fontWeight ?: FontWeight.Normal).weight >
                 (p.planned.style.fontWeight ?: FontWeight.Normal).weight
         )
-        assertEquals(p.scheme.surfaceContainerHighest, p.active.container)
+        // activeCell = primary 10 % i lyst og 16 % i moerkt (Fundament.dc.html:46).
+        val activeFillAlpha = if (dark) 0.16f else 0.10f
+        assertEquals(p.scheme.primary.copy(alpha = activeFillAlpha), p.active.container)
+        assertEquals(p.scheme.primary.copy(alpha = activeFillAlpha), p.activeRowUnfocused.container)
         assertEquals(p.scheme.surfaceContainerHighest, p.planned.container)
+        assertNotEquals(p.scheme.surfaceContainerHighest, p.active.container)
+        assertEquals("kun det fokuserede felt maa faa displayMedium", p.planned.style, p.activeRowUnfocused.style)
     }
 
     private fun assertLabelsAreNeutral(dark: Boolean) {
@@ -145,7 +162,7 @@ class SetRowVisualTest {
     fun `foreslaaet vaerdi forbliver daempet i den aktive raekke`() {
         val p = probe(dark = false)
         assertEquals(p.scheme.onSurface.copy(alpha = PlaceholderAlpha), p.placeholderInActiveRow.color)
-        assertEquals(p.scheme.surfaceContainerHighest, p.placeholderInActiveRow.container)
+        assertEquals(p.scheme.primary.copy(alpha = 0.10f), p.placeholderInActiveRow.container)
     }
 
     @Test

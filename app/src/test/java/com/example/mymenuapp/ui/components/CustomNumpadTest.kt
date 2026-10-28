@@ -35,6 +35,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -61,6 +62,13 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+
+/** 3-knaps bundnavigation tager 48dp; gestenavigation 24dp. Værst tænkelige inset skal med. */
+private val NavigationBarInset = 48.dp
+
+/** Fit-modellen: det frie bånd, når bundnavigationens inset også tages fra skærmen. */
+private fun setRowFreeBand(screen: Dp, topBar: Dp, finishBar: Dp, navInset: Dp, reserve: Dp): Dp =
+    screen - topBar - finishBar - navInset - reserve
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -252,12 +260,24 @@ class CustomNumpadTest {
                 "ellers daekker pad'en listen",
             reserve >= padHeight
         )
-        // 640dp skaerm minus 56dp topbar og 68dp finish-bar (ScaffoldBars.kt:52-70).
-        val freeBand = 640.dp - 56.dp - 68.dp - reserve
+        // 640dp skaerm minus 56dp topbar, 68dp finish-bar og bundnavigationens inset (ScaffoldBars.kt:52-70).
+        val freeBand = setRowFreeBand(
+            screen = 640.dp,
+            topBar = 56.dp,
+            finishBar = 68.dp,
+            navInset = NavigationBarInset,
+            reserve = reserve
+        )
         assertTrue(
             "reserven ${reserve.value}dp ved fontScale $fontScale levner ${freeBand.value}dp, " +
                 "en saet-raekke kraever 56dp",
             freeBand >= 56.dp
+        )
+        assertEquals(
+            "fit-modellen skal traekke bundnavigationens ${NavigationBarInset.value}dp fra; " +
+                "uden den lover modellen 48dp mere, end skaermen har",
+            640.dp - 56.dp - 68.dp - NavigationBarInset - reserve,
+            freeBand
         )
     }
 
@@ -619,6 +639,30 @@ class SetRowAndStatusTest {
         assertFalse(statusAnimationEnabled(0f))
         assertTrue(statusAnimationEnabled(0.5f))
         assertTrue(statusAnimationEnabled(1f))
+
+        val instant = statusMorph(
+            from = SetStatus.Planned,
+            target = SetStatus.Done,
+            animationsEnabled = false
+        )
+        assertEquals(SetStatus.Planned, instant?.from)
+        assertEquals(SetStatus.Done, instant?.to)
+        assertFalse(
+            "reduceret bevaegelse skal skifte formen i samme frame",
+            instant?.animate ?: true
+        )
+
+        val animated = statusMorph(
+            from = SetStatus.Planned,
+            target = SetStatus.Done,
+            animationsEnabled = true
+        )
+        assertTrue("uden reduceret bevaegelse maa morph animeres", animated?.animate ?: false)
+
+        assertNull(
+            "uændret status maa ikke starte en morph",
+            statusMorph(from = SetStatus.Done, target = SetStatus.Done, animationsEnabled = true)
+        )
     }
 }
 
