@@ -49,56 +49,21 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// ═════════════════════════════════════════════════════════════════
-// GOLDEN IMAGES FOR THE DESIGN SYSTEM
-// ═════════════════════════════════════════════════════════════════
-//
-// Theme.kt is 800 lines of argued, MEASURED decisions — DividerHairline at 2.53:1, the volume
-// ramp's worst point at 4.47:1, RestDayMarkerAlpha needing two values because one alpha cannot
-// clear the bar in both schemes. Every one of those numbers was found by someone pulling a
-// screenshot off the phone and probing pixels, and several were found only after an earlier
-// audit had measured the wrong thing and passed it.
-//
-// Nothing re-checks them. A token edit that quietly undoes one stays invisible until the next
-// person happens to audit that screen — which is how `outlineVariant` reached ~1.2:1 three
-// separate times under three different names (the row divider, the badge outline, the grid's
-// column rules), each found and fixed on its own.
-//
-// These are the standing check. They render against the real Theme.kt in BOTH schemes and diff
-// against a checked-in PNG. They do not know what 2.53:1 means; they know this pixel was
-// #9FA3AC yesterday. That is a weaker claim than ui-measure makes and a far broader one — every
-// token at once, for no human attention.
-//
-// USAGE
-//   ./gradlew recordRoborazziDebug    write/refresh the goldens in src/test/screenshots/
-//   ./gradlew verifyRoborazziDebug    fail on any pixel diff
-//   ./gradlew compareRoborazziDebug   write side-by-side diffs to build/outputs/roborazzi/
-//   ./gradlew verifyDesign            these goldens + the K13/colour/TouchRole rules
-//
-// **`testDebugUnitTest` ALONE DOES NOT ENFORCE THESE.** Without a Roborazzi task in the graph,
-// `captureRoboImage` is a no-op: the tests run, pass, and compare nothing. Verified rather than
-// assumed — DividerHairline was pushed from 0.65 to 0.40 and a plain `testDebugUnitTest` came
-// back BUILD SUCCESSFUL, while `verifyRoborazziDebug` failed both token sheets on the same tree.
-//
-// That matters because CLAUDE.md's required loop is `testDebugUnitTest` + `assembleDebug`, and
-// neither of them is this. Until `verifyDesign` joins that loop, these goldens guard a command
-// nobody has been told to run — see the note on the task in app/build.gradle.kts.
-//
-// Accepting a change means running `record` and then LOOKING at the diff before committing the
-// new PNG. A golden updated without being looked at is worse than no golden at all — it converts
-// a regression into a commit that claims the regression was intended.
+// Goldens for Theme.kt's measured tokens in both schemes: a token edit that undoes a ratio
+// shows up as pixels here. Only a Roborazzi task enforces them — `testDebugUnitTest` alone
+// records nothing, so run `verifyDesign` (see app/build.gradle.kts and DESIGN.md).
 
 private val SwatchShape = RoundedCornerShape(6.dp)
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.padding(bottom = 14.dp)) {
+    Column(Modifier.padding(bottom = 16.dp)) {
         Text(
             title,
             style = MaterialTheme.typography.labelSmall,
             color = TextBlue,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(bottom = 6.dp)
+            modifier = Modifier.padding(bottom = 8.dp)
         )
         content()
     }
@@ -115,7 +80,7 @@ private fun Swatch(label: String, color: Color) {
             label,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 10.dp)
+            modifier = Modifier.padding(start = 8.dp)
         )
     }
 }
@@ -160,7 +125,7 @@ private fun SignalRoles() {
             val border = p.border
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(vertical = 3.dp)
             ) {
                 Box(Modifier.size(24.dp).background(p.base, SwatchShape))
@@ -182,12 +147,7 @@ private fun SignalRoles() {
     }
 }
 
-/**
- * Both continuous ramps, sampled ACROSS their range rather than at their stops.
- *
- * Theme.kt says why in as many words — "a lerp's worst point is usually between them" — and both
- * ramps have already failed contrast at a midpoint that no stop-level check would have looked at.
- */
+/** Begge ramps samplet hen over intervallet: et lerp's værst punkt ligger mellem stoppene. */
 @Composable
 private fun Ramps() {
     val track = MaterialTheme.colorScheme.surfaceVariant
@@ -198,7 +158,7 @@ private fun Ramps() {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                 (0..13).forEach { i ->
                     val t = i / 10f
                     val c = if (isVolume) volumeRampColor(t) else heatRampColor(t, track)
@@ -225,7 +185,7 @@ private fun SurfacesAndLines() {
                 )
             }
         }
-        Column(Modifier.padding(top = 6.dp)) {
+        Column(Modifier.padding(top = 8.dp)) {
             Swatch("DividerHairline", DividerHairline)
             Swatch("CardHairline", CardHairline)
             Swatch("ControlBorder", ControlBorder)
@@ -249,15 +209,7 @@ private fun TokenSheet() {
     }
 }
 
-/**
- * The numpad — the one real screen surface here rather than a swatch board.
- *
- * Its colours have been re-measured more than anything else in the app. LX18 found nine of
- * sixteen keys existing only as their label (1.05:1 key against container, in BOTH themes), and
- * LX9 had to fix the STEP/NEXT weighting twice because the first fix swapped two tokens that
- * trade places between the schemes. Both are failures of RANKING between adjacent fills, which
- * is exactly what a picture shows and what a contrast number for a single pair does not.
- */
+/** Numpad — eneste rigtige skærmflade her; rangordenen mellem naboflader er det, et billede viser. */
 @Composable
 private fun NumpadSample() = CustomNumpad(
     config = NumpadConfig(
@@ -280,13 +232,8 @@ private fun NumpadSample() = CustomNumpad(
 // NATIVE is required, not optional: Robolectric's default LEGACY graphics mode draws nothing at
 // all, so every golden would be a blank rectangle that agrees with itself forever.
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// 393x873dp at 440dpi is the owner's actual phone, the one every handoff in docs/ was measured
-// on ("1080x2400 px, density 440 -> 2,75 px/dp"). Matching it means a golden and a device capture
-// describe the same layout, so ui-measure's numbers stay comparable to what these images show.
-//
-// The default is 320x480dp, and it silently CLIPPED the token sheet on the first run — the ramps
-// and surface sections were simply not in the PNG. A golden that ends halfway down still passes
-// forever; it just stops covering anything below the fold.
+// 393x873dp @ 440dpi er ejerens telefon, så ui-measure-tal og tavle beskriver samme layout;
+// Robolectrics standard 320x480dp klippede arket uden at fejle.
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
 class DesignSystemScreenshotTest {
 
@@ -317,18 +264,9 @@ class DesignSystemScreenshotTest {
     @Test
     fun numpad_dark() = capture("numpad-dark", dark = true) { NumpadSample() }
 
-    // ── The press highlight ──────────────────────────────────────
-    //
-    // The stepper is the reason this whole change exists: it is built on a raw `pointerInput`,
-    // which brings no `indication`, so a press drew nothing and vibrated nothing. Two goldens
-    // per theme — resting and held — because the ONLY thing worth proving is that they differ.
-    //
-    // Captured here rather than on the phone on purpose, and not merely for convenience.
-    // RepeatablePressBox steps on DOWN, not on UP: `pressed = true` fires the LaunchedEffect
-    // immediately. So the run-ironlog skill's DOWN/CANCEL recipe for photographing a pressed
-    // state — which is safe precisely because CANCEL fires no click — would still have
-    // incremented a real weekly target in the owner's Configure Volume sheet. A component that
-    // acts on touch-down cannot be photographed under press on live data.
+    // Presse-highlight: stepperen har rå `pointerInput` uden indication, så to tavler pr. tema
+    // (hvilende/holdt) beviser at de er forskellige. Den stepper ved DOWN, så et telefonfoto ville
+    // have incrementeret et rigtigt muskelmål.
 
     @Composable
     private fun StepperSample() {
@@ -344,15 +282,8 @@ class DesignSystemScreenshotTest {
         }
     }
 
-    // The clock is deliberately left auto-advancing, which looks wrong for a component holding a
-    // `while (pressed)` loop on a 90ms delay and is not. Two attempts with `autoAdvance = false`
-    // produced goldens byte-identical to the resting ones, and a probe proved why: with the clock
-    // stopped, `down()` never reaches `awaitFirstDown` at all — `onIncrease` did not fire once.
-    // The pointer event needs the clock to move to be dispatched.
-    //
-    // The loop is harmless to `waitForIdle` because it recomposes nothing: it calls `onStep` and
-    // fires a haptic, neither of which writes a snapshot state, so Compose reaches idle while the
-    // loop spins in virtual time. Only `pressed` itself recomposes, once, on the way in.
+    // Uret løber med vilje: med `autoAdvance = false` blev tavlerne identiske med de hvilende,
+    // fordi `down()` aldrig nåede `awaitFirstDown`. Løkken recomposer intet, så `waitForIdle` er upåvirket.
     private fun captureStepper(name: String, dark: Boolean, pressed: Boolean) {
         compose.setContent { IronLogTheme(darkTheme = dark) { StepperSample() } }
         if (pressed) {
