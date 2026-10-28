@@ -34,6 +34,13 @@ internal fun FocusTarget.stillOpenOn(page: WorkoutPageState): Boolean =
         ?.sets
         ?.any { it.setNumber == setNumber && !it.isCompleted } == true
 
+/** Muscles the day has planned or logged sets for; a seeded baseline alone is a target, not work. */
+internal fun musclesWithDayVolume(page: WorkoutPageState): Set<MuscleGroup> =
+    page.exercises
+        .filter { ex -> ex.sets.isNotEmpty() }
+        .flatMap { ex -> ex.template?.primaryMuscles.orEmpty() }
+        .toSet()
+
 internal fun findNextTarget(
     page: WorkoutPageState, currentExId: Long, currentSetId: Long
 ): FocusTarget? {

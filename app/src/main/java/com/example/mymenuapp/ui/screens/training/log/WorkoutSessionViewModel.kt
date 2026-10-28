@@ -583,13 +583,11 @@ class WorkoutSessionViewModel @Inject constructor(
                 _state.map { it.muscleGroupTargetBaselines }.distinctUntilChanged(),
                 _state.map { it.activeProgramPeriodization }.distinctUntilChanged(),
                 _hiddenMuscleGroups,
-                // N1: the selected day's trained muscles. distinctUntilChanged on the
-                // derived Set means this stream only re-emits on a day change or an
-                // exercise-list change for that day — not on every page-cache write.
+                // R4:UX-003: only the muscles the day actually works. A seeded baseline for all
+                // eleven is a target, not volume, and produced 11 cells / 6 rows.
                 _state.map { st ->
-                    st.pageCache[st.currentPageDate]?.exercises
-                        ?.mapNotNull { ex -> ex.template?.primaryMuscles }
-                        ?.flatten()?.toSet() ?: emptySet<MuscleGroup>()
+                    st.pageCache[st.currentPageDate]?.let(::musclesWithDayVolume)
+                        ?: emptySet()
                 }.distinctUntilChanged(),
                 _rotationWindow
             ) { values ->
@@ -612,7 +610,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 // N1: include the day's muscles even with no hard-set stats / saved
                 // target yet, so e.g. QUADS surfaces on a LOWER day instead of hiding
                 // behind the horizontal fade. The hidden-toggle still wins.
-                (statsMap.keys + baselines.keys + dayMuscles)
+                dayMuscles
                     .filter { !hidden.contains(it) }
                     .map { muscle ->
                         val target = com.example.mymenuapp.data.models.computeEffectiveTarget(
@@ -628,10 +626,7 @@ class WorkoutSessionViewModel @Inject constructor(
                             isAutoAdjusted = isAuto
                         )
                     }
-                    .sortedWith(
-                        compareBy<MuscleVolume> { if (dayMuscles.contains(it.muscleGroup)) 0 else 1 }
-                            .thenBy { it.muscleGroup.ordinal }
-                    )
+                    .sortedBy { it.muscleGroup.ordinal }
                     .toImmutableList()
             }.collect { filteredVolumes -> _muscleVolumes.value = filteredVolumes }
         }
@@ -1322,8 +1317,15 @@ class WorkoutSessionViewModel @Inject constructor(
                             ex.primaryMuscles.any { it.name.contains(q, ignoreCase = true) }
                 }
                 val grouped =
-                    filtered.groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
-                        .mapValues { it.value.toImmutableList() }.toImmutableMap()
+                    filtered
+                        .flatMap { meta ->
+                            val muscles = meta.exercise.primaryMuscles
+                                .ifEmpty { listOf(MuscleGroup.CORE) }
+                            muscles.distinct().map { muscle -> muscle to meta }
+                        }
+                        .groupBy({ it.first }, { it.second })
+                        .mapValues { it.value.toImmutableList() }
+                        .toImmutableMap()
                 _state.update {
                     it.copy(
                         exercisePickerQuery = query, exercisePickerResults = grouped
