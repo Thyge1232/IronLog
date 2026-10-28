@@ -71,12 +71,14 @@ internal class AiExportDataLoader(
         cachedSplitDescription: String?,
         cachedSplitProgramId: Long?,
     ): AiExportLoadResult = coroutineScope {
-        val aggregates = analyticsRepository.getCompletedWorkoutsAggregated(range.first, range.second)
+        // One report window: the summary, set log and strength trend all read this pair.
+        val (windowStart, windowEnd) = range
+        val aggregates = analyticsRepository.getCompletedWorkoutsAggregated(windowStart, windowEnd)
         val allBaseIds = aggregates.flatMap { it.exercises }.map { it.exercise.exerciseId }.toSet()
 
         val now = currentDateProvider()
-        val frequencyEnd = range.second
-        val frequencyStart = minOf(range.first, now.minusWeeks(8))
+        val frequencyEnd = windowEnd
+        val frequencyStart = minOf(windowStart, now.minusWeeks(8))
 
         val exerciseLookupDeferred = async { exerciseRepository.getExercisesByIds(allBaseIds).associateBy { it.id } }
         val savedIdsDeferred = async { userPrefsRepository.getAiSelectedExercises().first() }
@@ -188,10 +190,10 @@ internal class AiExportDataLoader(
                 exerciseRepository.getExercisesByIds(orphanIds).associate { it.id to it.name }
             }
         } else emptyMap()
-        val trendStart = minOf(range.first, now.minusWeeks(4))
-
+        // Same start and end as the totals above, so the trend section cannot describe a
+        // different period than the rest of the report.
         val extendedTrendData = if (validSavedIds.isNotEmpty()) {
-            analyticsRepository.getExtended1RMTrendData(validSavedIds, trendStart, range.second)
+            analyticsRepository.getExtended1RMTrendData(validSavedIds, windowStart, windowEnd)
         } else null
 
         val extendedFrequencyDays = frequencyDeferred.await()
