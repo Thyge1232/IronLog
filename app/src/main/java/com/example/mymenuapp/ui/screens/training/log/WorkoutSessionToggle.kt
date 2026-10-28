@@ -52,7 +52,7 @@ internal class WorkoutSessionToggle(
             }
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
             Log.e(TAG, "drainToggleDbChannel timed out after 30s. Data integrity at risk.", e)
-            // ✅ Kast IllegalStateException — finishWorkout() catch(e: Exception) viser fejlbesked
+            // Thrown, not logged: finishWorkout's catch is what shows the lifter a message.
             throw IllegalStateException("Pending DB operations did not drain within 30s", e)
         }
     }
@@ -110,7 +110,7 @@ internal class WorkoutSessionToggle(
                             showSurvey = mutation.shouldTriggerSurvey
                         )
                     }
-                    // 🛠 FIX: Persist session start time til DataStore for Process Death recovery
+                    // Persisted so a process death mid-session does not lose the start time.
                     if (mutation.isFirstComplete) {
                         val startTimeToSave = state.value.sessionStartTime
                         if (startTimeToSave > 0L) {
@@ -224,11 +224,11 @@ internal class WorkoutSessionToggle(
                         val key = BackoffKey(date, tempSet.id)
                         val newDeferred = CompletableDeferred<Long>()
 
-                        // ✅ FIX: Thread-safe putIfAbsent forhindrer blind overskrivning
+                        // putIfAbsent keeps a second writer from overwriting a live deferred.
                         val existing = resolvedBackoffIds.putIfAbsent(key, newDeferred)
 
                         if (existing != null) {
-                            // En annen thread (updateSetAtomically) materialiserer allerede dette settet
+                            // Another writer is already materialising this row; follow its id.
                             try {
                                 val resolvedId = existing.await()
                                 if (resolvedId > 0) {
@@ -238,7 +238,7 @@ internal class WorkoutSessionToggle(
                                 Log.e(TAG, "Existing deferred failed in toggleSetCompleted", e)
                             }
                         } else {
-                            // Vi er de første. Utfør DB insert.
+                            // We won the putIfAbsent, so this call owns the insert.
                             try {
                                 val realId = loggingRepository.addSetToExerciseAndReturnId(
                                     capturedExId, tempSet.copy(id = 0L)
