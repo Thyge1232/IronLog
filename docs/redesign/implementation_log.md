@@ -117,4 +117,5 @@ Afhængigheder: alle 10 spor er disjunkte og kan køre parallelt; `o-components`
 
 Fravalg: `CompactIndustrialTopBar` (fælles skal, afvist); Cockpit som egen skærm (#75); post-fletningsdata (#36); telefon-fund L40/L41/L45 og B7-18 (telefon-test, ejeren siger til, #75).
 
-- [ÅBEN] Næste: opret de 10 worktrees og send opgavebeskrivelser efter `SKABELONER.md` §1. Telefon-test og fletning `redesign` → `main`, når ejeren siger til (#75).
+- [LUKKET 2026-10-28 — opslugt af `fundregister-2026-10-28.md` (Review3/review4 rører samme filer; L-numrene dér peger på linjerne i denne fil)] Næste: opret de 10 worktrees og send opgavebeskrivelser efter `SKABELONER.md` §1.
+- [ÅBEN] Næste: handleplanen i `fundregister-2026-10-28.md` (fase 0 → 3). Telefon-test og fletning `redesign` → `main`, når ejeren siger til (#75).
