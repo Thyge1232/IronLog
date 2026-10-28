@@ -583,13 +583,11 @@ class WorkoutSessionViewModel @Inject constructor(
                 _state.map { it.muscleGroupTargetBaselines }.distinctUntilChanged(),
                 _state.map { it.activeProgramPeriodization }.distinctUntilChanged(),
                 _hiddenMuscleGroups,
-                // N1: the selected day's trained muscles. distinctUntilChanged on the
-                // derived Set means this stream only re-emits on a day change or an
-                // exercise-list change for that day — not on every page-cache write.
+                // R4:UX-003: only the muscles the day actually works. A seeded baseline for all
+                // eleven is a target, not volume, and produced 11 cells / 6 rows.
                 _state.map { st ->
-                    st.pageCache[st.currentPageDate]?.exercises
-                        ?.mapNotNull { ex -> ex.template?.primaryMuscles }
-                        ?.flatten()?.toSet() ?: emptySet<MuscleGroup>()
+                    st.pageCache[st.currentPageDate]?.let(::musclesWithDayVolume)
+                        ?: emptySet()
                 }.distinctUntilChanged(),
                 _rotationWindow
             ) { values ->
@@ -609,10 +607,8 @@ class WorkoutSessionViewModel @Inject constructor(
                 // The weekly target expressed over this rotation, so the bar compares like with
                 // like. Without it an 8-day rotation reads as overtraining on every muscle.
                 val rotationDays = window?.lengthDays ?: RotationCalculator.DEFAULT_LENGTH_DAYS
-                // N1: include the day's muscles even with no hard-set stats / saved
-                // target yet, so e.g. QUADS surfaces on a LOWER day instead of hiding
-                // behind the horizontal fade. The hidden-toggle still wins.
-                (statsMap.keys + baselines.keys + dayMuscles)
+                // A day's muscle with no stats or saved target still gets a row; hidden wins.
+                dayMuscles
                     .filter { !hidden.contains(it) }
                     .map { muscle ->
                         val target = com.example.mymenuapp.data.models.computeEffectiveTarget(
@@ -628,10 +624,7 @@ class WorkoutSessionViewModel @Inject constructor(
                             isAutoAdjusted = isAuto
                         )
                     }
-                    .sortedWith(
-                        compareBy<MuscleVolume> { if (dayMuscles.contains(it.muscleGroup)) 0 else 1 }
-                            .thenBy { it.muscleGroup.ordinal }
-                    )
+                    .sortedBy { it.muscleGroup.ordinal }
                     .toImmutableList()
             }.collect { filteredVolumes -> _muscleVolumes.value = filteredVolumes }
         }
@@ -805,7 +798,11 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun onContextSub() = input.onContextSub()
 
-    fun onNumpadNext(date: LocalDate) = input.onNumpadNext(date)
+    fun onNumpadNext(date: LocalDate) {
+        // Owner #76: Next on RPE is the log action; the set it names is ticked like the row's check.
+        val setToLog = input.onNumpadNext(date)
+        if (setToLog != null) toggleSetCompleted(setToLog, isCompleted = true, date = date)
+    }
 
     fun onNumpadKey(key: String) = input.onNumpadKey(key)
 
@@ -1318,8 +1315,15 @@ class WorkoutSessionViewModel @Inject constructor(
                             ex.primaryMuscles.any { it.name.contains(q, ignoreCase = true) }
                 }
                 val grouped =
-                    filtered.groupBy { it.exercise.primaryMuscles.firstOrNull() ?: MuscleGroup.CORE }
-                        .mapValues { it.value.toImmutableList() }.toImmutableMap()
+                    filtered
+                        .flatMap { meta ->
+                            val muscles = meta.exercise.primaryMuscles
+                                .ifEmpty { listOf(MuscleGroup.CORE) }
+                            muscles.distinct().map { muscle -> muscle to meta }
+                        }
+                        .groupBy({ it.first }, { it.second })
+                        .mapValues { it.value.toImmutableList() }
+                        .toImmutableMap()
                 _state.update {
                     it.copy(
                         exercisePickerQuery = query, exercisePickerResults = grouped
@@ -1412,8 +1416,11 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
 
-    fun toggleSetCompleted(setId: Long, isCompleted: Boolean, date: LocalDate) =
+    fun toggleSetCompleted(setId: Long, isCompleted: Boolean, date: LocalDate) {
+        // The field may hold a typed, uncommitted value; tick must log that number, not the old one.
+        if (_activeInput.value?.setId == setId) input.commitActiveInput(date)
         toggle.toggleSetCompleted(setId, isCompleted, date)
+    }
 
     fun deleteWorkout(date: LocalDate) {
         viewModelScope.launch {
@@ -1458,7 +1465,6 @@ class WorkoutSessionViewModel @Inject constructor(
                 ); return@launch
             }
             try {
-                // ✅ Fang de nye Set-ID'er fra databasen
                 val newSetIds = withContext(ioDispatcher) {
                     loggingRepository.swapExerciseInWorkout(plannedExerciseId, newTemplateId)
                 }
@@ -1467,15 +1473,15 @@ class WorkoutSessionViewModel @Inject constructor(
                     val page = s.pageCache[date] ?: return@update s
                     val updatedExercises = page.exercises.map { ex ->
                         if (ex.exercise.id == plannedExerciseId) {
-                            // ✅ FIX: Opbyg en helt frisk liste baseret på de faktiske DB-indtastninger (targetSets = 3)
                             val swappedSets = newSetIds.mapIndexed { index, realId ->
                                 SetInput(
                                     id = realId,
                                     plannedExerciseId = plannedExerciseId,
                                     setNumber = index + 1,
                                     weight = 0.0,
-                                    reps = 8,
-                                    rpe = 8.0f,
+                                    // The slot's prescription stays; only the lift changed.
+                                    reps = ex.exercise.targetReps,
+                                    rpe = ex.exercise.targetRpe,
                                     volume = 0.0,
                                     estimated1RM = 0.0,
                                     isCompleted = false,
@@ -1487,17 +1493,13 @@ class WorkoutSessionViewModel @Inject constructor(
                                 template = newTemplate,
                                 exercise = ex.exercise.copy(
                                     exerciseId = newTemplateId,
-                                    progressionStrategyJson = null,
-                                    targetSets = 3,
-                                    targetReps = 8,
-                                    targetRpe = 8.0f,
+                                    targetWeight = null,
                                     nextSessionTargetWeight = null,
                                     nextSessionTargetReps = null,
                                     nextSessionTargetRpe = null,
                                     consecutiveFailures = 0
                                 ),
                                 sets = swappedSets,
-                                progressionStrategy = null,
                                 targetDisplay = null,
                                 suggestedWeight = null,
                                 isPrInSession = false,

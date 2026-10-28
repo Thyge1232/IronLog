@@ -66,12 +66,10 @@ class LoggingRepository @Inject constructor(
         }
     }
 
+    /** Replaces the lift, keeps the prescription; the weight belongs to the lift, so it drops. */
     suspend fun swapExerciseInWorkout(
         plannedExerciseId: Long,
         newExerciseId: Long,
-        targetSets: Int = 3,
-        targetReps: Int = 8,
-        targetRpe: Float = 8.0f
     ): List<Long> = withContext(ioDispatcher) {
         db.withTransaction {
             val currentEx = workoutDao.getPlannedExerciseById(plannedExerciseId)
@@ -81,28 +79,21 @@ class LoggingRepository @Inject constructor(
 
             val updatedEx = currentEx.copy(
                 exerciseId = newExerciseId,
-                targetSets = targetSets,
-                targetReps = targetReps,
-                targetRpe = targetRpe,
-                // exerciseId now points at a different lift, so the old prescription is a weight
-                // for another exercise. Left behind, the numpad offered it: baseValue filters the
-                // rebuilt 0.0 sets away and falls through to targetWeight.
                 targetWeight = null,
                 nextSessionTargetWeight = null,
                 nextSessionTargetReps = null,
                 nextSessionTargetRpe = null,
-                consecutiveFailures = 0,
-                progressionStrategyJson = null
+                consecutiveFailures = 0
             )
             workoutDao.updatePlannedExercise(updatedEx)
 
-            val newSets = (1..targetSets).map { i ->
+            val newSets = (1..currentEx.targetSets).map { i ->
                 SetInput(
                     plannedExerciseId = plannedExerciseId,
                     setNumber = i,
                     weight = 0.0,
-                    reps = targetReps,
-                    rpe = targetRpe,
+                    reps = currentEx.targetReps,
+                    rpe = currentEx.targetRpe,
                     volume = 0.0,
                     estimated1RM = 0.0,
                     isCompleted = false,
@@ -428,7 +419,13 @@ class LoggingRepository @Inject constructor(
                         ?.nextSessionTargetReps
                         ?.takeIf { it > 0 }
                         ?: slot.targetReps
-                    val progressionRpe = slot.targetRpe
+                    // Owner #76/#2a: an explicit next-session RPE wins; otherwise the slot's
+                    // target, which the builder writes from the block's baseRpe.
+                    val progressionRpe = matchedLastExercise
+                        ?.nextSessionTargetRpe
+                        ?.takeIf { it > 0f }
+                        ?: slot.targetRpe
+                        ?: 8.0f
 
                     val setsToInsert = mutableListOf<SetInput>()
                     for (i in 1..setsToGenerate) {

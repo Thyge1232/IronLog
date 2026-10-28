@@ -119,7 +119,6 @@ internal class WorkoutSessionFinish(
         scope.launch {
             try {
                 toggle.drainToggleDbChannel()
-                userPrefsRepository.clearSessionStart()
                 val page = state.value.pageCache[date] ?: run {
                     Log.w(TAG, "finishWorkout: no page for $date")
                     return@launch
@@ -184,14 +183,27 @@ internal class WorkoutSessionFinish(
                     }
                 }
 
+                // R4:LOGIC-001b: an empty session must not be completed — the survey would claim a
+                // workout that has no logged work. Say why, write nothing.
+                if (exercisesForSummary.none { ex -> ex.sets.any { it.isCompleted } }) {
+                    state.update {
+                        it.copy(
+                            showSurvey = false,
+                            errorMessage = "No sets logged — nothing to finish"
+                        )
+                    }
+                    return@launch
+                }
+
+                userPrefsRepository.clearSessionStart()
+
                 val (targetUpdates, slotUpdates, nextSessionTargets) = withContext(ioDispatcher) {
                     val activeProgram = periodization?.programId?.let { programId ->
                         programRepository.getProgramById(programId)
                     }
-                    val isAutoSyncEnabled =
-                        activeProgram != null && workout.dayId > 0L
 
-                    val templateSlots = if (isAutoSyncEnabled) {
+                    // Slots only exist for a program day; the update below is gated on a match.
+                    val templateSlots = if (activeProgram != null && workout.dayId > 0L) {
                         programRepository.getSlotsForDay(workout.dayId)
                     } else {
                         emptyList()
@@ -301,7 +313,7 @@ internal class WorkoutSessionFinish(
                             )
                         }
 
-                        if (isAutoSyncEnabled && nextTarget.weight > 0.0) {
+                        if (nextTarget.weight > 0.0) {
                             val occurrence = occurrenceCounters.getOrDefault(exercise.exerciseId, 0)
                             occurrenceCounters[exercise.exerciseId] = occurrence + 1
 
