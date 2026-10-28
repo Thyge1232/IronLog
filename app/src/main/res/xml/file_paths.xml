@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<paths xmlns:android="http://schemas.github.com/apk/res/android">
-    <!-- Giver adgang til appens interne lager -->
-    <files-path name="internal_files" path="." />
-
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Kun CSV-eksporten i cacheDir må deles (AiExportViewModel.onShareCsvClicked).
+         Prompt-cachen og filesDir (fx pre_restore) er ikke eksponeret. -->
     <cache-path name="cache_files" path="." />
-
-    <external-path name="external_files" path="." />
-    <external-files-path name="external_cache_files" path="." />
 </paths>

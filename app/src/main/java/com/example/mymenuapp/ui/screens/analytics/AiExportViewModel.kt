@@ -201,9 +201,10 @@ class AiExportViewModel @Inject constructor(
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(ids) }
     }
 
-    // Cache copy of the prompt as the engine produced it, so the transport can be
-    // inspected without the clipboard. Cache dir, so the system cleans it up.
+    // Cache copy of the prompt, so the transport can be inspected without the clipboard.
+    // Nothing is written before consent: the file is the lifter's history in plain text.
     private suspend fun writePromptToCache(prompt: String) {
+        if (prompt.isBlank() || !_uiState.value.hasAcceptedPrivacy) return
         runCatching {
             withContext(ioDispatcher) {
                 File(context.cacheDir, "ironlog_prompt_latest.txt").writeText(prompt)
@@ -440,6 +441,8 @@ class AiExportViewModel @Inject constructor(
         _uiState.update { it.copy(hasAcceptedPrivacy = true, showPrivacyDialog = false) }
         viewModelScope.launch {
             userPrefsRepository.setHasSeenAiDisclaimer(true)
+            // A prompt generated before consent was never cached; the copy follows the consent.
+            writePromptToCache(_uiState.value.generatedPrompt)
         }
     }
 
