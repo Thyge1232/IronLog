@@ -513,14 +513,17 @@ class AnalyticsViewModelTest {
         coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
             com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Bench Press")
         )
-        var rows = listOf(prSet(weight = 100.0))
+        var rows = listOf(
+            prSet(weight = 100.0, date = today.minusDays(2)),
+            prSet(weight = 110.0, date = today.minusDays(1))
+        )
         coEvery { analyticsRepository.getSetRowsForPrs() } coAnswers { rows }
 
         val vm = createVm()
         dispatcher.scheduler.runCurrent()
-        assertEquals(100.0, vm.uiState.value.recentPrs.single().weight, 0.001)
+        assertEquals(110.0, vm.uiState.value.recentPrs.single().weight, 0.001)
 
-        rows = listOf(prSet(weight = 120.0))
+        rows = rows + prSet(weight = 120.0, date = today)
         vm.refreshToday()
         dispatcher.scheduler.runCurrent()
 
@@ -579,7 +582,10 @@ class AnalyticsViewModelTest {
         coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
             com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Bench Press")
         )
-        var rows = listOf(prSet(weight = 100.0))
+        var rows = listOf(
+            prSet(weight = 100.0, date = today.minusDays(2)),
+            prSet(weight = 110.0, date = today.minusDays(1))
+        )
         coEvery { analyticsRepository.getSetRowsForPrs() } coAnswers { rows }
 
         val vm = createVm()
@@ -587,12 +593,12 @@ class AnalyticsViewModelTest {
         assertTrue(vm.uiState.value.loadFailed)
         assertTrue(vm.uiState.value.recentPrs.isEmpty())
 
-        rows = listOf(prSet(weight = 120.0))
+        rows = rows + prSet(weight = 130.0, date = today)
         fail = false
         vm.retryLoad()
         dispatcher.scheduler.runCurrent()
 
-        assertEquals(120.0, vm.uiState.value.recentPrs.single().weight, 0.001)
+        assertEquals(130.0, vm.uiState.value.recentPrs.single().weight, 0.001)
     }
 
     @Test

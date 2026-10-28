@@ -1599,17 +1599,13 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    /** The loaded page is the freshest source for the date strip: create, restore and delete all pass it. */
+    /** The page can add or refresh a label; an empty page has no day type, so it must not erase one. */
     private fun WorkoutSessionState.withLabelFrom(
         date: LocalDate, workout: PlannedWorkout?
     ): WorkoutSessionState {
+        val dayType = workout?.dayType ?: return this
         val labels = dayLabels as PersistentMap<LocalDate, DayLabel>
-        val dayType = workout?.dayType
-        val updated = if (workout != null && dayType != null) {
-            labels.put(date, DayLabel(dayType, workout.isCompleted))
-        } else {
-            labels.remove(date)
-        }
+        val updated = labels.put(date, DayLabel(dayType, workout.isCompleted))
         return if (updated == labels) this else copy(dayLabels = updated)
     }
 
