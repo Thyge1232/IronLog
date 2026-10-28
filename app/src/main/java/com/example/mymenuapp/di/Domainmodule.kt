@@ -7,5 +7,5 @@ import dagger.hilt.components.SingletonComponent
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
-    // Ingen manuel provider for MockDataRepository – Hilt klarer det via @Inject constructor
+    // Ingen manuelle providers her — Hilt klarer konstruktør-injektion.
 }
