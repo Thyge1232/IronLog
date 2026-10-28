@@ -162,7 +162,7 @@ class AnalyticsViewModel @Inject constructor(
     // All-history PRs computed once; period narrowing happens in PrCalculator.recent.
     private val _allPrs = MutableStateFlow<List<PrCalculator.PrEvent>>(emptyList())
     private val _today = MutableStateFlow(_uiState.value.today)
-    /** Bumped on resume: a set logged in Log while this screen sat in the background changes key lifts. */
+    /** Bumped on resume and retry: a set logged in Log while this screen sat in the background changes key lifts. */
     private val _keyLiftRefresh = MutableStateFlow(0L)
 
     // Skrivninger der endnu ikke er emitteret tilbage; flowet må ikke overskrive optimistiske valg.
@@ -369,6 +369,7 @@ class AnalyticsViewModel @Inject constructor(
         _uiState.update { it.copy(loadFailed = false, isLoading = true) }
         loadAvailableExercises()
         loadPrs()
+        _keyLiftRefresh.update { it + 1 }
     }
 
     private fun loadPrs() {

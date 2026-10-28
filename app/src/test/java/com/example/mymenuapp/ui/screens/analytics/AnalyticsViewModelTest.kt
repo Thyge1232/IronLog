@@ -595,6 +595,33 @@ class AnalyticsViewModelTest {
         assertEquals(120.0, vm.uiState.value.recentPrs.single().weight, 0.001)
     }
 
+    @Test
+    fun `retryLoad reloads key lifts as well as the library`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Back Squat")
+        )
+        var fail = true
+        coEvery { analyticsRepository.getAllUsedExerciseIds() } coAnswers {
+            if (fail) throw IllegalStateException("database closed") else listOf(1L)
+        }
+        var sets = listOf(
+            RawPrSet(1L, "Back Squat", weight = 100.0, reps = 5, rpe = 8f, date = today)
+        )
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } coAnswers { sets }
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(100.0, vm.uiState.value.keyLifts.single().topSet!!.weightKg, 0.001)
+
+        sets = sets + RawPrSet(1L, "Back Squat", weight = 140.0, reps = 5, rpe = 8f, date = today)
+        fail = false
+        vm.retryLoad()
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(140.0, vm.uiState.value.keyLifts.single().topSet!!.weightKg, 0.001)
+    }
+
     private fun prSet(weight: Double, date: LocalDate = today.minusDays(1)) =
         com.example.mymenuapp.domain.PrCalculator.SetRow(
             exerciseId = 1L, date = date, weight = weight, reps = 5, rpe = 8f
