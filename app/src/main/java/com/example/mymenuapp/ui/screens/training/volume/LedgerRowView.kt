@@ -48,7 +48,6 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
-import com.example.mymenuapp.ui.theme.onWarning
 import com.example.mymenuapp.ui.theme.perform
 import com.example.mymenuapp.ui.theme.signalPalette
 import kotlin.math.abs
@@ -105,6 +104,9 @@ internal fun volumeRowLabel(status: VolumeRowStatus, planned: Int, target: Int):
     return "${volumeStatusWord(status)} · $delta"
 }
 
+/** Overskridelse er data, ikke fare (DESIGN.md:295 regel 7). */
+internal fun volumeOvershootRole(): SignalRole = SignalRole.NEUTRAL
+
 @Composable
 private fun DeltaLabel(status: VolumeRowStatus, planned: Int, target: Int) {
     val label = volumeRowLabel(status, planned, target)
@@ -141,11 +143,11 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val track = MaterialTheme.colorScheme.outlineVariant
     val bandColor = MaterialTheme.colorScheme.onSurfaceVariant
     val fill = MaterialTheme.colorScheme.primary
-    val overFill = signalPalette(SignalRole.WARNING).base
+    val overFill = signalPalette(volumeOvershootRole()).base
     // Kanten males kun uden for fyldet; onPrimary mod båndet (onSurfaceVariant) måler 5,81:1.
     val bandEdge = MaterialTheme.colorScheme.onPrimary
     val tick = MaterialTheme.colorScheme.onSurface
-    val tickOnWarning = onWarning
+    val tickOnFill = MaterialTheme.colorScheme.onPrimary
 
     Canvas(
         modifier = modifier
@@ -215,9 +217,9 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
                 strokeWidth = 2.dp.toPx()
             )
             if (fillWidth > targetX) {
-                // 3:1-kravet: onSurface måler 1,45:1 mod WarningDark; onWarning 7,72:1.
+                // Målstregen over fyldet skal være synlig: onPrimary mod onSurfaceVariant = 5,81:1.
                 drawLine(
-                    color = tickOnWarning,
+                    color = tickOnFill,
                     start = Offset(targetX, top),
                     end = Offset(targetX, top + barHeight),
                     strokeWidth = 2.dp.toPx()
