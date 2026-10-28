@@ -53,15 +53,27 @@
 - [LUKKET 2026-10-28 — `3dc91748`; PASS] `migration-seq`: R2 DATA-02/R1 TEST-01; 3 filer; test flyttet til Robolectric, seq=158 bevaret.
 - [LUKKET 2026-10-28 — `f5ec017d`; PASS] `builder-collectors`: R2 STATE-06; 6 filer, 242 linjer; reviewer rettede filslut + fixture.
 - [LUKKET 2026-10-28 — `39978cf0`; PASS] `toggle-error`: R1 STATE-01; 3 filer, 57 linjer; én snackbar.
+- [LUKKET 2026-10-28 — `faa199f3`; PASS] `pr-fix`: R2 BUG-06 + R2/R1 DATA-05; 10 filer, 123 linjer.
+- [LUKKET 2026-10-28 — `675b8fd8`; PASS] `backoff-retick`: gennemførte backoffs + addSet-nummerering; 4 filer, 136 linjer.
+- [LUKKET 2026-10-28 — `2989a0d5`; PASS] `layout-log`: heightIn/bundinset/langt tryk; 9 filer, 283 linjer, 18 nye goldens.
+- [LUKKET 2026-10-28 — `19d840c1`; PASS] `layout-builder`: 360dp/2,0 + 4 golden-par; 10 filer, 305 linjer.
+- [LUKKET 2026-10-28 — `28a8aed0`; PASS] `week-advance`: BLOCK_DEFAULT-mål følger ny uge; 8 filer, 690 linjer.
+- [LUKKET 2026-10-28 — `a43c3f49`; PASS] `builder-week`: aktiv uges WeekConfig + remap på main; 10 filer, 369 linjer.
+- [LUKKET 2026-10-28 — `e0420c1f`; PASS] `port-fix`: 15 JVM-testfejl; 5 testfiler, 49 linjer.
 
-## Kandidater fra reviews (bygges i fase 2)
+## Port 1 (målt 2026-10-28)
 
-- `backoff-retick`: `WorkoutSessionLogic.kt:118-119` + `WorkoutSessionSets.kt:88-89` — re-tick af topsæt med gennemført backoff sletter DB-rækken, mens state beholder den; addSet kan give to sæt samme nummer.
-- `builder-race`: `ProgramBuilderViewModel.kt:1013-1016` — `remapUndoSnapshots` muterer `ArrayDeque` fra `ioDispatcher`, mens `pushUndo`/`undo` kører på main.
+`testDebugUnitTest` gav **1773 tests / 173 suites / 15 fejl / 0 errors** før `port-fix`. Fejlene var 14 test-/mockproblemer og 1 fixture (tom session); ingen produktionsbug. `port-fix` rettede dem. `recordRoborazziDebug` blev afbrudt af en merge-race (stale `SlotInput`) og skal køres efter alle fletninger med `--no-build-cache clean`. De 26 nye goldens fra layout-sporene er ikke optaget endnu.
 
-## Fravalg og næste
+## Ejerinterview #83/#84
 
-- **Fase 2** åbnes først, når det fulde register foreligger. Den tager de resterende P1-fund (uge-skift, PR-join, AI-patch, EditExercise/caches, kalender, KeyLift, formatWeight, layout, program-builder-state).
-- **P2/P3** lægges til side i registeret med dom og begrundelse; de bygges ikke i denne runde.
-- **Fravalgt nu:** `migration-seq` flyttes kun til JVM, hvis det kan gøres uden nye tunge afhængigheder; ellers `BLOCKED` med grund.
-- **Telefonen** røres ikke; alle ændringer er kode/tests/goldens.
+- RD-R2: additiv `applyWeekConfig` accepteret (#83).
+- Migration 8/25: `@Ignore [UMÅLT]`; men #84 åbner en P1: `Migration_28_29` bruger `DROP COLUMN` på minSdk 28. Ejer enig i tabel-rebuild **efter denne bølge**.
+- Backup: halv restore + orphan/duplikat skal repareres.
+- Uge-skift: NULL-preset og næste-pas-RPE skal rettes.
+- 2,0-layout: tre kendte klip skal rettes.
+- Efter P1: fortsæt autonomt med P2/P3; telefon-test efter grøn port; 26 goldens auto-godkendes og vises på telefonen.
+
+## Næste
+
+`cache-refresh` og `ai-patch` er i review. Derefter: flet, `--no-build-cache clean`, optag 26 goldens, fuld port, `baseline.md`/hovedbøger, telefon-test og fletning til `main` efter ejerens test.
