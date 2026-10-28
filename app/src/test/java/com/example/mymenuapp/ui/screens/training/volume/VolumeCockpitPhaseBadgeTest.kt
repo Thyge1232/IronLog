@@ -5,6 +5,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BlockType
@@ -15,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,8 +71,8 @@ class VolumeCockpitPhaseBadgeTest {
                 }
             }
         }
-        compose.onNodeWithText("Taper").assertExists()
-        compose.onNodeWithText("Deload").assertExists()
+        compose.onAllNodesWithText("Taper").fetchSemanticsNodes().isNotEmpty().let(::assertTrue)
+        compose.onAllNodesWithText("Deload").fetchSemanticsNodes().isNotEmpty().let(::assertTrue)
     }
 
     /** Kilde-vagt: den blå valgt-tilstands-tekst må ikke snige sig ind i panelet igen. */

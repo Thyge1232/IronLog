@@ -1226,8 +1226,16 @@ class AiExportCsvFileProviderTest {
         )
     }
 
+    /** FileProviders rod-cache er statisk pr. authority; Robolectric giver hver test sin egen data-mappe. */
+    private fun clearFileProviderRoots() {
+        val field = Class.forName("androidx.core.content.FileProvider").getDeclaredField("sCache")
+        field.isAccessible = true
+        (field.get(null) as MutableMap<*, *>).clear()
+    }
+
     @Test
     fun `the CSV export still writes a cache file FileProvider can hand out`() {
+        clearFileProviderRoots()
         viewModel.clearError()
 
         viewModel.onShareCsvClicked()
