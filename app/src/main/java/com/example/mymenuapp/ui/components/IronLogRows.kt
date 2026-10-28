@@ -7,13 +7,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -76,20 +74,6 @@ internal fun Modifier.nestedTreeLine(
             strokeWidth = 1.dp.toPx()
         )
     }
-private val DragZoneFraction = 0.33f
-
-@Composable
-private fun BoxScope.RowDragZone(handle: Modifier) {
-    Box(Modifier.matchParentSize()) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(DragZoneFraction)
-                .align(Alignment.CenterStart)
-                .then(handle)
-        )
-    }
-}
 
 val LocalRowEmphasis = staticCompositionLocalOf { RowEmphasis.Normal }
 
@@ -119,7 +103,6 @@ internal fun IronLogRow(
     minHeight: Dp = SecondaryActionHeight,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    dragHandleModifier: Modifier? = null,
     leading: @Composable (RowScope.() -> Unit)? = null,
     trailing: @Composable (RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -187,7 +170,6 @@ internal fun IronLogRow(
             }
             trailing?.invoke(this)
         }
-        if (dragHandleModifier != null) RowDragZone(dragHandleModifier)
     }
     if (showDivider) {
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
@@ -252,8 +234,7 @@ internal fun IronLogGroupHeader(
                         } else Modifier
                     )
                     // Drag handle last so it sees the gesture first and can claim a drag; a short
-                    // tap it never claims falls through to combinedClickable. The old RowDragZone
-                    // overlay swallowed every tap in the left third (BLD-01).
+                    // tap it never claims falls through to combinedClickable.
                     .then(dragHandleModifier ?: Modifier)
                     .padding(horizontal = horizontalPadding, vertical = verticalPadding),
                 verticalAlignment = Alignment.CenterVertically
@@ -385,10 +366,10 @@ internal fun RowInstruction(text: String) {           // log-kort targetDisplay 
 
 @Composable
 internal fun RowMeta(text: String) {                  // collapsed preview, brand 3. linje
-    // labelSmall bærer altid Roboto Flex + "tnum" fra Theme.kt — intet redundant copy (K5)
+    // Metadata er 13/500 (body-S); labelSmall er forbeholdt labels (R4:DS-010a).
     Text(
         text = text,
-        style = MaterialTheme.typography.labelSmall,
+        style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
