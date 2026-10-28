@@ -233,7 +233,7 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 | label | `labelMedium` | 12 / 16 | 650 | 100 |
 | overline | `labelSmall` | 12 / 16 (+0,04em) | 650 | 100 |
 
-Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `IronLogHeroValue` = `displayMedium`, `IronLogCellValue` = `titleLarge`, `IronLogDataLabel` = `labelMedium`, `IronLogSheetSubtitle` = `bodyMedium`. Nye skærme bruger `MaterialTheme.typography` eller disse tokens — aldrig `fontSize = N.sp` uden for `ui/theme/`.
+Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `IronLogHeroValue` = `displayMedium`, `IronLogCellValue` = `titleLarge`, `IronLogDataLabel` = `labelMedium`, `IronLogSheetSubtitle` = `bodyMedium`. Nye skærme bruger `MaterialTheme.typography` eller disse tokens — aldrig `fontSize = N.sp` uden for `ui/theme/`. TextAutoSize-gulve: `IronLogAutoSizeFloorTitle` 12sp og `IronLogAutoSizeFloorMeta` 11sp er faste gulve til `TextAutoSize.StepBased(minFontSize = …)` og følger ikke typografiskalaen.
 
 ### Rollefordeling (bindende)
 | Rolle | Token | M3-slot | Må bruges til | Må ikke bruges til |

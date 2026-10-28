@@ -24,11 +24,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
+import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorMeta
+import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorTitle
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 
 // Testhåndtag: kortet måles alene i ProgramBuilderScreenshotTest (360dp, fontScale 1,3).
@@ -81,7 +82,7 @@ internal fun VolumeRotationCard(
                     softWrap = false,
                     overflow = TextOverflow.Visible,
                     autoSize = TextAutoSize.StepBased(
-                        minFontSize = 12.sp,
+                        minFontSize = IronLogAutoSizeFloorTitle,
                         maxFontSize = MaterialTheme.typography.titleMedium.fontSize
                     ),
                     modifier = Modifier
@@ -101,7 +102,7 @@ internal fun VolumeRotationCard(
                         softWrap = false,
                         overflow = TextOverflow.Visible,
                         autoSize = TextAutoSize.StepBased(
-                            minFontSize = 11.sp,
+                            minFontSize = IronLogAutoSizeFloorMeta,
                             maxFontSize = MaterialTheme.typography.labelLarge.fontSize
                         )
                     )
@@ -121,7 +122,7 @@ internal fun VolumeRotationCard(
                 softWrap = false,
                 overflow = TextOverflow.Visible,
                 autoSize = TextAutoSize.StepBased(
-                    minFontSize = 11.sp,
+                    minFontSize = IronLogAutoSizeFloorMeta,
                     maxFontSize = MaterialTheme.typography.bodyMedium.fontSize
                 )
             )
