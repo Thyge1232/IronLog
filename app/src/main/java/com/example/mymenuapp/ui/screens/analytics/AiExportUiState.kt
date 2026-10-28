@@ -65,12 +65,15 @@ internal fun buildSplitDescription(days: List<WorkoutDayTemplate>): String {
     }
 }
 
+/** `null` when the LEFT JOIN found no planned exercise, so the row has no name to write. */
 internal fun buildCsvLine(
     row: WorkoutExerciseSetJoin,
     nameMap: Map<Long, String>,
     adherenceByWorkout: Map<Long, Int?>
-): String {
-    val exerciseName = nameMap[row.baseExerciseId] ?: "Ex${row.baseExerciseId}"
+): String? {
+    val exerciseId = row.exerciseId ?: return null
+    val baseId = row.baseExerciseId ?: exerciseId
+    val exerciseName = nameMap[baseId] ?: "Ex$baseId"
     return buildString {
         append("${row.scheduledDate},")
         append(escapeCsv(exerciseName)); append(',')

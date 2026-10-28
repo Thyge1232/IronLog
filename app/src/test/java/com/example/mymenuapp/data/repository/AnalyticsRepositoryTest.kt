@@ -5,6 +5,7 @@ import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.testutil.workoutJoinRow
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -191,5 +192,44 @@ class AnalyticsRepositoryTest {
         coVerify(exactly = 0) { workoutDao.getAnyWorkoutForDate(any()) }
         coVerify(exactly = 0) { workoutDao.updateBodyweight(any(), any()) }
         coVerify(exactly = 0) { workoutDao.insertWorkout(any()) }
+    }
+
+    // ── LEFT JOIN uden planlagt øvelse ───────────────────────────────
+
+    @Test
+    fun `a completed workout without planned exercises adds no exercise`() = runTest {
+        val start = LocalDate.of(2026, 3, 1)
+        val end = LocalDate.of(2026, 3, 31)
+        coEvery { analyticsDao.getWorkoutDataDirect(any(), any(), any()) } returns listOf(
+            workoutJoinRow(workoutId = 7L, date = LocalDate.of(2026, 3, 10))
+        )
+
+        val workouts = repository.getCompletedWorkoutsAggregated(start, end)
+
+        assertEquals(1, workouts.size)
+        assertTrue(workouts.single().exercises.isEmpty())
+    }
+
+    @Test
+    fun `an empty workout next to a real one keeps the real exercise`() = runTest {
+        val start = LocalDate.of(2026, 3, 1)
+        val end = LocalDate.of(2026, 3, 31)
+        coEvery { analyticsDao.getWorkoutDataDirect(any(), any(), any()) } returns listOf(
+            workoutJoinRow(workoutId = 7L, date = LocalDate.of(2026, 3, 10)),
+            workoutJoinRow(
+                workoutId = 8L,
+                date = LocalDate.of(2026, 3, 11),
+                exerciseId = 21L,
+                baseExerciseId = 3L
+            )
+        )
+
+        val workouts = repository.getCompletedWorkoutsAggregated(start, end)
+        val exercises = workouts.flatMap { it.exercises }
+
+        assertEquals(2, workouts.size)
+        assertEquals(1, exercises.size)
+        assertEquals(21L, exercises.single().exercise.id)
+        assertEquals(3L, exercises.single().exercise.exerciseId)
     }
 }
