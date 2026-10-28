@@ -550,6 +550,15 @@ class LoggingRepository @Inject constructor(
         }
     }
 
+    /** The newest completed session for the day and its plan rows — the same row the copy path
+     *  reads, exposed so the AI export does not have to hydrate the whole log. */
+    suspend fun getLastCompletedExercisesForDay(dayId: Long): List<PlannedExercise> =
+        withContext(ioDispatcher) {
+            workoutDao.getLastCompletedWorkoutByDayId(dayId)
+                ?.let { workoutDao.getExercisesForWorkoutDirect(it.id) }
+                .orEmpty()
+        }
+
     // Tilføj denne data class øverst i filen (eller som inner class)
 
 

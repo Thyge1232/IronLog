@@ -33,8 +33,10 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 internal data class AiExportLoadResult(
@@ -78,7 +80,11 @@ internal class AiExportDataLoader(
 
         val now = currentDateProvider()
         val frequencyEnd = windowEnd
+        // The frequency rows are padded from Monday and each is counted as seven days, so the
+        // sessions must be fetched from that Monday too: a Wednesday start left the first row
+        // holding five days of work while the report called the missing two rest days.
         val frequencyStart = minOf(windowStart, now.minusWeeks(8))
+            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
         val exerciseLookupDeferred = async { exerciseRepository.getExercisesByIds(allBaseIds).associateBy { it.id } }
         val savedIdsDeferred = async { userPrefsRepository.getAiSelectedExercises().first() }
@@ -205,7 +211,8 @@ internal class AiExportDataLoader(
             weekYear * 100 + week
         }
         val paddedFrequencyWeeks = mutableMapOf<Int, List<LocalDate>>()
-        var currentDate = frequencyStart.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        // frequencyStart is already the Monday the first row starts on.
+        var currentDate = frequencyStart
         while (!currentDate.isAfter(frequencyEnd)) {
             val weekYear = currentDate.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)
             val week = currentDate.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
@@ -225,7 +232,7 @@ internal class AiExportDataLoader(
                     buildSplitDescription(days)
                 }
             splitCache = program.id to splitDesc
-            val nextSession = buildNextSession(program, now, exerciseLookup)
+            val nextSession = buildNextSession(program, exerciseLookup)
 
             AiReportEngine.ActiveProgramContext(
                 name = program.name,
@@ -263,7 +270,6 @@ internal class AiExportDataLoader(
     // function rather than re-deriving a weight of its own.
     private suspend fun buildNextSession(
         program: ProgramTemplate?,
-        now: LocalDate,
         exerciseLookup: Map<Long, Exercise>,
     ): AiReportEngine.NextSession? {
         val programId = program?.id ?: return null
@@ -271,14 +277,6 @@ internal class AiExportDataLoader(
             trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
         }.filter { !it.day.isRestDay }
         if (days.isEmpty()) return null
-
-        // Its own window, not the export's: the target sits on the newest completed plan for the
-        // day, which outlives a one-week export. LOOKBACK_DAYS is also the rotation horizon below,
-        // so a plan older than it cannot be the one the lifter is rotating into.
-        val history = analyticsRepository.getCompletedWorkoutsAggregated(
-            now.minusDays(LOOKBACK_DAYS),
-            now
-        )
 
         val nextDayId = withContext(ioDispatcher) { loggingRepository.getNextScheduledDayId() }
         val day = days.firstOrNull { it.day.id == nextDayId } ?: days.first()
@@ -294,12 +292,11 @@ internal class AiExportDataLoader(
             progressionScheme = ""
         )
 
-        // The newest completed plan for this day, i.e. the row LoggingRepository reads next targets from.
-        val lastPlannedByExercise = history
-            .filter { it.workout.dayId == day.day.id }
-            .sortedBy { it.workout.scheduledDate }
-            .flatMap { it.exercises }
-            .associateBy { it.exercise.exerciseId }
+        // The newest completed plan for this day, i.e. the row Today starts from. A lookup by day
+        // id, not a date window: a six-month break must not erase the target the app will serve.
+        val lastPlannedByExercise = withContext(ioDispatcher) {
+            loggingRepository.getLastCompletedExercisesForDay(day.day.id)
+        }.associateBy { it.exerciseId }
 
         // The lookup only holds exercises that were logged in the window. A slot the lifter has
         // not trained recently would otherwise print as "Exercise 41".
@@ -405,7 +402,7 @@ internal class AiExportDataLoader(
     }
 
     private companion object {
-        /** Both the rotation anchor and the next-session plan must be found within this horizon. */
+        /** The rotation anchor must be found within this horizon. */
         const val LOOKBACK_DAYS = 120L
     }
 }

@@ -78,8 +78,10 @@ object AiPatchValidator {
                         return@forEachIndexed
                     }
 
-                    // Before = what the day's slot prescribes; the newest completed plan wins when it exists.
+                    // Before = what Today shows: a complete computed target wins over the slot's
+                    // stored prescription (buildTargetDisplay, WorkoutPageBuilders.kt:78).
                     val planned = context.latestPlannedByDay[day.id to exercise.id]
+                    val current = currentTarget(planned, slot)
                     validatedActions.add(
                         ValidatedAiAction.AdjustTarget(
                             id = actionId,
@@ -87,11 +89,11 @@ object AiPatchValidator {
                             dayId = slot.workoutDayId,
                             exerciseId = exercise.id,
                             exerciseName = exercise.name,
-                            currentTargetWeight = planned?.targetWeight ?: slot.targetWeight,
+                            currentTargetWeight = current.weight,
                             newTargetWeight = rawAction.targetWeightKg,
-                            currentTargetReps = planned?.targetReps ?: slot.targetReps,
+                            currentTargetReps = current.reps,
                             newTargetReps = rawAction.targetReps,
-                            currentTargetRpe = planned?.targetRpe ?: slot.targetRpe,
+                            currentTargetRpe = current.rpe,
                             newTargetRpe = rawAction.targetRpe,
                             reason = rawAction.reason
                         )
@@ -225,6 +227,26 @@ object AiPatchValidator {
             summary = patchRaw.summary ?: "AI Program Adjustments",
             actions = validatedActions,
             unresolvableErrors = unresolvableErrors
+        )
+    }
+
+    /** The "before" triple: Today's complete next-session target wins, else the stored plan. Half a
+     *  triple is not a number any screen shows. */
+    private data class CurrentTarget(val weight: Double?, val reps: Int?, val rpe: Float?)
+
+    private fun currentTarget(planned: PlannedExercise?, slot: ExerciseSlot): CurrentTarget {
+        if (planned != null) {
+            val nextWeight = planned.nextSessionTargetWeight
+            if (nextWeight != null && nextWeight > 0.0 &&
+                planned.nextSessionTargetReps != null && planned.nextSessionTargetRpe != null
+            ) {
+                return CurrentTarget(nextWeight, planned.nextSessionTargetReps, planned.nextSessionTargetRpe)
+            }
+        }
+        return CurrentTarget(
+            weight = planned?.targetWeight ?: slot.targetWeight,
+            reps = planned?.targetReps ?: slot.targetReps,
+            rpe = planned?.targetRpe ?: slot.targetRpe
         )
     }
 
