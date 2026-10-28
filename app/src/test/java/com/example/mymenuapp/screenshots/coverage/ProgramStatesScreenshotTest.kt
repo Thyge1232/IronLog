@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
@@ -273,9 +274,9 @@ class ProgramStatesScreenshotTest {
 
         assertEquals("12 skal stå på én linje", 1, layout.lineCount)
         assertFalse("12 må ikke klippes", layout.didOverflowWidth)
-        assertTrue("værdien overlapper minus", value.left >= minus.right - 0.5f)
-        assertTrue("plus overlapper værdien", plus.left >= value.right - 0.5f)
-        assertTrue("plus-knappen stikker ud af kortet", plus.right <= card.right + 0.5f)
+        assertTrue("værdien overlapper minus", value.left >= minus.right - 0.5.dp)
+        assertTrue("plus overlapper værdien", plus.left >= value.right - 0.5.dp)
+        assertTrue("plus-knappen stikker ud af kortet", plus.right <= card.right + 0.5.dp)
         assertTrue("minus-knappen er under 48dp", minus.width.value >= 47.5f)
     }
 
