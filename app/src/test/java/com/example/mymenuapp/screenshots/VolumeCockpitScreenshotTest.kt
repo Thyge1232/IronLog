@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Fixture: baseline 10 × ACC uge 3 (×1.40) × 8-dages rotation (1.14) → target 16;
- *  CHEST 16 (OK), QUADS 12 ("Under −25 %"), BACK 0 ("Under −100 %"). */
+ *  planen skaleres med blokken (#76): CHEST 22 (Above +6), QUADS 17 (In band +1), BACK 0. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -102,8 +102,8 @@ class VolumeCockpitScreenshotTest {
         setContent(dark = false)
         compose.waitForIdle()
 
-        // CHEST 16 og QUADS 12 ligger i båndet 12–20; de øvrige 9 muskler har 0 planlagte sæt.
-        compose.onNodeWithText("2 muscles in band (±20%, rounded outward)", useUnmergedTree = true)
+        // QUADS 17 og CHEST 22: kun QUADS ligger i båndet 12–20; de øvrige 9 muskler har 0 planlagte sæt.
+        compose.onNodeWithText("1 muscle in band (±20%, rounded outward)", useUnmergedTree = true)
             .assertExists()
         compose.onNodeWithText("9 muscles with no volume", useUnmergedTree = true)
             .assertExists()
@@ -114,10 +114,10 @@ class VolumeCockpitScreenshotTest {
         setContent(dark = false)
         compose.waitForIdle()
 
-        // B7-02: CHEST 16/16 og QUADS 12/16 ligger begge i båndet 12–20, så "−4 sets"
-        // må ikke stå alene som en modsætning til båndet.
-        compose.onNodeWithText("In band · On target", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("In band · −4 sets", useUnmergedTree = true).assertExists()
+        // B7-02: CHEST 22/16 er over båndet 12–20, QUADS 17/16 ligger i det; status og delta
+        // står på samme linje for begge, så "+6 sets" ikke læses som en modsætning til båndet.
+        compose.onNodeWithText("Above band · +6 sets", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("In band · +1 sets", useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -126,7 +126,7 @@ class VolumeCockpitScreenshotTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Planned / target", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("vs target −4", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("vs target +7", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("vs week 1", substring = true, useUnmergedTree = true).assertExists()
     }
 

@@ -105,7 +105,7 @@ class VolumeCockpitSupplierSheetTest {
         setContent(RecordingEditorHost())
 
         openSheet("Chest", "Bænkpres")
-        compose.onNodeWithText("16").assertExists()
+        compose.onNodeWithText("22").assertExists()
 
         compose.onNodeWithText("Done").performClick()
         compose.mainClock.advanceTimeBy(1_000)
@@ -118,7 +118,8 @@ class VolumeCockpitSupplierSheetTest {
         setContent(host)
 
         openSheet("Quads", "Squat")
-        compose.onAllNodesWithText("8").onFirst().assertExists()
+        // Præcis "8" findes også som ugenummer i cycle-strippen; 11 er supplierens skalerede sæt.
+        compose.onAllNodesWithText("11").onFirst().assertExists()
 
         compose.onNodeWithText("Done").performClick()
         compose.mainClock.advanceTimeBy(1_000)

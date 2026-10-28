@@ -63,7 +63,7 @@ class VolumeCockpitUiStateTest {
     }
 
     /** Baseline 10 × ACC u. 3 (×1.40) × 8-dages rotation (1.14) → target 16, bånd 12–20.
-     *  CHEST 16 → OK; QUADS 8 → −50 % UNDER (8 < båndets 12); BACK 0 → ZERO VOLUME. */
+     *  Planen skaleres med blokken (#76): CHEST 22 → OVER; QUADS 11 → UNDER; BACK 0 → ZERO VOLUME. */
     private fun inputs(allHidden: Boolean = false, restDays: Int = 3) = ProgramVolumeInputs(
         days = (0..4).map { DayInput(it.toLong(), "Dag $it", it, false) },
         slots = listOf(
@@ -117,9 +117,9 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("Week\u00A01").assertIsDisplayed()
         compose.onNodeWithText("RPE\u00A07").assertIsDisplayed()
         compose.onNodeWithText("Planned / target").assertIsDisplayed()
-        compose.onNodeWithText("24 / 26").assertIsDisplayed()
+        compose.onNodeWithText("27 / 26").assertIsDisplayed()
         compose.onAllNodesWithText("sets").onFirst().assertIsDisplayed()
-        compose.onNodeWithText("vs target −2").assertIsDisplayed()
+        compose.onNodeWithText("vs target +1").assertIsDisplayed()
         // uge 1 er referencen — der er ingen uge-til-uge-linje at vise mod sig selv
         compose.onNodeWithText("vs week 1", substring = true).assertDoesNotExist()
     }
@@ -128,8 +128,8 @@ class VolumeCockpitUiStateTest {
     fun `kpi total targets excludes muscles without planned volume`() {
         setContent(weekIndex = 0)
         // BACK har baseline 10 og target 13, men 0 planlagte sæt; kun CHEST og QUADS tæller.
-        compose.onNodeWithText("24 / 26").assertIsDisplayed()
-        compose.onNodeWithText("24 / 100").assertDoesNotExist()
+        compose.onNodeWithText("27 / 26").assertIsDisplayed()
+        compose.onNodeWithText("27 / 39").assertDoesNotExist()
     }
 
     @Test
@@ -139,9 +139,9 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("vs week 1", substring = true).assertDoesNotExist()
 
         compose.onNodeWithContentDescription("Next week").performClick()
-        // uge 2 (index 1, ×1.25): planned 24 / target 28, delta -4
-        compose.onNodeWithText("24 / 28").assertIsDisplayed()
-        compose.onNodeWithText("vs target −4").assertIsDisplayed()
+        // uge 2 (index 1, ×1.25): planned 30 / target 28, delta +2
+        compose.onNodeWithText("30 / 28").assertIsDisplayed()
+        compose.onNodeWithText("vs target +2").assertIsDisplayed()
         compose.onNodeWithText("+2 sets vs week 1").assertIsDisplayed()
     }
 
@@ -153,18 +153,18 @@ class VolumeCockpitUiStateTest {
         // Rækkerne ligger på fold-grænsen i LazyColumn'en — scroll til hver assertion,
         // ellers er rækken uden for viewporten.
         compose.onNodeWithText("Chest").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("16 / 16").assertIsDisplayed()
+        compose.onNodeWithText("22 / 16").assertIsDisplayed()
         // #76: uden aktive data (intet program) står der "—", ikke et gammelt rotationstal.
         compose.onAllNodesWithText("Actual —", useUnmergedTree = true).onFirst().assertExists()
-        compose.onAllNodesWithText("In band · On target").onFirst().assertIsDisplayed()   // status + delta i ét svar
+        compose.onAllNodesWithText("Above band · +6 sets").onFirst().assertIsDisplayed()   // status + delta i ét svar
         compose.onNodeWithText("Quads").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("8 / 16").assertIsDisplayed()
+        compose.onNodeWithText("11 / 16").assertIsDisplayed()
         // Kortet er højere end viewporten — række og delta kan ikke altid være synlige
         // samtidig; eksistens er kravet her, visning hører til goldens. Minus-tegn-agnostisk.
         // Assert delta FØR videre scroll: LazyColumn'en disposer rækker uden for vinduet.
-        compose.onAllNodesWithText("Under band · −8 sets", useUnmergedTree = true)
+        compose.onAllNodesWithText("Under band · −5 sets", useUnmergedTree = true)
             .onFirst().assertExists()
-        compose.onNodeWithText("1 muscle in band (±20%, rounded outward)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("0 muscles in band (±20%, rounded outward)").performScrollTo().assertIsDisplayed()
     }
 
     // Kæde-/BAND-linjen er fjernet fra LedgerRowView ved ejerens beslutning 2026-08-26.
@@ -174,7 +174,7 @@ class VolumeCockpitUiStateTest {
         setContent()
         compose.onNodeWithText("Quads").performClick()
         compose.onNodeWithText("Squat").assertIsDisplayed()
-        compose.onNodeWithText("Dag 0 · 8\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("Dag 0 · 11\u00A0sets").assertIsDisplayed()
         compose.onAllNodesWithText("BAND", substring = true, useUnmergedTree = true)
             .assertCountEquals(0)
     }
@@ -271,8 +271,8 @@ class VolumeCockpitUiStateTest {
     @Config(qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
     fun `the delta badge and baseline line display cleanly when space is tight`() {
         setContent()
-        compose.onNodeWithText("24 / 32").assertIsDisplayed()
-        compose.onNodeWithText("vs target −8").assertIsDisplayed()
+        compose.onNodeWithText("33 / 32").assertIsDisplayed()
+        compose.onNodeWithText("vs target +1").assertIsDisplayed()
         compose.onNodeWithText("+6 sets vs week 1").assertIsDisplayed()
     }
 
@@ -281,8 +281,8 @@ class VolumeCockpitUiStateTest {
     @Config(qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
     fun `the delta badge and baseline line display cleanly when there is room`() {
         setContent()
-        compose.onNodeWithText("24 / 32").assertIsDisplayed()
-        compose.onNodeWithText("vs target −8").assertIsDisplayed()
+        compose.onNodeWithText("33 / 32").assertIsDisplayed()
+        compose.onNodeWithText("vs target +1").assertIsDisplayed()
         compose.onNodeWithText("+6 sets vs week 1").assertIsDisplayed()
     }
 }
