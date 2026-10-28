@@ -472,6 +472,8 @@ class ProgramBuilderViewModel @Inject constructor(
     fun onNumpadDone() {
         finalizeUndo()
         _uiState.update { it.copy(activeInput = null) }
+        // Typing runs with autoSave off, so the session end is what lands the value on disk.
+        triggerAutoSave()
     }
 
     fun onNumpadNext() {

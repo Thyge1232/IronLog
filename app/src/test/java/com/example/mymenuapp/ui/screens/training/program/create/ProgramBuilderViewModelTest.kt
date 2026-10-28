@@ -627,6 +627,30 @@ class ProgramBuilderViewModelTest {
         assertEquals(9.0f, strategy.targetRpe, 0.001f)
     }
 
+    @Test
+    fun `closing the numpad persists the typed value`() = runTest(testDispatcher) {
+        // Typing runs with autoSave off; without a write on Done the header's "Saved HH:MM" and
+        // the database both described the value from before the edit.
+        val savedReps = mutableListOf<Int>()
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            savedReps.add(days.first().second.first().targetReps)
+            42L to days.mapIndexed { index, _ -> (100L + index) to emptyList<Long>() }
+        }
+        viewModel.onProgramNameChange("PPL")
+        addBlockDefaultExercise()
+        advanceUntilIdle()
+        val dayId = viewModel.uiState.value.days.first().id
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+
+        viewModel.onCellTapped(dayId, slotId, SlotField.REPS)
+        viewModel.onNumpadInput("5")
+        viewModel.onNumpadDone()
+        advanceUntilIdle()
+
+        assertEquals("the typed reps must reach the database", 5, savedReps.last())
+    }
+
     // ── load keeps what is stored ──────────────────────────────────
 
     @Test
