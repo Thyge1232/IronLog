@@ -361,6 +361,8 @@ class WorkoutSessionPageTest {
         assertEquals(expected.size, autoSets.size)
         expected.forEachIndexed { index, metric ->
             assertEquals(metric.weight, autoSets[index].weight, 0.001)
+            // A literal, not metric.rpe: the engine answer would follow the RPE branch wherever it moved.
+            assertEquals("top-set RPE 8 is two under, floored at 7", 7f, autoSets[index].rpe)
         }
         coVerify { loggingRepository.deleteSet(2001L) }
     }
