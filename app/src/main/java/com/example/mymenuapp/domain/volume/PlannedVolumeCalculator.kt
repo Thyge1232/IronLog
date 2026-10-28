@@ -5,6 +5,7 @@ import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.applyWeekConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -55,6 +56,7 @@ object PlannedVolumeCalculator {
         )
 
         val daysById = inputs.days.associateBy { it.dayId }
+        val weekConfig = week.block.weekConfig(week.weekInBlock)
         val supplierAcc = mutableMapOf<MuscleGroup, MutableList<Supplier>>()
         val plannedAcc = mutableMapOf<MuscleGroup, Int>()
 
@@ -63,6 +65,7 @@ object PlannedVolumeCalculator {
             .sortedBy { slot -> daysById[slot.dayId]?.orderIndex ?: Int.MAX_VALUE }
             .forEach { slot ->
                 val strategy = parseStrategy(slot.strategyJson)
+                    ?.let { if (slot.followsWeekConfig) it.applyWeekConfig(weekConfig) else it }
                 val counted = countedSetsFor(slot, strategy)
                 if (counted <= 0) return@forEach
                 val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }  // D5

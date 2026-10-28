@@ -79,6 +79,10 @@ class VolumeCockpitViewModelTest {
         override val programInputs: Flow<ProgramVolumeInputs> = flow
     }
 
+    /** ACC uge 1 som gemt: strategien er et snapshot af programmets aktive uge. */
+    private val week1BlockDefaultJson =
+        """{"type":"RpeAuto","targetRpe":7.0,"targetReps":8,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+
     /** CHEST 13 planlagt (IN_BAND mod target 11), BACK 4 (UNDER) — enum-orden ≠ alfabetisk. */
     private fun sampleInputs() = ProgramVolumeInputs(
         days = listOf(DayInput(0, "Dag A", 0, false), DayInput(1, "Dag B", 1, false)),
@@ -123,6 +127,45 @@ class VolumeCockpitViewModelTest {
         assertEquals(0, v.selectedWeekIndex.value)
         assertEquals(0, handle.get<Int>("vc_week"))
     }
+
+    @Test
+    fun `selecting week 3 plans that week's back-offs without moving the program week`() =
+        runTest(testDispatcher) {
+            val inputs = MutableStateFlow(
+                ProgramVolumeInputs(
+                    days = listOf(DayInput(0, "Dag A", 0, false)),
+                    slots = listOf(
+                        SlotInput(
+                            slotId = 1, exerciseId = 1, exerciseName = "Bænk",
+                            primaryMuscles = listOf(MuscleGroup.CHEST),
+                            strategyJson = week1BlockDefaultJson, rpe = "7.0",
+                            declaredSets = 1, dayId = 0, followsWeekConfig = true
+                        )
+                    ),
+                    restDaysPerRotation = -1,
+                    blockType = BlockType.ACCUMULATION,
+                    weekInBlock = 1,
+                    hiddenMuscles = emptySet()
+                )
+            )
+            val v = vm()
+            collect(v, backgroundScope)
+            v.bind(FakeHost(inputs))
+            advanceUntilIdle()
+
+            fun chestPlanned() =
+                v.state.value!!.rows.first { it.muscle == MuscleGroup.CHEST }.planned
+            assertEquals(3, chestPlanned())                   // uge 1: 1 top + 2 back-offs
+
+            val week3 = CyclePlan.cycle.indexOfFirst {
+                it.block == BlockType.ACCUMULATION && it.weekInBlock == 3
+            }
+            v.selectWeek(week3)
+            advanceUntilIdle()
+
+            assertEquals(4, chestPlanned())                   // uge 3: 1 top + 3 back-offs
+            assertEquals("week selection is view state, not a program save", 1, inputs.value.weekInBlock)
+        }
 
     // ── T10: expansion ────────────────────────────────────────────────────
 

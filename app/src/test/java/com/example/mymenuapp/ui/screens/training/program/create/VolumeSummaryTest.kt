@@ -357,14 +357,15 @@ class VolumeSummaryTest {
     @Test
     fun `presets are not scaled by the block - the sheet adjusts the target instead`() {
         // Uskaleret gælder både main lift og accessory: planen er de sæt, Today genererer.
+        // Blok-default følger ugen: ACC uge 1 giver 1 top + 2 back-offs uanset sæt-kolonnen.
         val mainLift = ExerciseSlotDraft(
             exerciseId = 1L,
-            sets = "2",
-            rpe = "9.0",
+            sets = "1",
+            rpe = "7.0",
             primaryMuscles = listOf(MuscleGroup.QUADS),
             progressionPreset = ProgressionPreset.BLOCK_DEFAULT,
             progressionStrategyJson = json.encodeToString<ProgressionStrategy>(
-                ProgressionStrategy.RpeAuto(targetRpe = 9f, backoffSetCount = 0, backoffPercentage = 0f)
+                ProgressionStrategy.RpeAuto(targetRpe = 7f, backoffSetCount = 2, backoffPercentage = 0.85f)
             )
         )
         val accessory = slot(sets = 4, MuscleGroup.CALVES)
@@ -378,7 +379,7 @@ class VolumeSummaryTest {
             week = week(0.40f)
         )
 
-        assertEquals("the main lift keeps its two sets", 2,
+        assertEquals("the main lift keeps the week's top set and two back-offs", 3,
             summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
         assertEquals("the accessory keeps its four sets", 4,
             summary.rows.first { it.muscle == MuscleGroup.CALVES }.planned)
