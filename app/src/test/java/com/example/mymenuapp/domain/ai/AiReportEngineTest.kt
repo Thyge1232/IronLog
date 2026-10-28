@@ -290,8 +290,9 @@ class AiReportEngineTest {
         ).first
 
         // The light day has no working sets, so an adherence figure for it describes nothing;
-        // 0% would read as a failed session rather than as a technique day.
-        val lines = prompt.lineSequence().filter { it.contains("RPE adherence") }.toList()
+        // 0% would read as a failed session rather than as a technique day. Only the training-log
+        // rows count: the closing INSTRUCTIONS directive names "RPE adherence" on its own line.
+        val lines = prompt.lineSequence().filter { it.startsWith(" > RPE adherence:") }.toList()
         assertEquals("only the session with working sets carries the line", 1, lines.size)
         assertTrue(lines.single(), lines.single().contains("(1/1 rated sets)"))
     }
