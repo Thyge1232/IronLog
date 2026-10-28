@@ -32,7 +32,7 @@ class MigrationTest {
     )
 
     /** Hele kæden; skema-eksporten springer 26–28 over, så kun start- og slutskema findes. */
-    @Ignore("UMÅLT: Robolectrics SQLite er ældre end 3.35 og afviser MIGRATION_28_29's DROP COLUMN.")
+    @Ignore("[UMÅLT] Robolectrics SQLite er 3.32.2 og afviser MIGRATION_28_29's DROP COLUMN (kræver 3.35).")
     @Test
     fun migratesFromTheOldestExportedSchemaToCurrent() {
         helper.createDatabase(TEST_DB, 8).close()
@@ -43,7 +43,7 @@ class MigrationTest {
     }
 
     /** Den realistiske opgraderingsvej for en nylig build. */
-    @Ignore("UMÅLT: kæden 25→29 rammer samme DROP COLUMN, som Robolectrics SQLite afviser.")
+    @Ignore("[UMÅLT] kæden 25→29 rammer samme DROP COLUMN, som Robolectrics SQLite 3.32.2 afviser.")
     @Test
     fun migratesFrom25ToCurrent() {
         helper.createDatabase(TEST_DB, 25).close()
