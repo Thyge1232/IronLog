@@ -29,7 +29,7 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 | `testing` | Flash | tests skrives eller fejlsøges |
 | `review-gren` | Frisk reviewer | en `agents/<slug>`-gren reviewes |
 | `compose-component-design`, `compose-state-and-effects`, `compose-ui-testing-patterns` | Flash | underordnede Compose-skills |
-| `jetpack-compose-performance`, `edge-to-edge`, `adaptive`, `styles` | Flash/Orkestrator | globale Android-skills ved modernisering |
+| `skill-audit` | Orkestrator | ejeren spørger om skills er passende |
 
 ## 3. Roller
 

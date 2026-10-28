@@ -31,7 +31,7 @@ Samling og token-standarder: skill `skriv-brief`. Briefens første linje henvise
 
 ```markdown
 - **Startcommit:** står i briefens første linje. Arbejd kun i dette worktree; `docs/` røres ikke.
-- **Regler (`AGENTS.md` §3 er indlæst; gentages ikke her):** *Nul AI-prosa & Kommentar-sanering*, *Eksplicitte filstier ved commit*, *Ingen samtidige Gradle-kørsler* (kun `python tools/detect_antipatterns.py <absolutte stier>`), *ViewModel- og Room-testfælder*; frosne filer: `docs/redesign/owner_decisions.md` RD-R2.
+- **Regler (`AGENTS.md` §4 er indlæst; gentages ikke her):** *Nul AI-prosa & Kommentar-sanering*, *Eksplicitte filstier ved commit*, *Ingen samtidige Gradle-kørsler* (kun `python tools/detect_antipatterns.py <absolutte stier>`), *ViewModel- og Room-testfælder*; frosne filer: `docs/redesign/owner_decisions.md` RD-R2.
 - **Aflevering:** `docs/arkitektur/SKABELONER.md` §2.
 ```
 

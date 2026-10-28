@@ -5,7 +5,7 @@ description: Skriv en skarp session-overlevering i docs/START-HER.md §0 (og opd
 
 # Overlevering (IronLog)
 
-Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagens arbejde, åbne worktrees eller fælder. Overleveringen bor i `docs/START-HER.md` §0 (loft: `AGENTS.md` §3 *Tokenøkonomi og linjeloft*; historik bor i commit-loggen og `implementation_log.md`).
+Sikrer at næste session kan koldstarte på <30 sekunder uden at genopdage dagens arbejde, åbne worktrees eller fælder. Overleveringen bor i `docs/START-HER.md` §0 (loft: `AGENTS.md` §4 *Tokenøkonomi og linjeloft*; historik bor i commit-loggen og `implementation_log.md`).
 
 **Kun på kald:** `START-HER.md` skrives udelukkende, når ejeren kalder `/overlevering` (eller beder om den) — aldrig løbende under en runde. Kørende tilstand holdes i `owner_decisions.md`, `baseline.md` og registret; en runde, der er landet uden overlevering, efterlader `START-HER.md` bevidst på den sidste overlevering (ejer 2026-10-26).
 

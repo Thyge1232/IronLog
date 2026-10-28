@@ -5,7 +5,7 @@ description: Implementér forretningslogik, beregningsmotorer, Room (DAO, entiti
 
 # Domain Builder (IronLog, Flash)
 
-Du bygger i dit eget worktree ud fra én brief. Reglerne står i `AGENTS.md` §3 og gentages ikke her; briefens fællesblok (`docs/arkitektur/SKABELONER.md` §1b) peger på dem. Rør aldrig Compose UI eller styling (`ui-builder`), og aldrig `docs/` (Orkestratoren).
+Du bygger i dit eget worktree ud fra én brief. Reglerne står i `AGENTS.md` §4 og gentages ikke her; briefens fællesblok (`docs/arkitektur/SKABELONER.md` §1b) peger på dem. Rør aldrig Compose UI eller styling (`ui-builder`), og aldrig `docs/` (Orkestratoren).
 
 ## 1. Før kode
 

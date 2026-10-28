@@ -5,7 +5,7 @@ description: Verificér en ekstern rapport, audit eller brief mod koden, før de
 
 # Verificér påstand
 
-En ekstern analyse er en påstand, ikke evidens (`AGENTS.md` §3, regel 23). Denne skill afgør hver påstand, før nogen bygger på den.
+En ekstern analyse er en påstand, ikke evidens (`AGENTS.md` §4, regel 23). Denne skill afgør hver påstand, før nogen bygger på den.
 
 ## Gør dette
 

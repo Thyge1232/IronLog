@@ -5,7 +5,7 @@ description: Skriv eller ret tests for IronLog-kode (domain, repository, ViewMod
 
 # Testing (IronLog, Flash)
 
-Du skriver tests i dit eget worktree ud fra én brief. Reglerne (testfælder, kommentarer, commits, ingen Gradle) står i `AGENTS.md` §3 og gentages ikke her; briefens fællesblok (`docs/arkitektur/SKABELONER.md` §1b) peger på dem. Compose UI-tests: læs også `compose-ui-testing-patterns`; ved modstrid vinder denne skill og `AGENTS.md`.
+Du skriver tests i dit eget worktree ud fra én brief. Reglerne (testfælder, kommentarer, commits, ingen Gradle) står i `AGENTS.md` §4 og gentages ikke her; briefens fællesblok (`docs/arkitektur/SKABELONER.md` §1b) peger på dem. Compose UI-tests: læs også `compose-ui-testing-patterns`; ved modstrid vinder denne skill og `AGENTS.md`.
 
 ## 1. Lag og mønster
 

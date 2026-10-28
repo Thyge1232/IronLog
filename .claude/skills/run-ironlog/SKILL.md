@@ -29,7 +29,7 @@ signing mismatch: it deletes the user's logged training history. See `AGENTS.md`
 ```
 $ADB shell input keyevent KEYCODE_WAKEUP
 $ADB shell cmd statusbar collapse
-$ADB shell monkey -p com.example.ironlog -c android.intent.category.LAUNCHER 1
+$ADB shell monkey -p com.example.ironlog.redesign -c android.intent.category.LAUNCHER 1
 ```
 
 The screen sleeps quickly. If a capture comes back black, it slept — wake it and retry

@@ -44,7 +44,7 @@ from app wiring and composition-owned runtime objects.
 6. Load the focused reference for every material concern below. Do not use a
    reference merely because its topic is adjacent.
 7. Route frame-rate reads, cross-phase back-writing, and
-   `@ReadOnlyComposable` contracts to [Compose performance](../compose-performance/SKILL.md).
+   `@ReadOnlyComposable` contracts to a performance review (no performance skill in this repo).
    For that contract, distinguish a read of snapshot `State.value` from an
    operation that changes the composer; the state read alone is not a violation.
 8. Before responding to a screen-ownership review, verify all three screen
@@ -61,5 +61,4 @@ from app wiring and composition-owned runtime objects.
 | Bare local `var`, `remember { mutableStateOf(...) }`, state lists/maps, or reset state | [Local state](references/local-state.md) |
 | State shared by siblings, UI state holders, ViewModel/component wiring, or previewable screen boundaries | [State hoisting](references/state-hoisting.md) |
 | `LaunchedEffect`, `DisposableEffect`, `SideEffect`, `snapshotFlow`, `rememberCoroutineScope`, `rememberUpdatedState`, `produceState`, imperative `requestFocus`, callbacks, event Flow collection, snackbar, navigation, or analytics | [Side effects](references/side-effects.md) |
-| Focus ownership and keyboard/TV/D-pad behavior | [Compose focus navigation](../compose-focus-navigation/SKILL.md) |
 | Tests or previews for the resulting UI contract | [Compose UI testing patterns](../compose-ui-testing-patterns/SKILL.md) |
