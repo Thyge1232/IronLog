@@ -16,7 +16,7 @@ Du er et uafhængigt panel af senior Android-ingeniører (Kotlin, Coroutines/Flo
 
 Repo-rod `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`). Kun:
 1. **Produktionskode:** `app/src/main/java/com/example/mymenuapp/` — `data/` (Room: DAO, entities, migrationer, repositories, backup), `domain/` (beregninger, progression, PR, volumen, AI-rapport), `ui/screens/**` (ViewModels, state, caches), `nav/`, `services/` (`WorkoutTimerService`), `di/` (Hilt-moduler, dispatchers, `TimeSource`).
-2. **Tests:** `app/src/test/` — som evidens for hvad der er beskyttet, og hvad der ikke er.
+2. **Tests:** `app/src/test/` (1684 tests i 168 suiter pr. 2026-10-28; 258 Roborazzi-goldens i `app/src/test/screenshots/`) — som evidens for hvad der er beskyttet, og hvad der ikke er. Et golden beviser kun, at en tilstand ser ud som sidst; det tester ikke logikken bag.
 3. **Skema:** `app/schemas/` (Room-JSON pr. version) og `app/build.gradle.kts`.
 4. **Kodekort:** `docs/arkitektur/PROJEKTKORT.md` (tilladt; det er et kort, ikke en beslutningslog).
 
@@ -34,6 +34,7 @@ Repo-rod `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`). Kun:
 - **Room:** transaktioner omkring flertrins-skrivninger (log sæt + back-offs + PR), `REPLACE` der sletter børn via cascade, migrationer der kan tabe eller forvrænge data, `exportSchema`-skema mod migrationer.
 - **Backup/restore:** kan en gendannelse efterlade en halv database? Versionsskift mellem backup og app? Hvad sker der ved afbrudt restore?
 - **Optimistiske opdateringer:** stemmer den lokale tilstand efter en optimistisk opdatering med det, der faktisk persisteres? Hvad sker der, når persisteringen fejler, eller når to opdateringer krydser hinanden?
+- **Faste mål i layout:** faste højder/bredder (`.height(N.dp)`, `.size`) omkring tekst, der kan blive højere (stor skrift, ekstra linje) — ét fund 2026-10-28 klippede en titel helt væk. Søg `grep -rn "\.height([0-9]*\.dp)" app/src/main/java/.../ui` og vurdér dem, der omslutter tekst.
 - **Samme tal, flere definitioner:** e1RM, PR, volumen, hårde sæt, "faktisk" vs. "planlagt" — beregnes de ét sted, eller findes der kopier med forskellige filtre?
 - **Tid:** brug af `System.currentTimeMillis()`/`LocalDate.now()` uden injiceret `TimeSource`; tidszoner og datoskift ved midnat; timer-deadlines over procesdød.
 

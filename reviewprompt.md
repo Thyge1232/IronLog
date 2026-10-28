@@ -21,11 +21,11 @@ Repo-roden er `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`, `applicationId = 
 ### Dine 4 tilladte kilder:
 
 1. **VISUELT UI → Roborazzi-goldens (`app/src/test/screenshots/*.png`):**
-   - 200 billeder pr. 2026-10-28 (≈100 tilstande × `-light`/`-dark`, heraf 21 `*-large-font-*`). Tæl selv; tallet ændrer sig.
-   - Screenshot-testene findes med `grep -rl captureRoboImage app/src/test` (bl.a. `screenshots/`, `nav/`, `ui/components/`, `ui/screens/**`) og viser præcis hvilke testdata og tilstande hvert billede er lavet med.
-   - **Manglende golden ≠ manglende UI:** ikke alle tilstande har et golden (fx fejltilstande og flere ark/dialoger). Før du kalder en tilstand fraværende, så læs composable'en; et hul i golden-dækningen er et `Test`-fund, ikke et UX-fund.
+   - 258 billeder pr. 2026-10-28 (≈130 tilstande × `-light`/`-dark`, heraf 21 `*-large-font-*`), inkl. fejl-, tom-, dialog- og menutilstande. Tæl selv; tallet ændrer sig.
+   - Screenshot-testene findes med `grep -rlE "captureRoboImage|captureScreenRoboImage" app/src/test` (bl.a. `screenshots/`, `screenshots/coverage/`, `nav/`, `ui/components/`, `ui/screens/**`) og viser præcis hvilke testdata og tilstande hvert billede er lavet med.
+   - **Manglende golden ≠ manglende UI:** ikke alle tilstande har et golden (fx spring-til-dato-dialogen, info-dialoger og stor skrift som helskærm; stor skrift findes kun for udvalgte flader). Før du kalder en tilstand fraværende, så læs composable'en; et hul i golden-dækningen er et `Test`-fund, ikke et UX-fund.
    - **Goldens viser testdata, ikke ejerens data:** Før du kalder et tal, et navn eller en tom flade for en fejl, så slå op i testens fixture, om det er appen eller testdataene, der er forkerte. Fund, der kun skyldes fixture, mærkes `Testdata` (se §3).
-   - **Helskærm vs. udsnit:** Flere goldens renderer en enkelt bar eller kun skærmindholdet (`k1-datestrip-*`, `k1-musclebar-*`, `k1-resttimer-*`, `nav-bottom-*`, `nav-topbar-*`, `workout-session-*`). Sammenhold dem med `nav/IronLogScaffold.kt`, `nav/ScaffoldBars.kt` og `ui/screens/training/log/WorkoutCalendarScreen.kt` for at regne ud, hvordan barerne stabler sig på en rigtig telefon, og hvor meget lodret plads der er tilbage til indholdet.
+   - **Helskærm vs. udsnit:** Flere goldens renderer en enkelt bar eller kun skærmindholdet (`k1-datestrip-*`, `k1-musclebar-*`, `k1-resttimer-*`, `nav-bottom-*`, `nav-topbar-*`, `workout-session-*`, `log-finish-blocked-*`, `log-card-*`, `log-completed-readonly-*`). Sammenhold dem med `nav/IronLogScaffold.kt`, `nav/ScaffoldBars.kt` og `ui/screens/training/log/WorkoutCalendarScreen.kt` for at regne ud, hvordan barerne stabler sig på en rigtig telefon, og hvor meget lodret plads der er tilbage til indholdet.
 
 2. **FORRETNINGSLOGIK, FLOWS OG STYLING → Kildekoden (`app/src/main/java/com/example/mymenuapp/`):**
    - Brug `docs/arkitektur/PROJEKTKORT.md` som kort over pakker og filer (det er et kodekort, ikke en beslutningslog, og er tilladt). Find selv filerne med søgning; stol ikke på filnavne fra hukommelsen.
