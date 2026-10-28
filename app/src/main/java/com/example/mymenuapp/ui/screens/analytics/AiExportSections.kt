@@ -499,7 +499,7 @@ internal fun AiImportSection(
 }
 
 private const val ImportExample =
-    "{\"summary\":\"Deload bench\",\"actions\":[{\"type\":\"ADJUST_TARGET\"," +
+    "{\"summary\":\"Deload bench\",\"actions\":[{\"type\":\"ADJUST_TARGET\",\"day\":\"Day 1\"," +
         "\"exercise\":\"Bench Press\",\"targetWeightKg\":90}]}"
 
 internal fun applySummary(selected: Int, total: Int): String = when {

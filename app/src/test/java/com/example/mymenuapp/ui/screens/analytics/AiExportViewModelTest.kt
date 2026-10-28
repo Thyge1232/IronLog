@@ -26,7 +26,6 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.ai.AiReportEngine
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
-import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -434,6 +433,28 @@ class AiExportViewModelTest {
         targetRpe = 6.5f
     )
 
+    private val completedPlannedExercise = openPlannedExercise.copy(
+        id = 31L,
+        workoutId = 300L,
+        targetWeight = 90.0,
+        targetReps = 5,
+        targetRpe = 7.0f,
+        nextSessionTargetWeight = 95.0,
+        nextSessionTargetReps = 5,
+        nextSessionTargetRpe = 8.0f
+    )
+    private val completedWorkout = WorkoutAggregate(
+        workout = PlannedWorkout(
+            id = 300L,
+            scheduledDate = LocalDate.of(2026, 2, 26),
+            programId = 1L,
+            dayId = 5L,
+            dayType = null,
+            isCompleted = true
+        ),
+        exercises = listOf(ExerciseAggregate(completedPlannedExercise, emptyList()))
+    )
+
     private fun stubAdjustTargetImport() {
         val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
         every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(program)
@@ -441,13 +462,14 @@ class AiExportViewModelTest {
             flowOf(listOf(ProgramDao.WorkoutDayWithSlots(day, listOf(slot))))
         every { exerciseRepository.allExercises } returns
             flowOf(listOf(Exercise(id = 7L, name = "Bench Press")))
-        coEvery { workoutDao.getOpenPlannedExercisesForExercise(7L) } returns listOf(openPlannedExercise)
-        coEvery { programDao.getActiveProgramSlotsForExercise(7L) } returns listOf(slot)
+        coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns
+            listOf(openPlannedExercise)
+        coEvery { programDao.getSlotById(21L) } returns slot
     }
 
     private fun parseAndApplyAdjustTarget() {
         viewModel.onImportTextChanged(
-            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
+            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","day":"Day 1","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
         )
         viewModel.parseImportedText()
         viewModel.applySelectedActions()
@@ -474,13 +496,6 @@ class AiExportViewModelTest {
         coEvery { programDao.getSlotById(22L) } returns slot2
     }
 
-    private fun stubRowsForBothDays() {
-        stubTwoDayAdjustTargetImport()
-        coEvery { workoutDao.getOpenPlannedExercisesForExercise(7L) } returns
-            listOf(openPlannedExercise, openPlannedExercise2)
-        coEvery { programDao.getActiveProgramSlotsForExercise(7L) } returns listOf(slot, slot2)
-    }
-
     private fun parseAndApplyDayScopedAdjustTarget() {
         viewModel.onImportTextChanged(
             """{"summary":"S","actions":[{"type":"ADJUST_TARGET","day":"Day 2","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
@@ -490,7 +505,7 @@ class AiExportViewModelTest {
     }
 
     @Test
-    fun `an adjust target without a day previews the newest planned weight per exercise`() {
+    fun `a target without a day is rejected even when several days carry the exercise`() {
         val older = WorkoutAggregate(
             workout = PlannedWorkout(
                 id = 100L,
@@ -521,31 +536,53 @@ class AiExportViewModelTest {
 
         buildViewModel(workoutAggregates = listOf(older, newer))
         stubAdjustTargetImport()
+        collectEvents()
 
         viewModel.onImportTextChanged(
             """{"summary":"S","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
         )
         viewModel.parseImportedText()
 
-        val action = viewModel.uiState.value.parsedPatch?.actions?.single() as ValidatedAiAction.AdjustTarget
-        assertEquals(85.0, action.currentTargetWeight!!, 0.01)
+        val patch = viewModel.uiState.value.parsedPatch!!
+        assertTrue(patch.actions.isEmpty())
+        assertEquals(1, patch.unresolvableErrors.size)
+        assertTrue(patch.unresolvableErrors.single().contains("day"))
+        assertTrue(emitted.filterIsInstance<ExportEvent.ShowInfo>().single().message.contains("day"))
+
+        viewModel.applySelectedActions()
+
+        coVerify(exactly = 0) { workoutDao.updateOpenPlannedExerciseWeightForDay(any(), any(), any()) }
     }
 
     @Test
-    fun `an adjust target only writes through the open-workout and active-program queries`() {
+    fun `an adjust target writes the named day's slot and open plan, never another day`() {
         stubAdjustTargetImport()
 
         parseAndApplyAdjustTarget()
 
-        coVerify { workoutDao.updateOpenPlannedExerciseWeight(7L, 100.0) }
-        coVerify { workoutDao.updateOpenPlannedExerciseReps(7L, 6) }
-        coVerify { workoutDao.updateOpenPlannedExerciseRpe(7L, 8.0f) }
-        coVerify { programDao.updateActiveProgramSlotWeightByExerciseId(7L, 100.0) }
-        coVerify { programDao.updateActiveProgramSlotRepsByExerciseId(7L, 6) }
-        coVerify { programDao.updateActiveProgramSlotRpeByExerciseId(7L, 8.0f) }
-        coVerify(exactly = 1) { workoutDao.getOpenPlannedExercisesForExercise(7L) }
-        coVerify(exactly = 1) { programDao.getActiveProgramSlotsForExercise(7L) }
-        coVerify(exactly = 0) { programDao.getSlotById(any()) }
+        coVerify { workoutDao.updateOpenPlannedExerciseWeightForDay(7L, 5L, 100.0) }
+        coVerify { workoutDao.updateOpenPlannedExerciseRepsForDay(7L, 5L, 6) }
+        coVerify { workoutDao.updateOpenPlannedExerciseRpeForDay(7L, 5L, 8.0f) }
+        coVerify { programDao.updateSlotWeightDirect(21L, 100.0) }
+        coVerify { programDao.updateSlotRepsDirect(21L, 6) }
+        coVerify { programDao.updateSlotRpeDirect(21L, 8.0f) }
+        coVerify(exactly = 1) { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) }
+        coVerify(exactly = 1) { programDao.getSlotById(21L) }
+        coVerify(exactly = 0) { workoutDao.updateOpenPlannedExerciseWeight(any(), any()) }
+        coVerify(exactly = 0) { programDao.updateActiveProgramSlotWeightByExerciseId(any(), any()) }
+    }
+
+    @Test
+    fun `an applied target also rewrites the last completed plan's next-session values`() {
+        buildViewModel(workoutAggregates = listOf(completedWorkout))
+        stubAdjustTargetImport()
+
+        parseAndApplyAdjustTarget()
+
+        // Without this the next session keeps the previous session's computed reps and RPE.
+        coVerify {
+            workoutDao.updateNextSessionTargets(31L, 100.0, 6, 8.0f, 0, any())
+        }
     }
 
     @Test
@@ -616,20 +653,33 @@ class AiExportViewModelTest {
     }
 
     @Test
-    fun `an adjust target without a day still touches both days, and undo restores both`() {
-        stubRowsForBothDays()
+    fun `a target without a day writes nothing, so undo has nothing to restore`() {
+        stubDayTwoRows()
 
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0}]}"""
+        )
+        viewModel.parseImportedText()
+        viewModel.applySelectedActions()
+
+        assertTrue(viewModel.uiState.value.parsedPatch!!.actions.isEmpty())
+        coVerify(exactly = 0) { workoutDao.updateOpenPlannedExerciseWeightForDay(any(), any(), any()) }
+        coVerify(exactly = 0) { programDao.updateSlotWeightDirect(any(), any()) }
+        coVerify(exactly = 0) { workoutDao.restorePlannedExerciseTargets(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { programDao.restoreSlotTargets(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `undo restores the next-session values the patch rewrote`() {
+        buildViewModel(workoutAggregates = listOf(completedWorkout))
+        stubAdjustTargetImport()
         parseAndApplyAdjustTarget()
+
         viewModel.undoLastImport()
 
-        coVerify { workoutDao.updateOpenPlannedExerciseWeight(7L, 100.0) }
-        coVerify(exactly = 1) { workoutDao.getOpenPlannedExercisesForExercise(7L) }
-        coVerify(exactly = 0) { workoutDao.updateOpenPlannedExerciseWeightForDay(any(), any(), any()) }
-        coVerify(exactly = 2) { workoutDao.restorePlannedExerciseTargets(any(), any(), any(), any()) }
-        coVerify(exactly = 2) { programDao.restoreSlotTargets(any(), any(), any(), any(), any(), any()) }
-        coVerify { workoutDao.restorePlannedExerciseTargets(11L, 90.0, 7.0f, 5) }
-        coVerify { workoutDao.restorePlannedExerciseTargets(12L, 80.0, 6.5f, 5) }
-        coVerify { programDao.restoreSlotTargets(22L, 80.0, 6.5f, 5, 3, 7L) }
+        coVerify {
+            workoutDao.updateNextSessionTargets(31L, 95.0, 5, 8.0f, 0, any())
+        }
     }
 
     @Test

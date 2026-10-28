@@ -49,12 +49,14 @@ data class AiExportUiState(
     val importedRawText: String = "",
     val parsedPatch: ValidatedAiPatch? = null,
     val selectedActionIds: Set<String> = emptySet(),
+    val isAnalyzing: Boolean = false,
     val isImporting: Boolean = false
 )
 
 internal data class AiImportUndo(
     val plannedExercises: Map<Long, PlannedExercise>,
-    val slots: Map<Long, ExerciseSlot>
+    val slots: Map<Long, ExerciseSlot>,
+    val nextTargets: Map<Long, PlannedExercise> = emptyMap()
 )
 
 internal fun buildSplitDescription(days: List<WorkoutDayTemplate>): String {
