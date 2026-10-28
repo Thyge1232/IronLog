@@ -308,6 +308,21 @@ class WorkoutSessionViewModelTest {
     }
 
     @Test
+    fun `a four-digit weight steps without a thousands separator`() {
+        activateWeightInput("1000")
+        viewModel.onContextAdd()
+        assertEquals("1002.5", viewModel.activeInput.value!!.currentValue)
+        viewModel.onContextSub()
+        assertEquals("1000", viewModel.activeInput.value!!.currentValue)
+
+        activateWeightInput("1000.5")
+        viewModel.onContextAdd()
+        assertEquals("1003", viewModel.activeInput.value!!.currentValue)
+        viewModel.onContextSub()
+        assertEquals("1000.5", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
     fun `stepping marks the value as typed, so the next keystroke appends instead of replacing`() {
         activateWeightInput("100")
 
@@ -334,6 +349,75 @@ class WorkoutSessionViewModelTest {
         viewModel.commitActiveInput(LocalDate.of(2026, 1, 1))
 
         assertNull(viewModel.activeInput.value)
+    }
+
+    @Test
+    fun `Done commits four-digit weights with and without decimals`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, weight = 900.0),
+                            testSet(id = 1001L, setNumber = 2, weight = 900.0)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "1000")
+        viewModel.commitActiveInput(day)
+        settle()
+        viewModel.setActiveInput(100L, 1001L, AdjustType.WEIGHT, "1000.5")
+        viewModel.commitActiveInput(day)
+        settle()
+
+        val sets = viewModel.state.value.pageCache[day]!!.exercises.single().sets
+        assertEquals(1000.0, sets.first { it.id == 1000L }.weight, 0.001)
+        assertEquals(1000.5, sets.first { it.id == 1001L }.weight, 0.001)
+        coVerify { loggingRepository.updateSetAtomically(1000L, 1000.0, any(), any()) }
+        coVerify { loggingRepository.updateSetAtomically(1001L, 1000.5, any(), any()) }
+    }
+
+    @Test
+    fun `Next commits a four-digit weight and moves to reps`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, weight = 900.0),
+                            testSet(id = 1001L, setNumber = 2, weight = 900.0)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "1000")
+        viewModel.onNumpadNext(day)
+        settle()
+        assertEquals(AdjustType.REPS, viewModel.activeInput.value!!.type)
+
+        viewModel.setActiveInput(100L, 1001L, AdjustType.WEIGHT, "1000.5")
+        viewModel.onNumpadNext(day)
+        settle()
+
+        val sets = viewModel.state.value.pageCache[day]!!.exercises.single().sets
+        assertEquals(1000.0, sets.first { it.id == 1000L }.weight, 0.001)
+        assertEquals(1000.5, sets.first { it.id == 1001L }.weight, 0.001)
+        assertEquals(AdjustType.REPS, viewModel.activeInput.value!!.type)
     }
 
     // ── exercise picker ─────────────────────────────────────────────

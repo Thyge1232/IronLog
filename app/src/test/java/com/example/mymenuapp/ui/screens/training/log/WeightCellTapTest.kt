@@ -82,4 +82,37 @@ class WeightCellTapTest {
         ) { tapped = it }
         assertEquals("100", tapped)
     }
+
+    @Test
+    fun `et logget saet paa 1000 kg aabner uden tusindseparator`() {
+        var tapped = ""
+        tapWeight(
+            set.copy(weight = 1000.0, isCompleted = true),
+            targetWeight = null,
+            shown = "1,000"
+        ) { tapped = it }
+        assertEquals("1000", tapped)
+    }
+
+    @Test
+    fun `et logget saet paa 1000 komma 5 aabner uden tusindseparator`() {
+        var tapped = ""
+        tapWeight(
+            set.copy(weight = 1000.5, isCompleted = true),
+            targetWeight = null,
+            shown = "1,000.5"
+        ) { tapped = it }
+        assertEquals("1000.5", tapped)
+    }
+
+    @Test
+    fun `999 komma 5 vises og aabner uden separator`() {
+        var tapped = ""
+        tapWeight(
+            set.copy(weight = 999.5, isCompleted = true),
+            targetWeight = null,
+            shown = "999.5"
+        ) { tapped = it }
+        assertEquals("999.5", tapped)
+    }
 }

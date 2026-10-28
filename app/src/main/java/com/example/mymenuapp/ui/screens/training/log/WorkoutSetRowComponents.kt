@@ -64,6 +64,7 @@ import com.example.mymenuapp.ui.components.SetStatusShape
 import com.example.mymenuapp.ui.components.clipShape
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.formatWeightInput
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.SetCellShape
@@ -101,10 +102,10 @@ internal fun setRowLabelColor(isHighlighted: Boolean): Color =
     if (isHighlighted) MaterialTheme.colorScheme.onSurface
     else MaterialTheme.colorScheme.onSurfaceVariant
 
-/** Numpad skal åbne på den viste vægt: pladsholderen, når sættet endnu ikke er logget (LOGIC-001). */
+/** Numpad skal åbne på den viste vægt i en form, der kan parses tilbage: pladsholderen, når sættet endnu ikke er logget (LOGIC-001). */
 internal fun weightTapText(weight: Double, targetWeight: Double?, isCompleted: Boolean): String =
-    if (!isCompleted && weight == 0.0 && targetWeight != null) formatWeight(targetWeight)
-    else formatWeight(weight)
+    if (!isCompleted && weight == 0.0 && targetWeight != null) formatWeightInput(targetWeight)
+    else formatWeightInput(weight)
 
 @Composable
 fun SetGridHeaderLabel(text: String, modifier: Modifier, textAlign: TextAlign = TextAlign.Center) {

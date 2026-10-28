@@ -2,7 +2,7 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import com.example.mymenuapp.ui.components.formatRpe
-import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.formatWeightInput
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
@@ -211,7 +211,7 @@ internal class WorkoutSessionInput(
             } else input.currentValue.toDoubleOrNull() ?: return@update input
             val newValue = (baseValue + step).coerceAtLeast(0.0)
             val formatted = when (input.type) {
-                AdjustType.WEIGHT -> formatWeight(newValue)
+                AdjustType.WEIGHT -> formatWeightInput(newValue)
                 AdjustType.REPS -> newValue.toInt().toString()
                 AdjustType.RPE -> formatRpe(newValue.toFloat())
             }
