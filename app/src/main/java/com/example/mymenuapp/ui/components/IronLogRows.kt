@@ -320,7 +320,7 @@ internal fun RowSubtitle(text: String) {
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium
         ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = subColorFor(LocalRowEmphasis.current),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
