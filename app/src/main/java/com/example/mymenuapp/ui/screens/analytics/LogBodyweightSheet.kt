@@ -144,7 +144,7 @@ fun LogBodyweightSheet(
 
                 Text(
                     text = dateLabel,
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -182,13 +182,13 @@ fun LogBodyweightSheet(
                     ) {
                         Text(
                             text = if (isResolving) "—" else formatComputedKg(weightKg),
-                            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight(650)),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = "\u00A0kg",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight(650),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 4.dp)
                         )

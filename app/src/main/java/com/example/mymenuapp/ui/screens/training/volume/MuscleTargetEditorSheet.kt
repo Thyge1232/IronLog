@@ -259,7 +259,7 @@ fun MuscleTargetEditorSheet(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 muscle.displayName(),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -292,7 +292,7 @@ fun MuscleTargetEditorSheet(
                         }
                         Text(
                             baseline.toString(),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             modifier = Modifier.width(32.dp)

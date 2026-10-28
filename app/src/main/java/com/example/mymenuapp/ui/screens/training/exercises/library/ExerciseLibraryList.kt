@@ -237,7 +237,7 @@ fun ExerciseLibraryRow(
                                 Text(
                                     "Delete exercise",
                                     color = MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight(650)
                                 )
                             },
                             leadingIcon = {
@@ -272,7 +272,7 @@ fun ExerciseLibraryRow(
             Spacer(Modifier.width(4.dp))
             RowTitle(
                 primaryText,
-                fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight.Bold
+                fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight(650)
             )
         }
         if (metaLabel != null) RowSubtitle(metaLabel)
@@ -425,7 +425,7 @@ private fun FlatVariantGroupRow(
                 }
             }
             Spacer(Modifier.width(4.dp))
-            RowTitle(group.name, fontWeight = FontWeight.Bold)
+            RowTitle(group.name, fontWeight = FontWeight(650))
         }
         RowSubtitle(subtitle)
     }

@@ -295,7 +295,7 @@ private fun BrandVariantRow(
                         Text(
                             "Delete exercise",
                             color = MaterialTheme.colorScheme.error,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight(650)
                         )
                     },
                     leadingIcon = {

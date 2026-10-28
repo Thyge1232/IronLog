@@ -212,7 +212,7 @@ fun EditExerciseScreen(
                                     Text(
                                         "Delete exercise",
                                         color = MaterialTheme.colorScheme.error,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight(650)
                                     )
                                 },
                                 leadingIcon = {
@@ -282,7 +282,7 @@ fun EditExerciseScreen(
                             Text(
                                 "Save exercise",
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight(650)
                             )
                         }
                     }
@@ -435,7 +435,7 @@ fun EditExerciseScreen(
                                                         Text(
                                                             text = "Primary",
                                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontWeight = FontWeight.Bold
+                                                                fontWeight = FontWeight(650)
                                                             ),
                                                             color = MaterialTheme.colorScheme.onPrimary,
                                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
@@ -449,7 +449,7 @@ fun EditExerciseScreen(
                                                         Text(
                                                             text = "Secondary",
                                                             style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontWeight = FontWeight.Bold
+                                                                fontWeight = FontWeight(650)
                                                             ),
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)

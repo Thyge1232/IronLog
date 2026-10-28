@@ -67,7 +67,7 @@ internal fun EmptyStateLayout(
         Text(
             text = title,
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight(650),
             color = MaterialTheme.colorScheme.onSurface
         )
         if (subtitle != null) {
@@ -96,7 +96,7 @@ internal fun EmptyStateLayout(
                 Text(
                     text = link.text,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight(650)
                 )
             }
         }
@@ -181,7 +181,7 @@ internal fun BackupAgeLine(
             Text(
                 "Back up",
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 color = TextBlue
             )
         }

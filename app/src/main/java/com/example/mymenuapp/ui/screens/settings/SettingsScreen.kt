@@ -391,7 +391,7 @@ private fun RestValuePicker(
                 Text(
                     text = formatRest(currentSeconds),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight(650),
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
                 Text(

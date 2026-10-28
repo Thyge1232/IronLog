@@ -366,7 +366,7 @@ private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long)
                     "${backupAgeLabel(lastBackupAt, nowMillis)} · " +
                         backupStatusLabel(lastBackupAt, nowMillis),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 color = valueColor
             )
             if (lastBackupAt != null) {
@@ -386,7 +386,7 @@ private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long)
             Text(
                 text = backupSizeLabel(sizeBytes),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 color = MaterialTheme.colorScheme.onSurface
             )
         }

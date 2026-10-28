@@ -304,7 +304,7 @@ private fun BlockDefaultMetrics(preview: BlockDefaultPreview, incrementKg: Float
     val config = remember(preview.blockType, preview.weekInBlock) {
         preview.blockType.weekConfig(preview.weekInBlock)
     }
-    val valueStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    val valueStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650))
     val hairline = MaterialTheme.colorScheme.outlineVariant
     Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalDivider(thickness = 1.dp, color = hairline)
@@ -353,7 +353,7 @@ private fun Metric(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    valueStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650))
 ) {
     Column(modifier = modifier) {
         Text(
@@ -843,7 +843,7 @@ private fun PeriodizationDetail(
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            val valueStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            val valueStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -897,7 +897,7 @@ private fun BlockEditor(
                                         Modifier.fillMaxWidth(),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(type.displayName, fontWeight = FontWeight.Bold)
+                                        Text(type.displayName, fontWeight = FontWeight(650))
                                     }
                                 }
                             )
@@ -979,7 +979,7 @@ internal fun PreviewRow(
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (isPrimary) FontWeight(650) else FontWeight.Normal,
             color = if (isPrimary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
@@ -990,7 +990,7 @@ internal fun PreviewRow(
         ) {
             Text(
                 value,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             )

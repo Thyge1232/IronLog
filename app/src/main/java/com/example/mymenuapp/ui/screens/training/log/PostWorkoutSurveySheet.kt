@@ -163,7 +163,7 @@ fun PostWorkoutSurveyDialog(
                                 text = if (incompleteSets == 1) "1 incomplete set"
                                 else "$incompleteSets incomplete sets",
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight(650),
                                 color = SignalAmberOnTint
                             )
                         }
@@ -232,7 +232,7 @@ fun PostWorkoutSurveyDialog(
                         Text(
                             "—",
                             style = MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight(650),
                                 textAlign = TextAlign.Center
                             ),
                             textAlign = TextAlign.Center,
@@ -241,7 +241,7 @@ fun PostWorkoutSurveyDialog(
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight(650),
                         textAlign = TextAlign.Center
                     ),
                     modifier = Modifier.width(136.dp)
@@ -405,7 +405,7 @@ private fun SegmentedGridCell(
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
+                    fontWeight = if (isSelected) FontWeight(650) else FontWeight.SemiBold
                 ),
                 color = textColor
             )

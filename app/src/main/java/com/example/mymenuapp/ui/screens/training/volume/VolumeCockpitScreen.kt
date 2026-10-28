@@ -185,7 +185,7 @@ fun VolumeCockpitScreen(
                             Text(
                                 text = "Edit baselines",
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight(650)
                             )
                         }
                     }
@@ -362,7 +362,7 @@ private fun CycleBlockCard(
             val targetWeek = CyclePlan.cycle[selectedWeek]
             Text(
                 text = "Set ${targetWeek.block.stripCode} · Wk ${targetWeek.weekInBlock} as current",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -393,7 +393,7 @@ private fun StatColumn(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1
         )
@@ -522,7 +522,7 @@ private fun VolumeLedger(
                         ) {
                             Text(
                                 text = zeroVolumeSummary(zeroRows.size),
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -577,7 +577,7 @@ private fun InBandLine(s: VolumeCockpitViewModel.CockpitState) {
             Spacer(Modifier.width(6.dp))
             Text(
                 text = inBandSummary(s.inBandCount),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else if (s.hasTargets) {
@@ -591,7 +591,7 @@ private fun InBandLine(s: VolumeCockpitViewModel.CockpitState) {
             Spacer(Modifier.width(6.dp))
             Text(
                 text = inBandSummary(0),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
                 color = warnPalette.onTint
             )
         } else {
@@ -684,7 +684,7 @@ private fun RestDaysCard(
                     }
                     Text(
                         text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 6.dp)
@@ -712,7 +712,7 @@ private fun RestDaysCard(
             } else {
                 Text(
                     text = restDaysValueLabel(s.restDaysPerRotation, s.trainingDaysPerRotation),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -738,7 +738,7 @@ private fun RestDaysCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "${s.rows.size} of ${MuscleGroup.entries.size} muscles",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     if (editorHost != null) {

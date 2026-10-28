@@ -129,7 +129,7 @@ private fun PromptSectionBlock(section: PromptSection) {
                 } else {
                     MaterialTheme.typography.labelLarge
                 },
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 color = if (section.level == 2) {
                     MaterialTheme.colorScheme.onSurface
                 } else {

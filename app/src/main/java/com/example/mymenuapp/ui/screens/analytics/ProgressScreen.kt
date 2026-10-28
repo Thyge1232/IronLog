@@ -444,7 +444,7 @@ private fun KeyLiftsCard(
                     Text(
                         text = "Edit",
                         style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight(650)
                     )
                 }
             }
@@ -501,7 +501,7 @@ private fun KeyLiftRowItem(row: KeyLiftRow) {
                     Text(
                         text = trend.latest?.let { formatE1rm(it) } ?: "—",
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight(650),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         modifier = Modifier.alignByBaseline()
@@ -538,7 +538,7 @@ private fun KeyLiftRowItem(row: KeyLiftRow) {
                 Text(
                     text = "—",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight(650),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     modifier = Modifier.semantics {
@@ -650,7 +650,7 @@ private fun RecordBadge() {
             Text(
                 text = "PR",
                 style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight(650),
                 color = MaterialTheme.colorScheme.onTertiary,
                 maxLines = 1
             )

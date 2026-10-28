@@ -84,7 +84,7 @@ internal fun IndustrialStepperCard(
                 // moved to TextBlue, because that sweep searched ui/screens/ and this lives in
                 // ui/components/. Same role, same colour.
                 color = TextBlue,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 maxLines = 1,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -100,7 +100,7 @@ internal fun IndustrialStepperCard(
                 )
                 Text(
                     value,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                     // Fixed so the value cannot shift the buttons as it gains a digit.

@@ -79,7 +79,7 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                 },
                 modifier = Modifier.heightIn(min = SecondaryActionHeight)
             ) {
-                Text("Close", fontWeight = FontWeight.Bold)
+                Text("Close", fontWeight = FontWeight(650))
             }
         },
         icon = {
@@ -101,7 +101,7 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
         title = {
             Text(
                 text = "Volume target calculation",
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 modifier = Modifier.semantics { heading() }
             )
         },
@@ -114,7 +114,7 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                 )
                 Text(
                     text = "Target = Baseline × Block\u00A0Multiplier × Rotation\u00A0Factor",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.primary
                 )
                 Column(
@@ -137,7 +137,7 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                             )
                             Text(
                                 text = buildAnnotatedString {
-                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
+                                    withStyle(SpanStyle(fontWeight = FontWeight(650))) {
                                         append(label)
                                         append(": ")
                                     }
@@ -269,7 +269,7 @@ internal fun KpiDashboard(
                     ) {
                         Text(
                             text = if (week.block == BlockType.PEAK) "Taper" else "Deload",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
                             color = SelectionBlueOnTint,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -332,7 +332,7 @@ internal fun KpiDashboard(
                     ) {
                         Text(
                             text = kpiTargetDeltaLabel(diff),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
                             color = signalPalette(role).onTint,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )

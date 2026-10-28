@@ -609,7 +609,7 @@ private fun ExerciseSetCounterBadge(done: Int, total: Int, modifier: Modifier = 
             } else {
                 Text(
                     text = "$done/$total",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
                     color = contentColor
                 )
             }

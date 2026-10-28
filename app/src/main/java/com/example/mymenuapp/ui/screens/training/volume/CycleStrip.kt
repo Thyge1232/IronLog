@@ -210,7 +210,7 @@ fun CycleStrip(
             ) {
                 Text(
                     text = cycleStatusLabel(selectedWeek, selectedIndex + 1, cycle.size, compact = compactLabel),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                     maxLines = 1,

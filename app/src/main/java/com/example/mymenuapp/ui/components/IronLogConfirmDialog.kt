@@ -56,7 +56,7 @@ internal fun IronLogConfirmDialog(
         title = {
             Text(
                 text = title,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 modifier = Modifier.semantics { heading() }
             )
         },

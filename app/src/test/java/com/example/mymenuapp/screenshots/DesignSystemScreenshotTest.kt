@@ -55,7 +55,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
             title,
             style = MaterialTheme.typography.labelSmall,
             color = TextBlue,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight(650),
             modifier = Modifier.padding(bottom = 8.dp)
         )
         content()

@@ -103,7 +103,7 @@ internal fun IronLogPrimaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight(650),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
@@ -166,7 +166,7 @@ internal fun IronLogTertiaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight(650),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
@@ -253,7 +253,7 @@ internal fun IronLogSecondaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight(650),
             letterSpacing = 0.5.sp
         )
     }

@@ -459,7 +459,7 @@ internal fun AiImportSection(
                     Text(
                         text = patch.summary,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight(650),
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
@@ -589,7 +589,7 @@ private fun AiActionItemCard(
                             Text(
                                 text = action.exerciseName,
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight(650),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -617,7 +617,7 @@ private fun AiActionItemCard(
                             Text(
                                 text = "${action.exerciseName} (${action.dayName})",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight(650),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -649,7 +649,7 @@ private fun AiActionItemCard(
                             Text(
                                 text = "Exercise Swap (${action.dayName})",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight(650),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -699,7 +699,7 @@ private fun DiffLine(item: TargetDiffItem) {
                 withStyle(SpanStyle(color = mutedColor)) {
                     append("Before ${item.before} → After ")
                 }
-                withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
+                withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight(650))) {
                     append(item.after)
                 }
             },

@@ -106,7 +106,7 @@ fun EmptyStateCompact(
                 Text(
                     text = actionLabel,
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight(650)
                 )
             }
         }

@@ -183,7 +183,7 @@ internal fun CustomDateRangeSheet(
                         },
                         modifier = Modifier.heightIn(min = SecondaryActionHeight)
                     ) {
-                        Text("OK", fontWeight = FontWeight.Bold)
+                        Text("OK", fontWeight = FontWeight(650))
                     }
                 },
                 dismissButton = {
@@ -226,7 +226,7 @@ internal fun CustomDateRangeSheet(
                         },
                         modifier = Modifier.heightIn(min = SecondaryActionHeight)
                     ) {
-                        Text("OK", fontWeight = FontWeight.Bold)
+                        Text("OK", fontWeight = FontWeight(650))
                     }
                 },
                 dismissButton = {
@@ -287,7 +287,7 @@ private fun DateFieldRow(
                     label,
                     style = MaterialTheme.typography.labelSmall,
                     color = TextBlue,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight(650)
                 )
                 Text(
                     date?.format(formatter) ?: "Select date",

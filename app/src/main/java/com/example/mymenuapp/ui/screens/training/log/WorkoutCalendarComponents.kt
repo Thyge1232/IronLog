@@ -294,7 +294,7 @@ fun TemplatePickerBottomSheet(
                                     Text(
                                         text = day.name,
                                         style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight(650),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f)
                                     )
