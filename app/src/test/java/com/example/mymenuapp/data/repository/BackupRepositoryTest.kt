@@ -16,6 +16,7 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.TimeSource
 import io.mockk.Runs
+import io.mockk.capture
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -24,7 +25,6 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
-import io.mockk.verify
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -204,6 +204,8 @@ class BackupRepositoryTest {
         val payloadJson = Json.encodeToString(BackupPayload.serializer(), payload)
         every { context.contentResolver.openInputStream(any()) } returns payloadJson.byteInputStream()
         coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
+        val statements = mutableListOf<String>()
+        every { db.openHelper.writableDatabase.execSQL(capture(statements)) } just Runs
 
         val result = repository.importBackup(mockk<Uri>())
 
@@ -213,7 +215,14 @@ class BackupRepositoryTest {
             backupDao.insertExercises(any())
         }
         coVerify { userPrefsRepository.importSnapshot(payload.preferences) }
-        verify(exactly = 0) { db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = OFF") }
+        assertTrue(
+            "foreign_keys must never be switched off; got $statements",
+            statements.none { it.contains("foreign_keys = OFF", ignoreCase = true) }
+        )
+        assertTrue(
+            "restore must defer foreign keys to the explicit check; got $statements",
+            statements.contains("PRAGMA defer_foreign_keys = ON")
+        )
     }
 
     @Test
@@ -428,8 +437,13 @@ class BackupRepositoryTest {
 
         assertTrue("oldest copy was rejected: ${result.exceptionOrNull()}", result.isSuccess)
         coVerify { backupDao.insertExercises(validPayload().exercises) }
+        // Windows kan ikke slette den kopi, restore stadig læser; Android sletter den.
+        val pruned = listOf("pre-restore-2.json", "pre-restore-3.json", "pre-restore-4.json")
+        val kept = if (System.getProperty("os.name").orEmpty().startsWith("Windows")) {
+            listOf("pre-restore-1.json") + pruned
+        } else pruned
         val names = File(temporaryFolder.root, "pre-restore").listFiles()!!.map { it.name }.sorted()
-        assertEquals(listOf("pre-restore-2.json", "pre-restore-3.json", "pre-restore-4.json"), names)
+        assertEquals(kept, names)
     }
 
     /** `{}` decodes to an all-default payload, so without this guard it would clear every table. */

@@ -1068,7 +1068,15 @@ class WorkoutSessionPageTest {
     @Test
     fun `finishing waits for a queued set update before it saves the workout`() {
         observePages()
-        givenPageWithOneOpenSet()
+        // Et logget sæt: en tom session afvises før completion (WorkoutSessionFinish.kt:184).
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(sets = listOf(testSet(id = 1000L, isCompleted = true)))
+                )
+            )
+        )
         viewModel.preloadDates(setOf(day))
         settle()
 
