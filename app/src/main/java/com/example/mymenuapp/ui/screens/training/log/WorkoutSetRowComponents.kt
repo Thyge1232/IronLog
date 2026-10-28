@@ -206,6 +206,7 @@ fun UnifiedSetRow(
             if (setRole != null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     if (showNextSetMarker && wrapSetLabel) {
+                        // design-rules:allow GRID-4dp — 2dp holder prik og label i samme 56dp-række.
                         NextSetMarkerDot(Modifier.padding(bottom = 2.dp))
                     }
                     Text(
