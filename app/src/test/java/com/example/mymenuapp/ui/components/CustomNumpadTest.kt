@@ -524,13 +524,21 @@ class SetRowAndStatusTest {
         val committed = mutableListOf<Double>()
         renderCell { committed += it }
 
+        // Eet trin er 35dp = 96px ved 440dpi. Det andet traek er 150px, saa det passerer praecis
+        // eet trin, og begge traek tilsammen (170px) bliver ikke to.
         compose.onNodeWithText("100").performTouchInput {
             down(center)
             advanceEventTime(1_000L)
             moveBy(Offset(0f, -20f))
-            moveBy(Offset(0f, -20f))
-            cancel()
+            moveBy(Offset(0f, -150f))
         }
+        compose.waitForIdle()
+
+        // Traekket skal have flyttet praecis eet trin, foer afbrydelsen ruller det tilbage;
+        // ellers beviser testen kun at intet blev gemt.
+        compose.onNodeWithText("102.5").assertIsDisplayed()
+
+        compose.onNodeWithText("102.5").performTouchInput { cancel() }
         compose.waitForIdle()
 
         assertTrue("afbrudt traek gemte $committed", committed.isEmpty())
@@ -541,7 +549,7 @@ class SetRowAndStatusTest {
             down(center)
             advanceEventTime(1_000L)
             moveBy(Offset(0f, -20f))
-            moveBy(Offset(0f, -20f))
+            moveBy(Offset(0f, -150f))
             up()
         }
         compose.waitForIdle()
@@ -559,7 +567,7 @@ class SetRowAndStatusTest {
             down(center)
             advanceEventTime(1_000L)
             moveBy(Offset(0f, -20f))
-            moveBy(Offset(0f, -20f))
+            moveBy(Offset(0f, -150f))
             up()
         }
         compose.waitForIdle()

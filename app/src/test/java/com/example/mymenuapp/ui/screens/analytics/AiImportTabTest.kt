@@ -117,6 +117,7 @@ class AiImportTabTest {
 
         compose.onNodeWithText("1 of 2 adjustments selected").assertExists()
         compose.onNodeWithText("Apply Selected (1)").assertExists().assertIsEnabled()
+        compose.onNodeWithText(ImportingStatusLabel).assertDoesNotExist()
         compose.onNodeWithText("Weight · −2.5 kg").assertExists()
         compose.onNodeWithText("Before 125 kg → After 122.5 kg").assertExists()
     }
@@ -147,6 +148,8 @@ class AiImportTabTest {
         )
 
         compose.onNodeWithText("Apply Selected (1)").assertIsNotEnabled()
+        // Importen skal stadig kunne ses: labelen slukkes ikke for at vise at den koerer.
+        compose.onNodeWithText(ImportingStatusLabel).assertExists()
     }
 
     @Test

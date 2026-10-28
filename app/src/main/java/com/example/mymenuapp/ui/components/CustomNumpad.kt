@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -125,7 +126,16 @@ fun CustomNumpad(
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                             style = MaterialTheme.typography.displayLarge,
                             color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1
+                            maxLines = 1,
+                            // A typed number is never wrapped or clipped: it steps down a size
+                            // instead, so large text keeps the value whole inside the strip.
+                            softWrap = false,
+                            overflow = TextOverflow.Visible,
+                            autoSize = TextAutoSize.StepBased(
+                                // Eet trin ned ad typografiskalaen, ikke en raa sp-vaerdi.
+                                minFontSize = MaterialTheme.typography.headlineSmall.fontSize,
+                                maxFontSize = MaterialTheme.typography.displayLarge.fontSize
+                            )
                         )
                         if (config.echoContext != null) {
                             Text(
