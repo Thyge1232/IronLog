@@ -126,10 +126,10 @@ fun EditExerciseScreen(
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
     }
     LaunchedEffect(uiState.noticeMessage) {
-        uiState.noticeMessage?.let { message ->
-            snackbarHostState.showSnackbar(message)
-            viewModel.consumeNotice()
-        }
+        val message = uiState.noticeMessage ?: return@LaunchedEffect
+        // Consumed before the snackbar: a recreate must not replay a notice already shown.
+        viewModel.consumeNotice()
+        coroutineScope.launch { snackbarHostState.showSnackbar(message) }
     }
 
     BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
