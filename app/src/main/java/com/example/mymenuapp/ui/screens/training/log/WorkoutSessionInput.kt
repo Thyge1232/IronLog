@@ -7,6 +7,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 
+private const val MAX_RPE = 10f
+
+/** DATA-08: et tastet RPE over 10 clampes før rækken; et tomt felt beholder rækkens værdi. */
+private fun clampedRpe(raw: String, current: Float?): Float? =
+    (raw.toFloatOrNull() ?: current)?.coerceAtMost(MAX_RPE)
+
 internal class WorkoutSessionInput(
     private val state: MutableStateFlow<WorkoutSessionState>,
     private val activeInput: MutableStateFlow<ActiveInputTarget?>,
@@ -66,7 +72,7 @@ internal class WorkoutSessionInput(
                 input.setId,
                 currentSet.weight,
                 currentSet.reps,
-                input.currentValue.toFloatOrNull() ?: currentSet.rpe,
+                clampedRpe(input.currentValue, currentSet.rpe),
                 date
             )
         }
@@ -110,7 +116,7 @@ internal class WorkoutSessionInput(
 
             AdjustType.RPE -> {
                 weight = currentSet.weight; reps = currentSet.reps; rpe =
-                    current.currentValue.toFloatOrNull() ?: currentSet.rpe
+                    clampedRpe(current.currentValue, currentSet.rpe)
             }
         }
         val metrics = SetMetricsCalculator.calculate(weight, reps, rpe)
