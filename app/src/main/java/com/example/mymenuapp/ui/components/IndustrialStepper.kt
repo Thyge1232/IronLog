@@ -188,7 +188,7 @@ private fun IndustrialStepperButton(
 }
 
 // PB-1: step on release; a hold repeats after 400ms and every 90ms. Feedback: press highlight,
-// TICK on the released step, TICK_REPEAT per hold step, REJECT on a disabled press.
+// first step TICK, later holds TICK_REPEAT, REJECT on a disabled press.
 @Composable
 internal fun RepeatablePressBox(
     onStep: () -> Unit,
