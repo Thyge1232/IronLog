@@ -3,6 +3,8 @@ package com.example.mymenuapp.data.repository
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.mymenuapp.data.backup.PreferencesSnapshot
 import com.example.mymenuapp.data.models.MuscleGroup
 import kotlinx.coroutines.flow.Flow
@@ -195,6 +197,47 @@ class UserPreferencesRepositoryTest {
         val restored = freshRepository.exportSnapshot()
         assertEquals(exported, restored)
         assertNull(restored.startDate)
+    }
+
+    @Test
+    fun `an unparseable stored start date reads as absent rather than crashing the flow`() = runTest {
+        dataStore.updateData {
+            it.toMutablePreferences().apply { this[stringPreferencesKey("program_start_date")] = "2026-02-30" }
+        }
+
+        assertNull(repository.userPreferencesFlow.first().startDate)
+    }
+
+    @Test
+    fun `an unparseable session date reads as no session rather than crashing`() = runTest {
+        dataStore.updateData {
+            it.toMutablePreferences().apply {
+                this[longPreferencesKey("session_start_time_ms")] = 1234L
+                this[stringPreferencesKey("session_start_date")] = "not-a-date"
+            }
+        }
+
+        assertNull(repository.getSessionStart().first())
+    }
+
+    @Test
+    fun `importing a snapshot with an unreadable start date clears it instead of storing it`() = runTest {
+        repository.importSnapshot(PreferencesSnapshot(startDate = "2026-01-15"))
+
+        repository.importSnapshot(PreferencesSnapshot(startDate = "not-a-date"))
+
+        assertNull(repository.userPreferencesFlow.first().startDate)
+    }
+
+    @Test
+    fun `importing a snapshot clears the session start and timer deadline`() = runTest {
+        repository.saveSessionStart(time = 1234L, date = LocalDate.of(2026, 3, 14))
+        repository.saveTimerDeadline(999L)
+
+        repository.importSnapshot(PreferencesSnapshot(startDate = "2026-01-15"))
+
+        assertNull(repository.getSessionStart().first())
+        assertNull(repository.getTimerDeadline().first())
     }
 
     @Test

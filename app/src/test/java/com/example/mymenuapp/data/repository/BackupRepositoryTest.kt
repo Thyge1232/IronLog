@@ -1,6 +1,7 @@
 package com.example.mymenuapp.data.repository
 
 import android.content.Context
+import android.database.Cursor
 import android.net.Uri
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.backup.BackupPayload
@@ -35,6 +36,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.InputStream
 import java.time.LocalDate
 
 class BackupRepositoryTest {
@@ -146,22 +150,39 @@ class BackupRepositoryTest {
     }
 
     @Test
-    fun `foreign keys are re-enabled even if the restore transaction throws`() = runTest {
+    fun `restore defers foreign keys and checks them before commit`() = runTest {
         val payloadJson = validPayloadJson()
         every { context.contentResolver.openInputStream(any()) } returns payloadJson.byteInputStream()
-        coEvery { db.withTransaction<Any?>(any()) } throws RuntimeException("boom")
+        coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
+
+        assertTrue(repository.importBackup(mockk<Uri>()).isSuccess)
+
+        coVerifyOrder {
+            db.openHelper.writableDatabase.execSQL("PRAGMA defer_foreign_keys = ON")
+            backupDao.clearSets()
+            backupDao.insertSets(any())
+            db.openHelper.writableDatabase.query("PRAGMA foreign_key_check")
+        }
+    }
+
+    /** The database itself is the last line of defence when the payload validator missed a parent. */
+    @Test
+    fun `a foreign key violation found before commit aborts the restore`() = runTest {
+        val payloadJson = validPayloadJson()
+        every { context.contentResolver.openInputStream(any()) } returns payloadJson.byteInputStream()
+        val violations = mockk<Cursor>(relaxed = true)
+        every { violations.moveToFirst() } returns true
+        every { db.openHelper.writableDatabase.query("PRAGMA foreign_key_check") } returns violations
 
         val result = repository.importBackup(mockk<Uri>())
 
         assertTrue(result.isFailure)
-        coVerifyOrder {
-            db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = OFF")
-            db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = ON")
-        }
+        assertTrue(result.exceptionOrNull() is BackupVerificationException)
+        coVerify(exactly = 0) { userPrefsRepository.importSnapshot(any()) }
     }
 
     @Test
-    fun `a successful restore clears every table before inserting, then re-enables foreign keys`() = runTest {
+    fun `a successful restore clears every table before inserting`() = runTest {
         val payload = validPayload()
         val payloadJson = Json.encodeToString(BackupPayload.serializer(), payload)
         every { context.contentResolver.openInputStream(any()) } returns payloadJson.byteInputStream()
@@ -170,10 +191,111 @@ class BackupRepositoryTest {
         val result = repository.importBackup(mockk<Uri>())
 
         assertTrue(result.isSuccess)
-        coVerify { backupDao.clearExercises() }
-        coVerify { backupDao.insertExercises(any()) }
+        coVerifyOrder {
+            backupDao.clearExercises()
+            backupDao.insertExercises(any())
+        }
         coVerify { userPrefsRepository.importSnapshot(payload.preferences) }
-        verify { db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = ON") }
+        verify(exactly = 0) { db.openHelper.writableDatabase.execSQL("PRAGMA foreign_keys = OFF") }
+    }
+
+    @Test
+    fun `an unreadable start date is rejected before the database or a safety copy is touched`() = runTest {
+        val payload = validPayload().copy(preferences = PreferencesSnapshot(startDate = "not-a-date"))
+        every { context.contentResolver.openInputStream(any()) } returns
+            Json.encodeToString(BackupPayload.serializer(), payload).byteInputStream()
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertTrue(result.isFailure)
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue("unexpected message: $message", message.contains("start date"))
+        assertDatabaseUntouched()
+        assertTrue(File(temporaryFolder.root, "pre-restore").listFiles().isNullOrEmpty())
+    }
+
+    /** The parent row is not in the file, so inserting the set would leave a silent half-restore. */
+    @Test
+    fun `a set pointing at a missing planned exercise is rejected before the database is touched`() = runTest {
+        val payload = validPayload().copy(
+            sets = validPayload().sets.map { it.copy(plannedExerciseId = 999L) }
+        )
+        every { context.contentResolver.openInputStream(any()) } returns
+            Json.encodeToString(BackupPayload.serializer(), payload).byteInputStream()
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is BackupVerificationException)
+        assertDatabaseUntouched()
+    }
+
+    @Test
+    fun `a negative row id is rejected before the database is touched`() = runTest {
+        val payload = validPayload().copy(exercises = listOf(Exercise(id = -1L, name = "invalid")))
+        every { context.contentResolver.openInputStream(any()) } returns
+            Json.encodeToString(BackupPayload.serializer(), payload).byteInputStream()
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertTrue(result.isFailure)
+        val message = result.exceptionOrNull()?.message.orEmpty()
+        assertTrue("unexpected message: $message", message.contains("negative"))
+        assertDatabaseUntouched()
+    }
+
+    @Test
+    fun `an import larger than 25 MB is refused`() = runTest {
+        every { context.contentResolver.openInputStream(any()) } returns object : InputStream() {
+            private var remaining = MAX_BACKUP_BYTES + 1L
+
+            override fun read(): Int = if (remaining > 0L) {
+                remaining--
+                ' '.code
+            } else -1
+
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (remaining <= 0L) return -1
+                val count = minOf(len.toLong(), remaining).toInt()
+                b.fill(' '.code.toByte(), off, off + count)
+                remaining -= count
+                return count
+            }
+        }
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is BackupVerificationException)
+        assertDatabaseUntouched()
+    }
+
+    @Test
+    fun `export reads every table inside one database transaction`() = runTest {
+        val file = temporaryFolder.newFile("export.json")
+        every { context.contentResolver.openOutputStream(any(), any()) } answers { FileOutputStream(file) }
+        every { context.contentResolver.openInputStream(any()) } answers { FileInputStream(file) }
+        var inTransaction = false
+        coEvery { db.withTransaction<Any?>(any()) } coAnswers {
+            inTransaction = true
+            try {
+                secondArg<suspend () -> Any?>().invoke()
+            } finally {
+                inTransaction = false
+            }
+        }
+        coEvery { backupDao.getAllExercises() } coAnswers {
+            assertTrue("table read outside the snapshot transaction", inTransaction)
+            emptyList()
+        }
+        coEvery { userPrefsRepository.exportSnapshot() } coAnswers {
+            assertTrue("preferences read outside the snapshot transaction", inTransaction)
+            PreferencesSnapshot()
+        }
+
+        val result = repository.exportBackup(mockk<Uri>())
+
+        assertTrue(result.isSuccess)
     }
 
     /** BK-Q3: a newer file is refused before restore() has cleared anything. */
