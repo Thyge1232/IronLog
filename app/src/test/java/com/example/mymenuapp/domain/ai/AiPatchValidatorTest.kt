@@ -514,4 +514,71 @@ class AiPatchValidatorTest {
         assertEquals(95.0, (result.actions.single() as ValidatedAiAction.AdjustTarget).newTargetWeight!!, 0.01)
         assertEquals(1, result.unresolvableErrors.size)
     }
+
+    // ── the "before" column is the number Today shows ────────────────────────
+
+    @Test
+    fun validate_adjustTargetWithACompleteNextTarget_showsTheNumberTodayShows() {
+        // Today shows the next-session triple when it is complete (ExerciseGridCard.kt:145), even
+        // when the slot still prescribes an older weight; the preview must not name a third number.
+        val withNextTarget = context.copy(
+            exerciseSlots = context.exerciseSlots.map {
+                if (it.id == 1001L) it.copy(targetWeight = 90.0, targetRpe = 7.5f) else it
+            },
+            latestPlannedByDay = mapOf(
+                (101L to 1L) to latestPlannedBenchUpper.copy(
+                    targetWeight = 90.0,
+                    targetRpe = 7.5f,
+                    nextSessionTargetWeight = 102.5,
+                    nextSessionTargetReps = 5,
+                    nextSessionTargetRpe = 8f,
+                )
+            )
+        )
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "Bench Press",
+                    day = "Day 1 - Upper",
+                    targetWeightKg = 100.0
+                )
+            )
+        )
+
+        val action = AiPatchValidator.validate(patchRaw, withNextTarget)
+            .actions.single() as ValidatedAiAction.AdjustTarget
+
+        assertEquals("Today prints the computed target, not the slot's old 90.0", 102.5, action.currentTargetWeight!!, 0.01)
+        assertEquals(5, action.currentTargetReps)
+        assertEquals(8f, action.currentTargetRpe!!, 0.01f)
+    }
+
+    @Test
+    fun validate_adjustTargetWithAHalfNextTarget_keepsTheStoredPlanAsBeforeValue() {
+        // A half triple is not a number Today can print (WorkoutPageBuilders.kt:40); treating the
+        // weight alone as "today" would show a target that no screen shows.
+        val withPartial = context.copy(
+            latestPlannedByDay = mapOf(
+                (101L to 1L) to latestPlannedBenchUpper.copy(nextSessionTargetWeight = 102.5)
+            )
+        )
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "Bench Press",
+                    day = "Day 1 - Upper",
+                    targetWeightKg = 100.0
+                )
+            )
+        )
+
+        val action = AiPatchValidator.validate(patchRaw, withPartial)
+            .actions.single() as ValidatedAiAction.AdjustTarget
+
+        assertEquals(95.0, action.currentTargetWeight!!, 0.01)
+        assertEquals(5, action.currentTargetReps)
+        assertEquals(8.5f, action.currentTargetRpe!!, 0.01f)
+    }
 }

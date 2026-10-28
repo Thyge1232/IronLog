@@ -29,6 +29,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 /** The export's strength trend and its totals must cover the same period, or "this window" is false. */
@@ -49,7 +50,8 @@ class AiExportDataLoaderTest {
         val data: AiExportLoadResult,
         val reportWindow: Pair<LocalDate, LocalDate>,
         val trendWindow: Pair<LocalDate, LocalDate>,
-        val historyWindows: List<Pair<LocalDate, LocalDate>> = emptyList(),
+        val historyWindow: Pair<LocalDate, LocalDate>,
+        val frequencyWindow: Pair<LocalDate, LocalDate>,
     )
 
     private fun aggregate(date: LocalDate) = WorkoutAggregate(
@@ -131,18 +133,26 @@ class AiExportDataLoaderTest {
         val reportWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
         val trendWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
         val historyWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
+        val frequencyWindows = mutableListOf<Pair<LocalDate, LocalDate>>()
 
         coEvery { analyticsRepository.getCompletedWorkoutsAggregated(any(), any()) } answers {
+            val from = firstArg<LocalDate>()
+            val to = secondArg<LocalDate>()
             // The loader asks for the export window first; any later call is next-session history.
             if (reportWindows.isEmpty()) {
-                reportWindows += firstArg<LocalDate>() to secondArg<LocalDate>()
-                listOf(aggregate(secondArg()))
+                reportWindows += from to to
+                listOf(aggregate(to))
             } else {
-                historyWindows += firstArg<LocalDate>() to secondArg<LocalDate>()
-                history
+                historyWindows += from to to
+                // The DAO returns scheduledDate BETWEEN from AND to; a fake that ignores the
+                // bounds would pass whatever horizon the loader chose.
+                history.filter { !it.workout.scheduledDate.isBefore(from) && !it.workout.scheduledDate.isAfter(to) }
             }
         }
-        coEvery { analyticsRepository.getCompletedWorkoutDatesInRange(any(), any()) } returns emptyList()
+        coEvery { analyticsRepository.getCompletedWorkoutDatesInRange(any(), any()) } answers {
+            frequencyWindows += firstArg<LocalDate>() to secondArg<LocalDate>()
+            emptyList()
+        }
         coEvery { analyticsRepository.getExtended1RMTrendData(any(), any(), any()) } answers {
             val start = secondArg<LocalDate>()
             val end = thirdArg<LocalDate>()
@@ -186,7 +196,7 @@ class AiExportDataLoaderTest {
             cachedSplitProgramId = null,
         )
 
-        result = Loaded(data, reportWindows.single(), trendWindows.single(), historyWindows)
+        result = Loaded(data, reportWindows.single(), trendWindows.single(), historyWindows.single(), frequencyWindows.single())
         }
         return checkNotNull(result)
     }
@@ -268,12 +278,47 @@ class AiExportDataLoaderTest {
         )
         assertEquals(
             "the next-session history must not move with the export window",
-            longExport.historyWindows,
-            shortExport.historyWindows
+            longExport.historyWindow,
+            shortExport.historyWindow
         )
         assertFalse(
             "the next-session history must not be the export window itself",
-            shortExport.historyWindows.contains(shortExport.reportWindow)
+            shortExport.historyWindow == shortExport.reportWindow
         )
+    }
+
+    @Test
+    fun `a plan older than the old lookback still supplies the next session target`() {
+        val today = LocalDate.of(2026, 10, 28)
+        val loaded = load(
+            window = today.minusDays(6) to today,
+            today = today,
+            withProgram = true,
+            history = listOf(plannedTarget(today.minusDays(200))),
+        )
+
+        // Today reads the newest completed plan for the day with no date bound
+        // (WorkoutDao.getLastCompletedWorkoutByDayId); a 120-day export horizon dropped it and the
+        // row fell back to "no target set".
+        assertEquals(
+            "a six-month break must not erase the target Today will serve",
+            "→ 102.5×5 @8",
+            loaded.data.programContext?.nextSession?.slots?.single()?.targetDisplay
+        )
+    }
+
+    @Test
+    fun `a window that starts on a Wednesday still fetches whole weeks for the frequency section`() {
+        val window = LocalDate.of(2026, 10, 21) to LocalDate.of(2026, 10, 28) // Wednesday to Wednesday
+        val loaded = load(window, today = window.second, withProgram = true)
+
+        // TRAINING FREQUENCY pads a row per ISO week from Monday and counts seven days in each,
+        // so a query starting on the Wednesday reported the first row's Mon/Tue as rest days.
+        assertEquals(
+            "the first week row must be fetched from its Monday",
+            LocalDate.of(2026, 8, 31),
+            loaded.frequencyWindow.first
+        )
+        assertEquals(DayOfWeek.MONDAY, loaded.frequencyWindow.first.dayOfWeek)
     }
 }
