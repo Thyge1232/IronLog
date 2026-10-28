@@ -843,6 +843,63 @@ class WorkoutSessionViewModelTest {
         assertEquals(listOf(9.5f, 9.5f), swapped.sets.map { it.rpe })
     }
 
+    // ── muscle bar (R4:UX-003) ──────────────────────────────────────
+
+    @Test
+    fun `the muscle bar shows only today's muscles, not every seeded baseline`() {
+        val day = LocalDate.of(2026, 3, 4)
+        every { targetRepository.getAllTargetsFlow() } returns flowOf(
+            MuscleGroup.entries.associateWith { 12 }
+        )
+        every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(
+            listOf(
+                com.example.mymenuapp.data.repository.MuscleVolumeStats(
+                    muscleGroup = MuscleGroup.CHEST, hardSets = 4, totalSets = 6, volume = 4000.0
+                )
+            )
+        )
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(testSet(id = 1000L, weight = 100.0, reps = 5))
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val shown = viewModel.muscleVolumes.value.map { it.muscleGroup }
+        assertEquals(listOf(MuscleGroup.CHEST), shown)
+    }
+
+    // ── exercise picker tabs (R3:LOGIC-012c) ────────────────────────
+
+    @Test
+    fun `an exercise with two primary muscles appears under both tabs`() {
+        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns listOf(
+            ExerciseDao.ExerciseWithMeta(
+                exercise = Exercise(
+                    id = 1L,
+                    name = "Dips",
+                    primaryMuscles = listOf(MuscleGroup.CHEST, MuscleGroup.TRICEPS)
+                ),
+                lastWeight = null,
+                lastReps = null
+            )
+        )
+
+        viewModel.filterExercisePicker("")
+        settleSearch()
+
+        val results = viewModel.state.value.exercisePickerResults
+        assertEquals(listOf("Dips"), results[MuscleGroup.CHEST]?.map { it.exercise.name })
+        assertEquals(listOf("Dips"), results[MuscleGroup.TRICEPS]?.map { it.exercise.name })
+    }
+
     @Test
     fun `rotation length follows an eight-day program rotation`() {
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(
