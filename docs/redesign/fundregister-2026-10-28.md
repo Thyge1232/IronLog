@@ -42,8 +42,8 @@ Runden omfatter **alle** `byg`-rækker (#69) og opslugte runden "oprydning før 
 | Spor | Fund | Rettelse | Accept |
 |---|---|---|---|
 | `s-weights` [LUKKET 2026-10-28 — `491fe542`; 116 linjer/40 filer → 650, 0 undtagelser (timer/sætværdi får 800 fra temaet); 167 goldens optaget; PASS rv `77557377`] | R4:DS-002b, L61 | `Bold`/`ExtraBold` → 650, undtagen sætværdi/timer (`DESIGN.md:248`) | `grep -rn "FontWeight.Bold\|ExtraBold" app/src/main/java/.../ui` → kun tilladte steder |
-| `s-type` | R4:DS-010b, R4:DS-002a | rå `letterSpacing` → typografi-tokens | 0 `letterSpacing` uden for `ui/theme/` |
-| `s-selection` | R4:DS-004 | 7 valgt-opskrifter → én rolle (datostribe/sætcelle undtaget, #64/#25) | `detect_antipatterns.py` 0; goldens talt |
+| `s-type` [LUKKET 2026-10-28 — `22e137d2`; 8 rå `letterSpacing` fjernet i 3 filer, grep 0; PASS rv uden rettelser] | R4:DS-010b, R4:DS-002a | rå `letterSpacing` → typografi-tokens | 0 `letterSpacing` uden for `ui/theme/` |
+| `s-selection` [LUKKET 2026-10-28 — `233e69be`; 6 filer: valgt = `secondaryContainer` + 1dp `SelectedOutline` + `onSecondaryContainer` (11,50/9,62:1); PASS rv `e4aaa65b`] | R4:DS-004 | 7 valgt-opskrifter → én rolle (datostribe/sætcelle undtaget, #64/#25) | `detect_antipatterns.py` 0; goldens talt |
 
 ## Fase 3 — port og afslutning
 
@@ -72,6 +72,8 @@ Runden omfatter **alle** `byg`-rækker (#69) og opslugte runden "oprydning før 
 - [ÅBEN] KANDIDAT (rv volume): over-mål-delen af volumenbaren har samme farve som båndet og forsvinder (`LedgerRowView.kt:144,149,193`); `blockSegments` uden produktionskalder (`CyclePlan.kt:40`); 90-dages lookback kan være for kort ved 14-dages rotation (`VolumeCockpitViewModel.kt:217,257-260`).
 - [ÅBEN] KANDIDAT (rv fix-comp, `f07f76e1`): rå `11.sp` uden for `ui/theme/` (`IronLogButtons.kt:111,175`, AGENTS §5.1); `autoSize` på numpad-echo kan ændre `numpad-fit-*` og `shell-today-2x-*` ved fontScale 1,3/2,0 — se dem ved golden-gennemgangen.
 - [ÅBEN] KANDIDAT (rv s-weights): spørgeskemaets ikke-valgte svar bruger `SemiBold` 600, uden for fontens 500/650/800, så valgt/ikke-valgt nu kun adskilles med 50 i vægt (`PostWorkoutSurveySheet.kt:408`; 600 valgt i `839651b2`); 13 `copy(fontWeight = FontWeight(650))` oven på styles, der allerede er 650 (fx `VolumeCockpitScreen.kt:365,525,580,594`); `DESIGN.md:241,247` peger på forældede linjer (`CustomNumpad.kt` bruger ikke `IronLogCellValue`).
+- [ÅBEN] KANDIDAT (rv s-type): kort-headere på PostSessionFlash bruger `labelSmall` (overline), mens `DESIGN.md:243` giver `labelMedium` til sektionslabels (`PostSessionFlashScreen.kt:479,531,553,584`); `FontWeight(650)` er no-op på 650-styles (`:381,533,555,586`, `IronLogButtons.kt:255`, `WorkoutSetRowComponents.kt:373`).
+- [ÅBEN] KANDIDAT (rv s-selection): `RowEmphasis.Selected`/`Dragging` har 0 kaldesteder og ingen kant (`IronLogRows.kt:62,128-130`); `SelectionBlueOnTint` bruges på en ikke-valgt chip, navnet lyver (`VolumeCockpitPanels.kt:273`); `DESIGN.md:203` "Fane og aktiv række er ikke wired endnu" er forældet efter bundnav-indikatoren (`IronLogScaffold.kt:563`).
 - [ÅBEN] KANDIDAT (golden-gennemgang 2026-10-28): i builderens dagfaner skæres næste fane hårdt af under "Add day" uden fade eller ellipse ("Uppe", `program-builder-edit-sheet-*`, `program-builder-day-tabs-large-font-*`; `ProgramBuilderDayTabs.kt:440`). Ikke en klar fejl — rullerækken virker; afgøres ved telefon-testen.
 
 ## Fase 1b — kandidater (ejer #78; fire spor, disjunkte filer, fra `redesign` efter golden-optagelse)
