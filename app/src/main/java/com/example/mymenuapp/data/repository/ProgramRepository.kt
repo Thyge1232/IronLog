@@ -21,15 +21,17 @@ class ProgramRepository @Inject constructor(
 ) {
     val allPrograms: Flow<List<ProgramTemplate>> = programDao.getAllPrograms()
 
+    /** Null when the program row was deleted; the caller must stop saving rather than create a copy (#78). */
     suspend fun saveFullProgram(
         program: ProgramTemplate,
         daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
-    ): Pair<Long, List<Pair<Long, List<Long>>>> = withContext(ioDispatcher) {
+    ): Pair<Long, List<Pair<Long, List<Long>>>>? = withContext(ioDispatcher) {
         db.withTransaction {
-            val stored = program.id.takeIf { it > 0 }?.let { programDao.getProgramById(it) }
-            if (stored != null) {
+            val storedId = program.id.takeIf { it > 0 }
+            if (storedId != null) {
                 // createdAt is the list's sort key; a save must not reorder the program.
-                program.id to programDao.updateFullProgram(
+                val stored = programDao.getProgramById(storedId) ?: return@withTransaction null
+                storedId to programDao.updateFullProgram(
                     program.copy(createdAt = stored.createdAt),
                     daysWithSlots
                 )

@@ -18,6 +18,7 @@ import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
@@ -574,6 +575,24 @@ class ProgramBuilderViewModelTest {
     }
 
     @Test
+    fun `re-picking the preset a slot already has leaves no undo step`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
+        val canUndoBefore = viewModel.canUndo.value
+
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
+
+        assertEquals("a no-op preset pick must not change canUndo", canUndoBefore, viewModel.canUndo.value)
+        viewModel.undo()
+        assertEquals(
+            "one undo must reach the state before the real change, not stop on the no-op",
+            ProgressionPreset.BLOCK_DEFAULT,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+    }
+
+    @Test
     fun `strategy notes can be undone too`() {
         val dayId = addBlockDefaultExercise()
         val slotId = viewModel.uiState.value.days.first().exercises.first().id
@@ -744,7 +763,51 @@ class ProgramBuilderViewModelTest {
     }
 
     // ── autosave ────────────────────────────────────────────────────
-    // These two cover the ways autosave can damage a real program rather than protect it.
+    // These cover the ways autosave can damage a real program rather than protect it.
+
+    @Test
+    fun `autosave after a deletion writes nothing and stays stopped`() = runTest(testDispatcher) {
+        val saves = mutableListOf<Long>()
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            val id = firstArg<ProgramTemplate>().id
+            saves.add(id)
+            val days: List<Pair<*, *>> = secondArg()
+            // A real id with no row is what the repository reports for a deleted program.
+            if (id == 0L) 42L to days.map { 100L to emptyList<Long>() } else null
+        }
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        advanceUntilIdle()
+        assertEquals(42L, viewModel.uiState.value.originalProgramId)
+        saves.clear()
+
+        viewModel.setRestDaysPerRotation(2)
+        advanceUntilIdle()
+        viewModel.setRestDaysPerRotation(3)
+        advanceUntilIdle()
+
+        assertEquals("only the write that found the row gone", 1, saves.size)
+        assertEquals("no copy may be inserted for the deleted program", 0, saves.count { it == 0L })
+    }
+
+    @Test
+    fun `pressing save after the deletion is reported, not silently dropped`() = runTest(testDispatcher) {
+        coEvery { programRepository.saveFullProgram(any(), any()) } returns null
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        advanceUntilIdle()   // autosave is where the row is found to be gone
+
+        val events = mutableListOf<BuilderSnackbar>()
+        backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
+        viewModel.saveProgramFinal()
+        advanceUntilIdle()
+
+        assertTrue(
+            "the user must be told why nothing was written",
+            events.any { it.message.contains("no longer exists") }
+        )
+        coVerify(exactly = 1) { programRepository.saveFullProgram(any(), any()) }
+    }
 
     /** Drives the builder to a saved, non-draft program and returns every write made after that. */
     private suspend fun TestScope.savedProgramWrites(): MutableList<ProgramTemplate> {
