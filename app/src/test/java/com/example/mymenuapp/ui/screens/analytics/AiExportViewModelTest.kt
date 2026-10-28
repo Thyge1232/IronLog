@@ -1,13 +1,17 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import android.content.Context
+import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.withTransaction
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.ExerciseAggregate
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.WorkoutAggregate
 import com.example.mymenuapp.data.local.WorkoutDao
+import com.example.mymenuapp.data.local.WorkoutExerciseSetJoin
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
@@ -43,10 +47,16 @@ import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -57,10 +67,16 @@ class AiExportViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule(testDispatcher)
 
+    /** cacheDir er rigtig mappe her, så prompt-filen og CSV-filen kan tælles på disken. */
+    @get:Rule
+    val temporaryFolder = TemporaryFolder()
+
     private val analyticsRepository = mockk<AnalyticsRepository>(relaxed = true)
     private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
     private val userPrefsRepository = mockk<UserPreferencesRepository>(relaxed = true)
     private val promptEngine = mockk<AiReportEngine>(relaxed = true)
+    /** The real engine in the cache tests: a relaxed mock cannot promise a non-blank prompt. */
+    private val realEngine = AiReportEngine(Json { ignoreUnknownKeys = true })
     private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
     private val loggingRepository = mockk<LoggingRepository>(relaxed = true)
     private val targetRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
@@ -91,7 +107,8 @@ class AiExportViewModelTest {
         savedState: SavedStateHandle = SavedStateHandle(),
         savedExerciseIds: Set<Long> = emptySet(),
         workoutAggregates: List<WorkoutAggregate> = emptyList(),
-        timeSource: TimeSource = this.timeSource
+        timeSource: TimeSource = this.timeSource,
+        engine: AiReportEngine = promptEngine
     ) {
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
             UserPreferences(
@@ -104,12 +121,15 @@ class AiExportViewModelTest {
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
         every { exerciseRepository.allExercises } returns flowOf(emptyList())
         coEvery { analyticsRepository.getCompletedWorkoutsAggregated(any(), any()) } returns workoutAggregates
+        coEvery { analyticsRepository.getCompletedWorkoutDatesInRange(any(), any()) } returns emptyList()
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns emptyList()
         // Every Flow the init-time loadData() touches must be stubbed: a relaxed mock returns
         // a mock Flow, and .first() on it throws inside viewModelScope.launch.
         every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(savedExerciseIds)
+        every { context.cacheDir } returns temporaryFolder.root
 
         viewModel = AiExportViewModel(
-            analyticsRepository, exerciseRepository, userPrefsRepository, promptEngine,
+            analyticsRepository, exerciseRepository, userPrefsRepository, engine,
             trainingProgramRepository, loggingRepository, targetRepository, programDao,
             workoutDao, db, savedState, context, testDispatcher, testDispatcher, timeSource
         )
@@ -280,6 +300,85 @@ class AiExportViewModelTest {
 
         assertFalse(viewModel.uiState.value.showPrivacyDialog)
         assertTrue(emitted.isEmpty())
+    }
+
+    // ── prompt cache (R2-SEC-02) ────────────────────────────────────
+    // Prompten er træningshistorik i klartekst, så filen må først opstå efter samtykket.
+
+    private fun promptCacheFile() = File(temporaryFolder.root, "ironlog_prompt_latest.txt")
+
+    /** One logged session, so scheduleGeneration() actually calls the engine. */
+    private fun buildViewModelWithPrompt(hasSeenAiDisclaimer: Boolean) {
+        buildViewModel(
+            hasSeenAiDisclaimer = hasSeenAiDisclaimer,
+            workoutAggregates = listOf(
+                WorkoutAggregate(
+                    workout = PlannedWorkout(
+                        id = 100L,
+                        scheduledDate = LocalDate.of(2026, 2, 20),
+                        programId = 1L,
+                        dayId = 5L,
+                        dayType = null,
+                        isCompleted = true
+                    ),
+                    exercises = listOf(
+                        ExerciseAggregate(
+                            openPlannedExercise,
+                            listOf(
+                                SetInput(
+                                    plannedExerciseId = 11L,
+                                    setNumber = 1,
+                                    reps = 5,
+                                    rpe = 7.0f,
+                                    weight = 90.0,
+                                    volume = 450.0,
+                                    estimated1RM = 0.0,
+                                    isCompleted = true
+                                )
+                            )
+                        )
+                    )
+                )
+            ),
+            engine = realEngine
+        )
+        // scheduleGeneration() waits 300 ms to collect rapid taps; skip the wait.
+        testDispatcher.scheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `no prompt copy touches the disk before consent`() {
+        buildViewModelWithPrompt(hasSeenAiDisclaimer = false)
+
+        assertTrue(
+            "precondition: the engine produced a prompt",
+            viewModel.uiState.value.generatedPrompt.isNotBlank()
+        )
+        assertFalse(promptCacheFile().exists())
+        assertTrue(
+            "nothing may be written to the cache dir before consent",
+            temporaryFolder.root.listFiles().isNullOrEmpty()
+        )
+    }
+
+    @Test
+    fun `with consent the prompt copy is written to the cache`() {
+        buildViewModelWithPrompt(hasSeenAiDisclaimer = true)
+
+        val prompt = viewModel.uiState.value.generatedPrompt
+        assertTrue(prompt.isNotBlank())
+        assertTrue(promptCacheFile().exists())
+        assertEquals(prompt, promptCacheFile().readText())
+    }
+
+    @Test
+    fun `consent given after the prompt was generated still writes the copy`() {
+        buildViewModelWithPrompt(hasSeenAiDisclaimer = false)
+        assertFalse(promptCacheFile().exists())
+
+        viewModel.acceptPrivacy()
+
+        assertEquals(viewModel.uiState.value.generatedPrompt, promptCacheFile().readText())
     }
 
     // ── exercise selection ──────────────────────────────────────────
@@ -1029,5 +1128,135 @@ class AiExportViewModelTest {
         viewModel.applySelectedActions()
 
         coVerify(exactly = 1) { programDao.updateSlotSetsDirect(21L, 4) }
+    }
+}
+
+/** R2-SEC-02: kun CSV-eksporten i `cacheDir/exports` er eksponeret via file_paths.xml.
+ *  Testen bruger den rigtige provider, så en for snæver rod (CSV) eller en for bred rod (prompt) fejler her. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class AiExportCsvFileProviderTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule(testDispatcher)
+
+    private val analyticsRepository = mockk<AnalyticsRepository>(relaxed = true)
+    private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
+    private val userPrefsRepository = mockk<UserPreferencesRepository>(relaxed = true)
+    private val promptEngine = mockk<AiReportEngine>(relaxed = true)
+    private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
+    private val loggingRepository = mockk<LoggingRepository>(relaxed = true)
+    private val targetRepository = mockk<MuscleGroupTargetRepository>(relaxed = true)
+    private val programDao = mockk<ProgramDao>(relaxed = true)
+    private val workoutDao = mockk<WorkoutDao>(relaxed = true)
+    private val db = mockk<AppDatabase>(relaxed = true)
+
+    private lateinit var context: Context
+    private lateinit var viewModel: AiExportViewModel
+
+    private val today = LocalDate.of(2026, 3, 2)
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long =
+            today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+
+    private val loggedSet = WorkoutExerciseSetJoin(
+        workoutId = 1L,
+        scheduledDate = LocalDate.of(2026, 3, 2),
+        programId = 1L,
+        dayId = 1L,
+        dayType = null,
+        workoutCompleted = true,
+        sleepQuality = null,
+        lifeStress = null,
+        sessionFatigueRating = null,
+        bodyweightKg = null,
+        durationMinutes = null,
+        blockType = null,
+        weekInBlock = null,
+        sessionStartedAt = null,
+        exerciseId = 7L,
+        baseExerciseId = 7L,
+        workoutIdRef = 1L,
+        order = 0,
+        targetSets = 3,
+        targetReps = 5,
+        targetWeight = 100.0,
+        targetRpe = 7.0f,
+        exerciseNotes = null,
+        progressionStrategyJson = null,
+        nextSessionTargetWeight = null,
+        nextSessionTargetReps = null,
+        nextSessionTargetRpe = null,
+        consecutiveFailures = null,
+        setId = 1L,
+        setNumber = 1,
+        reps = 5,
+        rpe = 7.0f,
+        weight = 100.0,
+        setCompleted = true,
+        isAutoGenerated = false,
+        volume = 500.0,
+        estimated1RM = 0.0
+    )
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext<Context>()
+        every { userPrefsRepository.userPreferencesFlow } returns flowOf(
+            UserPreferences(startDate = null, nextWorkoutIndex = 0, hasSeenAiDisclaimer = true)
+        )
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
+        every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
+        every { exerciseRepository.allExercises } returns flowOf(emptyList())
+        every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(emptySet())
+        coEvery { analyticsRepository.getCompletedWorkoutsAggregated(any(), any()) } returns emptyList()
+        coEvery { analyticsRepository.getCompletedWorkoutDatesInRange(any(), any()) } returns emptyList()
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns emptyList()
+        every { analyticsRepository.exportWorkoutDataFlow(any(), any(), any()) } returns
+            flowOf(listOf(loggedSet))
+
+        viewModel = AiExportViewModel(
+            analyticsRepository, exerciseRepository, userPrefsRepository, promptEngine,
+            trainingProgramRepository, loggingRepository, targetRepository, programDao,
+            workoutDao, db, SavedStateHandle(), context, testDispatcher, testDispatcher, timeSource
+        )
+    }
+
+    @Test
+    fun `the CSV export still writes a cache file FileProvider can hand out`() {
+        viewModel.clearError()
+
+        viewModel.onShareCsvClicked()
+
+        val csv = File(File(context.cacheDir, "exports"), "ironlog_export_latest.csv")
+        assertTrue("the CSV must still be written to the app cache", csv.exists())
+        assertTrue(csv.readLines().first().startsWith("date,exercise,setNumber,"))
+        assertTrue(
+            "the logged set must survive into the CSV",
+            csv.readLines()[1].startsWith("2026-03-02,Ex7,1,")
+        )
+        assertNull(
+            "sharing must not fail: ${viewModel.uiState.value.errorMessage}",
+            viewModel.uiState.value.errorMessage
+        )
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", csv)
+        assertEquals("ironlog_export_latest.csv", uri.lastPathSegment)
+    }
+
+    @Test
+    fun `the prompt cache is not exposed through the provider`() {
+        val prompt = File(context.cacheDir, "ironlog_prompt_latest.txt")
+            .apply { writeText("2026-03-02 Back Squat 100 kg") }
+
+        assertThrows(
+            "prompt-cachen maa ikke kunne deles via FileProvider",
+            IllegalArgumentException::class.java
+        ) {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", prompt)
+        }
     }
 }
