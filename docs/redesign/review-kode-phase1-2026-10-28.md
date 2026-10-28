@@ -50,6 +50,9 @@
 - [LUKKET 2026-10-28 — `5d10892f`; PASS] `set-update-channel`: R2 STATE-04; 2 filer, 97 linjer, 3 tests.
 - [LUKKET 2026-10-28 — `c84eb61f`; PASS] `format-weight`: R2 BUG-07; 4 filer, 123 linjer, 6 tests (3 kontrafaktiske).
 - [LUKKET 2026-10-28 — `739df134`; PASS] `tests`: R2 TEST-01; 2 testfiler, 101 linjer; compile-fejl fanget af reviewer.
+- [LUKKET 2026-10-28 — `3dc91748`; PASS] `migration-seq`: R2 DATA-02/R1 TEST-01; 3 filer; test flyttet til Robolectric, seq=158 bevaret.
+- [LUKKET 2026-10-28 — `f5ec017d`; PASS] `builder-collectors`: R2 STATE-06; 6 filer, 242 linjer; reviewer rettede filslut + fixture.
+- [LUKKET 2026-10-28 — `39978cf0`; PASS] `toggle-error`: R1 STATE-01; 3 filer, 57 linjer; én snackbar.
 
 ## Kandidater fra reviews (bygges i fase 2)
 
