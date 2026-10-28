@@ -286,7 +286,7 @@ class ProgressScreenScreenshotTest {
 
         compose.onNodeWithText("Overhead Press").assertExists()
         compose.onNodeWithContentDescription("No e1RM for Overhead Press").assertExists()
-        compose.onNodeWithText("0 kg").assertDoesNotExist()
+        compose.onNodeWithText("—").assertExists()
     }
 
     @Test
