@@ -153,6 +153,25 @@ class BackupScreenTest {
         compose.onNodeWithText("27 Oct 2026 19:30", substring = true).assertExists()
     }
 
+    /** A foreign file name carries no export time; the dialog must not invent one. */
+    @Test
+    fun `restore dialog shows only the file name when it has no export stamp`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                RestoreConfirmDialog(
+                    fileName = "my-backup.json",
+                    exportedAtLabel = null,
+                    onConfirm = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("File: my-backup.json", substring = true).assertExists()
+        compose.onAllNodesWithText("Exported", substring = true).assertCountEquals(0)
+    }
+
     /** B12-04: the Restore card names the danger in words, not only in red. */
     @Test
     fun `restore card states that it overwrites current data`() {
