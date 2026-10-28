@@ -6,9 +6,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -208,6 +211,48 @@ class IndustrialStepperTest {
         increase.performTouchInput { up() }
         compose.mainClock.advanceTimeByFrame()
         assertEquals("slip efter gentagelse maa ikke give et ekstra trin", held, value.intValue)
+    }
+
+    private fun showStepperCard(increaseEnabled: Boolean = true): androidx.compose.runtime.MutableIntState {
+        val value = mutableIntStateOf(0)
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    IndustrialStepperCard(
+                        label = "Step",
+                        value = value.intValue.toString(),
+                        onDecrease = { value.intValue-- },
+                        onIncrease = { value.intValue++ },
+                        increaseEnabled = increaseEnabled
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        return value
+    }
+
+    @Test
+    fun `semantisk klik paa plus og minus aendrer vaerdien`() {
+        val value = showStepperCard()
+        val increase = compose.onNodeWithContentDescription("Increase Step")
+        val decrease = compose.onNodeWithContentDescription("Decrease Step")
+        increase.assertHasClickAction()
+        decrease.assertHasClickAction()
+
+        increase.performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertEquals("TalkBack-tryk paa plus skal give praecis et trin", 1, value.intValue)
+
+        decrease.performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        assertEquals("TalkBack-tryk paa minus skal give praecis et trin tilbage", 0, value.intValue)
+    }
+
+    @Test
+    fun `deaktiveret knap har ingen klik-handling`() {
+        showStepperCard(increaseEnabled = false)
+        compose.onNodeWithContentDescription("Increase Step").assertHasNoClickAction()
     }
 }
 
