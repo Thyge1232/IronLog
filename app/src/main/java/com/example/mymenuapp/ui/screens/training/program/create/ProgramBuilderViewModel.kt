@@ -14,6 +14,8 @@ import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.volume.CyclePlan
@@ -104,6 +106,8 @@ class ProgramBuilderViewModel @Inject constructor(
 
     private var nameEditOpen = false
     private var isSupplierEditSessionActive = false
+    /** Stepperens mål for sessionen: et back-off-slot tælles i back-offs, ikke i topsættet. */
+    private var supplierStepperEditsBackoffs = false
     /** Set once a save finds the program row gone; autosave must not recreate it (#78). */
     private var programDeletedDuringEdit = false
 
@@ -909,86 +913,102 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     private suspend fun performSave(): Long? = saveMutex.withLock {
-        withContext(ioDispatcher) {
-            val stateAtSave = _uiState.value
-            val storedId = stateAtSave.originalProgramId ?: stateAtSave.draftProgramId
+        // NonCancellable: a save that reached the database must still hand its ids back to state.
+        val outcome = withContext(NonCancellable + ioDispatcher) { writeProgram() }
+        if (outcome == null) {
+            programDeletedDuringEdit = true
+            return@withLock null
+        }
+        // Main thread: the undo stack is not thread-safe against pushUndo/undo.
+        withContext(NonCancellable) { applySaveOutcome(outcome) }
+        outcome.programId
+    }
 
-            val daysWithSlots = stateAtSave.days.mapIndexed { index, dayDraft ->
-                val dayIdToSave = if (dayDraft.id < 0) 0L else dayDraft.id
-                WorkoutDayTemplate(
-                    id = dayIdToSave,
-                    programId = storedId ?: 0L,
-                    name = dayDraft.name,
-                    orderIndex = index,
-                    isRestDay = dayDraft.isRestDay
-                ) to dayDraft.exercises.mapIndexed { slotIndex, exDraft ->
-                    exDraft.toExerciseSlot(
-                        json, slotIndex, stateAtSave.blockType, stateAtSave.weekInBlock
-                    )
+    private data class SaveOutcome(
+        val programId: Long,
+        val dayIdMap: Map<Long, Long>,
+        val slotIdMap: Map<Long, Long>
+    )
+
+    /** Database half of a save; the caller applies the ids on main. */
+    private suspend fun writeProgram(): SaveOutcome? {
+        val stateAtSave = _uiState.value
+        val storedId = stateAtSave.originalProgramId ?: stateAtSave.draftProgramId
+
+        val daysWithSlots = stateAtSave.days.mapIndexed { index, dayDraft ->
+            val dayIdToSave = if (dayDraft.id < 0) 0L else dayDraft.id
+            WorkoutDayTemplate(
+                id = dayIdToSave,
+                programId = storedId ?: 0L,
+                name = dayDraft.name,
+                orderIndex = index,
+                isRestDay = dayDraft.isRestDay
+            ) to dayDraft.exercises.mapIndexed { slotIndex, exDraft ->
+                exDraft.toExerciseSlot(
+                    json, slotIndex, stateAtSave.blockType, stateAtSave.weekInBlock
+                )
+            }
+        }
+
+        val existingProgram = storedId?.let { repository.getProgramById(it) }
+
+        val program = ProgramTemplate(
+            id = storedId ?: 0L,
+            name = stateAtSave.programName,
+            isDraft = false,
+            isActive = existingProgram?.isActive ?: stateAtSave.originalIsActive,
+            currentWeek = stateAtSave.currentWeek,
+            weekInBlock = stateAtSave.weekInBlock,
+            blockType = stateAtSave.blockType.name,
+            progressionScheme = stateAtSave.progressionScheme,
+            autoSyncTargets = stateAtSave.autoSyncTargets,
+            restDaysPerRotation = stateAtSave.restDaysPerRotation
+        )
+
+        val saved = withContext(NonCancellable) {
+            repository.saveFullProgram(program, daysWithSlots)?.also { result ->
+                _uiState.update { current ->
+                    if (current.originalProgramId == null) {
+                        current.copy(originalProgramId = result.first, draftProgramId = null)
+                    } else current
                 }
             }
+        } ?: return null
 
-            val existingProgram = storedId?.let { repository.getProgramById(it) }
+        val dayIdMap = mutableMapOf<Long, Long>()
+        val slotIdMap = mutableMapOf<Long, Long>()
 
-            val program = ProgramTemplate(
-                id = storedId ?: 0L,
-                name = stateAtSave.programName,
-                isDraft = false,
-                isActive = existingProgram?.isActive ?: stateAtSave.originalIsActive,
-                currentWeek = stateAtSave.currentWeek,
-                weekInBlock = stateAtSave.weekInBlock,
-                blockType = stateAtSave.blockType.name,
-                progressionScheme = stateAtSave.progressionScheme,
-                autoSyncTargets = stateAtSave.autoSyncTargets,
-                restDaysPerRotation = stateAtSave.restDaysPerRotation
+        stateAtSave.days.forEachIndexed { dIndex, draftDay ->
+            val realDayId = saved.second[dIndex].first
+            if (realDayId > 0 && draftDay.id != realDayId) dayIdMap[draftDay.id] = realDayId
+
+            draftDay.exercises.forEachIndexed { sIndex, draftSlot ->
+                val realSlotId = saved.second[dIndex].second.getOrNull(sIndex) ?: 0L
+                if (realSlotId > 0 && draftSlot.id != realSlotId) slotIdMap[draftSlot.id] = realSlotId
+            }
+        }
+
+        return SaveOutcome(saved.first, dayIdMap, slotIdMap)
+    }
+
+    private fun applySaveOutcome(outcome: SaveOutcome) {
+        val hasRemap = outcome.dayIdMap.isNotEmpty() || outcome.slotIdMap.isNotEmpty()
+        _uiState.update { currentState ->
+            if (!hasRemap) currentState
+            else currentState.copy(
+                days = remapDays(currentState.days, outcome.dayIdMap, outcome.slotIdMap),
+                expandedDayId = currentState.expandedDayId?.let { outcome.dayIdMap[it] ?: it },
+                activeInput = currentState.activeInput?.remapped(outcome.dayIdMap, outcome.slotIdMap)
             )
-
-            val (savedProgramId, generatedIds) = withContext(NonCancellable) {
-                val result = repository.saveFullProgram(program, daysWithSlots)
-                if (result == null) {
-                    programDeletedDuringEdit = true
-                } else {
-                    _uiState.update { current ->
-                        if (current.originalProgramId == null) {
-                            current.copy(originalProgramId = result.first, draftProgramId = null)
-                        } else current
-                    }
-                }
-                result
-            } ?: return@withContext null
-
-            val dayIdMap = mutableMapOf<Long, Long>()
-            val slotIdMap = mutableMapOf<Long, Long>()
-
-            stateAtSave.days.forEachIndexed { dIndex, draftDay ->
-                val realDayId = generatedIds[dIndex].first
-                if (realDayId > 0 && draftDay.id != realDayId) dayIdMap[draftDay.id] = realDayId
-
-                draftDay.exercises.forEachIndexed { sIndex, draftSlot ->
-                    val realSlotId = generatedIds[dIndex].second.getOrNull(sIndex) ?: 0L
-                    if (realSlotId > 0 && draftSlot.id != realSlotId) slotIdMap[draftSlot.id] = realSlotId
-                }
-            }
-
-            if (dayIdMap.isNotEmpty() || slotIdMap.isNotEmpty()) {
-                _uiState.update { currentState ->
-                    currentState.copy(
-                        days = remapDays(currentState.days, dayIdMap, slotIdMap),
-                        expandedDayId = currentState.expandedDayId?.let { dayIdMap[it] ?: it },
-                        activeInput = currentState.activeInput?.remapped(dayIdMap, slotIdMap)
-                    )
-                }
-                remapUndoSnapshots(dayIdMap, slotIdMap)
-                _deleteConfirmDayId.update { it?.let { id -> dayIdMap[id] ?: id } }
-                _pendingRpeCustom.update { pending ->
-                    pending?.copy(
-                        dayId = dayIdMap[pending.dayId] ?: pending.dayId,
-                        slotId = slotIdMap[pending.slotId] ?: pending.slotId
-                    )
-                }
-            }
-
-            savedProgramId
+        }
+        if (!hasRemap) return
+        remapUndoSnapshots(outcome.dayIdMap, outcome.slotIdMap)
+        _deleteConfirmDayId.update { it?.let { id -> outcome.dayIdMap[id] ?: id } }
+        _pendingRpeCustom.update { pending ->
+            pending?.copy(
+                dayId = outcome.dayIdMap[pending.dayId] ?: pending.dayId,
+                slotId = outcome.slotIdMap[pending.slotId] ?: pending.slotId
+            )
         }
     }
 
@@ -1008,7 +1028,8 @@ class ProgramBuilderViewModel @Inject constructor(
     private fun ActiveInputTarget.remapped(dayIdMap: Map<Long, Long>, slotIdMap: Map<Long, Long>) =
         copy(dayId = dayIdMap[dayId] ?: dayId, slotId = slotIdMap[slotId] ?: slotId)
 
-    /** Snapshots taken before a save still carry the temporary ids the save replaced. */
+    /** Snapshots taken before a save still carry the temporary ids the save replaced.
+     *  Main thread only: [undoStack] is an ArrayDeque and must not be touched from IO. */
     private fun remapUndoSnapshots(dayIdMap: Map<Long, Long>, slotIdMap: Map<Long, Long>) {
         for (index in undoStack.indices) {
             val snapshot = undoStack[index]
@@ -1067,6 +1088,7 @@ class ProgramBuilderViewModel @Inject constructor(
     override fun finishSupplierEditSession() {
         if (isSupplierEditSessionActive) {
             isSupplierEditSessionActive = false
+            supplierStepperEditsBackoffs = false
             finalizeUndo()
         }
     }
@@ -1080,10 +1102,34 @@ class ProgramBuilderViewModel @Inject constructor(
         if (!isSupplierEditSessionActive) {
             pushUndo()
             isSupplierEditSessionActive = true
+            supplierStepperEditsBackoffs = _uiState.value.days
+                .firstOrNull { it.id == dayId }
+                ?.exercises?.firstOrNull { it.id == slotId }
+                ?.let(::isBackoffSlot) == true
         }
         updateExerciseSlot(dayId, slotId) { slot ->
-            slot.copy(sets = clamped.toString())
+            if (supplierStepperEditsBackoffs) slot.withBackoffCount(clamped)
+            else slot.copy(sets = clamped.toString())
         }
+    }
+
+    private fun isBackoffSlot(slot: ExerciseSlotDraft): Boolean =
+        ProgressionEngine.producesBackoffs(parseStrategy(json, slot.progressionStrategyJson))
+
+    /** Back-offs hold the top set at one; the stepper's total therefore edits their count. */
+    private fun ExerciseSlotDraft.withBackoffCount(totalSets: Int): ExerciseSlotDraft {
+        val strategy = parseStrategy(json, progressionStrategyJson) as? ProgressionStrategy.RpeAuto
+            ?: return copy(sets = totalSets.toString())
+        // Under tærsklen tæller topsættet ikke, så det samlede tal ER back-off-antallet (G2-port).
+        val topCounts = strategy.targetRpe >= HardSetConstants.RPE_THRESHOLD
+        val backoffs = (totalSets - if (topCounts) 1 else 0).coerceAtLeast(0)
+        return copy(
+            progressionPreset = ProgressionPreset.CUSTOM,
+            progressionStrategyJson = json.encodeToString(
+                ProgressionStrategy.serializer(),
+                strategy.copy(backoffSetCount = backoffs)
+            )
+        )
     }
 
     override fun onSave() = saveProgramFinal()

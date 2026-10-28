@@ -6,9 +6,6 @@ import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
-import com.example.mymenuapp.domain.BlockType
-import com.example.mymenuapp.domain.ProgressionPreset
-import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -16,11 +13,17 @@ import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.volume.CyclePlan
+import com.example.mymenuapp.domain.volume.PlannedVolumeCalculator
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -287,6 +290,13 @@ class ProgramBuilderViewModelTest {
     private fun setsOfFirstSlot(): String =
         viewModel.uiState.value.days.first().exercises.first().sets
 
+    private suspend fun plannedChestSets(): Int =
+        PlannedVolumeCalculator.computeLedger(
+            viewModel.programInputs.first(),
+            mapOf(MuscleGroup.CHEST to 10),
+            CyclePlan.cycle.first()
+        ).first { it.muscle == MuscleGroup.CHEST }.planned
+
     private fun doubleProgressionOfFirstSlot(): ProgressionStrategy.DoubleProgression =
         json.decodeFromString<ProgressionStrategy>(
             viewModel.uiState.value.days.first().exercises.first().progressionStrategyJson!!
@@ -401,6 +411,40 @@ class ProgramBuilderViewModelTest {
         viewModel.updatePeriodization(BlockType.PEAK, "RPE-based", weekInBlock = 2)
 
         assertEquals("5", setsOfFirstSlot())
+    }
+
+    // ── cockpit-stepperen skriver der, hvor planen læses ────────────
+
+    @Test
+    fun `the cockpit stepper changes a back-off slot's planned sets`() = runTest(testDispatcher) {
+        viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 1)
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        assertEquals("1 top + 2 back-offs", 3, plannedChestSets())
+
+        viewModel.updateSlotSets(dayId, slotId, 4)
+
+        val strategy = json.decodeFromString<ProgressionStrategy>(
+            viewModel.uiState.value.days.first().exercises.first().progressionStrategyJson!!
+        ) as ProgressionStrategy.RpeAuto
+        assertEquals(3, strategy.backoffSetCount)
+        assertEquals("the top set stays one; the extra sets are back-offs", "1", setsOfFirstSlot())
+        assertEquals(4, plannedChestSets())
+    }
+
+    @Test
+    fun `the cockpit stepper writes the sets column when the slot has no back-offs`() {
+        viewModel.updatePeriodization(BlockType.PEAK, "RPE-based", weekInBlock = 1) // no back-offs
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+
+        viewModel.updateSlotSets(dayId, slotId, 5)
+
+        assertEquals("5", setsOfFirstSlot())
+        val strategy = json.decodeFromString<ProgressionStrategy>(
+            viewModel.uiState.value.days.first().exercises.first().progressionStrategyJson!!
+        ) as ProgressionStrategy.RpeAuto
+        assertEquals(0, strategy.backoffSetCount)
     }
 
     // ── a failed save offers a retry that knows what to repeat ──────
@@ -994,6 +1038,54 @@ class ProgramBuilderViewModelTest {
         val restored = payloads.last().single()
         assertTrue("a temporary id would make the save insert a duplicate", restored.first.id > 0)
         assertTrue(restored.second.all { it.id > 0 })
+    }
+
+    @Test
+    fun `undo while a save is in flight leaves no temporary ids behind`() = runTest(testDispatcher) {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        var nextDayId = 100L
+        var nextSlotId = 200L
+        var firstSave = true
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            if (firstSave) {
+                firstSave = false
+                entered.complete(Unit)
+                release.await()
+            }
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            42L to days.map { (day, slots) ->
+                (day.id.takeIf { it > 0 } ?: nextDayId++) to slots.map { slot ->
+                    slot.id.takeIf { it > 0 } ?: nextSlotId++
+                }
+            }
+        }
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 7L, name = "Bench Press"),
+            Exercise(id = 8L, name = "Incline Press")
+        )
+
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        val tempDayId = viewModel.uiState.value.days.single().id
+        viewModel.onExercisesBatchSelected(tempDayId, listOf(7L))
+        runCurrent()
+        viewModel.onExercisesBatchSelected(tempDayId, listOf(8L))
+        runCurrent()
+
+        viewModel.saveProgramFinal()
+        assertTrue("the save must be inside the repository before undo runs", entered.isCompleted)
+
+        viewModel.undo()          // mutates the snapshot stack while the save holds the id maps
+        release.complete(Unit)    // the save now applies its ids; undo's own autosave follows
+        advanceUntilIdle()
+
+        val restored = viewModel.uiState.value.days.single()
+        assertEquals(100L, restored.id)
+        assertEquals(listOf(200L), restored.exercises.map { it.id })
+
+        viewModel.undo()          // an unremapped snapshot would bring a temporary day id back
+        assertEquals(100L, viewModel.uiState.value.days.single().id)
     }
 
     @Test

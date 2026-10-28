@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.DayInput
@@ -9,6 +10,7 @@ import com.example.mymenuapp.domain.volume.PlannedVolumeCalculator
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.SlotInput
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
+import com.example.mymenuapp.ui.screens.training.volume.withoutEmptyDays
 
 internal data class VolumeSummary(
     val rows: List<LedgerRow>,
@@ -26,22 +28,21 @@ internal fun buildVolumeSummary(
 ): VolumeSummary {
     val inputs = ProgramVolumeInputs(
         // Tomme dage er ikke træningsdage; en tom hviledag tæller i rotationen.
-        days = days.filter { it.isRestDay || it.exercises.isNotEmpty() }.mapIndexed { i, d ->
-            DayInput(d.id, d.name, i, isRestDay = d.isRestDay)
-        },
+        days = days.mapIndexed { i, d -> DayInput(d.id, d.name, i, isRestDay = d.isRestDay) },
         slots = days.flatMap { d -> d.exercises.map { s ->
             SlotInput(
                 slotId = s.id, exerciseId = s.exerciseId, exerciseName = s.exerciseName,
                 primaryMuscles = s.primaryMuscles,
                 strategyJson = s.progressionStrategyJson, rpe = s.rpe,
-                declaredSets = s.sets.toIntOrNull() ?: 0, dayId = d.id
+                declaredSets = s.sets.toIntOrNull() ?: 0, dayId = d.id,
+                followsWeekConfig = s.progressionPreset == ProgressionPreset.BLOCK_DEFAULT
             )
         } },
         restDaysPerRotation = restDaysRaw,
         blockType = week.block,
         weekInBlock = week.weekInBlock,
         hiddenMuscles = hidden
-    )
+    ).withoutEmptyDays()
     val ledger = PlannedVolumeCalculator.computeLedger(inputs, rawBaselines, week)
     // Samme inputs som rotationsfaktoren; etiket og regnestykke må ikke skride fra hinanden.
     val trainingDays = inputs.trainingDaysPerRotation

@@ -334,7 +334,8 @@ internal fun ProgramBuilderUiState.toProgramVolumeInputs(): ProgramVolumeInputs 
             slotId = s.id, exerciseId = s.exerciseId, exerciseName = s.exerciseName,
             primaryMuscles = s.primaryMuscles,
             strategyJson = s.progressionStrategyJson, rpe = s.rpe,
-            declaredSets = s.sets.toIntOrNull() ?: 0, dayId = d.id
+            declaredSets = s.sets.toIntOrNull() ?: 0, dayId = d.id,
+            followsWeekConfig = s.progressionPreset == ProgressionPreset.BLOCK_DEFAULT
         ) } },
         restDaysPerRotation = restDaysPerRotation,
         blockType = blockType, weekInBlock = weekInBlock,
