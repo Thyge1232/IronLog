@@ -162,7 +162,7 @@ class AnalyticsRepository @Inject constructor(
         start: LocalDate,
         end: LocalDate
     ): List<Pair<Long, Int>> = withContext(ioDispatcher) {
-        analyticsDao.getExerciseFrequenciesInPeriod(start, end)
+        analyticsDao.getExerciseFrequenciesInPeriod(start, end, IMPORT_CUTOFF)
             .map { it.exerciseId to it.sessionCount }
     }
 
@@ -191,7 +191,7 @@ class AnalyticsRepository @Inject constructor(
 
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
         val startDate = LocalDate.now().minusWeeks(weeks.toLong())
-        return analyticsDao.getCompletedSetsSince(exerciseId, startDate)
+        return analyticsDao.getCompletedSetsSince(exerciseId, startDate, IMPORT_CUTOFF)
             .map { it.toSession1RMPoints() }.flowOn(ioDispatcher)
     }
 
@@ -256,7 +256,7 @@ class AnalyticsRepository @Inject constructor(
         weekEnd: LocalDate = weekStart.plusDays(6)
     ): Flow<List<MuscleVolumeStats>> {
         // 🔥 Eliminerer combine med allExercises. SQL JOIN'et håndterer relationen.
-        return analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd).map { sets ->
+        return analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd, IMPORT_CUTOFF).map { sets ->
             val accumulator = mutableMapOf<MuscleGroup, MuscleStatsAccumulator>()
 
             sets.forEach { set ->
@@ -314,7 +314,8 @@ class AnalyticsRepository @Inject constructor(
             exerciseIds = exerciseIds.toList(),
             start = start,
             end = end,
-            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
+            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING,
+            legacyCutoff = IMPORT_CUTOFF
         )
             .groupBy { it.exerciseId }
             .mapValues { (_, rows) ->
@@ -339,7 +340,8 @@ class AnalyticsRepository @Inject constructor(
             exerciseIds = ids,
             start = LocalDate.of(2000, 1, 1),
             end = LocalDate.now(),
-            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
+            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING,
+            legacyCutoff = IMPORT_CUTOFF
         ).map {
             PrCalculator.SetRow(
                 exerciseId = it.exerciseId,
@@ -367,7 +369,7 @@ class AnalyticsRepository @Inject constructor(
     /** Completed sets with the RPE they were programmed at, resolved here via
      *  `ProgressionEngine.targetRpeForSet` from the slot's strategy and the set's position. */
     fun getRpeSamples(start: LocalDate, end: LocalDate): Flow<List<RpeSample>> =
-        analyticsDao.getRpeAdherenceRows(start, end)
+        analyticsDao.getRpeAdherenceRows(start, end, IMPORT_CUTOFF)
             .map { rows ->
                 rows.map { row ->
                     val strategy = parseStrategy(row.progressionStrategyJson)
@@ -437,7 +439,7 @@ class AnalyticsRepository @Inject constructor(
     suspend fun getRawPrSetsForExercises(exerciseIds: List<Long>): List<RawPrSet> =
         withContext(ioDispatcher) {
             if (exerciseIds.isEmpty()) emptyList()
-            else analyticsDao.getRawPrSetsForExercises(exerciseIds)
+            else analyticsDao.getRawPrSetsForExercises(exerciseIds, IMPORT_CUTOFF)
         }
 
 }

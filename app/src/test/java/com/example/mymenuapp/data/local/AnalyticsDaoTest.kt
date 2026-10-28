@@ -1,0 +1,156 @@
+package com.example.mymenuapp.data.local
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.SetInput
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+
+/** Statistics may only count sessions the lifter actually finished. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class AnalyticsDaoTest {
+
+    private lateinit var db: AppDatabase
+    private lateinit var dao: AnalyticsDao
+
+    private val start = LocalDate.of(2026, 3, 1)
+    private val end = LocalDate.of(2026, 3, 31)
+    private val cutoff = LocalDate.of(2026, 1, 1)
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        dao = db.analyticsDao()
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    private suspend fun benchPress(): Long =
+        db.exerciseDao().insertExercise(Exercise(name = "Bench Press"))
+
+    private suspend fun session(
+        exerciseId: Long,
+        date: LocalDate,
+        isCompleted: Boolean,
+        weight: Double
+    ) {
+        val workoutId = db.workoutDao().insertWorkout(
+            PlannedWorkout(
+                scheduledDate = date,
+                programId = 1L,
+                dayId = 1L,
+                isCompleted = isCompleted
+            )
+        )
+        val plannedExerciseId = db.workoutDao().insertExercise(
+            PlannedExercise(
+                exerciseId = exerciseId,
+                workoutId = workoutId,
+                order = 0,
+                targetSets = 1,
+                targetReps = 5
+            )
+        )
+        db.workoutDao().insertSetRaw(
+            SetInput(
+                plannedExerciseId = plannedExerciseId,
+                setNumber = 1,
+                reps = 5,
+                rpe = 8f,
+                weight = weight,
+                isCompleted = true,
+                volume = weight * 5,
+                estimated1RM = weight
+            )
+        )
+    }
+
+    @Test
+    fun `an unfinished session does not feed set statistics`() = runTest {
+        val exerciseId = benchPress()
+        session(exerciseId, LocalDate.of(2026, 3, 10), isCompleted = true, weight = 100.0)
+        session(exerciseId, LocalDate.of(2026, 3, 11), isCompleted = false, weight = 200.0)
+
+        val sets = dao.getCompletedSetsForPeriod(start, end, cutoff).first()
+
+        assertEquals(1, sets.size)
+        assertEquals(100.0, sets.single().volume / 5.0, 0.001)
+    }
+
+    @Test
+    fun `an unfinished session does not feed RPE adherence`() = runTest {
+        val exerciseId = benchPress()
+        session(exerciseId, LocalDate.of(2026, 3, 10), isCompleted = true, weight = 100.0)
+        session(exerciseId, LocalDate.of(2026, 3, 11), isCompleted = false, weight = 200.0)
+
+        val rows = dao.getRpeAdherenceRows(start, end, cutoff).first()
+
+        assertEquals(1, rows.size)
+        assertEquals(LocalDate.of(2026, 3, 10), rows.single().scheduledDate)
+    }
+
+    @Test
+    fun `an unfinished session does not feed PR candidates`() = runTest {
+        val exerciseId = benchPress()
+        session(exerciseId, LocalDate.of(2026, 3, 10), isCompleted = true, weight = 100.0)
+        session(exerciseId, LocalDate.of(2026, 3, 11), isCompleted = false, weight = 200.0)
+
+        val candidates = dao.getExtended1RMCandidates(
+            exerciseIds = listOf(exerciseId),
+            start = start,
+            end = end,
+            repCeiling = 12,
+            legacyCutoff = cutoff
+        )
+
+        assertEquals(1, candidates.size)
+        assertEquals(100.0, candidates.single().maxWeight, 0.001)
+    }
+
+    @Test
+    fun `an unfinished session does not feed key lift sets or the exercise list`() = runTest {
+        val exerciseId = benchPress()
+        session(exerciseId, LocalDate.of(2026, 3, 10), isCompleted = true, weight = 100.0)
+        session(exerciseId, LocalDate.of(2026, 3, 11), isCompleted = false, weight = 200.0)
+
+        val history = dao.getCompletedSetsSince(exerciseId, start, cutoff).first()
+        val rawPrSets = dao.getRawPrSetsForExercises(listOf(exerciseId), cutoff)
+        val frequencies = dao.getExerciseFrequenciesInPeriod(start, end, cutoff)
+
+        assertEquals(1, history.size)
+        assertEquals(100.0, history.single().weight, 0.001)
+        assertEquals(1, rawPrSets.size)
+        assertEquals(100.0, rawPrSets.single().weight, 0.001)
+        assertEquals(1, frequencies.single().sessionCount)
+    }
+
+    @Test
+    fun `history before the import cutoff survives without a completed flag`() = runTest {
+        val importCutoff = LocalDate.of(2026, 4, 23)
+        val exerciseId = benchPress()
+        session(exerciseId, LocalDate.of(2026, 3, 10), isCompleted = false, weight = 90.0)
+
+        val sets = dao.getCompletedSetsForPeriod(start, end, importCutoff).first()
+
+        assertEquals(1, sets.size)
+    }
+}

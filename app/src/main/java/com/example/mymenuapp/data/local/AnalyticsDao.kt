@@ -26,11 +26,13 @@ interface AnalyticsDao {
       AND pw.scheduledDate <= :endDate
       AND s.isCompleted = 1
       AND pe.isDeleted = 0
+      AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
     """
     )
     fun getCompletedSetsForPeriod(
         startDate: LocalDate,
-        endDate: LocalDate
+        endDate: LocalDate,
+        legacyCutoff: LocalDate
     ): Flow<List<SetForMuscleStats>>
 
 
@@ -48,13 +50,15 @@ interface AnalyticsDao {
     WHERE w.scheduledDate BETWEEN :start AND :end
       AND s.isCompleted = 1
       AND e.isDeleted = 0
+      AND (w.scheduledDate < :legacyCutoff OR w.isCompleted = 1)
     GROUP BY e.exerciseId
     ORDER BY sessionCount DESC
     """
     )
     suspend fun getExerciseFrequenciesInPeriod(
         start: LocalDate,
-        end: LocalDate
+        end: LocalDate,
+        legacyCutoff: LocalDate
     ): List<ExerciseFrequency>
 
     @Query(
@@ -124,10 +128,15 @@ interface AnalyticsDao {
     WHERE pw.scheduledDate BETWEEN :start AND :end
       AND s.isCompleted = 1
       AND pe.isDeleted = 0
+      AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
     ORDER BY pw.scheduledDate ASC
 """
     )
-    fun getRpeAdherenceRows(start: LocalDate, end: LocalDate): Flow<List<RpeAdherenceRow>>
+    fun getRpeAdherenceRows(
+        start: LocalDate,
+        end: LocalDate,
+        legacyCutoff: LocalDate
+    ): Flow<List<RpeAdherenceRow>>
 
     data class CompletedSessionDay(
         val scheduledDate: LocalDate,
@@ -181,6 +190,7 @@ interface AnalyticsDao {
       AND pe.isDeleted = 0
       AND s.weight > 0
       AND s.reps BETWEEN 1 AND :repCeiling
+      AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
     GROUP BY pw.scheduledDate, pe.exerciseId, s.reps, s.rpe
     ORDER BY pw.scheduledDate ASC
     """
@@ -189,7 +199,8 @@ interface AnalyticsDao {
         exerciseIds: List<Long>,
         start: LocalDate,
         end: LocalDate,
-        repCeiling: Int
+        repCeiling: Int,
+        legacyCutoff: LocalDate
     ): List<ExerciseDateCandidate>
 
     @Query(
@@ -376,10 +387,15 @@ JOIN planned_exercises pe ON s.plannedExerciseId = pe.id AND pe.isDeleted = 0
 JOIN planned_workouts pw ON pe.workoutId = pw.id
 WHERE pe.exerciseId = :exerciseId AND pw.scheduledDate >= :startDate
 AND s.weight > 0 AND s.reps > 0 AND s.isCompleted = 1
+AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
 ORDER BY pw.scheduledDate ASC
 """
     )
-    fun getCompletedSetsSince(exerciseId: Long, startDate: LocalDate): Flow<List<DailyRawSet>>
+    fun getCompletedSetsSince(
+        exerciseId: Long,
+        startDate: LocalDate,
+        legacyCutoff: LocalDate
+    ): Flow<List<DailyRawSet>>
 
     // AVG collapses same-day weigh-ins. No isCompleted filter: a weigh-in is often a rest day.
     @Query(
@@ -439,10 +455,14 @@ ORDER BY pw.scheduledDate ASC
       AND s.weight > 0
       AND s.reps > 0
       AND pe.isDeleted = 0
+      AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
     ORDER BY s.reps ASC, s.weight DESC, pw.scheduledDate DESC
     """
     )
-    suspend fun getRawPrSetsForExercises(exerciseIds: List<Long>): List<RawPrSet>
+    suspend fun getRawPrSetsForExercises(
+        exerciseIds: List<Long>,
+        legacyCutoff: LocalDate
+    ): List<RawPrSet>
 }
 
 data class BlockSetRow(
