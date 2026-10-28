@@ -426,4 +426,44 @@ class WorkoutSessionScreenshotTest {
         state = perSidePageState,
         expandedClientId = "ex_squat_per_side"
     )
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `workout session collapsed large font light`() = capture(
+        "workout-session-collapsed-large-font-light",
+        dark = false,
+        state = activePageState,
+        expandedClientId = null,
+        collapseCardNamed = "Squat"
+    )
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `workout session collapsed large font dark`() = capture(
+        "workout-session-collapsed-large-font-dark",
+        dark = true,
+        state = activePageState,
+        expandedClientId = null,
+        collapseCardNamed = "Squat"
+    )
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `workout session collapsed 2x light`() = capture(
+        "workout-session-collapsed-2x-light",
+        dark = false,
+        state = activePageState,
+        expandedClientId = null,
+        collapseCardNamed = "Squat"
+    )
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `workout session collapsed 2x dark`() = capture(
+        "workout-session-collapsed-2x-dark",
+        dark = true,
+        state = activePageState,
+        expandedClientId = null,
+        collapseCardNamed = "Squat"
+    )
 }

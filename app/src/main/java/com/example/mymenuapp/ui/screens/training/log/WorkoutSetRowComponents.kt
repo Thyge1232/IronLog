@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -176,7 +176,7 @@ fun UnifiedSetRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(SetRowHeight),
+            .heightIn(min = SetRowHeight),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -229,7 +229,7 @@ fun UnifiedSetRow(
             adjustType = AdjustType.WEIGHT,
             fallbackText = weightText,
             isCompleted = isCompleted,
-            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+            modifier = Modifier.weight(1f).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
             step = weightIncrement,
             targetValue = targetWeight,
             isReadOnly = isReadOnly,
@@ -244,7 +244,7 @@ fun UnifiedSetRow(
             adjustType = AdjustType.REPS,
             fallbackText = repsText,
             isCompleted = isCompleted,
-            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+            modifier = Modifier.weight(1f).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
             step = 1.0,
             targetValue = targetReps?.toDouble(),
             onCommit = { newValue ->
@@ -265,7 +265,7 @@ fun UnifiedSetRow(
             adjustType = AdjustType.RPE,
             fallbackText = set.rpe?.let { formatRpe(it) } ?: EmptyCellValue,
             isCompleted = isCompleted,
-            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+            modifier = Modifier.weight(1f).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
             step = 0.5,
             targetValue = targetRpe?.toDouble(),
             onCommit = { newValue ->
@@ -282,7 +282,8 @@ fun UnifiedSetRow(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(CheckColumnWidth)
+                .width(CheckColumnWidth)
+                .heightIn(min = SetRowHeight)
                 .clickable(
                     enabled = !isReadOnly,
                     interactionSource = interactionSource,
@@ -490,7 +491,8 @@ fun SwipeAdjustCell(
                     },
                     onDragEnd = {
                         isDragging = false
-                        currentOnCommit(rememberedValue)
+                        // Langt tryk uden træk skriver ellers pladsholderen som målt værdi (R1-BUG-01).
+                        if (lastStep != 0) currentOnCommit(rememberedValue)
                     },
                     onDragCancel = {
                         // Afbrudt træk ruller tilbage til startværdien og gemmer intet (#R4:LOGIC-021).

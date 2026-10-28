@@ -200,7 +200,7 @@ internal fun ProgressContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = ScreenPadding)
-                            .padding(bottom = ScreenPadding)
+                            .padding(bottom = ScreenPadding + LocalBottomBarPadding.current)
                     )
                 }
             }

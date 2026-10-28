@@ -187,7 +187,12 @@ fun BackupScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = ScreenPadding, vertical = 16.dp),
+                .padding(
+                    start = ScreenPadding,
+                    end = ScreenPadding,
+                    top = 16.dp,
+                    bottom = 16.dp + LocalBottomBarPadding.current
+                ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             BackupCard(

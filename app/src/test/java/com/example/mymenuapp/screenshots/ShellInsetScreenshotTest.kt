@@ -8,7 +8,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,6 +27,7 @@ import com.example.mymenuapp.ui.screens.analytics.KeyLiftRow
 import com.example.mymenuapp.ui.screens.analytics.ProgressContent
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -123,6 +126,73 @@ class ShellInsetScreenshotTest {
             AiExportSample()
         }
 
+    private val emptyProgressState = AnalyticsUiState(
+        selectedPeriod = ChartPeriod.LAST_12_WEEKS,
+        today = today
+    )
+
+    @Test
+    fun `progress empty with bottom bar inset light`() =
+        capture("shell-progress-empty-inset80-light", dark = false, showNavBar = true) {
+            EmptyProgressSample()
+        }
+
+    @Test
+    fun `progress empty with bottom bar inset dark`() =
+        capture("shell-progress-empty-inset80-dark", dark = true, showNavBar = true) {
+            EmptyProgressSample()
+        }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `progress empty large font light`() =
+        capture("shell-progress-empty-large-font-light", dark = false, showNavBar = true) {
+            EmptyProgressSample()
+        }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `progress empty large font dark`() =
+        capture("shell-progress-empty-large-font-dark", dark = true, showNavBar = true) {
+            EmptyProgressSample()
+        }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `progress empty 2x light`() =
+        capture("shell-progress-empty-2x-light", dark = false, showNavBar = true) {
+            EmptyProgressSample()
+        }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `progress empty 2x dark`() =
+        capture("shell-progress-empty-2x-dark", dark = true, showNavBar = true) {
+            EmptyProgressSample()
+        }
+
+    @Test
+    fun `log bodyweight ends above the bottom bar`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    color = MaterialTheme.colorScheme.background
+                ) {
+                    CompositionLocalProvider(LocalBottomBarPadding provides 80.dp) {
+                        EmptyProgressSample()
+                    }
+                }
+            }
+        }
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val button = compose.onNodeWithText("Log bodyweight").getUnclippedBoundsInRoot()
+        assertTrue(
+            "Log bodyweight ender ved ${button.bottom}; barens top er ${root.bottom - 80.dp}",
+            button.bottom <= root.bottom - 80.dp
+        )
+    }
+
     private fun capture(
         name: String,
         dark: Boolean,
@@ -169,6 +239,16 @@ class ShellInsetScreenshotTest {
         AiExportScreenContent(
             uiState = AiExportUiState(today = today),
             initialTab = 0
+        )
+    }
+
+    @Composable
+    private fun EmptyProgressSample() {
+        ProgressContent(
+            uiState = emptyProgressState,
+            onSelectPeriod = {},
+            onNavigateToAiExport = { _, _ -> },
+            onOpenBodyweightSheet = {}
         )
     }
 }

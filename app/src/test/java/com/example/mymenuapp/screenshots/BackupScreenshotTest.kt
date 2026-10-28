@@ -2,9 +2,20 @@ package com.example.mymenuapp.screenshots
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNode
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.repository.PreRestoreCopy
+import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.screens.backup.BackupScreen
 import com.example.mymenuapp.ui.screens.backup.BackupViewModel
 import com.example.mymenuapp.ui.screens.backup.RestoreConfirmDialog
@@ -15,6 +26,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -52,14 +64,17 @@ class BackupScreenshotTest {
     private fun showScreen(
         dark: Boolean,
         state: BackupViewModel.UiState = BackupViewModel.UiState(),
-        nowMillis: Long = 1_792_929_600_000L
+        nowMillis: Long = 1_792_929_600_000L,
+        bottomBarPadding: Dp = 0.dp
     ) {
         val viewModel = mockk<BackupViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(state)
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    BackupScreen(onBack = {}, viewModel = viewModel, nowMillis = nowMillis)
+                    CompositionLocalProvider(LocalBottomBarPadding provides bottomBarPadding) {
+                        BackupScreen(onBack = {}, viewModel = viewModel, nowMillis = nowMillis)
+                    }
                 }
             }
         }
@@ -148,5 +163,35 @@ class BackupScreenshotTest {
     fun `backup large font dark`() {
         showScreen(dark = true)
         captureScreenRoboImage("src/test/screenshots/backup-large-font-dark.png")
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `backup 2x light`() {
+        showScreen(dark = false)
+        captureScreenRoboImage("src/test/screenshots/backup-2x-light.png")
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `backup 2x dark`() {
+        showScreen(dark = true)
+        captureScreenRoboImage("src/test/screenshots/backup-2x-dark.png")
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `backup content ends above the bottom inset`() {
+        showScreen(dark = false, bottomBarPadding = 24.dp)
+        repeat(4) {
+            compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+            compose.waitForIdle()
+        }
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val last = compose.onNodeWithText("Restore from file").getUnclippedBoundsInRoot()
+        assertTrue(
+            "indholdet ender ved ${last.bottom}; insetkravet er ${root.bottom - 24.dp}",
+            last.bottom <= root.bottom - 24.dp
+        )
     }
 }
