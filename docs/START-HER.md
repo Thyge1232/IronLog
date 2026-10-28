@@ -2,17 +2,17 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Orkestratoren = den ledende session (roller og modeller: `AGENTS.md` *Subagenter og modeller*); builders og reviewere = nye `opencode run`-sessioner (skill `skriv-brief` §Opencode); skills læses fra `.agents/skills/<navn>/SKILL.md`. Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-28 (fase 1 landet og ryddet; kun 135 goldens tilbage)
+## 0. Status ved sessionsskifte, 2026-10-28 (2) (goldens optaget, fase 1b landet; næste: fase 2)
 
-- **Stand & Worktrees:** `redesign` @ `53441b7c` + overleveringscommit, repo `C:/IronLog/IronLog_REDESIGN`. `main` urørt; fletning kræver ejerens telefon-test (#75). **0 worktrees, 0 `agents/*`-grene** (alle 20 flettet og slettet); tom mappe `C:/IronLog/ironlog-fix-volume` var låst af en proces — slet den. Opencode-sessionen "Review beskrevet i reviewprompt.md" er bevidst bevaret (ejerens).
-- **Testtal & Porte:** målt 2026-10-28 på `53441b7c`: **1644 tests / 166 suites, 135 røde = kun Roborazzi** (125 ændrede + 10 nye af 200); 0 unit-fejl. `assembleDebug` grøn; `verifyDesign` ikke nået (afhænger af grøn `testDebugUnitTest`). Fuld port tager ~5 min; `--max-workers=1` er ikke længere nødvendig (ejer 2026-10-28).
-- **Udført i sessionen:** #77 planskalering fjernet + 14 volume-tests (`694f087f`); 5 komponenttests + synlig import-status "Applying adjustments…" (`f07f76e1`); cockpit-fixtures med slot pr. dag, så rotationen er 8 dage efter R3:LOGIC-010c (`53441b7c`); kandidat 11.sp/numpad-goldens i registret (`1c27a94f`); oprydning af 20 worktrees/grene, 8 opencode-sessioner og Temp.
+- **Stand & Worktrees:** `redesign` @ `16d3be8d` + overleveringscommit, repo `C:/IronLog/IronLog_REDESIGN`. `main` urørt; fletning kræver ejerens telefon-test (#75). **0 worktrees, 0 `agents/*`-grene**; opencode-sessionen "Review beskrevet i reviewprompt.md" er ejerens og bevaret.
+- **Testtal & Porte:** målt 2026-10-28 på `378eb410`: **1643 tests / 165 suites, 0 fejl, 0 af 200 goldens røde**; `testDebugUnitTest`, `assembleDebug`, `verifyDesign` grønne (`docs/baseline.md` §1/§3).
+- **Udført i sessionen:** alle 141 røde tavler set beskåret; 3 kodefejl rettet før optagelse (cockpit-fit 8 dage, "this block N" bundet, REPS på én linje: `17257812`, `1980903b`); 141 goldens optaget + manifest `docs/redesign/golden-manifest-2026-10-28.json` (`5b8d3c21`); #78 ejerens ja til kandidat-bunke 1+2 (`49506398`); fase 1b: `k-cleanup` `598d2997`, `k-ai` `62a7bff4`, `k-builder` `9afaec6b`, `k-session` `378eb410`; 7 af 8 mutationer røde.
 - **Åbent / Næste handling i rækkefølge:**
-  1. Goldens (skill `golden-godkendelse`, #71): se alle 135 beskåret (`app/build/outputs/roborazzi/*_compare.png` efter en port; PIL findes i `C:/Users/thyge/AppData/Local/Programs/Python/Python314/python.exe`). Tjek særligt cockpit-tavlerne (skal vise "Rotation 8 days") og `numpad-fit-*`/`shell-today-2x-*` (echo `autoSize`). Fejl → ret kode; ellers `recordRoborazziDebug`, derefter separat `verifyRoborazziDebug printTestCount`; ret `baseline.md` §3 og skriv manifest.
-  2. Læs én rigtig genereret AI-rapport end-to-end (AGENTS §4 Domæne; a-ai ændrede NEXT SESSION og sæt-begrebet).
-  3. Fase 2-sweeps (`docs/redesign/fundregister-2026-10-28.md` §Fase 2: vægte 650, letterSpacing, valgt-tilstand) og KANDIDAT-linjerne nederst i registret.
-  4. Ejer-review af #77; telefon-test, når ejeren siger til (B7-18, R4:DS-009b, Skip-klip ved stor skrift).
-- **Nye fælder:** builders og reviewere regner testtal i hånden uden Gradle — cockpit-tests var røde i tre runder, fordi fixturen havde tomme dage (rotation 8 → 4, mål halveret); se `_compare.png` for den viste skærm, før en ny agent sættes på talfejl. `python`/`node`/`powershell` findes ikke i Bash-værktøjets PATH; brug den fulde Python-sti. opencode-eksport: `opencode.exe session export <id>` (ikke `export <id>`).
+  1. Fase 2-sweeps én ad gangen: `s-weights` → `s-type` → `s-selection` (`docs/redesign/fundregister-2026-10-28.md` §Fase 2); goldens ses og optages efter hvert sweep (`golden-godkendelse`).
+  2. Fund: PR-testen `WorkoutSessionViewModelTest.kt:867` er grøn uden reglen (`fundregister` linje "FUND (mutation …)") — gør den rød uden `isReliableSet` i `WorkoutSetUpdates.kt:74-76`.
+  3. Rigtig AI-rapport end-to-end, når telefonen er tilsluttet (`run-ironlog`; DATA QUALITY og NEXT SESSION ændret).
+  4. Telefon-test, når ejeren siger til: B7-18, R4:DS-009b, Skip-klip ved stor skrift, dobbelt bund-inset AiExport/Backup, dagfaner skåret af under "Add day"; ejer-review af #77/#78 og golden-manifestet.
+- **Nye fælder:** Bash-værktøjet sluger `\` i kommandoer og heredocs til Python — byg backslash med `chr(92)`; `Edit` oversætter `\u00A0` i old/new_string og kan ødelægge Kotlin-escapes — tjek `git diff` bagefter. En reviewer-test kan være grøn uden reglen (PR-optimistik) — kør altid mutationen. Goldens for AiExport/Backup tages uden bundbjælke (`ShellInsetScreenshotTest.kt:139`), så insets kan ikke måles dér.
 
 ## Nye fælder (ældre)
 
