@@ -155,6 +155,14 @@ class BackupRepository @Inject constructor(
             plannedExercises.any { it.id < 0 } || sets.any { it.id < 0 }
         if (hasNegativeId) throw BackupVerificationException(NEGATIVE_ID_MESSAGE)
 
+        // REPLACE would silently keep one of two rows with the same key, which is data loss.
+        val hasDuplicateKey = listOf(
+            exercises.map { it.id }, programs.map { it.id }, days.map { it.id },
+            slots.map { it.id }, workouts.map { it.id }, plannedExercises.map { it.id },
+            sets.map { it.id }, muscleTargets.map { it.muscleGroup }
+        ).any { keys -> keys.size != keys.toSet().size }
+        if (hasDuplicateKey) throw BackupVerificationException(DUPLICATE_KEY_MESSAGE)
+
         val programIds = programs.map { it.id }.toSet()
         val dayIds = days.map { it.id }.toSet()
         val workoutIds = workouts.map { it.id }.toSet()
@@ -225,8 +233,10 @@ class BackupRepository @Inject constructor(
             db.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use { violations ->
                 if (violations.moveToFirst()) throw BackupVerificationException(FOREIGN_KEY_MESSAGE)
             }
+            // The only write outside the database; last inside the transaction so a failed
+            // settings write rolls the tables back instead of leaving a half restore (R1-DATA-03).
+            userPrefsRepository.importSnapshot(p.preferences)
         }
-        userPrefsRepository.importSnapshot(p.preferences)
     }
 
     private companion object {
@@ -245,6 +255,9 @@ class BackupRepository @Inject constructor(
             "This backup carries a negative row id, which IronLog never writes. Nothing on this phone was changed."
         const val DANGLING_REFERENCE_MESSAGE =
             "This backup refers to rows it does not contain, so it was not restored. " +
+                "Nothing on this phone was changed."
+        const val DUPLICATE_KEY_MESSAGE =
+            "This backup holds the same row twice, so restoring it would silently drop one copy. " +
                 "Nothing on this phone was changed."
         const val FOREIGN_KEY_MESSAGE =
             "This backup breaks its own references, so it was not restored. Nothing on this phone was changed."
