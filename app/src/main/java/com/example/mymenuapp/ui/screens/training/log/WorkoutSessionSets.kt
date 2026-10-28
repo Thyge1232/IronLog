@@ -54,8 +54,15 @@ internal class WorkoutSessionSets(
     internal fun persistSetUpdate(
         setId: Long, weight: Double, reps: Int, rpe: Float?, date: LocalDate
     ) {
-        scope.launch {
+        // Same serial channel as toggles: drainToggleDbChannel must see this write, or finish/onResume
+        // reloads a value that has not landed. Enqueue only — a drain here would wait on itself.
+        val queued = toggleDbChannel.trySend {
             setUpdatePersistence.persist(setId, weight, reps, rpe, date)
+        }
+        if (!queued.isSuccess) {
+            Log.e(TAG, "Set update dropped, DB channel closed ($queued)")
+            dbSyncError.trySend("Failed to save changes")
+            invalidateCache(date)
         }
     }
 
