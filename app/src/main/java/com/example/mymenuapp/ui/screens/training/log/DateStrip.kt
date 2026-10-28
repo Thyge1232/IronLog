@@ -119,7 +119,7 @@ fun DateStrip(
                         Text(
                             text = if (isToday) "Today" else date.format(DATE_STRIP_DAY_FORMATTER),
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isToday) FontWeight.Bold else null,
+                            fontWeight = if (isToday) FontWeight(650) else null,
                             color = if (isToday) scheme.primary else scheme.onSurfaceVariant
                         )
                         Box(
@@ -138,7 +138,7 @@ fun DateStrip(
                             Text(
                                 text = date.dayOfMonth.toString(),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight(650),
+                                fontWeight = FontWeight(650),
                                 color = if (isSelected) scheme.onSecondaryContainer else scheme.onSurface
                             )
                         }

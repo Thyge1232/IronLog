@@ -378,7 +378,7 @@ fun ProgramBuilderContent(
                         Text(
                             "Add exercise",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight(650)
                         )
                     },
                     icon = {

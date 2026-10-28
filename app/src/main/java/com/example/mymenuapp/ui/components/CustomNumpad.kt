@@ -117,7 +117,7 @@ fun CustomNumpad(
                             text = config.echoLabel,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight(650),
                             maxLines = 1
                         )
                         Text(
@@ -259,7 +259,7 @@ private fun NumpadCancelAction(label: String, onClick: () -> Unit) {
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 maxLines = 1,
                 softWrap = false
             )

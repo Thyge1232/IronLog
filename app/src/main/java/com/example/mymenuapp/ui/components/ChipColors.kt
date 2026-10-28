@@ -93,7 +93,7 @@ internal fun IronLogFilterChip(
             Box(contentAlignment = Alignment.Center) {
                 CompositionLocalProvider(
                     LocalTextStyle provides LocalTextStyle.current.copy(
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                        fontWeight = if (selected) FontWeight(650) else FontWeight.Normal
                     )
                 ) {
                     label()

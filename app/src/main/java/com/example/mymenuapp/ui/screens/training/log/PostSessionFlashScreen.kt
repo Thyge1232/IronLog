@@ -148,7 +148,7 @@ fun PostSessionFlashScreen(
                         Text(
                             "Export CSV",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight(650)
                         )
                     }
                     IronLogPrimaryButton(
@@ -379,12 +379,12 @@ fun PostSessionFlashScreen(
                                 Text(
                                     text = selectionReason,
                                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight(650),
                                     color = if (delta > 0.0 && isNonTestingPhase) MaterialTheme.colorScheme.onTertiaryContainer
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(hero, style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                    fontWeight = FontWeight(650), color = MaterialTheme.colorScheme.onSurface)
                             }
                             KgDeltaChip(
                                 text = deltaText,
@@ -477,7 +477,7 @@ fun PostSessionFlashScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 when {
                     isToday && activePeriodization != null -> IndustrialSectionCard {
-                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue, fontWeight = FontWeight(650), letterSpacing = 1.sp)
                         Spacer(modifier = Modifier.height(12.dp))
                         if (isLastSessionInWeek) {
                             IronLogTertiaryButton(
@@ -493,7 +493,7 @@ fun PostSessionFlashScreen(
                                 Text(
                                     text = advanceLabel(activePeriodization),
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight(650),
                                     letterSpacing = 0.5.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -532,14 +532,14 @@ fun PostSessionFlashScreen(
                             "Status",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextBlue,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight(650),
                             letterSpacing = 1.sp
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             "No active program",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight(650),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -555,14 +555,14 @@ fun PostSessionFlashScreen(
                             "Status",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextBlue,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight(650),
                             letterSpacing = 1.sp
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             "Past session",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight(650),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -587,7 +587,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
             "Next session",
             style = MaterialTheme.typography.labelSmall,
             color = TextBlue,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight(650),
             letterSpacing = 1.sp
         )
         Spacer(modifier = Modifier.height(12.dp))
@@ -612,7 +612,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                         rpe = target.rpe.takeUnless { target.isRpeMissing }
                     ),
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight(650),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )
@@ -646,7 +646,7 @@ private fun KgDeltaChip(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight(650)),
             color = palette.onTint,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )

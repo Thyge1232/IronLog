@@ -263,7 +263,7 @@ fun TrainingProgramListScreen(
                         Text(
                             "Create program",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight(650)
                         )
                     },
                     icon = {
@@ -408,7 +408,7 @@ private fun RenameProgramDialog(
         title = {
             Text(
                 text = "Rename program",
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 modifier = Modifier.semantics { heading() }
             )
         },
@@ -702,7 +702,7 @@ private fun ProgramStatusPill(active: Boolean) {
                 )
                 Text(
                     text = "Active",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
@@ -721,7 +721,7 @@ private fun ProgramStatusPill(active: Boolean) {
             ) {
                 Text(
                     text = "Inactive",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

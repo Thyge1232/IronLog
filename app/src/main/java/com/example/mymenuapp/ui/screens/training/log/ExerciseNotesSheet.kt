@@ -166,7 +166,7 @@ fun ExerciseNotesSheet(
                 onClick = { selectedTab = 0 },
                 selectedContentColor = MaterialTheme.colorScheme.primary,
                 unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                text = { Text("Current note", fontWeight = FontWeight.Bold) }
+                text = { Text("Current note", fontWeight = FontWeight(650)) }
             )
             Tab(
                 selected = selectedTab == 1,
@@ -176,7 +176,7 @@ fun ExerciseNotesSheet(
                 text = {
                     Text(
                         text = if (historicalNotes.isNotEmpty()) "History (${historicalNotes.size})" else "History",
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight(650)
                     )
                 }
             )
@@ -271,7 +271,7 @@ fun ExerciseNotesSheet(
                                                 Text(
                                                     text = dateStr,
                                                     style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = FontWeight.Bold,
+                                                    fontWeight = FontWeight(650),
                                                     color = MaterialTheme.colorScheme.primary
                                                 )
                                                 if (weekTag != null) {
@@ -283,7 +283,7 @@ fun ExerciseNotesSheet(
                                                         Text(
                                                             text = weekTag,
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            fontWeight = FontWeight.Bold,
+                                                            fontWeight = FontWeight(650),
                                                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                                                             modifier = Modifier.padding(
                                                                 horizontal = 6.dp,
@@ -302,7 +302,7 @@ fun ExerciseNotesSheet(
                                                 Text(
                                                     "Copy to note",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight(650)
                                                 )
                                             }
                                         }

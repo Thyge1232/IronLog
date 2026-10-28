@@ -71,7 +71,7 @@ internal fun MetricHelpSheet(onDismiss: () -> Unit) {
                             Text(
                                 text = metricLabel(metric),
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight(650),
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(

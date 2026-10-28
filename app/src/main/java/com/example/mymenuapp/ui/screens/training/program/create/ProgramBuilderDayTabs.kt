@@ -473,7 +473,7 @@ private fun RenameDayDialog(
         title = {
             Text(
                 text = "Rename day",
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 modifier = Modifier.semantics { heading() }
             )
         },

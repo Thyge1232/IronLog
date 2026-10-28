@@ -200,7 +200,7 @@ fun ExerciseLibraryScreen(
                             ) {
                                 Text(
                                     "Add (${selectedIds.size})",
-                                    fontWeight = FontWeight.ExtraBold
+                                    fontWeight = FontWeight(650)
                                 )
                             }
                         }

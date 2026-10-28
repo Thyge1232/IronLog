@@ -437,7 +437,7 @@ internal fun WorkoutLogTopBar(
                             text = {
                                 Text(
                                     "Finish workout",
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight(650),
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             },
@@ -545,7 +545,7 @@ internal fun BottomNavBar(
                     Text(
                         text = destination.label,
                         style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            fontWeight = if (isSelected) FontWeight(650) else FontWeight.Medium,
                             fontFeatureSettings = "tnum"
                         ),
                         maxLines = 1,

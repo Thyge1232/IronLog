@@ -124,7 +124,7 @@ private fun DeltaLabel(status: VolumeRowStatus, planned: Int, target: Int) {
             Spacer(Modifier.width(4.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
                 maxLines = 2
             )
@@ -282,7 +282,7 @@ fun LedgerRowView(
             ) {
                 Text(
                     text = row.muscle.displayName(),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     softWrap = false,
@@ -291,7 +291,7 @@ fun LedgerRowView(
                 )
                 Text(
                     text = "${row.planned} / ${row.chain.target}",
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     softWrap = false

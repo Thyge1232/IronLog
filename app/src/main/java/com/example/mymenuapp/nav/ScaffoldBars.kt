@@ -149,7 +149,7 @@ internal fun RestTimerBar(
                                         Text(
                                             text = timerText(preset),
                                             style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (selectedDuration == preset) FontWeight.Bold
+                                            fontWeight = if (selectedDuration == preset) FontWeight(650)
                                             else FontWeight.Normal
                                         )
                                     },

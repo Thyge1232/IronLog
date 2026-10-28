@@ -371,7 +371,7 @@ fun SetActionPill(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 letterSpacing = 0.5.sp,
                 color = content,
                 maxLines = 1
