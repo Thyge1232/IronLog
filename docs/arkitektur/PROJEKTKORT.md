@@ -172,7 +172,7 @@ WorkoutCalendarScreen
         → @Named("ironlog_json") Json                  (DatabaseModule)
      → TimerManager → UserPreferencesRepository → DataStore<Preferences>  (DataStoreModule)
                     → TimeSource                       (TimeSourceModule)
-     → 7 øvrige repositories + 3 dispatchers + @ApplicationContext
+     → 6 øvrige repositories + 3 dispatchers + @ApplicationContext
 ```
 
 **Vil du bytte en implementation ud:** der er kun ét sted i projektet hvor et interface bindes

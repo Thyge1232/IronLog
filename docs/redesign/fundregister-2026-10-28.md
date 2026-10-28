@@ -109,10 +109,10 @@ Kilde: to læse-audits af tilstande pr. flade @ `61c59ee4` (41 manglende; P1 = s
 - [LUKKET 2026-10-28 — `510634bc`; warmup ude af tæller og nævner] KANDIDAT (rv k1): "RPE adherence" i TRAINING LOG tæller opvarmningssæt med (`AiReportEngine.kt:321-331,340-345`); et pas eller en uge med kun opvarmningssæt tæller stadig som session (`:285,736-744`).
 ## Nye kandidater 2026-10-28 (denne runde — skal verificeres og løses i fase 3-kode)
 
-- [ÅBEN] Theme.kt:405 SelectionBlueOnTint har 0 kald efter #34 (død token).
+- [LUKKET 2026-10-29 — `dc49e539`; 0 kald i `app/src` (eneste træf er kilde-vagtens streng, `VolumeCockpitPhaseBadgeTest.kt:89`)] Theme.kt:405 SelectionBlueOnTint har 0 kald efter #34 (død token).
 - [ÅBEN] VolumeCockpitPanels.kt:235 labelSmall.copy(fontWeight = FontWeight(650)) = no-op 650 (10 stk. i VolumeCockpitScreen.kt).
 - [ÅBEN] ExerciseLibrarySemanticsTest.kt:158 sætter selv onEditExerciseClick → #38's faktiske nav-wiring er ikke dækket.
 - [ÅBEN] WorkoutRepositoryTest.kt:33 alle fixtures har dayId = 7 → dayId-filteret i WorkoutDao.kt:76 kan fjernes uden rød test.
 - [ÅBEN] data_extraction_rules.xml:7-9 er exclude-only → fremtidige filer i cloud-backup er default-allow.
-- [ÅBEN] IndustrialStepper.kt:177-183 deaktiveret knap mangler disabled()-semantik (TalkBack melder ikke "deaktiveret").
+- [LUKKET 2026-10-29 — `900f29bf`; `disabled()` sættes kun ved `!enabled`, og testen kræver `SemanticsProperties.Disabled` (Compose 1.10.1)] IndustrialStepper.kt:177-183 deaktiveret knap mangler disabled()-semantik (TalkBack melder ikke "deaktiveret").
 - [ÅBEN] AiExportViewModel.kt:140-146 guardPrivacy gemmer ikke den blokerede handling; accept kræver stadig et ekstra klik.
