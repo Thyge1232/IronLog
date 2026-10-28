@@ -287,7 +287,7 @@ internal fun KpiDashboard(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "Total Targets",
+                    text = "Planned / target",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -324,11 +324,6 @@ internal fun KpiDashboard(
                     }
                     Spacer(Modifier.height(4.dp))
                     val diff = totalPlanned - totalTargets
-                    val deltaLabel = when {
-                        diff == 0 -> "On target"
-                        diff > 0 -> "+$diff\u00A0sets"
-                        else -> "−${-diff}\u00A0sets"
-                    }
                     val role = kpiDiffRole(diff)
                     Surface(
                         // NEUTRAL-tint = surfaceVariant = kortets fyld i light (1,00:1).
@@ -336,7 +331,7 @@ internal fun KpiDashboard(
                         shape = RoundedCornerShape(50)
                     ) {
                         Text(
-                            text = deltaLabel,
+                            text = kpiTargetDeltaLabel(diff),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = signalPalette(role).onTint,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -345,23 +340,32 @@ internal fun KpiDashboard(
                     if (!isFirstWeek && delta != null) {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Week 1 target: ${delta.week1Total}\u00A0sets",
+                            text = weekOneDeltaLabel(delta.setDelta),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2
                         )
                     }
-                } else if (hasTargets) {
+                } else if (!hasTargets) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "No counted sets this week",
+                        text = "All muscles hidden",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                } else {
+                } else if (week.block != BlockType.DELOAD) {
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "No volume targets until muscles are added",
+                        text = "No counted sets this week",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                // Deload tæller 0 hårde sæt; forklaringen står i kortet, ikke kun i ledgeren (#76).
+                if (week.block == BlockType.DELOAD && hasTargets) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = DELOAD_NOT_COUNTED,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -369,4 +373,20 @@ internal fun KpiDashboard(
             }
         }
     }
+}
+
+internal const val DELOAD_NOT_COUNTED = "Deload week — sets under RPE 7 are not counted"
+
+/** Badgen er planlagt mod target — ikke en uge-til-uge-dom (R4:UX-010). */
+internal fun kpiTargetDeltaLabel(diff: Int): String = when {
+    diff == 0 -> "On target"
+    diff > 0 -> "vs target +$diff"
+    else -> "vs target −${-diff}"
+}
+
+/** Uge-til-uge-deltaet fra `DeltaLine.setDelta`; week 1-tallet alene var hypotetisk. */
+internal fun weekOneDeltaLabel(setDelta: Int): String = when {
+    setDelta == 0 -> "same as week 1"
+    setDelta > 0 -> "+$setDelta sets vs week 1"
+    else -> "−${-setDelta} sets vs week 1"
 }

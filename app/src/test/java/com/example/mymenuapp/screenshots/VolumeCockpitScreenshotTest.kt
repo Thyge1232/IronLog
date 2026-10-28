@@ -120,6 +120,16 @@ class VolumeCockpitScreenshotTest {
         compose.onNodeWithText("In band · −4 sets", useUnmergedTree = true).assertExists()
     }
 
+    @Test
+    fun `the kpi separates planned from target and names the week delta`() {
+        setContent(dark = false)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Planned / target", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("vs target −4", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("vs week 1", substring = true, useUnmergedTree = true).assertExists()
+    }
+
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
     @Test
     fun `volume cockpit light large font`() = capture("volume-cockpit-light-large-font", dark = false)

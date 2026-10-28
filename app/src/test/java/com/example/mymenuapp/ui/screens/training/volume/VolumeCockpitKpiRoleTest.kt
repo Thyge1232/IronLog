@@ -22,4 +22,18 @@ class VolumeCockpitKpiRoleTest {
         assertEquals(SignalRole.NEUTRAL, kpiDiffRole(8))
         assertEquals(SignalRole.NEUTRAL, kpiDiffRole(-8))
     }
+
+    @Test
+    fun `the target badge names the delta as planned against target`() {
+        assertEquals("On target", kpiTargetDeltaLabel(0))
+        assertEquals("vs target +1", kpiTargetDeltaLabel(1))
+        assertEquals("vs target −4", kpiTargetDeltaLabel(-4))
+    }
+
+    @Test
+    fun `the week line uses the week-to-week delta`() {
+        assertEquals("same as week 1", weekOneDeltaLabel(0))
+        assertEquals("+5 sets vs week 1", weekOneDeltaLabel(5))
+        assertEquals("−3 sets vs week 1", weekOneDeltaLabel(-3))
+    }
 }
