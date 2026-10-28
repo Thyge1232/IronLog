@@ -78,6 +78,9 @@ internal val CheckColumnWidth = 56.dp
 internal val SetActionPillMinWidth = 144.dp
 private val NextSetMarkerSize = 6.dp
 
+/** Fra 1,5× ombrydes rollen i de 72dp, og markøren flytter op over teksten. */
+private const val SetLabelWrapFontScale = 1.5f
+
 /** Markøren er en prik uden synlig tekst; denne label er dens eneste semantik (læses også af tests). */
 internal const val NextSetMarkerDescription = "Next set"
 
@@ -100,6 +103,21 @@ internal fun setCellValueLabel(setNumber: Int, weightText: String, repsText: Str
 internal fun setRowLabelColor(isHighlighted: Boolean): Color =
     if (isHighlighted) MaterialTheme.colorScheme.onSurface
     else MaterialTheme.colorScheme.onSurfaceVariant
+
+/** Prikken er ren flade; contentDescription er dens eneste semantik. */
+@Composable
+private fun NextSetMarkerDot(modifier: Modifier = Modifier) {
+    Spacer(
+        modifier
+            .size(NextSetMarkerSize)
+            .background(MaterialTheme.colorScheme.primary, CircleShape)
+            .semantics { contentDescription = NextSetMarkerDescription }
+    )
+}
+
+/** 0,8× er gulvet, så titel og undertitel ikke skalerer fra hinanden. */
+private fun labelAutoSize(style: TextStyle): TextAutoSize =
+    TextAutoSize.StepBased(minFontSize = style.fontSize * 0.8f, maxFontSize = style.fontSize)
 
 /** Numpad skal åbne på den viste vægt i en form, der kan parses tilbage: pladsholderen, når sættet endnu ikke er logget (LOGIC-001). */
 internal fun weightTapText(weight: Double, targetWeight: Double?, isCompleted: Boolean): String =
@@ -171,6 +189,7 @@ fun UnifiedSetRow(
     }
     val interactionSource = remember { MutableInteractionSource() }
     val labelColor = setRowLabelColor(isHighlighted = isEditing || showNextSetMarker)
+    val wrapSetLabel = LocalDensity.current.fontScale >= SetLabelWrapFontScale
 
     Row(
         modifier = Modifier
@@ -182,31 +201,34 @@ fun UnifiedSetRow(
             contentAlignment = Alignment.Center,
             modifier = Modifier.width(SetLabelColumnWidth)
         ) {
-            if (showNextSetMarker) {
-                Spacer(
-                    Modifier
-                        .align(Alignment.CenterStart)
-                        .size(NextSetMarkerSize)
-                        .background(MaterialTheme.colorScheme.primary, CircleShape)
-                        .semantics { contentDescription = NextSetMarkerDescription }
-                )
+            if (showNextSetMarker && !(wrapSetLabel && setRole != null)) {
+                NextSetMarkerDot(Modifier.align(Alignment.CenterStart))
             }
             if (setRole != null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (showNextSetMarker && wrapSetLabel) {
+                        NextSetMarkerDot(Modifier.padding(bottom = 2.dp))
+                    }
                     Text(
                         text = setRole.title,
                         textAlign = TextAlign.Center,
                         fontWeight = FontWeight.SemiBold,
                         color = labelColor,
                         style = MaterialTheme.typography.bodySmall,
-                        maxLines = 1
+                        maxLines = if (wrapSetLabel) 2 else 1,
+                        autoSize = if (wrapSetLabel) {
+                            labelAutoSize(MaterialTheme.typography.bodySmall)
+                        } else null
                     )
                     Text(
                         text = setRole.subtitle,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1
+                        maxLines = if (wrapSetLabel) 3 else 1,
+                        autoSize = if (wrapSetLabel) {
+                            labelAutoSize(MaterialTheme.typography.labelSmall)
+                        } else null
                     )
                 }
             } else {

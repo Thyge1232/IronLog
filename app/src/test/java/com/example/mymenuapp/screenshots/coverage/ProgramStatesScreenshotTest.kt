@@ -7,11 +7,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
@@ -35,6 +38,9 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -158,11 +164,17 @@ class ProgramStatesScreenshotTest {
         )
     }
 
-    private fun customProgression(): @Composable () -> Unit = {
+    /** Reps = 12 er den bredeste værdi, der skal kunne læses i værdiboksen ved 2,0. */
+    private val customSlotTwelve = customSlot.copy(
+        reps = "12",
+        progressionStrategyJson = """{"type":"RpeAuto","targetRpe":8.0,"targetReps":12,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+    )
+
+    private fun customProgression(slot: ExerciseSlotDraft = customSlot): @Composable () -> Unit = {
         CustomProgressionBottomSheet(
             jsonParser = json,
-            initialJson = customSlot.progressionStrategyJson,
-            slot = customSlot,
+            initialJson = slot.progressionStrategyJson,
+            slot = slot,
             onDismiss = {},
             onSave = { _, _, _, _ -> }
         )
@@ -226,6 +238,46 @@ class ProgramStatesScreenshotTest {
         },
         content = customProgression()
     )
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `program builder custom progression 2x`() = captureBoth(
+        name = "program-builder-custom-progression-2x",
+        content = customProgression(customSlotTwelve)
+    )
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `custom progression reps value fits the card at 2x`() {
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    customProgression(customSlotTwelve)()
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val valueNode = compose.onNodeWithText("12", useUnmergedTree = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        valueNode.fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action!!
+            .invoke(layouts)
+        val layout = layouts.first()
+
+        val card = compose.onNodeWithText("Reps", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val value = valueNode.getUnclippedBoundsInRoot()
+        val minus = compose.onNodeWithContentDescription("Decrease Reps").getUnclippedBoundsInRoot()
+        val plus = compose.onNodeWithContentDescription("Increase Reps").getUnclippedBoundsInRoot()
+
+        assertEquals("12 skal stå på én linje", 1, layout.lineCount)
+        assertFalse("12 må ikke klippes", layout.didOverflowWidth)
+        assertTrue("værdien overlapper minus", value.left >= minus.right - 0.5f)
+        assertTrue("plus overlapper værdien", plus.left >= value.right - 0.5f)
+        assertTrue("plus-knappen stikker ud af kortet", plus.right <= card.right + 0.5f)
+        assertTrue("minus-knappen er under 48dp", minus.width.value >= 47.5f)
+    }
 
     @Test
     fun `volume supplier set editor`() = captureBoth(

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -168,7 +167,7 @@ private fun ProgramNameField(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (isCreate) Modifier.height(PrimaryActionHeight) else Modifier)
+            .then(if (isCreate) Modifier.heightIn(min = PrimaryActionHeight) else Modifier)
             .clip(MaterialTheme.shapes.medium)
             .background(
                 if (isCreate) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
