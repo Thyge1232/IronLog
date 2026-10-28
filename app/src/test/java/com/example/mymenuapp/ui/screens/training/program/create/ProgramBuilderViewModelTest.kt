@@ -450,6 +450,22 @@ class ProgramBuilderViewModelTest {
         assertEquals(listOf(dayId), viewModel.uiState.value.days.map { it.id })
     }
 
+    @Test
+    fun `picks for a day that is gone are dropped`() {
+        // The library hands its picks back asynchronously; when the reset used to wipe the day in
+        // between, the batch matched no day and the picks vanished without a word.
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 7L, name = "Bench Press")
+        )
+        viewModel.addDay()
+        val dayId = viewModel.uiState.value.days.single().id
+        viewModel.removeDay(dayId)
+
+        viewModel.onExercisesBatchSelected(dayId, listOf(7L))
+
+        assertTrue(viewModel.uiState.value.days.isEmpty())
+    }
+
     // ── every builder mutation is undoable ──────────────────────────
 
     @Test
@@ -952,6 +968,7 @@ class ProgramBuilderViewModelTest {
         val secondSlotId = viewModel.uiState.value.days.first().exercises[1].id
 
         viewModel.onCellTapped(dayId, firstSlotId, SlotField.RPE)
+        viewModel.confirmRpeCustom() // the synced slot asks before its RPE becomes custom
         assertEquals(SlotField.RPE, viewModel.uiState.value.activeInput?.field)
         assertEquals(firstSlotId, viewModel.uiState.value.activeInput?.slotId)
 
@@ -970,6 +987,8 @@ class ProgramBuilderViewModelTest {
         val slotId = viewModel.uiState.value.days.first().exercises.first().id
 
         viewModel.onCellTapped(dayId, slotId, SlotField.RPE)
+        viewModel.confirmRpeCustom()
+        assertEquals(SlotField.RPE, viewModel.uiState.value.activeInput?.field)
         viewModel.onNumpadNext()
 
         assertNull(viewModel.uiState.value.activeInput)
