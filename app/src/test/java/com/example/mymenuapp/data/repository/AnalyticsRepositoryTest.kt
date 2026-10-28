@@ -73,7 +73,7 @@ class AnalyticsRepositoryTest {
             AnalyticsDao.RepMaxCandidate(reps = 3, maxWeight = 94.44, rpe = null, maxE1RM = 0.0)
         )
 
-        assertEquals(100.0, repository.getActualPR(1L)!!, 0.001)
+        assertEquals(106.256, repository.getActualPR(1L)!!, 0.001)
     }
 
     @Test
@@ -106,21 +106,21 @@ class AnalyticsRepositoryTest {
     fun `a 1-rep candidate with no real weight falls through to the e1RM calculation`() = runTest {
         coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
             AnalyticsDao.RepMaxCandidate(reps = 1, maxWeight = 0.0, rpe = null, maxE1RM = 0.0),
-            // 94.44kg @ 3 reps, no RPE -> Brzycki e1RM == 100.0 exactly.
+            // 94.44kg @ 3 reps, no RPE -> RPE-8 default gives 5 effective reps; e1RM == 106.256.
             AnalyticsDao.RepMaxCandidate(reps = 3, maxWeight = 94.44, rpe = null, maxE1RM = 0.0)
         )
 
-        assertEquals(100.0, repository.getActualPR(1L)!!, 0.001)
+        assertEquals(106.256, repository.getActualPR(1L)!!, 0.001)
     }
 
     @Test
     fun `the best e1RM among 2-to-5 rep candidates wins`() = runTest {
         coEvery { analyticsDao.getRepMaxCandidates(1L, IMPORT_CUTOFF) } returns listOf(
-            AnalyticsDao.RepMaxCandidate(reps = 2, maxWeight = 50.0, rpe = null, maxE1RM = 0.0),  // low e1RM
-            AnalyticsDao.RepMaxCandidate(reps = 5, maxWeight = 88.88, rpe = null, maxE1RM = 0.0)  // -> 100.0
+            AnalyticsDao.RepMaxCandidate(reps = 2, maxWeight = 50.0, rpe = null, maxE1RM = 0.0),  // 54.55
+            AnalyticsDao.RepMaxCandidate(reps = 5, maxWeight = 88.88, rpe = null, maxE1RM = 0.0)  // -> 106.673
         )
 
-        assertEquals(100.0, repository.getActualPR(1L)!!, 0.001)
+        assertEquals(106.673, repository.getActualPR(1L)!!, 0.001)
     }
 
     @Test

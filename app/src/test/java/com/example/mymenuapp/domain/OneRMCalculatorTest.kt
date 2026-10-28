@@ -15,8 +15,10 @@ class OneRMCalculatorTest {
     }
 
     @Test
-    fun `a true max single with no RPE returns the weight unchanged`() {
-        assertEquals(140.0, OneRMCalculator.estimate1RM(weight = 140.0, reps = 1, rpe = null), 0.0)
+    fun `a single without RPE runs the RPE-8 formula instead of returning the weight`() {
+        // 94.44 / (1.0278 - 0.0278 * 3) == 100.0; only an explicit RPE 10 single is the weight.
+        val result = OneRMCalculator.estimate1RM(weight = 94.44, reps = 1, rpe = null)
+        assertEquals(100.0, result, 0.001)
     }
 
     @Test
@@ -34,16 +36,20 @@ class OneRMCalculatorTest {
     }
 
     @Test
-    fun `multi-rep set with no RPE uses reps directly as effective reps`() {
-        // reps=5, rpe=null: effectiveReps=5, denom=1.0278-0.139=0.8888.
-        // 88.88 / 0.8888 == 100.0 exactly.
-        val result = OneRMCalculator.estimate1RM(weight = 88.88, reps = 5, rpe = null)
-        assertEquals(100.0, result, 0.001)
+    fun `a hard set without RPE estimates the same e1RM as RPE 8`() {
+        // R1-DATA-06: a missing RPE is a working set at 8.0 in HardSetConstants, so five reps are
+        // 7 effective reps here too: 83.32 / (1.0278 - 0.0278 * 7) == 100.0.
+        val withoutRpe = OneRMCalculator.estimate1RM(weight = 83.32, reps = 5, rpe = null)
+        val atRpe8 = OneRMCalculator.estimate1RM(weight = 83.32, reps = 5, rpe = 8f)
+
+        assertTrue(HardSetConstants.isHardSet(rpe = null))
+        assertEquals(atRpe8, withoutRpe, 1e-9)
+        assertEquals(100.0, withoutRpe, 0.001)
     }
 
     @Test
     fun `effective reps are capped at 15 even for very high rep counts`() {
-        // reps=20, rpe=null would give effectiveReps=20 uncapped; capped at 15:
+        // 20 reps with the RPE-8 default is 22 effective reps, capped at 15:
         // denom=1.0278-0.417=0.6108. 61.08 / 0.6108 == 100.0 exactly.
         val result = OneRMCalculator.estimate1RM(weight = 61.08, reps = 20, rpe = null)
         assertEquals(100.0, result, 0.001)
@@ -70,5 +76,12 @@ class OneRMCalculatorTest {
         // should round-trip back to 97.22.
         val load = OneRMCalculator.estimateLoad(target1RM = 100.0, targetReps = 1, targetRpe = 9f)
         assertEquals(97.22, load, 0.001)
+    }
+
+    @Test
+    fun `estimateLoad keeps null RPE as a max-effort set`() {
+        // estimate1RM treats null as @8; the inverse keeps its old null == @10 meaning (R1-DATA-06).
+        val load = OneRMCalculator.estimateLoad(target1RM = 100.0, targetReps = 5, targetRpe = null)
+        assertEquals(88.88, load, 0.001)
     }
 }
