@@ -137,8 +137,14 @@ dependencies {
 // Samler alle 4 design- og synkroniseringsporte, da testDebugUnitTest sammenligner 0 pixler.
 tasks.register("verifyDesign") {
     group = "verification"
-    description = "K13/colour/TouchRole rules + the design-system screenshot goldens."
-    dependsOn("designRules", "verifyRoborazziDebug", "checkAgentRulesSync", "checkDesignSync")
+    description = "K13/colour/TouchRole/GRID rules + ratchet self-test + the screenshot goldens."
+    dependsOn(
+        "designRules",
+        "designRulesRatchetSelfTest",
+        "verifyRoborazziDebug",
+        "checkAgentRulesSync",
+        "checkDesignSync"
+    )
 }
 
 // Parser JUnit XML i build/test-results uden dependsOn (tjek altid suites-tal og alder: "just now").

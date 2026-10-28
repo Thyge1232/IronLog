@@ -142,16 +142,27 @@ tasks.register("designRules") {
     group = "verification"
     description = "Checks the design conventions in CLAUDE.md that a compiler cannot."
 
-    val sourceRoot = file("src/main/java/com/example/mymenuapp")
+    // Baseline keys are the path under each root; the screenshot tests carry a `test/` prefix so
+    // they can never share a key with production code.
+    val roots = listOf(
+        file("src/main/java/com/example/mymenuapp") to "",
+        file("src/test/java/com/example/mymenuapp/screenshots") to "test/screenshots/"
+    )
     // Declared so Gradle can skip the task when nothing changed, and re-run when it did.
-    inputs.dir(sourceRoot).withPathSensitivity(PathSensitivity.RELATIVE)
+    roots.forEach { (root, _) -> inputs.dir(root).withPathSensitivity(PathSensitivity.RELATIVE) }
     designRules.mapNotNull { it.baseline }.map { rootProject.file("gradle/$it") }
         .forEach { inputs.file(it).withPathSensitivity(PathSensitivity.RELATIVE).optional() }
     outputs.upToDateWhen { true }
 
     doLast {
-        if (!sourceRoot.exists()) {
-            throw GradleException("designRules: source root not found: $sourceRoot")
+        val sources = roots.flatMap { (root, prefix) ->
+            if (!root.exists()) {
+                throw GradleException("designRules: source root not found: $root")
+            }
+            root.walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .map { prefix + it.relativeTo(root).invariantSeparatorsPath to it }
+                .toList()
         }
 
         val allowMarker = Regex("""design-rules:allow\s+([A-Za-z0-9-]+)""")
@@ -159,45 +170,42 @@ tasks.register("designRules") {
         val allowed = mutableMapOf<String, Int>()
         val ratchet = mutableMapOf<String, MutableMap<String, MutableList<Int>>>()
 
-        sourceRoot.walkTopDown()
-            .filter { it.isFile && it.extension == "kt" }
-            .forEach { f ->
-                val rel = f.relativeTo(sourceRoot).invariantSeparatorsPath
-                val lines = f.readLines()
+        sources.forEach { (rel, f) ->
+            val lines = f.readLines()
 
-                designRules.forEach { rule ->
-                    if (rule.exemptPaths.any { rel.startsWith(it) }) return@forEach
+            designRules.forEach { rule ->
+                if (rule.exemptPaths.any { rel.startsWith(it) }) return@forEach
 
-                    lines.forEachIndexed { idx, line ->
-                        if (!rule.pattern.containsMatchIn(line)) return@forEachIndexed
+                lines.forEachIndexed { idx, line ->
+                    if (!rule.pattern.containsMatchIn(line)) return@forEachIndexed
 
-                        // Suppression may sit on the line itself or anywhere in the contiguous
-                        // comment block directly above it — the block form is what gets used.
-                        val ids = mutableListOf<String>()
-                        allowMarker.findAll(line).forEach { ids += it.groupValues[1] }
-                        var up = idx - 1
-                        while (up >= 0) {
-                            val t = lines[up].trim()
-                            if (!(t.startsWith("//") || t.startsWith("*") || t.startsWith("/*"))) break
-                            allowMarker.findAll(lines[up]).forEach { ids += it.groupValues[1] }
-                            up--
-                        }
-
-                        if (ids.any { it == rule.id }) {
-                            allowed[rule.id] = (allowed[rule.id] ?: 0) + 1
-                            return@forEachIndexed
-                        }
-
-                        if (rule.baseline != null) {
-                            val perFile = ratchet.getOrPut(rule.id) { mutableMapOf() }
-                            perFile.getOrPut(rel) { mutableListOf() }.add(idx + 1)
-                            return@forEachIndexed
-                        }
-
-                        failures += "  ${rule.id}  $rel:${idx + 1}\n      ${line.trim()}"
+                    // Suppression may sit on the line itself or anywhere in the contiguous
+                    // comment block directly above it — the block form is what gets used.
+                    val ids = mutableListOf<String>()
+                    allowMarker.findAll(line).forEach { ids += it.groupValues[1] }
+                    var up = idx - 1
+                    while (up >= 0) {
+                        val t = lines[up].trim()
+                        if (!(t.startsWith("//") || t.startsWith("*") || t.startsWith("/*"))) break
+                        allowMarker.findAll(lines[up]).forEach { ids += it.groupValues[1] }
+                        up--
                     }
+
+                    if (ids.any { it == rule.id }) {
+                        allowed[rule.id] = (allowed[rule.id] ?: 0) + 1
+                        return@forEachIndexed
+                    }
+
+                    if (rule.baseline != null) {
+                        val perFile = ratchet.getOrPut(rule.id) { mutableMapOf() }
+                        perFile.getOrPut(rel) { mutableListOf() }.add(idx + 1)
+                        return@forEachIndexed
+                    }
+
+                    failures += "  ${rule.id}  $rel:${idx + 1}\n      ${line.trim()}"
                 }
             }
+        }
 
         designRules.filter { it.baseline != null }.forEach { rule ->
             val id = rule.id
@@ -262,4 +270,4 @@ tasks.register("designRules") {
 
 // Deliberately NOT hooked to `check`: it drags in AGP's Android Lint, whose `lintAnalyzeDebug`
 // crashes on this project (AGP 8.7.3 tooling predates Kotlin 2.2.20's analysis API).
-// `verifyDesign` in app/build.gradle.kts aggregates this task and the screenshot goldens instead.
+// `verifyDesign` in app/build.gradle.kts aggregates this task, its ratchet self-test and the goldens.
