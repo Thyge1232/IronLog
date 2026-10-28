@@ -49,7 +49,7 @@ class OneRMCalculatorTest {
 
     @Test
     fun `effective reps are capped at 15 even for very high rep counts`() {
-        // reps=20, rpe=null would give effectiveReps=20 uncapped; capped at 15:
+        // 20 reps with the RPE-8 default is 22 effective reps, capped at 15:
         // denom=1.0278-0.417=0.6108. 61.08 / 0.6108 == 100.0 exactly.
         val result = OneRMCalculator.estimate1RM(weight = 61.08, reps = 20, rpe = null)
         assertEquals(100.0, result, 0.001)
