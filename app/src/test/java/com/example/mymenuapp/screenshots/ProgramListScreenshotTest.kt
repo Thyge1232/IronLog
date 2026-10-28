@@ -1,5 +1,6 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
@@ -28,6 +30,8 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -258,4 +262,59 @@ class ProgramListScreenshotTest {
     @Test
     fun `program list populated large font dark`() =
         capture("program-list-populated-large-font-dark", dark = true, state = populatedState)
+
+    /** Pillen havde fast højde 28dp og klippede teksten ved fontScale 2,0. */
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.5f)
+    @Test
+    fun `active status pill does not clip at fontScale 1_5`() {
+        render(dark = false, state = populatedState)
+
+        assertStatusPillIsNotClipped("Active")
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `active status pill does not clip at fontScale 2_0`() {
+        render(dark = false, state = populatedState)
+
+        assertStatusPillIsNotClipped("Active")
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `inactive status pill does not clip at fontScale 2_0`() {
+        render(
+            dark = false,
+            state = TrainingProgramListUiState(
+                programs = listOf(populatedPrograms[1]),
+                isLoading = false
+            )
+        )
+
+        assertStatusPillIsNotClipped("Inactive")
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `status pills large font light`() =
+        capture("program-list-status-pills-large-font-light", dark = false, state = populatedState)
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `status pills large font dark`() =
+        capture("program-list-status-pills-large-font-dark", dark = true, state = populatedState)
+
+    private fun assertStatusPillIsNotClipped(label: String) {
+        val results = mutableListOf<TextLayoutResult>()
+        compose.onAllNodesWithText(label, useUnmergedTree = true)[0]
+            .fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action!!
+            .invoke(results)
+        val layout = results.first()
+
+        assertEquals("$label skal stå på én linje", 1, layout.lineCount)
+        assertFalse("$label må ikke klippes lodret", layout.didOverflowHeight)
+        assertFalse("$label må ikke klippes vandret", layout.didOverflowWidth)
+    }
 }

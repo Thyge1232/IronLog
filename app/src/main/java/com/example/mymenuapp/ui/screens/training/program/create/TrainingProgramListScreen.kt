@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -689,7 +688,7 @@ private fun ProgramStatusPill(active: Boolean) {
         ) {
             Row(
                 modifier = Modifier
-                    .height(28.dp)
+                    .heightIn(min = 28.dp)
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -715,7 +714,7 @@ private fun ProgramStatusPill(active: Boolean) {
         ) {
             Box(
                 modifier = Modifier
-                    .height(28.dp)
+                    .heightIn(min = 28.dp)
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center
             ) {

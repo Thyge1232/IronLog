@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -103,8 +101,10 @@ internal fun IndustrialStepperCard(
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
-                    // Fixed so the value cannot shift the buttons as it gains a digit.
-                    modifier = Modifier.width(40.dp)
+                    maxLines = 1,
+                    softWrap = false,
+                    // Deler rækken med de to 48dp-knapper: to kort kan stå side om side på 360dp.
+                    modifier = Modifier.weight(1f)
                 )
                 IndustrialStepperButton(
                     Icons.Default.Add, onIncrease,
