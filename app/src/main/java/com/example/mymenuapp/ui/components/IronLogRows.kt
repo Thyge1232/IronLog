@@ -59,7 +59,7 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
 // ─── EMPHASIS MODEL ─────────────────────────────────────────────────────────
-enum class RowEmphasis { Normal, Selected, Focused, Dragging }
+enum class RowEmphasis { Normal, MenuOpen }
 internal fun Modifier.nestedTreeLine(
     indent: Dp = 16.dp,
     lineColor: Color
@@ -79,15 +79,12 @@ val LocalRowEmphasis = staticCompositionLocalOf { RowEmphasis.Normal }
 
 @Composable
 private fun titleColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    RowEmphasis.Selected -> MaterialTheme.colorScheme.onSecondaryContainer
-    else -> MaterialTheme.colorScheme.onSurface          // log-kort navn rettes herfra i M5
+    RowEmphasis.Normal, RowEmphasis.MenuOpen -> MaterialTheme.colorScheme.onSurface
 }
 
 @Composable
 private fun subColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    // #1 (SSOT v7.8, K18): valgt rækkes undertitel bruger fuld onSecondaryContainer (ingen 0.7-dæmpning).
-    RowEmphasis.Selected -> MaterialTheme.colorScheme.onSecondaryContainer
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
+    RowEmphasis.Normal, RowEmphasis.MenuOpen -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -125,9 +122,7 @@ internal fun IronLogRow(
     }
     val bg = when (emphasis) {
         RowEmphasis.Normal -> Color.Transparent
-        RowEmphasis.Selected -> MaterialTheme.colorScheme.secondaryContainer
-        RowEmphasis.Focused -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
-        RowEmphasis.Dragging -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+        RowEmphasis.MenuOpen -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
     }
     // #4 (audit AC3): pressed-state + haptik (TICK) på klikbare rækker; LongPress er reserveret til drag-start (U27).
     val haptic = LocalHapticFeedback.current

@@ -172,7 +172,7 @@ fun ExerciseLibraryRow(
 
     IronLogRow(
         modifier = rowModifier,
-        emphasis = if (showRowMenu) RowEmphasis.Focused else RowEmphasis.Normal,
+        emphasis = if (showRowMenu) RowEmphasis.MenuOpen else RowEmphasis.Normal,
         accentBar = false,
         showDivider = false,
         startPadding = ScreenPadding,
