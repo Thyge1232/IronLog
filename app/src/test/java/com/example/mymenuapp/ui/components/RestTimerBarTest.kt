@@ -47,7 +47,7 @@ class RestTimerBarTest {
         val plus = compose.onNodeWithText("+30").assertHeightIsAtLeast(56.dp).assertHasClickAction()
 
         assertEquals(
-            "Tidsknappen og +30 skal have samme hoejde (DESIGN.md:247)",
+            "Tidsknappen og +30 skal have samme hoejde (DESIGN.md:278)",
             time.fetchSemanticsNode().size.height,
             plus.fetchSemanticsNode().size.height
         )
