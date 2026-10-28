@@ -138,10 +138,11 @@ class QuickExercisePickerSheetTest {
     // because the equipment filter chip also says "Machine".
     @Test
     fun `a branded machine names the brand instead of the word Machine`() {
-        show(isSwapMode = true, exercise = machine(brand = "Hammer Strength"))
+        show(isSwapMode = true, exercise = machine(brand = "HAMMER_STRENGTH"))
 
         compose.onNode(hasText("Chest Press") and hasText("Hammer Strength")).assertExists()
         compose.onNode(hasText("Chest Press") and hasText("Machine")).assertDoesNotExist()
+        compose.onNodeWithText("HAMMER_STRENGTH").assertDoesNotExist()
     }
 
     /** SW-01: the only row in the replaced exercise's own group is the row that is hidden. */

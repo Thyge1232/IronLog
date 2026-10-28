@@ -61,6 +61,7 @@ import com.example.mymenuapp.ui.components.IronLogSheetSearchField
 import com.example.mymenuapp.ui.components.lastPerformanceLabel
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import com.example.mymenuapp.ui.screens.training.exercises.library.brandDisplayName
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
@@ -398,7 +399,7 @@ private fun ExercisePickerRow(
     }
     val supporting = listOfNotNull(
         shownEquipment?.displayLabel(),
-        exercise.brand?.takeIf { it.isNotBlank() },
+        brandDisplayName(exercise.brand).takeIf { it.isNotBlank() },
         lastPerformanceLabel
     ).joinToString("\n").ifEmpty { null }
     val haptic = LocalHapticFeedback.current

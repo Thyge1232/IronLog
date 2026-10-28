@@ -57,7 +57,7 @@ class QuickExercisePickerScreenshotTest {
         exercise(1, "Bench Press", EquipmentType.BARBELL, 97.5, 6),
         exercise(2, "Incline DB Press", EquipmentType.DUMBBELL, 34.0, 10),
         exercise(3, "Cable Fly", EquipmentType.CABLE, 20.0, 12),
-        exercise(4, "Chest Press", EquipmentType.MACHINE, 60.0, 10, brand = "Hammer Strength"),
+        exercise(4, "Chest Press", EquipmentType.MACHINE, 60.0, 10, brand = "HAMMER_STRENGTH"),
         exercise(5, "Dips", EquipmentType.BODYWEIGHT)
     )
 
