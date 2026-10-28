@@ -227,12 +227,16 @@ class CustomNumpadTest {
     fun `reserven levner en hel saet-raekke paa 640dp ved 1_3`() = assertReserveLeavesSetRow(fontScale = 1.3f)
 
     private fun assertReserveLeavesSetRow(fontScale: Float) {
+        var reserve = 0.dp
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(
                 LocalDensity provides Density(density = density.density, fontScale = fontScale)
             ) {
                 IronLogTheme {
+                    // Samme formel som WorkoutSessionScreen.kt:154 — testen skal maale reserven,
+                    // ikke pad'ens egne maal, ellers kan en formindsket reserve gaa ubemaerket hen.
+                    reserve = NumpadHeight + NumpadEchoHeight + 16.dp
                     Surface(color = MaterialTheme.colorScheme.background) {
                         CustomNumpad(config = defaultConfig(), modifier = Modifier.testTag("numpad"))
                     }
@@ -241,9 +245,15 @@ class CustomNumpadTest {
         }
 
         val padHeight = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot().height
-        val freeBand = 640.dp - 56.dp - 68.dp - padHeight - 16.dp
         assertTrue(
-            "pad ${padHeight.value}dp ved fontScale $fontScale levner ${freeBand.value}dp, " +
+            "reserven ${reserve.value}dp skal daekke pad'en ${padHeight.value}dp, " +
+                "ellers daekker pad'en listen",
+            reserve >= padHeight
+        )
+        // 640dp skaerm minus 56dp topbar og 68dp finish-bar (ScaffoldBars.kt:52-70).
+        val freeBand = 640.dp - 56.dp - 68.dp - reserve
+        assertTrue(
+            "reserven ${reserve.value}dp ved fontScale $fontScale levner ${freeBand.value}dp, " +
                 "en saet-raekke kraever 56dp",
             freeBand >= 56.dp
         )
