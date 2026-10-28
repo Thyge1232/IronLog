@@ -266,7 +266,7 @@ fun MuscleTargetEditorSheet(
                             )
                             Text(
                                 text = if (activeBlock != null) {
-                                    "Baseline $baseline · this block\u00A0$effective"
+                                    "Baseline $baseline · this\u00A0block\u00A0$effective"
                                 } else {
                                     "Baseline $baseline\u00A0sets/week"
                                 },
