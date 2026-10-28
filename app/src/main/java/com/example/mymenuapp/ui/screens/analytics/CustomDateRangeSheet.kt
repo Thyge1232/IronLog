@@ -52,7 +52,7 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -67,31 +67,22 @@ internal fun CustomDateRangeSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val zone = remember { ZoneId.systemDefault() }
     val dateFmt = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH) }
     val (initFrom, initTo) = remember(initialRange, isPresetRange, today) {
         if (!isPresetRange && initialRange != null) initialRange else (today.minusWeeks(4) to today)
     }
-    val initFromMs =
-        remember(initFrom, zone) { initFrom.atStartOfDay(zone).toInstant().toEpochMilli() }
-    val initToMs = remember(initTo, zone) { initTo.atStartOfDay(zone).toInstant().toEpochMilli() }
-    val fromState = rememberDatePickerState(initialSelectedDateMillis = initFromMs)
-    val toState = rememberDatePickerState(initialSelectedDateMillis = initToMs)
+    var fromMillis by rememberSaveable { mutableStateOf(dateToPickerMillis(initFrom)) }
+    var toMillis by rememberSaveable { mutableStateOf(dateToPickerMillis(initTo)) }
     var showFromPicker by rememberSaveable { mutableStateOf(false) }
     var showToPicker by rememberSaveable { mutableStateOf(false) }
 
-    val fromLocal = remember(fromState.selectedDateMillis, zone) {
-        fromState.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-    }
-    val toLocal = remember(toState.selectedDateMillis, zone) {
-        toState.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-    }
-    val fromFuture = fromLocal != null && fromLocal.isAfter(today)
-    val toFuture = toLocal != null && toLocal.isAfter(today)
-    val orderInvalid = fromLocal != null && toLocal != null && !fromLocal.isBefore(toLocal)
-    val rangeValid =
-        fromLocal != null && toLocal != null && fromLocal.isBefore(toLocal) && !fromFuture && !toFuture
-    val dayCount = if (fromLocal != null && toLocal != null && fromLocal.isBefore(toLocal))
+    val fromLocal = pickerMillisToDate(fromMillis)
+    val toLocal = pickerMillisToDate(toMillis)
+    val fromFuture = fromLocal.isAfter(today)
+    val toFuture = toLocal.isAfter(today)
+    val orderInvalid = !fromLocal.isBefore(toLocal)
+    val rangeValid = fromLocal.isBefore(toLocal) && !fromFuture && !toFuture
+    val dayCount = if (fromLocal.isBefore(toLocal))
         ChronoUnit.DAYS.between(fromLocal, toLocal).toInt() + 1 else 0
 
     IronLogBottomSheet(
@@ -113,9 +104,7 @@ internal fun CustomDateRangeSheet(
             IronLogSheetFooter(
                 primaryText = if (rangeValid) "Apply · $dayCount days" else "Apply",
                 onPrimaryClick = {
-                    if (rangeValid && fromLocal != null && toLocal != null) {
-                        onConfirm(fromLocal, toLocal)
-                    }
+                    if (rangeValid) onConfirm(fromLocal, toLocal)
                 },
                 primaryEnabled = rangeValid,
                 secondaryText = "Cancel",
@@ -166,6 +155,7 @@ internal fun CustomDateRangeSheet(
     }
 
     if (showFromPicker) {
+        val draft = rememberDatePickerState(initialSelectedDateMillis = fromMillis)
         CompositionLocalProvider(
             LocalConfiguration provides englishConfiguration,
             LocalContext provides englishContext
@@ -179,6 +169,7 @@ internal fun CustomDateRangeSheet(
                     TextButton(
                         onClick = {
                             haptic.perform(TouchRole.COMMIT)
+                            fromMillis = commitPickerMillis(draft.selectedDateMillis, fromMillis)
                             showFromPicker = false
                         },
                         modifier = Modifier.heightIn(min = SecondaryActionHeight)
@@ -203,12 +194,13 @@ internal fun CustomDateRangeSheet(
                     LocalConfiguration provides englishConfiguration,
                     LocalContext provides englishContext
                 ) {
-                    DatePicker(state = fromState)
+                    DatePicker(state = draft)
                 }
             }
         }
     }
     if (showToPicker) {
+        val draft = rememberDatePickerState(initialSelectedDateMillis = toMillis)
         CompositionLocalProvider(
             LocalConfiguration provides englishConfiguration,
             LocalContext provides englishContext
@@ -222,6 +214,7 @@ internal fun CustomDateRangeSheet(
                     TextButton(
                         onClick = {
                             haptic.perform(TouchRole.COMMIT)
+                            toMillis = commitPickerMillis(draft.selectedDateMillis, toMillis)
                             showToPicker = false
                         },
                         modifier = Modifier.heightIn(min = SecondaryActionHeight)
@@ -246,17 +239,27 @@ internal fun CustomDateRangeSheet(
                     LocalConfiguration provides englishConfiguration,
                     LocalContext provides englishContext
                 ) {
-                    DatePicker(state = toState)
+                    DatePicker(state = draft)
                 }
             }
         }
     }
 }
 
+/** DatePicker melder UTC-midnat; systemzonen ville flytte datoen ±1 dag. */
+internal fun dateToPickerMillis(date: LocalDate): Long = date.toEpochDay() * 86_400_000L
+
+internal fun pickerMillisToDate(millis: Long): LocalDate =
+    Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+
+/** Kun OK flytter det viste valg; Cancel og afvisning beholder den committede dag. */
+internal fun commitPickerMillis(draftMillis: Long?, committedMillis: Long): Long =
+    draftMillis ?: committedMillis
+
 @Composable
 private fun DateFieldRow(
     label: String,
-    date: LocalDate?,
+    date: LocalDate,
     formatter: DateTimeFormatter,
     onClick: () -> Unit
 ) {
@@ -290,9 +293,9 @@ private fun DateFieldRow(
                     fontWeight = FontWeight(650)
                 )
                 Text(
-                    date?.format(formatter) ?: "Select date",
+                    date.format(formatter),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (date != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
             Icon(
