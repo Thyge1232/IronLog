@@ -7,38 +7,13 @@ import kotlinx.coroutines.flow.update
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-/**
- * Cache key for a personal record.
- *
- * The workout id is part of the key because the record is "best e1RM EXCLUDING this workout" —
- * the bar a set logged here has to clear. Keying on the exercise alone let whichever page loaded
- * first decide the value for every other page, and the value it stored was scoped to a different
- * session's exclusion.
- */
+/** Keyed on workout: a record is "best e1RM excluding this workout", not a per-exercise number. */
 internal data class PrKey(val workoutId: Long, val exerciseId: Long)
 
-/**
- * The five caches that make paging between days cheap.
- *
- * They were five private fields on `WorkoutSessionViewModel`, read and written from a dozen
- * places with no shared vocabulary — `_prCache.value[PrKey(a, b)] ?: 0.0` was written out by
- * hand at three call sites, each free to pick its own fallback. Here the key type never leaves
- * the class and there is one way to ask each question.
- *
- * Shared deliberately between the ViewModel and [WorkoutPageLoader] rather than duplicated: the
- * loader fills them, and the screen's own paths (adding an exercise, toggling a set, finishing a
- * workout) read them. Two copies would have the loader warming a cache nobody reads.
- *
- * No interface, and no faking in tests. This is an in-memory map holder with no dependencies —
- * the real one is already the cheapest possible test double.
- */
+/** The five caches that make paging between days cheap, shared by the ViewModel and its loader. */
 class PageSupportCaches {
 
-    /**
-     * `MutableStateFlow` rather than a plain map for the two that are replaced wholesale:
-     * `update {}` is a compare-and-set loop, so a load finishing on IO and a prune running on
-     * Default cannot interleave into a half-merged map.
-     */
+    /** Replaced wholesale via `update {}`, so a load on IO and a prune on Default cannot interleave. */
     private val templates = MutableStateFlow<Map<Long, Exercise?>>(emptyMap())
     private val personalRecords = MutableStateFlow<Map<PrKey, Double>>(emptyMap())
 
@@ -66,11 +41,7 @@ class PageSupportCaches {
 
     // ── Personal records ────────────────────────────────────────────────────
 
-    /**
-     * Zero, not null, for an exercise with no record. Every caller wants "the bar to clear", and
-     * an exercise never performed has a bar of zero — which is also what makes
-     * `currentBest > historicalBest && historicalBest > 0.0` refuse to call a first attempt a PR.
-     */
+    /** Zero, not null: the bar to clear, and why a first attempt is never called a PR. */
     fun personalRecord(workoutId: Long, exerciseId: Long): Double =
         personalRecords.value[PrKey(workoutId, exerciseId)] ?: 0.0
 
@@ -84,12 +55,7 @@ class PageSupportCaches {
         }
     }
 
-    /**
-     * The records belonging to one workout, flattened back to exercise ids.
-     *
-     * Safe to flatten only here: every exercise on a page belongs to that page's workout, so the
-     * workout half of the key is constant across the result.
-     */
+    /** One workout's records flattened to exercise ids; that workout half of the key is constant. */
     fun personalRecordsForWorkout(workoutId: Long): Map<Long, Double> =
         personalRecords.value.filterKeys { it.workoutId == workoutId }.mapKeys { it.key.exerciseId }
 
@@ -112,14 +78,7 @@ class PageSupportCaches {
 
     // ── Compose keys ────────────────────────────────────────────────────────
 
-    /**
-     * A stable identity for a planned exercise, independent of its database id.
-     *
-     * An optimistically added exercise starts life with a negative temp id and gets a real one
-     * when the insert returns. Keying Compose on the database id would tear the row down and
-     * rebuild it at that moment, losing focus mid-entry; the client id survives the swap via
-     * [releaseClientId] / [assignClientId].
-     */
+    /** Stable Compose identity that survives the temp-id to real-id swap, so focus is not lost. */
     fun clientIdFor(plannedExerciseId: Long): String =
         clientIds.getOrPut(plannedExerciseId) { UUID.randomUUID().toString() }
 
@@ -131,13 +90,17 @@ class PageSupportCaches {
 
     // ── Eviction ────────────────────────────────────────────────────────────
 
-    /**
-     * Drops everything no cached page still refers to.
-     *
-     * Caller-supplied sets rather than a look at the page cache: what counts as "still in use" is
-     * the ViewModel's question, and it also has to evict its own load generations against the
-     * same answer.
-     */
+    /** Library edits, AI patches and restores write outside the page path; drop the names. */
+    fun clearTemplates() {
+        templates.value = emptyMap()
+    }
+
+    /** A new set anywhere changes what every other page must beat. */
+    fun clearPersonalRecords() {
+        personalRecords.value = emptyMap()
+    }
+
+    /** Drops everything no cached page still refers to; the caller owns what counts as in use. */
     fun prune(
         activeTemplateIds: Set<Long>,
         activePlannedIds: Set<Long>,

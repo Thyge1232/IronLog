@@ -162,6 +162,8 @@ class AnalyticsViewModel @Inject constructor(
     // All-history PRs computed once; period narrowing happens in PrCalculator.recent.
     private val _allPrs = MutableStateFlow<List<PrCalculator.PrEvent>>(emptyList())
     private val _today = MutableStateFlow(_uiState.value.today)
+    /** Bumped on resume and retry: a set logged in Log while this screen sat in the background changes key lifts. */
+    private val _keyLiftRefresh = MutableStateFlow(0L)
 
     // Skrivninger der endnu ikke er emitteret tilbage; flowet må ikke overskrive optimistiske valg.
     private var pendingKeyLiftSaves = 0
@@ -257,8 +259,9 @@ class AnalyticsViewModel @Inject constructor(
             userPreferencesRepository.getPinnedKeyLiftIds(),
             trainingProgramRepository.getActiveProgramFlow(),
             _selectedPeriod,
-            _today
-        ) { pinnedIds, program, period, _ ->
+            _today,
+            _keyLiftRefresh
+        ) { pinnedIds, program, period, _, _ ->
             Triple(pinnedIds, program, period)
         }.flatMapLatest { (pinnedIds, program, period) ->
             flow {
@@ -365,6 +368,8 @@ class AnalyticsViewModel @Inject constructor(
     fun retryLoad() {
         _uiState.update { it.copy(loadFailed = false, isLoading = true) }
         loadAvailableExercises()
+        loadPrs()
+        _keyLiftRefresh.update { it + 1 }
     }
 
     private fun loadPrs() {
@@ -537,9 +542,15 @@ class AnalyticsViewModel @Inject constructor(
 
     fun refreshToday() {
         val now = today()
-        if (now == _today.value) return
-        _uiState.update { it.copy(today = now, isLoading = true) }
-        _today.value = now
+        val sameDay = now == _today.value
+        if (!sameDay) {
+            _uiState.update { it.copy(today = now, isLoading = true) }
+            _today.value = now
+        }
+        // Reached from the screen's ON_RESUME: a session finished in Log the same day must show here.
+        if (sameDay) _keyLiftRefresh.update { it + 1 }
+        loadPrs()
+        loadAvailableExercises()
     }
 
     private fun today(): LocalDate =

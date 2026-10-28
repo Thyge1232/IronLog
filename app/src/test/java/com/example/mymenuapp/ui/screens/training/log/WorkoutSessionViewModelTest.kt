@@ -140,6 +140,59 @@ class WorkoutSessionViewModelTest {
     // ── setting / clearing the active input ─────────────────────────
 
     @Test
+    fun `creating a session from a template labels the date from the loaded page`() {
+        val day = LocalDate.of(2026, 10, 21)
+        pageLoader.givePage(testPage(day))
+        coEvery {
+            loggingRepository.createSessionFromTemplate(any(), any(), any(), any())
+        } returns LoggingRepository.CreateSessionResult.Success(workoutId = 1L)
+
+        viewModel.requestCreateWorkoutFromTemplate(templateDayId = 1L, date = day)
+        settle()
+
+        assertEquals(DayLabel("PUSH", isCompleted = false), viewModel.state.value.dayLabels[day])
+    }
+
+    @Test
+    fun `resume drops off-screen pages and rebuilds the visible one from the database`() {
+        val day = LocalDate.of(2026, 3, 4)
+        val offScreen = day.minusDays(5)
+        val strategy = ProgressionStrategy.RpeAuto(
+            targetReps = 5, targetRpe = 8f, backoffPercentage = 0.85f,
+            backoffSetCount = 2, smallestIncrementKg = 2.5f
+        )
+        pageLoader.givePage(testPage(day))
+        pageLoader.givePage(testPage(offScreen))
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day, offScreen))
+        settle()
+        pageLoader.caches.putTemplates(mapOf(10L to Exercise(id = 10L, name = "Bench Press")))
+        pageLoader.caches.putPersonalRecords(1L, mapOf(10L to 140.0))
+        pageLoader.caches.putParsedStrategy("live", strategy)
+        pageLoader.caches.assignClientId(100L, "keep")
+        pageLoader.givePage(testPage(day, exercises = listOf(testExercise(name = "Incline Press"))))
+
+        viewModel.onResume()
+        settle()
+
+        assertNull(
+            "an off-screen page must not keep serving stale exercise data",
+            viewModel.state.value.pageCache[offScreen]
+        )
+        assertEquals(
+            "Incline Press",
+            viewModel.state.value.pageCache[day]?.exercises?.single()?.template?.name
+        )
+        assertTrue(
+            "a renamed exercise must be fetched again after an edit or restore",
+            pageLoader.caches.templateSnapshot().isEmpty()
+        )
+        assertEquals(0.0, pageLoader.caches.personalRecord(1L, 10L), 0.001)
+        assertNotNull("the strategy cache survives a refresh", pageLoader.caches.parsedStrategy("live"))
+        assertEquals("keep", pageLoader.caches.clientIdFor(100L))
+    }
+
+    @Test
     fun `activating an input records the target and defaults the weight increment to 2·5kg`() {
         // No page cache is loaded, so there is no exercise template to read a preferred
         // increment from — it must fall back rather than crash or read as zero.
