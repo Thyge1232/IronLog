@@ -79,14 +79,14 @@ val LocalRowEmphasis = staticCompositionLocalOf { RowEmphasis.Normal }
 
 @Composable
 private fun titleColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer
+    RowEmphasis.Selected -> MaterialTheme.colorScheme.onSecondaryContainer
     else -> MaterialTheme.colorScheme.onSurface          // log-kort navn rettes herfra i M5
 }
 
 @Composable
 private fun subColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    // #1 (SSOT v7.8, K18): valgt rækkes undertitel bruger fuld onPrimaryContainer (ingen 0.7-dæmpning).
-    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer
+    // #1 (SSOT v7.8, K18): valgt rækkes undertitel bruger fuld onSecondaryContainer (ingen 0.7-dæmpning).
+    RowEmphasis.Selected -> MaterialTheme.colorScheme.onSecondaryContainer
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
@@ -125,7 +125,7 @@ internal fun IronLogRow(
     }
     val bg = when (emphasis) {
         RowEmphasis.Normal -> Color.Transparent
-        RowEmphasis.Selected -> MaterialTheme.colorScheme.primaryContainer
+        RowEmphasis.Selected -> MaterialTheme.colorScheme.secondaryContainer
         RowEmphasis.Focused -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
         RowEmphasis.Dragging -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
     }

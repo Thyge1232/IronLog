@@ -304,7 +304,7 @@ internal fun SelectionIndicator(
             modifier = Modifier
                 .size(20.dp)
                 .background(
-                    MaterialTheme.colorScheme.primaryContainer,
+                    MaterialTheme.colorScheme.secondaryContainer,
                     MaterialTheme.shapes.small
                 ),
             contentAlignment = Alignment.Center
@@ -312,7 +312,7 @@ internal fun SelectionIndicator(
             Box(
                 modifier = Modifier
                     .size(width = 10.dp, height = 2.dp)
-                    .background(MaterialTheme.colorScheme.onPrimaryContainer)
+                    .background(MaterialTheme.colorScheme.onSecondaryContainer)
             )
         }
         return
@@ -343,7 +343,7 @@ internal fun SelectionIndicator(
                 modifier = Modifier
                     .size(20.dp)
                     .background(
-                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.secondaryContainer,
                         MaterialTheme.shapes.small
                     )
                     .border(1.dp, SelectedOutline, MaterialTheme.shapes.small),
@@ -352,7 +352,7 @@ internal fun SelectionIndicator(
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(14.dp)
                 )
             }

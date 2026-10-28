@@ -63,7 +63,6 @@ import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectedOutline
-import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.SignalAmberOnTint
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -356,7 +355,7 @@ fun <T> SegmentedGridRow(
     }
 }
 
-/** Valgt flise: `SelectedOutline` oven på `primaryContainer` (B5-06, #70). */
+/** Valgt flise: `SelectedOutline` oven på `secondaryContainer` (B5-06, #70). */
 @Composable
 internal fun segmentCellBorder(isSelected: Boolean): BorderStroke =
     if (isSelected) BorderStroke(1.dp, SelectedOutline)
@@ -371,8 +370,8 @@ private fun SegmentedGridCell(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val bgColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-    val textColor = if (isSelected) SelectionBlueOnTint else MaterialTheme.colorScheme.onSurface
+    val bgColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    val textColor = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
     Box(
         modifier = modifier
             .height(SecondaryActionHeight)
@@ -397,7 +396,7 @@ private fun SegmentedGridCell(
                 Icon(
                     imageVector = Lucide.Check,
                     contentDescription = null,
-                    tint = SelectionBlueOnTint,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(Modifier.width(4.dp))
