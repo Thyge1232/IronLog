@@ -327,7 +327,7 @@ class DataStatesScreenshotTest {
             AiExportUiState(today = today, showPrivacyDialog = true)
         )
         every { viewModel.events } returns emptyFlow()
-        capture("ai-export-privacy-gate", fullScreen = true) { dark ->
+        capture("ai-coach-studio-privacy-gate", fullScreen = true) { dark ->
             Frame(dark) {
                 AiExportScreen(onBack = {}, viewModel = viewModel)
             }
