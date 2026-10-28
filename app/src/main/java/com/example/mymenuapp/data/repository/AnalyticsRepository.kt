@@ -2,6 +2,7 @@ package com.example.mymenuapp.data.repository
 
 import androidx.compose.runtime.Immutable
 import com.example.mymenuapp.data.local.AnalyticsDao
+import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.local.DailyRawSet
 import com.example.mymenuapp.data.local.ExerciseAggregate
@@ -54,6 +55,7 @@ data class MuscleVolumeStats(
 class AnalyticsRepository @Inject constructor(
     private val analyticsDao: AnalyticsDao,
     private val workoutDao: WorkoutDao,
+    private val db: AppDatabase,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) {
 

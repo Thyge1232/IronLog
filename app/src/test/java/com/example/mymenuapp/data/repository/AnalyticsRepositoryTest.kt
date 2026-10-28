@@ -1,6 +1,7 @@
 package com.example.mymenuapp.data.repository
 
 import com.example.mymenuapp.data.local.AnalyticsDao
+import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.SetForMuscleStats
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.DayLabel
@@ -28,8 +29,9 @@ class AnalyticsRepositoryTest {
 
     private val analyticsDao = mockk<AnalyticsDao>()
     private val workoutDao = mockk<WorkoutDao>(relaxed = true)
+    private val db = mockk<AppDatabase>()
     private val testDispatcher = UnconfinedTestDispatcher()
-    private val repository = AnalyticsRepository(analyticsDao, workoutDao, testDispatcher)
+    private val repository = AnalyticsRepository(analyticsDao, workoutDao, db, testDispatcher)
 
     @Test
     fun `day labels in one range keep planned and completed status`() = runTest {
