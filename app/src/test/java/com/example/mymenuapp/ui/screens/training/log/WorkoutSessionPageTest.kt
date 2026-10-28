@@ -368,6 +368,33 @@ class WorkoutSessionPageTest {
         coVerify { loggingRepository.deleteSet(2001L) }
     }
 
+    // Same serial channel as toggles; without it the two writes race in separate coroutines.
+    @Test
+    fun `two quick set updates are written in order and the last value wins`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val written = mutableListOf<Double>()
+        val firstWrite = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetAtomically(1000L, any(), any(), any()) } coAnswers {
+            written += arg<Double>(1)
+            if (written.size == 1) firstWrite.await()
+        }
+
+        viewModel.updateSetAtomically(1000L, 100.0, 5, 8f, day)
+        viewModel.updateSetAtomically(1000L, 105.0, 5, 8f, day)
+        settle()
+
+        assertEquals("the second write must queue behind the first", listOf(100.0), written)
+        firstWrite.complete(Unit)
+        settle()
+
+        assertEquals(listOf(100.0, 105.0), written)
+        assertEquals("the row must end on the last edit", 105.0, written.last(), 0.001)
+    }
+
     @Test
     fun `editing the top set keeps a performed back-off`() {
         observePages()
@@ -954,6 +981,68 @@ class WorkoutSessionPageTest {
                 any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
             )
         }
+    }
+
+    // The set write is held open, so finishWorkout's drain barrier must queue behind it.
+    @Test
+    fun `finishing waits for a queued set update before it saves the workout`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val release = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetAtomically(1000L, any(), any(), any()) } coAnswers {
+            release.await()
+        }
+
+        viewModel.updateSetAtomically(1000L, 110.0, 5, 8f, day)
+        settle()
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        coVerify(exactly = 0) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
+
+        release.complete(Unit)
+        settle()
+
+        coVerify(exactly = 1) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
+    }
+
+    @Test
+    fun `resuming does not reload a page while its set update is still queued`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        viewModel.setCurrentPageDate(day)
+        settle()
+        pageLoader.forgetLoads()
+
+        val release = CompletableDeferred<Unit>()
+        coEvery { loggingRepository.updateSetAtomically(1000L, any(), any(), any()) } coAnswers {
+            release.await()
+        }
+        viewModel.updateSetAtomically(1000L, 110.0, 5, 8f, day)
+        settle()
+
+        viewModel.onResume()
+        settle()
+        assertEquals(
+            "reloading before the write lands would show the old weight",
+            0, pageLoader.loadedDates.count { it == day }
+        )
+
+        release.complete(Unit)
+        settle()
+        assertEquals(1, pageLoader.loadedDates.count { it == day })
     }
 
     // isCompleted and targetDisplay must flip together; asserts the BRANCH ("✓"), not the format
