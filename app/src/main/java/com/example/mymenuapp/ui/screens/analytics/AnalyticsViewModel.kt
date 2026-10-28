@@ -49,6 +49,7 @@ import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import javax.inject.Named
+import kotlin.coroutines.cancellation.CancellationException
 
 
 enum class ChartPeriod(val weeks: Int, val label: String) {
@@ -366,8 +367,14 @@ class AnalyticsViewModel @Inject constructor(
         viewModelScope.launch {
             // A failure here must not take the screen with it: the PR card is the least
             // important thing on it, and every chart below loads independently.
-            val bests = runCatching { analyticsRepository.getSetRowsForPrs() }
-                .getOrDefault(emptyList())
+            val bests = try {
+                analyticsRepository.getSetRowsForPrs()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Analytics", "Failed to load PRs", e)
+                emptyList()
+            }
             _allPrs.value = withContext(defaultDispatcher) {
                 PrCalculator.findPrs(bests)
             }
