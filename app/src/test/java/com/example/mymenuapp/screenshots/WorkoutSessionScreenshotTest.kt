@@ -338,6 +338,7 @@ class WorkoutSessionScreenshotTest {
         }
         // Den første uafsluttede kort åbnes ved indgang (R3:UX-004a); et tryk lukker det, som brugeren gør.
         collapseCardNamed?.let { name ->
+            compose.waitForIdle()
             compose.onNode(hasText(name) and hasClickAction()).performClick()
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
