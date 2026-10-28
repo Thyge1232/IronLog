@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -60,6 +61,11 @@ class ProgramBuilderCockpitFeedbackTest {
     private val navController = mockk<NavController>(relaxed = true)
     private val builder = mockk<ProgramBuilderViewModel>(relaxed = true)
 
+    // Rigtig tom handle: en relaxed mock returnerer Object for get<List<Long>>, som kaster i skærmen.
+    private val backStackEntry = mockk<NavBackStackEntry>(relaxed = true) {
+        every { savedStateHandle } returns SavedStateHandle()
+    }
+
     private class RecordingHaptic : HapticFeedback {
         val types = mutableListOf<HapticFeedbackType>()
         override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
@@ -80,6 +86,7 @@ class ProgramBuilderCockpitFeedbackTest {
 
     @Before
     fun setUp() {
+        every { navController.currentBackStackEntry } returns backStackEntry
         every { builder.uiState } returns MutableStateFlow(
             ProgramBuilderUiState(showVolumeCockpit = true, programName = "PPL")
         )
