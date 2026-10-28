@@ -29,10 +29,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -74,18 +72,6 @@ internal fun Modifier.nestedTreeLine(
             strokeWidth = 1.dp.toPx()
         )
     }
-
-val LocalRowEmphasis = staticCompositionLocalOf { RowEmphasis.Normal }
-
-@Composable
-private fun titleColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    RowEmphasis.Normal, RowEmphasis.MenuOpen -> MaterialTheme.colorScheme.onSurface
-}
-
-@Composable
-private fun subColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    RowEmphasis.Normal, RowEmphasis.MenuOpen -> MaterialTheme.colorScheme.onSurfaceVariant
-}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -155,13 +141,11 @@ internal fun IronLogRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             leading?.invoke(this)
-            CompositionLocalProvider(LocalRowEmphasis provides emphasis) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    content()
-                }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                content()
             }
             trailing?.invoke(this)
         }
@@ -298,7 +282,7 @@ internal fun RowTitle(
         modifier = modifier,
         style = MaterialTheme.typography.bodyLarge,
         fontWeight = fontWeight,                 // U26/K13: variant-rækker sender Medium
-        color = titleColorFor(LocalRowEmphasis.current),
+        color = MaterialTheme.colorScheme.onSurface,
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis
     )
@@ -315,7 +299,7 @@ internal fun RowSubtitle(text: String) {
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium
         ),
-        color = subColorFor(LocalRowEmphasis.current),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
