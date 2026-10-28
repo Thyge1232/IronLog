@@ -2,8 +2,8 @@ package com.example.mymenuapp.domain
 
 import kotlinx.serialization.json.Json
 
-/** Rebuilds a BLOCK_DEFAULT slot for a block week. The total set count is preserved when the
- *  week adds or removes back-offs, so volume does not jump when only the RPE changes. */
+/** Rebuilds a BLOCK_DEFAULT slot for a block week. When the week drops the back-offs, their
+ *  sets are carried into the declared count so volume does not jump with only the RPE. */
 object BlockWeekSync {
 
     data class Targets(

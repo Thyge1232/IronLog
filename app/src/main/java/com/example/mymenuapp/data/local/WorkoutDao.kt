@@ -728,8 +728,8 @@ ORDER BY s.setNumber ASC
     """)
     suspend fun getOpenPlannedExercisesForExerciseAndDay(exerciseId: Long, dayId: Long): List<PlannedExercise>
 
-    /** Keeps a planned BLOCK_DEFAULT row on the new week; a decided next-session RPE follows the
-     *  week, while an undecided one stays null so the slot's strategy remains the source. */
+    /** Keeps the open planned rows of a BLOCK_DEFAULT slot on the new week; a decided next-session
+     *  RPE follows it, while an undecided one stays null so the strategy remains the source. */
     @Query("""
     UPDATE planned_exercises
     SET targetSets = :sets,

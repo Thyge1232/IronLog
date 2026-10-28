@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -60,6 +61,7 @@ class ProgramWeekAdvanceTest {
     private var openWorkoutId = 0L
     private var openBenchId = 0L
     private var openSquatId = 0L
+    private var laterWorkoutId = 0L
     private var oldWorkoutId = 0L
     private var oldBenchId = 0L
 
@@ -177,6 +179,27 @@ class ProgramWeekAdvanceTest {
             )
         )
 
+        laterWorkoutId = workoutDao.insertPlannedWorkout(
+            PlannedWorkout(
+                scheduledDate = openDate.plusDays(2),
+                programId = programId,
+                dayId = dayId,
+                dayType = pushDay
+            )
+        )
+        workoutDao.insertExercise(
+            planned(
+                workoutId = laterWorkoutId,
+                exerciseId = benchId,
+                order = 0,
+                sets = 1,
+                reps = 8,
+                rpe = accWeek1.baseRpe,
+                strategyJson = blockJson,
+                preset = ProgressionPreset.BLOCK_DEFAULT.name
+            )
+        )
+
         oldWorkoutId = workoutDao.insertPlannedWorkout(
             PlannedWorkout(
                 scheduledDate = oldDate,
@@ -272,6 +295,14 @@ class ProgramWeekAdvanceTest {
             assertEquals(8.0f, openSquat.targetRpe!!, 0f)
             assertEquals(8.5f, openSquat.nextSessionTargetRpe!!, 0f)
             assertEquals(straightJson, openSquat.progressionStrategyJson)
+
+            val undecided = workoutDao.getExercisesForWorkout(laterWorkoutId).single()
+            assertEquals(3, undecided.targetSets)
+            assertEquals(9.0f, undecided.targetRpe!!, 0f)
+            assertNull(
+                "an undecided next RPE must stay null so the slot's strategy leads",
+                undecided.nextSessionTargetRpe
+            )
 
             val oldBench = workoutDao.getExercisesForWorkout(oldWorkoutId).single()
             assertEquals("history keeps the week it was trained in", 1, oldBench.targetSets)
