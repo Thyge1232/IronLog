@@ -66,6 +66,7 @@ import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
+import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -74,8 +75,10 @@ import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.reflect.KClass
 
 private val DELETE_DIALOG_DATE_FORMATTER = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 
@@ -114,9 +117,6 @@ fun IronLogScaffold(navController: NavHostController) {
     val onFinishClick = remember(logViewModel) {
         { logViewModel?.openSurvey() ?: Unit }
     }
-    val onTodayClick = remember(logViewModel) {
-        { logViewModel?.requestScrollToToday() ?: Unit }
-    }
 
     val haptic = LocalHapticFeedback.current
 
@@ -139,13 +139,20 @@ fun IronLogScaffold(navController: NavHostController) {
     val isOnEditExercise = currentDestination?.hierarchy?.any {
         it.hasRoute(Screen.EditExercise::class)
     } == true
-    val showBottomBar = when {
-        isOnEditExercise -> false
-        isOnBuilderGraph -> !builderNavHidden
-        // Owner #35: an expanded exercise card gives the space to the log grid.
-        else -> !scaffoldState.isExerciseCardExpanded
-    }
+    val isOnStandaloneScreen = currentDestination?.hierarchy?.any { destination ->
+        bottomNavHiddenScreens.any { destination.hasRoute(it) }
+    } == true
+    val showBottomBar = bottomNavVisible(
+        isOnStandaloneScreen = isOnStandaloneScreen,
+        isOnEditExercise = isOnEditExercise,
+        isOnBuilderGraph = isOnBuilderGraph,
+        builderNavHidden = builderNavHidden,
+        isExerciseCardExpanded = scaffoldState.isExerciseCardExpanded
+    )
 
+    val pageCache by (logViewModel?.pageCacheFlow ?: flowOf(emptyMap<LocalDate, WorkoutPageState>()))
+        .collectAsStateWithLifecycle(initialValue = emptyMap())
+    val loggedSetCount = countLoggedSets(scaffoldState.currentPageDate?.let { pageCache[it] })
 
     val timerState by (logViewModel?.timerManager?.timerState ?: flowOf(TimerState()))
         .collectAsStateWithLifecycle(initialValue = TimerState())
@@ -156,10 +163,9 @@ fun IronLogScaffold(navController: NavHostController) {
         }
     }
 
-    // LX22: Finish workout i bund-bar (finishBarVisible) og bevaret i top-menuen.
+    // LX22: Finish står i bund-baren og i top-menuen; begge kræver mindst ét logget sæt.
+    val canFinish = loggedSetCount > 0
     val finishBarVisible = logViewModel != null && scaffoldState.hasActiveWorkout
-    // P23: Dialoger overlever rotation (rememberSaveable), flygtige menuer gør ikke (remember).
-    var showTopBarMenu by remember { mutableStateOf(false) }
     var showEditConfirm by rememberSaveable { mutableStateOf(false) }
     var showDeleteWorkoutConfirm by rememberSaveable { mutableStateOf(false) }
     val restDurationFlow = remember(logViewModel) {
@@ -263,121 +269,23 @@ fun IronLogScaffold(navController: NavHostController) {
                     .takeIf { it.isNotEmpty() }
                     ?.joinToString(" · ")
 
-                CompactIndustrialTopBar(
+                WorkoutLogTopBar(
                     title = topTitle,
                     subtitle = topSubtitle,
-                    modifier = Modifier.statusBarsPadding(),
-                    actions = {
-                        SettingsTopBarAction(onClick = { navController.navigate(Screen.Settings) })
-                        Box {
-                            IconButton(
-                                onClick = { showTopBarMenu = true },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.MoreVert,
-                                    contentDescription = "More options",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            IronLogOverflowMenu(
-                                expanded = showTopBarMenu,
-                                onDismissRequest = { showTopBarMenu = false }
-                            ) {
-                                if (scaffoldState.hasActiveWorkout) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                "Finish workout",
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                Lucide.Check,
-                                                null,
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        onClick = {
-                                            showTopBarMenu = false
-                                            onFinishClick()
-                                        }
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = { Text("Edit targets") },
-                                    leadingIcon = {
-                                        Icon(
-                                            Lucide.SlidersHorizontal,
-                                            null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        showTopBarMenu = false
-                                        logViewModel.openTargetEditor()
-                                    }
-                                )
-                                // R4/PSM-12: Edit sets vises når sessionen kan redigeres.
-                                if (scaffoldState.canEditSets) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                if (scaffoldState.isEditingCompletedSession) "Done editing" else "Edit sets"
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                if (scaffoldState.isEditingCompletedSession) Lucide.Check else Lucide.Pencil,
-                                                null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        onClick = {
-                                            showTopBarMenu = false
-                                            if (scaffoldState.isEditingCompletedSession) {
-                                                logViewModel.setEditCompletedSession(false)
-                                            } else {
-                                                showEditConfirm = true
-                                            }
-                                        }
-                                    )
-                                }
-                                // canDeleteWorkout kræver deliberate unlock via Edit sets for at undgå fejlsletning.
-                                if (scaffoldState.canDeleteWorkout) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                "Delete workout",
-                                                color = MaterialTheme.colorScheme.error
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                Lucide.Trash2,
-                                                null,
-                                                tint = MaterialTheme.colorScheme.error,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        onClick = {
-                                            showTopBarMenu = false
-                                            showDeleteWorkoutConfirm = true
-                                        }
-                                    )
-                                }
-                                // LX21: Backup & Restore findes i Settings under Data.
-                            }
+                    state = scaffoldState,
+                    canFinish = canFinish,
+                    onSettingsClick = { navController.navigate(Screen.Settings) },
+                    onFinishClick = onFinishClick,
+                    onEditTargetsClick = { logViewModel.openTargetEditor() },
+                    onEditSetsClick = {
+                        if (scaffoldState.isEditingCompletedSession) {
+                            logViewModel.setEditCompletedSession(false)
+                        } else {
+                            showEditConfirm = true
                         }
-                    }
-
+                    },
+                    onDeleteClick = { showDeleteWorkoutConfirm = true }
                 )
-
             }
         },
 
@@ -388,7 +296,6 @@ fun IronLogScaffold(navController: NavHostController) {
                         secondsRemaining = timerState.secondsRemaining,
                         selectedDuration = restTimerDuration,
                         onPresetSelected = onTimerPreset,
-                        onSub30 = { logViewModel?.timerManager?.addTime(-30) ?: Unit },
                         onAdd30 = onTimerAdd30,
                         onSkip = onTimerSkip,
                         // The navigation-bar inset belongs to whichever of these bars is LAST,
@@ -398,6 +305,7 @@ fun IronLogScaffold(navController: NavHostController) {
                 }
                 AnimatedVisibility(visible = finishBarVisible) {
                     FinishWorkoutBar(
+                        loggedSetCount = loggedSetCount,
                         onFinish = onFinishClick,
                         applyNavigationPadding = !showBottomBar
                     )
@@ -445,6 +353,150 @@ fun IronLogScaffold(navController: NavHostController) {
             )
         }
     }
+}
+
+/** Routes that own the whole screen: the bottom bar is not drawn; the system inset still applies. */
+internal val bottomNavHiddenScreens: List<KClass<*>> = listOf(
+    Screen.Settings::class,
+    Screen.Backup::class,
+    Screen.AiExport::class
+)
+
+internal fun bottomNavVisible(
+    isOnStandaloneScreen: Boolean,
+    isOnEditExercise: Boolean,
+    isOnBuilderGraph: Boolean,
+    builderNavHidden: Boolean,
+    isExerciseCardExpanded: Boolean
+): Boolean = when {
+    isOnStandaloneScreen || isOnEditExercise -> false
+    isOnBuilderGraph -> !builderNavHidden
+    // Owner #35: an expanded exercise card gives the space to the log grid.
+    else -> !isExerciseCardExpanded
+}
+
+internal fun countLoggedSets(page: WorkoutPageState?): Int =
+    page?.exercises?.sumOf { exercise -> exercise.sets.count { it.isCompleted } } ?: 0
+
+@Composable
+internal fun WorkoutLogTopBar(
+    title: String,
+    subtitle: String?,
+    state: ScaffoldUiState,
+    canFinish: Boolean,
+    onSettingsClick: () -> Unit,
+    onFinishClick: () -> Unit,
+    onEditTargetsClick: () -> Unit,
+    onEditSetsClick: () -> Unit,
+    onDeleteClick: () -> Unit
+) {
+    var showMenu by remember { mutableStateOf(false) }
+    CompactIndustrialTopBar(
+        title = title,
+        subtitle = subtitle,
+        modifier = Modifier.statusBarsPadding(),
+        actions = {
+            SettingsTopBarAction(onClick = onSettingsClick)
+            Box {
+                IconButton(
+                    onClick = { showMenu = true },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "More options",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                IronLogOverflowMenu(
+                    expanded = showMenu,
+                    onDismissRequest = { showMenu = false }
+                ) {
+                    if (state.hasActiveWorkout && canFinish) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "Finish workout",
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Lucide.Check,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onFinishClick()
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Edit targets") },
+                        leadingIcon = {
+                            Icon(
+                                Lucide.SlidersHorizontal,
+                                null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        onClick = {
+                            showMenu = false
+                            onEditTargetsClick()
+                        }
+                    )
+                    // R4/PSM-12: Edit sets vises når sessionen kan redigeres.
+                    if (state.canEditSets) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(if (state.isEditingCompletedSession) "Done editing" else "Edit sets")
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    if (state.isEditingCompletedSession) Lucide.Check else Lucide.Pencil,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onEditSetsClick()
+                            }
+                        )
+                    }
+                    // canDeleteWorkout kræver deliberate unlock via Edit sets for at undgå fejlsletning.
+                    if (state.canDeleteWorkout) {
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "Delete workout",
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Lucide.Trash2,
+                                    null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            },
+                            onClick = {
+                                showMenu = false
+                                onDeleteClick()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    )
 }
 
 @Composable

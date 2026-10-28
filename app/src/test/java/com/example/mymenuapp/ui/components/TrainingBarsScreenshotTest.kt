@@ -281,7 +281,6 @@ class TrainingBarsScreenshotTest {
                 secondsRemaining = 102,
                 selectedDuration = 150,
                 onPresetSelected = {},
-                onSub30 = {},
                 onAdd30 = {},
                 onSkip = {}
             )

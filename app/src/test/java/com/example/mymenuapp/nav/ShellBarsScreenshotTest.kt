@@ -4,22 +4,40 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
+import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
+import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
+import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -44,6 +62,161 @@ class ShellBarsScreenshotTest {
             ),
             bottomNavItems.map { it.route }
         )
+    }
+
+    @Test
+    fun `bottom nav stays off settings backup and ai export`() {
+        assertEquals(
+            listOf(Screen.Settings::class, Screen.Backup::class, Screen.AiExport::class),
+            bottomNavHiddenScreens
+        )
+        assertFalse(
+            bottomNavVisible(
+                isOnStandaloneScreen = true,
+                isOnEditExercise = false,
+                isOnBuilderGraph = false,
+                builderNavHidden = false,
+                isExerciseCardExpanded = false
+            )
+        )
+    }
+
+    @Test
+    fun `bottom nav keeps the builder and expanded card rules`() {
+        assertFalse(bottomNavVisible(false, true, false, false, false))
+        assertTrue(bottomNavVisible(false, false, true, false, false))
+        assertFalse(bottomNavVisible(false, false, true, true, false))
+        assertFalse(bottomNavVisible(false, false, false, false, true))
+        assertTrue(bottomNavVisible(false, false, false, false, false))
+    }
+
+    @Test
+    fun `finish bar explains itself until a set is logged`() {
+        compose.setContent {
+            IronLogTheme {
+                FinishWorkoutBar(loggedSetCount = 0, onFinish = {})
+            }
+        }
+        compose.onNodeWithText("Log a set first").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `finish bar enables once a set is logged`() {
+        compose.setContent {
+            IronLogTheme {
+                FinishWorkoutBar(loggedSetCount = 1, onFinish = {})
+            }
+        }
+        compose.onNodeWithText("Finish workout").assertIsEnabled()
+    }
+
+    @Test
+    fun `logged set count ignores unchecked sets`() {
+        val page = WorkoutPageState(
+            date = LocalDate.of(2026, 10, 28),
+            isLoading = false,
+            hasWorkout = true,
+            exercises = persistentListOf(
+                ExerciseWithSets(
+                    clientId = "ex_1",
+                    exercise = PlannedExercise(
+                        id = 1L,
+                        exerciseId = 1L,
+                        workoutId = 1L,
+                        order = 0,
+                        targetSets = 2,
+                        targetReps = 5,
+                        targetWeight = 100.0,
+                        targetRpe = 8f
+                    ),
+                    template = null,
+                    sets = persistentListOf(
+                        SetInput(
+                            id = 1L,
+                            plannedExerciseId = 1L,
+                            setNumber = 1,
+                            weight = 100.0,
+                            reps = 5,
+                            rpe = 8f,
+                            isCompleted = true,
+                            volume = 0.0,
+                            estimated1RM = 0.0
+                        ),
+                        SetInput(
+                            id = 2L,
+                            plannedExerciseId = 1L,
+                            setNumber = 2,
+                            weight = 100.0,
+                            reps = 5,
+                            rpe = 8f,
+                            isCompleted = false,
+                            volume = 0.0,
+                            estimated1RM = 0.0
+                        )
+                    )
+                )
+            )
+        )
+        assertEquals(1, countLoggedSets(page))
+        assertEquals(0, countLoggedSets(null))
+    }
+
+    @Test
+    fun `time button opens the existing rest presets`() {
+        var picked = 0
+        compose.setContent {
+            IronLogTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    RestTimerSample(onPreset = { picked = it })
+                }
+            }
+        }
+        compose.onNodeWithText("−30").assertDoesNotExist()
+        compose.onNodeWithText("3:00 ▾").performClick()
+        compose.onNodeWithText("2:00").performClick()
+        assertEquals(120, picked)
+    }
+
+    @Test
+    fun `skip ends flush with the timer pill`() {
+        compose.setContent {
+            IronLogTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    RestTimerSample()
+                }
+            }
+        }
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+        val skip = compose.onNodeWithText("Skip").getUnclippedBoundsInRoot()
+        assertEquals("Skip skal røre pillens 12dp kant", 12f, (root.right - skip.right).value, 0.5f)
+    }
+
+    @Test
+    fun `timer action end radius matches the pill`() {
+        val size = Size(100f, 100f)
+        val shape = timerActionShape(roundStart = false, roundEnd = true) as RoundedCornerShape
+        assertEquals(
+            TimerBarShape.topEnd.toPx(size, compose.density),
+            shape.topEnd.toPx(size, compose.density),
+            0.01f
+        )
+        assertEquals(
+            ActionShape.topStart.toPx(size, compose.density),
+            (timerActionShape(roundStart = true, roundEnd = false) as RoundedCornerShape)
+                .topStart.toPx(size, compose.density),
+            0.01f
+        )
+    }
+
+    @Test
+    fun `log top bar carries the program subtitle and both actions`() {
+        compose.setContent {
+            IronLogTheme { RootTopBarSample() }
+        }
+        compose.onNodeWithText("Upper Lower").assertExists()
+        compose.onNodeWithText("Hypertrophy · W3 · Today").assertExists()
+        compose.onNodeWithContentDescription("Settings").assertExists()
+        compose.onNodeWithContentDescription("More options").assertExists()
     }
 
     @Test
@@ -96,10 +269,31 @@ class ShellBarsScreenshotTest {
     }
 
     @Composable
+    private fun RestTimerSample(onPreset: (Int) -> Unit = {}) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Spacer(Modifier.weight(1f))
+            RestTimerBar(
+                secondsRemaining = 102,
+                selectedDuration = 180,
+                onPresetSelected = onPreset,
+                onAdd30 = {},
+                onSkip = {}
+            )
+        }
+    }
+
+    @Composable
     private fun RootTopBarSample() {
-        CompactIndustrialTopBar(
-            title = "Today",
-            actions = { SettingsTopBarAction(onClick = {}) }
+        WorkoutLogTopBar(
+            title = "Upper Lower",
+            subtitle = "Hypertrophy · W3 · Today",
+            state = ScaffoldUiState(hasActiveWorkout = true, currentPageIsToday = true),
+            canFinish = true,
+            onSettingsClick = {},
+            onFinishClick = {},
+            onEditTargetsClick = {},
+            onEditSetsClick = {},
+            onDeleteClick = {}
         )
     }
 }
