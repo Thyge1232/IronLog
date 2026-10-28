@@ -369,7 +369,7 @@ class LogStatesScreenshotTest {
     @Test
     fun `backup working light`() {
         val viewModel = backupViewModel()
-        // LoadingArea har en uendelig spinner; waitForIdle ville aldrig falde til ro.
+        // Permanent spinner: setContent kører selv én idle-cyklus, så de ekstra afventninger springes over.
         capture("log-backup-working-light", dark = false, settle = false) { BackupSample(viewModel) }
     }
 
@@ -459,7 +459,7 @@ class LogStatesScreenshotTest {
         Column(modifier = Modifier.fillMaxSize()) {
             WorkoutLogTopBar(
                 title = "Upper/Lower Bench",
-                subtitle = "Hypertrophy · Wk 3 · Editing · Push A",
+                subtitle = "Intensification · Wk 3 · Editing · Push A",
                 state = ScaffoldUiState(
                     hasActiveWorkout = false,
                     isCurrentPageCompleted = true,
@@ -536,9 +536,11 @@ class LogStatesScreenshotTest {
             onDismiss = {},
             onSaveNotes = {},
             onFetchHistoryNotes = {
+                // Faste datoer > 2 uger tilbage: ExerciseNotesSheet regner "This week"/"Last week"
+                // ud fra LocalDate.now(), så nyere datoer ville ændre goldens fra uge til uge.
                 listOf(
-                    "Fri, Oct 23, 2026" to "Pause reps felt crisp.",
-                    "Fri, Oct 16, 2026" to "Elbow flared on the last set."
+                    "Fri, Aug 14, 2026" to "Pause reps felt crisp.",
+                    "Fri, Aug 7, 2026" to "Elbow flared on the last set."
                 )
             }
         )
