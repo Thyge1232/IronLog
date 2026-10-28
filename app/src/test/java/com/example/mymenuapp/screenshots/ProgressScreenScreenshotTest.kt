@@ -16,6 +16,7 @@ import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsUiState
+import com.example.mymenuapp.ui.screens.analytics.BodyweightSheetState
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
 import com.example.mymenuapp.ui.screens.analytics.ExerciseOption
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftE1rmTrend
@@ -171,10 +172,11 @@ class ProgressScreenScreenshotTest {
     @Composable
     private fun BodyweightSample() {
         LogBodyweightSheet(
-            latestBodyweight = 82.4f,
+            date = today,
             today = today,
+            latestKg = 82.4,
             onDismiss = {},
-            onSave = { _, _ -> }
+            onSave = {}
         )
     }
 
@@ -203,12 +205,32 @@ class ProgressScreenScreenshotTest {
         capture("progress-screen-empty-dark", dark = true, state = emptyState)
 
     @Test
-    fun `progress empty shows one way forward`() {
+    fun `progress empty offers both a workout and a weigh-in`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(emptyState) }
         }
         compose.onNodeWithText("Log a workout").assertExists()
+        compose.onNodeWithText("Log bodyweight").assertExists()
         compose.onNodeWithText("Ask the coach", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `empty screen opens the weigh-in sheet`() {
+        var requested = false
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = emptyState,
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _ -> },
+                    onOpenBodyweightSheet = { requested = true }
+                )
+            }
+        }
+
+        compose.onNodeWithText("Log bodyweight").performClick()
+
+        assertTrue("the empty screen must offer a weigh-in", requested)
     }
 
     @Test
@@ -326,9 +348,17 @@ class ProgressScreenScreenshotTest {
         )
 
     @Test
-    fun `bodyweight tile is shown before the first weigh-in and opens the sheet`() {
+    fun `bodyweight tile is shown before the first weigh-in and requests the sheet`() {
+        var requested = false
         compose.setContent {
-            IronLogTheme(darkTheme = false) { Content(noWeighIns) }
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = noWeighIns,
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _ -> },
+                    onOpenBodyweightSheet = { requested = true }
+                )
+            }
         }
 
         compose.onNode(hasScrollAction())
@@ -339,20 +369,47 @@ class ProgressScreenScreenshotTest {
 
         compose.onNodeWithText("Bodyweight").performClick()
 
+        assertTrue("the KPI tile must open the weigh-in sheet", requested)
+    }
+
+    @Test
+    fun `bodyweight sheet renders from the view model state`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Content(
+                    uiState.copy(
+                        bodyweightSheet = BodyweightSheetState(
+                            date = today,
+                            latestKg = 82.4,
+                            isResolving = false
+                        )
+                    )
+                )
+            }
+        }
+
         compose.onNodeWithText("Log bodyweight").assertExists()
     }
 
     @Test
-    fun `bodyweight tile with data also opens the sheet`() {
+    fun `bodyweight tile with data also requests the sheet`() {
+        var requested = false
         compose.setContent {
-            IronLogTheme(darkTheme = false) { Content(uiState) }
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = uiState,
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _ -> },
+                    onOpenBodyweightSheet = { requested = true }
+                )
+            }
         }
 
         compose.onNode(hasScrollAction())
             .performScrollToNode(hasText("Bodyweight"))
         compose.onNodeWithText("Bodyweight").performClick()
 
-        compose.onNodeWithText("Log bodyweight").assertExists()
+        assertTrue("the KPI tile must open the weigh-in sheet", requested)
     }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)

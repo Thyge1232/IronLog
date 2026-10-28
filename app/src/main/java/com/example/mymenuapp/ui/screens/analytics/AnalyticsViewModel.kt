@@ -64,6 +64,14 @@ data class KeyLiftE1rmTrend(val series: List<Float> = emptyList()) {
     val delta: Float get() = if (series.size >= 2) series.last() - series.first() else 0f
 }
 
+/** The weight sheet's date is owned here, so the logged value can be read before it is replaced. */
+data class BodyweightSheetState(
+    val date: LocalDate,
+    val existingKg: Double? = null,
+    val latestKg: Double? = null,
+    val isResolving: Boolean = true
+)
+
 data class AnalyticsUiState(
     val today: LocalDate,
     val isLoading: Boolean = false,
@@ -80,6 +88,7 @@ data class AnalyticsUiState(
     val keyLiftE1rm: Map<Long, KeyLiftE1rmTrend> = emptyMap(),
     val isKeyLiftPickerVisible: Boolean = false,
     val pinnedKeyLiftIds: Set<Long> = emptySet(),
+    val bodyweightSheet: BodyweightSheetState? = null,
     // PR-07. Whole result, not extracted counts: a count beside its series is rule 12's trap.
     val relativeStrength: RelativeStrengthTrend = RelativeStrengthTrend()
 )
@@ -428,9 +437,53 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
-    fun logBodyweight(weightKg: Double, date: LocalDate = today()) {
+    /** Opens on today: a weigh-in belongs to the day it was taken, never to a future one. */
+    fun openBodyweightSheet() {
+        val date = today()
+        _uiState.update { it.copy(bodyweightSheet = BodyweightSheetState(date)) }
+        resolveBodyweight(date)
+    }
+
+    fun moveBodyweightDate(days: Int) {
+        val sheet = _uiState.value.bodyweightSheet ?: return
+        val target = sheet.date.plusDays(days.toLong())
+        if (target == sheet.date || target.isAfter(today())) return
+        _uiState.update {
+            it.copy(bodyweightSheet = sheet.copy(date = target, existingKg = null, isResolving = true))
+        }
+        resolveBodyweight(target)
+    }
+
+    // Only the date still on screen may receive the result: a fast double-step must not
+    // paint yesterday's value onto today.
+    private fun resolveBodyweight(date: LocalDate) {
         viewModelScope.launch(ioDispatcher) {
-            analyticsRepository.logBodyweight(date, weightKg)
+            val existing = analyticsRepository.getBodyweightOn(date)
+            val latest = analyticsRepository.getLatestWeighIn(today())?.kg?.toDouble()
+            _uiState.update { state ->
+                val sheet = state.bodyweightSheet
+                if (sheet == null || sheet.date != date) state
+                else state.copy(
+                    bodyweightSheet = sheet.copy(
+                        existingKg = existing,
+                        latestKg = latest,
+                        isResolving = false
+                    )
+                )
+            }
+        }
+    }
+
+    fun dismissBodyweightSheet() {
+        _uiState.update { it.copy(bodyweightSheet = null) }
+    }
+
+    fun logBodyweight(weightKg: Double) {
+        val sheet = _uiState.value.bodyweightSheet ?: return
+        if (sheet.isResolving || sheet.date.isAfter(today())) return
+        viewModelScope.launch(ioDispatcher) {
+            analyticsRepository.logBodyweight(sheet.date, weightKg)
+            _uiState.update { it.copy(bodyweightSheet = null) }
         }
     }
 

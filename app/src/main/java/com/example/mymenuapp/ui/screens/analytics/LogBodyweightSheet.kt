@@ -20,8 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,30 +48,37 @@ import com.example.mymenuapp.ui.theme.perform
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToLong
 
-/** Neutral startvægt, når dagens vejning ikke er logget; stepperne justerer derfra. */
+/** Neutral startvægt, når datoen ikke har en vejning; stepperne justerer derfra. */
 private const val DEFAULT_BODYWEIGHT_KG = 80.0
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LogBodyweightSheet(
-    latestBodyweight: Float?,
+    date: LocalDate,
     today: LocalDate,
     onDismiss: () -> Unit,
-    onSave: (Double, LocalDate) -> Unit,
-    modifier: Modifier = Modifier
+    onSave: (Double) -> Unit,
+    modifier: Modifier = Modifier,
+    existingKg: Double? = null,
+    latestKg: Double? = null,
+    isResolving: Boolean = false,
+    onDateChange: (days: Int) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
-    var selectedDate by rememberSaveable { mutableStateOf(today) }
-    // Bevidst neutral start: seneste vejning er ikke dagens vægt, og et tryk på Save må ikke logge den igen.
-    var weightKg by rememberSaveable { mutableDoubleStateOf(DEFAULT_BODYWEIGHT_KG) }
+    // A logged value is shown, not replaced by the neutral start; stepping away resets it.
+    var weightKg by rememberSaveable(date, existingKg) {
+        mutableDoubleStateOf(existingKg ?: DEFAULT_BODYWEIGHT_KG)
+    }
+    val replacesExisting = existingKg != null && abs(weightKg - existingKg) > 0.049
     val latestSummary = when {
-        latestBodyweight == null || latestBodyweight <= 0f ->
-            if (selectedDate == today) "Not logged today" else null
-        selectedDate == today ->
-            "Not logged today · last ${formatComputedKg(latestBodyweight.toDouble())} kg"
-        else -> "Last ${formatComputedKg(latestBodyweight.toDouble())} kg"
+        existingKg != null -> "Logged ${formatComputedKg(existingKg)} kg on this day"
+        latestKg == null && date == today -> "Not logged today"
+        latestKg == null -> null
+        date == today -> "Not logged today · last ${formatComputedKg(latestKg)} kg"
+        else -> "Last ${formatComputedKg(latestKg)} kg"
     }
 
     IronLogBottomSheet(
@@ -94,14 +99,14 @@ fun LogBodyweightSheet(
         },
         footer = {
             IronLogSheetFooter(
-                primaryText = "Save",
+                primaryText = if (replacesExisting) "Overwrite" else "Save",
                 onPrimaryClick = {
                     haptic.perform(TouchRole.COMMIT)
-                    onSave(weightKg, selectedDate)
-                    onDismiss()
+                    onSave(weightKg)
                 },
                 secondaryText = "Cancel",
-                onSecondaryClick = onDismiss
+                onSecondaryClick = onDismiss,
+                primaryEnabled = !isResolving
             )
         }
     ) {
@@ -109,20 +114,12 @@ fun LogBodyweightSheet(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            val dateLabel = remember(selectedDate, today) {
-                if (selectedDate == today) {
-                    "Today, " + selectedDate.format(
-                        DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-                    )
-                } else if (selectedDate == today.minusDays(1)) {
-                    "Yesterday, " + selectedDate.format(
-                        DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-                    )
-                } else {
-                    selectedDate.format(
-                        DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
-                    )
-                }
+            val dateLabel = if (date == today) {
+                "Today, " + date.format(DAY_MONTH)
+            } else if (date == today.minusDays(1)) {
+                "Yesterday, " + date.format(DAY_MONTH)
+            } else {
+                date.format(WEEKDAY_DAY_MONTH)
             }
 
             Row(
@@ -132,7 +129,7 @@ fun LogBodyweightSheet(
             ) {
                 IconButton(
                     onClick = {
-                        selectedDate = selectedDate.minusDays(1)
+                        onDateChange(-1)
                         haptic.perform(TouchRole.TICK)
                     },
                     modifier = Modifier.size(48.dp)
@@ -153,11 +150,13 @@ fun LogBodyweightSheet(
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
 
+                // Tomorrow has not happened: a weigh-in cannot belong to it.
                 IconButton(
                     onClick = {
-                        selectedDate = selectedDate.plusDays(1)
+                        onDateChange(1)
                         haptic.perform(TouchRole.TICK)
                     },
+                    enabled = date.isBefore(today),
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
@@ -182,7 +181,7 @@ fun LogBodyweightSheet(
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = formatComputedKg(weightKg),
+                            text = if (isResolving) "—" else formatComputedKg(weightKg),
                             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -203,7 +202,7 @@ fun LogBodyweightSheet(
                         val steppers = listOf(-1.0, -0.1, 0.1, 1.0)
                         steppers.forEach { step ->
                             val label = formatSignedDecimal(step)
-                            val stepMagnitude = formatComputedKg(kotlin.math.abs(step))
+                            val stepMagnitude = formatComputedKg(abs(step))
                             val description = if (step > 0) "Increase bodyweight by $stepMagnitude kg" else "Decrease bodyweight by $stepMagnitude kg"
                             IronLogTertiaryButton(
                                 onClick = {
@@ -212,6 +211,7 @@ fun LogBodyweightSheet(
                                     if (weightKg > 300.0) weightKg = 300.0
                                     haptic.perform(TouchRole.TICK)
                                 },
+                                enabled = !isResolving,
                                 modifier = Modifier
                                     .weight(1f)
                                     .semantics { contentDescription = description },
@@ -232,8 +232,21 @@ fun LogBodyweightSheet(
                             }
                         }
                     }
+
+                    if (replacesExisting && existingKg != null) {
+                        Text(
+                            text = "Saving replaces the ${formatComputedKg(existingKg)} kg weigh-in already logged.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+private val DAY_MONTH: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private val WEEKDAY_DAY_MONTH: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)

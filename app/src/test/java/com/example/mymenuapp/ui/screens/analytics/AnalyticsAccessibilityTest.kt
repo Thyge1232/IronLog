@@ -23,10 +23,10 @@ class AnalyticsAccessibilityTest {
         compose.setContent {
             IronLogTheme {
                 LogBodyweightSheet(
-                    latestBodyweight = 80.0f,
+                    date = LocalDate.of(2026, 3, 4),
                     today = LocalDate.of(2026, 3, 4),
                     onDismiss = {},
-                    onSave = { _, _ -> }
+                    onSave = {}
                 )
             }
         }

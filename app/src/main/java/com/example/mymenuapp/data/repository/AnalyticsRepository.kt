@@ -212,6 +212,18 @@ class AnalyticsRepository @Inject constructor(
                 rows.map { BodyweightReading(it.scheduledDate, it.bodyweightKg.toFloat()) }
             }.flowOn(ioDispatcher)
 
+    /** The weigh-in already logged on [date], so the sheet can show it before it is replaced. */
+    suspend fun getBodyweightOn(date: LocalDate): Double? = withContext(ioDispatcher) {
+        analyticsDao.getBodyweightOn(date)
+    }
+
+    /** Newest weigh-in on or before [today], for the sheet's "last" line. */
+    suspend fun getLatestWeighIn(today: LocalDate): BodyweightReading? = withContext(ioDispatcher) {
+        analyticsDao.getLatestWeighIn(today)
+            ?.let { BodyweightReading(it.scheduledDate, it.bodyweightKg.toFloat()) }
+    }
+
+    /** A weigh-in is never a completed session: logging one may create an unfinished REST row. */
     suspend fun logBodyweight(date: LocalDate, weightKg: Double) = withContext(ioDispatcher) {
         val existing = workoutDao.getAnyWorkoutForDate(date)
         if (existing != null) {

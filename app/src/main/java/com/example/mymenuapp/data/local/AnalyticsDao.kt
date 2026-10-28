@@ -381,7 +381,7 @@ ORDER BY pw.scheduledDate ASC
     )
     fun getCompletedSetsSince(exerciseId: Long, startDate: LocalDate): Flow<List<DailyRawSet>>
 
-    // AVG collapses same-day weigh-ins.
+    // AVG collapses same-day weigh-ins. No isCompleted filter: a weigh-in is often a rest day.
     @Query(
         """
     SELECT scheduledDate, AVG(bodyweightKg) AS bodyweightKg
@@ -397,6 +397,29 @@ ORDER BY pw.scheduledDate ASC
         startDate: LocalDate,
         endDate: LocalDate
     ): Flow<List<BodyweightRow>>
+
+    @Query(
+        """
+    SELECT AVG(bodyweightKg)
+    FROM planned_workouts
+    WHERE scheduledDate = :date
+      AND bodyweightKg IS NOT NULL
+    """
+    )
+    suspend fun getBodyweightOn(date: LocalDate): Double?
+
+    @Query(
+        """
+    SELECT scheduledDate, AVG(bodyweightKg) AS bodyweightKg
+    FROM planned_workouts
+    WHERE scheduledDate <= :today
+      AND bodyweightKg IS NOT NULL
+    GROUP BY scheduledDate
+    ORDER BY scheduledDate DESC
+    LIMIT 1
+    """
+    )
+    suspend fun getLatestWeighIn(today: LocalDate): BodyweightRow?
 
     @Query(
         """

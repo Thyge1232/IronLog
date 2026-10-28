@@ -66,6 +66,8 @@ class AnalyticsViewModelTest {
         // Suspend-kald: tomme/mockede returværdier.
         coEvery { analyticsRepository.getAllUsedExerciseIds() } returns emptyList()
         coEvery { analyticsRepository.getSetRowsForPrs() } returns emptyList()
+        coEvery { analyticsRepository.getBodyweightOn(any()) } returns null
+        coEvery { analyticsRepository.getLatestWeighIn(any()) } returns null
     }
 
     private fun createVm() = AnalyticsViewModel(
@@ -243,15 +245,59 @@ class AnalyticsViewModelTest {
     }
 
     @Test
-    fun `logging bodyweight without a date uses the injected clock`() {
+    fun `opening the sheet loads the weigh-in already logged today`() {
+        coEvery { analyticsRepository.getBodyweightOn(today) } returns 82.4
+        coEvery { analyticsRepository.getLatestWeighIn(today) } returns BodyweightReading(today, 82.4f)
+
         val vm = createVm()
+        vm.openBodyweightSheet()
         dispatcher.scheduler.runCurrent()
 
-        vm.logBodyweight(80.0)
+        val sheet = vm.uiState.value.bodyweightSheet
+        assertEquals(today, sheet?.date)
+        assertEquals(82.4, sheet?.existingKg ?: 0.0, 0.001)
+        assertFalse(sheet?.isResolving ?: true)
+    }
+
+    @Test
+    fun `an earlier date shows the weigh-in logged on that date`() {
+        val yesterday = today.minusDays(1)
+        coEvery { analyticsRepository.getBodyweightOn(yesterday) } returns 81.5
+
+        val vm = createVm()
+        vm.openBodyweightSheet()
+        dispatcher.scheduler.runCurrent()
+        vm.moveBodyweightDate(-1)
         dispatcher.scheduler.runCurrent()
 
-        assertEquals(today, vm.uiState.value.today)
-        coVerify(exactly = 1) { analyticsRepository.logBodyweight(today, 80.0) }
+        assertEquals(yesterday, vm.uiState.value.bodyweightSheet?.date)
+        assertEquals(81.5, vm.uiState.value.bodyweightSheet?.existingKg ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun `a future date cannot be selected`() {
+        val vm = createVm()
+        vm.openBodyweightSheet()
+        dispatcher.scheduler.runCurrent()
+        vm.moveBodyweightDate(1)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(today, vm.uiState.value.bodyweightSheet?.date)
+        coVerify(exactly = 1) { analyticsRepository.getBodyweightOn(today) }
+    }
+
+    @Test
+    fun `saving a weigh-in uses the date shown in the sheet`() {
+        val vm = createVm()
+        vm.openBodyweightSheet()
+        dispatcher.scheduler.runCurrent()
+        vm.moveBodyweightDate(-1)
+        dispatcher.scheduler.runCurrent()
+        vm.logBodyweight(81.0)
+        dispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { analyticsRepository.logBodyweight(today.minusDays(1), 81.0) }
+        assertNull(vm.uiState.value.bodyweightSheet)
     }
 
     @Test

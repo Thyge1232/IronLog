@@ -41,7 +41,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,7 +90,6 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.signalRoleForDelta
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -116,6 +114,9 @@ fun ProgressScreen(
         onNavigateToLog = onNavigateToLog,
         onKeyLiftPickerVisibilityChange = viewModel::toggleKeyLiftPicker,
         onToggleKeyLiftPinned = viewModel::toggleKeyLiftPinned,
+        onOpenBodyweightSheet = viewModel::openBodyweightSheet,
+        onBodyweightDateChange = viewModel::moveBodyweightDate,
+        onDismissBodyweightSheet = viewModel::dismissBodyweightSheet,
         onLogBodyweight = viewModel::logBodyweight
     )
 }
@@ -130,7 +131,10 @@ internal fun ProgressContent(
     onNavigateToLog: () -> Unit = {},
     onKeyLiftPickerVisibilityChange: (Boolean) -> Unit = {},
     onToggleKeyLiftPinned: (Long, Boolean) -> Unit = { _, _ -> },
-    onLogBodyweight: (Double, LocalDate) -> Unit = { _, _ -> }
+    onOpenBodyweightSheet: () -> Unit = {},
+    onBodyweightDateChange: (Int) -> Unit = {},
+    onDismissBodyweightSheet: () -> Unit = {},
+    onLogBodyweight: (Double) -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(uiState.errorMessage) {
@@ -184,6 +188,17 @@ internal fun ProgressContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
+                )
+                // A weigh-in is progress too, and the KPI tile is not on screen while empty.
+                IronLogTertiaryButton(
+                    text = "Log bodyweight",
+                    onClick = onOpenBodyweightSheet,
+                    height = SecondaryActionHeight,
+                    shape = PillShape,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ScreenPadding)
+                        .padding(bottom = ScreenPadding)
                 )
             }
 
@@ -240,8 +255,7 @@ internal fun ProgressContent(
                         relativeStrength = uiState.relativeStrength,
                         hardSets = uiState.hardSets,
                         weeks = uiState.selectedPeriod.weeks,
-                        today = uiState.today,
-                        onLogBodyweight = onLogBodyweight
+                        onOpenBodyweightSheet = onOpenBodyweightSheet
                     )
                 }
                 item {
@@ -259,6 +273,18 @@ internal fun ProgressContent(
                 pinnedIds = uiState.pinnedKeyLiftIds,
                 onTogglePinned = onToggleKeyLiftPinned,
                 onDismiss = { onKeyLiftPickerVisibilityChange(false) }
+            )
+        }
+        uiState.bodyweightSheet?.let { sheet ->
+            LogBodyweightSheet(
+                date = sheet.date,
+                today = uiState.today,
+                existingKg = sheet.existingKg,
+                latestKg = sheet.latestKg,
+                isResolving = sheet.isResolving,
+                onDateChange = onBodyweightDateChange,
+                onDismiss = onDismissBodyweightSheet,
+                onSave = onLogBodyweight
             )
         }
     }
@@ -620,12 +646,10 @@ private fun WholeBodyStats(
     relativeStrength: RelativeStrengthTrend,
     hardSets: Int?,
     weeks: Int,
-    today: LocalDate,
-    onLogBodyweight: (Double, LocalDate) -> Unit
+    onOpenBodyweightSheet: () -> Unit
 ) {
     val sessions = frequency?.takeIf { it.hasData }
     val weighIns = relativeStrength.weighInY
-    var showLogSheet by rememberSaveable { mutableStateOf(false) }
 
     // Fast højde: Bodyweight-deltaet fylder to linjer i den smalle tredjedel.
     Row(
@@ -651,15 +675,7 @@ private fun WholeBodyStats(
             value = weighIns.lastOrNull()?.let { formatComputedKg(it.toDouble()) } ?: "—",
             sub = if (weighIns.isEmpty()) "Tap to log" else bodyweightSub(weighIns, weeks),
             modifier = Modifier.weight(1f).fillMaxHeight(),
-            onClick = { showLogSheet = true }
-        )
-    }
-    if (showLogSheet) {
-        LogBodyweightSheet(
-            latestBodyweight = weighIns.lastOrNull(),
-            today = today,
-            onDismiss = { showLogSheet = false },
-            onSave = onLogBodyweight
+            onClick = onOpenBodyweightSheet
         )
     }
 }
