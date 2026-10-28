@@ -5,7 +5,7 @@ description: Orkestatorens afslutning af en runde i IronLog — fuld port én ga
 
 # Levering og efterprøvning (IronLog, Orkestratoren)
 
-En runde er færdig, når en læser uden samtalen kan se, hvad der blev valgt og fravalgt, hvilken kommando beviser det, og at hovedbøgerne passer. Porte, goldens, kommentarloft og commit-regler: `AGENTS.md` §3 (gentages ikke).
+En runde er færdig, når en læser uden samtalen kan se, hvad der blev valgt og fravalgt, hvilken kommando beviser det, og at hovedbøgerne passer. Porte, goldens, kommentarloft og commit-regler: `AGENTS.md` §4 (gentages ikke).
 
 ## 1. Bevis
 

@@ -18,7 +18,8 @@ import javax.inject.Inject
 
 data class TrainingProgramListUiState(
     val programs: List<ProgramSummary> = emptyList(),
-    val isLoading: Boolean = false,
+    // Sand til første emission: listen viser skeleton i stedet for "No programs created" (R4:LOGIC-011a).
+    val isLoading: Boolean = true,
     val showDeleteConfirmForId: Long? = null,
     val showActivateConfirmForId: Long? = null,
     // P-13: samme mønster som de to ovenfor — dialogen ejes af state, ikke af
@@ -56,7 +57,8 @@ class TrainingProgramListViewModel @Inject constructor(
                 }
                 .collect { data ->
                     _uiState.update { it.copy(programs = data, isLoading = false) }
-                }        }
+                }
+        }
     }
 
     fun onEvent(event: TrainingProgramListEvent) {
@@ -135,11 +137,7 @@ class TrainingProgramListViewModel @Inject constructor(
                     .find { it.program.id == event.programId }
                     ?.program?.name
 
-                // Defensiv guard: dialogens confirm-knap er allerede disabled ved
-                // tomt/kun-whitespace navn, men invarianten "et program kan ikke få
-                // tomt navn" må ikke afhænge af UI'et. Uændret navn efter trim er
-                // ikke en fejl — det er bare ingen ændring, og en skrivning til
-                // disk for den ville kun bruge en transaktion på ingenting.
+                // Tomt/trimmet navn må ikke nå disken; uændret navn er ingen ændring og kræver ingen skrivning.
                 if (newName.isBlank() || newName == currentName) {
                     _uiState.update { it.copy(showRenameForId = null) }
                     return

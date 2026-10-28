@@ -33,7 +33,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Fixture: baseline 10 × ACC uge 3 (×1.40) × 8-dages rotation (1.14) → target 16;
- *  CHEST 16 (OK), QUADS 12 ("Under −25 %"), BACK 0 ("Under −100 %"). */
+ *  planen er de uskalerede sæt: CHEST 16 (In band), QUADS 12 (In band −4), BACK 0.
+ *  Hver dag skal have en slot: tomme dage tæller ikke som træningsdage (R3:LOGIC-010c). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -57,7 +58,11 @@ class VolumeCockpitScreenshotTest {
         slots = listOf(
             SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 16, 0),
             SlotInput(2, 2, "Squat", listOf(MuscleGroup.QUADS), null, "9.0", 12, 0),
-            SlotInput(3, 3, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 0)
+            SlotInput(3, 3, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 0),
+            SlotInput(4, 4, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 1),
+            SlotInput(5, 5, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 2),
+            SlotInput(6, 6, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 3),
+            SlotInput(7, 7, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 4)
         ),
         restDaysPerRotation = 3,
         blockType = BlockType.ACCUMULATION,
@@ -114,10 +119,20 @@ class VolumeCockpitScreenshotTest {
         setContent(dark = false)
         compose.waitForIdle()
 
-        // B7-02: CHEST 16/16 og QUADS 12/16 ligger begge i båndet 12–20, så "−4 sets"
-        // må ikke stå alene som en modsætning til båndet.
+        // B7-02: CHEST 16/16 rammer målet, QUADS 12/16 ligger i båndet 12–20; status og delta
+        // står på samme linje for begge, så "−4 sets" ikke læses som en modsætning til båndet.
         compose.onNodeWithText("In band · On target", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("In band · −4 sets", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `the kpi separates planned from target and names the week delta`() {
+        setContent(dark = false)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Planned / target", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("vs target −4", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("vs week 1", substring = true, useUnmergedTree = true).assertExists()
     }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)

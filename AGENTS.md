@@ -23,13 +23,13 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 | `ui-measure` | Orkestrator | kontrast-, pixel- eller størrelsespåstand |
 | `run-ironlog` | Orkestrator | appen skal bygges, installeres eller ses på telefonen |
 | `canvas` | Orkestrator | målbillede-canvasset skal rettes |
-| `retro` | Orkestrator | workflow, skills eller tokenforbrug evalueres |
+| `retro` (global: `~/.claude/skills/retro/SKILL.md`) | Orkestrator | workflow, skills eller tokenforbrug evalueres |
 | `ui-builder` | Flash | UI, komponent eller skærm bygges |
 | `domain-builder` | Flash | domain, data, Room, Flow, beregninger |
 | `testing` | Flash | tests skrives eller fejlsøges |
 | `review-gren` | Frisk reviewer | en `agents/<slug>`-gren reviewes |
 | `compose-component-design`, `compose-state-and-effects`, `compose-ui-testing-patterns` | Flash | underordnede Compose-skills |
-| `jetpack-compose-performance`, `edge-to-edge`, `adaptive`, `styles` | Flash/Orkestrator | globale Android-skills ved modernisering |
+| `skill-audit` | Orkestrator | ejeren spørger om skills er passende |
 
 ## 3. Roller
 
@@ -40,16 +40,16 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 
 | Rolle | Model i dag | Startes med |
 |---|---|---|
-| Orkestratoren | `opencode-go/deepseek-v4.1-flash#max` (interaktiv) | brugeren |
+| Orkestratoren | `opencode-go/deepseek-v4.1-flash#max` eller Claude (interaktiv, #79) | brugeren |
 | Flash | `opencode-go/deepseek-v4.1-flash#max` (Go-saldo) | `opencode run` |
 | Frisk reviewer | samme, altid ny session | `opencode run` |
 
-Kun DeepSeek-modeller; ingen Claude-model i nogen rolle. Roller omtales aldrig med modelnavn.
+Flash og reviewer er altid DeepSeek; kun Orkestratoren må være Claude (#79). Roller omtales aldrig med modelnavn.
 
 ## 4. Regler
 
 - **Grene:** ét worktree pr. skrivende agent på `agents/<slug>`; bliv i eget træ, slet kun træer du selv oprettede. Strukturændringer (filflyt, omdøbning, migrationer) tages i et vindue mellem bølger, hvor ingen skrivende grene er åbne.
-- **Parallelisme:** brug så mange parallelle spor og subagenter som opgaven kan bære. Skrivende spor skal have **disjunkte filgrupper**; rører to spor samme fil/ViewModel, kører de i rækkefølge. Reviewere fordeles efter målt diff (≤ ~800 linjer). Antallet er ikke loftet — overlappende filer er.
+- **Parallelisme:** brug så mange parallelle spor og subagenter som opgaven kan bære. Skrivende spor skal have **disjunkte filgrupper**; rører to spor samme fil/ViewModel, kører de i rækkefølge. Antallet er ikke loftet — overlappende filer er.
 - **Commits:** eksplicitte filstier; aldrig `git add -u`, `git add -A` eller commit-plugins; `git diff --cached --name-status` før commit; ved afvist push køres `git reflog` før nyt forsøg.
 - **Review:** ingen fletning uden frisk reviewer. Reviewere fordeles efter målt diff: ≤ ~800 linjer pr. reviewer (typisk 2 grene), egen reviewer over ~600 linjer. Hver gren committes på sin egen gren.
 - **Gradle:** aldrig samtidige kørsler. Builders og reviewere kører aldrig Gradle — kun `python tools/detect_antipatterns.py`. Ét Gradle-kald pr. runde i hovedtræet; rød port triageres lag for lag (compile → unit → goldens → gates).

@@ -8,14 +8,19 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.slot
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -24,6 +29,7 @@ class ProgramRepositoryTest {
     private val programDao = mockk<ProgramDao>(relaxed = true)
     private val db = mockk<AppDatabase>(relaxed = true)
     private val testDispatcher = UnconfinedTestDispatcher()
+    private val storedPrograms = MutableStateFlow<List<ProgramTemplate>>(emptyList())
     private lateinit var repository: ProgramRepository
 
     @Before
@@ -32,6 +38,7 @@ class ProgramRepositoryTest {
         coEvery { db.withTransaction<Any?>(any()) } coAnswers {
             secondArg<suspend () -> Any?>().invoke()
         }
+        every { programDao.getAllPrograms() } returns storedPrograms
         repository = ProgramRepository(programDao, db, testDispatcher)
     }
 
@@ -58,15 +65,50 @@ class ProgramRepositoryTest {
     }
 
     @Test
-    fun `saving an existing program clears its days first, so the save is a replace not an append`() = runTest {
+    fun `saving an existing program updates it in place instead of deleting its days`() = runTest {
+        // REPLACE + delete recreated every day row on each autosave, so ids churned and a failed
+        // write could leave the program without days (R3:LOGIC-009a).
         val program = ProgramTemplate(id = 5L, name = "Existing Program")
-        coEvery { programDao.insertProgram(program) } returns 5L
-        coEvery { programDao.insertDay(any()) } returns 50L
-        coEvery { programDao.insertSlots(any()) } returns listOf(500L)
+        coEvery { programDao.getProgramById(5L) } returns ProgramTemplate(id = 5L, name = "Existing Program")
+        coEvery { programDao.updateFullProgram(any(), any()) } returns listOf(50L to listOf(500L))
 
         repository.saveFullProgram(program, listOf(day("Push") to listOf(exerciseSlot(1L))))
 
-        coVerify { programDao.deleteDaysByProgramId(5L) }
+        coVerify { programDao.updateFullProgram(any(), any()) }
+        coVerify(exactly = 0) { programDao.deleteDaysByProgramId(any()) }
+        coVerify(exactly = 0) { programDao.insertProgram(any()) }
+    }
+
+    @Test
+    fun `saving a program deleted since it was loaded leaves no program behind`() = runTest {
+        // Autosave keeps the old id; falling through to the insert branch would quietly
+        // recreate the program the owner just deleted, once per save (#78).
+        val deleted = ProgramTemplate(id = 5L, name = "PPL")
+        coEvery { programDao.getProgramById(5L) } returns null
+        coEvery { programDao.insertProgram(any()) } coAnswers {
+            storedPrograms.value = storedPrograms.value + firstArg<ProgramTemplate>().copy(id = 9L)
+            9L
+        }
+
+        val result = repository.saveFullProgram(deleted, listOf(day("Push") to listOf(exerciseSlot(1L))))
+
+        assertNull("a save for a deleted program must report that nothing was written", result)
+        assertTrue("the program list must stay empty", repository.allPrograms.first().isEmpty())
+        coVerify(exactly = 0) { programDao.insertProgram(any()) }
+        coVerify(exactly = 0) { programDao.insertSlots(any()) }
+    }
+
+    @Test
+    fun `saving keeps the stored creation time so the list does not reorder`() = runTest {
+        val stored = ProgramTemplate(id = 5L, name = "Existing Program", createdAt = 1234L)
+        val incoming = ProgramTemplate(id = 5L, name = "Existing Program", createdAt = 9999L)
+        val captured = slot<ProgramTemplate>()
+        coEvery { programDao.getProgramById(5L) } returns stored
+        coEvery { programDao.updateFullProgram(capture(captured), any()) } returns emptyList()
+
+        repository.saveFullProgram(incoming, emptyList())
+
+        assertEquals(1234L, captured.captured.createdAt)
     }
 
     @Test
@@ -90,9 +132,8 @@ class ProgramRepositoryTest {
         coEvery { programDao.insertProgram(program) } returns 7L
         coEvery { programDao.insertDay(any()) } returns 70L
 
-        val (programId, dayResults) = repository.saveFullProgram(
-            program,
-            listOf(day("Rest") to emptyList())
+        val (programId, dayResults) = requireNotNull(
+            repository.saveFullProgram(program, listOf(day("Rest") to emptyList()))
         )
 
         assertEquals(7L, programId)
@@ -107,11 +148,13 @@ class ProgramRepositoryTest {
         coEvery { programDao.insertDay(any()) } returnsMany listOf(70L, 71L)
         coEvery { programDao.insertSlots(any()) } returnsMany listOf(listOf(700L), listOf(710L, 711L))
 
-        val (_, dayResults) = repository.saveFullProgram(
-            program,
-            listOf(
-                day("Push") to listOf(exerciseSlot(1L)),
-                day("Pull") to listOf(exerciseSlot(2L), exerciseSlot(3L))
+        val (_, dayResults) = requireNotNull(
+            repository.saveFullProgram(
+                program,
+                listOf(
+                    day("Push") to listOf(exerciseSlot(1L)),
+                    day("Pull") to listOf(exerciseSlot(2L), exerciseSlot(3L))
+                )
             )
         )
 

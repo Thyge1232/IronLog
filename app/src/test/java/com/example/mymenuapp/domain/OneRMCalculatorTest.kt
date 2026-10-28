@@ -1,6 +1,8 @@
 package com.example.mymenuapp.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OneRMCalculatorTest {
@@ -45,6 +47,15 @@ class OneRMCalculatorTest {
         // denom=1.0278-0.417=0.6108. 61.08 / 0.6108 == 100.0 exactly.
         val result = OneRMCalculator.estimate1RM(weight = 61.08, reps = 20, rpe = null)
         assertEquals(100.0, result, 0.001)
+    }
+
+    @Test
+    fun `only loaded sets inside the 1-12 rep range are reliable`() {
+        assertTrue(OneRMCalculator.isReliableSet(weight = 100.0, reps = 1))
+        assertTrue(OneRMCalculator.isReliableSet(weight = 100.0, reps = 12))
+        assertFalse(OneRMCalculator.isReliableSet(weight = 100.0, reps = 13))
+        assertFalse(OneRMCalculator.isReliableSet(weight = 100.0, reps = 0))
+        assertFalse(OneRMCalculator.isReliableSet(weight = 0.0, reps = 5))
     }
 
     @Test

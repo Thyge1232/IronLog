@@ -18,6 +18,7 @@ import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.first
@@ -79,10 +80,11 @@ class ProgramBuilderViewModelTest {
     }
 
     @Test
-    fun `a program cannot be saved with a name but no days`() {
+    fun `a named program is saveable before it has any days`() {
+        // Deleting the last day must not freeze autosave with the old days still on disk (#76).
         viewModel.onProgramNameChange("PPL")
 
-        assertFalse(viewModel.uiState.value.canSave)
+        assertTrue(viewModel.uiState.value.canSave)
     }
 
     @Test
@@ -94,14 +96,15 @@ class ProgramBuilderViewModelTest {
     }
 
     @Test
-    fun `removing the last day revokes canSave again`() {
+    fun `removing the last day leaves the empty program saveable`() {
         viewModel.onProgramNameChange("PPL")
         viewModel.addDay()
         val dayId = viewModel.uiState.value.days.single().id
 
         viewModel.removeDay(dayId)
 
-        assertFalse(viewModel.uiState.value.canSave)
+        assertTrue(viewModel.uiState.value.canSave)
+        assertTrue(viewModel.uiState.value.days.isEmpty())
     }
 
     // ── day management ──────────────────────────────────────────────
@@ -307,10 +310,10 @@ class ProgramBuilderViewModelTest {
     }
 
     @Test
-    fun `losing back-offs does not revive a value that was sitting unused`() {
-        // The bug this pins. Intensification week 3 zeroes the back-offs, handing the column back
-        // its authority. Whatever number had been ignored underneath the strategy must not become
-        // the plan at that moment.
+    fun `losing back-offs hands the column the total they produced`() {
+        // The bug this pins: Intensification week 3 zeroes the back-offs and used to collapse the
+        // exercise to a single set. The stale cell value must not come back, but the volume the
+        // back-offs produced must survive the switch (R4:UX-009).
         addBlockDefaultExercise()
         val dayId = viewModel.uiState.value.days.first().id
         val slotId = viewModel.uiState.value.days.first().exercises.first().id
@@ -320,7 +323,7 @@ class ProgramBuilderViewModelTest {
 
         viewModel.updatePeriodization(BlockType.INTENSIFICATION, "RPE-based", weekInBlock = 3)
 
-        assertEquals("kun hovedsæt, not the stale 9", "1", setsOfFirstSlot())
+        assertEquals("one top set plus the two back-offs it replaces", "3", setsOfFirstSlot())
     }
 
     @Test
@@ -433,8 +436,378 @@ class ProgramBuilderViewModelTest {
         assertFalse(state.canSave)
     }
 
+    @Test
+    fun `entering a new program a second time keeps the draft`() {
+        // Coming back from the exercise library recomposes the screen; the old code wiped the
+        // program and made the returned picks land on a day that no longer existed (R3:LOGIC-003).
+        viewModel.resetForNewProgram()
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        val dayId = viewModel.uiState.value.days.single().id
+
+        viewModel.resetForNewProgram()
+
+        assertEquals("PPL", viewModel.uiState.value.programName)
+        assertEquals(listOf(dayId), viewModel.uiState.value.days.map { it.id })
+    }
+
+    @Test
+    fun `picks for a day that is gone are dropped`() {
+        // The library hands its picks back asynchronously; when the reset used to wipe the day in
+        // between, the batch matched no day and the picks vanished without a word.
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 7L, name = "Bench Press")
+        )
+        viewModel.addDay()
+        val dayId = viewModel.uiState.value.days.single().id
+        viewModel.removeDay(dayId)
+
+        viewModel.onExercisesBatchSelected(dayId, listOf(7L))
+
+        assertTrue(viewModel.uiState.value.days.isEmpty())
+    }
+
+    // ── every builder mutation is undoable ──────────────────────────
+
+    @Test
+    fun `adding, renaming and deleting a day can each be undone`() {
+        viewModel.addDay()
+        val dayId = viewModel.uiState.value.days.single().id
+
+        viewModel.addDay()
+        viewModel.undo()
+        assertEquals(listOf(dayId), viewModel.uiState.value.days.map { it.id })
+
+        viewModel.updateDayName(dayId, "Push")
+        assertEquals("Push", viewModel.uiState.value.days.single().name)
+        viewModel.undo()
+        assertEquals("Day 1", viewModel.uiState.value.days.single().name)
+
+        viewModel.removeDay(dayId)
+        assertTrue(viewModel.uiState.value.days.isEmpty())
+        viewModel.undo()
+        assertEquals(dayId, viewModel.uiState.value.days.single().id)
+    }
+
+    @Test
+    fun `reordering days and toggling a rest day can each be undone`() {
+        repeat(2) { viewModel.addDay() }
+        val ids = viewModel.uiState.value.days.map { it.id }
+
+        viewModel.reorderDayByKey(fromDayId = ids[0], toDayId = ids[1])
+        assertEquals(listOf(ids[1], ids[0]), viewModel.uiState.value.days.map { it.id })
+        viewModel.undo()
+        assertEquals(ids, viewModel.uiState.value.days.map { it.id })
+
+        viewModel.toggleRestDay(ids[1])
+        assertTrue(viewModel.uiState.value.days.last().isRestDay)
+        viewModel.undo()
+        assertFalse(viewModel.uiState.value.days.last().isRestDay)
+    }
+
+    @Test
+    fun `adding, reordering and removing exercises can each be undone`() {
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 7L, name = "Bench Press"),
+            Exercise(id = 8L, name = "Incline Press"),
+            Exercise(id = 9L, name = "Fly")
+        )
+        viewModel.addDay()
+        val dayId = viewModel.uiState.value.days.single().id
+        viewModel.onExercisesBatchSelected(dayId, listOf(7L, 8L))
+        val ids = viewModel.uiState.value.days.single().exercises.map { it.id }
+        assertEquals(2, ids.size)
+
+        viewModel.reorderExerciseByKey(fromSlotId = ids[0], toSlotId = ids[1])
+        assertEquals(listOf(ids[1], ids[0]), viewModel.uiState.value.days.single().exercises.map { it.id })
+        viewModel.undo()
+        assertEquals(ids, viewModel.uiState.value.days.single().exercises.map { it.id })
+
+        viewModel.onExercisesBatchSelected(dayId, listOf(9L))
+        assertEquals(3, viewModel.uiState.value.days.single().exercises.size)
+        viewModel.undo()
+        assertEquals(2, viewModel.uiState.value.days.single().exercises.size)
+
+        viewModel.removeExerciseFromDay(dayId, ids[0])
+        assertEquals(1, viewModel.uiState.value.days.single().exercises.size)
+        viewModel.undo()
+        assertEquals(2, viewModel.uiState.value.days.single().exercises.size)
+    }
+
+    @Test
+    fun `preset, range and custom strategy edits can each be undone`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        val blockJson = viewModel.uiState.value.days.first().exercises.first().progressionStrategyJson
+
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
+        assertEquals(
+            ProgressionPreset.STRAIGHT_SETS,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+        viewModel.undo()
+        assertEquals(
+            ProgressionPreset.BLOCK_DEFAULT,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+        assertEquals(blockJson, viewModel.uiState.value.days.first().exercises.first().progressionStrategyJson)
+
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.DOUBLE_PROGRESSION)
+        viewModel.setDoubleProgressionRange(dayId, slotId, minReps = 6, maxReps = 10)
+        assertEquals("6", viewModel.uiState.value.days.first().exercises.first().reps)
+        viewModel.undo()
+        assertEquals("8", viewModel.uiState.value.days.first().exercises.first().reps)
+
+        val customJson = json.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.RpeAuto(targetRpe = 8f, targetReps = 6, backoffSetCount = 0)
+        )
+        viewModel.applyCustomStrategy(dayId, slotId, customJson, rpe = "8.0", reps = "6", increment = 2.5f)
+        assertEquals(
+            ProgressionPreset.CUSTOM,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+        viewModel.undo()
+        assertEquals(
+            ProgressionPreset.DOUBLE_PROGRESSION,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+    }
+
+    @Test
+    fun `re-picking the preset a slot already has leaves no undo step`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
+        val canUndoBefore = viewModel.canUndo.value
+
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
+
+        assertEquals("a no-op preset pick must not change canUndo", canUndoBefore, viewModel.canUndo.value)
+        viewModel.undo()
+        assertEquals(
+            "one undo must reach the state before the real change, not stop on the no-op",
+            ProgressionPreset.BLOCK_DEFAULT,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+    }
+
+    @Test
+    fun `strategy notes can be undone too`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+
+        viewModel.applyNotes(dayId, slotId, "Elbows in")
+        assertEquals("Elbows in", viewModel.uiState.value.days.first().exercises.first().notes)
+        viewModel.undo()
+        assertNull(viewModel.uiState.value.days.first().exercises.first().notes)
+    }
+
+    // ── RPE on a synced slot asks first ─────────────────────────────
+
+    @Test
+    fun `editing RPE on a synced slot asks before the slot goes custom`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+
+        viewModel.onCellTapped(dayId, slotId, SlotField.RPE)
+
+        assertEquals(
+            ProgressionPreset.BLOCK_DEFAULT,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+        assertNull(viewModel.uiState.value.activeInput)
+        assertEquals(
+            PendingRpeCustom(dayId, slotId, opensInput = true),
+            viewModel.pendingRpeCustom.value
+        )
+
+        viewModel.confirmRpeCustom()
+
+        assertEquals(
+            ProgressionPreset.CUSTOM,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+        assertEquals(SlotField.RPE, viewModel.uiState.value.activeInput?.field)
+        assertEquals(slotId, viewModel.uiState.value.activeInput?.slotId)
+    }
+
+    @Test
+    fun `declining the RPE question leaves the slot on the block`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        val before = viewModel.uiState.value.days
+
+        viewModel.onCellTapped(dayId, slotId, SlotField.RPE)
+        viewModel.cancelRpeCustom()
+
+        assertEquals(before, viewModel.uiState.value.days)
+        assertNull(viewModel.uiState.value.activeInput)
+        assertNull(viewModel.pendingRpeCustom.value)
+    }
+
+    @Test
+    fun `a custom RPE reaches the strategy JSON without waiting for a save`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        viewModel.onCellTapped(dayId, slotId, SlotField.RPE)
+        viewModel.confirmRpeCustom()
+
+        viewModel.onNumpadInput("9")
+        viewModel.onNumpadDone()
+
+        val strategy = json.decodeFromString<ProgressionStrategy>(
+            viewModel.uiState.value.days.first().exercises.first().progressionStrategyJson!!
+        ) as ProgressionStrategy.RpeAuto
+        assertEquals(9.0f, strategy.targetRpe, 0.001f)
+    }
+
+    @Test
+    fun `closing the numpad persists the typed value`() = runTest(testDispatcher) {
+        // Typing runs with autoSave off; without a write on Done the header's "Saved HH:MM" and
+        // the database both described the value from before the edit.
+        val savedReps = mutableListOf<Int>()
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            savedReps.add(days.first().second.first().targetReps)
+            42L to days.mapIndexed { index, _ -> (100L + index) to emptyList<Long>() }
+        }
+        viewModel.onProgramNameChange("PPL")
+        addBlockDefaultExercise()
+        advanceUntilIdle()
+        val dayId = viewModel.uiState.value.days.first().id
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+
+        viewModel.onCellTapped(dayId, slotId, SlotField.REPS)
+        viewModel.onNumpadInput("5")
+        viewModel.onNumpadDone()
+        advanceUntilIdle()
+
+        assertEquals("the typed reps must reach the database", 5, savedReps.last())
+    }
+
+    // ── load keeps what is stored ──────────────────────────────────
+
+    @Test
+    fun `loading a program keeps the stored set count`() = runTest(testDispatcher) {
+        coEvery { programRepository.getProgramById(7L) } returns ProgramTemplate(
+            id = 7L, name = "PPL", isDraft = false
+        )
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 3L, name = "Squat")
+        )
+        coEvery { trainingProgramRepository.getDaysWithSlotsForProgram(7L) } returns flowOf(
+            listOf(
+                ProgramDao.WorkoutDayWithSlots(
+                    WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0),
+                    listOf(
+                        ExerciseSlot(
+                            id = 5L,
+                            workoutDayId = 10L,
+                            exerciseId = 3L,
+                            orderIndex = 0,
+                            targetSets = 3,
+                            progressionStrategyJson =
+                            """{"type":"RpeAuto","targetRpe":7.0,"targetReps":8,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}""",
+                            progressionPreset = ProgressionPreset.BLOCK_DEFAULT.name
+                        )
+                    )
+                )
+            )
+        )
+
+        viewModel.loadProgram(7L)
+        advanceUntilIdle()
+
+        assertEquals("3", viewModel.uiState.value.days.single().exercises.single().sets)
+    }
+
+    // ── autosave owns the program row ──────────────────────────────
+
+    @Test
+    fun `a new program keeps one row across autosaves`() = runTest(testDispatcher) {
+        val ids = mutableListOf<Long>()
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            ids.add(firstArg<ProgramTemplate>().id)
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            42L to days.mapIndexed { index, _ -> (100L + index) to emptyList<Long>() }
+        }
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        advanceUntilIdle()
+
+        viewModel.setRestDaysPerRotation(2)
+        advanceUntilIdle()
+
+        assertEquals(listOf(0L, 42L), ids)
+        assertEquals(42L, viewModel.uiState.value.originalProgramId)
+    }
+
+    @Test
+    fun `deleting the last day reaches the database`() = runTest(testDispatcher) {
+        val dayCounts = mutableListOf<Int>()
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            dayCounts.add(days.size)
+            42L to days.mapIndexed { index, _ -> (100L + index) to emptyList<Long>() }
+        }
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        advanceUntilIdle()
+        assertEquals(1, dayCounts.last())
+
+        viewModel.removeDay(viewModel.uiState.value.days.single().id)
+        advanceUntilIdle()
+
+        assertEquals(0, dayCounts.last())
+    }
+
     // ── autosave ────────────────────────────────────────────────────
-    // These two cover the ways autosave can damage a real program rather than protect it.
+    // These cover the ways autosave can damage a real program rather than protect it.
+
+    @Test
+    fun `autosave after a deletion writes nothing and stays stopped`() = runTest(testDispatcher) {
+        val saves = mutableListOf<Long>()
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            val id = firstArg<ProgramTemplate>().id
+            saves.add(id)
+            val days: List<Pair<*, *>> = secondArg()
+            // A real id with no row is what the repository reports for a deleted program.
+            if (id == 0L) 42L to days.map { 100L to emptyList<Long>() } else null
+        }
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        advanceUntilIdle()
+        assertEquals(42L, viewModel.uiState.value.originalProgramId)
+        saves.clear()
+
+        viewModel.setRestDaysPerRotation(2)
+        advanceUntilIdle()
+        viewModel.setRestDaysPerRotation(3)
+        advanceUntilIdle()
+
+        assertEquals("only the write that found the row gone", 1, saves.size)
+        assertEquals("no copy may be inserted for the deleted program", 0, saves.count { it == 0L })
+    }
+
+    @Test
+    fun `pressing save after the deletion is reported, not silently dropped`() = runTest(testDispatcher) {
+        coEvery { programRepository.saveFullProgram(any(), any()) } returns null
+        viewModel.onProgramNameChange("PPL")
+        viewModel.addDay()
+        advanceUntilIdle()   // autosave is where the row is found to be gone
+
+        val events = mutableListOf<BuilderSnackbar>()
+        backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
+        viewModel.saveProgramFinal()
+        advanceUntilIdle()
+
+        assertTrue(
+            "the user must be told why nothing was written",
+            events.any { it.message.contains("no longer exists") }
+        )
+        coVerify(exactly = 1) { programRepository.saveFullProgram(any(), any()) }
+    }
 
     /** Drives the builder to a saved, non-draft program and returns every write made after that. */
     private suspend fun TestScope.savedProgramWrites(): MutableList<ProgramTemplate> {
@@ -658,6 +1031,7 @@ class ProgramBuilderViewModelTest {
         val secondSlotId = viewModel.uiState.value.days.first().exercises[1].id
 
         viewModel.onCellTapped(dayId, firstSlotId, SlotField.RPE)
+        viewModel.confirmRpeCustom() // the synced slot asks before its RPE becomes custom
         assertEquals(SlotField.RPE, viewModel.uiState.value.activeInput?.field)
         assertEquals(firstSlotId, viewModel.uiState.value.activeInput?.slotId)
 
@@ -676,6 +1050,8 @@ class ProgramBuilderViewModelTest {
         val slotId = viewModel.uiState.value.days.first().exercises.first().id
 
         viewModel.onCellTapped(dayId, slotId, SlotField.RPE)
+        viewModel.confirmRpeCustom()
+        assertEquals(SlotField.RPE, viewModel.uiState.value.activeInput?.field)
         viewModel.onNumpadNext()
 
         assertNull(viewModel.uiState.value.activeInput)

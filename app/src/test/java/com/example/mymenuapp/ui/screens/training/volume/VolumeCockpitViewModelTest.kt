@@ -8,11 +8,16 @@ import com.example.mymenuapp.data.repository.MuscleVolumeStats
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.RotationSession
 import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.volume.ChainOperator
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.DayInput
+import com.example.mymenuapp.domain.volume.EffectiveWeeklyTarget
+import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.SlotInput
+import com.example.mymenuapp.domain.volume.VolumeChain
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
+import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import com.example.mymenuapp.ui.components.displayName
 import io.mockk.every
@@ -74,7 +79,7 @@ class VolumeCockpitViewModelTest {
         override val programInputs: Flow<ProgramVolumeInputs> = flow
     }
 
-    /** CHEST 12 planlagt (IN_BAND mod target 11), BACK 4 (UNDER) — enum-orden ≠ alfabetisk. */
+    /** CHEST 13 planlagt (IN_BAND mod target 11), BACK 4 (UNDER) — enum-orden ≠ alfabetisk. */
     private fun sampleInputs() = ProgramVolumeInputs(
         days = listOf(DayInput(0, "Dag A", 0, false), DayInput(1, "Dag B", 1, false)),
         slots = listOf(
@@ -199,29 +204,85 @@ class VolumeCockpitViewModelTest {
         }
     }
 
-    // ── Faktisk volumen: seneste afsluttede rotation (beslutning 6) ──────
+    // ── Faktisk volumen: valgt uge (#76) ─────────────────────────────────
 
-    @Test
-    fun `actual counts hard sets in the previous rotation only`() = runTest(testDispatcher) {
-        every { analyticsRepository.getCompletedSessionDays(42L, any()) } returns flowOf(
-            listOf(
-                RotationSession(LocalDate.of(2026, 1, 1), 1),
-                RotationSession(LocalDate.of(2026, 1, 3), 2),
-                RotationSession(LocalDate.of(2026, 1, 8), 1),
-                RotationSession(LocalDate.of(2026, 1, 10), 2)
-            )
-        )
+    /** To rotationer: 1.–7. januar og 8.–13. januar (i gang). */
+    private fun twoRotations() = listOf(
+        RotationSession(LocalDate.of(2026, 1, 1), 1),
+        RotationSession(LocalDate.of(2026, 1, 3), 2),
+        RotationSession(LocalDate.of(2026, 1, 8), 1),
+        RotationSession(LocalDate.of(2026, 1, 10), 2)
+    )
+
+    private fun stubVolumeByRotationStart() {
+        every { analyticsRepository.getCompletedSessionDays(42L, any()) } returns
+            flowOf(twoRotations())
         every { analyticsRepository.getMuscleVolume(any(), any()) } answers {
             val hardSets = if (firstArg<LocalDate>() == LocalDate.of(2026, 1, 1)) 6 else 3
             flowOf(listOf(MuscleVolumeStats(MuscleGroup.CHEST, hardSets, hardSets, 0.0)))
         }
+    }
+
+    @Test
+    fun `actual counts hard sets in the selected week`() = runTest(testDispatcher) {
+        stubVolumeByRotationStart()
 
         val v = vm()
         collect(v, backgroundScope)
         v.bind(FakeHost(MutableStateFlow(sampleInputs()), programId = flowOf(42L)))
         advanceUntilIdle()
 
+        // Uge 1 er programmets nuværende uge: den igangværende rotation, ikke den forrige.
+        assertEquals(3, v.state.value!!.actualByMuscle?.get(MuscleGroup.CHEST))
+    }
+
+    @Test
+    fun `selecting an earlier week asks for that week's rotation`() = runTest(testDispatcher) {
+        stubVolumeByRotationStart()
+
+        val v = vm()
+        collect(v, backgroundScope)
+        // Programmets nuværende uge er ACC uge 3 (indeks 2); stripens uge 2 er rotationen før.
+        v.bind(
+            FakeHost(
+                MutableStateFlow(sampleInputs().copy(weekInBlock = 3)),
+                programId = flowOf(42L)
+            )
+        )
+        advanceUntilIdle()
+        assertEquals(2, v.selectedWeekIndex.value)
+        assertEquals(3, v.state.value!!.actualByMuscle?.get(MuscleGroup.CHEST))
+
+        v.selectWeek(1)
+        advanceUntilIdle()
+
         assertEquals(6, v.state.value!!.actualByMuscle?.get(MuscleGroup.CHEST))
+    }
+
+    @Test
+    fun `a future week has no actual volume`() = runTest(testDispatcher) {
+        every { analyticsRepository.getCompletedSessionDays(7L, any()) } returns flowOf(emptyList())
+        every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(
+            listOf(MuscleVolumeStats(MuscleGroup.CHEST, 3, 3, 0.0))
+        )
+
+        val v = vm()
+        collect(v, backgroundScope)
+        v.bind(
+            FakeHost(
+                MutableStateFlow(sampleInputs().copy(weekInBlock = 3)),
+                programId = flowOf(7L)
+            )
+        )
+        advanceUntilIdle()
+
+        v.selectWeek(3)   // ACC uge 4 ligger efter programmets ACC uge 3
+        advanceUntilIdle()
+
+        assertNull(v.state.value!!.actualByMuscle)
+        verify(exactly = 0) {
+            analyticsRepository.getMuscleVolume(match { it.isAfter(today) }, any())
+        }
     }
 
     @Test
@@ -256,4 +317,51 @@ class VolumeCockpitViewModelTest {
 
         assertEquals(5, v.state.value!!.actualByMuscle?.get(MuscleGroup.CHEST))
     }
+
+    // ── Tomme dage og bånd (#76) ─────────────────────────────────────────
+
+    @Test
+    fun `an empty day is not a training day in the cockpit either`() = runTest(testDispatcher) {
+        val withEmptyDay = sampleInputs().copy(
+            days = listOf(DayInput(0, "Dag A", 0, false), DayInput(1, "Tom", 1, false)),
+            slots = listOf(
+                SlotInput(1, 1, "Bænk", listOf(MuscleGroup.CHEST), null, "9.0", 12, 0)
+            )
+        )
+
+        val v = vm()
+        collect(v, backgroundScope)
+        v.bind(FakeHost(MutableStateFlow(withEmptyDay)))
+        advanceUntilIdle()
+
+        // Samme definition som builderens ark (R3:LOGIC-010c): den tomme dag tælles ikke.
+        assertEquals(1, v.state.value!!.trainingDaysPerRotation)
+        assertEquals(7, v.state.value!!.rotationDays)
+    }
+
+    @Test
+    fun `in band excludes muscles without planned volume`() {
+        val counted = ledgerRow(MuscleGroup.CHEST, planned = 8, VolumeRowStatus.IN_BAND)
+        val unplanned = ledgerRow(MuscleGroup.BACK, planned = 0, VolumeRowStatus.IN_BAND)
+
+        assertEquals(1, listOf(counted, unplanned).inBandCount())
+    }
+
+    private fun ledgerRow(muscle: MuscleGroup, planned: Int, status: VolumeRowStatus) = LedgerRow(
+        muscle = muscle,
+        baseline = 8,
+        isDefaultBaseline = true,
+        chain = VolumeChain(
+            baseline = 8,
+            factors = emptyList(),
+            rawProduct = 8f,
+            target = 8,
+            operator = ChainOperator.EXACT,
+            clampVerdict = EffectiveWeeklyTarget.ClampVerdict.NONE
+        ),
+        planned = planned,
+        suppliers = emptyList(),
+        status = status,
+        deltaPercent = 0
+    )
 }

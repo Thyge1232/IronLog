@@ -26,8 +26,8 @@ object AiPatchValidator {
         val dayTemplates: List<WorkoutDayTemplate>,
         val exerciseSlots: List<ExerciseSlot>,
         val exercises: List<Exercise>,
-        val latestPlannedExercises: Map<Long, PlannedExercise>, // exerciseId -> latest PlannedExercise
-        val latestPlannedByDay: Map<Pair<Long, Long>, PlannedExercise> = emptyMap() // dayId + exerciseId -> latest
+        // dayId + exerciseId -> the newest completed plan for that day
+        val latestPlannedByDay: Map<Pair<Long, Long>, PlannedExercise> = emptyMap()
     )
 
     fun validate(patchRaw: AiPatchRaw, context: ValidationContext): ValidatedAiPatch {
@@ -58,38 +58,40 @@ object AiPatchValidator {
                     }
 
                     val requestedDay = rawAction.day?.takeIf { it.isNotBlank() }
-                    val day = requestedDay?.let { findDay(it, dayTemplates) }
-                    if (requestedDay != null && day == null) {
+                    if (requestedDay == null) {
+                        unresolvableErrors.add(
+                            "ADJUST_TARGET for '$exName' has no \"day\": a target belongs to one day's " +
+                                "program slot, and without it every day that trains the exercise would be rewritten."
+                        )
+                        return@forEachIndexed
+                    }
+                    val day = findDay(requestedDay, dayTemplates)
+                    if (day == null) {
                         unresolvableErrors.add("Could not find day '$requestedDay' for ADJUST_TARGET.")
                         return@forEachIndexed
                     }
-                    val slot = day?.let { resolvedDay ->
-                        context.exerciseSlots.firstOrNull {
-                            it.workoutDayId == resolvedDay.id && it.exerciseId == exercise.id
-                        }
+                    val slot = context.exerciseSlots.firstOrNull {
+                        it.workoutDayId == day.id && it.exerciseId == exercise.id
                     }
-                    if (day != null && slot == null) {
+                    if (slot == null) {
                         unresolvableErrors.add("Could not find program slot for '${exercise.name}' on '${day.name}'.")
                         return@forEachIndexed
                     }
 
-                    val currentPlanned = if (day != null) {
-                        context.latestPlannedByDay[day.id to exercise.id]
-                    } else {
-                        context.latestPlannedExercises[exercise.id]
-                    }
+                    // Before = what the day's slot prescribes; the newest completed plan wins when it exists.
+                    val planned = context.latestPlannedByDay[day.id to exercise.id]
                     validatedActions.add(
                         ValidatedAiAction.AdjustTarget(
                             id = actionId,
-                            slotId = slot?.id,
-                            dayId = slot?.workoutDayId,
+                            slotId = slot.id,
+                            dayId = slot.workoutDayId,
                             exerciseId = exercise.id,
                             exerciseName = exercise.name,
-                            currentTargetWeight = currentPlanned?.targetWeight,
+                            currentTargetWeight = planned?.targetWeight ?: slot.targetWeight,
                             newTargetWeight = rawAction.targetWeightKg,
-                            currentTargetReps = currentPlanned?.targetReps,
+                            currentTargetReps = planned?.targetReps ?: slot.targetReps,
                             newTargetReps = rawAction.targetReps,
-                            currentTargetRpe = currentPlanned?.targetRpe,
+                            currentTargetRpe = planned?.targetRpe ?: slot.targetRpe,
                             newTargetRpe = rawAction.targetRpe,
                             reason = rawAction.reason
                         )

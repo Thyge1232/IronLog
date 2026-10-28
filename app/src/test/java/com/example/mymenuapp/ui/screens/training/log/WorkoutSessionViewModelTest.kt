@@ -37,6 +37,7 @@ import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -693,6 +694,312 @@ class WorkoutSessionViewModelTest {
             )
         }
         assertEquals(listOf(100L), captured.single().map { it.plannedExerciseId })
+    }
+
+    // ── finish guard (R4:LOGIC-001b) ─────────────────────────────────
+
+    @Test
+    fun `finishing a session with no logged sets reports it and writes nothing`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(sets = listOf(testSet(id = 1000L, isCompleted = false)))
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, sleep = 7, stress = 3, fatigueRating = 6f)
+        settle()
+
+        assertNotNull(
+            "the lifter must be told why nothing was saved",
+            viewModel.state.value.errorMessage
+        )
+        assertFalse(viewModel.state.value.isSessionFinished)
+        coVerify(exactly = 0) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
+            )
+        }
+        coVerify(exactly = 0) { userPrefsRepository.clearSessionStart() }
+    }
+
+    // ── the tick logs what was typed (R4:LOGIC-002) ──────────────────
+
+    @Test
+    fun `ticking a set logs the value typed into its field`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, weight = 100.0, reps = 5, rpe = 8f)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.WEIGHT, initialValue = "137.5"
+        )
+        viewModel.toggleSetCompleted(setId = 1000L, isCompleted = true, date = day)
+        settle()
+
+        val logged = viewModel.state.value.pageCache[day]!!.exercises.single().sets.single()
+        assertEquals(137.5, logged.weight, 0.001)
+        coVerify { loggingRepository.updateSetAtomically(1000L, 137.5, any(), any()) }
+        coVerify { loggingRepository.updateSetCompleted(1000L, true) }
+    }
+
+    // ── Next on RPE logs the set (owner #76) ─────────────────────────
+
+    @Test
+    fun `Next on the RPE field logs the set and moves the focus to the next one`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, rpe = 8f),
+                            testSet(id = 1001L, setNumber = 2, rpe = 8f)
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+
+        val sets = viewModel.state.value.pageCache[day]!!.exercises.single().sets
+        val logged = sets.first { it.id == 1000L }
+        assertTrue("Next on RPE is the log action", logged.isCompleted)
+        assertEquals(9.5f, logged.rpe)
+        assertFalse(sets.first { it.id == 1001L }.isCompleted)
+        assertEquals(2, viewModel.activeFocusTarget.value?.setNumber)
+        coVerify { loggingRepository.updateSetCompleted(1000L, true) }
+    }
+
+    @Test
+    fun `Next on RPE for an already-logged set does not log it again`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(sets = listOf(testSet(id = 1000L, isCompleted = true)))
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+
+        val logged = viewModel.state.value.pageCache[day]!!.exercises.single().sets.single()
+        assertEquals("only the re-log is skipped; a new RPE is still committed", 9.5f, logged.rpe)
+        coVerify { loggingRepository.updateSetAtomically(1000L, any(), any(), 9.5f) }
+        coVerify(exactly = 0) { loggingRepository.updateSetCompleted(any(), any()) }
+        assertFalse(
+            "re-logging the last set must not offer the survey again",
+            viewModel.state.value.showSurvey
+        )
+    }
+
+    @Test
+    fun `Next on RPE for an already-logged top set creates no new backoffs`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, isCompleted = true),
+                            testSet(id = 1001L, setNumber = 2, isCompleted = true)
+                        ),
+                        strategy = ProgressionStrategy.RpeAuto(
+                            backoffPercentage = 0.85f, backoffSetCount = 2
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+
+        coVerify(exactly = 0) { loggingRepository.addSetToExerciseAndReturnId(any(), any()) }
+        assertFalse(viewModel.state.value.showSurvey)
+    }
+
+    @Test
+    fun `editing the RPE of a 15-rep set does not make it a session PR`() {
+        // With Next skipping the re-log, this optimistic update is the only meta refresh left;
+        // it must judge the session by the same ceiling as the stored record (#78).
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, weight = 200.0, reps = 15, isCompleted = true)
+                        )
+                    )
+                )
+            )
+        )
+        pageLoader.caches.putPersonalRecords(1L, mapOf(10L to 100.0))
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        assertFalse(
+            "the fixture starts out without the flag",
+            viewModel.state.value.pageCache[day]!!.exercises.single().isPrInSession
+        )
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+
+        assertFalse(
+            "a 15-rep e1RM must not out-claim the 12-rep-capped record",
+            viewModel.state.value.pageCache[day]!!.exercises.single().isPrInSession
+        )
+    }
+
+    // ── swap keeps the program's prescription (#R3:LOGIC-008a) ───────
+
+    @Test
+    fun `swapping an exercise keeps the prescription and the strategy on screen`() {
+        val day = LocalDate.of(2026, 3, 4)
+        val strategy = ProgressionStrategy.RpeAuto(
+            targetReps = 6,
+            targetRpe = 9.5f,
+            backoffPercentage = 0.9f,
+            backoffSetCount = 1,
+            smallestIncrementKg = 2.5f
+        )
+        val prescribed = testExercise(
+            plannedId = 100L,
+            sets = listOf(
+                testSet(id = 1000L, setNumber = 1),
+                testSet(id = 1001L, setNumber = 2)
+            ),
+            strategy = strategy
+        ).let { ex ->
+            ex.copy(exercise = ex.exercise.copy(targetReps = 6, targetRpe = 9.5f))
+        }
+        pageLoader.givePage(testPage(day, exercises = listOf(prescribed)))
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        coEvery { trainingProgramRepository.getExercise(999L) } returns Exercise(
+            id = 999L, name = "Incline Press", primaryMuscles = listOf(MuscleGroup.CHEST)
+        )
+        coEvery { loggingRepository.swapExerciseInWorkout(100L, 999L) } returns
+                listOf(2001L, 2002L)
+
+        viewModel.confirmSwapFromLibrary(plannedExerciseId = 100L, newTemplateId = 999L, date = day)
+        settle()
+
+        val swapped = viewModel.state.value.pageCache[day]!!.exercises.single()
+        assertEquals(999L, swapped.exercise.exerciseId)
+        assertEquals(strategy, swapped.progressionStrategy)
+        assertEquals(6, swapped.exercise.targetReps)
+        assertEquals(9.5f, swapped.exercise.targetRpe)
+        assertEquals(listOf(6, 6), swapped.sets.map { it.reps })
+        assertEquals(listOf(9.5f, 9.5f), swapped.sets.map { it.rpe })
+    }
+
+    // ── muscle bar (R4:UX-003) ──────────────────────────────────────
+
+    @Test
+    fun `the muscle bar shows only today's muscles, not every seeded baseline`() {
+        val day = LocalDate.of(2026, 3, 4)
+        every { targetRepository.getAllTargetsFlow() } returns flowOf(
+            MuscleGroup.entries.associateWith { 12 }
+        )
+        every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(
+            listOf(
+                com.example.mymenuapp.data.repository.MuscleVolumeStats(
+                    muscleGroup = MuscleGroup.CHEST, hardSets = 4, totalSets = 6, volume = 4000.0
+                )
+            )
+        )
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(testSet(id = 1000L, weight = 100.0, reps = 5))
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val shown = viewModel.muscleVolumes.value.map { it.muscleGroup }
+        assertEquals(listOf(MuscleGroup.CHEST), shown)
+    }
+
+    // ── exercise picker tabs (R3:LOGIC-012c) ────────────────────────
+
+    @Test
+    fun `an exercise with two primary muscles appears under both tabs`() {
+        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns listOf(
+            ExerciseDao.ExerciseWithMeta(
+                exercise = Exercise(
+                    id = 1L,
+                    name = "Dips",
+                    primaryMuscles = listOf(MuscleGroup.CHEST, MuscleGroup.TRICEPS)
+                ),
+                lastWeight = null,
+                lastReps = null
+            )
+        )
+
+        viewModel.filterExercisePicker("")
+        settleSearch()
+
+        val results = viewModel.state.value.exercisePickerResults
+        assertEquals(listOf("Dips"), results[MuscleGroup.CHEST]?.map { it.exercise.name })
+        assertEquals(listOf("Dips"), results[MuscleGroup.TRICEPS]?.map { it.exercise.name })
     }
 
     @Test

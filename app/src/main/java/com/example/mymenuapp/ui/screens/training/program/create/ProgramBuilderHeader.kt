@@ -32,9 +32,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
@@ -92,6 +95,20 @@ internal fun ProgramBuilderHeader(
                 )
             }
             Spacer(Modifier.weight(1f))
+            if (uiState.lastSavedText.isNotBlank()) {
+                Text(
+                    text = uiState.lastSavedText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // #76: with the Save FAB gone this text is the only save feedback, so TalkBack
+                    // has to announce "Saving…"/"Saved" as it changes.
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
             if (canUndo) {
                 IconButton(onClick = onUndo, modifier = Modifier.size(SecondaryActionHeight)) {
                     Icon(

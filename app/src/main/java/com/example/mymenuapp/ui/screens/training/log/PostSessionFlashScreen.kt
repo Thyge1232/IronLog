@@ -48,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
@@ -58,10 +57,8 @@ import com.example.mymenuapp.ui.components.SetStatus
 import com.example.mymenuapp.ui.components.SetStatusShape
 import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.components.formatPercent
-import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
-import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
 import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -150,7 +147,7 @@ fun PostSessionFlashScreen(
                         Text(
                             "Export CSV",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight(650)
                         )
                     }
                     IronLogPrimaryButton(
@@ -182,12 +179,9 @@ fun PostSessionFlashScreen(
             activePeriodization?.programName?.takeIf { isToday && it.isNotBlank() },
             sessionDate
         ).joinToString(" · ")
-        val durationValue = if (summary.durationMinutes < 60) {
-            summary.durationMinutes.toString()
-        } else {
-            String.format(Locale.US, "%d:%02d", summary.durationMinutes / 60, summary.durationMinutes % 60)
-        }
-        val durationUnit = if (summary.durationMinutes < 60) "min" else "h"
+        val duration = durationTileParts(summary.durationMinutes)
+        val durationValue = duration.first
+        val durationUnit = duration.second
         val durationFootnote = summary.durationDeltaMinutes?.takeIf { it != 0L }?.let {
             durationDeltaText(it)
         }
@@ -383,13 +377,13 @@ fun PostSessionFlashScreen(
                             ) {
                                 Text(
                                     text = selectionReason,
-                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight(650),
                                     color = if (delta > 0.0 && isNonTestingPhase) MaterialTheme.colorScheme.onTertiaryContainer
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(hero, style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                    fontWeight = FontWeight(650), color = MaterialTheme.colorScheme.onSurface)
                             }
                             KgDeltaChip(
                                 text = deltaText,
@@ -482,7 +476,7 @@ fun PostSessionFlashScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 when {
                     isToday && activePeriodization != null -> IndustrialSectionCard {
-                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue, fontWeight = FontWeight(650))
                         Spacer(modifier = Modifier.height(12.dp))
                         if (isLastSessionInWeek) {
                             IronLogTertiaryButton(
@@ -498,8 +492,7 @@ fun PostSessionFlashScreen(
                                 Text(
                                     text = advanceLabel(activePeriodization),
                                     style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.5.sp,
+                                    fontWeight = FontWeight(650),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -537,14 +530,13 @@ fun PostSessionFlashScreen(
                             "Status",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextBlue,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
+                            fontWeight = FontWeight(650)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             "No active program",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight(650),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -560,14 +552,13 @@ fun PostSessionFlashScreen(
                             "Status",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextBlue,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.sp
+                            fontWeight = FontWeight(650)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             "Past session",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight(650),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -592,8 +583,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
             "Next session",
             style = MaterialTheme.typography.labelSmall,
             color = TextBlue,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp
+            fontWeight = FontWeight(650)
         )
         Spacer(modifier = Modifier.height(12.dp))
         targets.forEachIndexed { index, target ->
@@ -611,13 +601,13 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = if (target.isRpeMissing) {
-                        "${formatWeight(target.weight)} kg × ${target.reps}"
-                    } else {
-                        "${formatWeight(target.weight)} kg × ${target.reps} @ ${formatRpe(target.rpe)}"
-                    },
+                    text = formatSetTarget(
+                        weight = target.weight,
+                        reps = target.reps,
+                        rpe = target.rpe.takeUnless { target.isRpeMissing }
+                    ),
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight(650),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )
@@ -651,7 +641,7 @@ private fun KgDeltaChip(
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight(650)),
             color = palette.onTint,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )

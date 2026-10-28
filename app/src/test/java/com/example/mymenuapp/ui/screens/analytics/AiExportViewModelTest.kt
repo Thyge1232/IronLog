@@ -26,7 +26,6 @@ import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.ai.AiReportEngine
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
-import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -75,15 +74,24 @@ class AiExportViewModelTest {
             today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
     }
 
+    private fun millis(date: LocalDate): Long =
+        date.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /** A clock the test can move forward, so midnight can be crossed without sleeping. */
+    private class AdjustableClock(var nowMs: Long) : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long = nowMs
+    }
+
     private lateinit var viewModel: AiExportViewModel
 
     private fun buildViewModel(
         hasSeenAiDisclaimer: Boolean = false,
         savedState: SavedStateHandle = SavedStateHandle(),
         savedExerciseIds: Set<Long> = emptySet(),
-        workoutAggregates: List<WorkoutAggregate> = emptyList()
+        workoutAggregates: List<WorkoutAggregate> = emptyList(),
+        timeSource: TimeSource = this.timeSource
     ) {
-        every { userPrefsRepository.lastExportDestination } returns flowOf(null)
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
             UserPreferences(
                 startDate = null,
@@ -138,6 +146,55 @@ class AiExportViewModelTest {
     @Test
     fun `ui state today is the day reported by the time source`() {
         assertEquals(today, viewModel.uiState.value.today)
+    }
+
+    @Test
+    fun `today follows the clock past midnight`() {
+        var now = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val clock = object : TimeSource {
+            override fun elapsedRealtimeMs(): Long = 0L
+            override fun wallClockMs(): Long = now
+        }
+        buildViewModel(timeSource = clock)
+
+        now += java.time.Duration.ofDays(1).toMillis()
+        viewModel.refreshToday()
+
+        assertEquals(today.plusDays(1), viewModel.uiState.value.today)
+    }
+
+    @Test
+    fun `a preset period moves with the clock past midnight`() {
+        val clock = AdjustableClock(millis(today))
+        buildViewModel(timeSource = clock)
+        assertEquals(
+            "the 4W preset is the default window",
+            today.minusWeeks(4) to today,
+            viewModel.uiState.value.config.dateRange
+        )
+
+        clock.nowMs += java.time.Duration.ofDays(1).toMillis()
+        viewModel.refreshToday()
+
+        // A range left on yesterday no longer matches any chip, so the row would flip to Custom.
+        assertEquals(
+            today.plusDays(1).minusWeeks(4) to today.plusDays(1),
+            viewModel.uiState.value.config.dateRange
+        )
+    }
+
+    @Test
+    fun `a custom window keeps the dates the lifter picked`() {
+        val clock = AdjustableClock(millis(today))
+        buildViewModel(timeSource = clock)
+        val custom = today.minusDays(10) to today.minusDays(1)
+        viewModel.setCustomDateRange(custom.first, custom.second)
+
+        clock.nowMs += java.time.Duration.ofDays(1).toMillis()
+        viewModel.refreshToday()
+
+        assertEquals(custom, viewModel.uiState.value.config.dateRange)
+        assertEquals(today.plusDays(1), viewModel.uiState.value.today)
     }
 
     // ── privacy gate ────────────────────────────────────────────────
@@ -201,6 +258,27 @@ class AiExportViewModelTest {
         buildViewModel(hasSeenAiDisclaimer = true)
 
         assertTrue(viewModel.uiState.value.hasAcceptedPrivacy)
+    }
+
+    @Test
+    fun `copying the prompt before consent opens the privacy dialog instead of copying`() {
+        collectEvents()
+
+        viewModel.onCopyPromptClicked()
+
+        assertTrue(viewModel.uiState.value.showPrivacyDialog)
+        assertTrue("nothing may leave the app before consent", emitted.isEmpty())
+    }
+
+    @Test
+    fun `copying an empty prompt neither copies nor confirms`() {
+        buildViewModel(hasSeenAiDisclaimer = true)
+        collectEvents()
+
+        viewModel.onCopyPromptClicked()
+
+        assertFalse(viewModel.uiState.value.showPrivacyDialog)
+        assertTrue(emitted.isEmpty())
     }
 
     // ── exercise selection ──────────────────────────────────────────
@@ -396,10 +474,12 @@ class AiExportViewModelTest {
     }
 
     @Test
-    fun `recording an export destination persists it for next time`() {
-        viewModel.recordExportDestination("gemini")
+    fun `the export no longer writes a last destination, because nothing reads it`() {
+        viewModel.onSharePromptClicked()
+        viewModel.acceptPrivacy()
+        viewModel.onOpenInGeminiClicked()
 
-        coVerify { userPrefsRepository.saveLastExportDestination("gemini") }
+        coVerify(exactly = 0) { userPrefsRepository.saveLastExportDestination(any()) }
     }
 
     // ── AI patch application (PR-05) ───────────────────────────────
@@ -434,6 +514,30 @@ class AiExportViewModelTest {
         targetRpe = 6.5f
     )
 
+    private val completedPlannedExercise = openPlannedExercise.copy(
+        id = 31L,
+        workoutId = 300L,
+        targetWeight = 90.0,
+        targetReps = 5,
+        targetRpe = 7.0f,
+        nextSessionTargetWeight = 95.0,
+        nextSessionTargetReps = 5,
+        nextSessionTargetRpe = 8.0f
+    )
+
+    private fun stubCompletedPlan(dayId: Long = 5L, workoutId: Long = 300L) {
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(dayId) } returns PlannedWorkout(
+            id = workoutId,
+            scheduledDate = LocalDate.of(2026, 2, 26),
+            programId = 1L,
+            dayId = dayId,
+            dayType = null,
+            isCompleted = true
+        )
+        coEvery { workoutDao.getExercisesForWorkoutDirect(workoutId) } returns
+            listOf(completedPlannedExercise)
+    }
+
     private fun stubAdjustTargetImport() {
         val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
         every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(program)
@@ -441,13 +545,14 @@ class AiExportViewModelTest {
             flowOf(listOf(ProgramDao.WorkoutDayWithSlots(day, listOf(slot))))
         every { exerciseRepository.allExercises } returns
             flowOf(listOf(Exercise(id = 7L, name = "Bench Press")))
-        coEvery { workoutDao.getOpenPlannedExercisesForExercise(7L) } returns listOf(openPlannedExercise)
-        coEvery { programDao.getActiveProgramSlotsForExercise(7L) } returns listOf(slot)
+        coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns
+            listOf(openPlannedExercise)
+        coEvery { programDao.getSlotById(21L) } returns slot
     }
 
     private fun parseAndApplyAdjustTarget() {
         viewModel.onImportTextChanged(
-            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
+            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","day":"Day 1","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
         )
         viewModel.parseImportedText()
         viewModel.applySelectedActions()
@@ -474,13 +579,6 @@ class AiExportViewModelTest {
         coEvery { programDao.getSlotById(22L) } returns slot2
     }
 
-    private fun stubRowsForBothDays() {
-        stubTwoDayAdjustTargetImport()
-        coEvery { workoutDao.getOpenPlannedExercisesForExercise(7L) } returns
-            listOf(openPlannedExercise, openPlannedExercise2)
-        coEvery { programDao.getActiveProgramSlotsForExercise(7L) } returns listOf(slot, slot2)
-    }
-
     private fun parseAndApplyDayScopedAdjustTarget() {
         viewModel.onImportTextChanged(
             """{"summary":"S","actions":[{"type":"ADJUST_TARGET","day":"Day 2","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
@@ -490,7 +588,7 @@ class AiExportViewModelTest {
     }
 
     @Test
-    fun `an adjust target without a day previews the newest planned weight per exercise`() {
+    fun `a target without a day is rejected even when several days carry the exercise`() {
         val older = WorkoutAggregate(
             workout = PlannedWorkout(
                 id = 100L,
@@ -521,31 +619,53 @@ class AiExportViewModelTest {
 
         buildViewModel(workoutAggregates = listOf(older, newer))
         stubAdjustTargetImport()
+        collectEvents()
 
         viewModel.onImportTextChanged(
             """{"summary":"S","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
         )
         viewModel.parseImportedText()
 
-        val action = viewModel.uiState.value.parsedPatch?.actions?.single() as ValidatedAiAction.AdjustTarget
-        assertEquals(85.0, action.currentTargetWeight!!, 0.01)
+        val patch = viewModel.uiState.value.parsedPatch!!
+        assertTrue(patch.actions.isEmpty())
+        assertEquals(1, patch.unresolvableErrors.size)
+        assertTrue(patch.unresolvableErrors.single().contains("day"))
+        assertTrue(emitted.filterIsInstance<ExportEvent.ShowInfo>().single().message.contains("day"))
+
+        viewModel.applySelectedActions()
+
+        coVerify(exactly = 0) { workoutDao.updateOpenPlannedExerciseWeightForDay(any(), any(), any()) }
     }
 
     @Test
-    fun `an adjust target only writes through the open-workout and active-program queries`() {
+    fun `an adjust target writes the named day's slot and open plan, never another day`() {
         stubAdjustTargetImport()
 
         parseAndApplyAdjustTarget()
 
-        coVerify { workoutDao.updateOpenPlannedExerciseWeight(7L, 100.0) }
-        coVerify { workoutDao.updateOpenPlannedExerciseReps(7L, 6) }
-        coVerify { workoutDao.updateOpenPlannedExerciseRpe(7L, 8.0f) }
-        coVerify { programDao.updateActiveProgramSlotWeightByExerciseId(7L, 100.0) }
-        coVerify { programDao.updateActiveProgramSlotRepsByExerciseId(7L, 6) }
-        coVerify { programDao.updateActiveProgramSlotRpeByExerciseId(7L, 8.0f) }
-        coVerify(exactly = 1) { workoutDao.getOpenPlannedExercisesForExercise(7L) }
-        coVerify(exactly = 1) { programDao.getActiveProgramSlotsForExercise(7L) }
-        coVerify(exactly = 0) { programDao.getSlotById(any()) }
+        coVerify { workoutDao.updateOpenPlannedExerciseWeightForDay(7L, 5L, 100.0) }
+        coVerify { workoutDao.updateOpenPlannedExerciseRepsForDay(7L, 5L, 6) }
+        coVerify { workoutDao.updateOpenPlannedExerciseRpeForDay(7L, 5L, 8.0f) }
+        coVerify { programDao.updateSlotWeightDirect(21L, 100.0) }
+        coVerify { programDao.updateSlotRepsDirect(21L, 6) }
+        coVerify { programDao.updateSlotRpeDirect(21L, 8.0f) }
+        coVerify(exactly = 1) { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) }
+        coVerify(exactly = 1) { programDao.getSlotById(21L) }
+        coVerify(exactly = 0) { workoutDao.updateOpenPlannedExerciseWeight(any(), any()) }
+        coVerify(exactly = 0) { programDao.updateActiveProgramSlotWeightByExerciseId(any(), any()) }
+    }
+
+    @Test
+    fun `an applied target also rewrites the last completed plan's next-session values`() {
+        stubAdjustTargetImport()
+        stubCompletedPlan()
+
+        parseAndApplyAdjustTarget()
+
+        // Without this the next session keeps the previous session's computed reps and RPE.
+        coVerify {
+            workoutDao.updateNextSessionTargets(31L, 100.0, 6, 8.0f, 0, any())
+        }
     }
 
     @Test
@@ -616,20 +736,33 @@ class AiExportViewModelTest {
     }
 
     @Test
-    fun `an adjust target without a day still touches both days, and undo restores both`() {
-        stubRowsForBothDays()
+    fun `a target without a day writes nothing, so undo has nothing to restore`() {
+        stubDayTwoRows()
 
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0}]}"""
+        )
+        viewModel.parseImportedText()
+        viewModel.applySelectedActions()
+
+        assertTrue(viewModel.uiState.value.parsedPatch!!.actions.isEmpty())
+        coVerify(exactly = 0) { workoutDao.updateOpenPlannedExerciseWeightForDay(any(), any(), any()) }
+        coVerify(exactly = 0) { programDao.updateSlotWeightDirect(any(), any()) }
+        coVerify(exactly = 0) { workoutDao.restorePlannedExerciseTargets(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { programDao.restoreSlotTargets(any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `undo restores the next-session values the patch rewrote`() {
+        stubAdjustTargetImport()
+        stubCompletedPlan()
         parseAndApplyAdjustTarget()
+
         viewModel.undoLastImport()
 
-        coVerify { workoutDao.updateOpenPlannedExerciseWeight(7L, 100.0) }
-        coVerify(exactly = 1) { workoutDao.getOpenPlannedExercisesForExercise(7L) }
-        coVerify(exactly = 0) { workoutDao.updateOpenPlannedExerciseWeightForDay(any(), any(), any()) }
-        coVerify(exactly = 2) { workoutDao.restorePlannedExerciseTargets(any(), any(), any(), any()) }
-        coVerify(exactly = 2) { programDao.restoreSlotTargets(any(), any(), any(), any(), any(), any()) }
-        coVerify { workoutDao.restorePlannedExerciseTargets(11L, 90.0, 7.0f, 5) }
-        coVerify { workoutDao.restorePlannedExerciseTargets(12L, 80.0, 6.5f, 5) }
-        coVerify { programDao.restoreSlotTargets(22L, 80.0, 6.5f, 5, 3, 7L) }
+        coVerify {
+            workoutDao.updateNextSessionTargets(31L, 95.0, 5, 8.0f, 0, any())
+        }
     }
 
     @Test

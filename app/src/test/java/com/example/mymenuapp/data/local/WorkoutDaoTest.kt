@@ -73,6 +73,58 @@ class WorkoutDaoTest {
         )
     }
 
+    private suspend fun prSet(
+        plannedExerciseId: Long,
+        reps: Int,
+        weight: Double,
+        estimated1RM: Double
+    ) {
+        dao.insertSetRaw(
+            SetInput(
+                plannedExerciseId = plannedExerciseId,
+                setNumber = reps,
+                reps = reps,
+                weight = weight,
+                isCompleted = true,
+                volume = weight * reps,
+                estimated1RM = estimated1RM
+            )
+        )
+    }
+
+    @Test
+    fun `a fifteen-rep set cannot become the session PR`() = runTest {
+        val workoutId = workout(LocalDate.of(2026, 10, 20))
+        val bench = exercise(workoutId, order = 1)
+        prSet(bench, reps = 1, weight = 130.0, estimated1RM = 130.0)
+        prSet(bench, reps = 15, weight = 115.0, estimated1RM = 163.7)
+
+        val pr = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT).single()
+
+        assertEquals(130.0, pr.personalRecord, 0.001)
+    }
+
+    @Test
+    fun `a fifteen-rep set cannot become the block PR`() = runTest {
+        val workoutId = dao.insertWorkout(
+            PlannedWorkout(
+                scheduledDate = LocalDate.of(2026, 10, 20),
+                programId = 1L,
+                dayId = 1L,
+                dayType = "PUSH",
+                isCompleted = true,
+                blockType = "ACCUMULATION"
+            )
+        )
+        val bench = exercise(workoutId, order = 1)
+        prSet(bench, reps = 1, weight = 130.0, estimated1RM = 130.0)
+        prSet(bench, reps = 15, weight = 115.0, estimated1RM = 163.7)
+
+        val blockPr = dao.getBlockPRForExercise(1L, "ACCUMULATION")
+
+        assertEquals(130.0, blockPr ?: 0.0, 0.001)
+    }
+
     @Test
     fun `a workout with no completed sets still gets a row`() = runTest {
         val withExercises = workout(LocalDate.of(2026, 10, 20))

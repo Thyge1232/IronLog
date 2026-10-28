@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import com.example.mymenuapp.data.local.BlockSetRow
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
@@ -8,6 +7,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.BodyweightReading
+import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.RpeSample
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -68,7 +68,8 @@ class AnalyticsViewModelTest {
         // Suspend-kald: tomme/mockede returværdier.
         coEvery { analyticsRepository.getAllUsedExerciseIds() } returns emptyList()
         coEvery { analyticsRepository.getSetRowsForPrs() } returns emptyList()
-        coEvery { analyticsRepository.getBlockSetsForExercises(any()) } returns emptyList()
+        coEvery { analyticsRepository.getBodyweightOn(any()) } returns null
+        coEvery { analyticsRepository.getLatestWeighIn(any()) } returns null
     }
 
     private fun createVm() = AnalyticsViewModel(
@@ -89,7 +90,7 @@ class AnalyticsViewModelTest {
 
         // isLoading kvitteres først, når hard sets og frequency har emitteret; begge emitter tomt her.
         assertFalse(vm.uiState.value.isLoading)
-        assertNull(vm.uiState.value.errorMessage)
+        assertFalse(vm.uiState.value.loadFailed)
         assertEquals(ChartPeriod.LAST_12_WEEKS, vm.uiState.value.selectedPeriod)
     }
 
@@ -114,13 +115,11 @@ class AnalyticsViewModelTest {
     }
 
     @Test
-    fun `loadPrs reactively recalculates PRs with bodyweight when new weigh-in is emitted`() {
-        val weighInFlow = kotlinx.coroutines.flow.MutableStateFlow<List<com.example.mymenuapp.domain.BodyweightReading>>(emptyList())
-        every { analyticsRepository.getBodyweightInRange(any(), any()) } returns weighInFlow
+    fun `recent PRs resolve the exercise name from the library`() {
+        coEvery { analyticsRepository.getAllUsedExerciseIds() } returns listOf(1L)
         coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
             com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Bench Press")
         )
-        coEvery { analyticsRepository.getAllUsedExerciseIds() } returns listOf(1L)
         coEvery { analyticsRepository.getSetRowsForPrs() } returns listOf(
             com.example.mymenuapp.domain.PrCalculator.SetRow(
                 exerciseId = 1L,
@@ -134,33 +133,25 @@ class AnalyticsViewModelTest {
                 date = today.minusDays(5),
                 weight = 160.0,
                 reps = 5,
-                rpe = 8f,
-                bodyweightKg = null
+                rpe = 8f
             )
         )
 
         val vm = createVm()
         dispatcher.scheduler.runCurrent()
 
-        // Initially with empty weigh-ins, PR on day-5 has no bodyweight
-        val initialPr = vm.uiState.value.recentPrs.firstOrNull()
-        assertNotNull(initialPr)
-        assertEquals("Bench Press", initialPr?.exerciseName)
-        assertNull(initialPr?.bodyweightMultiple)
-
-        // New weigh-in logged on day-5 with 80.0 kg
-        weighInFlow.value = listOf(com.example.mymenuapp.domain.BodyweightReading(today.minusDays(5), 80.0f))
-        dispatcher.scheduler.runCurrent()
-
-        // PR is reactively recalculated with bodyweight multiple = 160.0 / 80.0 = 2.0
-        val updatedPr = vm.uiState.value.recentPrs.firstOrNull()
-        assertNotNull(updatedPr)
-        assertEquals(2.0, updatedPr?.bodyweightMultiple!!, 0.001)
+        val pr = vm.uiState.value.recentPrs.single()
+        assertEquals("Bench Press", pr.exerciseName)
+        assertEquals(today.minusDays(5), pr.date)
+        assertEquals(160.0, pr.weight, 0.001)
     }
 
     @Test
-    fun `key lift PRs drop records dated outside the selected period`() {
+    fun `key lift top set drops outside the selected period while the row stays`() {
         every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Back Squat")
+        )
         coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
             RawPrSet(
                 exerciseId = 1L,
@@ -174,15 +165,70 @@ class AnalyticsViewModelTest {
 
         val vm = createVm()
         dispatcher.scheduler.runCurrent()
-        assertEquals(1, vm.uiState.value.keyLiftPrs.size)
+        assertEquals(1, vm.uiState.value.keyLifts.size)
+        assertNotNull(vm.uiState.value.keyLifts.single().topSet)
 
         vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
         dispatcher.scheduler.runCurrent()
-        assertEquals(0, vm.uiState.value.keyLiftPrs.size)
+        // Fastgjort løft uden data i perioden bliver stående med en tom række (LOGIC-015b).
+        assertEquals(1, vm.uiState.value.keyLifts.size)
+        assertNull(vm.uiState.value.keyLifts.single().topSet)
 
         vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_12_WEEKS))
         dispatcher.scheduler.runCurrent()
-        assertEquals(1, vm.uiState.value.keyLiftPrs.size)
+        assertNotNull(vm.uiState.value.keyLifts.single().topSet)
+    }
+
+    @Test
+    fun `pinned key lift without sets keeps its library name`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(9L))
+        coEvery { exerciseRepository.getExercisesByIds(setOf(9L)) } returns listOf(
+            com.example.mymenuapp.data.models.Exercise(id = 9L, name = "Overhead Press")
+        )
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns emptyList()
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        val row = vm.uiState.value.keyLifts.single()
+        assertEquals("Overhead Press", row.exerciseName)
+        assertNull(row.topSet)
+        assertTrue(row.trend.series.isEmpty())
+    }
+
+    @Test
+    fun `a single measurement has no delta`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Bench Press", weight = 121.0, reps = 1, rpe = 10f, date = today.minusWeeks(2))
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        val trend = vm.uiState.value.keyLifts.single().trend
+        assertEquals(121f, trend.latest ?: 0f, 0.001f)
+        assertNull(trend.delta)
+    }
+
+    @Test
+    fun `sets above twelve reps do not enter the e1RM trend`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Bench Press", weight = 100.0, reps = 15, rpe = 8f, date = today.minusWeeks(2)),
+            RawPrSet(1L, "Bench Press", weight = 90.0, reps = 10, rpe = 8f, date = today.minusWeeks(1))
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        val trend = vm.uiState.value.keyLifts.single().trend
+        assertEquals(1, trend.series.size)
+        assertEquals(
+            OneRMCalculator.estimate1RM(90.0, 10, 8f).toFloat(),
+            trend.series.single(),
+            0.001f
+        )
     }
 
     @Test
@@ -197,7 +243,7 @@ class AnalyticsViewModelTest {
         vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
         dispatcher.scheduler.runCurrent()
 
-        val pr = vm.uiState.value.keyLiftPrs.single()
+        val pr = vm.uiState.value.keyLifts.single().topSet!!
         assertEquals(120.0, pr.weightKg, 0.001)
         assertEquals(5, pr.reps)
     }
@@ -223,10 +269,10 @@ class AnalyticsViewModelTest {
         vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
         dispatcher.scheduler.runCurrent()
 
-        val trend = vm.uiState.value.keyLiftE1rm.getValue(1L)
+        val trend = vm.uiState.value.keyLifts.single().trend
         assertEquals(listOf(121f, 125f), trend.series)
-        assertEquals(125f, trend.latest, 0.001f)
-        assertEquals(4.0f, trend.delta, 0.001f)
+        assertEquals(125f, trend.latest ?: 0f, 0.001f)
+        assertEquals(4.0f, trend.delta ?: 0f, 0.001f)
     }
 
     @Test
@@ -242,38 +288,30 @@ class AnalyticsViewModelTest {
         vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
         dispatcher.scheduler.runCurrent()
 
-        val trend = vm.uiState.value.keyLiftE1rm.getValue(1L)
+        val trend = vm.uiState.value.keyLifts.single().trend
         assertEquals(listOf(121f, 125f), trend.series)
-        assertEquals(4.0f, trend.delta, 0.001f)
+        assertEquals(4.0f, trend.delta ?: 0f, 0.001f)
     }
 
     @Test
-    fun `no completed block leaves blockVerdict null`() {
-        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
-        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns emptyList()
-        coEvery { analyticsRepository.getBlockSetsForExercises(any()) } returns emptyList()
+    fun `a failed exercise read is a failure with a retry, not an empty library`() {
+        var fail = true
+        coEvery { analyticsRepository.getAllUsedExerciseIds() } coAnswers {
+            if (fail) throw IllegalStateException("database closed") else emptyList()
+        }
 
         val vm = createVm()
         dispatcher.scheduler.runCurrent()
 
-        assertNull(vm.uiState.value.blockVerdict)
-    }
+        assertTrue(vm.uiState.value.loadFailed)
+        assertFalse(vm.uiState.value.isLoading)
 
-    @Test
-    fun `one improving key lift in a completed block publishes a verdict`() {
-        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
-        coEvery { analyticsRepository.getBlockSetsForExercises(any()) } returns listOf(
-            blockSet(1L, LocalDate.of(2026, 2, 2), weekInBlock = 1, weight = 100.0),
-            blockSet(2L, LocalDate.of(2026, 2, 23), weekInBlock = 4, weight = 110.0),
-            blockSet(3L, LocalDate.of(2026, 3, 2), weekInBlock = 1, weight = 110.0, blockType = "INTENSIFICATION")
-        )
-
-        val vm = createVm()
+        fail = false
+        vm.retryLoad()
         dispatcher.scheduler.runCurrent()
 
-        val verdict = vm.uiState.value.blockVerdict
-        assertNotNull(verdict)
-        assertEquals(1, verdict!!.up)
+        assertFalse(vm.uiState.value.loadFailed)
+        assertFalse(vm.uiState.value.isLoading)
     }
 
     @Test
@@ -288,15 +326,59 @@ class AnalyticsViewModelTest {
     }
 
     @Test
-    fun `logging bodyweight without a date uses the injected clock`() {
+    fun `opening the sheet loads the weigh-in already logged today`() {
+        coEvery { analyticsRepository.getBodyweightOn(today) } returns 82.4
+        coEvery { analyticsRepository.getLatestWeighIn(today) } returns BodyweightReading(today, 82.4f)
+
         val vm = createVm()
+        vm.openBodyweightSheet()
         dispatcher.scheduler.runCurrent()
 
-        vm.logBodyweight(80.0)
+        val sheet = vm.uiState.value.bodyweightSheet
+        assertEquals(today, sheet?.date)
+        assertEquals(82.4, sheet?.existingKg ?: 0.0, 0.001)
+        assertFalse(sheet?.isResolving ?: true)
+    }
+
+    @Test
+    fun `an earlier date shows the weigh-in logged on that date`() {
+        val yesterday = today.minusDays(1)
+        coEvery { analyticsRepository.getBodyweightOn(yesterday) } returns 81.5
+
+        val vm = createVm()
+        vm.openBodyweightSheet()
+        dispatcher.scheduler.runCurrent()
+        vm.moveBodyweightDate(-1)
         dispatcher.scheduler.runCurrent()
 
-        assertEquals(today, vm.uiState.value.today)
-        coVerify(exactly = 1) { analyticsRepository.logBodyweight(today, 80.0) }
+        assertEquals(yesterday, vm.uiState.value.bodyweightSheet?.date)
+        assertEquals(81.5, vm.uiState.value.bodyweightSheet?.existingKg ?: 0.0, 0.001)
+    }
+
+    @Test
+    fun `a future date cannot be selected`() {
+        val vm = createVm()
+        vm.openBodyweightSheet()
+        dispatcher.scheduler.runCurrent()
+        vm.moveBodyweightDate(1)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(today, vm.uiState.value.bodyweightSheet?.date)
+        coVerify(exactly = 1) { analyticsRepository.getBodyweightOn(today) }
+    }
+
+    @Test
+    fun `saving a weigh-in uses the date shown in the sheet`() {
+        val vm = createVm()
+        vm.openBodyweightSheet()
+        dispatcher.scheduler.runCurrent()
+        vm.moveBodyweightDate(-1)
+        dispatcher.scheduler.runCurrent()
+        vm.logBodyweight(81.0)
+        dispatcher.scheduler.runCurrent()
+
+        coVerify(exactly = 1) { analyticsRepository.logBodyweight(today.minusDays(1), 81.0) }
+        assertNull(vm.uiState.value.bodyweightSheet)
     }
 
     @Test
@@ -344,22 +426,4 @@ class AnalyticsViewModelTest {
 
         assertEquals(2, vm.uiState.value.hardSets)
     }
-
-    private fun blockSet(
-        workoutId: Long,
-        date: LocalDate,
-        weekInBlock: Int,
-        weight: Double,
-        blockType: String = "ACCUMULATION"
-    ) = BlockSetRow(
-        workoutId = workoutId,
-        scheduledDate = date,
-        blockType = blockType,
-        weekInBlock = weekInBlock,
-        exerciseId = 1L,
-        weight = weight,
-        reps = 5,
-        rpe = 8f,
-        isAutoGenerated = false
-    )
 }

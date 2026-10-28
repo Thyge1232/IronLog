@@ -1,5 +1,7 @@
 package com.example.mymenuapp.ui.screens.backup
 
+import com.example.mymenuapp.ui.screens.training.log.BackupAge
+import com.example.mymenuapp.ui.screens.training.log.backupAge
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -34,11 +36,20 @@ class BackupLabelsTest {
     }
 
     @Test
-    fun `a backup from yesterday evening is one day old after midnight`() {
+    fun `a backup under 24 hours old is today on both screens`() {
         val justAfterMidnight = Instant.parse("2026-10-25T00:30:00Z").toEpochMilli()
-        val lateYesterday = Instant.parse("2026-10-24T01:00:00Z").toEpochMilli()
+        val yesterdayMorning = Instant.parse("2026-10-24T01:00:00Z").toEpochMilli()
 
-        assertEquals("1 day ago", backupAgeLabel(lateYesterday, justAfterMidnight))
+        assertEquals("Today", backupAgeLabel(yesterdayMorning, justAfterMidnight))
+        assertEquals(BackupAge.RECENT, backupAge(yesterdayMorning, justAfterMidnight))
+    }
+
+    @Test
+    fun `the 24-hour mark turns today into one day ago`() {
+        val twentyFourHoursAgo = now - 86_400_000L
+
+        assertEquals("Today", backupAgeLabel(twentyFourHoursAgo + 1L, now))
+        assertEquals("1 day ago", backupAgeLabel(twentyFourHoursAgo, now))
     }
 
     @Test

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,7 +61,7 @@ fun CopyHistoryBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     targetDate: LocalDate? = null,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate
 ) {
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -84,7 +83,7 @@ fun CopyHistoryBottomSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp),
+                    .heightIn(min = 120.dp),
                 contentAlignment = Alignment.Center
             ) {
                 EmptyStateCompact(
@@ -150,9 +149,7 @@ internal fun sessionMetaLabel(session: PlannedWorkout, stats: SessionStats?): St
     val exercises = stats?.exerciseCount?.takeIf { it > 0 }?.let {
         "$it ${if (it == 1) "exercise" else "exercises"}"
     }
-    val duration = session.durationMinutes?.takeIf { it > 0 }?.let {
-        if (it < 60) "$it min" else String.format(Locale.US, "%d:%02d h", it / 60, it % 60)
-    }
+    val duration = session.durationMinutes?.takeIf { it > 0 }?.let { formatSessionDuration(it) }
     val volume = stats?.totalVolumeKg?.roundToInt()?.takeIf { it > 0 }?.let {
         "${formatCount(it)} kg"
     }
@@ -165,7 +162,7 @@ private fun SessionRow(
     stats: SessionStats?,
     onClick: () -> Unit,
     targetDate: LocalDate? = null,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate
 ) {
     val haptic = LocalHapticFeedback.current
     var isExpanded by remember { mutableStateOf(false) }

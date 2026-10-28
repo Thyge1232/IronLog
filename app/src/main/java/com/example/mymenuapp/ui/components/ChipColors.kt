@@ -93,7 +93,7 @@ internal fun IronLogFilterChip(
             Box(contentAlignment = Alignment.Center) {
                 CompositionLocalProvider(
                     LocalTextStyle provides LocalTextStyle.current.copy(
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                        fontWeight = if (selected) FontWeight(650) else FontWeight.Normal
                     )
                 ) {
                     label()
@@ -156,7 +156,7 @@ internal fun IronLogRemovableChip(
         onClick = onRemove,
         enabled = enabled,
         // A#1/B#5: hele chippen er delete-target (se [ANTAGELSE BRUDT]).
-        // A3: forrige kommentar lovede 48dp men pegede på ChipMinHeight = 38dp.
+        // A3: forrige kommentar lovede 48dp men pegede på ChipMinHeight = 40dp.
         // Tallet står nu i kaldet, så det ikke kan lyve igen.
         minHeight = SecondaryActionHeight,
         showSelectedCheck = false,

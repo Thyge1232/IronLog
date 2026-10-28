@@ -1,0 +1,165 @@
+package com.example.mymenuapp.data.local
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
+class ProgramDaoTest {
+
+    private lateinit var db: AppDatabase
+    private lateinit var dao: ProgramDao
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        dao = db.programDao()
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun `the summary lists training days in day order and leaves rest days out`() = runTest {
+        // GROUP_CONCAT had no ORDER BY and the count included rest days, so the card could say
+        // "next Rest" and overstate the rotation (R3:LOGIC-017c).
+        val programId = dao.insertProgram(ProgramTemplate(name = "PPL", isDraft = false))
+        dao.insertDay(WorkoutDayTemplate(programId = programId, name = "Push", orderIndex = 1))
+        dao.insertDay(
+            WorkoutDayTemplate(programId = programId, name = "Rest", orderIndex = 2, isRestDay = true)
+        )
+        dao.insertDay(WorkoutDayTemplate(programId = programId, name = "Pull", orderIndex = 0))
+
+        val summary = dao.getAllProgramsDaySummary().first().single()
+
+        assertEquals("Pull, Push", summary.dayNames)
+        assertEquals(2, summary.daysCount)
+    }
+
+    @Test
+    fun `the summary includes drafts so none is orphaned`() = runTest {
+        dao.insertProgram(ProgramTemplate(name = "Unfinished", isDraft = true))
+
+        val summaries = dao.getAllProgramsDaySummary().first()
+
+        assertEquals(listOf("Unfinished"), summaries.map { it.program.name })
+    }
+
+    @Test
+    fun `activating a draft makes it a real program`() = runTest {
+        // Drafts are now reachable from the list; activating one must not leave it flagged as a
+        // draft, or it drops out of the queries that feed the rest of the app.
+        val programId = dao.insertProgram(ProgramTemplate(name = "Unfinished", isDraft = true))
+
+        dao.activateProgram(programId)
+
+        assertEquals(true, dao.getProgramById(programId)?.isActive)
+        assertEquals(false, dao.getProgramById(programId)?.isDraft)
+    }
+
+    @Test
+    fun `saving an existing program keeps its day and slot ids`() = runTest {
+        val programId = dao.insertProgram(ProgramTemplate(name = "PPL", isDraft = true))
+        val dayId = dao.insertDay(WorkoutDayTemplate(programId = programId, name = "Push", orderIndex = 0))
+        val slotId = dao.insertSlot(ExerciseSlot(workoutDayId = dayId, exerciseId = 1L, orderIndex = 0))
+
+        val ids = dao.updateFullProgram(
+            ProgramTemplate(id = programId, name = "PPL", isDraft = false),
+            listOf(
+                WorkoutDayTemplate(id = dayId, programId = programId, name = "Push A", orderIndex = 0) to
+                        listOf(
+                            ExerciseSlot(
+                                id = slotId,
+                                workoutDayId = dayId,
+                                exerciseId = 1L,
+                                orderIndex = 0,
+                                targetSets = 5
+                            )
+                        )
+            )
+        )
+
+        assertEquals(listOf(dayId to listOf(slotId)), ids)
+        assertEquals("Push A", dao.getWorkoutDayById(dayId)?.name)
+        assertEquals(5, dao.getSlotById(slotId)?.targetSets)
+        assertEquals(false, dao.getProgramById(programId)?.isDraft)
+    }
+
+    @Test
+    fun `a day missing from the save is deleted with its slots`() = runTest {
+        val programId = dao.insertProgram(ProgramTemplate(name = "PPL", isDraft = false))
+        val keptDayId = dao.insertDay(
+            WorkoutDayTemplate(programId = programId, name = "Push", orderIndex = 0)
+        )
+        val droppedDayId = dao.insertDay(
+            WorkoutDayTemplate(programId = programId, name = "Pull", orderIndex = 1)
+        )
+        dao.insertSlot(ExerciseSlot(workoutDayId = droppedDayId, exerciseId = 2L, orderIndex = 0))
+
+        dao.updateFullProgram(
+            ProgramTemplate(id = programId, name = "PPL", isDraft = false),
+            listOf(
+                WorkoutDayTemplate(id = keptDayId, programId = programId, name = "Push", orderIndex = 0)
+                        to emptyList()
+            )
+        )
+
+        assertNull(dao.getWorkoutDayById(droppedDayId))
+        assertEquals(listOf(keptDayId), dao.getDaysForProgramSync(programId).map { it.id })
+        assertEquals(emptyList<ExerciseSlot>(), dao.getSlotsForDaySync(droppedDayId))
+    }
+
+    @Test
+    fun `a slot missing from a kept day is deleted and the kept slot survives`() = runTest {
+        // The save is a diff, so a removed exercise now has to be deleted by the diff itself;
+        // REPLACE + delete no longer hides a missing delete.
+        val programId = dao.insertProgram(ProgramTemplate(name = "PPL", isDraft = false))
+        val dayId = dao.insertDay(
+            WorkoutDayTemplate(programId = programId, name = "Push", orderIndex = 0)
+        )
+        val keptSlotId = dao.insertSlot(
+            ExerciseSlot(workoutDayId = dayId, exerciseId = 1L, orderIndex = 0)
+        )
+        val droppedSlotId = dao.insertSlot(
+            ExerciseSlot(workoutDayId = dayId, exerciseId = 2L, orderIndex = 1)
+        )
+
+        val ids = dao.updateFullProgram(
+            ProgramTemplate(id = programId, name = "PPL", isDraft = false),
+            listOf(
+                WorkoutDayTemplate(id = dayId, programId = programId, name = "Push", orderIndex = 0) to
+                        listOf(
+                            ExerciseSlot(
+                                id = keptSlotId,
+                                workoutDayId = dayId,
+                                exerciseId = 1L,
+                                orderIndex = 0
+                            )
+                        )
+            )
+        )
+
+        assertEquals(listOf(dayId to listOf(keptSlotId)), ids)
+        assertNull(dao.getSlotById(droppedSlotId))
+        assertEquals(listOf(keptSlotId), dao.getSlotsForDaySync(dayId).map { it.id })
+    }
+}

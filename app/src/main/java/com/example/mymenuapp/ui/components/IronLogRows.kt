@@ -7,13 +7,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -76,33 +74,19 @@ internal fun Modifier.nestedTreeLine(
             strokeWidth = 1.dp.toPx()
         )
     }
-private val DragZoneFraction = 0.33f
-
-@Composable
-private fun BoxScope.RowDragZone(handle: Modifier) {
-    Box(Modifier.matchParentSize()) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(DragZoneFraction)
-                .align(Alignment.CenterStart)
-                .then(handle)
-        )
-    }
-}
 
 val LocalRowEmphasis = staticCompositionLocalOf { RowEmphasis.Normal }
 
 @Composable
 private fun titleColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer
+    RowEmphasis.Selected -> MaterialTheme.colorScheme.onSecondaryContainer
     else -> MaterialTheme.colorScheme.onSurface          // log-kort navn rettes herfra i M5
 }
 
 @Composable
 private fun subColorFor(emphasis: RowEmphasis): Color = when (emphasis) {
-    // #1 (SSOT v7.8, K18): valgt rækkes undertitel bruger fuld onPrimaryContainer (ingen 0.7-dæmpning).
-    RowEmphasis.Selected -> MaterialTheme.colorScheme.onPrimaryContainer
+    // #1 (SSOT v7.8, K18): valgt rækkes undertitel bruger fuld onSecondaryContainer (ingen 0.7-dæmpning).
+    RowEmphasis.Selected -> MaterialTheme.colorScheme.onSecondaryContainer
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
@@ -119,7 +103,6 @@ internal fun IronLogRow(
     minHeight: Dp = SecondaryActionHeight,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
-    dragHandleModifier: Modifier? = null,
     leading: @Composable (RowScope.() -> Unit)? = null,
     trailing: @Composable (RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
@@ -142,7 +125,7 @@ internal fun IronLogRow(
     }
     val bg = when (emphasis) {
         RowEmphasis.Normal -> Color.Transparent
-        RowEmphasis.Selected -> MaterialTheme.colorScheme.primaryContainer
+        RowEmphasis.Selected -> MaterialTheme.colorScheme.secondaryContainer
         RowEmphasis.Focused -> MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
         RowEmphasis.Dragging -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
     }
@@ -187,7 +170,6 @@ internal fun IronLogRow(
             }
             trailing?.invoke(this)
         }
-        if (dragHandleModifier != null) RowDragZone(dragHandleModifier)
     }
     if (showDivider) {
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
@@ -252,8 +234,7 @@ internal fun IronLogGroupHeader(
                         } else Modifier
                     )
                     // Drag handle last so it sees the gesture first and can claim a drag; a short
-                    // tap it never claims falls through to combinedClickable. The old RowDragZone
-                    // overlay swallowed every tap in the left third (BLD-01).
+                    // tap it never claims falls through to combinedClickable.
                     .then(dragHandleModifier ?: Modifier)
                     .padding(horizontal = horizontalPadding, vertical = verticalPadding),
                 verticalAlignment = Alignment.CenterVertically
@@ -270,7 +251,7 @@ internal fun IronLogGroupHeader(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight(650),
                         color = labelColor ?: MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -299,7 +280,7 @@ internal fun RowMenuHeader(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight(650),
         color = MaterialTheme.colorScheme.onSurface,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -315,7 +296,7 @@ internal fun RowTitle(
     text: String,
     modifier: Modifier = Modifier,               // M4: bær long-press / padding fra builder-navn; Compose-konvention (modifier efter required)
     maxLines: Int = 1,
-    fontWeight: FontWeight = FontWeight.Bold
+    fontWeight: FontWeight = FontWeight(650)
 ) {
     Text(
         text = text,
@@ -339,7 +320,7 @@ internal fun RowSubtitle(text: String) {
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium
         ),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = subColorFor(LocalRowEmphasis.current),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
@@ -385,10 +366,10 @@ internal fun RowInstruction(text: String) {           // log-kort targetDisplay 
 
 @Composable
 internal fun RowMeta(text: String) {                  // collapsed preview, brand 3. linje
-    // labelSmall bærer altid Roboto Flex + "tnum" fra Theme.kt — intet redundant copy (K5)
+    // Metadata er 13/500 (body-S); labelSmall er forbeholdt labels (R4:DS-010a).
     Text(
         text = text,
-        style = MaterialTheme.typography.labelSmall,
+        style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
@@ -422,7 +403,7 @@ internal fun RowCountBadge(count: Int) {
         Text(
             text = count.toString(),
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight(650),
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
@@ -450,7 +431,7 @@ internal fun RowProgressionTag(icon: ImageVector, label: String) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

@@ -50,7 +50,7 @@
 | B7-02 | byg | `VolumeTolerance.kt:12-20`, `LedgerRowView.kt:96-121` | “In band” + “−4 sæt” modsiger hinanden; vis båndstatus pr. række [LUKKET 2026-10-28] | 3 |
 | B7-13 | byg | `VolumeCockpitScreen.kt:288-344` | Stor tekst: fold cyklus til én linje [LUKKET 2026-10-28] | 3 |
 | B7-15 | byg-P2 | `VolumeCockpitScreen.kt:195-199` | Loading = skeleton + “Loading volume…” [LUKKET 2026-10-28] | 3 |
-| B7-17 | konflikt | `MuscleTargetEditorSheet.kt:206,253-258,279-285` | Stepper styrer baseline (#25); omdøb/forklar, vend ikke kontrollen | 3 |
+| B7-17 | byg | `MuscleTargetEditorSheet.kt:170,206,253-258,279-285` | Stepper styrer baseline (#25); titel → "Weekly baselines", rækken viser baseline og blokkens mål (#73) [ÅBEN] | 3 |
 | B7-18 | [UMÅLT] | `VolumeCockpitScreen.kt:138-192,206` | Ingen footer; klippet er 640dp-viewport. Mål på telefon | — |
 | B8-10 | byg | `EditExerciseScreen.kt:197-205` | Save disabled ved tomt navn/muskel; markér felter [LUKKET 2026-10-28] | 1 |
 | B8-14 | byg | `IronLogTextField.kt:26-27` | `ControlOutline` + labelflade (#70) [LUKKET 2026-10-28] | 1 |
@@ -92,7 +92,7 @@
 | B11-04 | byg-P2 | `AiExportSections.kt:515-543` | Diff får Før/Ny + delta [LUKKET 2026-10-28] | 4 |
 | B11-05 | byg | `AiExportSections.kt:397-405,440-448` | Analyze tonal; Apply Selected i fast footer med opsummering [LUKKET 2026-10-28] | 4 |
 | B11-08 | byg | `AiExportSections.kt:362-406` | Formatlinje + eksempel + deaktiveret Analyze [LUKKET 2026-10-28] | 4 |
-| B11-10 | konflikt | `AiExportExercisePickerSheet.kt:97-123` | Clear all skal bekræftes/undo; farvepolaritet rettes | 1 |
+| B11-10 | konflikt | `AiExportExercisePickerSheet.kt:97-123` | Clear all skal bekræftes/undo; farvepolaritet rettes [LUKKET 2026-10-28 — bygget i bølge 2 (#72): `error` + bekræftelse, `confirmClearAll` `AiExportExercisePickerSheet.kt:118`] | 1 |
 | B11-13 | byg-P2 | `FullPromptSheet.kt:76-92` | Reel prompt med `###` vises fladt; sektionsstil [LUKKET 2026-10-28] | 5 |
 | B11-14 | byg | `FullPromptSheet.kt:54-72,75-95` | Bred “Kopiér prompt” i footer [LUKKET 2026-10-28] | 4 |
 | B11-P2-1 | byg-P2 | `AiExportScreen.kt:672-676` | “Prompt · long” forklares som ~1.500 tokens [LUKKET 2026-10-28] | 5 |

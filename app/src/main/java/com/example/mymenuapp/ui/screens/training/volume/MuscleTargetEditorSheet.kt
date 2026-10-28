@@ -41,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -97,7 +96,19 @@ fun MuscleTargetEditorSheet(
     val openingTargets = remember(currentBaselines) {
         MuscleGroup.entries.associateWith { currentBaselines[it] ?: getDefaultTarget(it) }
     }
-    val isDirty = targetsState.toMap() != openingTargets
+    // Synlighed buffres som stepperne; først Save all skriver den (R4:UX-011b).
+    val visibleState = remember {
+        mutableStateMapOf<MuscleGroup, Boolean>().apply {
+            MuscleGroup.entries.forEach { muscle -> this[muscle] = muscle !in hiddenMuscles }
+        }
+    }
+    val openingVisible = remember(hiddenMuscles) {
+        MuscleGroup.entries.associateWith { it !in hiddenMuscles }
+    }
+    val visibilityDirty = MuscleGroup.entries.any { muscle ->
+        (visibleState[muscle] ?: true) != openingVisible.getValue(muscle)
+    }
+    val isDirty = targetsState.toMap() != openingTargets || visibilityDirty
     val requestDismiss = {
         if (isDirty) {
             showDiscardDialog = true
@@ -119,7 +130,7 @@ fun MuscleTargetEditorSheet(
     if (showDiscardDialog) {
         IronLogConfirmDialog(
             title = "Discard volume changes?",
-            body = "You have modified muscle targets. Discarding will revert to previous baselines.",
+            body = "You have modified baselines or visibility. Discarding reverts to the saved values.",
             confirmLabel = "Discard",
             onConfirm = {
                 showDiscardDialog = false
@@ -131,12 +142,13 @@ fun MuscleTargetEditorSheet(
     if (showResetDialog) {
         IronLogConfirmDialog(
             title = "Reset to previous baselines?",
-            body = "This will restore your targets to the values they had when opening this sheet.",
+            body = "This restores baselines and visibility to the values they had when you opened this sheet.",
             confirmLabel = "Reset",
             onConfirm = {
                 targetsState.clear()
                 MuscleGroup.entries.forEach { muscle ->
                     targetsState[muscle] = currentBaselines[muscle] ?: getDefaultTarget(muscle)
+                    visibleState[muscle] = openingVisible.getValue(muscle)
                 }
                 showResetDialog = false
             },
@@ -154,7 +166,7 @@ fun MuscleTargetEditorSheet(
             }
         }
     } else {
-        "Weekly baseline"
+        "No active block"
     }
 
     IronLogBottomSheet(
@@ -164,10 +176,10 @@ fun MuscleTargetEditorSheet(
             IronLogSheetHeader(
                 onClose = requestDismiss,
                 subtitle = subtitle,
-                closeContentDescription = "Close weekly set targets"
+                closeContentDescription = "Close weekly baselines"
             ) {
                 Text(
-                    "Weekly set targets",
+                    "Weekly baselines",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -178,6 +190,11 @@ fun MuscleTargetEditorSheet(
                 primaryText = "Save all",
                 onPrimaryClick = {
                     onSaveTargets(targetsState.toMap())
+                    MuscleGroup.entries.forEach { muscle ->
+                        if ((visibleState[muscle] ?: true) == (muscle in hiddenMuscles)) {
+                            onToggleVisibility(muscle)
+                        }
+                    }
                     haptic.perform(TouchRole.COMMIT)
                     onDismiss()
                 },
@@ -207,11 +224,9 @@ fun MuscleTargetEditorSheet(
                 val effective = computeEffectiveTarget(
                     muscle, baseline, volumeMultiplier, rotationDays = rotationDays
                 )
-                val isHidden = hiddenMuscles.contains(muscle)
+                val isVisible = visibleState[muscle] ?: (muscle !in hiddenMuscles)
                 val muscleName =
                     muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
-                // 0.7f keeps ≈6.6:1 (0.4f gave ≈2.5:1).
-                val rowAlpha = if (isHidden) 0.7f else 1f
                 TargetRowTile(
                     shape = ledgerTileShape(
                         isFirst = index == 0,
@@ -222,22 +237,21 @@ fun MuscleTargetEditorSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 64.dp)
-                            .alpha(rowAlpha)
                             .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Switch(
-                            checked = !isHidden,
+                            checked = isVisible,
                             onCheckedChange = {
-                                haptic.perform(if (isHidden) TouchRole.TOGGLE_ON else TouchRole.TOGGLE_OFF)
-                                onToggleVisibility(muscle)
+                                haptic.perform(if (isVisible) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
+                                visibleState[muscle] = !isVisible
                             },
                             modifier = Modifier
                                 .semantics {
-                                    contentDescription = if (isHidden) {
-                                        "Show $muscleName on volume bar"
-                                    } else {
+                                    contentDescription = if (isVisible) {
                                         "Hide $muscleName on volume bar"
+                                    } else {
+                                        "Show $muscleName on volume bar"
                                     }
                                 }
                         )
@@ -245,20 +259,20 @@ fun MuscleTargetEditorSheet(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 muscle.displayName(),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = if (activeBlock != null) {
-                                    "Baseline $baseline → $effective sets"
+                                    "Baseline $baseline · this\u00A0block\u00A0$effective"
                                 } else {
                                     "Baseline $baseline\u00A0sets/week"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -278,7 +292,7 @@ fun MuscleTargetEditorSheet(
                         }
                         Text(
                             baseline.toString(),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             modifier = Modifier.width(32.dp)

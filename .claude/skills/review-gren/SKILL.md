@@ -17,7 +17,7 @@ Du har ingen kontekst ud over briefen (`docs/arkitektur/SKABELONER.md` §7). Bui
 - **UI mod tavle:** læs kun de tavle-linjer (`docs/redesign/handoffs/maalbillede-v3/`), komponenten svarer til, i mørk og lys: farveroller, flader, radier, størrelser (touch 48/56dp), vægte (kun 500·650·800), ikoner fra `icons-lucide`, indication/ripple klippet til formen, faste højder. Afvigelse = ret eller fund med `tavle:linje`.
 - **Tokens:** ingen `Color(0x…)`, rå `.sp`, dp uden for 4dp-gitteret eller rå `HapticFeedbackType` uden for `ui/theme/`; nyt token kun hvis intet eksisterende har samme værdi, og så med linje i `DESIGN.md` (`checkDesignSync`).
 - **Compose:** `remember` om dyre objekter (`RoundedPolygon`, `Morph`, `Path`); animationsværdier læses i draw-fasen hvor muligt; motion fra `ui/theme/`.
-- **Logik:** kaldsvej fra skærm ned til den, der *sætter* betingelsen; injicerede dispatchers og `TimeSource`; `Locale.US`; `formatWeight` kun på `Double` fra databasen; VM-testfælder (`AGENTS.md` §3).
+- **Logik:** kaldsvej fra skærm ned til den, der *sætter* betingelsen; injicerede dispatchers og `TimeSource`; `Locale.US`; `formatWeight` kun på `Double` fra databasen; VM-testfælder (`AGENTS.md` §4).
 - **Flytning (R-spor):** for hvert flyttet navn grep samme navn som parameter, lokal variabel eller overload i de berørte filer (skygning; 2 compile-fejl overset 2026-10-24).
 - **Tests:** imports og konstruktører findes i kilden; testnavne uden punktum; screenshot-tests dækker de tilstande, briefen kræver, i begge temaer.
 - **Død kode:** ubrugte parametre/imports, links uden klik (død affordance).

@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,7 +33,7 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import com.example.mymenuapp.data.models.DayLabel
-import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.time.DayOfWeek
@@ -41,6 +42,10 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
+private val DATE_STRIP_MONTH_FORMATTER = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
+
+// 8dp gutter: syv celler i (360−16)/7 = 49,1dp holder DESIGN.md's 48dp-krav (R4:A11Y-004).
+private val DateStripGutter = 8.dp
 
 @Composable
 fun DateStrip(
@@ -59,8 +64,16 @@ fun DateStrip(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = ScreenPadding, end = ScreenPadding, bottom = 8.dp)
+            .padding(start = DateStripGutter, end = DateStripGutter, bottom = 8.dp)
     ) {
+        // Måned over ugen: en fjern dato kunne ellers ikke aflæses af skærmen (R4:UX-006).
+        Text(
+            text = remember(selectedDate) { selectedDate.format(DATE_STRIP_MONTH_FORMATTER) },
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight(650),
+            color = scheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
+        )
         Row(modifier = Modifier.fillMaxWidth()) {
             weekDates.forEach { date ->
                 val isSelected = date == selectedDate
@@ -102,11 +115,12 @@ fun DateStrip(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
                     ) {
-                        // Valgt = flade alene; ✓ kun for gennemførte pas (owner_decisions.md #64).
+                        // Valgt = flade + 1dp SelectedOutline; ✓ kun for gennemførte pas (#64, #76).
+                        // labelMedium er 650 i temaet (DESIGN.md:233), så "Today" bæres af farven
+                        // alene — en vægtgren her ville være identisk i begge ben.
                         Text(
                             text = if (isToday) "Today" else date.format(DATE_STRIP_DAY_FORMATTER),
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isToday) FontWeight.Bold else null,
                             color = if (isToday) scheme.primary else scheme.onSurfaceVariant
                         )
                         Box(
@@ -117,11 +131,15 @@ fun DateStrip(
                                     if (isSelected) scheme.secondaryContainer else Color.Transparent,
                                     CircleShape
                                 )
+                                .then(
+                                    if (isSelected) Modifier.border(1.dp, SelectedOutline, CircleShape)
+                                    else Modifier
+                                )
                         ) {
                             Text(
                                 text = date.dayOfMonth.toString(),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight(650),
+                                fontWeight = FontWeight(650),
                                 color = if (isSelected) scheme.onSecondaryContainer else scheme.onSurface
                             )
                         }
@@ -157,8 +175,8 @@ fun DateStrip(
 
         // B9-14/B1-P2-2: én legende under ugen; dagens tilstand annonceres fortsat via stateDescription.
         Row(
-            modifier = Modifier.padding(top = 2.dp, start = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(top = 4.dp, start = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             DateStripLegendItem(label = "Done") {

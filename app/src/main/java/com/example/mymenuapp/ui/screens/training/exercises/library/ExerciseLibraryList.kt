@@ -101,11 +101,10 @@ internal fun LazyListScope.exerciseLibraryGroups(
                             onToggleFavorite = { viewModel.toggleFavorite(meta.exercise.id) },
                             onEdit = { onEditExerciseClick?.invoke(meta.exercise.id) ?: onExerciseClick(meta.exercise.id) },
                             onDelete = { viewModel.requestDelete(meta.exercise.id) },
-                            onLongClick = {
-                                if (!selectionMode && !isBatchAddMode) {
-                                    viewModel.startSelectionWithItem(meta.exercise.id)
-                                }
-                            },
+                            // Langt tryk starter kun multi-select hvor "Add (N)" faktisk tilføjer.
+                            onLongClick = if (isBatchAddMode) {
+                                { viewModel.startSelectionWithItem(meta.exercise.id) }
+                            } else null,
                             onClick = {
                                 if (isBatchAddMode || selectionMode) {
                                     viewModel.toggleExerciseSelection(meta.exercise.id)
@@ -143,7 +142,8 @@ fun ExerciseLibraryRow(
     onToggleFavorite: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onLongClick: () -> Unit,
+    /** Null når langt tryk ikke har en handling (fx browse-mode, hvor "Add (N)" er en no-op). */
+    onLongClick: (() -> Unit)?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSingleSelect: Boolean = false,
@@ -153,13 +153,13 @@ fun ExerciseLibraryRow(
     var showRowMenu by remember { mutableStateOf(false) }
 
     val primaryText = if (variantOf != null) {
-        meta.exercise.brand?.trim()?.takeIf { it.isNotBlank() } ?: meta.exercise.name
+        brandDisplayName(meta.exercise.brand).ifBlank { meta.exercise.name }
     } else meta.exercise.name
 
     val metaLabel = if (variantOf == null) {
         listOfNotNull(
             meta.exercise.equipment?.displayName(),
-            meta.exercise.brand?.takeIf { it.isNotBlank() }
+            brandDisplayName(meta.exercise.brand).takeIf { it.isNotBlank() }
         ).joinToString(" · ").ifEmpty { null }
     } else null
 
@@ -178,7 +178,12 @@ fun ExerciseLibraryRow(
         startPadding = ScreenPadding,
         minHeight = SetRowHeight,
         onClick = onClick,
-        onLongClick = { haptic.perform(TouchRole.GRAB); onLongClick() },
+        onLongClick = onLongClick?.let { callback ->
+            {
+                haptic.perform(TouchRole.GRAB)
+                callback()
+            }
+        },
         leading = {
             if (selectionMode) {
                 SelectionIndicator(isSelected = isSelected, isSingleSelect = isSingleSelect)
@@ -232,7 +237,7 @@ fun ExerciseLibraryRow(
                                 Text(
                                     "Delete exercise",
                                     color = MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight(650)
                                 )
                             },
                             leadingIcon = {
@@ -267,7 +272,7 @@ fun ExerciseLibraryRow(
             Spacer(Modifier.width(4.dp))
             RowTitle(
                 primaryText,
-                fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight.Bold
+                fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight(650)
             )
         }
         if (metaLabel != null) RowSubtitle(metaLabel)
@@ -283,7 +288,6 @@ fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null
     IronLogGroupHeader(title = title.replace("_", " "), trailing = {
         RowCountBadge(filteredCount)
         Spacer(Modifier.width(4.dp))
-        // #12: prose → RowStatus, ikke RowMeta.
         RowStatus(if (showSplit) "/ $totalCount\u00A0$unitLabel" else unitLabel)
     })
 }
@@ -300,7 +304,7 @@ internal fun SelectionIndicator(
             modifier = Modifier
                 .size(20.dp)
                 .background(
-                    MaterialTheme.colorScheme.primaryContainer,
+                    MaterialTheme.colorScheme.secondaryContainer,
                     MaterialTheme.shapes.small
                 ),
             contentAlignment = Alignment.Center
@@ -308,7 +312,7 @@ internal fun SelectionIndicator(
             Box(
                 modifier = Modifier
                     .size(width = 10.dp, height = 2.dp)
-                    .background(MaterialTheme.colorScheme.onPrimaryContainer)
+                    .background(MaterialTheme.colorScheme.onSecondaryContainer)
             )
         }
         return
@@ -339,7 +343,7 @@ internal fun SelectionIndicator(
                 modifier = Modifier
                     .size(20.dp)
                     .background(
-                        MaterialTheme.colorScheme.primaryContainer,
+                        MaterialTheme.colorScheme.secondaryContainer,
                         MaterialTheme.shapes.small
                     )
                     .border(1.dp, SelectedOutline, MaterialTheme.shapes.small),
@@ -348,7 +352,7 @@ internal fun SelectionIndicator(
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -421,7 +425,7 @@ private fun FlatVariantGroupRow(
                 }
             }
             Spacer(Modifier.width(4.dp))
-            RowTitle(group.name, fontWeight = FontWeight.Bold)
+            RowTitle(group.name, fontWeight = FontWeight(650))
         }
         RowSubtitle(subtitle)
     }

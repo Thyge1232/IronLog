@@ -1,14 +1,20 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.domain.ai.ValidatedAiPatch
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,7 +117,60 @@ class AiImportTabTest {
 
         compose.onNodeWithText("1 of 2 adjustments selected").assertExists()
         compose.onNodeWithText("Apply Selected (1)").assertExists().assertIsEnabled()
+        compose.onNodeWithText(ImportingStatusLabel).assertDoesNotExist()
         compose.onNodeWithText("Weight · −2.5 kg").assertExists()
         compose.onNodeWithText("Before 125 kg → After 122.5 kg").assertExists()
+    }
+
+    @Test
+    fun `analyze is disabled while an analysis is running`() {
+        setImport(
+            AiExportUiState(
+                today = today,
+                importedRawText = "{\"summary\":\"Deload bench\",\"actions\":[]}",
+                isAnalyzing = true
+            )
+        )
+
+        compose.onNodeWithText("Analyze").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `apply is disabled while an import is running`() {
+        setImport(
+            AiExportUiState(
+                today = today,
+                importedRawText = "{\"summary\":\"Deload bench\",\"actions\":[]}",
+                parsedPatch = patch,
+                selectedActionIds = setOf("action_0"),
+                isImporting = true
+            )
+        )
+
+        compose.onNodeWithText("Apply Selected (1)").assertIsNotEnabled()
+        // Importen skal stadig kunne ses: labelen slukkes ikke for at vise at den koerer.
+        compose.onNodeWithText(ImportingStatusLabel).assertExists()
+    }
+
+    @Test
+    fun `the pasted field collapses once a patch is parsed`() {
+        setImport(
+            AiExportUiState(
+                today = today,
+                importedRawText = "{\"summary\":\"Deload bench\",\"actions\":[]}",
+                parsedPatch = patch,
+                selectedActionIds = setOf("action_0")
+            )
+        )
+
+        val height = compose.onNode(hasSetTextAction()).getUnclippedBoundsInRoot().height
+        assertTrue("the collapsed field is ${height.value}dp tall, expected at most 72dp", height <= 72.dp)
+    }
+
+    @Test
+    fun `the pasted field is tall while there is no patch to read`() {
+        setImport(AiExportUiState(today = today))
+
+        compose.onNode(hasSetTextAction()).assertHeightIsAtLeast(120.dp)
     }
 }

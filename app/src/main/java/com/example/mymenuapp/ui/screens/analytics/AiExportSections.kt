@@ -47,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -265,10 +267,10 @@ internal fun metricHelp(metric: MetricType): String = when (metric) {
 
 internal fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> =
     listOf(
-        "7 days" to (today.minusDays(7) to today),
-        "4 weeks" to (today.minusWeeks(4) to today),
-        "12 weeks" to (today.minusWeeks(12) to today),
-        "YTD" to (today.withDayOfYear(1) to today),
+        "4W" to (today.minusWeeks(4) to today),
+        "12W" to (today.minusWeeks(12) to today),
+        "6M" to (today.minusMonths(6) to today),
+        "1Y" to (today.minusYears(1) to today),
     )
 
 private val PeriodShortDate = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
@@ -372,6 +374,9 @@ internal fun AiImportSection(
     val haptic = LocalHapticFeedback.current
     // Parserens fælles indgang: uden "actions" findes der intet patch at analysere.
     val canAnalyze = uiState.importedRawText.contains("\"actions\"")
+    val isBusy = uiState.isAnalyzing || uiState.isImporting
+    // A parsed patch is the answer; the pasted text is no longer the thing being read.
+    val collapsed = uiState.parsedPatch != null
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -386,7 +391,10 @@ internal fun AiImportSection(
                     singleLine = false,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 120.dp, max = 220.dp)
+                        .heightIn(
+                            min = if (collapsed) 56.dp else 120.dp,
+                            max = if (collapsed) 72.dp else 220.dp
+                        )
                 )
 
                 if (!canAnalyze) {
@@ -424,6 +432,7 @@ internal fun AiImportSection(
                                 onParseClick()
                             }
                         },
+                        enabled = !isBusy,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -437,7 +446,7 @@ internal fun AiImportSection(
                             haptic.perform(TouchRole.COMMIT)
                             onParseClick()
                         },
-                        enabled = canAnalyze,
+                        enabled = canAnalyze && !isBusy,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -450,7 +459,7 @@ internal fun AiImportSection(
                     Text(
                         text = patch.summary,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight(650),
                         color = MaterialTheme.colorScheme.onSurface
                     )
 
@@ -477,19 +486,32 @@ internal fun AiImportSection(
                         HorizontalDivider(color = ControlBorder)
 
                         Text(
-                            text = applySummary(selectedCount, patch.actions.size),
+                            // The running import is shown here, on the summary line, not by
+                            // swapping the button label: a label that changes under the thumb
+                            // moves the action away exactly when it is being pressed.
+                            text = if (uiState.isImporting) {
+                                ImportingStatusLabel
+                            } else {
+                                applySummary(selectedCount, patch.actions.size)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
 
                         IronLogPrimaryButton(
-                            text = if (uiState.isImporting) "Applying..." else "Apply Selected ($selectedCount)",
+                            // The label stays put while importing: a swap to "Applying..." takes
+                            // the action off screen exactly when the thumb is already on it.
+                            text = "Apply Selected ($selectedCount)",
                             onClick = {
                                 haptic.perform(TouchRole.COMMIT)
                                 onApplyActions()
                             },
-                            enabled = !uiState.isImporting && selectedCount > 0,
-                            modifier = Modifier.fillMaxWidth()
+                            enabled = !uiState.isImporting && !uiState.isAnalyzing && selectedCount > 0,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics {
+                                    if (uiState.isImporting) stateDescription = "Applying"
+                                }
                         )
                     }
                 }
@@ -498,8 +520,11 @@ internal fun AiImportSection(
     }
 }
 
+/** Synlig status mens importen koerer; knap-labelen bliver staaende (se [AiImportSection]). */
+internal const val ImportingStatusLabel = "Applying adjustments…"
+
 private const val ImportExample =
-    "{\"summary\":\"Deload bench\",\"actions\":[{\"type\":\"ADJUST_TARGET\"," +
+    "{\"summary\":\"Deload bench\",\"actions\":[{\"type\":\"ADJUST_TARGET\",\"day\":\"Day 1\"," +
         "\"exercise\":\"Bench Press\",\"targetWeightKg\":90}]}"
 
 internal fun applySummary(selected: Int, total: Int): String = when {
@@ -564,7 +589,7 @@ private fun AiActionItemCard(
                             Text(
                                 text = action.exerciseName,
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight(650),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -592,7 +617,7 @@ private fun AiActionItemCard(
                             Text(
                                 text = "${action.exerciseName} (${action.dayName})",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight(650),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -624,7 +649,7 @@ private fun AiActionItemCard(
                             Text(
                                 text = "Exercise Swap (${action.dayName})",
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight(650),
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -674,7 +699,7 @@ private fun DiffLine(item: TargetDiffItem) {
                 withStyle(SpanStyle(color = mutedColor)) {
                     append("Before ${item.before} → After ")
                 }
-                withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight.Bold)) {
+                withStyle(SpanStyle(color = TextBlue, fontWeight = FontWeight(650))) {
                     append(item.after)
                 }
             },

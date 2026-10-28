@@ -4,9 +4,9 @@ import com.example.mymenuapp.data.local.RawPrSet
 
 object ActualRepPrCalculator {
 
-    /** Laveste rep-tal vinder, derefter tungeste vægt; kun 1–12 reps kvalificerer. */
+    /** Laveste rep-tal vinder, derefter tungeste vægt; kun sæt inden for den fælles gyldighedsregel. */
     fun calculate(sets: List<RawPrSet>): ActualRepPr? {
-        val validSets = sets.filter { it.weight > 0.0 && it.reps in 1..12 }
+        val validSets = sets.filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
         if (validSets.isEmpty()) return null
 
         val minReps = validSets.minOf { it.reps }

@@ -7,10 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Cyklussens skema-struktur: BLOCK_ORDER afledt af nextBlock (ADV-01 SSOT), 10 uger med
- * fortløbende indekser, blockSegments der flisebelægger stripen uden huller, og
- * currentWeekIndex der opløser (block, weekInBlock) til et stop — eller null uden for skemaet.
- * Multiplikator-ordenen pinnes allerede i CycleStripProportionTest — ingen dublet her.
+ * BLOCK_ORDER afledt af nextBlock (ADV-01 SSOT); currentWeekIndex opløser (block, weekInBlock) til et stop eller null.
  */
 class CyclePlanTest {
 
@@ -51,23 +48,6 @@ class CyclePlanTest {
                 "uge ${week.index}: weekInBlock ${week.weekInBlock} uden for 1..${week.block.maxWeeks}",
                 week.weekInBlock in 1..week.block.maxWeeks
             )
-        }
-    }
-
-    @Test
-    fun `block segments tile the strip without gaps and end on the last week`() {
-        val ranges = CyclePlan.blockSegments.map { it.second }
-        assertEquals(0, ranges.first().first)
-        assertEquals(CyclePlan.cycle.lastIndex, ranges.last().last)
-        for (i in 1 until ranges.size) {
-            assertEquals("segment $i starter hvor forrige sluttede", ranges[i - 1].last + 1, ranges[i].first)
-        }
-    }
-
-    @Test
-    fun `segment length matches the block's maxWeeks`() {
-        CyclePlan.blockSegments.zip(CyclePlan.BLOCK_ORDER).forEach { (segment, block) ->
-            assertEquals("${block.displayName}-segmentet", block.maxWeeks, segment.second.count())
         }
     }
 

@@ -102,7 +102,6 @@ fun NoWorkoutContent(
                 icon = if (wasPlanned) Lucide.CalendarX2 else Lucide.Moon,
                 actionLabel = when {
                     isToday -> "Start workout"
-                    wasPlanned && !plannedDayType.isNullOrBlank() -> "Log $plannedDayType"
                     wasPlanned -> "Log it now"
                     else -> "Add a workout"
                 },
@@ -295,7 +294,7 @@ fun TemplatePickerBottomSheet(
                                     Text(
                                         text = day.name,
                                         style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight(650),
                                         color = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.weight(1f)
                                     )

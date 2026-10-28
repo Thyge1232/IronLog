@@ -572,9 +572,8 @@ ORDER BY s.setNumber ASC
     """)
     suspend fun getSessionStats(workoutIds: List<Long>): List<SessionStatsRow>
 
-    // PR-01: RPE is not required — a record is the best projected 1RM, not the best
-    // RPE-confirmed one. `excludeWorkoutId` is mandatory: sets persist as logged, so without
-    // it the record already contains today's work and no PR can be detected. Pass NO_WORKOUT.
+    // PR-01: RPE is not required. `excludeWorkoutId` is mandatory — sets persist as logged, so
+    // without it the record already contains today's work. Rep ceiling matches PrCalculator.
     @Query("""
     SELECT
     pe.exerciseId,
@@ -584,13 +583,15 @@ ORDER BY s.setNumber ASC
     WHERE pe.exerciseId IN (:exerciseIds)
     AND s.isCompleted = 1
     AND s.estimated1RM > 0
+    AND s.reps BETWEEN 1 AND :repCeiling
     AND pe.isDeleted = 0
     AND pe.workoutId != :excludeWorkoutId
     GROUP BY pe.exerciseId
     """)
     suspend fun getPersonalRecordsForExercises(
         exerciseIds: List<Long>,
-        excludeWorkoutId: Long
+        excludeWorkoutId: Long,
+        repCeiling: Int = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
     ): List<ExercisePR>
 
     // Null when the session predates durationMinutes (MIGRATION_32_33 had no backfill);
@@ -632,6 +633,7 @@ ORDER BY s.setNumber ASC
     WHERE pe.exerciseId IN (:exerciseIds)
     AND s.isCompleted = 1
     AND s.estimated1RM > 0
+    AND s.reps BETWEEN 1 AND :repCeiling
     AND pe.isDeleted = 0
     AND pw.blockType = :blockType
     AND pw.id != :excludeWorkoutId
@@ -640,7 +642,8 @@ ORDER BY s.setNumber ASC
     suspend fun getBlockPRsForExercises(
         exerciseIds: List<Long>,
         blockType: String,
-        excludeWorkoutId: Long
+        excludeWorkoutId: Long,
+        repCeiling: Int = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
     ): List<BlockPR>
 
     // Enkelt-øvelse variant (bruges i session-rapport)
@@ -652,12 +655,14 @@ ORDER BY s.setNumber ASC
     WHERE pe.exerciseId = :exerciseId
     AND s.isCompleted = 1
     AND s.estimated1RM > 0
+    AND s.reps BETWEEN 1 AND :repCeiling
     AND pe.isDeleted = 0
     AND pw.blockType = :blockType
 """)
     suspend fun getBlockPRForExercise(
         exerciseId: Long,
-        blockType: String
+        blockType: String,
+        repCeiling: Int = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
     ): Double?
 
 

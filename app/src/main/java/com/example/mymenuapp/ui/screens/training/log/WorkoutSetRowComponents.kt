@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.RemoveCircle
 import androidx.compose.material3.Icon
@@ -54,8 +55,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.ui.components.SetStatus
@@ -83,9 +84,16 @@ internal const val NextSetMarkerDescription = "Next set"
 /** Tom værdi vises som metadata, ikke som et nul eller en kort bindestreg (§3-B2b). */
 internal const val EmptyCellValue = "—"
 
-/** Kontrolkolonnen viser kun gennemført; aktivt felt markeres af cellens ring, ikke af en blå statusring. */
-internal fun setRowStatus(isCompleted: Boolean): SetStatus =
-    if (isCompleted) SetStatus.Done else SetStatus.Planned
+/** Gennemført vinder over aktivt input; ellers bærer det åbne felt [SetStatus.Active] (DESIGN.md:292). */
+internal fun setRowStatus(isCompleted: Boolean, isActive: Boolean = false): SetStatus = when {
+    isCompleted -> SetStatus.Done
+    isActive -> SetStatus.Active
+    else -> SetStatus.Planned
+}
+
+/** Sæt-cellen skal kunne læses uden at se rækken: nummer, vægt og reps (#R3:A11Y-002a). */
+internal fun setCellValueLabel(setNumber: Int, weightText: String, repsText: String): String =
+    "Set $setNumber, $weightText kg, $repsText reps"
 
 /** Blå er forbeholdt ringen og prikken; sætnummeret er neutralt i både aktiv og planlagt række. */
 @Composable
@@ -105,7 +113,15 @@ fun SetGridHeaderLabel(text: String, modifier: Modifier, textAlign: TextAlign = 
         modifier,
         textAlign = textAlign,
         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-        color = MaterialTheme.colorScheme.onSurfaceVariant
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Visible,
+        // Én linje, krymp i stedet for at knække: "REPS" skal også passe ved fontScale 2,0.
+        autoSize = TextAutoSize.StepBased(
+            minFontSize = MaterialTheme.typography.labelSmall.fontSize * 0.7f,
+            maxFontSize = MaterialTheme.typography.labelSmall.fontSize
+        )
     )
 }
 
@@ -139,7 +155,20 @@ fun UnifiedSetRow(
     val isEditable = !isReadOnly && !isDeleteMode
     val isEditing = isEditable && activeInput?.setId == set.id
     val showNextSetMarker = isNextSet && !isCompleted && isEditable
-    val status = setRowStatus(isCompleted = isCompleted)
+    val status = setRowStatus(isCompleted = isCompleted, isActive = isEditing)
+    val liveWeightText = if (isEditing && activeInput?.type == AdjustType.WEIGHT) {
+        activeInput?.currentValue?.ifEmpty { weightTapValue } ?: weightTapValue
+    } else {
+        weightTapValue
+    }
+    val liveRepsText = if (isEditing && activeInput?.type == AdjustType.REPS) {
+        activeInput?.currentValue?.ifEmpty { repsText } ?: repsText
+    } else {
+        repsText
+    }
+    val cellValueLabel = remember(set.setNumber, liveWeightText, liveRepsText) {
+        setCellValueLabel(set.setNumber, liveWeightText, liveRepsText)
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val labelColor = setRowLabelColor(isHighlighted = isEditing || showNextSetMarker)
 
@@ -203,7 +232,6 @@ fun UnifiedSetRow(
             step = weightIncrement,
             targetValue = targetWeight,
             isReadOnly = isReadOnly,
-            isRowActive = isEditing,
             onCommit = { newValue -> onUpdateSet(newValue, set.reps, set.rpe) },
             onTap = { onCellTap(AdjustType.WEIGHT, weightTapValue) }
         )
@@ -226,7 +254,6 @@ fun UnifiedSetRow(
                 )
             },
             isReadOnly = isReadOnly,
-            isRowActive = isEditing,
             onTap = { onCellTap(AdjustType.REPS, repsText) }
         )
         Spacer(Modifier.width(SetGridGap))
@@ -248,7 +275,6 @@ fun UnifiedSetRow(
                 )
             },
             isReadOnly = isReadOnly,
-            isRowActive = isEditing,
             onTap = { onCellTap(AdjustType.RPE, set.rpe?.let { formatRpe(it) } ?: "") }
         )
         Spacer(Modifier.width(SetGridGap))
@@ -301,7 +327,9 @@ fun UnifiedSetRow(
             } else {
                 SetStatusShape(
                     status = status,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .semantics { contentDescription = cellValueLabel }
                 )
             }
         }
@@ -342,8 +370,7 @@ fun SetActionPill(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp,
+                fontWeight = FontWeight(650),
                 color = content,
                 maxLines = 1
             )
@@ -366,8 +393,7 @@ fun SwipeAdjustCell(
     maxValue: Double = if (adjustType == AdjustType.REPS) 100.0 else 500.0,
     onCommit: (Double) -> Unit,
     onTap: () -> Unit,
-    isReadOnly: Boolean = false,
-    isRowActive: Boolean = false
+    isReadOnly: Boolean = false
 ) {
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val isActive = activeInput?.setId == setId && activeInput?.type == adjustType
@@ -404,10 +430,9 @@ fun SwipeAdjustCell(
     val effectiveMax = if (adjustType == AdjustType.RPE) 10.0 else maxValue
     val cellShape = SetCellShape
     val interactionSource = remember { MutableInteractionSource() }
-    val isEditing = isActive || (isRowActive && !isCompleted)
     val isEmptyValue = displayText == EmptyCellValue
     val visual = setCellVisual(
-        isEditing = isEditing,
+        isEditing = isActive,
         isCompleted = isCompleted,
         isReadOnly = isReadOnly,
         showPlaceholder = showPlaceholder,
@@ -467,8 +492,11 @@ fun SwipeAdjustCell(
                         currentOnCommit(rememberedValue)
                     },
                     onDragCancel = {
+                        // Afbrudt træk ruller tilbage til startværdien og gemmer intet (#R4:LOGIC-021).
                         isDragging = false
-                        currentOnCommit(rememberedValue)
+                        totalDrag = 0f
+                        lastStep = 0
+                        rememberedValue = dragStartValue
                     }
                 )
             }

@@ -52,6 +52,7 @@ import com.example.mymenuapp.ui.components.LoadingArea
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.screens.training.log.BackupAge
 import com.example.mymenuapp.ui.screens.training.log.backupAge
+import com.example.mymenuapp.ui.screens.training.log.backupAgeDays
 import com.example.mymenuapp.ui.theme.DestructiveFill
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.OnDestructiveFill
@@ -67,7 +68,6 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 private val BACKUP_FILE_STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.US)
@@ -87,16 +87,10 @@ internal fun preRestoreTimeLabel(exportedAtMillis: Long): String =
     Instant.ofEpochMilli(exportedAtMillis).atZone(ZoneId.systemDefault())
         .format(BACKUP_DATE_TIME_STAMP)
 
-/** B12-01: relative first; "Today" is a fact, not "0 days ago". */
+/** Same 24-hour unit as the Today banner: one backup has one age across the app. */
 internal fun backupAgeLabel(lastBackupAt: Long?, nowMillis: Long): String {
     if (lastBackupAt == null) return "No backup yet"
-    val zone = ZoneId.systemDefault()
-    // Calendar days, not elapsed 24h windows: a backup at 23:30 must read "1 day ago"
-    // at 00:30, or "Today" would contradict the absolute date right below it.
-    val days = ChronoUnit.DAYS.between(
-        Instant.ofEpochMilli(lastBackupAt).atZone(zone).toLocalDate(),
-        Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
-    ).coerceAtLeast(0L)
+    val days = backupAgeDays(lastBackupAt, nowMillis)
     return when (days) {
         0L -> "Today"
         1L -> "1 day ago"
@@ -325,7 +319,7 @@ fun BackupScreen(
 internal fun RestoreConfirmDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     IronLogConfirmDialog(
         title = "Restore from file?",
-        body = "All workouts, programs and exercises on this phone are replaced by the file. A copy of the current data is saved first.",
+        body = "All workouts, programs and exercises on this phone are replaced with the data in the backup file. A copy of the current data is saved first.",
         confirmLabel = "Restore",
         icon = Lucide.TriangleAlert,
         onConfirm = onConfirm,
@@ -372,7 +366,7 @@ private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long)
                     "${backupAgeLabel(lastBackupAt, nowMillis)} · " +
                         backupStatusLabel(lastBackupAt, nowMillis),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 color = valueColor
             )
             if (lastBackupAt != null) {
@@ -392,7 +386,7 @@ private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long)
             Text(
                 text = backupSizeLabel(sizeBytes),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 color = MaterialTheme.colorScheme.onSurface
             )
         }

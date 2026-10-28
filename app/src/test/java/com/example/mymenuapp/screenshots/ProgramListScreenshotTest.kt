@@ -1,6 +1,8 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -195,6 +197,37 @@ class ProgramListScreenshotTest {
         )
 
         compose.onNodeWithText("1 day ·\u00A0next\u00A0Upper Heavy").assertExists()
+    }
+
+    @Test
+    fun `program list shows the week in one format`() {
+        render(dark = false, state = populatedState)
+
+        compose.onAllNodesWithText("Week 1 of 4").assertCountEquals(populatedPrograms.size)
+        // Den gamle "week 1/4"-form må ikke komme tilbage i nogen af kortets linjer.
+        compose.onAllNodesWithText("week 1/4", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `program list disables delete for the active program`() {
+        render(dark = false, state = populatedState)
+
+        compose.onNodeWithContentDescription(
+            "More options for Upper/Lower Bench Specialization"
+        ).performClick()
+
+        compose.onNodeWithText("Delete").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `program list keeps delete enabled for an inactive program`() {
+        render(dark = false, state = populatedState)
+
+        compose.onNodeWithContentDescription(
+            "More options for Push Pull Legs Hypertrophy"
+        ).performClick()
+
+        compose.onNodeWithText("Delete").assertIsEnabled()
     }
 
     @Test

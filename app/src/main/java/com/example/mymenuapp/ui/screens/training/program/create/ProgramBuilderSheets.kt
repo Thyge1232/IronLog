@@ -73,6 +73,7 @@ import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatRpeTarget
+import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.CardShadowElevation
@@ -108,6 +109,7 @@ internal fun ProgressionStrategySheet(
     equipment: String? = null,
     dayName: String? = null,
     blockPreview: BlockDefaultPreview? = null,
+    incrementKg: Float? = null,
     minReps: Int = 8,
     maxReps: Int = 12,
     onDoubleProgressionRange: (Int, Int) -> Unit = { _, _ -> }
@@ -169,7 +171,7 @@ internal fun ProgressionStrategySheet(
                 }
             )
             if (blockPreview != null) {
-                BlockDefaultMetrics(blockPreview)
+                BlockDefaultMetrics(blockPreview, incrementKg)
             }
             SheetGroupLabel("Fixed scheme · ignores the block")
             FixedSchemeGroup(
@@ -298,11 +300,11 @@ private fun BlockDefaultCard(
 
 // Read-only stribe, ikke en vælger: ingen flade eller skygge som de klikbare rækker (B13-04).
 @Composable
-private fun BlockDefaultMetrics(preview: BlockDefaultPreview) {
+private fun BlockDefaultMetrics(preview: BlockDefaultPreview, incrementKg: Float?) {
     val config = remember(preview.blockType, preview.weekInBlock) {
         preview.blockType.weekConfig(preview.weekInBlock)
     }
-    val valueStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    val valueStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650))
     val hairline = MaterialTheme.colorScheme.outlineVariant
     Column(modifier = Modifier.fillMaxWidth()) {
         HorizontalDivider(thickness = 1.dp, color = hairline)
@@ -314,7 +316,7 @@ private fun BlockDefaultMetrics(preview: BlockDefaultPreview) {
         ) {
             Metric(
                 label = "This week",
-                value = "${preview.blockType.bandLabel()} ${preview.weekInBlock}/${preview.blockType.maxWeeks}",
+                value = "Week ${preview.weekInBlock} of ${preview.blockType.maxWeeks}",
                 valueStyle = valueStyle,
                 modifier = Modifier.weight(1f)
             )
@@ -331,16 +333,27 @@ private fun BlockDefaultMetrics(preview: BlockDefaultPreview) {
                 modifier = Modifier.weight(1f)
             )
         }
+        if (incrementKg != null && incrementKg > 0f) {
+            Text(
+                text = incrementLabel(incrementKg),
+                style = IronLogSheetSubtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+            )
+        }
         HorizontalDivider(thickness = 1.dp, color = hairline)
     }
 }
+
+/** Vægtspringet pr. progressionstrin — strategyens `smallestIncrementKg` (R4:UX-008). */
+internal fun incrementLabel(incrementKg: Float): String = "Increment +${fmtInc(incrementKg)} kg"
 
 @Composable
 private fun Metric(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+    valueStyle: TextStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650))
 ) {
     Column(modifier = modifier) {
         Text(
@@ -712,7 +725,8 @@ private fun followsBlockText(summary: BlockSyncSummary): String {
 private fun PeriodizationBand(current: ProgramPeriodization) {
     val description = remember(current.blockType, current.weekInBlock) {
         val blocks = CyclePlan.BLOCK_ORDER.joinToString(", ") { "${it.displayName} ${it.maxWeeks} weeks" }
-        "Cycle: $blocks. Now in ${current.blockType.displayName} week ${current.weekInBlock}."
+        "Cycle: $blocks. Now in ${current.blockType.displayName}, " +
+            "Week ${current.weekInBlock} of ${current.blockType.maxWeeks}."
     }
     val colors = MaterialTheme.colorScheme
     Row(
@@ -789,11 +803,13 @@ private fun NowNextCard(current: ProgramPeriodization) {
     val next = current.nextBlockType.weekConfig(current.nextWeekInBlock)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PeriodizationDetail(
-            label = "Now · ${current.blockType.displayName} week ${current.weekInBlock}",
+            label = "Now: ${current.blockType.displayName}, " +
+                "Week ${current.weekInBlock} of ${current.blockType.maxWeeks}",
             config = current.weekConfig
         )
         Text(
-            text = "Next · ${current.nextBlockType.displayName} week ${current.nextWeekInBlock} · " +
+            text = "Next: ${current.nextBlockType.displayName}, " +
+                "Week ${current.nextWeekInBlock} of ${current.nextBlockType.maxWeeks} · " +
                 "×${formatMultiplier(next.volumeMultiplier)} · RPE ${formatRpe(next.baseRpe)} · " +
                 backoffLabel(next),
             style = IronLogSheetSubtitle,
@@ -827,7 +843,7 @@ private fun PeriodizationDetail(
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            val valueStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+            val valueStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -881,7 +897,7 @@ private fun BlockEditor(
                                         Modifier.fillMaxWidth(),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Text(type.displayName, fontWeight = FontWeight.Bold)
+                                        Text(type.displayName, fontWeight = FontWeight(650))
                                     }
                                 }
                             )
@@ -963,7 +979,7 @@ internal fun PreviewRow(
         Text(
             label,
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isPrimary) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (isPrimary) FontWeight(650) else FontWeight.Normal,
             color = if (isPrimary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
@@ -974,7 +990,7 @@ internal fun PreviewRow(
         ) {
             Text(
                 value,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
             )

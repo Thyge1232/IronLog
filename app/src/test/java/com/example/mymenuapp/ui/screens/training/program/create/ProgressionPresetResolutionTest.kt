@@ -27,6 +27,20 @@ class ProgressionPresetResolutionTest {
     )
 
     @Test
+    fun `a slot with no strategy is manual, not HIT`() {
+        // A missing strategy JSON was inferred as HIT_STANDARD, so every legacy slot without a
+        // strategy showed a preset the lifter never chose (R4:LOGIC-013c).
+        assertEquals(
+            ProgressionPreset.NONE,
+            jsonToPreset(json, null, BlockType.ACCUMULATION, weekInBlock = 1)
+        )
+        assertEquals(
+            ProgressionPreset.NONE,
+            jsonToPreset(json, "", BlockType.ACCUMULATION, weekInBlock = 1)
+        )
+    }
+
+    @Test
     fun `a double progression strategy resolves to its own preset`() {
         val doubleJson = json.encodeToString(
             ProgressionStrategy.serializer(),

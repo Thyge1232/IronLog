@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.components
 
 import android.graphics.Matrix
+import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -99,17 +101,40 @@ private fun petalPolygon(lobes: Int, amplitude: Float, phase: Float): RoundedPol
     return RoundedPolygon(points, CornerRounding.Unrounded)
 }
 
+/** Systemets "fjern animationer" sætter skalaen til 0; så skal morph springes over (#L55). */
+internal fun statusAnimationEnabled(animatorDurationScale: Float): Boolean =
+    animatorDurationScale > 0f
+
+@Composable
+private fun rememberStatusAnimationEnabled(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        statusAnimationEnabled(
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            )
+        )
+    }
+}
+
 @Composable
 fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
     var from by remember { mutableStateOf(status) }
     var to by remember { mutableStateOf(status) }
     val progress = remember { Animatable(1f) }
-    LaunchedEffect(status) {
+    val animationsEnabled = rememberStatusAnimationEnabled()
+    LaunchedEffect(status, animationsEnabled) {
         if (status != to) {
             from = to
             to = status
-            progress.snapTo(0f)
-            progress.animateTo(1f, SpatialFastSpring)
+            if (animationsEnabled) {
+                progress.snapTo(0f)
+                progress.animateTo(1f, SpatialFastSpring)
+            } else {
+                progress.snapTo(1f)
+            }
         }
     }
 
@@ -117,7 +142,8 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
     fun ringColor(status: SetStatus): Color = when (status) {
         SetStatus.Planned -> scheme.outline
         SetStatus.Active -> scheme.primary
-        SetStatus.Done -> scheme.tertiary.copy(alpha = 0f)
+        // Ringen bærer færdig-tilstanden; den 16 %-flade måler under 3:1 alene (#R4:A11Y-009).
+        SetStatus.Done -> scheme.tertiary
     }
     fun fillColor(status: SetStatus): Color =
         if (status == SetStatus.Done) scheme.tertiary.copy(alpha = DoneFillAlpha)

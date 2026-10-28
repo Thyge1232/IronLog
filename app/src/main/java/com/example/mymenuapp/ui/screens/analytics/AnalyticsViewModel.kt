@@ -10,8 +10,6 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.ActualRepPrCalculator
-import com.example.mymenuapp.domain.BlockVerdict
-import com.example.mymenuapp.domain.BlockVerdictCalculator
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.PrCalculator
@@ -63,9 +61,26 @@ enum class ChartPeriod(val weeks: Int, val label: String) {
 
 /** One e1RM point per training day in the selected period, oldest first. */
 data class KeyLiftE1rmTrend(val series: List<Float> = emptyList()) {
-    val latest: Float get() = series.lastOrNull() ?: 0f
-    val delta: Float get() = if (series.size >= 2) series.last() - series.first() else 0f
+    val latest: Float? get() = series.lastOrNull()
+    /** Null until two measurements exist: a single point has no change to report. */
+    val delta: Float? get() = if (series.size >= 2) series.last() - series.first() else null
 }
+
+/** A pinned lift, with or without sets in the selected period: an empty row is still a row. */
+data class KeyLiftRow(
+    val exerciseId: Long,
+    val exerciseName: String,
+    val topSet: ActualRepPr?,
+    val trend: KeyLiftE1rmTrend = KeyLiftE1rmTrend()
+)
+
+/** The weight sheet's date is owned here, so the logged value can be read before it is replaced. */
+data class BodyweightSheetState(
+    val date: LocalDate,
+    val existingKg: Double? = null,
+    val latestKg: Double? = null,
+    val isResolving: Boolean = true
+)
 
 data class AnalyticsUiState(
     val today: LocalDate,
@@ -73,17 +88,16 @@ data class AnalyticsUiState(
     val selectedPeriod: ChartPeriod = ChartPeriod.LAST_12_WEEKS,
     val availableExercises: List<ExerciseOption> = emptyList(),
     val recentPrs: List<PrRow> = emptyList(),
-    val errorMessage: String? = null,
+    /** A failed read is not an empty library: the screen must offer a retry instead. */
+    val loadFailed: Boolean = false,
     /** Completed sets in the period at or above HardSetConstants.RPE_THRESHOLD; null until loaded. */
     val hardSets: Int? = null,
     val frequency: TrainingFrequency? = null,
-    /** Actual rep PRs for pinned key lifts. */
-    val keyLiftPrs: List<ActualRepPr> = emptyList(),
-    /** e1RM trend per key lift, keyed by exerciseId. Empty when the period holds no sets. */
-    val keyLiftE1rm: Map<Long, KeyLiftE1rmTrend> = emptyMap(),
-    val blockVerdict: BlockVerdict? = null,
+    /** Pinned lifts in display order; [KeyLiftRow.topSet] is null when the period holds none. */
+    val keyLifts: List<KeyLiftRow> = emptyList(),
     val isKeyLiftPickerVisible: Boolean = false,
     val pinnedKeyLiftIds: Set<Long> = emptySet(),
+    val bodyweightSheet: BodyweightSheetState? = null,
     // PR-07. Whole result, not extracted counts: a count beside its series is rule 12's trap.
     val relativeStrength: RelativeStrengthTrend = RelativeStrengthTrend()
 )
@@ -95,10 +109,7 @@ data class PrRow(
     val exerciseName: String,
     val date: LocalDate,
     val weight: Double,
-    val reps: Int,
-    val gain: Double,
-    /** The lift in bodyweights, when that session recorded one. */
-    val bodyweightMultiple: Double?
+    val reps: Int
 )
 
 data class ExerciseOption(
@@ -274,20 +285,25 @@ class AnalyticsViewModel @Inject constructor(
                 } else {
                     emptyList()
                 }
-                val blockSets = if (targetIds.isNotEmpty()) {
-                    analyticsRepository.getBlockSetsForExercises(targetIds.toList())
-                } else {
-                    emptyList()
-                }
 
                 // Bedste faktiske løft i perioden, ikke all-time (docs/redesign/owner_decisions.md #14).
                 val since = windowStart(period)
                 val periodSets = rawSets.filter { !it.date.isBefore(since) }
                 val prs = ActualRepPrCalculator.calculateAll(periodSets)
                 val prMap = prs.associateBy { it.exerciseId }
-                val orderedPrs = targetIds.mapNotNull { prMap[it] }
-                val trends = orderedPrs.associate { pr ->
-                    val daily = periodSets.filter { it.exerciseId == pr.exerciseId }
+                // Same 1-12 rep gate as ActualRepPrCalculator; 15 reps once read as a 163.7 kg e1RM.
+                val scoredSets = periodSets.filter {
+                    OneRMCalculator.isReliableSet(it.weight, it.reps)
+                }
+                val names = if (targetIds.isNotEmpty()) {
+                    exerciseRepository.getExercisesByIds(targetIds).associateBy { it.id }
+                } else {
+                    emptyMap()
+                }
+                val rows = targetIds.mapNotNull { id ->
+                    val topSet = prMap[id]
+                    val name = topSet?.exerciseName ?: names[id]?.name ?: return@mapNotNull null
+                    val daily = scoredSets.filter { it.exerciseId == id }
                         .groupBy { it.date }
                         .entries
                         .sortedBy { it.key }
@@ -296,35 +312,29 @@ class AnalyticsViewModel @Inject constructor(
                                 OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe).toFloat()
                             }
                         }
-                    pr.exerciseId to KeyLiftE1rmTrend(daily)
+                    KeyLiftRow(
+                        exerciseId = id,
+                        exerciseName = name,
+                        topSet = topSet,
+                        trend = KeyLiftE1rmTrend(daily)
+                    )
                 }
 
-                emit(
-                    KeyLiftSnapshot(
-                        prs = orderedPrs,
-                        activeIds = targetIds,
-                        trends = trends,
-                        blockVerdict = BlockVerdictCalculator.calculate(blockSets, targetIds)
-                    )
-                )
+                emit(KeyLiftSnapshot(rows = rows, activeIds = targetIds))
             }
         }.flowOn(ioDispatcher).onEach { snapshot ->
             _uiState.update {
                 it.copy(
-                    keyLiftPrs = snapshot.prs,
-                    pinnedKeyLiftIds = snapshot.activeIds,
-                    keyLiftE1rm = snapshot.trends,
-                    blockVerdict = snapshot.blockVerdict
+                    keyLifts = snapshot.rows,
+                    pinnedKeyLiftIds = snapshot.activeIds
                 )
             }
         }.launchIn(viewModelScope)
     }
 
     private data class KeyLiftSnapshot(
-        val prs: List<ActualRepPr>,
-        val activeIds: Set<Long>,
-        val trends: Map<Long, KeyLiftE1rmTrend>,
-        val blockVerdict: BlockVerdict?
+        val rows: List<KeyLiftRow>,
+        val activeIds: Set<Long>
     )
 
     private fun loadAvailableExercises() {
@@ -339,34 +349,35 @@ class AnalyticsViewModel @Inject constructor(
                         id = ex.id, name = ex.name, equipment = ex.equipment?.name, brand = ex.brand
                     )
                 }.sortedBy { it.name }
+                _uiState.update { it.copy(loadFailed = false) }
+                clearLoadingWhenStatsEmitted()
             } catch (e: Exception) {
                 Log.e("Analytics", "Failed to load exercises", e)
-                _uiState.update {
-                    it.copy(errorMessage = "Failed to load exercises: ${e.message}")
-                }
+                _uiState.update { it.copy(loadFailed = true, isLoading = false) }
             }
         }
+    }
+
+    /** A failed read keeps its own screen; retrying is the only way forward from it. */
+    fun retryLoad() {
+        _uiState.update { it.copy(loadFailed = false, isLoading = true) }
+        loadAvailableExercises()
     }
 
     private fun loadPrs() {
         viewModelScope.launch {
             // A failure here must not take the screen with it: the PR card is the least
             // important thing on it, and every chart below loads independently.
-            try {
-                analyticsRepository.getBodyweightInRange(
-                    LocalDate.of(2000, 1, 1),
-                    today().plusDays(1)
-                ).collect { weighIns ->
-                    val bests = runCatching { analyticsRepository.getSetRowsForPrs() }
-                        .getOrDefault(emptyList())
-                    _allPrs.value = withContext(defaultDispatcher) {
-                        PrCalculator.findPrs(bests, weighIns)
-                    }
-                }
+            val bests = try {
+                analyticsRepository.getSetRowsForPrs()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e("Analytics", "Failed to load PRs", e)
+                emptyList()
+            }
+            _allPrs.value = withContext(defaultDispatcher) {
+                PrCalculator.findPrs(bests)
             }
         }
     }
@@ -386,9 +397,7 @@ class AnalyticsViewModel @Inject constructor(
                             exerciseName = name,
                             date = pr.date,
                             weight = pr.weight,
-                            reps = pr.reps,
-                            gain = pr.gain,
-                            bodyweightMultiple = pr.bodyweightMultiple
+                            reps = pr.reps
                         )
                     }
                 }
@@ -456,9 +465,53 @@ class AnalyticsViewModel @Inject constructor(
         }
     }
 
-    fun logBodyweight(weightKg: Double, date: LocalDate = today()) {
+    /** Opens on today: a weigh-in belongs to the day it was taken, never to a future one. */
+    fun openBodyweightSheet() {
+        val date = today()
+        _uiState.update { it.copy(bodyweightSheet = BodyweightSheetState(date)) }
+        resolveBodyweight(date)
+    }
+
+    fun moveBodyweightDate(days: Int) {
+        val sheet = _uiState.value.bodyweightSheet ?: return
+        val target = sheet.date.plusDays(days.toLong())
+        if (target == sheet.date || target.isAfter(today())) return
+        _uiState.update {
+            it.copy(bodyweightSheet = sheet.copy(date = target, existingKg = null, isResolving = true))
+        }
+        resolveBodyweight(target)
+    }
+
+    // Only the date still on screen may receive the result: a fast double-step must not
+    // paint yesterday's value onto today.
+    private fun resolveBodyweight(date: LocalDate) {
         viewModelScope.launch(ioDispatcher) {
-            analyticsRepository.logBodyweight(date, weightKg)
+            val existing = analyticsRepository.getBodyweightOn(date)
+            val latest = analyticsRepository.getLatestWeighIn(today())?.kg?.toDouble()
+            _uiState.update { state ->
+                val sheet = state.bodyweightSheet
+                if (sheet == null || sheet.date != date) state
+                else state.copy(
+                    bodyweightSheet = sheet.copy(
+                        existingKg = existing,
+                        latestKg = latest,
+                        isResolving = false
+                    )
+                )
+            }
+        }
+    }
+
+    fun dismissBodyweightSheet() {
+        _uiState.update { it.copy(bodyweightSheet = null) }
+    }
+
+    fun logBodyweight(weightKg: Double) {
+        val sheet = _uiState.value.bodyweightSheet ?: return
+        if (sheet.isResolving || sheet.date.isAfter(today())) return
+        viewModelScope.launch(ioDispatcher) {
+            analyticsRepository.logBodyweight(sheet.date, weightKg)
+            _uiState.update { it.copy(bodyweightSheet = null) }
         }
     }
 

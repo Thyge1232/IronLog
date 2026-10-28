@@ -63,13 +63,18 @@ class VolumeCockpitUiStateTest {
     }
 
     /** Baseline 10 × ACC u. 3 (×1.40) × 8-dages rotation (1.14) → target 16, bånd 12–20.
-     *  CHEST 16 → OK; QUADS 8 → −50 % UNDER (8 < båndets 12); BACK 0 → ZERO VOLUME. */
+     *  Planen er de uskalerede sæt: CHEST 16 → IN BAND; QUADS 8 → UNDER; BACK 0 → ZERO VOLUME.
+     *  Hver dag skal have en slot: tomme dage tæller ikke som træningsdage (R3:LOGIC-010c). */
     private fun inputs(allHidden: Boolean = false, restDays: Int = 3) = ProgramVolumeInputs(
         days = (0..4).map { DayInput(it.toLong(), "Dag $it", it, false) },
         slots = listOf(
             SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 16, 0),
             SlotInput(2, 2, "Squat", listOf(MuscleGroup.QUADS), null, "9.0", 8, 0),
-            SlotInput(3, 3, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 0)
+            SlotInput(3, 3, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 0),
+            SlotInput(4, 4, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 1),
+            SlotInput(5, 5, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 2),
+            SlotInput(6, 6, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 3),
+            SlotInput(7, 7, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 4)
         ),
         restDaysPerRotation = restDays,
         blockType = BlockType.ACCUMULATION,
@@ -116,12 +121,12 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("Accumulation").assertIsDisplayed()
         compose.onNodeWithText("Week\u00A01").assertIsDisplayed()
         compose.onNodeWithText("RPE\u00A07").assertIsDisplayed()
-        compose.onNodeWithText("Total Targets").assertIsDisplayed()
+        compose.onNodeWithText("Planned / target").assertIsDisplayed()
         compose.onNodeWithText("24 / 26").assertIsDisplayed()
         compose.onAllNodesWithText("sets").onFirst().assertIsDisplayed()
-        compose.onNodeWithText("−2\u00A0sets").assertIsDisplayed()
-        // uge 1 er referencen — der er ingen baseline linje at vise mod sig selv
-        compose.onNodeWithText("Week 1 target", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("vs target −2").assertIsDisplayed()
+        // uge 1 er referencen — der er ingen uge-til-uge-linje at vise mod sig selv
+        compose.onNodeWithText("vs week 1", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -129,20 +134,20 @@ class VolumeCockpitUiStateTest {
         setContent(weekIndex = 0)
         // BACK har baseline 10 og target 13, men 0 planlagte sæt; kun CHEST og QUADS tæller.
         compose.onNodeWithText("24 / 26").assertIsDisplayed()
-        compose.onNodeWithText("24 / 100").assertDoesNotExist()
+        compose.onNodeWithText("24 / 39").assertDoesNotExist()
     }
 
     @Test
     fun `selecting another week shows the baseline reference line and updated badge`() {
         setContent(weekIndex = 0)
-        // uge 1 ER referencen — ingen baseline linje før "Next week"-klikket
-        compose.onNodeWithText("Week 1 target", substring = true).assertDoesNotExist()
+        // uge 1 ER referencen — ingen uge-til-uge-linje før "Next week"-klikket
+        compose.onNodeWithText("vs week 1", substring = true).assertDoesNotExist()
 
         compose.onNodeWithContentDescription("Next week").performClick()
         // uge 2 (index 1, ×1.25): planned 24 / target 28, delta -4
         compose.onNodeWithText("24 / 28").assertIsDisplayed()
-        compose.onNodeWithText("−4\u00A0sets").assertIsDisplayed()
-        compose.onNodeWithText("Week 1 target: 26\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("vs target −4").assertIsDisplayed()
+        compose.onNodeWithText("+2 sets vs week 1").assertIsDisplayed()
     }
 
     // ── Rækkerne ─────────────────────────────────────────────────────────
@@ -154,6 +159,8 @@ class VolumeCockpitUiStateTest {
         // ellers er rækken uden for viewporten.
         compose.onNodeWithText("Chest").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("16 / 16").assertIsDisplayed()
+        // #76: uden aktive data (intet program) står der "—", ikke et gammelt rotationstal.
+        compose.onAllNodesWithText("Actual —", useUnmergedTree = true).onFirst().assertExists()
         compose.onAllNodesWithText("In band · On target").onFirst().assertIsDisplayed()   // status + delta i ét svar
         compose.onNodeWithText("Quads").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("8 / 16").assertIsDisplayed()
@@ -198,10 +205,12 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("No muscles visible").assertIsDisplayed()
         compose.onNodeWithText("Unhide muscles to see your volume ledger").assertIsDisplayed()
         // KPI-kortet viser ingen uforklarlige tal — kun forklaringen.
-        compose.onNodeWithText("No volume targets until muscles are added").assertIsDisplayed()
+        compose.onNodeWithText("All muscles hidden").assertIsDisplayed()
+        compose.onNodeWithText("No volume targets until muscles are added").assertDoesNotExist()
+        compose.onNodeWithText("0 of ${MuscleGroup.entries.size} muscles").assertExists()
         compose.onNodeWithText("Edit muscles").performClick()
 
-        compose.onNodeWithText("Weekly set targets").assertIsDisplayed()
+        compose.onNodeWithText("Weekly baselines").assertIsDisplayed()
     }
 
     // ── Synlighedslinjen, A2-3 ─────────────────────────────────────────────
@@ -268,8 +277,8 @@ class VolumeCockpitUiStateTest {
     fun `the delta badge and baseline line display cleanly when space is tight`() {
         setContent()
         compose.onNodeWithText("24 / 32").assertIsDisplayed()
-        compose.onNodeWithText("−8\u00A0sets").assertIsDisplayed()
-        compose.onNodeWithText("Week 1 target: 26\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("vs target −8").assertIsDisplayed()
+        compose.onNodeWithText("+6 sets vs week 1").assertIsDisplayed()
     }
 
     /** Samme pille ved 393dp: der er plads til den fulde reference, så den forkortes ikke. */
@@ -278,7 +287,7 @@ class VolumeCockpitUiStateTest {
     fun `the delta badge and baseline line display cleanly when there is room`() {
         setContent()
         compose.onNodeWithText("24 / 32").assertIsDisplayed()
-        compose.onNodeWithText("−8\u00A0sets").assertIsDisplayed()
-        compose.onNodeWithText("Week 1 target: 26\u00A0sets").assertIsDisplayed()
+        compose.onNodeWithText("vs target −8").assertIsDisplayed()
+        compose.onNodeWithText("+6 sets vs week 1").assertIsDisplayed()
     }
 }

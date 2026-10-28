@@ -442,32 +442,32 @@ class WorkoutPageBuildersTest {
 
     @Test
     fun `with nothing logged today the RPE is spelled out`() {
-        assertEquals("Next: 107.5×8 @8", nextLine())
+        assertEquals("Next: 107.5 kg × 8 @ 8", nextLine())
     }
 
     @Test
     fun `the RPE suffix is dropped when today's top set already hit it`() {
         // Otherwise the row says "@8" directly under a result that was itself @8 — the same
         // number twice, on the one line that exists to say what CHANGES next time.
-        assertEquals("Next: 107.5×8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8f))))
+        assertEquals("Next: 107.5 kg × 8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8f))))
     }
 
     @Test
     fun `the RPE suffix stays when today's top set landed somewhere else`() {
-        assertEquals("Next: 107.5×8 @8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 9f))))
+        assertEquals("Next: 107.5 kg × 8 @ 8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 9f))))
     }
 
     @Test
     fun `the comparison tolerates float drift rather than demanding equality`() {
         // Stored as Float through Room and arithmetic, so 8f is not reliably 8f. The rule is
         // abs(diff) < 0.001f, and both sides of that boundary are pinned here.
-        assertEquals("Next: 107.5×8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8.0004f))))
-        assertEquals("Next: 107.5×8 @8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8.01f))))
+        assertEquals("Next: 107.5 kg × 8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8.0004f))))
+        assertEquals("Next: 107.5 kg × 8 @ 8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = 8.01f))))
     }
 
     @Test
     fun `a set logged without an RPE cannot suppress the suffix`() {
-        assertEquals("Next: 107.5×8 @8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = null))))
+        assertEquals("Next: 107.5 kg × 8 @ 8", nextLine(sets = listOf(doneSet(107.5, 8, rpe = null))))
     }
 
     @Test
@@ -478,7 +478,7 @@ class WorkoutPageBuildersTest {
             doneSet(110.0, 3, rpe = 9f, setNumber = 1),
             doneSet(100.0, 8, rpe = 8f, setNumber = 2)
         )
-        assertEquals("Next: 107.5×8", nextLine(sets = sets))
+        assertEquals("Next: 107.5 kg × 8", nextLine(sets = sets))
     }
 
     @Test
@@ -489,7 +489,7 @@ class WorkoutPageBuildersTest {
             doneSet(300.0, 8, rpe = 8f, setNumber = 3, isCompleted = false)
         )
         // The @9 set is the only real one, so the suffix survives.
-        assertEquals("Next: 107.5×8 @8", nextLine(sets = sets))
+        assertEquals("Next: 107.5 kg × 8 @ 8", nextLine(sets = sets))
     }
 
     @Test
@@ -563,6 +563,28 @@ class WorkoutPageBuildersTest {
         val suggestion = calculateLoadSuggestion(planned(targetReps = 0), emptyList(), 140.0)
 
         assertEquals(calculateLoadSuggestion(planned(targetReps = 8), emptyList(), 140.0), suggestion)
+    }
+
+    // ── formatSetTarget / formatSessionDuration ─────────────────────────────
+
+    @Test
+    fun `a set target is spelled the same way on the Next line and in the report`() {
+        assertEquals("102.5 kg × 5 @ 7", formatSetTarget(102.5, 5, 7f))
+        assertEquals("102.5 kg × 5", formatSetTarget(102.5, 5, null))
+        assertEquals("Next: 102.5 kg × 5 @ 7", buildNextSessionDisplay(102.5, 5, 7f, emptyList()))
+    }
+
+    @Test
+    fun `duration over an hour is written in hours and minutes, never as a clock reading`() {
+        assertEquals("1 h 05 min", formatSessionDuration(65))
+        assertEquals("47 min", formatSessionDuration(47))
+        assertEquals("2 h 00 min", formatSessionDuration(120))
+    }
+
+    @Test
+    fun `the duration tile keeps hours in the value and minutes as the unit`() {
+        assertEquals("1 h 05" to "min", durationTileParts(65))
+        assertEquals("47" to "min", durationTileParts(47))
     }
 
     @Test

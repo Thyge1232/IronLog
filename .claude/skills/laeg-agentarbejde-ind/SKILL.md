@@ -21,7 +21,7 @@ Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt
 
 ## 3. Flet, port og hovedbøger
 
-1. `git merge --no-ff -q agents/<slug>` for alle reviewede grene.
+1. `git merge --no-ff -q agents/<slug>` for alle reviewede grene. **Luk sporets poster løbende, så snart det lander** (ejer 2026-10-28): sporets række i `docs/redesign/fundregister-*.md` → `[LUKKET <dato> — <merge-hash>; <tal>]`, de `L<n>`-kandidater i `implementation_log.md` og `[ÅBEN]`-dele i `owner_decisions.md`, sporet byggede — i samme commit som fletningen eller lige efter, ikke samlet ved rundens slut.
 2. Derefter ét kald: `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` (`verifyDesign` indeholder `verifyRoborazziDebug`; kør den ikke dobbelt); rød compile/test → Orkestratoren retter på målgrenen og kører igen; derefter mutationer (§1.4), derefter skill `levering-og-efterproevning` §2 (hovedbøger og `baseline.md`; `START-HER.md` skrives kun ved `/overlevering`).
 3. Nye og ændrede goldens beskæres og ses før optagelse (`ui-measure`/PIL): K1 havde sæt-cellen tegnet uden for lærredet, PASS fra to reviewere, kun fanget visuelt.
 4. Ingen ændrede goldens, hvor ændring var ventet: find årsagen, før det kaldes grønt (fx `LocalBottomBarPadding` 0dp i tests).
@@ -34,13 +34,26 @@ Ved flere grene i samme bølge: flet alle reviewed grene, kør porten én gang. 
 
 `implementation_log.md` flettes automatisk (`.gitattributes` `merge=union`); tjek derefter for dubletter (`[ÅBEN]` + `[LUKKET]` om samme post). Øvrige konflikter: vis kun markørlinjer ±3 linjer, aldrig hele blokke.
 
-## 4. Oprydning (kun efter grøn port)
+## 4. Oprydning — Orkestratorens ansvar (ejer 2026-10-28)
 
-Før sletning: `git status --short` i worktreen skal være tom, og reviewer-sessionen skal være afsluttet.
+Alt, som runden skaber, og som ellers vokser uden loft, ryddes af Orkestratoren — løbende efter hver fletning og ved sessionsslut, uden at måle eller spørge først. Andre projekters filer og ejerens egne sessioner røres aldrig.
+
+| Vokser | Hvornår | Hvordan |
+|---|---|---|
+| Worktrees `C:/IronLog/ironlog-<slug>` (inkl. deres `build/`) | når grenen er flettet og porten grøn; `git status --short` tom | `git worktree remove --force` → `rm -rf` → `git worktree prune` |
+| Grene `agents/<slug>` | samme tidspunkt, når `git branch --merged redesign` viser den | `git branch -D agents/<slug>` |
+| Opencode-sessioner | når afleveringen er læst og gemt; kørende røres ikke | `opencode session list` → `opencode session delete <id>` |
+| Rundens kladde (`oc-*.jsonl`, briefs, logs i scratchpad) | når sporet er lukket | slettes med den gamle Claude-sessions mappe (næste række) |
+| `Temp\claude\c--IronLog-IronLog-REDESIGN\<andre sessioner>` | løbende | se kommando |
+| `Temp\opencode` (agenternes kladdefiler) | alt, når ingen af rundens sessioner kører; ellers filer > 30 min | se kommando |
+| Test-rester i `Temp` (mockk, sqlite, conscrypt, kotlin-daemon-log) | efter hver Gradle-kørsel | se kommando |
 
 ```bash
-git -C E:/Ironlog worktree remove --force E:/ironlog-<slug>   # afregistrerer; sletning fejler på stier > 260 tegn i build/
-rm -rf /e/ironlog-<slug>; git -C E:/Ironlog worktree prune
-git -C E:/Ironlog branch -D agents/<slug>                     # efter `git branch --merged <målgren>` viser grenen
+R=C:/IronLog/IronLog_REDESIGN; T=/c/Users/thyge/AppData/Local/Temp
+git -C $R worktree remove --force C:/IronLog/ironlog-<slug>; rm -rf /c/IronLog/ironlog-<slug>; git -C $R worktree prune
+git -C $R branch -D agents/<slug>
+rm -f $T/mockk_boot*.jar $T/sqlite-*-sqlitejdbc.dll* $T/conscrypt_openjdk_jni-*.dll $T/kotlin-daemon.*.log
+find $T/claude/c--IronLog-IronLog-REDESIGN -mindepth 1 -maxdepth 1 -not -name "<denne sessions id>" -exec rm -rf {} +
+find $T/opencode -mindepth 1 -mmin +30 -exec rm -rf {} +
 ```
-`Remove-Item -LiteralPath "\\?\E:\..."` blokeres som systemsti (målt 2026-10-24).
+`~/.gradle` (delt med andre projekter) rydder Gradle selv; den røres ikke. `docs/arkiv/` vokser med vilje.

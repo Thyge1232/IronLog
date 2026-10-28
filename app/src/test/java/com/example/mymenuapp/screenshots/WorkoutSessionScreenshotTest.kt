@@ -4,8 +4,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
@@ -296,7 +299,8 @@ class WorkoutSessionScreenshotTest {
         isToday: Boolean = true,
         expandedClientId: String? = "ex_squat_1",
         activeFocusTarget: FocusTarget? = null,
-        activeInput: ActiveInputTarget? = null
+        activeInput: ActiveInputTarget? = null,
+        collapseCardNamed: String? = null
     ) {
         compose.setContent {
             val expandedStates = remember {
@@ -330,6 +334,13 @@ class WorkoutSessionScreenshotTest {
                     )
                 }
             }
+        }
+        // Den første uafsluttede kort åbnes ved indgang (R3:UX-004a); et tryk lukker det, som brugeren gør.
+        collapseCardNamed?.let { name ->
+            compose.waitForIdle()
+            compose.onNode(hasText(name) and hasClickAction()).performClick()
+            // Ripple og indikator fader over flere frames; ellers fanges et halvt tryk i goldens.
+            compose.mainClock.advanceTimeBy(1_000)
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
@@ -377,7 +388,8 @@ class WorkoutSessionScreenshotTest {
             dark = true,
             state = activePageState,
             isToday = true,
-            expandedClientId = null
+            expandedClientId = null,
+            collapseCardNamed = "Squat"
         )
 
     @Test
@@ -387,7 +399,8 @@ class WorkoutSessionScreenshotTest {
             dark = false,
             state = activePageState,
             isToday = true,
-            expandedClientId = null
+            expandedClientId = null,
+            collapseCardNamed = "Squat"
         )
 
     @Test

@@ -2,7 +2,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.composables.icons.lucide.CalendarPlus
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Save
+import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Trash2
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -26,8 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,11 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -71,7 +65,6 @@ import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.components.NumpadEchoHeight
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.fmtInc
@@ -81,8 +74,6 @@ import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
-import com.example.mymenuapp.ui.theme.PrimaryActionHeight
-import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -119,6 +110,7 @@ fun ProgramBuilderScreen(
     }
 
     val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
+    val pendingRpeCustom by viewModel.pendingRpeCustom.collectAsStateWithLifecycle()
     val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
@@ -161,7 +153,6 @@ fun ProgramBuilderScreen(
                 haptic.perform(TouchRole.COMMIT)
                 when {
                     event.retry == RetryAction.SAVE -> viewModel.saveProgramFinal()
-                    event.retry == RetryAction.REVERT -> viewModel.undoLastSave()
                     event.withUndo -> viewModel.undo()
                 }
             }
@@ -185,12 +176,14 @@ fun ProgramBuilderScreen(
         uiState = uiState,
         canUndo = canUndo,
         deleteConfirmDayId = deleteConfirmDayId,
+        pendingRpeCustom = pendingRpeCustom,
         jsonParser = viewModel.jsonParser,
         snackbarHostState = snackbarHostState,
         actions = ProgramBuilderActions(
             onBack = { viewModel.flushPendingSave(); onBack() },
             onUndo = viewModel::undo,
-            onSaveProgramFinal = viewModel::saveProgramFinal,
+            onConfirmRpeCustom = viewModel::confirmRpeCustom,
+            onCancelRpeCustom = viewModel::cancelRpeCustom,
             onProgramNameChange = viewModel::onProgramNameChange,
             onNameEditEnd = viewModel::onNameEditEnd,
             onPeriodizationEditClick = viewModel::onPeriodizationEditClick,
@@ -238,6 +231,7 @@ fun ProgramBuilderContent(
     jsonParser: Json,
     snackbarHostState: SnackbarHostState,
     actions: ProgramBuilderActions,
+    pendingRpeCustom: PendingRpeCustom? = null,
     modifier: Modifier = Modifier
 ) {
     val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
@@ -270,8 +264,6 @@ fun ProgramBuilderContent(
         }
     }
     val focusManager = LocalFocusManager.current
-    var showActiveSaveConfirm by rememberSaveable { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
 
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
         val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
@@ -295,16 +287,8 @@ fun ProgramBuilderContent(
             )
         }
     }
-    val showSaveFab = uiState.activeInput == null && uiState.isEditMode &&
-        (uiState.isDirty || uiState.isSaving)
-    val showAddFab = uiState.activeInput == null && !showSaveFab &&
+    val showAddFab = uiState.activeInput == null &&
         selectedDay != null && selectedDay.exercises.isNotEmpty()
-    val fabVisible = showSaveFab || showAddFab
-    // With no days both the bottom bar's Save and the panel's Add day would be filled primaries;
-    // only Add day is actionable, so the bar is hidden (as the Programs list hides its FAB when
-    // empty, #67: one filled primary per screen).
-    val showCreateBar = !uiState.isEditMode && uiState.activeInput == null &&
-        uiState.days.isNotEmpty()
     val hasExercises = remember(uiState.days) { uiState.days.any { it.exercises.isNotEmpty() } }
     // "empty_days" cannot coexist with exercise cards, so it is not counted in the offset.
     val exerciseCardOffset = 1 + if (hasExercises) 1 else 0
@@ -322,18 +306,15 @@ fun ProgramBuilderContent(
         }
     }
 
-    if (showActiveSaveConfirm) {
+    if (pendingRpeCustom != null) {
         IronLogConfirmDialog(
-            title = "Save changes to active program?",
-            body = "Logged sets remain unchanged.",
-            confirmLabel = "Save",
-            onConfirm = {
-                showActiveSaveConfirm = false
-                actions.onSaveProgramFinal()
-            },
-            onDismiss = { showActiveSaveConfirm = false },
+            title = "Use a custom RPE?",
+            body = "The exercise stops following the block's RPE.",
+            confirmLabel = "Custom RPE",
+            onConfirm = { actions.onConfirmRpeCustom() },
+            onDismiss = { actions.onCancelRpeCustom() },
             destructive = false,
-            icon = Lucide.Save
+            icon = Lucide.Pencil
         )
     }
 
@@ -349,32 +330,6 @@ fun ProgramBuilderContent(
             onDismiss = { actions.onCancelDeleteDay() },
             icon = Lucide.Trash2
         )
-    }
-
-    // Save is the only path that discards a pending debounce; the FAB and the new-program bar share it.
-    val onSaveClick: () -> Unit = {
-        when {
-            uiState.isSaving -> Unit
-            uiState.canSave -> {
-                if (uiState.originalIsActive && uiState.isDirty) {
-                    showActiveSaveConfirm = true
-                } else {
-                    haptic.perform(TouchRole.COMMIT)
-                    actions.onSaveProgramFinal()
-                }
-            }
-            else -> {
-                haptic.perform(TouchRole.REJECT)
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        message = if (uiState.programName.isBlank())
-                            "Name your program before saving"
-                        else "Add at least one training day",
-                        duration = SnackbarDuration.Short
-                    )
-                }
-            }
-        }
     }
 
     Scaffold(
@@ -397,20 +352,10 @@ fun ProgramBuilderContent(
                 }
             )
         },
-        bottomBar = {
-            if (showCreateBar) {
-                ProgramBuilderSaveBar(
-                    isSaving = uiState.isSaving,
-                    onClick = onSaveClick
-                )
-            }
-        },
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(
-                    bottom = LocalBottomBarPadding.current + if (showCreateBar) 0.dp else 80.dp
-                )
+                modifier = Modifier.padding(bottom = LocalBottomBarPadding.current + 16.dp)
             ) { data ->
                 Snackbar(
                     snackbarData = data,
@@ -422,36 +367,7 @@ fun ProgramBuilderContent(
             }
         },
         floatingActionButton = {
-            if (showSaveFab) {
-                IronLogExtendedFab(
-                    expanded = fabExpanded,
-                    onClick = onSaveClick,
-                    text = {
-                        Text(
-                            if (uiState.isSaving) SavingLabel else "Save program",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    },
-                    icon = {
-                        if (uiState.isSaving) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = SelectionBlueOnTint,
-                                strokeWidth = 2.dp
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    },
-                    contentDescription = if (uiState.isSaving) "Saving program" else "Save program",
-                    modifier = Modifier.padding(bottom = LocalBottomBarPadding.current)
-                )
-            } else if (showAddFab && selectedDay != null) {
+            if (showAddFab && selectedDay != null) {
                 IronLogExtendedFab(
                     expanded = fabExpanded,
                     onClick = {
@@ -462,7 +378,7 @@ fun ProgramBuilderContent(
                         Text(
                             "Add exercise",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight(650)
                         )
                     },
                     icon = {
@@ -485,7 +401,7 @@ fun ProgramBuilderContent(
             val bottomPadding = when {
                 uiState.activeInput != null -> numpadReserve
                 snackbarActive -> 160.dp
-                fabVisible -> 104.dp
+                showAddFab -> 104.dp
                 else -> 24.dp
             }
 
@@ -659,16 +575,6 @@ fun ProgramBuilderContent(
                         }
                     }
                 }
-                item(key = "validation_feedback") {
-                    if (uiState.days.isEmpty() && uiState.isDirty) {
-                        Text(
-                            text = "Add at least one training day",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp)
-                        )
-                    }
-                }
             }
 
             if (uiState.showPeriodizationSheet) {
@@ -742,43 +648,6 @@ fun ProgramBuilderContent(
                     )
                 }
             }
-        }
-    }
-}
-
-
-@Composable
-private fun ProgramBuilderSaveBar(
-    isSaving: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(bottom = LocalBottomBarPadding.current)
-            .padding(horizontal = ScreenPadding)
-            .padding(top = 8.dp, bottom = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = "Saved as inactive · switch to it in Programs",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        IronLogPrimaryButton(
-            onClick = onClick,
-            height = PrimaryActionHeight,
-            shape = PillShape,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = if (isSaving) SavingLabel else "Save program",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
         }
     }
 }

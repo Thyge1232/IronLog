@@ -102,24 +102,24 @@ private fun formatRecency(lastTrainedDate: LocalDate?): String? {
     return if (days <= 0L) "Trained today" else "Last trained ${formatRecencyBucket(days)}"
 }
 
-/** "8-day rotation · 3 training days · Intensification week 1/3" — NBSP binder `·` til ordet efter, så et linjebrud aldrig efterlader den. */
+/** "8-day rotation, 3 training days" — ugen står i [programWeekLabel], så ingen separator hænger ved et linjebrud. */
 internal fun programMeta(summary: ProgramSummary): String {
     val rotationDays = RotationCalculator.rotationLength(
         trainingDays = summary.daysCount,
         restDaysPerRotation = summary.program.restDaysPerRotation
     )
-    val block = BlockType.fromString(summary.program.blockType)
     return buildString {
         append(rotationDays)
-        append("-day rotation ·\u00A0")
+        append("-day rotation, ")
         append(summary.daysCount)
-        append(if (summary.daysCount == 1) " training day ·\u00A0" else " training days ·\u00A0")
-        append(block.displayName)
-        append(" week ")
-        append(summary.program.weekInBlock)
-        append('/')
-        append(block.maxWeeks)
+        append(if (summary.daysCount == 1) " training day" else " training days")
     }
+}
+
+/** "Week 3 of 4" — samme uge-format som Builderens ark (R4:DS-009a). */
+internal fun programWeekLabel(summary: ProgramSummary): String {
+    val block = BlockType.fromString(summary.program.blockType)
+    return "Week ${summary.program.weekInBlock} of ${block.maxWeeks}"
 }
 
 // Testhåndtag: FAB-testen måler kortets flade mod FAB'ens ramme.
@@ -263,7 +263,7 @@ fun TrainingProgramListScreen(
                         Text(
                             "Create program",
                             style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight(650)
                         )
                     },
                     icon = {
@@ -408,7 +408,7 @@ private fun RenameProgramDialog(
         title = {
             Text(
                 text = "Rename program",
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 modifier = Modifier.semantics { heading() }
             )
         },
@@ -483,6 +483,7 @@ private fun ProgramCard(
             ?: emptyList()
     }
     val meta = remember(summary) { programMeta(summary) }
+    val week = remember(summary) { programWeekLabel(summary) }
     val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
     val daySummary = remember(summary.daysCount, days) { programDaySummary(summary.daysCount, days) }
 
@@ -512,6 +513,12 @@ private fun ProgramCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2
+                    )
+                    Text(
+                        text = week,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
                     )
                     if (recency != null) {
                         Text(
@@ -642,14 +649,21 @@ private fun ProgramCard(
                         )
                         // 12dp above and below separates the constructive from the destructive group.
                         HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
+                        // Det aktive program kan ikke slettes; menupunktet er derfor dødt og dæmpet (R4:UX-007).
+                        val deleteColor = if (active) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
                         DropdownMenuItem(
                             modifier = Modifier.heightIn(min = 48.dp),
-                            text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
+                            text = { Text("Delete", color = deleteColor) },
+                            enabled = !active,
                             leadingIcon = {
                                 Icon(
                                     Lucide.Trash2,
                                     null,
-                                    tint = MaterialTheme.colorScheme.error,
+                                    tint = deleteColor,
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
@@ -688,7 +702,7 @@ private fun ProgramStatusPill(active: Boolean) {
                 )
                 Text(
                     text = "Active",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
             }
@@ -707,7 +721,7 @@ private fun ProgramStatusPill(active: Boolean) {
             ) {
                 Text(
                     text = "Inactive",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

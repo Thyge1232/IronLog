@@ -524,6 +524,30 @@ class LoggingRepositoryTest {
     }
 
     @Test
+    fun `the previous session's next target RPE prescribes the new session's sets`() = runTest {
+        // Owner #76: the explicit next-session RPE wins when set. The slot's 8.0 is the block's
+        // prefill, so only the stored 7.5 can pass.
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 2, targetReps = 8, targetRpe = 8.0f),
+            lastExercise = plannedExercise(targetRpe = 9.5f, nextSessionTargetRpe = 7.5f)
+        )
+
+        assertEquals(listOf(7.5f, 7.5f), sets.map { it.rpe })
+    }
+
+    @Test
+    fun `a non-positive next target RPE falls back to the block's RPE on the slot`() = runTest {
+        // #2a: a synced slot carries the block's baseRpe, and that is the prefill when no
+        // explicit next-session RPE exists.
+        val (_, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 2, targetReps = 6, targetRpe = 7.0f),
+            lastExercise = plannedExercise(targetRpe = 9.5f, nextSessionTargetRpe = 0f)
+        )
+
+        assertEquals(listOf(7.0f, 7.0f), sets.map { it.rpe })
+    }
+
+    @Test
     fun `the anchor is the last top set when neither cell nor progression says anything`() = runTest {
         val (exercise, sets) = importSession(
             cellWeight = null,
@@ -591,6 +615,37 @@ class LoggingRepositoryTest {
 
         assertEquals(999L, updated.captured.exerciseId)
         assertNull(updated.captured.targetWeight)
+    }
+
+    @Test
+    fun `a swap keeps the slot's prescription and its progression strategy`() = runTest {
+        // The lift changes; the program's 2 × 6 @ 9.5 and its strategy do not. Rebuilding the
+        // row at 3 × 8 @ 8 (and a null strategy) silently rewrote the plan on a swap.
+        val strategyJson = """{"strategy":"rpe"}"""
+        val current = plannedExercise(
+            targetReps = 6,
+            targetRpe = 9.5f,
+            progressionStrategyJson = strategyJson
+        ).copy(id = 11L, targetSets = 2, targetWeight = 137.5)
+        coEvery { workoutDao.getPlannedExerciseById(11L) } returns current
+        coEvery { workoutDao.deleteSetsByPlannedExercise(11L) } just Runs
+        val updated = slot<PlannedExercise>()
+        coEvery { workoutDao.updatePlannedExercise(capture(updated)) } just Runs
+        val inserted = slot<List<SetInput>>()
+        coEvery { workoutDao.insertSets(capture(inserted)) } returns listOf(1L, 2L)
+
+        repository.swapExerciseInWorkout(plannedExerciseId = 11L, newExerciseId = 999L)
+
+        assertEquals(strategyJson, updated.captured.progressionStrategyJson)
+        assertEquals(2, updated.captured.targetSets)
+        assertEquals(6, updated.captured.targetReps)
+        assertEquals(9.5f, updated.captured.targetRpe)
+        // The old lift's weight belongs to the old lift, e.g. a barbell load on a new dumbbell lift.
+        assertNull(updated.captured.targetWeight)
+        assertEquals(listOf(0.0, 0.0), inserted.captured.map { it.weight })
+        assertEquals(listOf(6, 6), inserted.captured.map { it.reps })
+        assertEquals(listOf(9.5f, 9.5f), inserted.captured.map { it.rpe })
+        assertEquals(2, inserted.captured.size)
     }
 
     @Test

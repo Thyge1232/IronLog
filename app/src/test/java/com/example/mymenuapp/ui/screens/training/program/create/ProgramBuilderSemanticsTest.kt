@@ -2,14 +2,17 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import android.app.Application
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -279,6 +282,67 @@ class ProgramBuilderSemanticsTest {
     }
 
     @Test
+    fun `day actions are reachable from a visible overflow menu`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithTag(DayTabsMenuTag).performClick()
+
+        compose.onNodeWithText("Rename day").assertExists()
+    }
+
+    @Test
+    fun `the header shows the save status instead of a save button`() {
+        // #76: the FAB went away; autosave reports itself in the header.
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState.copy(originalProgramId = 1L, lastSavedText = "Saved 07:24"),
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithText("Saved 07:24")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onAllNodesWithText("Save program").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the RPE question is shown over the builder`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions(),
+                    pendingRpeCustom = PendingRpeCustom(1L, 101L, opensInput = true)
+                )
+            }
+        }
+
+        compose.onNodeWithText("Use a custom RPE?").assertExists()
+        compose.onNodeWithText("Custom RPE").assertExists()
+    }
+
+    @Test
     fun `periodization sheet folds the next week into one line`() {
         compose.setContent {
             IronLogTheme {
@@ -298,7 +362,7 @@ class ProgramBuilderSemanticsTest {
         }
 
         compose.onAllNodesWithText("Volume target").assertCountEquals(1)
-        compose.onNodeWithText("Next · Accumulation week 3", substring = true).assertExists()
+        compose.onNodeWithText("Next: Accumulation, Week 3 of 4", substring = true).assertExists()
         compose.onNodeWithText("×1.40 · RPE 7.5 · 3 × 85%", substring = true).assertExists()
     }
 }

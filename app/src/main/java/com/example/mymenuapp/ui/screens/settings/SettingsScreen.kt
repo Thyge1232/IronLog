@@ -58,6 +58,7 @@ import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
@@ -319,7 +320,9 @@ private fun ThemeModeSelector(
                     .height(48.dp)
                     .then(
                         if (selected) {
-                            Modifier.background(MaterialTheme.colorScheme.secondaryContainer, shape)
+                            Modifier
+                                .background(MaterialTheme.colorScheme.secondaryContainer, shape)
+                                .border(1.dp, SelectedOutline, shape)
                         } else {
                             Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape)
                         }
@@ -391,7 +394,7 @@ private fun RestValuePicker(
                 Text(
                     text = formatRest(currentSeconds),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight(650),
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
                 Text(

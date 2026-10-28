@@ -34,7 +34,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -103,12 +102,12 @@ internal fun IronLogPrimaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight(650),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = 11.sp,
+                minFontSize = MaterialTheme.typography.labelMedium.fontSize,
                 maxFontSize = MaterialTheme.typography.labelLarge.fontSize
             )
         )
@@ -166,12 +165,12 @@ internal fun IronLogTertiaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight(650),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = 11.sp,
+                minFontSize = MaterialTheme.typography.labelMedium.fontSize,
                 maxFontSize = MaterialTheme.typography.labelLarge.fontSize
             )
         )
@@ -253,8 +252,7 @@ internal fun IronLogSecondaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.5.sp
+            fontWeight = FontWeight(650)
         )
     }
 }

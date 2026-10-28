@@ -93,6 +93,25 @@ class EditExerciseScreenshotTest {
     }
 
     @Test
+    fun `machine exercise shows the brand row`() {
+        render(dark = false)
+
+        compose.onNodeWithText("Brand & increment (optional)").assertExists()
+    }
+
+    @Test
+    fun `barbell exercise hides the brand row but keeps the weight step`() {
+        render(
+            dark = false,
+            state = editState.copy(equipment = EquipmentType.BARBELL, brand = "Eleiko")
+        )
+
+        compose.onAllNodesWithText("Brand & increment (optional)").assertCountEquals(0)
+        compose.onAllNodesWithText("Eleiko").assertCountEquals(0)
+        compose.onNodeWithText("Weight step").assertExists()
+    }
+
+    @Test
     fun `create exercise light`() = capture(
         "create-exercise-light",
         dark = false,

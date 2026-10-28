@@ -10,7 +10,7 @@ import org.junit.Test
 class TrainingProgramListMetaTest {
 
     @Test
-    fun `program meta binds separators to the following word`() {
+    fun `program meta separates rotation and days without a dangling separator`() {
         val summary = ProgramSummary(
             program = ProgramTemplate(
                 name = "Upper/Lower",
@@ -25,11 +25,9 @@ class TrainingProgramListMetaTest {
 
         val meta = programMeta(summary)
 
-        assertEquals(
-            "7-day rotation ·\u00A04 training days ·\u00A0Intensification week 2/3",
-            meta
-        )
-        assertFalse(meta.contains("· "))
+        assertEquals("7-day rotation, 4 training days", meta)
+        assertFalse(meta.contains("·"))
+        assertEquals("Week 2 of 3", programWeekLabel(summary))
     }
 
     @Test
@@ -46,9 +44,6 @@ class TrainingProgramListMetaTest {
             lastTrainedDate = null
         )
 
-        assertEquals(
-            "7-day rotation ·\u00A01 training day ·\u00A0Intensification week 2/3",
-            programMeta(summary)
-        )
+        assertEquals("7-day rotation, 1 training day", programMeta(summary))
     }
 }

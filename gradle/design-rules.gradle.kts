@@ -50,6 +50,94 @@ val designRules = listOf(
     )
 )
 
+/** Ceilings after one run: down to the measured hits, never up; a file at zero leaves the list. */
+data class RatchetPlan(
+    /** Rel path -> ceiling to keep; a file absent here has a ceiling of 0. */
+    val ceilings: Map<String, Int>,
+    /** Every ceiling that moved, rel path -> new ceiling (0 = line removed). */
+    val lowered: Map<String, Int>,
+    val text: String
+)
+
+fun ratchetBaseline(baselineText: String, hitsPerFile: Map<String, Int>): RatchetPlan {
+    val lines = baselineText.lines().map { it.trim() }
+    val header = lines.filter { it.startsWith("#") }
+    val committed = lines
+        .filter { it.isNotEmpty() && !it.startsWith("#") }
+        .associate { entry ->
+            val ceiling = entry.substringAfterLast(':').trim().toIntOrNull()
+                ?: throw GradleException("designRules: bad baseline line in $entry")
+            entry.substringBeforeLast(':').trim() to ceiling
+        }
+
+    val ceilings = (committed.keys + hitsPerFile.keys).sorted().mapNotNull { rel ->
+        val ceiling = committed[rel] ?: 0
+        val hits = hitsPerFile[rel] ?: 0
+        when {
+            // A new file or a file above its ceiling is a violation elsewhere; never write it up.
+            hits > ceiling -> if (ceiling == 0) null else rel to ceiling
+            hits == 0 -> null
+            else -> rel to hits
+        }
+    }.toMap()
+
+    val lowered = committed
+        .filter { (rel, ceiling) -> (ceilings[rel] ?: 0) < ceiling }
+        .mapValues { (rel, _) -> ceilings[rel] ?: 0 }
+    // Keep the file's own line endings so a ratchet run is a one-line diff, not a whole-file one.
+    val newline = if (baselineText.contains("\r\n")) "\r\n" else "\n"
+    val text = (header + ceilings.map { (rel, n) -> "$rel:$n" })
+        .joinToString(newline, postfix = newline)
+    return RatchetPlan(ceilings, lowered, text)
+}
+
+/** Writes the lowered ceilings back; the whole write path is what the self-test checks. */
+fun ratchetBaselineFile(file: File, hitsPerFile: Map<String, Int>): RatchetPlan {
+    val plan = ratchetBaseline(file.readText(), hitsPerFile)
+    if (plan.text != file.readText()) file.writeText(plan.text)
+    return plan
+}
+
+tasks.register("designRulesRatchetSelfTest") {
+    group = "verification"
+    description = "Proves the GRID ratchet lowers a ceiling, drops zero lines and never raises one."
+
+    doLast {
+        val dir = java.nio.file.Files.createTempDirectory("design-rules-ratchet").toFile()
+        try {
+            val baseline = File(dir, "grid-baseline.txt")
+            baseline.writeText("# hoved\nui/A.kt:3\nui/B.kt:1\nui/C.kt:2\n")
+
+            val plan = ratchetBaselineFile(
+                baseline,
+                mapOf("ui/A.kt" to 1, "ui/B.kt" to 0, "ui/C.kt" to 3, "ui/New.kt" to 2)
+            )
+            val expected = "# hoved\nui/A.kt:1\nui/C.kt:2\n"
+            check(baseline.readText() == expected) {
+                "ratchet wrote:\n${baseline.readText()}\nexpected:\n$expected"
+            }
+            check(plan.lowered == mapOf("ui/A.kt" to 1, "ui/B.kt" to 0)) {
+                "lowered = ${plan.lowered}"
+            }
+
+            baseline.writeText("ui/C.kt:2\n")
+            ratchetBaselineFile(baseline, mapOf("ui/C.kt" to 3))
+            check(baseline.readText() == "ui/C.kt:2\n") {
+                "ratchet raised a ceiling: ${baseline.readText()}"
+            }
+
+            baseline.writeText("ui/C.kt:2\n")
+            val equal = ratchetBaselineFile(baseline, mapOf("ui/C.kt" to 2))
+            check(baseline.readText() == "ui/C.kt:2\n" && equal.lowered.isEmpty()) {
+                "ratchet moved an unchanged ceiling: ${baseline.readText()}"
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+        logger.lifecycle("designRulesRatchetSelfTest: 4/4 checks OK")
+    }
+}
+
 tasks.register("designRules") {
     group = "verification"
     description = "Checks the design conventions in CLAUDE.md that a compiler cannot."
@@ -111,33 +199,35 @@ tasks.register("designRules") {
                 }
             }
 
-        ratchet.toSortedMap().forEach { (id, perFile) ->
-            val rule = designRules.first { it.id == id }
+        designRules.filter { it.baseline != null }.forEach { rule ->
+            val id = rule.id
+            val perFile: MutableMap<String, MutableList<Int>> = ratchet[id] ?: mutableMapOf()
             val name = rule.baseline
-                ?: throw GradleException("designRules: $id has counts but no baseline file")
+                ?: throw GradleException("designRules: $id has no baseline file")
             val baselineFile = rootProject.file("gradle/$name")
             if (!baselineFile.exists()) {
                 throw GradleException("designRules: baseline missing for $id: $baselineFile")
             }
-            val baseline = baselineFile.readLines()
-                .map { it.trim() }
-                .filter { it.isNotEmpty() && !it.startsWith("#") }
-                .associate { entry ->
-                    val ceiling = entry.substringAfterLast(':').trim().toIntOrNull()
-                        ?: throw GradleException("designRules: bad baseline line in $baselineFile: $entry")
-                    entry.substringBeforeLast(':').trim() to ceiling
-                }
 
-            perFile.toSortedMap().forEach { (rel, hits) ->
-                val ceiling = baseline[rel] ?: 0
-                if (hits.size > ceiling) {
-                    failures += "  $id  $rel  ${hits.size} line(s), baseline $ceiling — lines ${hits.joinToString()}"
+            // `ratchet` only records files with at least one hit, so absent means zero.
+            val hitsPerFile = perFile.mapValues { it.value.size }
+            val plan = ratchetBaseline(baselineFile.readText(), hitsPerFile)
+
+            hitsPerFile.toSortedMap().forEach { (rel, hits) ->
+                val ceiling = plan.ceilings[rel] ?: 0
+                if (hits > ceiling) {
+                    failures += "  $id  $rel  $hits line(s), baseline $ceiling — " +
+                        "lines ${perFile.getValue(rel).joinToString()}"
                 }
             }
-            val below = perFile.count { (rel, hits) -> hits.size < (baseline[rel] ?: 0) }
+
+            val written = failures.isEmpty() && plan.text != baselineFile.readText()
+            if (written) ratchetBaselineFile(baselineFile, hitsPerFile)
             logger.lifecycle(
-                "designRules: $id — ${perFile.values.sumOf { it.size }} line(s) found, " +
-                    "${baseline.values.sum()} in baseline, $below file(s) below baseline"
+                "designRules: $id — ${hitsPerFile.values.sum()} line(s) found, " +
+                    "${plan.ceilings.values.sum()} ceiling, ${plan.lowered.size} file(s) " +
+                    "ratcheted down" +
+                    if (written) ", baseline written: gradle/$name" else ""
             )
         }
 

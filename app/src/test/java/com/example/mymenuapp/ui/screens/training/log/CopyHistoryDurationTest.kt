@@ -29,7 +29,7 @@ class CopyHistoryDurationTest {
     @Test
     fun `one exercise and duration over an hour`() {
         assertEquals(
-            "1 exercise · 1:05 h · 850 kg",
+            "1 exercise · 1 h 05 min · 850 kg",
             sessionMetaLabel(session(65), SessionStats(exerciseCount = 1, totalVolumeKg = 850.0))
         )
     }

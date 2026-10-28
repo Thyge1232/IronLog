@@ -24,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,8 +48,11 @@ import com.example.mymenuapp.ui.theme.PressedStateAlpha
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun IndustrialStepperCard(
@@ -82,7 +84,7 @@ internal fun IndustrialStepperCard(
                 // moved to TextBlue, because that sweep searched ui/screens/ and this lives in
                 // ui/components/. Same role, same colour.
                 color = TextBlue,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight(650),
                 maxLines = 1,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -98,7 +100,7 @@ internal fun IndustrialStepperCard(
                 )
                 Text(
                     value,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                     // Fixed so the value cannot shift the buttons as it gains a digit.
@@ -124,6 +126,17 @@ internal fun pressedStateTone(): Color =
 @Composable
 internal fun industrialStepperContainerColor(): Color = pressedStateTone()
 
+/** Deaktiveret knap har ingen flade; ikonet skal stadig måle ≥ 3:1 mod kortet. */
+@Composable
+internal fun industrialStepperButtonContainer(enabled: Boolean): Color =
+    if (enabled) industrialStepperContainerColor() else Color.Transparent
+
+/** 50 % onSurface: målt ≥ 3:1 mod surfaceVariant i begge temaer. */
+@Composable
+internal fun industrialStepperIconTint(enabled: Boolean): Color =
+    if (enabled) MaterialTheme.colorScheme.onSurface
+    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+
 /** [label] is required: the icon is the only content of a clickable surface, so without it
  *  TalkBack announces "button" alone; `contentDescription = null` on the Icon (P24). */
 @Composable
@@ -136,10 +149,8 @@ private fun IndustrialStepperButton(
     label: String
 ) {
     // size(48.dp), not height(48.dp): the icon shrinks here, not the target the thumb must hit.
-    val containerColor = industrialStepperContainerColor()
-    // onSurface, ikke onSurfaceVariant: den dæmpede hvileflade ville efterlade ikonet på 2,6:1.
-    val tint = if (enabled) MaterialTheme.colorScheme.onSurface
-    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+    val containerColor = industrialStepperButtonContainer(enabled)
+    val tint = industrialStepperIconTint(enabled)
     if (repeatable) {
         RepeatablePressBox(
             onStep = onClick,
@@ -178,9 +189,8 @@ private fun IndustrialStepperButton(
     }
 }
 
-// PB-1: hold-to-repeat (400ms initial / 90ms repeat); finger-up or sheet-dismiss cancels the
-// LaunchedEffect, whose finally clears `pressed`. Feedback: press highlight · TICK/TICK_REPEAT
-// per step · REJECT on a disabled press.
+// PB-1: step on release; a hold repeats after 400ms and every 90ms. Feedback: press highlight,
+// first step TICK, later holds TICK_REPEAT, REJECT on a disabled press.
 @Composable
 internal fun RepeatablePressBox(
     onStep: () -> Unit,
@@ -194,47 +204,59 @@ internal fun RepeatablePressBox(
     content: @Composable BoxScope.() -> Unit
 ) {
     var pressed by remember { mutableStateOf(false) }
+    var repeated by remember { mutableStateOf(false) }
     val currentOnStep by rememberUpdatedState(onStep)
     val haptic = LocalHapticFeedback.current
     val shape = pressedShape ?: MaterialTheme.shapes.medium
 
-    LaunchedEffect(pressed) {
-        if (!pressed) return@LaunchedEffect
-        currentOnStep()
-        // The first step of a hold is a full TICK; the ones inside the 90ms loop are not. At
-        // that interval a full tick eleven times a second stops being a series of ticks and
-        // becomes a buzz, which is why the platform has a separate lighter constant for it.
-        haptic.perform(TouchRole.TICK)
-        delay(initialDelayMs)
-        while (isActive && pressed) {
-            currentOnStep()
-            haptic.perform(TouchRole.TICK_REPEAT)
-            delay(repeatDelayMs)
-        }
-    }
     Box(
         modifier = modifier
             // Applied unconditionally with a transparent colour rather than wrapped in an `if`,
-            // so the modifier chain keeps its identity across the press and Compose animates
-            // nothing it does not have to.
+            // so the modifier chain keeps its identity across the press.
             .background(
                 if (pressed) pressedStateTone()
                 else Color.Transparent,
                 shape
             )
-            .pointerInput(enabled) {
-                forEachGesture {
-                    awaitPointerEventScope {
-                        awaitFirstDown(requireUnconsumed = false)
-                        if (!enabled) {
-                            haptic.perform(TouchRole.REJECT)
-                            waitForUpOrCancellation()
-                            return@awaitPointerEventScope
+            .pointerInput(enabled, initialDelayMs, repeatDelayMs) {
+                coroutineScope {
+                    forEachGesture {
+                        // Started by the gesture itself: a loop that waits for a recomposition
+                        // would not repeat a hold until the frame after the press.
+                        val repeats = launch(start = CoroutineStart.LAZY) {
+                            delay(initialDelayMs)
+                            var first = true
+                            while (isActive) {
+                                repeated = true
+                                currentOnStep()
+                                haptic.perform(if (first) TouchRole.TICK else TouchRole.TICK_REPEAT)
+                                first = false
+                                delay(repeatDelayMs)
+                            }
                         }
-                        pressed = true
                         try {
-                            waitForUpOrCancellation()
+                            awaitPointerEventScope {
+                                awaitFirstDown(requireUnconsumed = false)
+                                if (!enabled) {
+                                    haptic.perform(TouchRole.REJECT)
+                                    waitForUpOrCancellation()
+                                    return@awaitPointerEventScope
+                                }
+                                repeated = false
+                                pressed = true
+                                repeats.start()
+                                val up = waitForUpOrCancellation()
+                                repeats.cancel()
+                                if (up != null && !repeated) {
+                                    currentOnStep()
+                                    haptic.perform(TouchRole.TICK)
+                                }
+                            }
                         } finally {
+                            // finally, not a line after the await: a key change on `pointerInput`
+                            // (e.g. the button turning disabled mid-press) cancels this coroutine,
+                            // and a loop left running would keep stepping.
+                            repeats.cancel()
                             pressed = false
                         }
                     }

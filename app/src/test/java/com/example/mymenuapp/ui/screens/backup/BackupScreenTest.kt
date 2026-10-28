@@ -117,6 +117,34 @@ class BackupScreenTest {
             .assertExists()
     }
 
+    /** R4:LOGIC-020a: the status row must agree with the Today banner's 24-hour age. */
+    @Test
+    fun `a backup under 24 hours old reads Today`() {
+        show(
+            BackupViewModel.UiState(
+                lastBackupAt = Instant.parse("2026-10-24T13:00:00Z").toEpochMilli(),
+                lastBackupSizeBytes = 4_404_019L
+            )
+        )
+
+        compose.onNodeWithText("Today · OK").assertExists()
+    }
+
+    /** R4:LOGIC-020c: the dialog names what replaces the data, not "the file". */
+    @Test
+    fun `restore dialog names the data in the backup file as the replacement`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                RestoreConfirmDialog(onConfirm = {}, onDismiss = {})
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("replaced with the data in the backup file", substring = true)
+            .assertExists()
+        compose.onAllNodesWithText("replaced by the file", substring = true).assertCountEquals(0)
+    }
+
     /** B12-04: the Restore card names the danger in words, not only in red. */
     @Test
     fun `restore card states that it overwrites current data`() {

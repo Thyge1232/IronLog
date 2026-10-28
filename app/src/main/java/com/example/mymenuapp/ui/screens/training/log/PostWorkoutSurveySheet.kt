@@ -63,7 +63,6 @@ import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectedOutline
-import com.example.mymenuapp.ui.theme.SelectionBlueOnTint
 import com.example.mymenuapp.ui.theme.SignalAmberOnTint
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -77,7 +76,6 @@ private val SESSION_RPE_WHOLE = listOf(6f, 7f, 8f, 9f, 10f)
 fun PostWorkoutSurveyDialog(
     onDismiss: () -> Unit,
     onSubmit: (Int?, Int?, Float?, Double?) -> Unit,
-    programName: String? = null,
     incompleteSets: Int = 0
 ) {
     val haptic = LocalHapticFeedback.current
@@ -164,7 +162,7 @@ fun PostWorkoutSurveyDialog(
                                 text = if (incompleteSets == 1) "1 incomplete set"
                                 else "$incompleteSets incomplete sets",
                                 style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight(650),
                                 color = SignalAmberOnTint
                             )
                         }
@@ -229,10 +227,20 @@ fun PostWorkoutSurveyDialog(
                         val cleaned = input.replace(',', '.').filter { it.isDigit() || it == '.' }
                         if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 6) bodyweight = cleaned
                     },
-                    placeholder = { Text("—") },
+                    placeholder = {
+                        Text(
+                            "—",
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = FontWeight(650),
+                                textAlign = TextAlign.Center
+                            ),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     textStyle = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight(650),
                         textAlign = TextAlign.Center
                     ),
                     modifier = Modifier.width(136.dp)
@@ -347,7 +355,7 @@ fun <T> SegmentedGridRow(
     }
 }
 
-/** Valgt flise: `SelectedOutline` oven på `primaryContainer` (B5-06, #70). */
+/** Valgt flise: `SelectedOutline` oven på `secondaryContainer` (B5-06, #70). */
 @Composable
 internal fun segmentCellBorder(isSelected: Boolean): BorderStroke =
     if (isSelected) BorderStroke(1.dp, SelectedOutline)
@@ -362,8 +370,8 @@ private fun SegmentedGridCell(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val bgColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-    val textColor = if (isSelected) SelectionBlueOnTint else MaterialTheme.colorScheme.onSurface
+    val bgColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
+    val textColor = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
     Box(
         modifier = modifier
             .height(SecondaryActionHeight)
@@ -388,7 +396,7 @@ private fun SegmentedGridCell(
                 Icon(
                     imageVector = Lucide.Check,
                     contentDescription = null,
-                    tint = SelectionBlueOnTint,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(Modifier.width(4.dp))
@@ -396,7 +404,7 @@ private fun SegmentedGridCell(
             Text(
                 text = text,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
+                    fontWeight = if (isSelected) FontWeight(650) else FontWeight.SemiBold
                 ),
                 color = textColor
             )

@@ -58,13 +58,18 @@ class VolumeCockpitFitScreenshotTest {
     }
 
     /** Worst-case: baseline 10 × ACC uge 3 (1.40) × 8-dages rotation (1.14) → target 16.
-     *  CHEST 12 planlagt → "Under −25 %"; QUADS 16 → "OK"; BACK 21 → "Over +31 %". */
+     *  CHEST 12 planlagt → "Under −25 %"; QUADS 16 → "OK"; BACK 21 → "Over +31 %".
+     *  Hver dag skal have en slot: tomme dage tæller ikke som træningsdage (R3:LOGIC-010c). */
     private fun inputs() = ProgramVolumeInputs(
         days = (0..4).map { DayInput(it.toLong(), "Dag $it", it, false) },
         slots = listOf(
             SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 12, 0),
             SlotInput(2, 2, "Squat", listOf(MuscleGroup.QUADS), null, "9.0", 16, 0),
-            SlotInput(3, 3, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 21, 0)
+            SlotInput(3, 3, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 21, 0),
+            SlotInput(4, 4, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 1),
+            SlotInput(5, 5, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 2),
+            SlotInput(6, 6, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 3),
+            SlotInput(7, 7, "Roning", listOf(MuscleGroup.BACK), null, "9.0", 0, 4)
         ),
         restDaysPerRotation = 3,
         blockType = BlockType.ACCUMULATION,

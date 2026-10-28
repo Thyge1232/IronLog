@@ -97,7 +97,7 @@ internal fun BackoffSetsInfoDialog(
                 shape = PillShape,
                 modifier = Modifier.heightIn(min = SecondaryActionHeight)
             ) {
-                Text("Close", fontWeight = FontWeight.Bold)
+                Text("Close", fontWeight = FontWeight(650))
             }
         },
         title = {
@@ -114,7 +114,7 @@ internal fun BackoffSetsInfoDialog(
                         "$count × ${formatPercent(percent)} of the top set",
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontFeatureSettings = "tnum",
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight(650)
                         )
                     )
                 } else {
@@ -122,14 +122,14 @@ internal fun BackoffSetsInfoDialog(
                     if (topWeight != null && topWeight > 0.0) {
                         Text(
                             "Top set   ${formatWeight(topWeight)} kg × $topReps ${formatRpeTarget(topRpe)}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                     backoffs.forEach {
                         Text(
                             "Back-off  ${formatWeight(it.weight)} kg × ${it.reps} ${formatRpeTarget(it.rpe)}",
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -234,7 +234,7 @@ internal fun SheetFieldCell(
         }
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
             color = contentColor,
             maxLines = 1
         )
@@ -279,7 +279,7 @@ internal fun StackRoundChip(label: String) {
             Spacer(Modifier.width(3.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight(650)),
                 color = signalPalette(SignalRole.WARNING).onTint,
                 maxLines = 1
             )

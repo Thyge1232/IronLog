@@ -45,6 +45,5 @@ policy choices that vary by use.
 |---|---|
 | Modifier parameter, root layout placement, modifier ordering, or conditional layout wrappers | [Modifier and layout](references/modifier-layout.md) |
 | Caller-controlled variable visual regions, optional content, primitive content parameters, or Boolean shape flags | [Slot APIs](references/slot-apis.md) |
-| Animation belongs to the public component contract | [Compose animations](../compose-animations/SKILL.md) |
 | State ownership changes while designing the component | [Compose state and effects](../compose-state-and-effects/SKILL.md) |
 | Semantics or screenshot coverage is needed | [Compose UI testing patterns](../compose-ui-testing-patterns/SKILL.md) |

@@ -219,6 +219,38 @@ class ExerciseLibraryViewModelTest {
     }
 
     @Test
+    fun `search matches a muscle name as well as name, brand, and equipment`() = runTest(testDispatcher) {
+        setUp(
+            listOf(
+                meta(1L, "Bench Press", muscle = MuscleGroup.CHEST, brand = "Rogue"),
+                meta(2L, "Squat", muscle = MuscleGroup.QUADS, brand = "Eleiko"),
+                meta(3L, "Deadlift", muscle = MuscleGroup.BACK, equipment = EquipmentType.MACHINE)
+            )
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onSearchQueryChanged("quads")
+        advanceUntilIdle()
+
+        val allItems = viewModel.uiState.value.groupedExercises.values.flatten()
+        assertEquals(1, allItems.size)
+        assertTrue(allItems.any { it is ExerciseListItem.Single && it.meta.exercise.name == "Squat" })
+    }
+
+    @Test
+    fun `search matches the title-cased brand shown in the UI`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Chest Press", equipment = EquipmentType.MACHINE, brand = "HAMMER_STRENGTH")))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onSearchQueryChanged("Hammer Strength")
+        advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.groupedExercises.values.flatten().size)
+    }
+
+    @Test
     fun `muscle and equipment filters combine with AND semantics`() = runTest(testDispatcher) {
         setUp(
             listOf(
@@ -288,4 +320,57 @@ class ExerciseLibraryViewModelTest {
 
         assertEquals(1, items.size)
     }
+
+    @Test
+    fun `a secondary primary muscle filter groups the exercise under the filtered muscle`() =
+        runTest(testDispatcher) {
+            setUp(listOf(meta(1L, "Squat", muscle = MuscleGroup.QUADS).let {
+                it.copy(exercise = it.exercise.copy(
+                    primaryMuscles = listOf(MuscleGroup.QUADS, MuscleGroup.GLUTES)
+                ))
+            }))
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+
+            viewModel.setMuscleFilter(MuscleGroup.GLUTES)
+
+            val grouped = viewModel.uiState.value.groupedExercises
+            assertEquals(listOf(MuscleGroup.GLUTES), grouped.keys.toList())
+            assertEquals(1, grouped[MuscleGroup.GLUTES].orEmpty().size)
+        }
+
+    @Test
+    fun `a two-primary exercise counts towards the total of every primary muscle`() =
+        runTest(testDispatcher) {
+            setUp(listOf(meta(1L, "Deadlift", muscle = MuscleGroup.BACK).let {
+                it.copy(exercise = it.exercise.copy(
+                    primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS)
+                ))
+            }))
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+
+            val totals = viewModel.uiState.value.totalExerciseCountByMuscle
+            assertEquals(1, totals[MuscleGroup.BACK])
+            assertEquals(1, totals[MuscleGroup.HAMSTRINGS])
+        }
+
+    @Test
+    fun `muscle groups are ordered by muscle, not by the database name order`() =
+        runTest(testDispatcher) {
+            setUp(
+                listOf(
+                    meta(1L, "Squat", muscle = MuscleGroup.QUADS),
+                    meta(2L, "Plank", muscle = MuscleGroup.CORE),
+                    meta(3L, "Bench Press", muscle = MuscleGroup.CHEST)
+                )
+            )
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(MuscleGroup.CHEST, MuscleGroup.QUADS, MuscleGroup.CORE),
+                viewModel.uiState.value.groupedExercises.keys.toList()
+            )
+        }
 }

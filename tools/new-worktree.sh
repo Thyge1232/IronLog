@@ -23,7 +23,7 @@ posix="$parent_posix/ironlog-$slug"
 git -C "$repo_win" show-ref --verify --quiet "refs/heads/agents/$slug" \
   && { echo "grenen agents/$slug findes allerede — vælg et andet slug"; exit 1; }
 
-git -C "$repo_win" worktree add "$win" -b "agents/$slug" main
+git -C "$repo_win" worktree add "$win" -b "agents/$slug" redesign
 if [ -f "$repo/local.properties" ]; then
     cp "$repo/local.properties" "$posix/local.properties"
 fi

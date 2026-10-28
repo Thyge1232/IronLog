@@ -116,6 +116,16 @@ fun WorkoutSessionScreen(
     }
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val isReadOnly = pageState.workout?.isCompleted == true
+
+    // Første uafsluttede kort åbnes ved indgang til passet; en manuel lukning bliver stående (R3:UX-004a).
+    val seededDate = remember { mutableStateOf<LocalDate?>(null) }
+    LaunchedEffect(pageState.date, pageState.exercises) {
+        if (seededDate.value == pageState.date || pageState.exercises.isEmpty()) return@LaunchedEffect
+        seededDate.value = pageState.date
+        if (expandedStates.isNotEmpty()) return@LaunchedEffect
+        firstUnfinishedClientId(pageState.exercises)?.let { expandedStates[it] = true }
+    }
+
     val lazyListState = rememberLazyListState()
     val reorderState = rememberReorderableLazyListState(
         lazyListState = lazyListState,
@@ -148,9 +158,7 @@ fun WorkoutSessionScreen(
 
     // LX6: NumpadHeight is derived where the pad is built; this is only the clearance.
     val numpadClearance = 16.dp
-    // LX25: the pad now carries an echo strip naming the field and showing the value as typed,
-    // so the room reserved for it grows by exactly that strip. Same contract as NumpadHeight —
-    // derived where the pad is built, never re-guessed here.
+    // LX25: the pad's echo strip adds exactly NumpadEchoHeight to the room the list reserves.
     val numpadReserve = NumpadHeight + NumpadEchoHeight + numpadClearance
     val screenBackground = MaterialTheme.colorScheme.background
 
@@ -358,12 +366,12 @@ private fun EmptyWorkoutContent(
     EmptyStateLayout(
         title = "Workout is empty",
         subtitle = date.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
-        primaryButtonText = "Add Exercise",
+        primaryButtonText = "Add exercise",
         onPrimaryClick = { onAction(EmptyWorkoutAction.BuildScratch(date)) },
         links = buildList {
-            add(EmptyStateLink("Copy from History") { onAction(EmptyWorkoutAction.CopyHistory(date)) })
-            add(EmptyStateLink("Import Template") { onAction(EmptyWorkoutAction.ImportTemplate(date)) })
-            if (!isToday) add(EmptyStateLink("Jump to Today", onGoToToday))
+            add(EmptyStateLink("Copy from history") { onAction(EmptyWorkoutAction.CopyHistory(date)) })
+            add(EmptyStateLink("Import template") { onAction(EmptyWorkoutAction.ImportTemplate(date)) })
+            if (!isToday) add(EmptyStateLink("Jump to today", onGoToToday))
         }
     )
 }

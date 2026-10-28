@@ -8,6 +8,7 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.formatRpe
@@ -24,57 +25,17 @@ import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Named
 
-/**
- * Builds one day's page: everything between "the lifter swiped to this date" and a finished
- * [WorkoutPageState].
- *
- * ## Why this is a separate type
- *
- * `WorkoutSessionViewModel` admits in CLAUDE.md that set logging, page loading and finishing a
- * workout are untested. The reason was never the page cache — that is a field in `_state`, and a
- * field can always be set. It was that the only route to a *populated* cache ran through this
- * code, which needs six repository calls stubbed in the right order before a single
- * [WorkoutPageState] exists. Behind an interface with one method, a test hands over a
- * ready-built page and the rest of the ViewModel becomes reachable.
- *
- * What deliberately did **not** move: the load generation counter, the per-date job map, cache
- * eviction and `addPageToCacheLimited`. Those are about which loads win and what is kept in
- * memory — genuine ViewModel concerns, and moving them would have produced a loader that owns
- * the screen's state instead of one that answers a question.
- */
+/** Builds one day's page; behind an interface so a test can hand over a ready-built page. */
 interface WorkoutPageLoader {
 
-    /**
-     * The caches this loader fills, shared with the ViewModel that reads them.
-     *
-     * Exposed here rather than injected separately so the two can never be handed different
-     * instances — a loader warming a cache nobody reads is a bug with no symptom.
-     */
+    /** Shared with the ViewModel, so loader and reader can never hold different caches. */
     val caches: PageSupportCaches
 
-    /**
-     * Everything needed to draw [date], or [WorkoutPageState.empty] if nothing is scheduled.
-     *
-     * [periodization] is taken as a parameter, not read from the ViewModel's state, because the
-     * whole page has to be built against one week. The version this replaced read
-     * `_state.value.activeProgramPeriodization` twice — once to choose the block for the PR
-     * query, then again per exercise — so a program advancing mid-load could produce a page whose
-     * targets and whose records disagreed about which block it was.
-     *
-     * Never throws for "no workout"; that is a normal answer, and an empty page is what the
-     * screen shows for a rest day.
-     */
+    /** Everything needed to draw [date], or an empty page on a rest day. Never throws for "no workout". */
     suspend fun load(date: LocalDate, periodization: ProgramPeriodization?): WorkoutPageState
 }
 
-/**
- * What the IO phase gathers before any of it is turned into display rows.
- *
- * The two phases are split on purpose: everything here is a database or disk read and belongs on
- * the IO dispatcher, while the work that consumes it is JSON parsing and arithmetic over every
- * set on the page and belongs on Default. Doing the second half on IO put visible parsing work on
- * a thread pool sized for blocking calls.
- */
+/** What the IO phase gathers; [periodization] is a parameter so one page is built against one week. */
 private data class PageLoadDbResult(
     val workout: PlannedWorkout,
     val exercisesWithSets: List<PlannedExerciseWithSets>,
@@ -191,10 +152,13 @@ class DefaultWorkoutPageLoader @Inject constructor(
             val sets = setsMap[ex.id] ?: emptyList()
             val history = db.histSnapshot[ex.exerciseId] ?: emptyList()
             val historicalBest = db.prSnapshot[ex.exerciseId] ?: 0.0
-            val currentBest = sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
+            // Same validity rule as the stored record, or a 15-rep e1RM would claim a PR (#78).
+            val currentBest = sets
+                .filter { it.isCompleted && OneRMCalculator.isReliableSet(it.weight, it.reps) }
+                .maxOfOrNull { it.estimated1RM } ?: 0.0
 
             val parsedStrategy = parseStrategy(ex.progressionStrategyJson)
-                ?: fallbackStrategy(ex, db.tplSnapshot)
+                ?: fallbackStrategy(ex)
 
             val parsedPreset = resolveProgressionPreset(
                 jsonParser = jsonParser,
@@ -261,13 +225,8 @@ class DefaultWorkoutPageLoader @Inject constructor(
         )
     }
 
-    /**
-     * The stored strategy, parsed once per distinct JSON string.
-     *
-     * The second `decodeFromString` is not redundant. Rows written before `ProgressionStrategy`
-     * became a sealed hierarchy hold a bare `RpeAuto` object with no discriminator, which the
-     * polymorphic decoder rejects; those are still the majority of a long-lived program's rows.
-     */
+    /** Parsed once per JSON string. The second decode is not redundant: pre-sealed rows hold a
+     *  bare `RpeAuto` that the polymorphic decoder rejects. */
     private fun parseStrategy(strategyJson: String?): ProgressionStrategy? {
         val json = strategyJson?.takeIf { it.isNotBlank() } ?: return null
         caches.parsedStrategy(json)?.let { return it }
@@ -281,37 +240,14 @@ class DefaultWorkoutPageLoader @Inject constructor(
         return parsed?.also { caches.putParsedStrategy(json, it) }
     }
 
-    /**
-     * A strategy reconstructed from the loose columns, for an exercise that has back-off
-     * percentages but no strategy JSON — the shape every row had before the JSON column existed.
-     *
-     * Only when a back-off percentage is actually set: inventing an RPE strategy for a plain
-     * straight-sets exercise would put a back-off plan under a lift the lifter never asked to
-     * back off on.
-     */
+    /** Rebuilt from loose columns for pre-JSON rows; only when a back-off percentage is set. */
     private fun fallbackStrategy(
-        ex: com.example.mymenuapp.data.models.PlannedExercise,
-        tplSnapshot: Map<Long, Exercise?>
+        ex: com.example.mymenuapp.data.models.PlannedExercise
     ): ProgressionStrategy? {
         return caches.fallbackStrategy(ex.exerciseId)
     }
 
-    /**
-     * What a finished exercise reads as, in place of a target it is no longer working towards.
-     *
-     * Auto-generated sets are left out of the top-set search: a back-off is by construction
-     * lighter than the set it follows, so including them cannot change the maximum, but they can
-     * change the *count* — and "✓ 4 × 100×5" for one top set plus three back-offs would claim
-     * work that was never done at that weight.
-     */
-
-    /**
-     * Adds the greyed-out back-off rows an RPE exercise is going to want, without ever removing
-     * one.
-     *
-     * `existingCount >= desiredTotal` returns untouched rather than truncating: rows already
-     * there may have been logged, and a preview must not delete a set the lifter completed.
-     */
+    /** Adds the greyed-out back-off rows the strategy wants, without ever removing a logged one. */
     private fun withPreviewBackoffs(exWithSets: ExerciseWithSets): ExerciseWithSets {
         val strategy = exWithSets.progressionStrategy as? ProgressionStrategy.RpeAuto
             ?: return exWithSets

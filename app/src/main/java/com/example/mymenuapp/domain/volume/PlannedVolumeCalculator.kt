@@ -63,7 +63,7 @@ object PlannedVolumeCalculator {
             .sortedBy { slot -> daysById[slot.dayId]?.orderIndex ?: Int.MAX_VALUE }
             .forEach { slot ->
                 val strategy = parseStrategy(slot.strategyJson)
-                val counted = countedSetsFor(slot, strategy, week.multiplier)
+                val counted = countedSetsFor(slot, strategy)
                 if (counted <= 0) return@forEach
                 val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }  // D5
                 muscles.forEach { muscle ->
@@ -107,16 +107,14 @@ object PlannedVolumeCalculator {
             }
     }
 
-    /** [GATE 2-PORT] 1:1 fra ProgramBuilderScreen.kt:2597; basis-sæt tæller det cellen siger (2af01b1).
-     * volumeMultiplier er død i legacy-kroppen og beholdes kun for signatur-paritet. */
+    /** [GATE 2-PORT] 1:1 fra builder-sheetet; planen er de sæt, Today genererer — uskaleret. */
     internal fun countedSetsFor(
         slot: SlotInput,
-        strategy: ProgressionStrategy?,
-        volumeMultiplier: Float
-    ): Int = Gate2Port.countedSets(slot, strategy, volumeMultiplier)
+        strategy: ProgressionStrategy?
+    ): Int = Gate2Port.countedSets(slot, strategy)
 
     private object Gate2Port {
-        fun countedSets(slot: SlotInput, strategy: ProgressionStrategy?, volumeMultiplier: Float): Int {
+        fun countedSets(slot: SlotInput, strategy: ProgressionStrategy?): Int {
             // Strategien er autoritet på target-RPE hvor én findes, matcher AiReportEngine;
             // slot.rpe er plain-slot-tilfældet. En uparsebar RPE tæller, som en manglende
             // gør på et logget sæt: fravær af et tal er ikke bevis på let arbejde.
@@ -127,7 +125,7 @@ object PlannedVolumeCalculator {
 
             val declared = slot.declaredSets
             if (!ProgressionEngine.producesBackoffs(strategy)) {
-                // Basis-sæt (STRAIGHT_SETS, NONE) tæller altid det cellen siger.
+                // LoggingRepository genererer slot.targetSets uændret; blokken rammer kun målet.
                 return if (topCounts) declared else 0
             }
             // Back-offs floores af ProgressionEngine ved tærsklen, så de tæller altid;

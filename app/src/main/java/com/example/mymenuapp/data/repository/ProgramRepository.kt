@@ -1,5 +1,3 @@
-// File: app/src/main/java/com/example/mymenuapp/data/repository/ProgramRepository.kt
-
 package com.example.mymenuapp.data.repository
 
 import com.example.mymenuapp.data.local.AppDatabase
@@ -23,27 +21,38 @@ class ProgramRepository @Inject constructor(
 ) {
     val allPrograms: Flow<List<ProgramTemplate>> = programDao.getAllPrograms()
 
+    /** Null when the program row was deleted; the caller must stop saving rather than create a copy (#78). */
     suspend fun saveFullProgram(
         program: ProgramTemplate,
         daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
-    ): Pair<Long, List<Pair<Long, List<Long>>>> = withContext(ioDispatcher) {
+    ): Pair<Long, List<Pair<Long, List<Long>>>>? = withContext(ioDispatcher) {
         db.withTransaction {
-            val programId = programDao.insertProgram(program)
-
-            if (program.id > 0) {
-                programDao.deleteDaysByProgramId(programId)
+            val storedId = program.id.takeIf { it > 0 }
+            if (storedId != null) {
+                // createdAt is the list's sort key; a save must not reorder the program.
+                val stored = programDao.getProgramById(storedId) ?: return@withTransaction null
+                storedId to programDao.updateFullProgram(
+                    program.copy(createdAt = stored.createdAt),
+                    daysWithSlots
+                )
+            } else {
+                insertProgram(program, daysWithSlots)
             }
-
-            val resultIds = daysWithSlots.map { (day, slots) ->
-                val dayId = programDao.insertDay(day.copy(programId = programId))
-                val slotIds = if (slots.isEmpty()) emptyList()
-                else programDao.insertSlots(slots.map { it.copy(workoutDayId = dayId) })
-
-                dayId to slotIds
-            }
-
-            programId to resultIds
         }
+    }
+
+    private suspend fun insertProgram(
+        program: ProgramTemplate,
+        daysWithSlots: List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>
+    ): Pair<Long, List<Pair<Long, List<Long>>>> {
+        val programId = programDao.insertProgram(program.copy(id = 0))
+        val dayIds = daysWithSlots.map { (day, slots) ->
+            val dayId = programDao.insertDay(day.copy(id = 0, programId = programId))
+            val slotIds = if (slots.isEmpty()) emptyList()
+            else programDao.insertSlots(slots.map { it.copy(id = 0, workoutDayId = dayId) })
+            dayId to slotIds
+        }
+        return programId to dayIds
     }
 
     suspend fun getProgramById(id: Long): ProgramTemplate? =

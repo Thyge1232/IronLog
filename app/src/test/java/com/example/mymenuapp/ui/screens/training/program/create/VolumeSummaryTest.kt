@@ -320,12 +320,12 @@ class VolumeSummaryTest {
         assertEquals(3, summary.rows.first { it.muscle == MuscleGroup.SHOULDERS }.planned)
     }
 
-    // ── the block reaches the sheet through the target, not the sets column ───
+    // ── blokmultiplikatoren rammer målet, ikke sæt-kolonnen (#77) ────────────
 
     @Test
     fun `a taper week lowers the target, not the planned sets`() {
-        // 2af01b1 removed accessory scaling: all presets are main lifts, so the column stays as
-        // written and the taper shows in the target the sheet compares against.
+        // #77: Today genererer de 4 deklarerede sæt (LoggingRepository.kt:388); taperen
+        // vises i målet arket sammenligner med, ikke i sæt-kolonnen.
         val summary = buildVolumeSummary(
             days = listOf(day("A", slot(sets = 4, MuscleGroup.CHEST))),
             rawBaselines = mapOf(MuscleGroup.CHEST to 8),
@@ -341,7 +341,6 @@ class VolumeSummaryTest {
 
     @Test
     fun `an overreach week leaves the planned sets as written`() {
-        // Same 2af01b1 change: the multiplier hits the target, never the sets column.
         val summary = buildVolumeSummary(
             days = listOf(day("A", slot(sets = 4, MuscleGroup.BACK))),
             rawBaselines = mapOf(MuscleGroup.BACK to 10),
@@ -352,14 +351,12 @@ class VolumeSummaryTest {
 
         val back = summary.rows.first { it.muscle == MuscleGroup.BACK }
         assertEquals(4, back.planned)
-        assertEquals(15, back.chain.target)   // round(10 × 1.50)
+        assertEquals(15, back.chain.target)    // round(10 × 1.50)
     }
 
     @Test
     fun `presets are not scaled by the block - the sheet adjusts the target instead`() {
-        // 2af01b1: "Alle presets betragtes nu som main lifts ... Volumen justeres manuelt af
-        // brugeren" — neither lift is cut by the multiplier any more; tapering is expressed in
-        // the target the sheet compares against, not in the sets column.
+        // Uskaleret gælder både main lift og accessory: planen er de sæt, Today genererer.
         val mainLift = ExerciseSlotDraft(
             exerciseId = 1L,
             sets = "2",

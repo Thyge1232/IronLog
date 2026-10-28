@@ -139,11 +139,6 @@ class IronLogSheetScreenshotTest {
             }
         ) {
             IronLogSheetSearchField(value = "bench", onValueChange = {})
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IronLogSheetFilterChip(selected = true, onClick = {}, label = "Chest")
-                IronLogSheetFilterChip(selected = false, onClick = {}, label = "Barbell")
-            }
             Spacer(Modifier.height(16.dp))
             IronLogSheetSection(title = "Replace with") {
                 IronLogSelectableRow(

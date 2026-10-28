@@ -17,18 +17,15 @@ sealed class ExportEvent {
     data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()
     data class CopyAndOpenGemini(val prompt: String) : ExportEvent()
     data class ShowInfo(val message: String) : ExportEvent()
-    data class ShowUndo(val message: String, val exerciseId: Long) : ExportEvent() // A#2: Tilføjet for undo Snackbar
+    data class ShowUndo(val message: String, val exerciseId: Long) : ExportEvent()
 
-    // A2: samme mekanik for en handling der rammer hele mængden. Den kunne ikke
-    // udtrykkes med ShowUndo, som kun bærer ét id — og det er netop derfor
-    // "Clear All" endte uden fortrydelse, mens enkelt-fjern havde den.
+    // ShowUndo carries one id; clearing the whole selection needs its own event.
     data class ShowUndoAll(val message: String, val exerciseIds: Set<Long>) : ExportEvent()
     data class ShowImportUndo(val message: String) : ExportEvent()
 }
 
 data class AiExportUiState(
     val today: LocalDate,
-    val lastExportDestination: String? = null,
     val availableExercises: List<ExerciseOption> = emptyList(),
     val muscleTargets: Map<MuscleGroup, Int> = emptyMap(),
     val baselineTargets: Map<MuscleGroup, Int> = emptyMap(),
@@ -49,12 +46,14 @@ data class AiExportUiState(
     val importedRawText: String = "",
     val parsedPatch: ValidatedAiPatch? = null,
     val selectedActionIds: Set<String> = emptySet(),
+    val isAnalyzing: Boolean = false,
     val isImporting: Boolean = false
 )
 
 internal data class AiImportUndo(
     val plannedExercises: Map<Long, PlannedExercise>,
-    val slots: Map<Long, ExerciseSlot>
+    val slots: Map<Long, ExerciseSlot>,
+    val nextTargets: Map<Long, PlannedExercise> = emptyMap()
 )
 
 internal fun buildSplitDescription(days: List<WorkoutDayTemplate>): String {

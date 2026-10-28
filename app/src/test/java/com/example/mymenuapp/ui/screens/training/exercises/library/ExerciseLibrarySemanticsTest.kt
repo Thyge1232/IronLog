@@ -10,8 +10,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
@@ -20,6 +24,7 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Rule
 import org.junit.Test
@@ -77,9 +82,15 @@ class ExerciseLibrarySemanticsTest {
         compose.onNodeWithContentDescription("More options for Barbell Bench Press").assertIsDisplayed()
     }
 
-    private fun renderLibrary(state: ExerciseLibraryUiState) {
+    private fun renderLibrary(
+        state: ExerciseLibraryUiState,
+        isBatchAddMode: Boolean = false,
+        savedExerciseName: String? = null,
+        stateFlow: MutableStateFlow<ExerciseLibraryUiState>? = null
+    ): ExerciseLibraryViewModel {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
-        every { viewModel.uiState } returns MutableStateFlow(state)
+        val uiStateFlow = stateFlow ?: MutableStateFlow(state)
+        every { viewModel.uiState } returns uiStateFlow
         every { viewModel.selectedIds } returns MutableStateFlow<Set<Long>>(emptySet())
         every { viewModel.selectionMode } returns MutableStateFlow(false)
         every { viewModel.searchQuery } returns MutableStateFlow("")
@@ -94,11 +105,69 @@ class ExerciseLibrarySemanticsTest {
                         onExerciseClick = {},
                         onBatchAdd = {},
                         onAddExerciseClick = {},
+                        isBatchAddMode = isBatchAddMode,
+                        savedExerciseName = savedExerciseName,
                         viewModel = viewModel
                     )
                 }
             }
         }
+        return viewModel
+    }
+
+    @Test
+    fun `returning from a save shows a saved snackbar`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            ),
+            savedExerciseName = "Incline Smith Press"
+        )
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Incline Smith Press saved").assertExists()
+    }
+
+    @Test
+    fun `a new search scrolls the list back to the top`() {
+        val items = (1..30).map { index ->
+            ExerciseListItem.Single(meta(index.toLong(), "Exercise $index"))
+        }
+        val stateFlow = MutableStateFlow(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(MuscleGroup.CHEST to items)
+            )
+        )
+        renderLibrary(stateFlow.value, stateFlow = stateFlow)
+
+        compose.onNodeWithTag(ExerciseLibraryListTag).performScrollToIndex(20)
+        compose.onNodeWithText("Exercise 1").assertDoesNotExist()
+
+        stateFlow.value = stateFlow.value.copy(searchQuery = "exercise")
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Exercise 1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `long press in browse mode does not start a selection`() {
+        val viewModel = renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        compose.onNodeWithText("Bench Press").performTouchInput { longClick() }
+
+        verify(exactly = 0) { viewModel.startSelectionWithItem(any()) }
+        verify(exactly = 0) { viewModel.toggleExerciseSelection(any()) }
     }
 
     @Test

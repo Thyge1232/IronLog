@@ -16,15 +16,19 @@ import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsUiState
+import com.example.mymenuapp.ui.screens.analytics.BodyweightSheetState
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
 import com.example.mymenuapp.ui.screens.analytics.ExerciseOption
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftE1rmTrend
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftPickerSheet
+import com.example.mymenuapp.ui.screens.analytics.KeyLiftRow
 import com.example.mymenuapp.ui.screens.analytics.LogBodyweightSheet
 import com.example.mymenuapp.ui.screens.analytics.PrRow
 import com.example.mymenuapp.ui.screens.analytics.ProgressContent
+import com.example.mymenuapp.ui.screens.analytics.deltaSignalRole
 import com.example.mymenuapp.ui.screens.analytics.sparklineFractions
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.example.mymenuapp.ui.theme.SignalRole
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -52,36 +56,47 @@ class ProgressScreenScreenshotTest {
     private val uiState = AnalyticsUiState(
         selectedPeriod = ChartPeriod.LAST_12_WEEKS,
         today = today,
-        keyLiftPrs = listOf(
-            ActualRepPr(
+        keyLifts = listOf(
+            KeyLiftRow(
                 exerciseId = 1L,
                 exerciseName = "Bench Press",
-                weightKg = 100.0,
-                reps = 8,
-                rpe = 8f,
-                date = today.minusDays(4)
+                topSet = ActualRepPr(
+                    exerciseId = 1L,
+                    exerciseName = "Bench Press",
+                    weightKg = 100.0,
+                    reps = 8,
+                    rpe = 8f,
+                    date = today.minusDays(4)
+                ),
+                trend = KeyLiftE1rmTrend(listOf(121f, 122f, 124f, 125f))
             ),
-            ActualRepPr(
+            KeyLiftRow(
                 exerciseId = 2L,
                 exerciseName = "Back Squat",
-                weightKg = 130.0,
-                reps = 6,
-                rpe = 8f,
-                date = today.minusDays(2)
+                topSet = ActualRepPr(
+                    exerciseId = 2L,
+                    exerciseName = "Back Squat",
+                    weightKg = 130.0,
+                    reps = 6,
+                    rpe = 8f,
+                    date = today.minusDays(2)
+                ),
+                trend = KeyLiftE1rmTrend(listOf(149.5f, 152f, 156f))
             ),
-            ActualRepPr(
+            KeyLiftRow(
                 exerciseId = 3L,
                 exerciseName = "Deadlift",
-                weightKg = 160.0,
-                reps = 5,
-                rpe = 9f,
-                date = today.minusDays(11)
-            )
-        ),
-        keyLiftE1rm = mapOf(
-            1L to KeyLiftE1rmTrend(listOf(121f, 122f, 124f, 125f)),
-            2L to KeyLiftE1rmTrend(listOf(149.5f, 152f, 156f)),
-            3L to KeyLiftE1rmTrend(listOf(185f, 185f))
+                topSet = ActualRepPr(
+                    exerciseId = 3L,
+                    exerciseName = "Deadlift",
+                    weightKg = 160.0,
+                    reps = 5,
+                    rpe = 9f,
+                    date = today.minusDays(11)
+                ),
+                trend = KeyLiftE1rmTrend(listOf(185f, 185f))
+            ),
+            KeyLiftRow(exerciseId = 5L, exerciseName = "Overhead Press", topSet = null)
         ),
         hardSets = 412,
         recentPrs = listOf(
@@ -90,27 +105,21 @@ class ProgressScreenScreenshotTest {
                 exerciseName = "Back Squat",
                 date = today.minusDays(2),
                 weight = 130.0,
-                reps = 6,
-                gain = 6.5,
-                bodyweightMultiple = 1.58
+                reps = 6
             ),
             PrRow(
                 exerciseId = 1L,
                 exerciseName = "Bench Press",
                 date = today.minusDays(4),
                 weight = 100.0,
-                reps = 8,
-                gain = 4.0,
-                bodyweightMultiple = 1.21
+                reps = 8
             ),
             PrRow(
                 exerciseId = 4L,
                 exerciseName = "Barbell Row",
                 date = today.minusDays(11),
                 weight = 80.0,
-                reps = 10,
-                gain = 2.5,
-                bodyweightMultiple = null
+                reps = 10
             )
         ),
         frequency = TrainingFrequency(
@@ -177,10 +186,11 @@ class ProgressScreenScreenshotTest {
     @Composable
     private fun BodyweightSample() {
         LogBodyweightSheet(
-            latestBodyweight = 82.4f,
+            date = today,
             today = today,
+            latestKg = 82.4,
             onDismiss = {},
-            onSave = { _, _ -> }
+            onSave = {}
         )
     }
 
@@ -209,12 +219,53 @@ class ProgressScreenScreenshotTest {
         capture("progress-screen-empty-dark", dark = true, state = emptyState)
 
     @Test
-    fun `progress empty shows one way forward`() {
+    fun `a failed load offers a retry instead of the empty state`() {
+        var retried = false
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = emptyState.copy(loadFailed = true),
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _ -> },
+                    onRetry = { retried = true }
+                )
+            }
+        }
+
+        compose.onNodeWithText("Could not load progress").assertExists()
+        compose.onNodeWithText("No progress yet").assertDoesNotExist()
+        compose.onNodeWithText("Try again").performClick()
+
+        assertTrue("the failure screen must retry the read", retried)
+    }
+
+    @Test
+    fun `progress empty offers both a workout and a weigh-in`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(emptyState) }
         }
         compose.onNodeWithText("Log a workout").assertExists()
+        compose.onNodeWithText("Log bodyweight").assertExists()
         compose.onNodeWithText("Ask the coach", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `empty screen opens the weigh-in sheet`() {
+        var requested = false
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = emptyState,
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _ -> },
+                    onOpenBodyweightSheet = { requested = true }
+                )
+            }
+        }
+
+        compose.onNodeWithText("Log bodyweight").performClick()
+
+        assertTrue("the empty screen must offer a weigh-in", requested)
     }
 
     @Test
@@ -225,6 +276,25 @@ class ProgressScreenScreenshotTest {
         ChartPeriod.entries.forEach { period ->
             compose.onNodeWithText(period.label).assertExists()
         }
+    }
+
+    @Test
+    fun `pinned key lift without data shows a dash instead of zero`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Overhead Press"))
+
+        compose.onNodeWithText("Overhead Press").assertExists()
+        compose.onNodeWithContentDescription("No e1RM for Overhead Press").assertExists()
+        compose.onNodeWithText("—").assertExists()
+    }
+
+    @Test
+    fun `progress regression is neutral, not a danger signal`() {
+        assertEquals(SignalRole.SUCCESS, deltaSignalRole(2.5f))
+        assertEquals(SignalRole.NEUTRAL, deltaSignalRole(0f))
+        assertEquals(SignalRole.NEUTRAL, deltaSignalRole(-2.5f))
     }
 
     @Test
@@ -332,33 +402,69 @@ class ProgressScreenScreenshotTest {
         )
 
     @Test
-    fun `bodyweight tile is shown before the first weigh-in and opens the sheet`() {
+    fun `bodyweight tile is shown before the first weigh-in and requests the sheet`() {
+        var requested = false
         compose.setContent {
-            IronLogTheme(darkTheme = false) { Content(noWeighIns) }
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = noWeighIns,
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _ -> },
+                    onOpenBodyweightSheet = { requested = true }
+                )
+            }
         }
 
         compose.onNode(hasScrollAction())
             .performScrollToNode(hasText("Bodyweight"))
         compose.onNodeWithText("Bodyweight").assertExists()
-        compose.onNodeWithText("—").assertExists()
+        // The pinned-but-empty key lift is still on screen above: match the KPI tile itself.
+        compose.onNode(hasText("—") and hasText("Tap to log")).assertExists()
         compose.onNodeWithText("Tap to log").assertExists()
 
         compose.onNodeWithText("Bodyweight").performClick()
+
+        assertTrue("the KPI tile must open the weigh-in sheet", requested)
+    }
+
+    @Test
+    fun `bodyweight sheet renders from the view model state`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Content(
+                    uiState.copy(
+                        bodyweightSheet = BodyweightSheetState(
+                            date = today,
+                            latestKg = 82.4,
+                            isResolving = false
+                        )
+                    )
+                )
+            }
+        }
 
         compose.onNodeWithText("Log bodyweight").assertExists()
     }
 
     @Test
-    fun `bodyweight tile with data also opens the sheet`() {
+    fun `bodyweight tile with data also requests the sheet`() {
+        var requested = false
         compose.setContent {
-            IronLogTheme(darkTheme = false) { Content(uiState) }
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = uiState,
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _ -> },
+                    onOpenBodyweightSheet = { requested = true }
+                )
+            }
         }
 
         compose.onNode(hasScrollAction())
             .performScrollToNode(hasText("Bodyweight"))
         compose.onNodeWithText("Bodyweight").performClick()
 
-        compose.onNodeWithText("Log bodyweight").assertExists()
+        assertTrue("the KPI tile must open the weigh-in sheet", requested)
     }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)

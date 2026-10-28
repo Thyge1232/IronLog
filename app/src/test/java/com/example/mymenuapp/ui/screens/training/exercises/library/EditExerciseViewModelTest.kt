@@ -11,6 +11,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -74,6 +75,71 @@ class EditExerciseViewModelTest {
         assertFalse(state.originalIsCustom)
         assertEquals(2.5f, state.preferredIncrementKg, 0f)
         assertEquals(2.5f, state.originalPreferredIncrementKg, 0f)
+    }
+
+    @Test
+    fun `loading a two-primary exercise keeps the second primary out of the secondaries`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.BACK)
+        )
+
+        viewModel.loadExercise(5L)
+
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.BACK, state.primaryMuscle)
+        assertEquals(listOf(MuscleGroup.HAMSTRINGS), state.extraPrimaryMuscles)
+        assertEquals(setOf(MuscleGroup.GLUTES), state.secondaryMuscles)
+    }
+
+    @Test
+    fun `saving a two-primary exercise keeps both primary muscles`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = listOf(MuscleGroup.GLUTES)
+        )
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
+        viewModel.loadExercise(5L)
+
+        viewModel.saveExercise()
+
+        assertEquals(
+            listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            captured.captured.primaryMuscles
+        )
+        assertEquals(listOf(MuscleGroup.GLUTES), captured.captured.secondaryMuscles)
+    }
+
+    @Test
+    fun `tapping the second primary muscle deselects it instead of adding a secondary`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = emptyList()
+        )
+        viewModel.loadExercise(5L)
+
+        viewModel.toggleMuscle(MuscleGroup.HAMSTRINGS)
+
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.BACK, state.primaryMuscle)
+        assertTrue(state.extraPrimaryMuscles.isEmpty())
+        assertTrue(state.secondaryMuscles.isEmpty())
+    }
+
+    @Test
+    fun `changing the primary muscle drops the secondary primaries`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = emptyList()
+        )
+        viewModel.loadExercise(5L)
+
+        viewModel.setPrimaryMuscle(MuscleGroup.QUADS)
+
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.QUADS, state.primaryMuscle)
+        assertTrue(state.extraPrimaryMuscles.isEmpty())
     }
 
     @Test
@@ -200,6 +266,38 @@ class EditExerciseViewModelTest {
         viewModel.setEquipment(EquipmentType.CABLE)
 
         assertEquals("Gym80", viewModel.uiState.value.brand)
+    }
+
+    @Test
+    fun `switching away from machine clears the brand and warns about it`() {
+        viewModel.setEquipment(EquipmentType.MACHINE)
+        viewModel.setBrand("Hammer Strength")
+
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        val state = viewModel.uiState.value
+        assertEquals("", state.brand)
+        assertNotNull(state.noticeMessage)
+    }
+
+    @Test
+    fun `clearing an empty brand does not warn`() {
+        viewModel.setEquipment(EquipmentType.MACHINE)
+
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        assertNull(viewModel.uiState.value.noticeMessage)
+    }
+
+    @Test
+    fun `consuming the brand notice clears it`() {
+        viewModel.setEquipment(EquipmentType.MACHINE)
+        viewModel.setBrand("Hammer Strength")
+        viewModel.setEquipment(EquipmentType.BARBELL)
+
+        viewModel.consumeNotice()
+
+        assertNull(viewModel.uiState.value.noticeMessage)
     }
 
     @Test

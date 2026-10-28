@@ -4,6 +4,7 @@ import android.util.Log
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionStrategy
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
@@ -69,8 +70,10 @@ internal fun WorkoutSessionState.withOptimisticSetUpdate(
         exerciseWithSets.exercise.workoutId,
         exerciseWithSets.exercise.exerciseId
     )
-    val currentBest =
-        finalSets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
+    // Same validity rule as the stored record, or a 15-rep e1RM would claim a PR (#78).
+    val currentBest = finalSets
+        .filter { it.isCompleted && OneRMCalculator.isReliableSet(it.weight, it.reps) }
+        .maxOfOrNull { it.estimated1RM } ?: 0.0
     val newExercises = page.exercises.map { ex ->
         if (ex.exercise.id != exerciseWithSets.exercise.id) ex
         else {

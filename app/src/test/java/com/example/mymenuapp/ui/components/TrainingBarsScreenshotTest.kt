@@ -212,7 +212,7 @@ class TrainingBarsScreenshotTest {
     }
 
     @Test
-    fun `empty day names the planned workout in the log action`() {
+    fun `empty day names the planned workout in the subtitle, not on the action`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -231,8 +231,11 @@ class TrainingBarsScreenshotTest {
             }
         }
 
-        compose.onNodeWithText("Log Legs A").assertExists()
-        compose.onNodeWithText("Log it now").assertDoesNotExist()
+        // R4:UX-002: den planlagte dag nævnes i underteksten; handlingen må ikke love en anden
+        // dags skabelon ("Log Legs A" oprettede dagens pas på den forkerte dato).
+        compose.onNodeWithText("Legs A was planned for this day. No sets were recorded.").assertExists()
+        compose.onNodeWithText("Log Legs A").assertDoesNotExist()
+        compose.onNodeWithText("Log it now").assertExists()
     }
 
     @Test
@@ -281,7 +284,6 @@ class TrainingBarsScreenshotTest {
                 secondsRemaining = 102,
                 selectedDuration = 150,
                 onPresetSelected = {},
-                onSub30 = {},
                 onAdd30 = {},
                 onSkip = {}
             )

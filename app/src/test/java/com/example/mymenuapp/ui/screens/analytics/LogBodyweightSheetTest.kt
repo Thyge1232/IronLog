@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -24,14 +25,22 @@ class LogBodyweightSheetTest {
     private val today = LocalDate.of(2026, 10, 20)
 
     private fun showSheet(
-        latestBodyweight: Float? = 82.4f,
-        onSave: (Double, LocalDate) -> Unit = { _, _ -> }
+        latestKg: Double? = 82.4,
+        existingKg: Double? = null,
+        isResolving: Boolean = false,
+        date: LocalDate = today,
+        onDateChange: (Int) -> Unit = {},
+        onSave: (Double) -> Unit = { _ -> }
     ) {
         compose.setContent {
             IronLogTheme {
                 LogBodyweightSheet(
-                    latestBodyweight = latestBodyweight,
+                    date = date,
                     today = today,
+                    existingKg = existingKg,
+                    latestKg = latestKg,
+                    isResolving = isResolving,
+                    onDateChange = onDateChange,
                     onDismiss = {},
                     onSave = onSave
                 )
@@ -53,6 +62,49 @@ class LogBodyweightSheetTest {
     }
 
     @Test
+    fun `a logged day shows its own weigh-in instead of the neutral start`() {
+        showSheet(existingKg = 82.4)
+        compose.onNodeWithText("82.4").assertIsDisplayed()
+        compose.onNodeWithText("Logged 82.4 kg on this day").assertIsDisplayed()
+    }
+
+    @Test
+    fun `changing a logged weigh-in warns and asks before replacing it`() {
+        var saved: Double? = null
+        showSheet(existingKg = 82.4) { saved = it }
+
+        compose.onNodeWithContentDescription("Increase bodyweight by 1.0 kg").performClick()
+
+        compose.onNodeWithText("Saving replaces the 82.4 kg weigh-in already logged.")
+            .assertIsDisplayed()
+        compose.onNodeWithText("Overwrite").performClick()
+
+        assertEquals(83.4, saved ?: 0.0, 0.0001)
+    }
+
+    @Test
+    fun `next day is disabled on today`() {
+        showSheet()
+        compose.onNodeWithContentDescription("Next Day").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `save waits until the logged value is known`() {
+        showSheet(isResolving = true)
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `stepping back asks the view model for the earlier date`() {
+        var moved: Int? = null
+        showSheet(onDateChange = { moved = it })
+
+        compose.onNodeWithContentDescription("Previous Day").performClick()
+
+        assertEquals(-1, moved)
+    }
+
+    @Test
     fun `steppers use a true minus`() {
         showSheet()
         compose.onNodeWithText("−1.0").assertIsDisplayed()
@@ -63,7 +115,7 @@ class LogBodyweightSheetTest {
     @Test
     fun `save stores the stepped weight, not the last weigh-in`() {
         var saved: Double? = null
-        showSheet { weight, _ -> saved = weight }
+        showSheet { saved = it }
 
         compose.onNodeWithContentDescription("Increase bodyweight by 1.0 kg").performClick()
         compose.onNodeWithText("Save").performClick()
