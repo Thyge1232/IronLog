@@ -161,6 +161,22 @@ class WorkoutDaoTest {
     }
 
     @Test
+    fun `only the excluded workout is kept out of the personal record`() = runTest {
+        val earlier = workout(LocalDate.of(2026, 10, 20))
+        prSet(exercise(earlier, order = 1), reps = 5, weight = 100.0, estimated1RM = 116.7)
+        val current = workout(LocalDate.of(2026, 10, 21))
+        prSet(exercise(current, order = 1), reps = 3, weight = 140.0, estimated1RM = 154.0)
+
+        // Both reads are needed: the first pins that a higher PR exists in the data, so the second
+        // can only hold while the query excludes the current workout instead of everything.
+        val stored = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT, importCutoff).single()
+        val beforeCurrent = dao.getPersonalRecordsForExercises(listOf(1L), current, importCutoff).single()
+
+        assertEquals(154.0, stored.personalRecord, 0.001)
+        assertEquals(116.7, beforeCurrent.personalRecord, 0.001)
+    }
+
+    @Test
     fun `a workout with no completed sets still gets a row`() = runTest {
         val withExercises = workout(LocalDate.of(2026, 10, 20))
         set(exercise(withExercises, order = 1), volume = 900.0, isCompleted = false)
