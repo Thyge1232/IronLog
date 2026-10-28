@@ -4,6 +4,10 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.mymenuapp.data.local.migrations.MIGRATION_25_26
+import com.example.mymenuapp.data.local.migrations.MIGRATION_26_27
+import com.example.mymenuapp.data.local.migrations.MIGRATION_27_28
+import com.example.mymenuapp.data.local.migrations.MIGRATION_28_29
 import com.example.mymenuapp.data.local.migrations.MIGRATION_40_41
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,7 +36,7 @@ class MigrationTest {
     )
 
     /** Hele kæden; skema-eksporten springer 26–28 over, så kun start- og slutskema findes. */
-    @Ignore("[UMÅLT] Robolectrics SQLite er 3.32.2 og afviser MIGRATION_28_29's DROP COLUMN (kræver 3.35).")
+    @Ignore("[UMÅLT] 8-kæden fejler på exercise_equivalence (præeksisterende); 28->29 dækkes af theColumnDropFrom28To29KeepsRowsAndIdCounters.")
     @Test
     fun migratesFromTheOldestExportedSchemaToCurrent() {
         helper.createDatabase(TEST_DB, 8).close()
@@ -43,13 +47,23 @@ class MigrationTest {
     }
 
     /** Den realistiske opgraderingsvej for en nylig build. */
-    @Ignore("[UMÅLT] kæden 25→29 rammer samme DROP COLUMN, som Robolectrics SQLite 3.32.2 afviser.")
     @Test
     fun migratesFrom25ToCurrent() {
         helper.createDatabase(TEST_DB, 25).close()
 
         helper.runMigrationsAndValidate(
             TEST_DB, CURRENT_VERSION, true, *AppDatabase.ALL_MIGRATIONS
+        ).close()
+    }
+
+    /** 28 -> 29's eget skema, ikke kun slutskemaet: rebuilden skal matche 29.json pr. tabel. */
+    @Test
+    fun the28To29RebuildMatchesTheExported29Schema() {
+        helper.createDatabase(TEST_DB, 25).close()
+
+        helper.runMigrationsAndValidate(
+            TEST_DB, 29, true,
+            MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29
         ).close()
     }
 
@@ -276,6 +290,108 @@ class MigrationTest {
         assertEquals("the deleted id 3 would be handed out again", 3, migrated.sequenceOf("exercises"))
 
         migrated.close()
+    }
+
+    /** 28 -> 29 genopbygger fem tabeller; rækker og AUTOINCREMENT-tællere (seq > max(id)) skal overleve. */
+    @Test
+    fun theColumnDropFrom28To29KeepsRowsAndIdCounters() {
+        val db = helper.createDatabase(TEST_DB, 29)
+        db.execSQL("ALTER TABLE program_templates ADD COLUMN volumeProfile TEXT NOT NULL DEFAULT 'MEDIUM'")
+        db.execSQL("ALTER TABLE workout_day_templates ADD COLUMN volumeProfile TEXT NOT NULL DEFAULT 'MEDIUM'")
+        db.execSQL("ALTER TABLE exercise_slots ADD COLUMN tier TEXT")
+        db.execSQL("ALTER TABLE exercises ADD COLUMN tier TEXT NOT NULL DEFAULT 'TIER_3_ACCESSORY'")
+        db.execSQL("ALTER TABLE planned_exercises ADD COLUMN is_auto_prescribed INTEGER NOT NULL DEFAULT 1")
+        db.execSQL(
+            """
+            INSERT INTO planned_workouts (id, scheduledDate, programId, dayId, dayType, isCompleted, createdAt, updatedAt)
+            VALUES (1, '2026-01-01', 0, 0, NULL, 0, 0, 0)
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO program_templates (id, name, isActive, isDraft, blockType, currentWeek, weekInBlock, mesoName, progressionScheme, createdAt, volumeProfile)
+            VALUES (3, 'PPL', 1, 0, 'HYPERTROPHY', 1, 1, 'Block A', NULL, 0, 'HIGH')
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO workout_day_templates (id, programId, name, orderIndex, isRestDay, volumeProfile)
+            VALUES (5, 3, 'Push', 1, 0, 'MEDIUM')
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO exercises (id, name, primaryMuscles, secondaryMuscles, isCustom, parentId, equipment, notes, defaultCues, isDeleted, movementPattern, brand, preferredIncrementKg, sledWeightKg, tier)
+            VALUES (7, 'Flat Barbell Bench Press', 'CHEST', 'TRICEPS', 0, NULL, 'BARBELL', NULL, 'Bulldog grip', 0, 'HORIZONTAL_PUSH', 'TECHNOGYM', 2.5, 12.5, 'T1')
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO exercise_slots (id, workoutDayId, exerciseId, orderIndex, targetSets, targetReps, targetWeight, targetRpe, notes, progressionStrategyJson, progression_preset, tier)
+            VALUES (9, 5, 7, 1, 4, 8, 60.0, 8.0, 'slot note', NULL, 'BLOCK_DEFAULT', 'T1')
+            """.trimIndent()
+        )
+        db.execSQL(
+            """
+            INSERT INTO planned_exercises (id, exerciseId, workoutId, `order`, targetSets, targetReps, targetWeight, notes, createdAt, updatedAt, targetRpe, backoffPercentage, backoffSetCount, is_auto_prescribed)
+            VALUES (11, 7, 1, 1, 4, 8, 60.0, 'slot note', 0, 0, 8.0, 0.9, 1, 1)
+            """.trimIndent()
+        )
+        db.execSQL("UPDATE sqlite_sequence SET seq = 12 WHERE name = 'program_templates'")
+        db.execSQL("UPDATE sqlite_sequence SET seq = 14 WHERE name = 'workout_day_templates'")
+        db.execSQL("UPDATE sqlite_sequence SET seq = 21 WHERE name = 'exercise_slots'")
+        db.execSQL("UPDATE sqlite_sequence SET seq = 158 WHERE name = 'exercises'")
+        db.execSQL("UPDATE sqlite_sequence SET seq = 91 WHERE name = 'planned_exercises'")
+
+        MIGRATION_28_29.migrate(db)
+
+        val dropped = mapOf(
+            "program_templates" to listOf("volumeProfile"),
+            "workout_day_templates" to listOf("volumeProfile"),
+            "exercise_slots" to listOf("tier"),
+            "exercises" to listOf("tier"),
+            "planned_exercises" to listOf("is_auto_prescribed")
+        )
+        dropped.forEach { (table, columns) ->
+            val actual = db.columnsOf(table)
+            columns.forEach { column ->
+                assertTrue("$column survived the drop in $table", column !in actual)
+            }
+        }
+
+        db.query("SELECT name, mesoName FROM program_templates WHERE id = 3").use { c ->
+            assertTrue("the program template was lost in the rebuild", c.moveToFirst())
+            assertEquals("PPL", c.getString(0))
+            assertEquals("Block A", c.getString(1))
+        }
+        db.query("SELECT name FROM workout_day_templates WHERE id = 5").use { c ->
+            assertTrue("the workout day was lost in the rebuild", c.moveToFirst())
+            assertEquals("Push", c.getString(0))
+        }
+        db.query("SELECT name, brand, sledWeightKg FROM exercises WHERE id = 7").use { c ->
+            assertTrue("the exercise was lost in the rebuild", c.moveToFirst())
+            assertEquals("Flat Barbell Bench Press", c.getString(0))
+            assertEquals("TECHNOGYM", c.getString(1))
+            assertEquals(12.5, c.getDouble(2), 0.001)
+        }
+        db.query("SELECT targetWeight, notes FROM exercise_slots WHERE id = 9").use { c ->
+            assertTrue("the exercise slot was lost in the rebuild", c.moveToFirst())
+            assertEquals(60.0, c.getDouble(0), 0.001)
+            assertEquals("slot note", c.getString(1))
+        }
+        db.query("SELECT targetRpe, backoffSetCount FROM planned_exercises WHERE id = 11").use { c ->
+            assertTrue("the planned exercise was lost in the rebuild", c.moveToFirst())
+            assertEquals(8.0, c.getDouble(0), 0.001)
+            assertEquals(1, c.getInt(1))
+        }
+
+        assertEquals("program_templates id counter", 12, db.sequenceOf("program_templates"))
+        assertEquals("workout_day_templates id counter", 14, db.sequenceOf("workout_day_templates"))
+        assertEquals("exercise_slots id counter", 21, db.sequenceOf("exercise_slots"))
+        assertEquals("exercises id counter", 158, db.sequenceOf("exercises"))
+        assertEquals("planned_exercises id counter", 91, db.sequenceOf("planned_exercises"))
+
+        db.close()
     }
 
     /**
