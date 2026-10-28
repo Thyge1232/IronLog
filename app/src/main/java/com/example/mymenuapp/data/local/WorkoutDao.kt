@@ -12,6 +12,7 @@ import androidx.room.Update
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.data.repository.IMPORT_CUTOFF
 import com.example.mymenuapp.domain.OneRMCalculator
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -498,6 +499,8 @@ WHERE id = :id
     )
     suspend fun updateRpeAndEstimated1RM(id: Long, rpe: Float?, estimated1RM: Double, now: Long)
 
+    // Imported history was never "completed" here, so the latest-session lookup uses the same
+    // legacy exemption as the PR query, in both the date pick and the set read.
     @Query("""
 WITH latest_dates AS (
     SELECT pe.exerciseId, MAX(pw.scheduledDate) as maxDate
@@ -508,6 +511,7 @@ WITH latest_dates AS (
       AND pe.isDeleted = 0
       AND pe.exerciseId IN (:exerciseIds)
       AND pw.scheduledDate < :currentDate
+      AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
     GROUP BY pe.exerciseId
 )
 SELECT s.*, pe.exerciseId as exerciseTemplateId
@@ -518,9 +522,14 @@ JOIN latest_dates ld ON pe.exerciseId = ld.exerciseId AND pw.scheduledDate = ld.
 WHERE pe.exerciseId IN (:exerciseIds)
 AND s.isCompleted = 1
 AND pe.isDeleted = 0
+AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
 ORDER BY s.setNumber ASC
 """)
-    suspend fun getHistoryForExercises(exerciseIds: List<Long>, currentDate: LocalDate): List<SetInputWithTemplateId>
+    suspend fun getHistoryForExercises(
+        exerciseIds: List<Long>,
+        currentDate: LocalDate,
+        legacyCutoff: LocalDate = IMPORT_CUTOFF
+    ): List<SetInputWithTemplateId>
 
     data class SetInputWithTemplateId(
         @Embedded val setInput: SetInput,
@@ -538,11 +547,16 @@ ORDER BY s.setNumber ASC
         WHERE pw.scheduledDate BETWEEN :startDate AND :endDate 
           AND s.isCompleted = 1
           AND pe.isDeleted = 0
+          AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
         GROUP BY pw.scheduledDate
         ORDER BY pw.scheduledDate ASC
     """
     )
-    fun getDailyVolumeFlow(startDate: LocalDate, endDate: LocalDate): Flow<List<DailyVolume>>
+    fun getDailyVolumeFlow(
+        startDate: LocalDate,
+        endDate: LocalDate,
+        legacyCutoff: LocalDate = IMPORT_CUTOFF
+    ): Flow<List<DailyVolume>>
 
     @Query("""
         SELECT * FROM planned_workouts pw
@@ -643,13 +657,15 @@ ORDER BY s.setNumber ASC
     AND pe.isDeleted = 0
     AND pw.blockType = :blockType
     AND pw.id != :excludeWorkoutId
+    AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
     GROUP BY pe.exerciseId
 """)
     suspend fun getBlockPRsForExercises(
         exerciseIds: List<Long>,
         blockType: String,
         excludeWorkoutId: Long,
-        repCeiling: Int = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
+        repCeiling: Int = OneRMCalculator.E1RM_RELIABLE_REP_CEILING,
+        legacyCutoff: LocalDate = IMPORT_CUTOFF
     ): List<BlockPR>
 
     // Enkelt-øvelse variant (bruges i session-rapport)
@@ -664,11 +680,13 @@ ORDER BY s.setNumber ASC
     AND s.reps BETWEEN 1 AND :repCeiling
     AND pe.isDeleted = 0
     AND pw.blockType = :blockType
+    AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
 """)
     suspend fun getBlockPRForExercise(
         exerciseId: Long,
         blockType: String,
-        repCeiling: Int = OneRMCalculator.E1RM_RELIABLE_REP_CEILING
+        repCeiling: Int = OneRMCalculator.E1RM_RELIABLE_REP_CEILING,
+        legacyCutoff: LocalDate = IMPORT_CUTOFF
     ): Double?
 
 
