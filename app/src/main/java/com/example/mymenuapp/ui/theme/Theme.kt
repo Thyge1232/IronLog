@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -268,6 +269,10 @@ val IronLogDataLabel: TextStyle
 
 val IronLogSheetSubtitle: TextStyle
     @Composable get() = MaterialTheme.typography.bodyMedium
+
+// TextAutoSize-gulve: samme pixels ved fontScale 1,0/1,3/2,0 — rå sp hører kun til her.
+val IronLogAutoSizeFloorTitle: TextUnit = 12.sp
+val IronLogAutoSizeFloorMeta: TextUnit = 11.sp
 
 // Tre funktionelle radietrin: gruppe 16, handling 12, input 8 (DESIGN.md §Spacing & radius).
 val GroupShape = RoundedCornerShape(16.dp)
