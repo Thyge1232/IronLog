@@ -128,6 +128,7 @@ internal class SetUpdatePersistence(
                     val existing = resolvedBackoffIds[BackoffKey(date, setId)]
                     val resolvedId = existing?.await() ?: setId
                     if (resolvedId > 0) {
+                        if (resolvedId != setId) onSetIdReplaced(setId, resolvedId)
                         loggingRepository.updateSetAtomically(resolvedId, weight, reps, rpe)
                     }
                 } else {
