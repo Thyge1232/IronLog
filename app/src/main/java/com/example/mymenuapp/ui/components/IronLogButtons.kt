@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -102,7 +101,6 @@ internal fun IronLogPrimaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight(650),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
@@ -165,7 +163,6 @@ internal fun IronLogTertiaryButton(
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight(650),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Visible,
@@ -251,8 +248,7 @@ internal fun IronLogSecondaryButton(
         // labelLarge, not labelMedium: 12sp mono made action labels read as data tags.
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight(650)
+            style = MaterialTheme.typography.labelLarge
         )
     }
 }
