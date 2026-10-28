@@ -111,6 +111,15 @@ Målt 2026-10-28 på `HEAD 33a2a904` (+ Orkestratorens ucommittede port-fix). Ki
 - RPE adherence/opvarmning: falsk præmis — skemaet har ingen opvarmningsmarkering.
 - `labelSmall` på PostSessionFlash: `DESIGN.md:243` tillader både `labelMedium` og `labelSmall`; ingen ændring.
 
-## 4. Næste handling
+## 4. Status 2026-10-28 (Orkestratoren)
+
+- [LUKKET 2026-10-28 — `885f1917`] T1 GRID-gaten scanner nu `app/src/test/**/screenshots/` og `designRulesRatchetSelfTest` er wired i `verifyDesign`.
+- [LUKKET 2026-10-28 — `d7f136a3`, `0416188d`] T2 eksportens tal (7-dages spand, Today-tal i preview, næste-pas uden 120-dages loft).
+- [LUKKET 2026-10-28 — `905a33fa`] T3 RPE-loft på skrivestien + én auto-udvidelse.
+- [LUKKET 2026-10-28 — `f2327ede`] T4 recreate beholder dialoger, synlig share-fejl, notice én gang.
+- [LUKKET 2026-10-28 — `10c53451`] T6 tre DAO-tests med mutationsbevis.
+- [ÅBEN] T5, T7, T8, T9, T10 — startes efter næste golden-batch.
+
+## 5. Næste handling
 
 Opret `bash tools/new-worktree.sh p3-grid` (gren `agents/p3-grid` fra `redesign`), brief til Flash efter `SKABELONER.md` §1 med T1's fire felter, og start T2-T6 som fem parallelle worktrees, når T1 er grøn.
