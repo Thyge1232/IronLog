@@ -799,9 +799,13 @@ class WorkoutSessionViewModel @Inject constructor(
     fun onContextSub() = input.onContextSub()
 
     fun onNumpadNext(date: LocalDate) {
-        // Owner #76: Next on RPE is the log action; the set it names is ticked like the row's check.
-        val setToLog = input.onNumpadNext(date)
-        if (setToLog != null) toggleSetCompleted(setToLog, isCompleted = true, date = date)
+        // Owner #76/#78: Next on RPE is the log action — never a second log of a set already logged.
+        val setToLog = input.onNumpadNext(date) ?: return
+        val page = _state.value.pageCache[date]
+        val alreadyLogged = page != null && page.exercises.any { ex ->
+            ex.sets.any { it.id == setToLog && it.isCompleted }
+        }
+        if (!alreadyLogged) toggleSetCompleted(setToLog, isCompleted = true, date = date)
     }
 
     fun onNumpadKey(key: String) = input.onNumpadKey(key)

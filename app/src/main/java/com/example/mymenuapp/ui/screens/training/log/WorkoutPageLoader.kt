@@ -8,6 +8,7 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.formatRpe
@@ -151,7 +152,10 @@ class DefaultWorkoutPageLoader @Inject constructor(
             val sets = setsMap[ex.id] ?: emptyList()
             val history = db.histSnapshot[ex.exerciseId] ?: emptyList()
             val historicalBest = db.prSnapshot[ex.exerciseId] ?: 0.0
-            val currentBest = sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
+            // Same validity rule as the stored record, or a 15-rep e1RM would claim a PR (#78).
+            val currentBest = sets
+                .filter { it.isCompleted && OneRMCalculator.isReliableSet(it.weight, it.reps) }
+                .maxOfOrNull { it.estimated1RM } ?: 0.0
 
             val parsedStrategy = parseStrategy(ex.progressionStrategyJson)
                 ?: fallbackStrategy(ex)
