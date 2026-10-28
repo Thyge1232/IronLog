@@ -799,6 +799,108 @@ class WorkoutSessionViewModelTest {
         coVerify { loggingRepository.updateSetCompleted(1000L, true) }
     }
 
+    @Test
+    fun `Next on RPE for an already-logged set does not log it again`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(sets = listOf(testSet(id = 1000L, isCompleted = true)))
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+
+        val logged = viewModel.state.value.pageCache[day]!!.exercises.single().sets.single()
+        assertEquals("only the re-log is skipped; a new RPE is still committed", 9.5f, logged.rpe)
+        coVerify { loggingRepository.updateSetAtomically(1000L, any(), any(), 9.5f) }
+        coVerify(exactly = 0) { loggingRepository.updateSetCompleted(any(), any()) }
+        assertFalse(
+            "re-logging the last set must not offer the survey again",
+            viewModel.state.value.showSurvey
+        )
+    }
+
+    @Test
+    fun `Next on RPE for an already-logged top set creates no new backoffs`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, isCompleted = true),
+                            testSet(id = 1001L, setNumber = 2, isCompleted = true)
+                        ),
+                        strategy = ProgressionStrategy.RpeAuto(
+                            backoffPercentage = 0.85f, backoffSetCount = 2
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+
+        coVerify(exactly = 0) { loggingRepository.addSetToExerciseAndReturnId(any(), any()) }
+        assertFalse(viewModel.state.value.showSurvey)
+    }
+
+    @Test
+    fun `editing the RPE of a 15-rep set does not make it a session PR`() {
+        // With Next skipping the re-log, this optimistic update is the only meta refresh left;
+        // it must judge the session by the same ceiling as the stored record (#78).
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, weight = 200.0, reps = 15, isCompleted = true)
+                        )
+                    )
+                )
+            )
+        )
+        pageLoader.caches.putPersonalRecords(1L, mapOf(10L to 100.0))
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        assertFalse(
+            "the fixture starts out without the flag",
+            viewModel.state.value.pageCache[day]!!.exercises.single().isPrInSession
+        )
+
+        viewModel.setActiveInput(
+            exerciseId = 100L, setId = 1000L, type = AdjustType.RPE, initialValue = "9.5"
+        )
+        viewModel.onNumpadNext(day)
+        settle()
+
+        assertFalse(
+            "a 15-rep e1RM must not out-claim the 12-rep-capped record",
+            viewModel.state.value.pageCache[day]!!.exercises.single().isPrInSession
+        )
+    }
+
     // ── swap keeps the program's prescription (#R3:LOGIC-008a) ───────
 
     @Test

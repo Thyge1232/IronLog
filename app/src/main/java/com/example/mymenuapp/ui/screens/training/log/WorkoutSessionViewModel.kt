@@ -799,9 +799,13 @@ class WorkoutSessionViewModel @Inject constructor(
     fun onContextSub() = input.onContextSub()
 
     fun onNumpadNext(date: LocalDate) {
-        // Owner #76: Next on RPE is the log action; the set it names is ticked like the row's check.
-        val setToLog = input.onNumpadNext(date)
-        if (setToLog != null) toggleSetCompleted(setToLog, isCompleted = true, date = date)
+        // Owner #76/#78: Next on RPE is the log action — never a second log of a set already logged.
+        val setToLog = input.onNumpadNext(date) ?: return
+        val page = _state.value.pageCache[date]
+        val alreadyLogged = page != null && page.exercises.any { ex ->
+            ex.sets.any { it.id == setToLog && it.isCompleted }
+        }
+        if (!alreadyLogged) toggleSetCompleted(setToLog, isCompleted = true, date = date)
     }
 
     fun onNumpadKey(key: String) = input.onNumpadKey(key)
@@ -1386,17 +1390,6 @@ class WorkoutSessionViewModel @Inject constructor(
             }
         }
     }
-
-    internal fun computeToggleMutation(
-        page: WorkoutPageState,
-        setId: Long,
-        isCompleted: Boolean,
-        activeFocusTarget: FocusTarget?,
-        now: Long = System.currentTimeMillis(),
-        findNextTarget: (WorkoutPageState, Long, Long) -> FocusTarget?
-    ): ToggleMutation = computeToggleMutationFor(
-        page, setId, isCompleted, activeFocusTarget, now, findNextTarget
-    )
 
     private fun pruneSupportCaches() {
         if (pageJobs.values.any { it.isActive }) return

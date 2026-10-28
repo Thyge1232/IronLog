@@ -33,12 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * The heart of set logging: given a page of exercises, what changes when a set is ticked
- * or un-ticked. `computeToggleMutation` is deliberately pure — it takes the page as a
- * parameter and returns a description of the change rather than mutating anything — so
- * this needs no database, no Room, and no page cache.
- */
+/** What a tick or un-tick changes on a page; `computeToggleMutationFor` is pure, so no DB is needed. */
 class ComputeToggleMutationTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -142,7 +137,7 @@ class ComputeToggleMutationTest {
         setId: Long,
         isCompleted: Boolean,
         now: Long = FIXED_NOW
-    ) = viewModel.computeToggleMutation(
+    ) = computeToggleMutationFor(
         page, setId, isCompleted, null, now
     ) { _, _, _ -> null }
 
@@ -153,16 +148,7 @@ class ComputeToggleMutationTest {
 
     // ── the set's timestamp ─────────────────────────────────────────
     //
-    // These exist because of a real session on 2026-08-10. The post-session report claimed
-    // 35 minutes for a workout that ran 18:47 → 19:53. `WorkoutDao.updateCompleted` writes a
-    // fresh `updatedAt` to the ROW, but the in-memory copy kept the value read at page load —
-    // and `AnalyticsCalculator` derives the session's end anchor from the in-memory objects.
-    // The page had been reloaded mid-session, so the stale value was 19:22:47, the exact
-    // moment the report truncated the workout at.
-    //
-    // It normally hid: with no reload, every set carries its creation timestamp, which is
-    // EARLIER than the session start, so `lastLoggedAt >= startAnchor` fails and the duration
-    // silently falls back to the wall clock — the right answer for the wrong reason.
+    // The in-memory `updatedAt` is the report's end anchor; it must equal the row's instant.
 
     @Test
     fun `completing a set stamps it with the same instant the row is given`() {
@@ -472,6 +458,21 @@ class ComputeToggleMutationTest {
         assertFalse(result.exercises.single().isPrInSession)
     }
 
+    @Test
+    fun `a 15-rep set with the higher e1RM is not a session PR`() {
+        // Above the reliable ceiling the e1RM drifts, so it cannot be compared to the record.
+        val p = page(
+            exerciseWithSets(
+                sets = listOf(set(10L, 1, weight = 200.0, reps = 15)),
+                historicalBest1RM = 100.0
+            )
+        )
+
+        val result = toggle(p, setId = 10L, isCompleted = true)
+
+        assertFalse(result.exercises.single().isPrInSession)
+    }
+
     // ── focus advance ───────────────────────────────────────────────
 
     @Test
@@ -479,7 +480,7 @@ class ComputeToggleMutationTest {
         val p = page(exerciseWithSets(sets = listOf(set(10L, 1), set(11L, 2))))
         val expected = FocusTarget(exerciseId = 1L, setNumber = 2)
 
-        val result = viewModel.computeToggleMutation(p, 10L, true, null) { updatedPage, _, _ ->
+        val result = computeToggleMutationFor(p, 10L, true, null) { updatedPage, _, _ ->
             // The finder must see the just-completed state, not the stale page — otherwise
             // it would hand focus straight back to the set that was just ticked.
             assertTrue(updatedPage.exercises.single().sets.first { it.id == 10L }.isCompleted)
@@ -500,11 +501,7 @@ class ComputeToggleMutationTest {
 
     // ── seeding the focus target (LX1) ──────────────────────────────
     //
-    // The marker used to exist only as a consequence of a toggle, so a session nobody had
-    // touched yet had no focused row: the filled primary check the grid is built around was
-    // absent exactly when the lifter had done nothing. `firstIncompleteTarget` is what fills
-    // that gap, and it is NOT `findNextTarget` — that one answers "what comes after the set
-    // just ticked" and so skips everything before it.
+    // Filled by `firstIncompleteTarget`, not `findNextTarget`, which skips earlier sets.
 
     @Test
     fun `an untouched page seeds the marker on its very first set`() {
@@ -586,11 +583,7 @@ class ComputeToggleMutationTest {
 
     // ── keeping the marker honest (LX10) ────────────────────────────
     //
-    // Seeding alone was not enough. `computeToggleMutation` returns a null focus target when
-    // a set is UN-ticked, so the marker disappeared and the original seed — which only fired
-    // while the target was null AND the exercise count changed — never brought it back. The
-    // seed is now driven by whether the target still names an open set, which also covers a
-    // target left pointing at an exercise that was swapped or deleted.
+    // Re-seeding keys off whether the target still names an open set, not off a null target.
 
     @Test
     fun `un-ticking a set clears the focus target, which is what the seed has to notice`() {
