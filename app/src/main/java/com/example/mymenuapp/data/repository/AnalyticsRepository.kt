@@ -1,7 +1,9 @@
 package com.example.mymenuapp.data.repository
 
 import androidx.compose.runtime.Immutable
+import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AnalyticsDao
+import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.local.DailyRawSet
 import com.example.mymenuapp.data.local.ExerciseAggregate
@@ -54,6 +56,7 @@ data class MuscleVolumeStats(
 class AnalyticsRepository @Inject constructor(
     private val analyticsDao: AnalyticsDao,
     private val workoutDao: WorkoutDao,
+    private val db: AppDatabase,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) {
 
@@ -225,23 +228,29 @@ class AnalyticsRepository @Inject constructor(
             ?.let { BodyweightReading(it.scheduledDate, it.bodyweightKg.toFloat()) }
     }
 
-    /** A weigh-in is never a completed session: logging one may create an unfinished REST row. */
-    suspend fun logBodyweight(date: LocalDate, weightKg: Double) = withContext(ioDispatcher) {
-        // The sheet stops its date arrow at today; a direct call must not write the future either.
-        if (!date.isAfter(LocalDate.now())) {
-            val existing = workoutDao.getAnyWorkoutForDate(date)
-            if (existing != null) {
-                workoutDao.updateBodyweight(existing.id, weightKg)
-            } else {
-                val newWorkout = PlannedWorkout(
-                    scheduledDate = date,
-                    bodyweightKg = weightKg,
-                    isCompleted = false,
-                    programId = 0L,
-                    dayId = 0L,
-                    dayType = "REST"
-                )
-                workoutDao.insertWorkout(newWorkout)
+    /** A weigh-in is never a completed session: logging one may create an unfinished REST row.
+     *  The lookup and the write share one transaction, so two weigh-ins for the same day cannot
+     *  both read "no workout" and insert a row each. */
+    suspend fun logBodyweight(date: LocalDate, weightKg: Double) {
+        withContext(ioDispatcher) {
+            // The sheet stops its date arrow at today; a direct call must not write the future either.
+            if (date.isAfter(LocalDate.now())) return@withContext
+            db.withTransaction {
+                val existing = workoutDao.getAnyWorkoutForDate(date)
+                if (existing != null) {
+                    workoutDao.updateBodyweight(existing.id, weightKg)
+                } else {
+                    workoutDao.insertWorkout(
+                        PlannedWorkout(
+                            scheduledDate = date,
+                            bodyweightKg = weightKg,
+                            isCompleted = false,
+                            programId = 0L,
+                            dayId = 0L,
+                            dayType = "REST"
+                        )
+                    )
+                }
             }
         }
     }

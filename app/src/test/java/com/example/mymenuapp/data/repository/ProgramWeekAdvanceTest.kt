@@ -100,7 +100,7 @@ class ProgramWeekAdvanceTest {
         workoutDao = db.workoutDao()
         val dispatcher = UnconfinedTestDispatcher()
         repository = ProgramRepository(programDao, workoutDao, db, json, dispatcher)
-        analyticsRepository = AnalyticsRepository(db.analyticsDao(), workoutDao, dispatcher)
+        analyticsRepository = AnalyticsRepository(db.analyticsDao(), workoutDao, db, dispatcher)
 
         programId = programDao.insertProgram(
             ProgramTemplate(
