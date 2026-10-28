@@ -123,13 +123,14 @@ internal fun backoffTargetSuffix(strategy: ProgressionStrategy?): String? {
 }
 
 // Only BLOCK_DEFAULT bends to the week; CUSTOM and named presets are the lifter's choice (rule 24).
+// A NULL column is BLOCK_DEFAULT too, or a legacy slot would keep last week's RPE.
 internal fun adjustStrategyForBlock(
     strategy: ProgressionStrategy.RpeAuto,
     periodization: ProgramPeriodization?,
-    preset: ProgressionPreset
+    preset: ProgressionPreset?
 ): ProgressionStrategy.RpeAuto {
-    if (periodization == null || preset == ProgressionPreset.CUSTOM) return strategy
-    if (preset != ProgressionPreset.BLOCK_DEFAULT) return strategy
+    if (periodization == null) return strategy
+    if (preset != null && preset != ProgressionPreset.BLOCK_DEFAULT) return strategy
     val config = periodization.weekConfig
     return strategy.copy(
         targetRpe = config.baseRpe,

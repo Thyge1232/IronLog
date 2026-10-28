@@ -72,7 +72,10 @@ class AiExportNextSessionTest {
     @Test
     fun `a computed weight without reps and rpe does not become the target`() {
         val display = resolveNextSessionTarget(
-            slot = slot.copy(progressionStrategyJson = strategyJson),
+            slot = slot.copy(
+                progressionStrategyJson = strategyJson,
+                progressionPreset = "CUSTOM"
+            ),
             planned = planned(nextWeight = 105.0),
             periodization = periodization(),
             jsonParser = json
@@ -119,7 +122,10 @@ class AiExportNextSessionTest {
             """{"targetRpe":8.0,"targetReps":5,"backoffPercentage":0.85,"backoffSetCount":0,"smallestIncrementKg":2.5}"""
 
         val display = resolveNextSessionTarget(
-            slot = slot.copy(progressionStrategyJson = legacyJson),
+            slot = slot.copy(
+                progressionStrategyJson = legacyJson,
+                progressionPreset = "CUSTOM"
+            ),
             planned = null,
             periodization = periodization(),
             jsonParser = json

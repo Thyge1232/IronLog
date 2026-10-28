@@ -761,7 +761,7 @@ class ProgramBuilderViewModel @Inject constructor(
                     exerciseRepository.getExercisesByIds(allExerciseIds).associateBy { it.id }
 
                 val dayDrafts = buildDayDrafts(
-                    daysWithSlots, exerciseMap, blockType, weekInBlock, json
+                    daysWithSlots, exerciseMap, blockType, weekInBlock
                 )
 
                 _uiState.update { state ->

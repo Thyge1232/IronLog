@@ -33,8 +33,7 @@ class ProgramBuilderWeightInputTest {
             listOf(storedSlot(1_000.0)),
             emptyMap(),
             BlockType.ACCUMULATION,
-            1,
-            json
+            1
         ).first().exercises.first()
 
         assertEquals("1000", draft.weight)
@@ -47,8 +46,7 @@ class ProgramBuilderWeightInputTest {
             listOf(storedSlot(1_002.5)),
             emptyMap(),
             BlockType.ACCUMULATION,
-            1,
-            json
+            1
         ).first().exercises.first()
 
         assertEquals("1002.5", draft.weight)

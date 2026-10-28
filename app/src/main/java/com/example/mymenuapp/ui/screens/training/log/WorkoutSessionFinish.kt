@@ -10,11 +10,10 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.AnalyticsCalculator
-import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.LoggedSetData
 import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
-import com.example.mymenuapp.ui.screens.training.program.create.resolveProgressionPreset
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -145,13 +144,8 @@ internal class WorkoutSessionFinish(
                                             }.getOrNull()
                                         }
                                     }
-                            val parsedPreset = resolveProgressionPreset(
-                                jsonParser = jsonParser,
-                                storedPreset = rel.exercise.progressionPreset,
-                                strategyJson = rel.exercise.progressionStrategyJson,
-                                blockType = periodization?.blockType ?: BlockType.ACCUMULATION,
-                                weekInBlock = periodization?.weekInBlock ?: 1
-                            )
+                            val parsedPreset =
+                                ProgressionPreset.fromStored(rel.exercise.progressionPreset)
                             val activeStrategy = (parsedStrategy as? ProgressionStrategy.RpeAuto)?.let {
                                 adjustStrategyForBlock(it, periodization, parsedPreset)
                             } ?: parsedStrategy
@@ -249,13 +243,7 @@ internal class WorkoutSessionFinish(
 
                             is ProgressionStrategy.RpeAuto -> {
                                 // Same resolution as the display path, so shown and judged targets cannot drift.
-                                val preset = resolveProgressionPreset(
-                                    jsonParser = jsonParser,
-                                    storedPreset = exercise.progressionPreset,
-                                    strategyJson = exercise.progressionStrategyJson,
-                                    blockType = periodization?.blockType ?: BlockType.ACCUMULATION,
-                                    weekInBlock = periodization?.weekInBlock ?: 1
-                                )
+                                val preset = ProgressionPreset.fromStored(exercise.progressionPreset)
 
                                 val adjustedStrategy = adjustStrategyForBlock(
                                     rpeStrategy, periodization, preset

@@ -7,13 +7,12 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
-import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.screens.training.program.create.resolveProgressionPreset
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
@@ -160,13 +159,7 @@ class DefaultWorkoutPageLoader @Inject constructor(
             val parsedStrategy = parseStrategy(ex.progressionStrategyJson)
                 ?: fallbackStrategy(ex)
 
-            val parsedPreset = resolveProgressionPreset(
-                jsonParser = jsonParser,
-                storedPreset = ex.progressionPreset,
-                strategyJson = ex.progressionStrategyJson,
-                blockType = periodization?.blockType ?: BlockType.ACCUMULATION,
-                weekInBlock = periodization?.weekInBlock ?: 1
-            )
+            val parsedPreset = ProgressionPreset.fromStored(ex.progressionPreset)
 
             val activeStrategy = (parsedStrategy as? ProgressionStrategy.RpeAuto)?.let {
                 adjustStrategyForBlock(it, periodization, parsedPreset)
