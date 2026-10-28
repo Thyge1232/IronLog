@@ -292,10 +292,7 @@ class ExerciseLibraryViewModel @Inject constructor(
         )
 }
 
-/**
- * Gruppen en øvelse vises under: det aktive muskel-filter vinder, ellers den første primære.
- * Ellers ville et GLUTES-filter vise en QUADS+GLUTES-øvelse under QUADS.
- */
+/** Aktivt muskel-filter vinder, ellers første primære; ellers ville GLUTES vise en QUADS+GLUTES-øvelse under QUADS. */
 private fun ExerciseWithMeta.libraryGroup(activeMuscle: MuscleGroup?): MuscleGroup =
     activeMuscle?.takeIf { exercise.primaryMuscles.contains(it) }
         ?: exercise.primaryMuscles.firstOrNull()
