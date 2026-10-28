@@ -494,10 +494,28 @@ class EditExerciseViewModelTest {
         assertEquals("Gym80", restored.brand)
         assertEquals(5f, restored.preferredIncrementKg, 0f)
         assertTrue(restored.isDirty)
+        assertFalse(restored.originalIsCustom)
 
         recreated.loadExercise(5L)
 
         assertEquals("My Bench", recreated.uiState.value.name)
         coVerify(exactly = 1) { exerciseRepository.getExerciseById(5L) }
+    }
+
+    @Test
+    fun `a two-primary exercise keeps its extra primary across recreation`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = listOf(MuscleGroup.GLUTES)
+        )
+        val first = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+        first.loadExercise(5L)
+
+        val recreated = EditExerciseViewModel(exerciseRepository, savedStateHandle)
+
+        val restored = recreated.uiState.value
+        assertEquals(MuscleGroup.BACK, restored.primaryMuscle)
+        assertEquals(listOf(MuscleGroup.HAMSTRINGS), restored.extraPrimaryMuscles)
+        assertEquals(setOf(MuscleGroup.GLUTES), restored.secondaryMuscles)
     }
 }
