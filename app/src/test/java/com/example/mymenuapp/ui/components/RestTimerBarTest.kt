@@ -31,7 +31,6 @@ class RestTimerBarTest {
                         secondsRemaining = 102,
                         selectedDuration = 150,
                         onPresetSelected = {},
-                        onSub30 = {},
                         onAdd30 = {},
                         onSkip = {}
                     )
@@ -41,15 +40,15 @@ class RestTimerBarTest {
     }
 
     @Test
-    fun `minus 30 og plus 30 har samme hoejde og er klikbare`() {
+    fun `tidsknappen og plus 30 har samme hoejde og er klikbare`() {
         show()
 
-        val minus = compose.onNodeWithText("−30").assertHeightIsAtLeast(56.dp).assertHasClickAction()
+        val time = compose.onNodeWithText("2:30 ▾").assertHeightIsAtLeast(56.dp).assertHasClickAction()
         val plus = compose.onNodeWithText("+30").assertHeightIsAtLeast(56.dp).assertHasClickAction()
 
         assertEquals(
-            "−30 og +30 skal have samme hoejde (DESIGN.md:247)",
-            minus.fetchSemanticsNode().size.height,
+            "Tidsknappen og +30 skal have samme hoejde (DESIGN.md:278)",
+            time.fetchSemanticsNode().size.height,
             plus.fetchSemanticsNode().size.height
         )
     }
