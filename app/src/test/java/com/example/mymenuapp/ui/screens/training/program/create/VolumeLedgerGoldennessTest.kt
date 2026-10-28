@@ -108,7 +108,7 @@ class VolumeLedgerGoldennessTest {
     @Test
     fun `band edges follow the domain band - K2 adopted`() {
         // Baseline 16 × ACC uge 1 (×1.10) → target 18. Legacy's eksakte tærskel dømte p=14
-        // UNDER (−22 %); domæne-båndet (14..22) er floor/ceil-inklusivt → IN_BAND. Plan 15 (#76).
+        // UNDER (−22 %); domæne-båndet (14..22) er floor/ceil-inklusivt → IN_BAND.
         // Migrationen ER adoptionen: arket aflæser nu domænet (K2-pinnet, ejer-bekræftet).
         val week = CyclePlan.cycle.first()
         val summary = buildVolumeSummary(

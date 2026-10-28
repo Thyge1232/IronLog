@@ -85,30 +85,30 @@ class PlannedVolumeCalculatorTest {
         val expected = Math.round(25 * week.multiplier * 0.86f)
         assertEquals(24, expected)                      // 23.65 → 24 (ikke 23)
         assertEquals(expected, row.chain.target)
-        assertEquals(9, row.planned)                    // 8 sæt × 1.10 → 9 (#76)
+        assertEquals(8, row.planned)                    // uskaleret: de 8 deklarerede sæt
     }
 
     @Test
-    fun `the block multiplier scales the planned sets like the target`() {
+    fun `the plan stays unscaled while the target follows the block multiplier`() {
         val inp = inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.CHEST), sets = 4)))
         val week1 = ledger(inp, week = CycleWeek(0, BlockType.ACCUMULATION, 1, 1.10f, 7.5f))
             .first { it.muscle == MuscleGroup.CHEST }
         val week3 = ledger(inp, week = CycleWeek(2, BlockType.ACCUMULATION, 3, 1.40f, 7.5f))
             .first { it.muscle == MuscleGroup.CHEST }
 
-        assertEquals(4, week1.planned)                  // round(4 × 1.10) = 4
-        assertEquals(6, week3.planned)                  // round(4 × 1.40) = 6
+        assertEquals(4, week1.planned)                  // Today genererer de 4 deklarerede sæt
+        assertEquals(4, week3.planned)                  // blokmultiplikatoren rammer kun målet
         assertEquals(9, week1.chain.target)             // round(8 × 1.10)
         assertEquals(11, week3.chain.target)            // round(8 × 1.40) = 11
     }
 
     @Test
-    fun `planned sets never drop below one per exercise`() {
+    fun `a taper week does not zero a one-set slot`() {
         val inp = inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.QUADS), sets = 1)))
         val peakWeek2 = ledger(inp, week = CycleWeek(8, BlockType.PEAK, 2, 0.40f, 9.0f))
             .first { it.muscle == MuscleGroup.QUADS }
 
-        assertEquals(1, peakWeek2.planned)              // round(0.4) → 0, gulv 1
+        assertEquals(1, peakWeek2.planned)              // uskaleret: 1 deklareret sæt, også ved ×0.40
     }
 
     // ── T6: kreditering (D5) ─────────────────────────────────────────────────
@@ -177,7 +177,7 @@ class PlannedVolumeCalculatorTest {
     }
 
     @Test
-    fun `back-off slots are not scaled a second time by the block`() {
+    fun `back-off slots ignore the block multiplier`() {
         val strategy = json.encodeToString<ProgressionStrategy>(
             ProgressionStrategy.RpeAuto(targetRpe = 9f, backoffSetCount = 2, backoffPercentage = 0.85f)
         )
@@ -211,7 +211,7 @@ class PlannedVolumeCalculatorTest {
     @Test
     fun `an unparseable rpe counts rather than silently vanishing`() {
         val rows = ledger(inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.QUADS), sets = 5, rpe = ""))))
-        assertEquals(6, rows.first { it.muscle == MuscleGroup.QUADS }.planned)   // 5 × 1.10 → 6
+        assertEquals(5, rows.first { it.muscle == MuscleGroup.QUADS }.planned)   // uskaleret: 5 deklarerede sæt
     }
 
     @Test

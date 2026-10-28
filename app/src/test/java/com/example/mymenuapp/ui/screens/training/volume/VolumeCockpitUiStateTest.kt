@@ -63,7 +63,7 @@ class VolumeCockpitUiStateTest {
     }
 
     /** Baseline 10 × ACC u. 3 (×1.40) × 8-dages rotation (1.14) → target 16, bånd 12–20.
-     *  CHEST 16 → OK; QUADS 8 → −50 % UNDER (8 < båndets 12); BACK 0 → ZERO VOLUME. */
+     *  Planen er de uskalerede sæt: CHEST 16 → IN BAND; QUADS 8 → UNDER; BACK 0 → ZERO VOLUME. */
     private fun inputs(allHidden: Boolean = false, restDays: Int = 3) = ProgramVolumeInputs(
         days = (0..4).map { DayInput(it.toLong(), "Dag $it", it, false) },
         slots = listOf(
@@ -129,7 +129,7 @@ class VolumeCockpitUiStateTest {
         setContent(weekIndex = 0)
         // BACK har baseline 10 og target 13, men 0 planlagte sæt; kun CHEST og QUADS tæller.
         compose.onNodeWithText("24 / 26").assertIsDisplayed()
-        compose.onNodeWithText("24 / 100").assertDoesNotExist()
+        compose.onNodeWithText("24 / 39").assertDoesNotExist()
     }
 
     @Test

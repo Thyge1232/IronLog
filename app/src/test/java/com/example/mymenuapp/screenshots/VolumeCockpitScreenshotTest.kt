@@ -33,7 +33,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Fixture: baseline 10 × ACC uge 3 (×1.40) × 8-dages rotation (1.14) → target 16;
- *  CHEST 16 (OK), QUADS 12 ("Under −25 %"), BACK 0 ("Under −100 %"). */
+ *  planen er de uskalerede sæt: CHEST 16 (In band), QUADS 12 (In band −4), BACK 0. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -114,8 +114,8 @@ class VolumeCockpitScreenshotTest {
         setContent(dark = false)
         compose.waitForIdle()
 
-        // B7-02: CHEST 16/16 og QUADS 12/16 ligger begge i båndet 12–20, så "−4 sets"
-        // må ikke stå alene som en modsætning til båndet.
+        // B7-02: CHEST 16/16 rammer målet, QUADS 12/16 ligger i båndet 12–20; status og delta
+        // står på samme linje for begge, så "−4 sets" ikke læses som en modsætning til båndet.
         compose.onNodeWithText("In band · On target", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("In band · −4 sets", useUnmergedTree = true).assertExists()
     }

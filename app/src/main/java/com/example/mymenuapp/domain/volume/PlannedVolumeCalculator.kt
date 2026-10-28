@@ -63,7 +63,7 @@ object PlannedVolumeCalculator {
             .sortedBy { slot -> daysById[slot.dayId]?.orderIndex ?: Int.MAX_VALUE }
             .forEach { slot ->
                 val strategy = parseStrategy(slot.strategyJson)
-                val counted = countedSetsFor(slot, strategy, week.multiplier)
+                val counted = countedSetsFor(slot, strategy)
                 if (counted <= 0) return@forEach
                 val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }  // D5
                 muscles.forEach { muscle ->
@@ -107,19 +107,14 @@ object PlannedVolumeCalculator {
             }
     }
 
-    /** [GATE 2-PORT] 1:1 fra builder-sheetet; blokmultiplikatoren rammer sæt-kolonnen som målet (#76). */
+    /** [GATE 2-PORT] 1:1 fra builder-sheetet; planen er de sæt, Today genererer — uskaleret. */
     internal fun countedSetsFor(
         slot: SlotInput,
-        strategy: ProgressionStrategy?,
-        volumeMultiplier: Float
-    ): Int = Gate2Port.countedSets(slot, strategy, volumeMultiplier)
-
-    /** Blokmultiplikatoren rammer sæt-kolonnen som målet; gulvet på 1 bevarer øvelsen i taper-uger. */
-    private fun scaledSets(declared: Int, volumeMultiplier: Float): Int =
-        if (declared <= 0) 0 else Math.round(declared * volumeMultiplier).coerceAtLeast(1)
+        strategy: ProgressionStrategy?
+    ): Int = Gate2Port.countedSets(slot, strategy)
 
     private object Gate2Port {
-        fun countedSets(slot: SlotInput, strategy: ProgressionStrategy?, volumeMultiplier: Float): Int {
+        fun countedSets(slot: SlotInput, strategy: ProgressionStrategy?): Int {
             // Strategien er autoritet på target-RPE hvor én findes, matcher AiReportEngine;
             // slot.rpe er plain-slot-tilfældet. En uparsebar RPE tæller, som en manglende
             // gør på et logget sæt: fravær af et tal er ikke bevis på let arbejde.
@@ -130,9 +125,8 @@ object PlannedVolumeCalculator {
 
             val declared = slot.declaredSets
             if (!ProgressionEngine.producesBackoffs(strategy)) {
-                // Kun slots uden back-offs skaleres; back-offs følger blokken via deres eget antal.
-                val scaled = scaledSets(declared, volumeMultiplier)
-                return if (topCounts) scaled else 0
+                // LoggingRepository genererer slot.targetSets uændret; blokken rammer kun målet.
+                return if (topCounts) declared else 0
             }
             // Back-offs floores af ProgressionEngine ved tærsklen, så de tæller altid;
             // kun top-sættet kan falde ud, og det er præcis ét af de genererede sæt.

@@ -66,9 +66,11 @@ class RestDaysStepperTest {
 
     private fun inputs(restDays: Int, trainingDays: Int) = ProgramVolumeInputs(
         days = (0 until trainingDays).map { DayInput(it.toLong(), "Dag $it", it, false) },
-        slots = listOf(
-            SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 12, 0)
-        ),
+        // Tomme dage er ikke træningsdage (R3:LOGIC-010c, ProgramVolumeInputs.withoutEmptyDays);
+        // hver dag skal have et slot, ellers resolver Auto til 7 − 1 i stedet for 7 − 4.
+        slots = (0 until trainingDays).map { day ->
+            SlotInput(day + 1L, day + 1L, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 12, day.toLong())
+        },
         restDaysPerRotation = restDays,
         blockType = BlockType.ACCUMULATION,
         weekInBlock = 1,
