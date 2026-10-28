@@ -22,6 +22,7 @@ import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.TimerManager
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -44,6 +45,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** Numpad/active-input paths operate on pure state, so they need no page cache or DB. */
 class WorkoutSessionViewModelTest {
@@ -66,6 +69,20 @@ class WorkoutSessionViewModelTest {
 
     private val activeProgram = MutableStateFlow<ProgramTemplate?>(null)
     private val completedWorkouts = MutableStateFlow<List<PlannedWorkout>>(emptyList())
+
+    /** Settable wall clock, so midnight can be crossed without touching the machine's clock. */
+    private class AdjustableTimeSource(var wallClock: Long) : TimeSource {
+        override fun elapsedRealtimeMs() = 0L
+        override fun wallClockMs() = wallClock
+    }
+
+    private fun wallClockAt(localDateTime: String): Long =
+        LocalDateTime.parse(localDateTime)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+
+    private val clock = AdjustableTimeSource(wallClockAt("2026-10-28T12:00:00"))
 
     private lateinit var viewModel: WorkoutSessionViewModel
 
@@ -107,14 +124,18 @@ class WorkoutSessionViewModelTest {
         every { loggingRepository.getAllCompletedWorkouts() } returns completedWorkouts
         coEvery { loggingRepository.getNextScheduledDayId() } returns null
 
-        viewModel = WorkoutSessionViewModel(
-            loggingRepository, userPrefsRepository, trainingProgramRepository,
-            exerciseRepository, programRepository, targetRepository, analyticsRepository,
-            workoutRepository, pageLoader, timerManager,
-            Json { ignoreUnknownKeys = true }, context,
-            testDispatcher, testDispatcher, testDispatcher
-        )
+        viewModel = buildViewModel()
     }
+
+    /** Built after the per-test stubs, because `init` reads the session start immediately. */
+    private fun buildViewModel() = WorkoutSessionViewModel(
+        loggingRepository, userPrefsRepository, trainingProgramRepository,
+        exerciseRepository, programRepository, targetRepository, analyticsRepository,
+        workoutRepository, pageLoader, timerManager,
+        Json { ignoreUnknownKeys = true }, context,
+        testDispatcher, testDispatcher, testDispatcher,
+        clock
+    )
 
     private fun activateWeightInput(initialValue: String = "100") {
         viewModel.setActiveInput(1L, 10L, AdjustType.WEIGHT, initialValue)
@@ -845,6 +866,72 @@ class WorkoutSessionViewModelTest {
             )
         }
         assertEquals(listOf(100L), captured.single().map { it.plannedExerciseId })
+    }
+
+    // ── injected clock and midnight (DATA-20) ───────────────────────
+
+    @Test
+    fun `a session started before midnight is still restored after midnight`() {
+        val start = wallClockAt("2026-06-15T23:30:00")
+        clock.wallClock = wallClockAt("2026-06-16T00:30:00")
+        every { userPrefsRepository.getSessionStart() } returns flowOf(
+            start to LocalDate.of(2026, 6, 15)
+        )
+        viewModel = buildViewModel()
+        settle()
+
+        assertEquals(start, viewModel.state.value.sessionStartTime)
+        coVerify(exactly = 0) { userPrefsRepository.clearSessionStart() }
+    }
+
+    @Test
+    fun `a session started more than six hours ago is dropped`() {
+        clock.wallClock = wallClockAt("2026-06-16T00:30:00")
+        every { userPrefsRepository.getSessionStart() } returns flowOf(
+            wallClockAt("2026-06-15T17:00:00") to LocalDate.of(2026, 6, 15)
+        )
+        viewModel = buildViewModel()
+        settle()
+
+        assertEquals(0L, viewModel.state.value.sessionStartTime)
+        coVerify { userPrefsRepository.clearSessionStart() }
+    }
+
+    @Test
+    fun `a session crossing midnight is measured on the injected clock`() {
+        val day = LocalDate.of(2026, 6, 15)
+        val start = wallClockAt("2026-06-15T23:59:00")
+        clock.wallClock = start
+        every { userPrefsRepository.getSessionStart() } returns flowOf(start to day)
+        viewModel = buildViewModel()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(testSet(id = 1000L, weight = 100.0, reps = 5))
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        // The set is logged after midnight; the start was stamped before it.
+        clock.wallClock = wallClockAt("2026-06-16T00:29:00")
+        viewModel.toggleSetCompleted(setId = 1000L, isCompleted = true, date = day)
+        settle()
+        viewModel.finishWorkout(day, sleep = 7, stress = 3, fatigueRating = 6f)
+        settle()
+
+        coVerify {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = any(), sleep = any(), stress = any(), fatigueRating = any(),
+                bodyweightKg = any(), targetUpdates = any(), slotUpdates = any(),
+                durationMinutes = 30L, blockType = any(), weekInBlock = any(),
+                sessionStartedAt = start
+            )
+        }
     }
 
     // ── finish guard (R4:LOGIC-001b) ─────────────────────────────────

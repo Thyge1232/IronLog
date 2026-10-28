@@ -17,6 +17,7 @@ import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TimerState
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -62,6 +63,12 @@ class WorkoutSessionPageTest {
     private val workoutRepository = mockk<WorkoutRepository>(relaxed = true)
     private val timerManager = mockk<TimerManager>(relaxed = true)
     private val context = mockk<Context>(relaxed = true)
+
+    /** Wall clock only; no test here is about time. */
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs() = 0L
+        override fun wallClockMs() = System.currentTimeMillis()
+    }
 
     private val pageLoader = FakeWorkoutPageLoader()
     private lateinit var viewModel: WorkoutSessionViewModel
@@ -111,7 +118,8 @@ class WorkoutSessionPageTest {
             exerciseRepository, programRepository, targetRepository, analyticsRepository,
             workoutRepository, pageLoader, timerManager,
             jsonParser, context,
-            testDispatcher, testDispatcher, testDispatcher
+            testDispatcher, testDispatcher, testDispatcher,
+            timeSource
         )
         // The ViewModel preloads LocalDate.now() from its own init. That is real behaviour, not
         // something to suppress — but it is not what any test here is about, and leaving it in

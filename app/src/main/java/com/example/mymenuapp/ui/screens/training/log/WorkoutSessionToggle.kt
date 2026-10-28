@@ -7,6 +7,7 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimerManager
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.services.WorkoutTimerService
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toImmutableList
@@ -42,6 +43,7 @@ internal class WorkoutSessionToggle(
     private val dbSyncError: Channel<String>,
     private val sets: WorkoutSessionSets,
     private val startRestTimer: (Int) -> Unit,
+    private val timeSource: TimeSource,
 ) {
 
     fun stopRestTimer() {
@@ -86,7 +88,7 @@ internal class WorkoutSessionToggle(
                         setId,
                         isCompleted,
                         activeFocusTarget.value,
-                        System.currentTimeMillis(),
+                        timeSource.wallClockMs(),
                         ::findNextTarget,
                     )
                     toggledSet = mutation.exercises.flatMap { it.sets }.find { it.id == setId }
@@ -97,7 +99,8 @@ internal class WorkoutSessionToggle(
                         val hasCompletedSets =
                             mutation.exercises.flatMap { it.sets }.any { it.isCompleted }
                         val newSessionStartTime = when {
-                            mutation.isFirstComplete && state.sessionStartTime == 0L -> System.currentTimeMillis()
+                            mutation.isFirstComplete && state.sessionStartTime == 0L ->
+                                timeSource.wallClockMs()
                             mutation.didUndoSet1 && !hasCompletedSets -> 0L
                             else -> state.sessionStartTime
                         }

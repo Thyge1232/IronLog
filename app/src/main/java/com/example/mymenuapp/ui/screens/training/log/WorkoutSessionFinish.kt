@@ -14,6 +14,7 @@ import com.example.mymenuapp.domain.LoggedSetData
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.TimeSource
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -46,6 +47,7 @@ internal class WorkoutSessionFinish(
     private val trainingProgramRepository: TrainingProgramRepository,
     private val jsonParser: Json,
     private val toggle: WorkoutSessionToggle,
+    private val timeSource: TimeSource,
 ) {
 
     private val caches: PageSupportCaches get() = pageLoader.caches
@@ -349,6 +351,7 @@ internal class WorkoutSessionFinish(
                     AnalyticsCalculator.calculateSessionSummary(
                         exercises = exercisesForSummary,
                         startTimeMillis = sessionStartTime,
+                        nowMillis = timeSource.wallClockMs(),
                         previousSessionTonnage = previousSessionVolume,
                         previousSessionDurationMinutes = previousSessionDuration,
                         blockPRs = blockPRs
