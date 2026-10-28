@@ -7,18 +7,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
 import com.example.mymenuapp.ui.screens.training.log.AdjustType
+import com.example.mymenuapp.ui.screens.training.log.NextSetMarkerDescription
 import com.example.mymenuapp.ui.screens.training.log.SetRoleLabel
 import com.example.mymenuapp.ui.screens.training.log.UnifiedSetRow
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -116,7 +124,7 @@ class WorkoutSetRowScreenshotTest {
         estimated1RM = 0.0
     )
 
-    private fun captureBackoff(name: String, dark: Boolean) {
+    private fun showBackoff(dark: Boolean) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -135,6 +143,10 @@ class WorkoutSetRowScreenshotTest {
                 }
             }
         }
+    }
+
+    private fun captureBackoff(name: String, dark: Boolean) {
+        showBackoff(dark)
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }
 
@@ -163,4 +175,33 @@ class WorkoutSetRowScreenshotTest {
     @Test
     fun `workout set row backoff 2x dark`() =
         captureBackoff("workout-set-row-backoff-2x-dark", dark = true)
+
+    /** 72dp-kolonnen: titel og undertitel må ombryde, men ikke klippes, og prikken må ikke ramme teksten. */
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `backoff label fits without clipping or marker overlap at 2x`() {
+        showBackoff(dark = false)
+
+        assertWrappedWithoutClipping("Back-off")
+        assertWrappedWithoutClipping("set 2 · 85 %")
+
+        val marker = compose.onNodeWithContentDescription(NextSetMarkerDescription, useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val title = compose.onNodeWithText("Back-off", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue("markøren overlapper titlen", marker.bottom <= title.top)
+    }
+
+    private fun assertWrappedWithoutClipping(text: String) {
+        val node = compose.onNodeWithText(text, useUnmergedTree = true)
+        val layouts = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action!!
+            .invoke(layouts)
+        val layout = layouts.first()
+
+        assertFalse("$text klippes vandret", layout.didOverflowWidth)
+        assertFalse("$text klippes lodret", layout.didOverflowHeight)
+    }
 }

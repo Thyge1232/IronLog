@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +67,9 @@ import kotlin.math.roundToInt
 private val RPE_PRESETS = persistentListOf(6.5f, 7.0f, 7.5f, 8.0f, 8.5f, 9.0f)
 
 private val BACKOFF_PRESETS = persistentListOf(0.70f, 0.75f, 0.80f, 0.85f, 0.90f)
+
+/** Ved 2,0×skrift er der ikke plads til to kort à 2×48dp + værdiboks; de stables i fuld bredde. */
+private const val StepperStackFontScale = 2.0f
 
 private fun sanitizeBackoffInvariant(s: ProgressionStrategy.RpeAuto): ProgressionStrategy.RpeAuto =
     if (s.backoffSetCount > 0 && s.backoffPercentage <= 0f) s.copy(backoffPercentage = 0.85f) else s
@@ -228,31 +232,29 @@ fun CustomProgressionBottomSheet(
                     label = { formatRpe(it) }
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                IndustrialStepperCard(
-                    label = "Reps",
-                    value = strategy.targetReps.toString(),
-                    onDecrease = { strategy = strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1)) },
-                    onIncrease = { strategy = strategy.copy(targetReps = strategy.targetReps + 1) },
-                    modifier = Modifier.weight(1f),
-                    decreaseEnabled = strategy.targetReps > 1
-                )
-                IndustrialStepperCard(
-                    label = "Back-offs",
-                    onIncrease = {
-                        strategy = sanitizeBackoffInvariant(
-                            strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5))
-                        )
-                    },
-                    value = strategy.backoffSetCount.toString(),
-                    onDecrease = { strategy = strategy.copy(backoffSetCount = (strategy.backoffSetCount - 1).coerceAtLeast(1)) },
-                    modifier = Modifier.weight(1f),
-                    decreaseEnabled = strategy.backoffSetCount > 1,
-                    increaseEnabled = strategy.backoffSetCount < 5
-                )
+            val stackSteppers = LocalDensity.current.fontScale >= StepperStackFontScale
+            if (stackSteppers) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    RepsAndBackoffsSteppers(
+                        strategy = strategy,
+                        onStrategyChange = { strategy = it },
+                        cardModifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    RepsAndBackoffsSteppers(
+                        strategy = strategy,
+                        onStrategyChange = { strategy = it },
+                        cardModifier = Modifier.weight(1f)
+                    )
+                }
             }
             if (strategy.backoffSetCount > 0) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -327,6 +329,37 @@ fun CustomProgressionBottomSheet(
             }
         }
     }
+}
+
+@Composable
+private fun RepsAndBackoffsSteppers(
+    strategy: ProgressionStrategy.RpeAuto,
+    onStrategyChange: (ProgressionStrategy.RpeAuto) -> Unit,
+    cardModifier: Modifier
+) {
+    IndustrialStepperCard(
+        label = "Reps",
+        value = strategy.targetReps.toString(),
+        onDecrease = { onStrategyChange(strategy.copy(targetReps = (strategy.targetReps - 1).coerceAtLeast(1))) },
+        onIncrease = { onStrategyChange(strategy.copy(targetReps = strategy.targetReps + 1)) },
+        modifier = cardModifier,
+        decreaseEnabled = strategy.targetReps > 1
+    )
+    IndustrialStepperCard(
+        label = "Back-offs",
+        onIncrease = {
+            onStrategyChange(
+                sanitizeBackoffInvariant(
+                    strategy.copy(backoffSetCount = (strategy.backoffSetCount + 1).coerceAtMost(5))
+                )
+            )
+        },
+        value = strategy.backoffSetCount.toString(),
+        onDecrease = { onStrategyChange(strategy.copy(backoffSetCount = (strategy.backoffSetCount - 1).coerceAtLeast(1))) },
+        modifier = cardModifier,
+        decreaseEnabled = strategy.backoffSetCount > 1,
+        increaseEnabled = strategy.backoffSetCount < 5
+    )
 }
 
 @Composable

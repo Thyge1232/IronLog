@@ -13,6 +13,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -393,12 +394,35 @@ class ProgramBuilderScreenshotTest {
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
     @Test
     fun `program builder header large font light`() =
-        capture("program-builder-header-large-font-light", dark = false, state = populatedState)
+        capture("program-builder-header-large-font-light", dark = false, state = newProgramState)
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
     @Test
     fun `program builder header large font dark`() =
-        capture("program-builder-header-large-font-dark", dark = true, state = populatedState)
+        capture("program-builder-header-large-font-dark", dark = true, state = newProgramState)
+
+    /** Opret-feltet har min. 56dp: ved 2,0 skal det vokse med 22sp-teksten i stedet for at klippe. */
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `program builder create name field is not clipped at fontScale 2_0`() {
+        showBuilder(newProgramState)
+
+        val field = compose.onNodeWithContentDescription("Program name: Upper / Lower")
+        val layouts = mutableListOf<TextLayoutResult>()
+        field.fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult]
+            .action!!
+            .invoke(layouts)
+        val layout = layouts.first()
+        val fieldHeight = field.getUnclippedBoundsInRoot().height.value
+        val textHeight = with(compose.density) { layout.size.height.toDp() }.value
+
+        assertFalse("navnet må ikke klippes lodret", layout.didOverflowHeight)
+        assertTrue(
+            "navnefeltet (${fieldHeight}dp) er lavere end teksten (${textHeight}dp)",
+            fieldHeight >= textHeight
+        )
+    }
 
     private fun assertPeriodizationChipIsNotClipped(minTextHeightDp: Float) {
         val node = compose.onNodeWithText("ACC · week 1/4", useUnmergedTree = true)
