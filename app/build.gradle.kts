@@ -35,6 +35,8 @@ android {
 
     sourceSets {
         getByName("androidTest").assets.srcDirs("$projectDir/schemas")
+        // MigrationTest kører på JVM (Robolectric) og læser skema-JSON fra assets.
+        getByName("test").assets.srcDirs("$projectDir/schemas")
     }
 
     buildTypes {
@@ -115,8 +117,8 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation("androidx.room:room-testing:$roomVersion")
     androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation("androidx.room:room-testing:$roomVersion")
     androidTestImplementation(libs.androidx.espresso.core)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)

@@ -4,16 +4,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * Migration 39 -> 40: Drops orphaned / unused database columns across 4 tables (PR-17, owner approved):
- *
- * 1. `exercises`: drops `defaultCues`, `parentId`, `movementPattern`, `sledWeightKg`.
- * 2. `planned_exercises`: drops deprecated `backoffPercentage` and `backoffSetCount`.
- * 3. `set_inputs`: drops `setGroupId`.
- * 4. `program_templates`: drops `mesoName`.
- *
- * Rebuilds the tables rather than `ALTER TABLE ... DROP COLUMN` for minSdk 28 (Android 9) compatibility.
- * All active training data, workouts, sets, exercises, and programs are preserved.
- * Indices and foreign keys are recreated.
+ * 39 -> 40: dropper fire døde kolonner via tabel-rebuild (minSdk 28; PR-17); seq bevares pr. tabel.
  */
 val MIGRATION_39_40 = object : Migration(39, 40) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -29,6 +20,7 @@ val MIGRATION_39_40 = object : Migration(39, 40) {
             !hasColumn(db, "exercises", "movementPattern") &&
             !hasColumn(db, "exercises", "sledWeightKg")
         ) return
+        val oldSeq = sequenceOf(db, "exercises")
 
         db.execSQL(
             """
@@ -62,12 +54,14 @@ val MIGRATION_39_40 = object : Migration(39, 40) {
 
         db.execSQL("DROP TABLE `exercises`")
         db.execSQL("ALTER TABLE `exercises_new` RENAME TO `exercises`")
+        restoreSequence(db, "exercises", oldSeq)
     }
 
     private fun migratePlannedExercises(db: SupportSQLiteDatabase) {
         if (!hasColumn(db, "planned_exercises", "backoffPercentage") &&
             !hasColumn(db, "planned_exercises", "backoffSetCount")
         ) return
+        val oldSeq = sequenceOf(db, "planned_exercises")
 
         db.execSQL(
             """
@@ -115,6 +109,7 @@ val MIGRATION_39_40 = object : Migration(39, 40) {
 
         db.execSQL("DROP TABLE `planned_exercises`")
         db.execSQL("ALTER TABLE `planned_exercises_new` RENAME TO `planned_exercises`")
+        restoreSequence(db, "planned_exercises", oldSeq)
 
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_planned_exercises_workoutId` ON `planned_exercises` (`workoutId`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_planned_exercises_exerciseId` ON `planned_exercises` (`exerciseId`)")
@@ -122,6 +117,7 @@ val MIGRATION_39_40 = object : Migration(39, 40) {
 
     private fun migrateSetInputs(db: SupportSQLiteDatabase) {
         if (!hasColumn(db, "set_inputs", "setGroupId")) return
+        val oldSeq = sequenceOf(db, "set_inputs")
 
         db.execSQL(
             """
@@ -161,6 +157,7 @@ val MIGRATION_39_40 = object : Migration(39, 40) {
 
         db.execSQL("DROP TABLE `set_inputs`")
         db.execSQL("ALTER TABLE `set_inputs_new` RENAME TO `set_inputs`")
+        restoreSequence(db, "set_inputs", oldSeq)
 
         db.execSQL(
             "CREATE INDEX IF NOT EXISTS `index_set_inputs_plannedExerciseId_isCompleted_createdAt` " +
@@ -170,6 +167,7 @@ val MIGRATION_39_40 = object : Migration(39, 40) {
 
     private fun migrateProgramTemplates(db: SupportSQLiteDatabase) {
         if (!hasColumn(db, "program_templates", "mesoName")) return
+        val oldSeq = sequenceOf(db, "program_templates")
 
         db.execSQL(
             """
@@ -204,6 +202,7 @@ val MIGRATION_39_40 = object : Migration(39, 40) {
 
         db.execSQL("DROP TABLE `program_templates`")
         db.execSQL("ALTER TABLE `program_templates_new` RENAME TO `program_templates`")
+        restoreSequence(db, "program_templates", oldSeq)
     }
 
     private fun hasColumn(db: SupportSQLiteDatabase, table: String, column: String): Boolean {
@@ -215,11 +214,33 @@ val MIGRATION_39_40 = object : Migration(39, 40) {
         }
         return false
     }
-}
 
-val MIGRATION_40_41 = object : Migration(40, 41) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        MIGRATION_39_40.migrate(db)
+    private fun sequenceOf(db: SupportSQLiteDatabase, table: String): Long =
+        db.query("SELECT seq FROM sqlite_sequence WHERE name = ?", arrayOf(table)).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+        }
+
+    // DROP TABLE fjerner tabelens sqlite_sequence-række; gendan max(oldSeq, max(id))
+    // så næste AUTOINCREMENT-id ikke genbruger et slettet id.
+    private fun restoreSequence(db: SupportSQLiteDatabase, table: String, oldSeq: Long) {
+        val maxId = db.query("SELECT COALESCE(MAX(`id`), 0) FROM `$table`").use { cursor ->
+            cursor.moveToFirst()
+            cursor.getLong(0)
+        }
+        val seq = maxOf(oldSeq, maxId)
+        val hasRow = db.query("SELECT 1 FROM sqlite_sequence WHERE name = ?", arrayOf(table)).use {
+            it.moveToFirst()
+        }
+        when {
+            hasRow -> db.execSQL("UPDATE sqlite_sequence SET seq = ? WHERE name = ?", arrayOf(seq, table))
+            seq > 0 -> db.execSQL("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", arrayOf(table, seq))
+        }
     }
 }
 
+/** 40 -> 41: kun versionsløft; må ikke genkøre 39 -> 40 (skemaet er identisk). */
+val MIGRATION_40_41 = object : Migration(40, 41) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Ingen skemaændring: 40.json og 41.json har samme identityHash.
+    }
+}

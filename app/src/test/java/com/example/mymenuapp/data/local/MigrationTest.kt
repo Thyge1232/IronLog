@@ -4,25 +4,19 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.mymenuapp.data.local.migrations.MIGRATION_40_41
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 
 /**
- * Migration tests — the highest-stakes tests in this project.
- *
- * The database ships without `fallbackToDestructiveMigration()`, which is the right call:
- * it means a broken migration fails loudly instead of silently wiping a lifter's training
- * history. But it also means a broken migration bricks the app on upgrade. These tests run
- * the real migration chain against real SQLite and validate the resulting schema against
- * the exported JSON, so that failure is caught here rather than on someone's phone.
- *
- * Instrumented (not a JVM unit test) because Room's MigrationTestHelper needs real SQLite.
- * It uses its own database file, so the installed app's data is never touched.
+ * Kører den rigtige migreringskæde mod SQLite under Robolectric; egen DB-fil, så appens data ikke røres.
  */
 @RunWith(AndroidJUnit4::class)
+@Config(sdk = [34])
 class MigrationTest {
 
     private companion object {
@@ -36,10 +30,7 @@ class MigrationTest {
         AppDatabase::class.java
     )
 
-    /**
-     * The whole chain. Only the start and end schemas need to exist on disk, which matters
-     * here because the exported schemas skip 26–28 (export was evidently off for a while).
-     */
+    /** Hele kæden; skema-eksporten springer 26–28 over, så kun start- og slutskema findes. */
     @Test
     fun migratesFromTheOldestExportedSchemaToCurrent() {
         helper.createDatabase(TEST_DB, 8).close()
@@ -49,7 +40,7 @@ class MigrationTest {
         ).close()
     }
 
-    /** The realistic upgrade path for anyone already running a recent build. */
+    /** Den realistiske opgraderingsvej for en nylig build. */
     @Test
     fun migratesFrom25ToCurrent() {
         helper.createDatabase(TEST_DB, 25).close()
@@ -68,11 +59,7 @@ class MigrationTest {
         ).close()
     }
 
-    /**
-     * Schema validity is not the same as data survival: a migration can rebuild a table
-     * with the right columns and still drop every row. This logs a real workout at v33 and
-     * asserts it is still there — with its values intact — after migrating to current.
-     */
+    /** Skemavalidering er ikke databevaring: et rigtigt sæt skal stadig stå der efter kæden. */
     @Test
     fun aLoggedSetSurvivesTheUpgradeFrom33ToCurrent() {
         helper.createDatabase(TEST_DB, 33).use { db ->
@@ -92,19 +79,7 @@ class MigrationTest {
         migrated.close()
     }
 
-    /**
-     * A `planned_exercises` row whose workout is missing gets its parent rebuilt rather than
-     * being deleted — and its sets stay put.
-     *
-     * The real database carries five such rows: a leg session from 2024-07-30, 18 completed
-     * sets, whose `planned_workouts` row disappeared at some point. They render nowhere,
-     * because nothing draws an exercise without a workout to hang it under.
-     *
-     * They are also load-bearing for the migration itself. MIGRATION_34_35 copies into a
-     * table declaring `FOREIGN KEY(workoutId) REFERENCES planned_workouts(id)`, so with
-     * foreign key enforcement on, an orphan aborts the copy and — with no
-     * `fallbackToDestructiveMigration()` — bricks the app on startup.
-     */
+    /** MIGRATION_34_35 kopierer ind i en tabel med FK til planned_workouts; en orphan ville abortere kæden. */
     @Test
     fun anOrphanedExerciseGetsItsWorkoutBackInsteadOfBeingDeleted() {
         helper.createDatabase(TEST_DB, 33).use { db ->
@@ -143,16 +118,7 @@ class MigrationTest {
         migrated.close()
     }
 
-    /**
-     * MIGRATION_36_37 rebuilds `set_inputs` to drop `note`, `painLevel` and `painLocation`.
-     * A rebuild is the operation that loses rows when it goes wrong, so this seeds a set at
-     * v36 — with values in all three doomed columns, which is more than any real row has ever
-     * had — and asserts the set is still there afterwards with its numbers untouched.
-     *
-     * The three columns are checked gone as well: dropping them is the entire point, and a
-     * migration that quietly left them would still pass Room's validation only until the next
-     * schema export disagreed.
-     */
+    /** MIGRATION_36_37 dropper tre kolonner via rebuild; sættet og dets tal skal overleve. */
     @Test
     fun aLoggedSetSurvivesTheColumnDropFrom36ToCurrent() {
         helper.createDatabase(TEST_DB, 36).use { db ->
@@ -173,11 +139,7 @@ class MigrationTest {
             assertEquals(1, c.getInt(2))
         }
 
-        val columns = mutableSetOf<String>()
-        migrated.query("PRAGMA table_info(set_inputs)").use { c ->
-            val nameIndex = c.getColumnIndexOrThrow("name")
-            while (c.moveToNext()) columns += c.getString(nameIndex)
-        }
+        val columns = migrated.columnsOf("set_inputs")
         assertTrue("note survived the drop", "note" !in columns)
         assertTrue("painLevel survived the drop", "painLevel" !in columns)
         assertTrue("painLocation survived the drop", "painLocation" !in columns)
@@ -185,14 +147,7 @@ class MigrationTest {
         migrated.close()
     }
 
-    /**
-     * MIGRATION_37_38 drops `rpe_trend`, `deload_suggestions` and `deload_modifiers` (AC2).
-     *
-     * Dropping a table is only safe if nothing cascades off it. Nothing declares a foreign key
-     * at any of the three, but the cheap way to know that stayed true is to seed a real
-     * workout alongside them and demand it back — MIGRATION_34_35's comment records a
-     * `DROP TABLE` that once took 7,783 sets with it.
-     */
+    /** MIGRATION_37_38 dropper tre tabeller; et rigtigt workout må ikke forsvinde med dem. */
     @Test
     fun droppingTheDeloadTablesTakesNothingWithIt() {
         helper.createDatabase(TEST_DB, 37).use { db ->
@@ -223,27 +178,28 @@ class MigrationTest {
     }
 
     /**
-     * MIGRATION_39_40 rebuilds four tables to drop orphaned columns (PR-17, which landed on
-     * `main` and superseded the local PR-16): `exercises` loses `defaultCues`, `parentId`,
-     * `movementPattern` and `sledWeightKg`; `planned_exercises` loses the deprecated
-     * `backoffPercentage` and `backoffSetCount`; `set_inputs` loses `setGroupId`;
-     * `program_templates` loses `mesoName`. A rebuild is the operation that loses rows, so this
-     * seeds an exercise at v39 with a value in every doomed column and demands the rest back.
-     *
-     * The AUTOINCREMENT counter is asserted too, deliberately raised above `max(id)` first: the
-     * naive drop-then-recreate order resets it to `max(id)`, and a lowered counter hands the next
-     * custom exercise an id a deleted one already used.
+     * 39 -> 40 genopbygger fire tabeller; rækker og AUTOINCREMENT-tællere (seq > max(id)) skal overleve.
      */
     @Test
     fun anExerciseAndItsIdCounterSurviveTheColumnDropFrom39ToCurrent() {
         helper.createDatabase(TEST_DB, 39).use { db ->
+            db.seedWorkoutWithOneSet()
             db.execSQL(
                 """
                 INSERT INTO exercises (id, name, primaryMuscles, secondaryMuscles, isCustom, parentId, equipment, notes, defaultCues, isDeleted, movementPattern, brand, preferredIncrementKg, sledWeightKg)
                 VALUES (7, 'Flat Barbell Bench Press', 'CHEST', 'TRICEPS', 0, NULL, 'BARBELL', NULL, 'Bulldog grip||Retract scapulae', 0, 'HORIZONTAL_PUSH', 'TECHNOGYM', 2.5, 12.5)
                 """.trimIndent()
             )
+            db.execSQL(
+                """
+                INSERT INTO program_templates (id, name, isActive, isDraft, blockType, currentWeek, weekInBlock, progressionScheme, createdAt, mesoName)
+                VALUES (3, 'PPL', 1, 0, 'HYPERTROPHY', 1, 1, NULL, 0, 'Block A')
+                """.trimIndent()
+            )
             db.execSQL("UPDATE sqlite_sequence SET seq = 158 WHERE name = 'exercises'")
+            db.execSQL("UPDATE sqlite_sequence SET seq = 91 WHERE name = 'planned_exercises'")
+            db.execSQL("UPDATE sqlite_sequence SET seq = 64 WHERE name = 'set_inputs'")
+            db.execSQL("UPDATE sqlite_sequence SET seq = 12 WHERE name = 'program_templates'")
         }
 
         val migrated = helper.runMigrationsAndValidate(
@@ -257,29 +213,112 @@ class MigrationTest {
             assertEquals("BARBELL", c.getString(2))
             assertEquals(2.5, c.getDouble(3), 0.001)
         }
-
-        val columns = mutableSetOf<String>()
-        migrated.query("PRAGMA table_info(exercises)").use { c ->
-            val nameIndex = c.getColumnIndexOrThrow("name")
-            while (c.moveToNext()) columns += c.getString(nameIndex)
+        migrated.query("SELECT COUNT(*) FROM planned_exercises WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("the planned exercise was lost", 1, c.getInt(0))
         }
-        assertTrue("defaultCues survived the drop", "defaultCues" !in columns)
-        assertTrue("movementPattern survived the drop", "movementPattern" !in columns)
-        assertTrue("sledWeightKg survived the drop", "sledWeightKg" !in columns)
-        assertTrue("parentId survived the drop", "parentId" !in columns)
-
-        migrated.query("SELECT seq FROM sqlite_sequence WHERE name = 'exercises'").use { c ->
-            assertTrue("the exercises id counter is gone", c.moveToFirst())
-            assertEquals("the id counter was reset to max(id)", 158, c.getInt(0))
+        migrated.query("SELECT COUNT(*) FROM set_inputs WHERE id = 1").use { c ->
+            c.moveToFirst()
+            assertEquals("the logged set was lost", 1, c.getInt(0))
         }
+        migrated.query("SELECT name FROM program_templates WHERE id = 3").use { c ->
+            assertTrue("the program template was lost", c.moveToFirst())
+            assertEquals("PPL", c.getString(0))
+        }
+
+        val dropped = mapOf(
+            "exercises" to listOf("defaultCues", "parentId", "movementPattern", "sledWeightKg"),
+            "planned_exercises" to listOf("backoffPercentage", "backoffSetCount"),
+            "set_inputs" to listOf("setGroupId"),
+            "program_templates" to listOf("mesoName")
+        )
+        dropped.forEach { (table, columns) ->
+            val actual = migrated.columnsOf(table)
+            columns.forEach { column ->
+                assertTrue("$column survived the drop in $table", column !in actual)
+            }
+        }
+
+        assertEquals("exercises id counter", 158, migrated.sequenceOf("exercises"))
+        assertEquals("planned_exercises id counter", 91, migrated.sequenceOf("planned_exercises"))
+        assertEquals("set_inputs id counter", 64, migrated.sequenceOf("set_inputs"))
+        assertEquals("program_templates id counter", 12, migrated.sequenceOf("program_templates"))
+
+        migrated.close()
+    }
+
+    /** Slettet højeste id: seq (3) er større end max(id) (2), og må ikke falde til 2. */
+    @Test
+    fun aDeletedHighestExerciseIdIsNotRecycledFrom39ToCurrent() {
+        helper.createDatabase(TEST_DB, 39).use { db ->
+            listOf(1, 2, 3).forEach { id ->
+                db.execSQL(
+                    """
+                    INSERT INTO exercises (id, name, primaryMuscles, secondaryMuscles, isCustom, defaultCues, isDeleted, preferredIncrementKg, sledWeightKg)
+                    VALUES ($id, 'Exercise $id', 'CHEST', 'TRICEPS', 0, '', 0, 2.5, 0.0)
+                    """.trimIndent()
+                )
+            }
+            db.execSQL("DELETE FROM exercises WHERE id = 3")
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB, CURRENT_VERSION, true, *AppDatabase.ALL_MIGRATIONS
+        )
+
+        migrated.query("SELECT MAX(id) FROM exercises").use { c ->
+            c.moveToFirst()
+            assertEquals(2, c.getInt(0))
+        }
+        assertEquals("the deleted id 3 would be handed out again", 3, migrated.sequenceOf("exercises"))
 
         migrated.close()
     }
 
     /**
-     * Inserted with explicit column lists rather than `SELECT *`-shaped inserts, so this
-     * keeps working if later versions add columns.
+     * 40 -> 41 er kun et versionsløft; kun en genkørt 39 -> 40 ville fjerne markørkolonnen og nulstille seq.
      */
+    @Test
+    fun migratingFrom40To41DoesNotRerunThe39To40Rebuild() {
+        val db = helper.createDatabase(TEST_DB, 40)
+        db.execSQL("ALTER TABLE exercises ADD COLUMN defaultCues TEXT NOT NULL DEFAULT ''")
+        db.execSQL(
+            """
+            INSERT INTO exercises (id, name, primaryMuscles, secondaryMuscles, isCustom, isDeleted, preferredIncrementKg)
+            VALUES (7, 'Bench', 'CHEST', 'TRICEPS', 0, 0, 2.5)
+            """.trimIndent()
+        )
+        db.execSQL("UPDATE sqlite_sequence SET seq = 158 WHERE name = 'exercises'")
+
+        MIGRATION_40_41.migrate(db)
+
+        assertTrue(
+            "40 -> 41 genkørte 39 -> 40 og droppede defaultCues",
+            "defaultCues" in db.columnsOf("exercises")
+        )
+        assertEquals("the id counter was touched by the version bump", 158, db.sequenceOf("exercises"))
+        db.query("SELECT name FROM exercises WHERE id = 7").use { c ->
+            assertTrue("the exercise was lost in the version bump", c.moveToFirst())
+            assertEquals("Bench", c.getString(0))
+        }
+        db.close()
+    }
+
+    private fun SupportSQLiteDatabase.columnsOf(table: String): Set<String> {
+        val columns = mutableSetOf<String>()
+        query("PRAGMA table_info(`$table`)").use { c ->
+            val nameIndex = c.getColumnIndexOrThrow("name")
+            while (c.moveToNext()) columns += c.getString(nameIndex)
+        }
+        return columns
+    }
+
+    private fun SupportSQLiteDatabase.sequenceOf(table: String): Int =
+        query("SELECT seq FROM sqlite_sequence WHERE name = ?", arrayOf(table)).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+
+    /** Eksplicitte kolonnelister, så hjælperen også virker hvis senere versioner tilføjer kolonner. */
     private fun SupportSQLiteDatabase.seedWorkoutWithOneSet() {
         execSQL(
             """
