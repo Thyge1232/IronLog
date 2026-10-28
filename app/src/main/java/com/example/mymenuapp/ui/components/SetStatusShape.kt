@@ -18,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -72,6 +73,8 @@ private fun SetStatus.amplitude(): Float = when (this) {
 // Klipper interaktionen til formen; radius dækker ringens streg og kronblade, så formen ikke beskæres.
 internal fun SetStatus.clipShape(): Shape = object : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        // En målt højde på 0 giver en degenereret matrix, og RoundedPolygon kaster så på tom cubic-liste.
+        if (size.minDimension <= 0f) return Outline.Rectangle(Rect(0f, 0f, size.width, size.height))
         val ratio = sizeRatio()
         val drawn = size.minDimension * ShapeRadiusRatio * ratio
         val strokeHalf = size.minDimension * ShapeStrokeRatio * ratio / 2f

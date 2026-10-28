@@ -315,6 +315,11 @@ class ProgramListScreenshotTest {
 
         assertEquals("$label skal stå på én linje", 1, layout.lineCount)
         assertFalse("$label må ikke klippes lodret", layout.didOverflowHeight)
-        assertFalse("$label må ikke klippes vandret", layout.didOverflowWidth)
+        // didOverflowWidth måler den tilbudte bredde, ikke den brugte; mål den tegnede linje i stedet.
+        val inkWidth = layout.getLineRight(0) - layout.getLineLeft(0)
+        assertTrue(
+            "$label må ikke klippes vandret: tekst ${inkWidth}px i ${layout.size.width}px",
+            inkWidth <= layout.size.width + 0.5f
+        )
     }
 }

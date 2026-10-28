@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -214,6 +215,8 @@ private fun ProgramNameField(
     }
 }
 
+internal const val PeriodizationChipTag = "program-builder-periodization-chip"
+
 @Composable
 private fun PeriodizationChip(
     blockType: BlockType,
@@ -222,6 +225,7 @@ private fun PeriodizationChip(
 ) {
     Row(
         modifier = Modifier
+            .testTag(PeriodizationChipTag)
             .heightIn(min = SecondaryActionHeight)
             .clip(PillShape)
             .clickable(onClickLabel = "Edit periodization", onClick = onClick)
