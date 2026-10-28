@@ -320,11 +320,12 @@ class VolumeSummaryTest {
         assertEquals(3, summary.rows.first { it.muscle == MuscleGroup.SHOULDERS }.planned)
     }
 
-    // ── blokmultiplikatoren rammer plan og mål ens (#76) ─────────────────────
+    // ── blokmultiplikatoren rammer målet, ikke sæt-kolonnen (#77) ────────────
 
     @Test
-    fun `a taper week lowers the planned sets with the target`() {
-        // R3:LOGIC-010a1: 4 sæt × 0.40 = 1.6 → 2. Uden skaleringen stod planen fast på 4.
+    fun `a taper week lowers the target, not the planned sets`() {
+        // #77: Today genererer de 4 deklarerede sæt (LoggingRepository.kt:388); taperen
+        // vises i målet arket sammenligner med, ikke i sæt-kolonnen.
         val summary = buildVolumeSummary(
             days = listOf(day("A", slot(sets = 4, MuscleGroup.CHEST))),
             rawBaselines = mapOf(MuscleGroup.CHEST to 8),
@@ -334,12 +335,12 @@ class VolumeSummaryTest {
         )
 
         val chest = summary.rows.first { it.muscle == MuscleGroup.CHEST }
-        assertEquals(2, chest.planned)
+        assertEquals(4, chest.planned)
         assertEquals(3, chest.chain.target)   // round(8 × 0.40)
     }
 
     @Test
-    fun `an overreach week raises the planned sets with the target`() {
+    fun `an overreach week leaves the planned sets as written`() {
         val summary = buildVolumeSummary(
             days = listOf(day("A", slot(sets = 4, MuscleGroup.BACK))),
             rawBaselines = mapOf(MuscleGroup.BACK to 10),
@@ -349,13 +350,13 @@ class VolumeSummaryTest {
         )
 
         val back = summary.rows.first { it.muscle == MuscleGroup.BACK }
-        assertEquals(6, back.planned)          // 4 × 1.50
+        assertEquals(4, back.planned)
         assertEquals(15, back.chain.target)    // round(10 × 1.50)
     }
 
     @Test
-    fun `every slot without back-offs is scaled by the block`() {
-        // Slots med back-offs holdes udenfor, så de ikke flyttes to gange (PlannedVolumeCalculator).
+    fun `presets are not scaled by the block - the sheet adjusts the target instead`() {
+        // Uskaleret gælder både main lift og accessory: planen er de sæt, Today genererer.
         val mainLift = ExerciseSlotDraft(
             exerciseId = 1L,
             sets = "2",
@@ -377,9 +378,9 @@ class VolumeSummaryTest {
             week = week(0.40f)
         )
 
-        assertEquals("round(2 × 0.40) floored at one set", 1,
+        assertEquals("the main lift keeps its two sets", 2,
             summary.rows.first { it.muscle == MuscleGroup.QUADS }.planned)
-        assertEquals("round(4 × 0.40)", 2,
+        assertEquals("the accessory keeps its four sets", 4,
             summary.rows.first { it.muscle == MuscleGroup.CALVES }.planned)
     }
 
