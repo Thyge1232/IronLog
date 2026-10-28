@@ -328,7 +328,7 @@ fun WorkoutCalendarScreen(
             onSelect = { day ->
                 viewModel.requestCreateWorkoutFromTemplate(
                     templateDayId = day.id,
-                    date = currentPageDateState.value
+                    date = sheets.templateTargetDate ?: currentPageDateState.value
                 )
                 showTemplatePicker = false
             }
