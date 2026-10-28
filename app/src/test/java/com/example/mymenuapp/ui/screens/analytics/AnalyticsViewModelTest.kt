@@ -26,6 +26,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -387,6 +388,36 @@ class AnalyticsViewModelTest {
 
         assertEquals(setOf(7L, 9L), vm.uiState.value.pinnedKeyLiftIds)
         coVerify(exactly = 1) { userPreferencesRepository.savePinnedKeyLiftIds(setOf(7L, 9L)) }
+    }
+
+    @Test
+    fun `a snapshot during an in-flight save does not undo the optimistic choice`() {
+        val gate = CompletableDeferred<Unit>()
+        val stored = MutableStateFlow<Set<Long>?>(setOf(10L))
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns stored
+        coEvery { userPreferencesRepository.savePinnedKeyLiftIds(any()) } coAnswers { gate.await() }
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        vm.toggleKeyLiftPinned(10L, false)
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(10L, "Back Squat", weight = 100.0, reps = 5, rpe = 8f, date = today.minusWeeks(1))
+        )
+        vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
+        dispatcher.scheduler.runCurrent()
+
+        // Snapshot bygges stadig på den gamle DataStore-værdi, så valget må ikke følge med tilbage.
+        assertTrue(vm.uiState.value.pinnedKeyLiftIds.isEmpty())
+        assertEquals(listOf(10L), vm.uiState.value.keyLifts.map { it.exerciseId })
+
+        gate.complete(Unit)
+        dispatcher.scheduler.runCurrent()
+        stored.value = setOf(9L)
+        dispatcher.scheduler.runCurrent()
+
+        // Efter skrivningen er landet, må et legitimt skift slå igennem igen.
+        assertEquals(setOf(9L), vm.uiState.value.pinnedKeyLiftIds)
     }
 
     private fun stubActiveProgramWithSlots(vararg exerciseIds: Long) {
