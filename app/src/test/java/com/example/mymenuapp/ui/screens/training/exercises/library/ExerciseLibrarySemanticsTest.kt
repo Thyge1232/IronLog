@@ -12,7 +12,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
@@ -82,10 +84,12 @@ class ExerciseLibrarySemanticsTest {
 
     private fun renderLibrary(
         state: ExerciseLibraryUiState,
-        isBatchAddMode: Boolean = false
+        isBatchAddMode: Boolean = false,
+        stateFlow: MutableStateFlow<ExerciseLibraryUiState>? = null
     ): ExerciseLibraryViewModel {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
-        every { viewModel.uiState } returns MutableStateFlow(state)
+        val uiStateFlow = stateFlow ?: MutableStateFlow(state)
+        every { viewModel.uiState } returns uiStateFlow
         every { viewModel.selectedIds } returns MutableStateFlow<Set<Long>>(emptySet())
         every { viewModel.selectionMode } returns MutableStateFlow(false)
         every { viewModel.searchQuery } returns MutableStateFlow("")
@@ -107,6 +111,28 @@ class ExerciseLibrarySemanticsTest {
             }
         }
         return viewModel
+    }
+
+    @Test
+    fun `a new search scrolls the list back to the top`() {
+        val items = (1..30).map { index ->
+            ExerciseListItem.Single(meta(index.toLong(), "Exercise $index"))
+        }
+        val stateFlow = MutableStateFlow(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(MuscleGroup.CHEST to items)
+            )
+        )
+        renderLibrary(stateFlow.value, stateFlow = stateFlow)
+
+        compose.onNodeWithTag(ExerciseLibraryListTag).performScrollToIndex(20)
+        compose.onNodeWithText("Exercise 1").assertDoesNotExist()
+
+        stateFlow.value = stateFlow.value.copy(searchQuery = "exercise")
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Exercise 1").assertIsDisplayed()
     }
 
     @Test

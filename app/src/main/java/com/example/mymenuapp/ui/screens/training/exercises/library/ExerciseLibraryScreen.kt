@@ -88,6 +88,7 @@ import java.util.Locale
 
 // Testhåndtag: rækken rulles og fanges alene i ExerciseLibraryScreenshotTest.
 internal const val ExerciseLibraryChipRowTag = "exercise-library-chip-row"
+internal const val ExerciseLibraryListTag = "exercise-library-list"
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -131,6 +132,16 @@ fun ExerciseLibraryScreen(
         if (isBatchAddMode) {
             viewModel.toggleSelectionMode(true)
         }
+    }
+
+    // Ny søgning eller filter starter forfra: listen kan stå langt nede fra det forrige resultat.
+    LaunchedEffect(
+        uiState.searchQuery,
+        uiState.filterMuscle,
+        uiState.filterEquipmentType,
+        uiState.filterFavoritesOnly
+    ) {
+        listState.scrollToItem(0)
     }
 
     // Et filter uden match er ikke et tomt bibliotek.
@@ -361,7 +372,9 @@ fun ExerciseLibraryScreen(
             } else {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag(ExerciseLibraryListTag),
                     contentPadding = PaddingValues(bottom = 108.dp + LocalBottomBarPadding.current) // #17: ≥88dp gulv
                 ) {
                     exerciseLibraryGroups(
