@@ -48,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
@@ -378,7 +377,7 @@ fun PostSessionFlashScreen(
                             ) {
                                 Text(
                                     text = selectionReason,
-                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight(650),
                                     color = if (delta > 0.0 && isNonTestingPhase) MaterialTheme.colorScheme.onTertiaryContainer
                                     else MaterialTheme.colorScheme.onSurfaceVariant
@@ -477,7 +476,7 @@ fun PostSessionFlashScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 when {
                     isToday && activePeriodization != null -> IndustrialSectionCard {
-                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue, fontWeight = FontWeight(650), letterSpacing = 1.sp)
+                        Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue, fontWeight = FontWeight(650))
                         Spacer(modifier = Modifier.height(12.dp))
                         if (isLastSessionInWeek) {
                             IronLogTertiaryButton(
@@ -494,7 +493,6 @@ fun PostSessionFlashScreen(
                                     text = advanceLabel(activePeriodization),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight(650),
-                                    letterSpacing = 0.5.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -532,8 +530,7 @@ fun PostSessionFlashScreen(
                             "Status",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextBlue,
-                            fontWeight = FontWeight(650),
-                            letterSpacing = 1.sp
+                            fontWeight = FontWeight(650)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
@@ -555,8 +552,7 @@ fun PostSessionFlashScreen(
                             "Status",
                             style = MaterialTheme.typography.labelSmall,
                             color = TextBlue,
-                            fontWeight = FontWeight(650),
-                            letterSpacing = 1.sp
+                            fontWeight = FontWeight(650)
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
@@ -587,8 +583,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
             "Next session",
             style = MaterialTheme.typography.labelSmall,
             color = TextBlue,
-            fontWeight = FontWeight(650),
-            letterSpacing = 1.sp
+            fontWeight = FontWeight(650)
         )
         Spacer(modifier = Modifier.height(12.dp))
         targets.forEachIndexed { index, target ->
