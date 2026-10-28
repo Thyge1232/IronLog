@@ -260,39 +260,35 @@ fun WorkoutCalendarScreen(
     }
 
     var showCopyDatePicker by rememberSaveable { mutableStateOf(false) }
-    var copyTargetDate by remember { mutableStateOf<LocalDate?>(null) }
     var showTemplatePicker by rememberSaveable { mutableStateOf(false) }
-    var templateTargetDate by remember { mutableStateOf<LocalDate?>(null) }
     var showExercisePicker by rememberSaveable { mutableStateOf(false) }
-    var exercisePickerTargetDate by remember { mutableStateOf<LocalDate?>(null) }
-    var swappingPlannedExerciseId by remember { mutableStateOf<Long?>(null) }
-    var addingToWorkout by remember { mutableStateOf(false) }
+    val sheets = rememberWorkoutCalendarSheetState()
 
     if (showExercisePicker) {
         QuickExercisePickerSheet(
             exercises = uiMeta.exercisePickerResults,
             selectedIds = uiMeta.exercisePickerSelected,
             searchQuery = uiMeta.exercisePickerQuery,
-            isSwapMode = swappingPlannedExerciseId != null,
+            isSwapMode = sheets.swappingPlannedExerciseId != null,
             today = today,
-            replacing = swappingPlannedExerciseId?.let { swapId ->
-                exercisePickerTargetDate?.let { pageCache[it] }?.exercises
+            replacing = sheets.swappingPlannedExerciseId?.let { swapId ->
+                sheets.exerciseTargetDate?.let { pageCache[it] }?.exercises
                     ?.firstOrNull { it.exercise.id == swapId }?.template
             },
             onSearchChange = { viewModel.filterExercisePicker(it) },
             onToggle = { id ->
-                if (swappingPlannedExerciseId != null) {
+                if (sheets.swappingPlannedExerciseId != null) {
                     viewModel.selectSingleExercisePicker(id)
                 } else {
                     viewModel.toggleExercisePicker(id)
                 }
             },
             onConfirm = {
-                val targetDate = exercisePickerTargetDate ?: currentPageDateState.value
-                val swapId = swappingPlannedExerciseId
+                val targetDate = sheets.exerciseTargetDate ?: currentPageDateState.value
+                val swapId = sheets.swappingPlannedExerciseId
                 val selectedId = uiMeta.exercisePickerSelected.firstOrNull()
 
-                when (pickerWrite(swapping = swapId != null, addingToWorkout = addingToWorkout)) {
+                when (pickerWrite(swapping = swapId != null, addingToWorkout = sheets.addingToWorkout)) {
                     PickerWrite.SWAP ->
                         if (swapId != null && selectedId != null) {
                             viewModel.confirmSwapFromLibrary(
@@ -311,17 +307,15 @@ fun WorkoutCalendarScreen(
                         }
 
                     PickerWrite.NEW_SESSION ->
-                        exercisePickerTargetDate?.let { viewModel.buildSessionFromScratch(it) }
+                        viewModel.buildSessionFromScratch(targetDate)
                 }
                 viewModel.clearExercisePickerSelection()
-                swappingPlannedExerciseId = null
-                addingToWorkout = false
+                sheets.clearExerciseSheet()
                 showExercisePicker = false
             },
             onDismiss = {
                 viewModel.clearExercisePickerSelection()
-                swappingPlannedExerciseId = null
-                addingToWorkout = false
+                sheets.clearExerciseSheet()
                 showExercisePicker = false
             }
         )
@@ -330,7 +324,7 @@ fun WorkoutCalendarScreen(
         TemplatePickerBottomSheet(
             programsWithDays = uiMeta.availableTemplatesByProgram,
             onDismiss = { showTemplatePicker = false },
-            targetDate = templateTargetDate,
+            targetDate = sheets.templateTargetDate,
             onSelect = { day ->
                 viewModel.requestCreateWorkoutFromTemplate(
                     templateDayId = day.id,
@@ -345,22 +339,18 @@ fun WorkoutCalendarScreen(
         CopyHistoryBottomSheet(
             sessions = recentSessions,
             summaries = recentSessionSummaries,
-            targetDate = copyTargetDate,
+            targetDate = sheets.copyTargetDate,
             today = today,
             onSelect = { sourceDate ->
-                copyTargetDate?.let { target ->
-                    viewModel.copyWorkoutFromDate(
-                        sourceDate,
-                        target
-                    )
-                }
+                val target = sheets.copyTargetDate ?: currentPageDateState.value
+                viewModel.copyWorkoutFromDate(sourceDate, target)
                 showCopyDatePicker = false
-                copyTargetDate = null
+                sheets.copyTargetEpochDay = null
                 viewModel.clearRecentCompletedSessions()
             },
             onDismiss = {
                 showCopyDatePicker = false
-                copyTargetDate = null
+                sheets.copyTargetEpochDay = null
                 viewModel.clearRecentCompletedSessions()
             }
         )
@@ -480,18 +470,17 @@ fun WorkoutCalendarScreen(
                     },
                     onSelectedDateTapped = { showDatePicker = true },
                     onBuildScratch = { pageDate ->
-                        exercisePickerTargetDate = pageDate
-                        addingToWorkout = false
+                        sheets.startExerciseSheet(pageDate, swapId = null, adding = false)
                         viewModel.loadExercisesForPicker()
                         showExercisePicker = true
                     },
                     onImportFromProgram = { pageDate ->
-                        templateTargetDate = pageDate
+                        sheets.templateTargetEpochDay = pageDate.toEpochDay()
                         viewModel.loadAllTemplateDays()
                         showTemplatePicker = true
                     },
                     onCopyFromHistory = { pageDate ->
-                        copyTargetDate = pageDate
+                        sheets.copyTargetEpochDay = pageDate.toEpochDay()
                         showCopyDatePicker = true
                     },
                     onGoToToday = { viewModel.requestScrollToToday() },
@@ -501,19 +490,18 @@ fun WorkoutCalendarScreen(
                     onEmptyAction = { action ->
                         when (action) {
                             is EmptyWorkoutAction.ImportTemplate -> {
-                                templateTargetDate = action.date
+                                sheets.templateTargetEpochDay = action.date.toEpochDay()
                                 viewModel.loadAllTemplateDays()
                                 showTemplatePicker = true
                             }
 
                             is EmptyWorkoutAction.CopyHistory -> {
-                                copyTargetDate = action.date
+                                sheets.copyTargetEpochDay = action.date.toEpochDay()
                                 showCopyDatePicker = true
                             }
 
                             is EmptyWorkoutAction.BuildScratch -> {
-                                exercisePickerTargetDate = action.date
-                                addingToWorkout = false
+                                sheets.startExerciseSheet(action.date, swapId = null, adding = false)
                                 viewModel.loadExercisesForPicker()
                                 showExercisePicker = true
                             }
@@ -526,9 +514,7 @@ fun WorkoutCalendarScreen(
                         viewModel.updateSetAtomically(setId, w, r, rpe, date)
                     },
                     onSwap = { plannedExId, pageDate ->
-                        swappingPlannedExerciseId = plannedExId
-                        exercisePickerTargetDate = pageDate
-                        addingToWorkout = false
+                        sheets.startExerciseSheet(pageDate, swapId = plannedExId, adding = false)
                         viewModel.clearExercisePickerSelection()
                         viewModel.loadExercisesForPicker()
                         showExercisePicker = true
@@ -541,8 +527,7 @@ fun WorkoutCalendarScreen(
                     },
                     onReorder = { list, pageDate -> viewModel.reorderExercises(list, pageDate) },
                     onAddExercise = { pageDate ->
-                        exercisePickerTargetDate = pageDate
-                        addingToWorkout = true
+                        sheets.startExerciseSheet(pageDate, swapId = null, adding = true)
                         viewModel.loadExercisesForPicker()
                         showExercisePicker = true
                     },
