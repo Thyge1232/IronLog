@@ -1,29 +1,51 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
+import com.example.mymenuapp.ui.screens.training.log.AdjustType
+import com.example.mymenuapp.ui.screens.training.log.SwipeAdjustCell
+import com.example.mymenuapp.ui.screens.training.log.UnifiedSetRow
+import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -56,11 +78,11 @@ class CustomNumpadTest {
         onDone = {}
     )
 
-    private fun show(config: NumpadConfig = defaultConfig()) {
+    private fun show(config: NumpadConfig = defaultConfig(), modifier: Modifier = Modifier) {
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    CustomNumpad(config = config)
+                    CustomNumpad(config = config, modifier = modifier)
                 }
             }
         }
@@ -112,6 +134,7 @@ class CustomNumpadTest {
         )
         val valueNode = compose.onNodeWithText("102.5", useUnmergedTree = true)
         val value = layoutOf(valueNode)
+        assertFalse("echo-vaerdien blev klippet horisontalt", value.hasVisualOverflow)
         assertFalse("echo-vaerdien blev klippet horisontalt", value.isLineEllipsized(0))
         assertTrue(
             "echo-vaerdien ${valueNode.getUnclippedBoundsInRoot().height} maa ikke vaere hoejere end striben $echoHeight",
@@ -148,11 +171,82 @@ class CustomNumpadTest {
 
         assertEquals(288.dp, NumpadHeight)
         listOf(
-            "7", "8", "9", "⌫",
+            "7", "8", "9",
             "4", "5", "6", ".",
             "1", "2", "3", "-2.5",
             "Next", "0", "+2.5", "Done"
         ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        compose.onNodeWithContentDescription("Backspace").assertIsDisplayed()
+    }
+
+    @Test
+    fun `backspace er et ikon og ikke en tekstglyf`() {
+        show()
+
+        compose.onAllNodesWithText("⌫").assertCountEquals(0)
+        val backspace = compose.onNodeWithContentDescription("Backspace").getUnclippedBoundsInRoot()
+        assertTrue("backspace-target ${backspace.width} x ${backspace.height} skal fylde tasten", backspace.height >= 48.dp)
+    }
+
+    @Test
+    fun `liveRegion sidder paa vaerdien og ikke paa enheden`() {
+        show()
+
+        val value = compose.onNodeWithText("102.5", useUnmergedTree = true).fetchSemanticsNode().config
+        assertEquals(LiveRegionMode.Polite, value[SemanticsProperties.LiveRegion])
+        val label = compose.onNodeWithText("KG", useUnmergedTree = true).fetchSemanticsNode().config
+        assertNull("KG maa ikke annonceres som live region", label.getOrNull(SemanticsProperties.LiveRegion))
+    }
+
+    @Test
+    fun `clip-overflow fanges af hasVisualOverflow og ikke af isLineEllipsized`() {
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.size(width = 48.dp, height = 56.dp)) {
+                        Text(
+                            text = "1234567890",
+                            maxLines = 1,
+                            overflow = TextOverflow.Clip,
+                            style = MaterialTheme.typography.displayLarge
+                        )
+                    }
+                }
+            }
+        }
+
+        val layout = layoutOf(compose.onNodeWithText("1234567890", useUnmergedTree = true))
+        assertTrue("opsaetningen skal klippe teksten", layout.hasVisualOverflow)
+        assertFalse("Clip klipper uden ellipsis, saa isLineEllipsized er blind", layout.isLineEllipsized(0))
+    }
+
+    @Test
+    fun `reserven levner en hel saet-raekke paa 640dp ved 1_0`() = assertReserveLeavesSetRow(fontScale = 1f)
+
+    @Test
+    fun `reserven levner en hel saet-raekke paa 640dp ved 1_3`() = assertReserveLeavesSetRow(fontScale = 1.3f)
+
+    private fun assertReserveLeavesSetRow(fontScale: Float) {
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = density.density, fontScale = fontScale)
+            ) {
+                IronLogTheme {
+                    Surface(color = MaterialTheme.colorScheme.background) {
+                        CustomNumpad(config = defaultConfig(), modifier = Modifier.testTag("numpad"))
+                    }
+                }
+            }
+        }
+
+        val padHeight = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot().height
+        val freeBand = 640.dp - 56.dp - 68.dp - padHeight - 16.dp
+        assertTrue(
+            "pad ${padHeight.value}dp ved fontScale $fontScale levner ${freeBand.value}dp, " +
+                "en saet-raekke kraever 56dp",
+            freeBand >= 56.dp
+        )
     }
 
     @Test
@@ -280,6 +374,194 @@ class CustomNumpadTest {
 
     @Test
     fun `taltaster beholder den fyldte flade i moerkt tema`() = assertDigitsKeepFilledSurface(dark = true)
+}
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class SetRowAndStatusTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val activeInput = MutableStateFlow<ActiveInputTarget?>(null)
+    private val cellInput = MutableStateFlow<ActiveInputTarget?>(null)
+
+    private fun plannedSet(
+        id: Long = 1L,
+        number: Int = 2,
+        weight: Double = 100.0,
+        reps: Int = 5,
+        completed: Boolean = false
+    ) = SetInput(
+        id = id,
+        plannedExerciseId = 1L,
+        setNumber = number,
+        weight = weight,
+        reps = reps,
+        rpe = 8.0f,
+        isCompleted = completed,
+        volume = if (completed) weight * reps else 0.0,
+        estimated1RM = 0.0
+    )
+
+    private fun layoutOf(node: SemanticsNodeInteraction): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        node.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+        return results.first()
+    }
+
+    private fun renderRow(set: SetInput) {
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column {
+                        UnifiedSetRow(
+                            set = set,
+                            activeInputFlow = activeInput,
+                            onToggleCompleted = {},
+                            onUpdateSet = { _, _, _ -> },
+                            onCellTap = { _, _ -> },
+                            onDelete = {}
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `aktivt felt giver Active-status og gennemfoert vinder`() {
+        assertEquals(SetStatus.Planned, setRowStatus(isCompleted = false))
+        assertEquals(SetStatus.Active, setRowStatus(isCompleted = false, isActive = true))
+        assertEquals(SetStatus.Done, setRowStatus(isCompleted = true, isActive = true))
+    }
+
+    @Test
+    fun `saet-cellens label siger nummer vaegt reps og status`() {
+        renderRow(plannedSet(number = 2, weight = 100.0, reps = 5))
+
+        compose.onAllNodesWithContentDescription("Set 2, 100 kg, 5 reps").assertCountEquals(1)
+        compose.onNodeWithContentDescription("Log set")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not logged"))
+    }
+
+    @Test
+    fun `kun det aktive felt faar displayMedium`() {
+        var cellValueSize = 0f
+        var displayMediumSize = 0f
+        compose.setContent {
+            IronLogTheme {
+                cellValueSize = IronLogCellValue.fontSize.value
+                displayMediumSize = MaterialTheme.typography.displayMedium.fontSize.value
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Column {
+                        UnifiedSetRow(
+                            set = plannedSet(),
+                            activeInputFlow = activeInput,
+                            onToggleCompleted = {},
+                            onUpdateSet = { _, _, _ -> },
+                            onCellTap = { _, _ -> },
+                            onDelete = {}
+                        )
+                    }
+                }
+            }
+        }
+        compose.runOnIdle {
+            activeInput.value = ActiveInputTarget(
+                exerciseId = 1L,
+                setId = 1L,
+                type = AdjustType.WEIGHT,
+                currentValue = "100"
+            )
+        }
+        compose.waitForIdle()
+
+        val weightSize = layoutOf(compose.onNodeWithText("100", useUnmergedTree = true))
+            .layoutInput.style.fontSize.value
+        val repsSize = layoutOf(compose.onNodeWithText("5", useUnmergedTree = true))
+            .layoutInput.style.fontSize.value
+        assertEquals(displayMediumSize, weightSize, 0.01f)
+        assertEquals(cellValueSize, repsSize, 0.01f)
+        assertTrue("reps ${repsSize}sp skal vaere mindre end aktiv ${weightSize}sp", repsSize < weightSize)
+    }
+
+    private fun renderCell(onCommit: (Double) -> Unit) {
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    SwipeAdjustCell(
+                        currentValue = 100.0,
+                        activeInputFlow = cellInput,
+                        setId = 1L,
+                        adjustType = AdjustType.WEIGHT,
+                        fallbackText = "100",
+                        isCompleted = false,
+                        modifier = Modifier.size(width = 96.dp, height = 56.dp),
+                        step = 2.5,
+                        onCommit = onCommit,
+                        onTap = {}
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `afbrudt traek gemmer ikke og ruller tilbage`() {
+        val committed = mutableListOf<Double>()
+        renderCell { committed += it }
+
+        compose.onNodeWithText("100").performTouchInput {
+            down(center)
+            advanceEventTime(1_000L)
+            moveBy(Offset(0f, -20f))
+            moveBy(Offset(0f, -20f))
+            cancel()
+        }
+        compose.waitForIdle()
+
+        assertTrue("afbrudt traek gemte $committed", committed.isEmpty())
+        compose.onNodeWithText("100").assertIsDisplayed()
+
+        // Næste træk skal starte på 100, ikke på den afbrudte 102,5.
+        compose.onNodeWithText("100").performTouchInput {
+            down(center)
+            advanceEventTime(1_000L)
+            moveBy(Offset(0f, -20f))
+            moveBy(Offset(0f, -20f))
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals(1, committed.size)
+        assertEquals(102.5, committed.single(), 0.001)
+    }
+
+    @Test
+    fun `afsluttet traek gemmer en trinvaerdi`() {
+        val committed = mutableListOf<Double>()
+        renderCell { committed += it }
+
+        compose.onNodeWithText("100").performTouchInput {
+            down(center)
+            advanceEventTime(1_000L)
+            moveBy(Offset(0f, -20f))
+            moveBy(Offset(0f, -20f))
+            up()
+        }
+        compose.waitForIdle()
+
+        assertEquals(1, committed.size)
+        assertEquals(102.5, committed.single(), 0.001)
+    }
+
+    @Test
+    fun `fjern animationer slar status-morphen fra`() {
+        assertFalse(statusAnimationEnabled(0f))
+        assertTrue(statusAnimationEnabled(0.5f))
+        assertTrue(statusAnimationEnabled(1f))
+    }
 }
 
 private fun luminance(color: Color): Double =
