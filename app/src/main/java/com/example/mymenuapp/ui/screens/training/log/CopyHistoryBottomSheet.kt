@@ -62,7 +62,7 @@ fun CopyHistoryBottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     targetDate: LocalDate? = null,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate
 ) {
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -163,7 +163,7 @@ private fun SessionRow(
     stats: SessionStats?,
     onClick: () -> Unit,
     targetDate: LocalDate? = null,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate
 ) {
     val haptic = LocalHapticFeedback.current
     var isExpanded by remember { mutableStateOf(false) }

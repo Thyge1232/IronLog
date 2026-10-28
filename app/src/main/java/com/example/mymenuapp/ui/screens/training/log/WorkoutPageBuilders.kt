@@ -47,7 +47,7 @@ internal fun buildNextSessionDisplay(
     return "Next: ${formatSetTarget(nextWeight, nextReps, rpePart)}"
 }
 
-/** "102.5 kg × 5 @ 7": one spelling for a set target, shared by the Next line and the report (R4:UX-023a). */
+/** "102.5 kg × 5 @ 7": one spelling for a set target, shared by the Next line and the post-session card (R4:UX-023a). */
 internal fun formatSetTarget(weight: Double, reps: Int, rpe: Float?): String {
     val base = "${formatWeight(weight)} kg × $reps"
     return if (rpe == null) base else "$base @ ${formatRpe(rpe)}"

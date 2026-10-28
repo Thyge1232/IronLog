@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNode
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -340,6 +339,8 @@ class WorkoutSessionScreenshotTest {
         collapseCardNamed?.let { name ->
             compose.waitForIdle()
             compose.onNode(hasText(name) and hasClickAction()).performClick()
+            // Ripple og indikator fader over flere frames; ellers fanges et halvt tryk i goldens.
+            compose.mainClock.advanceTimeBy(1_000)
         }
         compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
     }

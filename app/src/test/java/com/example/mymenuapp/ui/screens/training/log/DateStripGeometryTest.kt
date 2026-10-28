@@ -17,7 +17,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-// 360dp er den smalle referencedbredde, hvor syv celler delte (360−32)dp = 46,9dp (R4:A11Y-004).
+// 360dp er den smalle referencedbredde: 8dp riller giver syv celler à (360−16)/7 = 49,1dp (R4:A11Y-004).
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi")
 class DateStripGeometryTest {
