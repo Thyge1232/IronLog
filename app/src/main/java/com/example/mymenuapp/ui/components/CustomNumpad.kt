@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.Delete
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.theme.ActionShape
@@ -133,7 +132,8 @@ fun CustomNumpad(
                             softWrap = false,
                             overflow = TextOverflow.Visible,
                             autoSize = TextAutoSize.StepBased(
-                                minFontSize = 20.sp,
+                                // Eet trin ned ad typografiskalaen, ikke en raa sp-vaerdi.
+                                minFontSize = MaterialTheme.typography.headlineSmall.fontSize,
                                 maxFontSize = MaterialTheme.typography.displayLarge.fontSize
                             )
                         )

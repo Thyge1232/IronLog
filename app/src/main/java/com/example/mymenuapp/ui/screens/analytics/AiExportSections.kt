@@ -486,7 +486,14 @@ internal fun AiImportSection(
                         HorizontalDivider(color = ControlBorder)
 
                         Text(
-                            text = applySummary(selectedCount, patch.actions.size),
+                            // The running import is shown here, on the summary line, not by
+                            // swapping the button label: a label that changes under the thumb
+                            // moves the action away exactly when it is being pressed.
+                            text = if (uiState.isImporting) {
+                                ImportingStatusLabel
+                            } else {
+                                applySummary(selectedCount, patch.actions.size)
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -512,6 +519,9 @@ internal fun AiImportSection(
         }
     }
 }
+
+/** Synlig status mens importen koerer; knap-labelen bliver staaende (se [AiImportSection]). */
+internal const val ImportingStatusLabel = "Applying adjustments…"
 
 private const val ImportExample =
     "{\"summary\":\"Deload bench\",\"actions\":[{\"type\":\"ADJUST_TARGET\",\"day\":\"Day 1\"," +

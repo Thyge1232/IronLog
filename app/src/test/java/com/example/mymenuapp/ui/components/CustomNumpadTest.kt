@@ -531,8 +531,14 @@ class SetRowAndStatusTest {
             advanceEventTime(1_000L)
             moveBy(Offset(0f, -20f))
             moveBy(Offset(0f, -150f))
-            cancel()
         }
+        compose.waitForIdle()
+
+        // Traekket skal have flyttet praecis eet trin, foer afbrydelsen ruller det tilbage;
+        // ellers beviser testen kun at intet blev gemt.
+        compose.onNodeWithText("102.5").assertIsDisplayed()
+
+        compose.onNodeWithText("102.5").performTouchInput { cancel() }
         compose.waitForIdle()
 
         assertTrue("afbrudt traek gemte $committed", committed.isEmpty())
