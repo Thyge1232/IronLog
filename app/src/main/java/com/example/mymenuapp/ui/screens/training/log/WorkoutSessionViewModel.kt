@@ -885,12 +885,12 @@ class WorkoutSessionViewModel @Inject constructor(
                 val (newBlockType, newWeekInBlock, newMacroWeek) = if (nextWeekInBlock > current.blockType.maxWeeks) {
                     Triple(current.blockType.nextBlock(), 1, program.currentWeek + 1)
                 } else Triple(current.blockType, nextWeekInBlock, program.currentWeek + 1)
-                val updatedProgram = program.copy(
-                    blockType = newBlockType.name,
+                programRepository.advanceProgramToWeek(
+                    program = program,
+                    blockType = newBlockType,
                     weekInBlock = newWeekInBlock,
                     currentWeek = newMacroWeek
                 )
-                programRepository.updateProgram(updatedProgram)
             } catch (e: Exception) {
                 Log.e(TAG, "Week advance failed", e)
             }

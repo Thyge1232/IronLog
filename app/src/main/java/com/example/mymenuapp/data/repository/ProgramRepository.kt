@@ -2,13 +2,18 @@ package com.example.mymenuapp.data.repository
 
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.ProgramDao
+import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import androidx.room.withTransaction
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.BlockWeekSync
+import com.example.mymenuapp.domain.ProgressionPreset
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
@@ -16,7 +21,9 @@ import javax.inject.Singleton
 @Singleton
 class ProgramRepository @Inject constructor(
     private val programDao: ProgramDao,
+    private val workoutDao: WorkoutDao,
     private val db: AppDatabase,
+    @Named("ironlog_json") private val json: Json,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
 ) {
     val allPrograms: Flow<List<ProgramTemplate>> = programDao.getAllPrograms()
@@ -63,6 +70,54 @@ class ProgramRepository @Inject constructor(
     suspend fun updateProgram(program: ProgramTemplate) {
         withContext(ioDispatcher) {
             programDao.updateProgram(program)
+        }
+    }
+
+    /** Moves the program to [blockType] week [weekInBlock]; only BLOCK_DEFAULT slots follow the
+     *  week, and open planned rows are rewritten in the same transaction so the next session
+     *  neither inherits the old RPE nor loses the back-off sets it had. */
+    suspend fun advanceProgramToWeek(
+        program: ProgramTemplate,
+        blockType: BlockType,
+        weekInBlock: Int,
+        currentWeek: Int
+    ): Unit = withContext(ioDispatcher) {
+        db.withTransaction {
+            programDao.updateProgram(
+                program.copy(
+                    blockType = blockType.name,
+                    weekInBlock = weekInBlock,
+                    currentWeek = currentWeek
+                )
+            )
+            val config = blockType.weekConfig(weekInBlock)
+            programDao.getDaysForProgramSync(program.id).forEach { day ->
+                programDao.getSlotsForDaySync(day.id)
+                    .filter { it.progressionPreset == ProgressionPreset.BLOCK_DEFAULT.name }
+                    .forEach { slot ->
+                        val targets = BlockWeekSync.targetsFor(
+                            currentSets = slot.targetSets,
+                            currentStrategyJson = slot.progressionStrategyJson,
+                            targetReps = slot.targetReps,
+                            config = config,
+                            json = json
+                        )
+                        programDao.updateSlot(
+                            slot.copy(
+                                targetSets = targets.targetSets,
+                                targetRpe = targets.targetRpe,
+                                progressionStrategyJson = targets.strategyJson
+                            )
+                        )
+                        workoutDao.updateOpenPlannedExerciseForWeek(
+                            exerciseId = slot.exerciseId,
+                            dayId = day.id,
+                            sets = targets.targetSets,
+                            rpe = targets.targetRpe,
+                            json = targets.strategyJson
+                        )
+                    }
+            }
         }
     }
 
