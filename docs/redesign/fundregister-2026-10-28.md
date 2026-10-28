@@ -16,7 +16,7 @@ Runden omfatter **alle** `byg`-rækker (#69) og opslugte runden "oprydning før 
 
 | Spor | Rettelse | Artefakt | Accept | Risiko |
 |---|---|---|---|---|
-| `r1c-session-vm` | Del `WorkoutSessionViewModel.kt` (2.752 l.) ved ren flyt efter ansvar (finish/survey, input/numpad, swap/add) | `ui/screens/training/log/WorkoutSession*.kt` | hver fil < 800 l. (`wc -l`); berørte tests uændrede og grønne; 0 adfærd | `init{}`-rækkefølge og `Flow`-stubs i tests — flyt, omskriv ikke |
+| `r1c-session-vm` [LUKKET 2026-10-28 — `5fd66331`; VM 2.752 → 1.653 l., 4 delegater 219–451 l.; reviewere PASS ×2; 135 session-tests grønne] | Del `WorkoutSessionViewModel.kt` (2.752 l.) ved ren flyt efter ansvar (finish/survey, input/numpad, swap/add) | `ui/screens/training/log/WorkoutSession*.kt` | hver fil < 800 l. (`wc -l`); berørte tests uændrede og grønne; 0 adfærd | `init{}`-rækkefølge og `Flow`-stubs i tests — flyt, omskriv ikke |
 
 ## Fase 1 — rettelser pr. filgruppe (parallelt, disjunkte filer, efter fase 0)
 
@@ -51,4 +51,4 @@ Runden omfatter **alle** `byg`-rækker (#69) og opslugte runden "oprydning før 
 
 **Fravalg:** R3:LOGIC-001a, R3:UX-002b og 25 andre falske præmisser; R4:A11Y-003/R3:A11Y-001c (ikon og kant består); #14/#31/#20/#66/#44 holder (#76); post-fletningsdata (#36).
 
-- [ÅBEN] Næste: commit register, arkiv og #76; opret `r1c-session-vm`; derefter 14 worktrees til fase 1 med briefs efter `SKABELONER.md` §1.
+- [ÅBEN] Næste: fase 1 kører (14 grene fra `5fd66331`); derefter 14 worktrees til fase 1 med briefs efter `SKABELONER.md` §1.

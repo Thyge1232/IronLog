@@ -21,7 +21,7 @@ Brief efter `docs/arkitektur/SKABELONER.md` §7 (skill `skriv-brief`), med målt
 
 ## 3. Flet, port og hovedbøger
 
-1. `git merge --no-ff -q agents/<slug>` for alle reviewede grene.
+1. `git merge --no-ff -q agents/<slug>` for alle reviewede grene. **Luk sporets poster løbende, så snart det lander** (ejer 2026-10-28): sporets række i `docs/redesign/fundregister-*.md` → `[LUKKET <dato> — <merge-hash>; <tal>]`, de `L<n>`-kandidater i `implementation_log.md` og `[ÅBEN]`-dele i `owner_decisions.md`, sporet byggede — i samme commit som fletningen eller lige efter, ikke samlet ved rundens slut.
 2. Derefter ét kald: `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` (`verifyDesign` indeholder `verifyRoborazziDebug`; kør den ikke dobbelt); rød compile/test → Orkestratoren retter på målgrenen og kører igen; derefter mutationer (§1.4), derefter skill `levering-og-efterproevning` §2 (hovedbøger og `baseline.md`; `START-HER.md` skrives kun ved `/overlevering`).
 3. Nye og ændrede goldens beskæres og ses før optagelse (`ui-measure`/PIL): K1 havde sæt-cellen tegnet uden for lærredet, PASS fra to reviewere, kun fanget visuelt.
 4. Ingen ændrede goldens, hvor ændring var ventet: find årsagen, før det kaldes grønt (fx `LocalBottomBarPadding` 0dp i tests).
