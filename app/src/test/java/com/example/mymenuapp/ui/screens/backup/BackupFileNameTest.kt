@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.backup
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDateTime
 
@@ -24,5 +25,19 @@ class BackupFileNameTest {
             backupFileName(LocalDateTime.of(2026, 8, 17, 9, 5, 3)),
             backupFileName(LocalDateTime.of(2026, 8, 17, 9, 5, 4))
         )
+    }
+
+    /** The restore dialog reads the export time back out of the name the owner picked. */
+    @Test
+    fun `the export time is read from the chosen backup file name`() {
+        assertEquals(
+            "17 Aug 2026 09:05",
+            restoreExportedAtLabel("ironlog-backup-2026-08-17-090503.json")
+        )
+    }
+
+    @Test
+    fun `a file name IronLog did not write carries no export time`() {
+        assertNull(restoreExportedAtLabel("my-backup.json"))
     }
 }
