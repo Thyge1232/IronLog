@@ -1,5 +1,6 @@
 package com.example.mymenuapp.data.repository
 
+import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AnalyticsDao
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.SetForMuscleStats
@@ -13,15 +14,19 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
 import io.mockk.slot
+import io.mockk.unmockkStatic
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
 
@@ -29,9 +34,24 @@ class AnalyticsRepositoryTest {
 
     private val analyticsDao = mockk<AnalyticsDao>()
     private val workoutDao = mockk<WorkoutDao>(relaxed = true)
-    private val db = mockk<AppDatabase>()
+    private val db = mockk<AppDatabase>(relaxed = true)
     private val testDispatcher = UnconfinedTestDispatcher()
     private val repository = AnalyticsRepository(analyticsDao, workoutDao, db, testDispatcher)
+
+    @Before
+    fun stubRoomTransactions() {
+        // db.withTransaction is a Room extension, not a virtual method: mocking db alone does
+        // not intercept it. The stub runs the block, so a missing transaction stays detectable.
+        mockkStatic("androidx.room.RoomDatabaseKt")
+        coEvery { db.withTransaction<Any?>(any()) } coAnswers {
+            secondArg<suspend () -> Any?>().invoke()
+        }
+    }
+
+    @After
+    fun unstubRoomTransactions() {
+        unmockkStatic("androidx.room.RoomDatabaseKt")
+    }
 
     @Test
     fun `day labels in one range keep planned and completed status`() = runTest {
@@ -191,11 +211,58 @@ class AnalyticsRepositoryTest {
     }
 
     @Test
+    fun `a weigh-in lookup and its update run inside one transaction`() = runTest {
+        val testDate = LocalDate.of(2026, 8, 28)
+        val transaction = slot<suspend () -> Any?>()
+        // The transaction is captured, not run: DAO work done outside it happens before the block.
+        coEvery { db.withTransaction<Any?>(capture(transaction)) } returns Unit
+        coEvery { workoutDao.getAnyWorkoutForDate(testDate) } returns PlannedWorkout(
+            id = 42L,
+            scheduledDate = testDate,
+            programId = 1L,
+            dayId = 2L,
+            dayType = "LEGS",
+            isCompleted = true
+        )
+
+        repository.logBodyweight(testDate, 84.0)
+
+        coVerify(exactly = 1) { db.withTransaction<Any?>(any()) }
+        coVerify(exactly = 0) { workoutDao.getAnyWorkoutForDate(any()) }
+        coVerify(exactly = 0) { workoutDao.updateBodyweight(any(), any()) }
+
+        transaction.captured.invoke()
+
+        coVerify(exactly = 1) { workoutDao.getAnyWorkoutForDate(testDate) }
+        coVerify(exactly = 1) { workoutDao.updateBodyweight(42L, 84.0) }
+    }
+
+    @Test
+    fun `a weigh-in without a workout inserts inside the same transaction`() = runTest {
+        val testDate = LocalDate.of(2026, 8, 29)
+        val transaction = slot<suspend () -> Any?>()
+        coEvery { db.withTransaction<Any?>(capture(transaction)) } returns Unit
+        coEvery { workoutDao.getAnyWorkoutForDate(testDate) } returns null
+
+        repository.logBodyweight(testDate, 80.4)
+
+        coVerify(exactly = 1) { db.withTransaction<Any?>(any()) }
+        coVerify(exactly = 0) { workoutDao.getAnyWorkoutForDate(any()) }
+        coVerify(exactly = 0) { workoutDao.insertWorkout(any()) }
+
+        transaction.captured.invoke()
+
+        coVerify(exactly = 1) { workoutDao.getAnyWorkoutForDate(testDate) }
+        coVerify(exactly = 1) { workoutDao.insertWorkout(any()) }
+    }
+
+    @Test
     fun `a weigh-in on a future date is not written`() = runTest {
         val future = LocalDate.now().plusDays(1)
 
         repository.logBodyweight(future, 80.0)
 
+        coVerify(exactly = 0) { db.withTransaction<Any?>(any()) }
         coVerify(exactly = 0) { workoutDao.getAnyWorkoutForDate(any()) }
         coVerify(exactly = 0) { workoutDao.updateBodyweight(any(), any()) }
         coVerify(exactly = 0) { workoutDao.insertWorkout(any()) }
