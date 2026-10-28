@@ -44,7 +44,7 @@ class CycleStripLabelMappingTest {
         }
 
         // Centreret status-pill
-        compose.onNodeWithText("Accumulation · Week\u00A01\u00A0of\u00A04").assertExists()
+        compose.onNodeWithText("Accumulation · Week 1/4 · Cycle 1/10").assertExists()
 
         val labels = (1..CyclePlan.cycle.size).map { it.toString() }
         val centers = labels.map { label ->
@@ -72,10 +72,16 @@ class CycleStripLabelMappingTest {
     fun `week number labels never overlap at large font on a normal screen`() = assertNoOverlap()
 
     @Test
-    fun `compact status pill keeps block and week`() {
+    fun `compact status pill keeps block, week and cycle`() {
         val week = CyclePlan.cycle[2]
-        assertEquals("Accumulation · Week\u00A03\u00A0of\u00A04", cycleStatusLabel(week, compact = false))
-        assertEquals("ACC · Week\u00A03\u00A0of\u00A04", cycleStatusLabel(week, compact = true))
+        assertEquals(
+            "Accumulation · Week 3/4 · Cycle 3/10",
+            cycleStatusLabel(week, cycleNumber = 3, cycleLength = 10, compact = false)
+        )
+        assertEquals(
+            "ACC · W3/4 · C3/10",
+            cycleStatusLabel(week, cycleNumber = 3, cycleLength = 10, compact = true)
+        )
     }
 
     @Test
@@ -94,7 +100,7 @@ class CycleStripLabelMappingTest {
             }
         }
 
-        val pill = compose.onNodeWithText("ACC · Week\u00A01\u00A0of\u00A04")
+        val pill = compose.onNodeWithText("ACC · W1/4 · C1/10")
             .getUnclippedBoundsInRoot()
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         // To linjer ville måle ca. 50dp; én linje med 4dp-padding måler ca. 29dp.

@@ -56,8 +56,7 @@ class CycleStripTest {
 
         CyclePlan.cycle.indices.forEach { i ->
             compose.runOnIdle { selected.intValue = i }
-            // Redesign viser blokkens strip-kode ved fontScale 1,3; matcher derfor kun "Week".
-            val chip = compose.onNodeWithText("Week", substring = true).getUnclippedBoundsInRoot()
+            val chip = compose.onNodeWithText(" · W", substring = true).getUnclippedBoundsInRoot()
             // To linjer = 2 × 16sp × 1,3 ≈ 41,6dp; én linje + 8dp lodret padding ≈ 28,8dp.
             assertTrue(
                 "uge ${i + 1} står på flere linjer: ${chip.height}",

@@ -7,6 +7,7 @@ import com.example.mymenuapp.domain.volume.LedgerRow
 import com.example.mymenuapp.domain.volume.VolumeChain
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.domain.volume.VolumeTolerance
+import com.example.mymenuapp.ui.theme.SignalRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -85,6 +86,15 @@ class VolumeStatusLabelTest {
         assertTrue(volumeBarFillFraction(19, 16) > 0.8f)
         assertTrue(volumeBarFillFraction(12, 16) < 0.8f)
         assertEquals(1f, volumeBarFillFraction(40, 16))
+    }
+
+    @Test fun `overshoot is neutral data, not a warning`() {
+        assertEquals(SignalRole.NEUTRAL, volumeOvershootRole())
+    }
+
+    @Test fun `actual names the selected week and shows a dash without data`() {
+        assertEquals("Actual 12", actualWeekLabel(12))
+        assertEquals("Actual —", actualWeekLabel(null))
     }
 
     @Test fun `et LedgerRow med target over nul faar to forskellige baandkanter`() {

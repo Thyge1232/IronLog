@@ -55,13 +55,13 @@ class VolumeCockpitStatesScreenshotTest {
     /** En host der aldrig emitterer — inputs forbliver null → loading-tilstanden. */
     private fun neverHost() = FakeHost(flow { kotlinx.coroutines.awaitCancellation() })
 
-    private fun inputs(allHidden: Boolean) = ProgramVolumeInputs(
+    private fun inputs(allHidden: Boolean, deload: Boolean = false) = ProgramVolumeInputs(
         days = (0..4).map { DayInput(it.toLong(), "Dag $it", it, false) },
         slots = listOf(
-            SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, "9.0", 12, 0)
+            SlotInput(1, 1, "Bænkpres", listOf(MuscleGroup.CHEST), null, if (deload) "6.5" else "9.0", 12, 0)
         ),
         restDaysPerRotation = -1,
-        blockType = BlockType.ACCUMULATION,
+        blockType = if (deload) BlockType.DELOAD else BlockType.ACCUMULATION,
         weekInBlock = 1,
         hiddenMuscles = if (allHidden) MuscleGroup.entries.toSet() else emptySet()
     )
@@ -100,5 +100,34 @@ class VolumeCockpitStatesScreenshotTest {
     fun `empty state light`() {
         setContent(dark = false, host = FakeHost(MutableStateFlow(inputs(allHidden = true))), allHidden = true)
         compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-empty-light.png")
+    }
+
+    @Test
+    fun `empty state names hidden muscles and the full baseline count`() {
+        setContent(dark = false, host = FakeHost(MutableStateFlow(inputs(allHidden = true))), allHidden = true)
+
+        compose.onNodeWithText("All muscles hidden").assertExists()
+        compose.onNodeWithText("0 of ${MuscleGroup.entries.size} muscles").assertExists()
+        compose.onNodeWithText("No volume targets until muscles are added").assertDoesNotExist()
+    }
+
+    @Test
+    fun `deload light`() {
+        setContent(dark = false, host = FakeHost(MutableStateFlow(inputs(allHidden = false, deload = true))), allHidden = false)
+        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-deload-light.png")
+    }
+
+    @Test
+    fun `deload dark`() {
+        setContent(dark = true, host = FakeHost(MutableStateFlow(inputs(allHidden = false, deload = true))), allHidden = false)
+        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-deload-dark.png")
+    }
+
+    @Test
+    fun `deload week explains why no sets are counted`() {
+        setContent(dark = false, host = FakeHost(MutableStateFlow(inputs(allHidden = false, deload = true))), allHidden = false)
+
+        compose.onNodeWithText("Deload week — sets under RPE 7 are not counted").assertExists()
+        compose.onNodeWithText("No counted sets this week").assertDoesNotExist()
     }
 }
