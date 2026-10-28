@@ -422,6 +422,8 @@ fun SwipeAdjustCell(
 ) {
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val isActive = activeInput?.setId == setId && activeInput?.type == adjustType
+    // Tavlen giver alle tre felter i den redigerede række activeCell-fladen (C1-Set-Weight.dc.html:125).
+    val isActiveRow = activeInput?.setId == setId
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val dragStepThresholdPx = with(density) { 35.dp.toPx() }
@@ -458,6 +460,7 @@ fun SwipeAdjustCell(
     val isEmptyValue = displayText == EmptyCellValue
     val visual = setCellVisual(
         isEditing = isActive,
+        isActiveRow = isActiveRow,
         isCompleted = isCompleted,
         isReadOnly = isReadOnly,
         showPlaceholder = showPlaceholder,
@@ -562,10 +565,12 @@ internal fun activeCellFill(): Color {
     return MaterialTheme.colorScheme.primary.copy(alpha = alpha)
 }
 
-/** Den redigerede celle bærer `activeCell`; færdige og læste rækker er fladeløse. */
+/** Den redigerede celle og resten af dens række bærer `activeCell`; færdige og læste rækker er fladeløse.
+ *  Kun det fokuserede felt får `displayMedium`. */
 @Composable
 internal fun setCellVisual(
     isEditing: Boolean,
+    isActiveRow: Boolean = false,
     isCompleted: Boolean,
     isReadOnly: Boolean,
     showPlaceholder: Boolean,
@@ -574,7 +579,7 @@ internal fun setCellVisual(
     val scheme = MaterialTheme.colorScheme
     val container = when {
         isCompleted || isReadOnly -> Color.Transparent
-        isEditing -> activeCellFill()
+        isEditing || isActiveRow -> activeCellFill()
         else -> scheme.surfaceContainerHighest
     }
     if (isEmptyValue) {
