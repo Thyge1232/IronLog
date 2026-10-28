@@ -72,3 +72,14 @@ Runden omfatter **alle** `byg`-rækker (#69) og opslugte runden "oprydning før 
 - [ÅBEN] KANDIDAT (rv volume): over-mål-delen af volumenbaren har samme farve som båndet og forsvinder (`LedgerRowView.kt:144,149,193`); `blockSegments` uden produktionskalder (`CyclePlan.kt:40`); 90-dages lookback kan være for kort ved 14-dages rotation (`VolumeCockpitViewModel.kt:217,257-260`).
 - [ÅBEN] KANDIDAT (rv fix-comp, `f07f76e1`): rå `11.sp` uden for `ui/theme/` (`IronLogButtons.kt:111,175`, AGENTS §5.1); `autoSize` på numpad-echo kan ændre `numpad-fit-*` og `shell-today-2x-*` ved fontScale 1,3/2,0 — se dem ved golden-gennemgangen.
 - [ÅBEN] KANDIDAT (golden-gennemgang 2026-10-28): i builderens dagfaner skæres næste fane hårdt af under "Add day" uden fade eller ellipse ("Uppe", `program-builder-edit-sheet-*`, `program-builder-day-tabs-large-font-*`; `ProgramBuilderDayTabs.kt:440`). Ikke en klar fejl — rullerækken virker; afgøres ved telefon-testen.
+
+## Fase 1b — kandidater (ejer #78; fire spor, disjunkte filer, fra `redesign` efter golden-optagelse)
+
+| Spor | Kandidater | Filer (ejet) | Accept |
+|---|---|---|---|
+| `k-builder` [ÅBEN] | rv p-builder: autosave-kopi ved slettet program, kladdernes `isDraft`, `applyPreset` dødt undo (efterprøves først) | `ProgramRepository.kt`, `ProgramDao.kt`, `ProgramBuilderViewModel.kt` + tests | ny test: autosave efter sletning opretter 0 nye programmer; mutation giver rød |
+| `k-session` [ÅBEN] | rv t-logic: Next på RPE for logget topsæt; rv a-progress: `isPrInSession` + `ActualRepPrCalculator` mod `OneRMCalculator.isReliableSet`; rv r1c: test-seam + `tplSnapshot` | `WorkoutSessionViewModel.kt`, `WorkoutSessionLogic.kt`, `WorkoutPageLoader.kt`, `WorkoutSessionSets.kt`, `ActualRepPrCalculator.kt` + tests | ny test: Next på logget topsæt genskaber 0 back-offs og viser ikke survey; mutation giver rød |
+| `k-ai` [ÅBEN] | rv a-ai: DATA QUALITY tæller kun sæt, loggen viser; "@7" vs "@ 7" | `AiReportEngine.kt`, `AiExportDataLoader.kt` + tests | test: kasserede sæt tæller ikke; derefter én rigtig rapport læst end-to-end (START-HER punkt 2) |
+| `k-cleanup` [ÅBEN] | rå `11.sp`; død `BlockVerdictCalculator`/`BlockSetRow`/`blockSegments`; seed-navn; `LocalBottomBarPadding`-KDoc; dobbelt bund-inset (kun hvis målt) | `IronLogButtons.kt`, `BlockVerdictCalculator.kt`(+test), `AnalyticsDao.kt`, `CyclePlan.kt`(+test), `ExerciseSeedData.kt`, `LocalBottomBarPadding.kt`, `AiExportScreen.kt`, `BackupScreen.kt` | `grep` viser 0 kaldere før sletning; 0 rå `.sp` i filen; `detect_antipatterns` 0 |
+
+**Fravalg:** `nextDayTemplateId` (R4:UX-002); deling af megafil-ViewModels; øvrige kandidater (brand i vælgeren, snackbar ved rotation, GRID-scanner, stepper-semantik, `activeCell`, RPE efter CUSTOM-dialog) bliver stående `[ÅBEN]`. `DESIGN.md:210` og dobbelt "Flader"-punkt rettes af Orkestratoren (docs).
