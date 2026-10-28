@@ -40,6 +40,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
 
 class BackupRepositoryTest {
 
@@ -154,8 +155,24 @@ class BackupRepositoryTest {
         val payloadJson = validPayloadJson()
         every { context.contentResolver.openInputStream(any()) } returns payloadJson.byteInputStream()
         coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
+        var inTransaction = false
+        var checkRanInsideTransaction = false
+        coEvery { db.withTransaction<Any?>(any()) } coAnswers {
+            inTransaction = true
+            try {
+                secondArg<suspend () -> Any?>().invoke()
+            } finally {
+                inTransaction = false
+            }
+        }
+        val noViolations = mockk<Cursor>(relaxed = true)
+        every { db.openHelper.writableDatabase.query("PRAGMA foreign_key_check") } answers {
+            checkRanInsideTransaction = inTransaction
+            noViolations
+        }
 
         assertTrue(repository.importBackup(mockk<Uri>()).isSuccess)
+        assertTrue("foreign_key_check ran outside the restore transaction", checkRanInsideTransaction)
 
         coVerifyOrder {
             db.openHelper.writableDatabase.execSQL("PRAGMA defer_foreign_keys = ON")
@@ -268,6 +285,16 @@ class BackupRepositoryTest {
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is BackupVerificationException)
         assertDatabaseUntouched()
+    }
+
+    /** The import runs in viewModelScope; cancelling must propagate, not become a "Restore failed". */
+    @Test
+    fun `a cancelled import is rethrown instead of reported as a failed restore`() = runTest {
+        every { context.contentResolver.openInputStream(any()) } throws CancellationException("cancelled")
+
+        val thrown = runCatching { repository.importBackup(mockk<Uri>()) }.exceptionOrNull()
+
+        assertTrue("cancellation was swallowed: $thrown", thrown is CancellationException)
     }
 
     @Test
