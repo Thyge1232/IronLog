@@ -102,7 +102,6 @@ fun NoWorkoutContent(
                 icon = if (wasPlanned) Lucide.CalendarX2 else Lucide.Moon,
                 actionLabel = when {
                     isToday -> "Start workout"
-                    wasPlanned && !plannedDayType.isNullOrBlank() -> "Log $plannedDayType"
                     wasPlanned -> "Log it now"
                     else -> "Add a workout"
                 },

@@ -100,8 +100,7 @@ fun WorkoutCalendarScreen(
     viewModel: WorkoutSessionViewModel,
     modifier: Modifier = Modifier,
     onNavigateToSwap: ((Long, LocalDate) -> Unit)? = null,
-    /** PR-06: the post-session footer's BACK UP action. Defaulted so previews and the two
-     *  existing call sites that do not route anywhere keep compiling. */
+    /** PR-06: the post-session footer's BACK UP action; defaulted for previews. */
     onNavigateToBackup: () -> Unit = {},
     /** Mirrors the settled page date into the caller's saved state for library returns. */
     onCurrentDateChanged: (LocalDate) -> Unit = {}
@@ -267,6 +266,7 @@ fun WorkoutCalendarScreen(
     var showExercisePicker by rememberSaveable { mutableStateOf(false) }
     var exercisePickerTargetDate by remember { mutableStateOf<LocalDate?>(null) }
     var swappingPlannedExerciseId by remember { mutableStateOf<Long?>(null) }
+    var addingToWorkout by remember { mutableStateOf(false) }
 
     if (showExercisePicker) {
         QuickExercisePickerSheet(
@@ -292,22 +292,34 @@ fun WorkoutCalendarScreen(
                 val swapId = swappingPlannedExerciseId
                 val selectedId = uiMeta.exercisePickerSelected.firstOrNull()
 
-                if (swapId != null && selectedId != null) {
-                    viewModel.confirmSwapFromLibrary(
-                        plannedExerciseId = swapId,
-                        newTemplateId = selectedId,
-                        date = targetDate
-                    )
-                } else {
-                    exercisePickerTargetDate?.let { viewModel.buildSessionFromScratch(it) }
+                when (pickerWrite(swapping = swapId != null, addingToWorkout = addingToWorkout)) {
+                    PickerWrite.SWAP ->
+                        if (swapId != null && selectedId != null) {
+                            viewModel.confirmSwapFromLibrary(
+                                plannedExerciseId = swapId,
+                                newTemplateId = selectedId,
+                                date = targetDate
+                            )
+                        }
+
+                    PickerWrite.ADD_TO_WORKOUT ->
+                        viewModel.addExercisesToWorkout(
+                            exerciseIds = uiMeta.exercisePickerSelected.toList(),
+                            date = targetDate
+                        )
+
+                    PickerWrite.NEW_SESSION ->
+                        exercisePickerTargetDate?.let { viewModel.buildSessionFromScratch(it) }
                 }
                 viewModel.clearExercisePickerSelection()
                 swappingPlannedExerciseId = null
+                addingToWorkout = false
                 showExercisePicker = false
             },
             onDismiss = {
                 viewModel.clearExercisePickerSelection()
                 swappingPlannedExerciseId = null
+                addingToWorkout = false
                 showExercisePicker = false
             }
         )
@@ -332,6 +344,7 @@ fun WorkoutCalendarScreen(
             sessions = recentSessions,
             summaries = recentSessionSummaries,
             targetDate = copyTargetDate,
+            today = today,
             onSelect = { sourceDate ->
                 copyTargetDate?.let { target ->
                     viewModel.copyWorkoutFromDate(
@@ -430,7 +443,6 @@ fun WorkoutCalendarScreen(
             }
             if (uiMeta.showSurvey) {
                 PostWorkoutSurveyDialog(
-                    programName = uiMeta.activeProgramPeriodization?.programName,
                     incompleteSets = incompleteSets,
                     onDismiss = { viewModel.closeSurvey() },
                     onSubmit = { sleep, stress, rpe, bodyweight ->
@@ -451,7 +463,6 @@ fun WorkoutCalendarScreen(
                     pageToDate = pageToDate,
                     dayLabels = dayLabels,
                     pageCache = pageCache,
-                    nextDayTemplateId = uiMeta.nextDayTemplateId,
                     rotationDays = rotationDays,
                     activeInputFlow = viewModel.activeInput,
                     activeFocusTarget = activeFocusTarget,
@@ -466,11 +477,9 @@ fun WorkoutCalendarScreen(
                         scope.launch { pagerState.animateScrollToPage(targetPage) }
                     },
                     onSelectedDateTapped = { showDatePicker = true },
-                    onCreateFromTemplate = { templateId, pageDate ->
-                        viewModel.requestCreateWorkoutFromTemplate(templateId, pageDate)
-                    },
                     onBuildScratch = { pageDate ->
                         exercisePickerTargetDate = pageDate
+                        addingToWorkout = false
                         viewModel.loadExercisesForPicker()
                         showExercisePicker = true
                     },
@@ -502,6 +511,7 @@ fun WorkoutCalendarScreen(
 
                             is EmptyWorkoutAction.BuildScratch -> {
                                 exercisePickerTargetDate = action.date
+                                addingToWorkout = false
                                 viewModel.loadExercisesForPicker()
                                 showExercisePicker = true
                             }
@@ -516,6 +526,7 @@ fun WorkoutCalendarScreen(
                     onSwap = { plannedExId, pageDate ->
                         swappingPlannedExerciseId = plannedExId
                         exercisePickerTargetDate = pageDate
+                        addingToWorkout = false
                         viewModel.clearExercisePickerSelection()
                         viewModel.loadExercisesForPicker()
                         showExercisePicker = true
@@ -529,6 +540,7 @@ fun WorkoutCalendarScreen(
                     onReorder = { list, pageDate -> viewModel.reorderExercises(list, pageDate) },
                     onAddExercise = { pageDate ->
                         exercisePickerTargetDate = pageDate
+                        addingToWorkout = true
                         viewModel.loadExercisesForPicker()
                         showExercisePicker = true
                     },
@@ -563,7 +575,6 @@ fun WorkoutCalendarContent(
     pageToDate: (Int) -> LocalDate,
     dayLabels: Map<LocalDate, DayLabel>,
     pageCache: Map<LocalDate, WorkoutPageState>,
-    nextDayTemplateId: Long?,
     rotationDays: Int,
     activeInputFlow: StateFlow<ActiveInputTarget?>,
     activeFocusTarget: FocusTarget?,
@@ -572,7 +583,6 @@ fun WorkoutCalendarContent(
     uiCurrentPageDate: LocalDate,
     onDateSelected: (LocalDate) -> Unit,
     onSelectedDateTapped: () -> Unit,
-    onCreateFromTemplate: (Long, LocalDate) -> Unit,
     onBuildScratch: (LocalDate) -> Unit,
     onImportFromProgram: (LocalDate) -> Unit,
     onCopyFromHistory: (LocalDate) -> Unit,
@@ -665,14 +675,7 @@ fun WorkoutCalendarContent(
                         isFuture = false,
                         plannedDayType = dayLabels[pageDate]?.dayType,
                         rotationDays = rotationDays,
-                        onStart = {
-                            val templateId = nextDayTemplateId
-                            if (templateId != null) {
-                                onCreateFromTemplate(templateId, pageDate)
-                            } else {
-                                onBuildScratch(pageDate)
-                            }
-                        },
+                        onStart = { onBuildScratch(pageDate) },
                         onImportFromProgram = { onImportFromProgram(pageDate) },
                         onCopyFromHistory = { onCopyFromHistory(pageDate) },
                         onGoToToday = onGoToToday
@@ -763,7 +766,7 @@ private fun NumpadOverlay(
                 config = NumpadConfig(
                     decimalSeparatorEnabled = input.type != AdjustType.REPS,
                     contextStepAdd = "+$contextStep",
-                    contextStepSub = "-$contextStep",
+                    contextStepSub = "−$contextStep",
                     echoLabel = when (input.type) {
                         AdjustType.WEIGHT -> "KG"
                         AdjustType.REPS -> "REPS"
@@ -863,6 +866,15 @@ private fun JumpToDateDialog(
             }
         }
     }
+}
+
+/** Hvad vælgerens "Add" skriver: tilføj til kørende pas bevarer rækkefølge og mål (R3:LOGIC-001b). */
+internal enum class PickerWrite { SWAP, ADD_TO_WORKOUT, NEW_SESSION }
+
+internal fun pickerWrite(swapping: Boolean, addingToWorkout: Boolean): PickerWrite = when {
+    swapping -> PickerWrite.SWAP
+    addingToWorkout -> PickerWrite.ADD_TO_WORKOUT
+    else -> PickerWrite.NEW_SESSION
 }
 
 /** §3-B2f: one set is not identifiable without its exercise and set number. */
