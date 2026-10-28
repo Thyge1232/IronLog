@@ -60,9 +60,18 @@ enum class ChartPeriod(val weeks: Int, val label: String) {
 
 /** One e1RM point per training day in the selected period, oldest first. */
 data class KeyLiftE1rmTrend(val series: List<Float> = emptyList()) {
-    val latest: Float get() = series.lastOrNull() ?: 0f
-    val delta: Float get() = if (series.size >= 2) series.last() - series.first() else 0f
+    val latest: Float? get() = series.lastOrNull()
+    /** Null until two measurements exist: a single point has no change to report. */
+    val delta: Float? get() = if (series.size >= 2) series.last() - series.first() else null
 }
+
+/** A pinned lift, with or without sets in the selected period: an empty row is still a row. */
+data class KeyLiftRow(
+    val exerciseId: Long,
+    val exerciseName: String,
+    val topSet: ActualRepPr?,
+    val trend: KeyLiftE1rmTrend = KeyLiftE1rmTrend()
+)
 
 /** The weight sheet's date is owned here, so the logged value can be read before it is replaced. */
 data class BodyweightSheetState(
@@ -82,10 +91,8 @@ data class AnalyticsUiState(
     /** Completed sets in the period at or above HardSetConstants.RPE_THRESHOLD; null until loaded. */
     val hardSets: Int? = null,
     val frequency: TrainingFrequency? = null,
-    /** Actual rep PRs for pinned key lifts. */
-    val keyLiftPrs: List<ActualRepPr> = emptyList(),
-    /** e1RM trend per key lift, keyed by exerciseId. Empty when the period holds no sets. */
-    val keyLiftE1rm: Map<Long, KeyLiftE1rmTrend> = emptyMap(),
+    /** Pinned lifts in display order; [KeyLiftRow.topSet] is null when the period holds none. */
+    val keyLifts: List<KeyLiftRow> = emptyList(),
     val isKeyLiftPickerVisible: Boolean = false,
     val pinnedKeyLiftIds: Set<Long> = emptySet(),
     val bodyweightSheet: BodyweightSheetState? = null,
@@ -282,9 +289,19 @@ class AnalyticsViewModel @Inject constructor(
                 val periodSets = rawSets.filter { !it.date.isBefore(since) }
                 val prs = ActualRepPrCalculator.calculateAll(periodSets)
                 val prMap = prs.associateBy { it.exerciseId }
-                val orderedPrs = targetIds.mapNotNull { prMap[it] }
-                val trends = orderedPrs.associate { pr ->
-                    val daily = periodSets.filter { it.exerciseId == pr.exerciseId }
+                // Same 1-12 rep gate as ActualRepPrCalculator; 15 reps once read as a 163.7 kg e1RM.
+                val scoredSets = periodSets.filter {
+                    OneRMCalculator.isReliableSet(it.weight, it.reps)
+                }
+                val names = if (targetIds.isNotEmpty()) {
+                    exerciseRepository.getExercisesByIds(targetIds).associateBy { it.id }
+                } else {
+                    emptyMap()
+                }
+                val rows = targetIds.mapNotNull { id ->
+                    val topSet = prMap[id]
+                    val name = topSet?.exerciseName ?: names[id]?.name ?: return@mapNotNull null
+                    val daily = scoredSets.filter { it.exerciseId == id }
                         .groupBy { it.date }
                         .entries
                         .sortedBy { it.key }
@@ -293,32 +310,29 @@ class AnalyticsViewModel @Inject constructor(
                                 OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe).toFloat()
                             }
                         }
-                    pr.exerciseId to KeyLiftE1rmTrend(daily)
+                    KeyLiftRow(
+                        exerciseId = id,
+                        exerciseName = name,
+                        topSet = topSet,
+                        trend = KeyLiftE1rmTrend(daily)
+                    )
                 }
 
-                emit(
-                    KeyLiftSnapshot(
-                        prs = orderedPrs,
-                        activeIds = targetIds,
-                        trends = trends
-                    )
-                )
+                emit(KeyLiftSnapshot(rows = rows, activeIds = targetIds))
             }
         }.flowOn(ioDispatcher).onEach { snapshot ->
             _uiState.update {
                 it.copy(
-                    keyLiftPrs = snapshot.prs,
-                    pinnedKeyLiftIds = snapshot.activeIds,
-                    keyLiftE1rm = snapshot.trends
+                    keyLifts = snapshot.rows,
+                    pinnedKeyLiftIds = snapshot.activeIds
                 )
             }
         }.launchIn(viewModelScope)
     }
 
     private data class KeyLiftSnapshot(
-        val prs: List<ActualRepPr>,
-        val activeIds: Set<Long>,
-        val trends: Map<Long, KeyLiftE1rmTrend>
+        val rows: List<KeyLiftRow>,
+        val activeIds: Set<Long>
     )
 
     private fun loadAvailableExercises() {

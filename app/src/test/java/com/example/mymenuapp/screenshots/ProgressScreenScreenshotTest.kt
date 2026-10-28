@@ -13,14 +13,14 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.ActualRepPr
-import com.example.mymenuapp.domain.RelativeStrengthTrend
-import com.example.mymenuapp.domain.TrainingFrequency
+import com.example.mymenuapp.domain.RelativeStrengthTrendimport com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsUiState
 import com.example.mymenuapp.ui.screens.analytics.BodyweightSheetState
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
 import com.example.mymenuapp.ui.screens.analytics.ExerciseOption
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftE1rmTrend
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftPickerSheet
+import com.example.mymenuapp.ui.screens.analytics.KeyLiftRow
 import com.example.mymenuapp.ui.screens.analytics.LogBodyweightSheet
 import com.example.mymenuapp.ui.screens.analytics.PrRow
 import com.example.mymenuapp.ui.screens.analytics.ProgressContent
@@ -53,36 +53,47 @@ class ProgressScreenScreenshotTest {
     private val uiState = AnalyticsUiState(
         selectedPeriod = ChartPeriod.LAST_12_WEEKS,
         today = today,
-        keyLiftPrs = listOf(
-            ActualRepPr(
+        keyLifts = listOf(
+            KeyLiftRow(
                 exerciseId = 1L,
                 exerciseName = "Bench Press",
-                weightKg = 100.0,
-                reps = 8,
-                rpe = 8f,
-                date = today.minusDays(4)
+                topSet = ActualRepPr(
+                    exerciseId = 1L,
+                    exerciseName = "Bench Press",
+                    weightKg = 100.0,
+                    reps = 8,
+                    rpe = 8f,
+                    date = today.minusDays(4)
+                ),
+                trend = KeyLiftE1rmTrend(listOf(121f, 122f, 124f, 125f))
             ),
-            ActualRepPr(
+            KeyLiftRow(
                 exerciseId = 2L,
                 exerciseName = "Back Squat",
-                weightKg = 130.0,
-                reps = 6,
-                rpe = 8f,
-                date = today.minusDays(2)
+                topSet = ActualRepPr(
+                    exerciseId = 2L,
+                    exerciseName = "Back Squat",
+                    weightKg = 130.0,
+                    reps = 6,
+                    rpe = 8f,
+                    date = today.minusDays(2)
+                ),
+                trend = KeyLiftE1rmTrend(listOf(149.5f, 152f, 156f))
             ),
-            ActualRepPr(
+            KeyLiftRow(
                 exerciseId = 3L,
                 exerciseName = "Deadlift",
-                weightKg = 160.0,
-                reps = 5,
-                rpe = 9f,
-                date = today.minusDays(11)
-            )
-        ),
-        keyLiftE1rm = mapOf(
-            1L to KeyLiftE1rmTrend(listOf(121f, 122f, 124f, 125f)),
-            2L to KeyLiftE1rmTrend(listOf(149.5f, 152f, 156f)),
-            3L to KeyLiftE1rmTrend(listOf(185f, 185f))
+                topSet = ActualRepPr(
+                    exerciseId = 3L,
+                    exerciseName = "Deadlift",
+                    weightKg = 160.0,
+                    reps = 5,
+                    rpe = 9f,
+                    date = today.minusDays(11)
+                ),
+                trend = KeyLiftE1rmTrend(listOf(185f, 185f))
+            ),
+            KeyLiftRow(exerciseId = 5L, exerciseName = "Overhead Press", topSet = null)
         ),
         hardSets = 412,
         recentPrs = listOf(
@@ -241,6 +252,18 @@ class ProgressScreenScreenshotTest {
         ChartPeriod.entries.forEach { period ->
             compose.onNodeWithText(period.label).assertExists()
         }
+    }
+
+    @Test
+    fun `pinned key lift without data shows a dash instead of zero`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Overhead Press"))
+
+        compose.onNodeWithText("Overhead Press").assertExists()
+        compose.onNodeWithContentDescription("No e1RM for Overhead Press").assertExists()
+        compose.onNodeWithText("0 kg").assertDoesNotExist()
     }
 
     @Test

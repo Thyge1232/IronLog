@@ -6,6 +6,10 @@ object OneRMCalculator {
     /** Above this rep count a Brzycki e1RM drifts badly; anything comparing peaks filters on it. */
     const val E1RM_RELIABLE_REP_CEILING = 12
 
+    /** One validity rule for every e1RM comparison: load present and reps inside the ceiling. */
+    fun isReliableSet(weight: Double, reps: Int): Boolean =
+        weight > 0.0 && reps in 1..E1RM_RELIABLE_REP_CEILING
+  
     fun estimate1RM(weight: Double, reps: Int, rpe: Float? = null): Double {
         if (weight <= 0.0 || reps <= 0) return 0.0
         if (reps == 1 && (rpe == null || rpe >= 10f)) return weight

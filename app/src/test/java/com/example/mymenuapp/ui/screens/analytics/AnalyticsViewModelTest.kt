@@ -7,6 +7,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.BodyweightReading
+import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.RpeSample
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -145,8 +147,11 @@ class AnalyticsViewModelTest {
     }
 
     @Test
-    fun `key lift PRs drop records dated outside the selected period`() {
+    fun `key lift top set drops outside the selected period while the row stays`() {
         every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Back Squat")
+        )
         coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
             RawPrSet(
                 exerciseId = 1L,
@@ -160,15 +165,70 @@ class AnalyticsViewModelTest {
 
         val vm = createVm()
         dispatcher.scheduler.runCurrent()
-        assertEquals(1, vm.uiState.value.keyLiftPrs.size)
+        assertEquals(1, vm.uiState.value.keyLifts.size)
+        assertNotNull(vm.uiState.value.keyLifts.single().topSet)
 
         vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
         dispatcher.scheduler.runCurrent()
-        assertEquals(0, vm.uiState.value.keyLiftPrs.size)
+        // Fastgjort løft uden data i perioden bliver stående med en tom række (LOGIC-015b).
+        assertEquals(1, vm.uiState.value.keyLifts.size)
+        assertNull(vm.uiState.value.keyLifts.single().topSet)
 
         vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_12_WEEKS))
         dispatcher.scheduler.runCurrent()
-        assertEquals(1, vm.uiState.value.keyLiftPrs.size)
+        assertNotNull(vm.uiState.value.keyLifts.single().topSet)
+    }
+
+    @Test
+    fun `pinned key lift without sets keeps its library name`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(9L))
+        coEvery { exerciseRepository.getExercisesByIds(setOf(9L)) } returns listOf(
+            com.example.mymenuapp.data.models.Exercise(id = 9L, name = "Overhead Press")
+        )
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns emptyList()
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        val row = vm.uiState.value.keyLifts.single()
+        assertEquals("Overhead Press", row.exerciseName)
+        assertNull(row.topSet)
+        assertTrue(row.trend.series.isEmpty())
+    }
+
+    @Test
+    fun `a single measurement has no delta`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Bench Press", weight = 121.0, reps = 1, rpe = 10f, date = today.minusWeeks(2))
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        val trend = vm.uiState.value.keyLifts.single().trend
+        assertEquals(121f, trend.latest ?: 0f, 0.001f)
+        assertNull(trend.delta)
+    }
+
+    @Test
+    fun `sets above twelve reps do not enter the e1RM trend`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Bench Press", weight = 100.0, reps = 15, rpe = 8f, date = today.minusWeeks(2)),
+            RawPrSet(1L, "Bench Press", weight = 90.0, reps = 10, rpe = 8f, date = today.minusWeeks(1))
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        val trend = vm.uiState.value.keyLifts.single().trend
+        assertEquals(1, trend.series.size)
+        assertEquals(
+            OneRMCalculator.estimate1RM(90.0, 10, 8f).toFloat(),
+            trend.series.single(),
+            0.001f
+        )
     }
 
     @Test
@@ -183,7 +243,7 @@ class AnalyticsViewModelTest {
         vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
         dispatcher.scheduler.runCurrent()
 
-        val pr = vm.uiState.value.keyLiftPrs.single()
+        val pr = vm.uiState.value.keyLifts.single().topSet!!
         assertEquals(120.0, pr.weightKg, 0.001)
         assertEquals(5, pr.reps)
     }
@@ -209,10 +269,10 @@ class AnalyticsViewModelTest {
         vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
         dispatcher.scheduler.runCurrent()
 
-        val trend = vm.uiState.value.keyLiftE1rm.getValue(1L)
+        val trend = vm.uiState.value.keyLifts.single().trend
         assertEquals(listOf(121f, 125f), trend.series)
-        assertEquals(125f, trend.latest, 0.001f)
-        assertEquals(4.0f, trend.delta, 0.001f)
+        assertEquals(125f, trend.latest ?: 0f, 0.001f)
+        assertEquals(4.0f, trend.delta ?: 0f, 0.001f)
     }
 
     @Test
@@ -228,9 +288,9 @@ class AnalyticsViewModelTest {
         vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
         dispatcher.scheduler.runCurrent()
 
-        val trend = vm.uiState.value.keyLiftE1rm.getValue(1L)
+        val trend = vm.uiState.value.keyLifts.single().trend
         assertEquals(listOf(121f, 125f), trend.series)
-        assertEquals(4.0f, trend.delta, 0.001f)
+        assertEquals(4.0f, trend.delta ?: 0f, 0.001f)
     }
 
     @Test

@@ -65,7 +65,6 @@ import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.TrendingUp
-import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
@@ -140,7 +139,7 @@ internal fun ProgressContent(
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
     }
-    val hasProgressData = uiState.keyLiftPrs.isNotEmpty() ||
+    val hasProgressData = uiState.keyLifts.any { it.topSet != null } ||
         uiState.recentPrs.isNotEmpty() ||
         (uiState.hardSets ?: 0) > 0 ||
         uiState.frequency?.hasData == true ||
@@ -242,8 +241,7 @@ internal fun ProgressContent(
                 }
                 item {
                     KeyLiftsCard(
-                        prs = uiState.keyLiftPrs,
-                        trends = uiState.keyLiftE1rm,
+                        rows = uiState.keyLifts,
                         weeks = uiState.selectedPeriod.weeks,
                         onEditKeyLifts = { onKeyLiftPickerVisibilityChange(true) }
                     )
@@ -261,7 +259,7 @@ internal fun ProgressContent(
                 item {
                     CoachCta(
                         weeks = uiState.selectedPeriod.weeks,
-                        keyLiftPrs = uiState.keyLiftPrs,
+                        exerciseIds = uiState.keyLifts.map { it.exerciseId },
                         onNavigateToAiExport = onNavigateToAiExport
                     )
                 }
@@ -405,8 +403,7 @@ private fun SectionCaption(caption: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun KeyLiftsCard(
-    prs: List<ActualRepPr>,
-    trends: Map<Long, KeyLiftE1rmTrend>,
+    rows: List<KeyLiftRow>,
     weeks: Int,
     onEditKeyLifts: () -> Unit
 ) {
@@ -447,11 +444,11 @@ private fun KeyLiftsCard(
                     )
                 }
             }
-            if (prs.isEmpty()) {
+            if (rows.isEmpty()) {
                 EmptySectionText("No key lifts yet")
             } else {
-                prs.forEach { pr ->
-                    KeyLiftRow(pr = pr, trend = trends[pr.exerciseId])
+                rows.forEach { row ->
+                    KeyLiftRowItem(row = row)
                 }
             }
         }
@@ -459,10 +456,7 @@ private fun KeyLiftsCard(
 }
 
 @Composable
-private fun KeyLiftRow(
-    pr: ActualRepPr,
-    trend: KeyLiftE1rmTrend?
-) {
+private fun KeyLiftRowItem(row: KeyLiftRow) {
     Row(
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -473,7 +467,7 @@ private fun KeyLiftRow(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = pr.exerciseName,
+                text = row.exerciseName,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -481,13 +475,15 @@ private fun KeyLiftRow(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "top set ${formatWeight(pr.weightKg)} × ${pr.reps}",
+                text = row.topSet?.let { "top set ${formatWeight(it.weightKg)} × ${it.reps}" }
+                    ?: "No top set in period",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
         }
-        if (trend != null && trend.series.isNotEmpty()) {
+        val trend = row.trend
+        if (trend.series.isNotEmpty()) {
             E1rmSparkline(
                 series = trend.series,
                 modifier = Modifier.width(96.dp).height(32.dp)
@@ -497,10 +493,9 @@ private fun KeyLiftRow(
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                val deltaRole = signalRoleForDelta(trend.delta.toDouble())
                 Row {
                     Text(
-                        text = formatE1rm(trend.latest),
+                        text = trend.latest?.let { formatE1rm(it) } ?: "—",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface,
@@ -516,16 +511,36 @@ private fun KeyLiftRow(
                         modifier = Modifier.alignByBaseline()
                     )
                 }
+                trend.delta?.let { delta ->
+                    val deltaRole = signalRoleForDelta(delta.toDouble())
+                    Text(
+                        text = formatDeltaKg(delta),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (deltaRole == SignalRole.SUCCESS) {
+                            MaterialTheme.colorScheme.onTertiaryContainer
+                        } else {
+                            signalPalette(deltaRole).base
+                        },
+                        maxLines = 1
+                    )
+                }
+            }
+        } else {
+            // Pinned but empty in this period: a dash says "no measurement", not "zero kg".
+            Column(
+                modifier = Modifier.width(72.dp),
+                horizontalAlignment = Alignment.End
+            ) {
                 Text(
-                    text = formatDeltaKg(trend.delta),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (deltaRole == SignalRole.SUCCESS) {
-                        MaterialTheme.colorScheme.onTertiaryContainer
-                    } else {
-                        signalPalette(deltaRole).base
-                    },
-                    maxLines = 1
+                    text = "—",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    modifier = Modifier.semantics {
+                        contentDescription = "No e1RM for ${row.exerciseName}"
+                    }
                 )
             }
         }
@@ -758,11 +773,11 @@ private fun KpiTile(
 @Composable
 private fun CoachCta(
     weeks: Int,
-    keyLiftPrs: List<ActualRepPr>,
+    exerciseIds: List<Long>,
     onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit
 ) {
     IronLogPrimaryButton(
-        onClick = { onNavigateToAiExport(weeks, keyLiftPrs.map { it.exerciseId }) },
+        onClick = { onNavigateToAiExport(weeks, exerciseIds) },
         modifier = Modifier.fillMaxWidth(),
         height = SecondaryActionHeight,
         shape = PillShape,
