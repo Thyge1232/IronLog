@@ -572,7 +572,7 @@ class AnalyticsCalculatorTest {
     private fun durationSummary(
         startMinutesAgo: Long,
         previousDurationMinutes: Long?
-    ): SessionSummary {
+    ): AnalyticsCalculator.SessionSummary {
         val now = System.currentTimeMillis()
         return AnalyticsCalculator.calculateSessionSummary(
             exercises = listOf(
