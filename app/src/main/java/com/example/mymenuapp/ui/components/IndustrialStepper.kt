@@ -53,8 +53,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** Værdiboksens gulv. Ved 1,0 holder 40dp to cifre fast; fra 2,0 vokser det med skriften,
- *  fordi "12" ved 2,0 er ~41dp bred og ellers klippes af gulvet (didOverflowWidth). */
+/** Værdiboksens gulv. Ved 1,0 holder 40dp værdien fast; fra 2,0 vokser det med skriften,
+ *  så værdien beholder luft til de to 48dp-knapper. */
 private val StepperValueMinWidth = 40.dp
 private const val StepperValueGrowFontScale = 2.0f
 
@@ -112,7 +112,7 @@ internal fun IndustrialStepperCard(
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     softWrap = false,
-                    // 40dp holder værdien fast ved 1,0 og lader den vokse ved stor skrift; fill=false
+                    // Gulvet holder værdien fast ved 1,0 og vokser ved stor skrift; fill=false
                     // lader den vige i en række, der er for smal til 2×48dp + værdiboksen (BUG-11).
                     modifier = Modifier
                         .weight(1f, fill = false)

@@ -40,7 +40,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -273,16 +272,22 @@ class ProgramStatesScreenshotTest {
         val plus = compose.onNodeWithContentDescription("Increase Reps").getUnclippedBoundsInRoot()
 
         assertEquals("12 skal stå på én linje", 1, layout.lineCount)
-        // didOverflowWidth sammenligner nodens bredde med layoutets max-constraint og er altid
-        // sand ved softWrap=false; mål i stedet den faktiske linjebredde mod nodens bredde.
+        // Mål den tegnede linje mod den faktiske boks, ikke mod layout-flaget.
+        val lineWidth = layout.getLineRight(0) - layout.getLineLeft(0)
+        val boxWidthPx = with(compose.density) { value.width.toPx() }
         assertTrue(
-            "12 må ikke klippes",
-            layout.getLineRight(0) - layout.getLineLeft(0) <= layout.size.width + 0.5f
+            "12 må ikke klippes: linje ${lineWidth}px i boks ${boxWidthPx}px",
+            lineWidth <= boxWidthPx + 0.5f
+        )
+        assertTrue(
+            "værdiboksen skal vokse ved 2,0: ${value.width.value}dp",
+            value.width.value >= 79.5f
         )
         assertTrue("værdien overlapper minus", value.left >= minus.right - 0.5.dp)
         assertTrue("plus overlapper værdien", plus.left >= value.right - 0.5.dp)
         assertTrue("plus-knappen stikker ud af kortet", plus.right <= card.right + 0.5.dp)
         assertTrue("minus-knappen er under 48dp", minus.width.value >= 47.5f)
+        assertTrue("plus-knappen er under 48dp", plus.width.value >= 47.5f)
     }
 
     @Test
