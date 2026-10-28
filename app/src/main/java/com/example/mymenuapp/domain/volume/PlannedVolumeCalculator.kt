@@ -5,7 +5,7 @@ import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
-import com.example.mymenuapp.domain.WeekConfig
+import com.example.mymenuapp.domain.applyWeekConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
@@ -65,7 +65,7 @@ object PlannedVolumeCalculator {
             .sortedBy { slot -> daysById[slot.dayId]?.orderIndex ?: Int.MAX_VALUE }
             .forEach { slot ->
                 val strategy = parseStrategy(slot.strategyJson)
-                    ?.let { if (slot.followsWeekConfig) it.applyWeek(weekConfig) else it }
+                    ?.let { if (slot.followsWeekConfig) it.applyWeekConfig(weekConfig) else it }
                 val counted = countedSetsFor(slot, strategy)
                 if (counted <= 0) return@forEach
                 val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }  // D5
@@ -115,16 +115,6 @@ object PlannedVolumeCalculator {
         slot: SlotInput,
         strategy: ProgressionStrategy?
     ): Int = Gate2Port.countedSets(slot, strategy)
-
-    /** Blok-default følger den valgte uge — den gemte JSON er kun et snapshot af den aktive. */
-    private fun ProgressionStrategy.applyWeek(config: WeekConfig): ProgressionStrategy =
-        if (this is ProgressionStrategy.RpeAuto) {
-            copy(
-                targetRpe = config.baseRpe,
-                backoffSetCount = config.backoffSets,
-                backoffPercentage = config.backoffPercent
-            )
-        } else this
 
     private object Gate2Port {
         fun countedSets(slot: SlotInput, strategy: ProgressionStrategy?): Int {

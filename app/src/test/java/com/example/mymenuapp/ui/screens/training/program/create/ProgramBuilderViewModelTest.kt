@@ -427,6 +427,10 @@ class ProgramBuilderViewModelTest {
         val strategy = json.decodeFromString<ProgressionStrategy>(
             viewModel.uiState.value.days.first().exercises.first().progressionStrategyJson!!
         ) as ProgressionStrategy.RpeAuto
+        assertEquals(
+            ProgressionPreset.CUSTOM,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
         assertEquals(3, strategy.backoffSetCount)
         assertEquals("the top set stays one; the extra sets are back-offs", "1", setsOfFirstSlot())
         assertEquals(4, plannedChestSets())
@@ -446,6 +450,51 @@ class ProgramBuilderViewModelTest {
         ) as ProgressionStrategy.RpeAuto
         assertEquals(0, strategy.backoffSetCount)
     }
+
+    @Test
+    fun `the cockpit stepper reads the active week, not the slot's stale JSON`() =
+        runTest(testDispatcher) {
+            coEvery { programRepository.getProgramById(7L) } returns ProgramTemplate(
+                id = 7L, name = "PPL", isDraft = false,
+                blockType = BlockType.ACCUMULATION.name, weekInBlock = 1
+            )
+            coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+                Exercise(id = 3L, name = "Bench Press", primaryMuscles = listOf(MuscleGroup.CHEST))
+            )
+            coEvery { trainingProgramRepository.getDaysWithSlotsForProgram(7L) } returns flowOf(
+                listOf(
+                    ProgramDao.WorkoutDayWithSlots(
+                        WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0),
+                        listOf(
+                            ExerciseSlot(
+                                id = 11L, workoutDayId = 10L, exerciseId = 3L, orderIndex = 0,
+                                targetSets = 1, targetReps = 8, targetRpe = 6.5f,
+                                progressionStrategyJson =
+                                """{"type":"RpeAuto","targetRpe":6.5,"targetReps":8,"backoffPercentage":0.0,"backoffSetCount":0,"smallestIncrementKg":2.5}""",
+                                progressionPreset = ProgressionPreset.BLOCK_DEFAULT.name
+                            )
+                        )
+                    )
+                )
+            )
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+            assertEquals("1 top + 2 back-offs from ACC week 1", 3, plannedChestSets())
+
+            viewModel.updateSlotSets(10L, 11L, 4)
+
+            val strategy = json.decodeFromString<ProgressionStrategy>(
+                viewModel.uiState.value.days.single().exercises.single().progressionStrategyJson!!
+            ) as ProgressionStrategy.RpeAuto
+            assertEquals(
+                ProgressionPreset.CUSTOM,
+                viewModel.uiState.value.days.single().exercises.single().progressionPreset
+            )
+            assertEquals(3, strategy.backoffSetCount)
+            assertEquals(0.85f, strategy.backoffPercentage)
+            assertEquals("the top set stays one", "1", setsOfFirstSlot())
+            assertEquals(4, plannedChestSets())
+        }
 
     // ── a failed save offers a retry that knows what to repeat ──────
 

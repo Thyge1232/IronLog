@@ -18,6 +18,8 @@ import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.WeekConfig
+import com.example.mymenuapp.domain.applyWeekConfig
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
@@ -1099,32 +1101,46 @@ class ProgramBuilderViewModel @Inject constructor(
 
     override fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) {
         val clamped = newSets.coerceAtLeast(1)
+        val config = _uiState.value.blockType.weekConfig(_uiState.value.weekInBlock)
         if (!isSupplierEditSessionActive) {
             pushUndo()
             isSupplierEditSessionActive = true
             supplierStepperEditsBackoffs = _uiState.value.days
                 .firstOrNull { it.id == dayId }
                 ?.exercises?.firstOrNull { it.id == slotId }
-                ?.let(::isBackoffSlot) == true
+                ?.let { isBackoffSlot(it, config) } == true
         }
         updateExerciseSlot(dayId, slotId) { slot ->
-            if (supplierStepperEditsBackoffs) slot.withBackoffCount(clamped)
+            if (supplierStepperEditsBackoffs) slot.withBackoffCount(clamped, config)
             else slot.copy(sets = clamped.toString())
         }
     }
 
-    private fun isBackoffSlot(slot: ExerciseSlotDraft): Boolean =
-        ProgressionEngine.producesBackoffs(parseStrategy(json, slot.progressionStrategyJson))
+    /** Den gemte JSON er kun et snapshot af den aktive uge, så blok-default læses fra ugen. */
+    private fun isBackoffSlot(slot: ExerciseSlotDraft, config: WeekConfig): Boolean =
+        ProgressionEngine.producesBackoffs(slot.effectiveStrategy(config))
+
+    private fun ExerciseSlotDraft.effectiveStrategy(config: WeekConfig): ProgressionStrategy? {
+        val strategy = parseStrategy(json, progressionStrategyJson)
+        return if (progressionPreset == ProgressionPreset.BLOCK_DEFAULT) {
+            strategy?.applyWeekConfig(config)
+        } else strategy
+    }
 
     /** Back-offs hold the top set at one; the stepper's total therefore edits their count. */
-    private fun ExerciseSlotDraft.withBackoffCount(totalSets: Int): ExerciseSlotDraft {
-        val strategy = parseStrategy(json, progressionStrategyJson) as? ProgressionStrategy.RpeAuto
+    private fun ExerciseSlotDraft.withBackoffCount(
+        totalSets: Int,
+        config: WeekConfig
+    ): ExerciseSlotDraft {
+        val detachingBlock = progressionPreset == ProgressionPreset.BLOCK_DEFAULT
+        val strategy = effectiveStrategy(config) as? ProgressionStrategy.RpeAuto
             ?: return copy(sets = totalSets.toString())
         // Under tærsklen tæller topsættet ikke, så det samlede tal ER back-off-antallet (G2-port).
         val topCounts = strategy.targetRpe >= HardSetConstants.RPE_THRESHOLD
         val backoffs = (totalSets - if (topCounts) 1 else 0).coerceAtLeast(0)
         return copy(
             progressionPreset = ProgressionPreset.CUSTOM,
+            rpe = if (detachingBlock) "%.1f".format(Locale.US, strategy.targetRpe) else rpe,
             progressionStrategyJson = json.encodeToString(
                 ProgressionStrategy.serializer(),
                 strategy.copy(backoffSetCount = backoffs)
