@@ -99,8 +99,7 @@ fun AiExportScreen(
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
 
-    // A18: ModalBottomSheet tegner i sit eget vindue, så Scaffold'ens host er dækket.
-    // Arket har derfor sin egen host; enkelt-fjern bruger Scaffold'ens.
+    // The picker sheet draws in its own window, so it hosts its own snackbar; single removal uses this one.
     val pickerSnackbarHostState = remember { SnackbarHostState() }
 
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }

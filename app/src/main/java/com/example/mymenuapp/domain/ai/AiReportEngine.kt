@@ -186,8 +186,6 @@ class AiReportEngine @Inject constructor(
             }
             builder.appendLine()
         }
-        //EXECUTIVE SUMMARY
-        // K31 lukket (float ≠ "hard sets") + compliance % per muskel.
         if (weeklyVolume.isNotEmpty() && MetricType.Volume in config.includedMetrics) {
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Volume vs Targets)")
             builder.appendLine("> Volume = hard sets as PRIMARY mover — the same count the app's weekly heatmap shows and the targets are set against, so the percentages here and in the app agree.")
@@ -385,7 +383,7 @@ class AiReportEngine @Inject constructor(
                         builder.appendLine()
                     }
 
-                    // AC1: set-level notes are unreachable; exercise notes are the real channel.
+                    // Set-level notes have no screen; exercise notes are the only channel.
                     if (MetricType.Notes in config.includedMetrics) {
                         ex.exercise.notes?.takeIf { it.isNotBlank() }?.let { note ->
                             builder.appendLine("  Note [${ex.exerciseName}]: \"$note\"")
@@ -526,7 +524,6 @@ class AiReportEngine @Inject constructor(
         return prompt to (prompt.length / 4.0).roundToInt()
     }
 
-    // Hjælper til dag‑forkortelser
     private fun dayOfWeekAbbreviation(day: java.time.DayOfWeek): String = when (day) {
         java.time.DayOfWeek.MONDAY -> "Mon"
         java.time.DayOfWeek.TUESDAY -> "Tue"
@@ -536,9 +533,6 @@ class AiReportEngine @Inject constructor(
         java.time.DayOfWeek.SATURDAY -> "Sat"
         java.time.DayOfWeek.SUNDAY -> "Sun"
     }
-
-
-    // ─── HJÆLPEFUNKTIONER (
 
 
     private fun appendStrengthTrendSection(
@@ -622,7 +616,7 @@ class AiReportEngine @Inject constructor(
                 val diff = lastVal - firstVal
                 val pct = if (firstVal > 0) (diff / firstVal) * 100.0 else 0.0
 
-                // ✅ FIX D: Tjek om RPE-kilden er konsistent mellem første og sidste datapunkt
+                // An e1RM with RPE at one endpoint and without it at the other is not a like-for-like move.
                 val isFirstLogged = firstWindow.any {
                     isRpeLoggedForExerciseOnDate(workouts, exId, it.key)
                 }
@@ -776,7 +770,7 @@ class AiReportEngine @Inject constructor(
                             set.weight,
                             set.reps,
                             set.rpe
-                        ) // ✅ Bevarer float-præcision (Bug 1)
+                        )
                     } ?: 0.0
                 if (maxE1rm > 0) {
                     acc.getOrPut(ex.exercise.exerciseId) { mutableListOf() }

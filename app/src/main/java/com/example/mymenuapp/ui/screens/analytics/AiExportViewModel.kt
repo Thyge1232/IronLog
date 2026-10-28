@@ -81,8 +81,8 @@ class AiExportViewModel @Inject constructor(
     private var generateJob: Job? = null
     private var lastImportUndo: AiImportUndo? = null
     private var presetExerciseIds: Set<Long>? = null
-    // Channel, not SharedFlow: the collector suspends inside showSnackbar, so a one-slot buffer
-    // dropped whatever was raised meanwhile — including Open in Gemini, which then did nothing.
+    // BUFFERED rather than a one-slot channel: the collector suspends in showSnackbar, so events
+    // raised meanwhile would be dropped.
     private val _events = Channel<ExportEvent>(Channel.BUFFERED)
     val events: Flow<ExportEvent> = _events.receiveAsFlow()
 
@@ -168,13 +168,12 @@ class AiExportViewModel @Inject constructor(
     // Undo re-adds without raising a new undo event, or the snackbar would offer to undo itself.
     fun restoreExercise(id: Long) = onExerciseToggled(id, true)
 
-    // A2: labelen lover "Select", så knappen udvider og kan ikke koste et manuelt valg
-    // (ejerbeslutning 2026-08-13). Tælleren er antallet af LOGGEDE øvelser.
+    // "Select" promises to extend, never to replace (owner_decisions 2026-08-13); the count is logged exercises.
     fun selectActiveExercises() {
         presetExerciseIds = null
         val activeIds = _uiState.value.workouts
             .flatMap { it.exercises }
-            .filter { ex -> ex.sets.any { it.isCompleted } } // ✅ Kun gennemførte sæt
+            .filter { ex -> ex.sets.any { it.isCompleted } } // Only logged sets count.
             .map { it.exercise.exerciseId }
             .toSet()
 
@@ -183,8 +182,7 @@ class AiExportViewModel @Inject constructor(
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(merged) }
     }
 
-    // A2: "Clear All" er den mest indgribende handling, så den har undo som
-    // enkelt-fjernelse (ejerbeslutning 2026-08-13).
+    // Clear All is the biggest change, so it carries the same undo as a single removal.
     fun clearAllExercises() {
         presetExerciseIds = null
         val previous = _uiState.value.config.strengthTrendExerciseIds
@@ -196,16 +194,11 @@ class AiExportViewModel @Inject constructor(
         )
     }
 
-    // Sætter mængden tilbage uden selv at udsende en ny undo — ellers ville en
-    // fortrydelse tilbyde at fortryde sig selv.
     fun restoreExercises(ids: Set<Long>) {
         presetExerciseIds = null
         updateConfig { it.copy(strengthTrendExerciseIds = ids) }
         viewModelScope.launch { userPrefsRepository.saveAiSelectedExercises(ids) }
     }
-
-
-
 
     // Cache copy of the prompt as the engine produced it, so the transport can be
     // inspected without the clipboard. Cache dir, so the system cleans it up.
@@ -285,11 +278,9 @@ class AiExportViewModel @Inject constructor(
 
         val csvFile = File(context.cacheDir, "ironlog_export_latest.csv")
         csvFile.bufferedWriter().use { writer ->
-            // AC1: the trailing `note` column is gone. It carried set_inputs.note, which no
-            // screen could write, so every row exported an empty final field.
+            // No trailing `note` column: no screen could write set_inputs.note, so it was always empty.
             writer.write("date,exercise,setNumber,weight,reps,rpe,estimated1RM,volume,sleep,stress,sessionRPE,rpeAdherence,durationMinutes,blockType,weekInBlock\n")
 
-            // FIX BUG-001: Skriv faktiske datarækker
             allRows.forEach { row ->
                 writer.write(buildCsvLine(row, nameMap, adherenceByWorkout))
             }

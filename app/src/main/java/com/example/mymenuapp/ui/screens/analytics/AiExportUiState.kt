@@ -17,11 +17,9 @@ sealed class ExportEvent {
     data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()
     data class CopyAndOpenGemini(val prompt: String) : ExportEvent()
     data class ShowInfo(val message: String) : ExportEvent()
-    data class ShowUndo(val message: String, val exerciseId: Long) : ExportEvent() // A#2: Tilføjet for undo Snackbar
+    data class ShowUndo(val message: String, val exerciseId: Long) : ExportEvent()
 
-    // A2: samme mekanik for en handling der rammer hele mængden. Den kunne ikke
-    // udtrykkes med ShowUndo, som kun bærer ét id — og det er netop derfor
-    // "Clear All" endte uden fortrydelse, mens enkelt-fjern havde den.
+    // ShowUndo carries one id; clearing the whole selection needs its own event.
     data class ShowUndoAll(val message: String, val exerciseIds: Set<Long>) : ExportEvent()
     data class ShowImportUndo(val message: String) : ExportEvent()
 }
