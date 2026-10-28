@@ -8,6 +8,7 @@ import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -57,6 +58,17 @@ class WorkoutDaoTest {
             dayId = 1L,
             dayType = null,
             isCompleted = false
+        )
+    )
+
+    private suspend fun blockWorkout(date: LocalDate, isCompleted: Boolean): Long = dao.insertWorkout(
+        PlannedWorkout(
+            scheduledDate = date,
+            programId = 1L,
+            dayId = 1L,
+            dayType = "PUSH",
+            isCompleted = isCompleted,
+            blockType = "ACCUMULATION"
         )
     )
 
@@ -474,5 +486,82 @@ class WorkoutDaoTest {
         assertEquals(100.0, dao.getSetsForExerciseDirect(bench).single().weight, 0.001)
         assertEquals(50.0, dao.getSetsForExerciseDirect(deletedBench).single().weight, 0.001)
         assertEquals(50.0, dao.getSetsForExerciseDirect(oldBench).single().weight, 0.001)
+    }
+
+    @Test
+    fun `history reads no sets from an unfinished workout`() = runTest {
+        val finishedDate = LocalDate.of(2026, 10, 20)
+        val finished = workout(finishedDate)
+        set(exercise(finished, order = 1), volume = 400.0)
+        val sameDayOpen = openWorkout(finishedDate)
+        set(exercise(sameDayOpen, order = 1), volume = 500.0)
+        val latestOpen = openWorkout(LocalDate.of(2026, 10, 21))
+        set(exercise(latestOpen, order = 1), volume = 900.0)
+
+        val history = dao.getHistoryForExercises(listOf(1L), LocalDate.of(2026, 10, 22), importCutoff)
+
+        assertEquals(listOf(400.0), history.map { it.setInput.volume })
+    }
+
+    @Test
+    fun `history before the import cutoff needs no completed flag`() = runTest {
+        val legacy = openWorkout(LocalDate.of(2026, 3, 10))
+        set(exercise(legacy, order = 1), volume = 300.0)
+
+        val history = dao.getHistoryForExercises(listOf(1L), LocalDate.of(2026, 10, 22), importCutoff)
+
+        assertEquals(listOf(300.0), history.map { it.setInput.volume })
+    }
+
+    @Test
+    fun `daily volume counts finished workouts and legacy history but no open ones`() = runTest {
+        val finished = workout(LocalDate.of(2026, 10, 20))
+        set(exercise(finished, order = 1), volume = 400.0)
+        val open = openWorkout(LocalDate.of(2026, 10, 21))
+        set(exercise(open, order = 1), volume = 900.0)
+        val legacy = openWorkout(LocalDate.of(2026, 3, 10))
+        set(exercise(legacy, order = 1), volume = 300.0)
+
+        val days = dao.getDailyVolumeFlow(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), importCutoff)
+            .first()
+
+        assertEquals(listOf(LocalDate.of(2026, 3, 10), LocalDate.of(2026, 10, 20)), days.map { it.date })
+        assertEquals(listOf(300.0, 400.0), days.map { it.totalVolume })
+    }
+
+    @Test
+    fun `block records read no sets from an unfinished workout`() = runTest {
+        val finished = blockWorkout(LocalDate.of(2026, 10, 20), isCompleted = true)
+        prSet(exercise(finished, order = 1), reps = 5, weight = 100.0, estimated1RM = 116.7)
+        val open = blockWorkout(LocalDate.of(2026, 10, 21), isCompleted = false)
+        prSet(exercise(open, order = 1), reps = 3, weight = 140.0, estimated1RM = 154.0)
+
+        val single = dao.getBlockPRForExercise(1L, "ACCUMULATION", legacyCutoff = importCutoff)
+        val grouped = dao.getBlockPRsForExercises(
+            listOf(1L),
+            "ACCUMULATION",
+            WorkoutDao.NO_WORKOUT,
+            legacyCutoff = importCutoff
+        ).single()
+
+        assertEquals(116.7, single ?: 0.0, 0.001)
+        assertEquals(116.7, grouped.blockBest1RM, 0.001)
+    }
+
+    @Test
+    fun `block records before the import cutoff need no completed flag`() = runTest {
+        val legacy = blockWorkout(LocalDate.of(2026, 3, 10), isCompleted = false)
+        prSet(exercise(legacy, order = 1), reps = 5, weight = 100.0, estimated1RM = 110.0)
+
+        val single = dao.getBlockPRForExercise(1L, "ACCUMULATION", legacyCutoff = importCutoff)
+        val grouped = dao.getBlockPRsForExercises(
+            listOf(1L),
+            "ACCUMULATION",
+            WorkoutDao.NO_WORKOUT,
+            legacyCutoff = importCutoff
+        ).single()
+
+        assertEquals(110.0, single ?: 0.0, 0.001)
+        assertEquals(110.0, grouped.blockBest1RM, 0.001)
     }
 }
