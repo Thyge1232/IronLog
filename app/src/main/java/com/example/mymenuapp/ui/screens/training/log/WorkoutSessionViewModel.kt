@@ -370,7 +370,7 @@ class WorkoutSessionViewModel @Inject constructor(
         timerManager = timerManager, context = context,
         toggleMutex = toggleMutex, toggleDbChannel = toggleDbChannel,
         resolvedBackoffIds = resolvedBackoffIds, pendingBackoffDeletes = pendingBackoffDeletes,
-        invalidateCache = ::invalidateCache,
+        invalidateCache = ::invalidateCache, dbSyncError = _dbSyncError,
         sets = sets, startRestTimer = ::startRestTimer,
     )
 

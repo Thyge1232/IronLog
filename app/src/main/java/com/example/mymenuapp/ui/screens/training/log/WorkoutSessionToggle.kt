@@ -39,6 +39,7 @@ internal class WorkoutSessionToggle(
     private val resolvedBackoffIds: ConcurrentHashMap<BackoffKey, CompletableDeferred<Long>>,
     private val pendingBackoffDeletes: MutableSet<BackoffKey>,
     private val invalidateCache: (LocalDate) -> Unit,
+    private val dbSyncError: Channel<String>,
     private val sets: WorkoutSessionSets,
     private val startRestTimer: (Int) -> Unit,
 ) {
@@ -307,7 +308,9 @@ internal class WorkoutSessionToggle(
                         }
                     }
                 } catch (e: Exception) {
-                    Log.e(TAG, "DB sync failed in toggleSetCompleted", e); invalidateCache(date)
+                    Log.e(TAG, "DB sync failed in toggleSetCompleted", e)
+                    dbSyncError.trySend("Set not saved — try again")
+                    invalidateCache(date)
                 }
             }
         }

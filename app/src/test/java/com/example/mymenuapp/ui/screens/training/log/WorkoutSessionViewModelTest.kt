@@ -846,6 +846,58 @@ class WorkoutSessionViewModelTest {
         coVerify { loggingRepository.updateSetCompleted(1000L, true) }
     }
 
+    // ── a failed set write reaches the shared error channel ──────────
+
+    @Test
+    fun `a failed set write reaches the snackbar exactly once`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(testExercise(sets = listOf(testSet(id = 1000L))))
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val messages = mutableListOf<String>()
+        collectors.launch { viewModel.dbSyncError.collect { messages.add(it) } }
+        coEvery { loggingRepository.updateSetCompleted(1000L, true) } throws
+            IllegalStateException("disk full")
+
+        viewModel.toggleSetCompleted(setId = 1000L, isCompleted = true, date = day)
+        settle()
+
+        assertEquals(
+            "one message per failed write, no double emission",
+            listOf("Set not saved — try again"),
+            messages
+        )
+    }
+
+    @Test
+    fun `a successful set write does not raise the snackbar`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(testExercise(sets = listOf(testSet(id = 1000L))))
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val messages = mutableListOf<String>()
+        collectors.launch { viewModel.dbSyncError.collect { messages.add(it) } }
+
+        viewModel.toggleSetCompleted(setId = 1000L, isCompleted = true, date = day)
+        settle()
+
+        assertTrue("a saved set must not report an error", messages.isEmpty())
+    }
+
     // ── Next on RPE logs the set (owner #76) ─────────────────────────
 
     @Test
