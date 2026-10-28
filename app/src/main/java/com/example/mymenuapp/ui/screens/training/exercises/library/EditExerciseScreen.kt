@@ -80,7 +80,6 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Tag
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.X
 import kotlinx.collections.immutable.toImmutableList
@@ -125,6 +124,12 @@ fun EditExerciseScreen(
     }
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
+    }
+    LaunchedEffect(uiState.noticeMessage) {
+        uiState.noticeMessage?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.consumeNotice()
+        }
     }
 
     BackHandler(enabled = uiState.isDirty) { viewModel.requestDiscard() }
@@ -232,7 +237,7 @@ fun EditExerciseScreen(
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 8.dp,
-                // A#8: SAVE over IME; ingen layout-hop i baren
+                // Save-knappen ligger over IME uden layout-hop i baren.
                 modifier = Modifier.imePadding().footerTopEdge()
             ) {
                 Column(
@@ -334,6 +339,9 @@ fun EditExerciseScreen(
                         }
                     }
 
+                    // #10: brand findes kun på Machine/Cable; vægttrinnet vises for alt undtagen bodyweight.
+                    val showsBrand = uiState.equipment == EquipmentType.MACHINE ||
+                            uiState.equipment == EquipmentType.CABLE
                     if (uiState.equipment != null && uiState.equipment != EquipmentType.BODYWEIGHT) {
                         item(key = "brand_increment") {
                             val incrementDefault = uiState.originalPreferredIncrementKg
@@ -341,22 +349,26 @@ fun EditExerciseScreen(
                                 kotlin.math.abs(uiState.preferredIncrementKg - incrementDefault) > 0.001f
                             val defaultLabel =
                                 if (uiState.brand.isBlank()) "Default" else "Brand default"
-                            FormSection(title = "Brand & increment (optional)") {
-                                BrandSelector(
-                                    selectedBrand = uiState.brand,
-                                    onPick = {
-                                        haptic.perform(TouchRole.TICK)
-                                        viewModel.setBrand(it)
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(Modifier.height(16.dp))
-                                Text(
-                                    text = "Weight step",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(Modifier.height(8.dp))
+                            FormSection(
+                                title = if (showsBrand) "Brand & increment (optional)" else "Weight step"
+                            ) {
+                                if (showsBrand) {
+                                    BrandSelector(
+                                        selectedBrand = uiState.brand,
+                                        onPick = {
+                                            haptic.perform(TouchRole.TICK)
+                                            viewModel.setBrand(it)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    Spacer(Modifier.height(16.dp))
+                                    Text(
+                                        text = "Weight step",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                }
                                 IncrementSelector(
                                     value = uiState.preferredIncrementKg,
                                     onValueChange = viewModel::setPreferredIncrement
@@ -391,7 +403,8 @@ fun EditExerciseScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 MuscleGroup.entries.forEach { muscle ->
-                                    val isPrimary = uiState.primaryMuscle == muscle
+                                    val isPrimary = uiState.primaryMuscle == muscle ||
+                                            uiState.extraPrimaryMuscles.contains(muscle)
                                     val isSecondary = uiState.secondaryMuscles.contains(muscle)
                                     val isSelected = isPrimary || isSecondary
 
@@ -484,7 +497,7 @@ fun EditExerciseScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = selectedBrand.ifBlank { "Standard / custom" },
+                    text = brandDisplayName(selectedBrand).ifBlank { "Standard / custom" },
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -505,10 +518,9 @@ fun EditExerciseScreen(
                 header = {
                     IronLogSheetHeader(
                         onClose = { sheetExpanded = false },
-                        icon = Lucide.Tag,
                         closeContentDescription = "Close brand picker"
                     ) {
-                        Text(text = "Brand", modifier = Modifier.weight(1f))
+                        Text(text = "Choose brand", modifier = Modifier.weight(1f))
                     }
                 }
             ) {

@@ -14,9 +14,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -38,8 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
@@ -60,15 +60,30 @@ import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import java.util.Locale
+
+/** "HAMMER_STRENGTH" → "Hammer Strength"; ord med blandet case bevares som brugeren skrev dem. */
+internal fun brandDisplayName(brand: String?): String =
+    brand.orEmpty()
+        .trim()
+        .split('_', ' ')
+        .filter { it.isNotBlank() }
+        .joinToString(" ") { word ->
+            if (word.length > 1 && word.none { it.isLowerCase() }) {
+                word.lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+            } else {
+                word
+            }
+        }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BrandPickerBottomSheet(
     group: ExerciseListItem.VariantGroup,
     favoriteIds: Set<Long>,
-    /** Picking for a program or a swap rather than browsing — the sheet then toggles, not navigates. */
+    /** Picking toggler; browsing navigerer. */
     isSelecting: Boolean,
-    /** Swap replaces one exercise; batch-add collects many. Drives the selection role. */
+    /** Swap vælger én; batch tilføjer mange. Styrer valgrollen. */
     isSingleSelect: Boolean,
     selectedIds: Set<Long>,
     onSelectVariant: (Long) -> Unit,
@@ -82,18 +97,25 @@ internal fun BrandPickerBottomSheet(
     val variants = if (query.isBlank()) {
         group.variants
     } else {
-        group.variants.filter { it.exercise.brand?.contains(query.trim(), ignoreCase = true) == true }
+        group.variants.filter {
+            brandDisplayName(it.exercise.brand).contains(query.trim(), ignoreCase = true)
+        }
     }
+
+    val modeHint = when {
+        isSingleSelect -> "tap a brand to choose it"
+        isSelecting -> "tap one or more brands"
+        else -> "tap a brand to open the exercise"
+    }
+    val favorites = variants.filter { it.exercise.id in favoriteIds }
+    val others = variants.filterNot { it.exercise.id in favoriteIds }
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
         header = {
             IronLogSheetHeader(
                 onClose = onDismiss,
-                subtitle = listOfNotNull(
-                    group.equipment?.displayName(),
-                    "sets the weight step for this exercise"
-                ).joinToString(" · "),
+                subtitle = listOfNotNull(group.equipment?.displayName(), modeHint).joinToString(" · "),
                 closeContentDescription = "Close brand picker"
             ) {
                 Text(text = "Choose brand")
@@ -135,121 +157,159 @@ internal fun BrandPickerBottomSheet(
                             canScrollDown = listState.canScrollForward
                         )
                 ) {
-                    items(variants, key = { it.exercise.id }) { variant ->
-                        val brandName = variant.exercise.brand?.ifBlank { "Standard / custom" }
-                            ?: "Standard / custom"
-                        val supporting = variant.exercise.equipment?.displayName()
-                        val isFav = variant.exercise.id in favoriteIds
-                        val isPicked = isSelecting && variant.exercise.id in selectedIds
-                        var showBrandMenu by remember { mutableStateOf(false) }
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(
-                                    if (showBrandMenu) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
-                                    else Color.Transparent,
-                                    SheetSectionShape
-                                )
-                        ) {
-                            IronLogSelectableRow(
-                                selected = isPicked,
-                                onClick = { onSelectVariant(variant.exercise.id) },
-                                supportingText = supporting,
-                                role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (isFav) {
-                                        Icon(
-                                            Icons.Default.Star,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-                                    Text(text = brandName)
-                                }
-                            }
-                            Text(
-                                text = "${fmtInc(variant.exercise.preferredIncrementKg)} kg",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.End,
-                                maxLines = 1,
-                                // B9-09: fast kolonne. "1.25 kg" måler 56,7dp ved fontScale 1,3
-                                // (bodySmall 13sp·500, tabular tal), så 56dp klippede; 60dp er fast.
-                                modifier = Modifier.widthIn(min = 60.dp)
+                    if (favorites.isNotEmpty()) {
+                        item(key = "favorites_header") { BrandSectionLabel("FAVORITES") }
+                        items(favorites, key = { it.exercise.id }) { variant ->
+                            BrandVariantRow(
+                                variant = variant,
+                                isFavorite = true,
+                                isPicked = isSelecting && variant.exercise.id in selectedIds,
+                                isSingleSelect = isSingleSelect,
+                                onSelect = { onSelectVariant(variant.exercise.id) },
+                                onToggleFavorite = { onToggleFavorite(variant.exercise.id) },
+                                onEdit = { onEditVariant(variant.exercise.id) },
+                                onDelete = { onDeleteVariant(variant.exercise.id) }
                             )
-                            Box {
-                                RowTrailingIconButton(
-                                    onClick = { showBrandMenu = true },
-                                    icon = Icons.Default.MoreVert,
-                                    contentDescription = "Brand options"
-                                )
-                                IronLogOverflowMenu(
-                                    expanded = showBrandMenu,
-                                    onDismissRequest = { showBrandMenu = false },
-                                    header = brandName
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(if (isFav) "Remove favorite" else "Add favorite") },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = if (isFav) Lucide.StarOff else Lucide.Star,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary
-                                            )
-                                        },
-                                        onClick = {
-                                            haptic.perform(if (isFav) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
-                                            showBrandMenu = false
-                                            onToggleFavorite(variant.exercise.id)
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Edit exercise") },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Lucide.Pencil,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurface
-                                            )
-                                        },
-                                        onClick = {
-                                            showBrandMenu = false
-                                            onDismiss()
-                                            onEditVariant(variant.exercise.id)
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                "Delete exercise",
-                                                color = MaterialTheme.colorScheme.error,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Lucide.Trash2,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.error
-                                            )
-                                        },
-                                        onClick = {
-                                            showBrandMenu = false
-                                            onDismiss()
-                                            onDeleteVariant(variant.exercise.id)
-                                        }
-                                    )
-                                }
-                            }
+                        }
+                    }
+                    if (others.isNotEmpty()) {
+                        item(key = "all_brands_header") { BrandSectionLabel("ALL BRANDS") }
+                        items(others, key = { it.exercise.id }) { variant ->
+                            BrandVariantRow(
+                                variant = variant,
+                                isFavorite = false,
+                                isPicked = isSelecting && variant.exercise.id in selectedIds,
+                                isSingleSelect = isSingleSelect,
+                                onSelect = { onSelectVariant(variant.exercise.id) },
+                                onToggleFavorite = { onToggleFavorite(variant.exercise.id) },
+                                onEdit = { onEditVariant(variant.exercise.id) },
+                                onDelete = { onDeleteVariant(variant.exercise.id) }
+                            )
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrandSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
+    )
+}
+
+@Composable
+private fun BrandVariantRow(
+    variant: ExerciseDao.ExerciseWithMeta,
+    isFavorite: Boolean,
+    isPicked: Boolean,
+    isSingleSelect: Boolean,
+    onSelect: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    var showBrandMenu by remember { mutableStateOf(false) }
+    val brandName = brandDisplayName(variant.exercise.brand).ifBlank { "Standard / custom" }
+    val supporting = "Weight step ${fmtInc(variant.exercise.preferredIncrementKg)} kg"
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (showBrandMenu) MaterialTheme.colorScheme.primary.copy(alpha = HighlightAlpha)
+                else Color.Transparent,
+                SheetSectionShape
+            )
+    ) {
+        // Hele rækken vælger; kun overflow-knappen har sin egen handling.
+        IronLogSelectableRow(
+            selected = isPicked,
+            onClick = onSelect,
+            supportingText = supporting,
+            role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
+            modifier = Modifier.weight(1f)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isFavorite) {
+                    Icon(
+                        Icons.Default.Star,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(text = brandName)
+            }
+        }
+        Box {
+            RowTrailingIconButton(
+                onClick = { showBrandMenu = true },
+                icon = Icons.Default.MoreVert,
+                contentDescription = "Brand options"
+            )
+            IronLogOverflowMenu(
+                expanded = showBrandMenu,
+                onDismissRequest = { showBrandMenu = false },
+                header = brandName
+            ) {
+                DropdownMenuItem(
+                    text = { Text(if (isFavorite) "Remove favorite" else "Add favorite") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (isFavorite) Lucide.StarOff else Lucide.Star,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    onClick = {
+                        haptic.perform(if (isFavorite) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
+                        showBrandMenu = false
+                        onToggleFavorite()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Edit exercise") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Lucide.Pencil,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    onClick = {
+                        showBrandMenu = false
+                        onEdit()
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            "Delete exercise",
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.Bold
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Lucide.Trash2,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    },
+                    onClick = {
+                        showBrandMenu = false
+                        onDelete()
+                    }
+                )
             }
         }
     }

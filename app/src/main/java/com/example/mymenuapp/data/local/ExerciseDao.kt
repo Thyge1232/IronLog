@@ -39,8 +39,7 @@ interface ExerciseDao {
         @androidx.room.Embedded val exercise: Exercise,
         val lastWeight: Double?,
         val lastReps: Int?,
-        // Epoch millis, samme type som SetInput.createdAt — ingen TypeConverter, fordi
-        // kolonnen ikke er en Instant i skemaet. Default så testfixtures ikke brydes.
+        // Epoch millis som SetInput.createdAt; default så testfixtures ikke brydes.
         val lastPerformedAt: Long? = null
     ) {
         @Ignore
@@ -50,8 +49,7 @@ interface ExerciseDao {
     @Query(SQL_ALL_EXERCISES_WITH_LAST_PERFORMANCE)
     suspend fun getAllExercisesWithLastPerformance(): List<ExerciseWithMeta>
 
-    // Samme projection som one-shot'en; Room invaliderer på exercises/set_inputs/planned_exercises,
-    // så biblioteket følger databasen uden genindlæsning (#53).
+    // Samme projection; Room invaliderer på exercises/set_inputs/planned_exercises (#53).
     @Query(SQL_ALL_EXERCISES_WITH_LAST_PERFORMANCE)
     fun observeAllExercisesWithLastPerformance(): Flow<List<ExerciseWithMeta>>
 
