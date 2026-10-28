@@ -66,9 +66,9 @@ import com.example.mymenuapp.ui.theme.perform
 internal fun BrandPickerBottomSheet(
     group: ExerciseListItem.VariantGroup,
     favoriteIds: Set<Long>,
-    /** Picking for a program or a swap rather than browsing — the sheet then toggles, not navigates. */
+    /** Picking toggler; browsing navigerer. */
     isSelecting: Boolean,
-    /** Swap replaces one exercise; batch-add collects many. Drives the selection role. */
+    /** Swap vælger én; batch tilføjer mange. Styrer valgrollen. */
     isSingleSelect: Boolean,
     selectedIds: Set<Long>,
     onSelectVariant: (Long) -> Unit,
@@ -179,8 +179,7 @@ internal fun BrandPickerBottomSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.End,
                                 maxLines = 1,
-                                // B9-09: fast kolonne. "1.25 kg" måler 56,7dp ved fontScale 1,3
-                                // (bodySmall 13sp·500, tabular tal), så 56dp klippede; 60dp er fast.
+                                // "1.25 kg" måler 56,7dp ved fontScale 1,3; 60dp klipper ikke.
                                 modifier = Modifier.widthIn(min = 60.dp)
                             )
                             Box {

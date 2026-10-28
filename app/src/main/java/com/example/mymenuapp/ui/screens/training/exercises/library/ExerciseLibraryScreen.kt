@@ -120,9 +120,7 @@ fun ExerciseLibraryScreen(
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
     val haptic = LocalHapticFeedback.current
 
-    // Muskelfilteret lukkes ved første scroll i listen bagved. Arket dækker en liste hvis indhold
-    // det selv bestemmer, så et rul under et åbent filter er en handling på et resultat man ikke
-    // kan se hele.
+    // Rul i listen lukker muskelarket: et rul er en handling på et resultat, man ikke kan se hele.
     LaunchedEffect(listState.isScrollInProgress) {
         if (listState.isScrollInProgress) {
             showMuscleFilterSheet = false
@@ -135,15 +133,13 @@ fun ExerciseLibraryScreen(
         }
     }
 
-    // A filter that matches nothing is not an empty library; the lifter had to guess
-    // which of four controls to undo from a message that named none of them.
+    // Et filter uden match er ikke et tomt bibliotek.
     val hasFilters = uiState.filterMuscle != null ||
             uiState.filterEquipmentType != null ||
             uiState.filterFavoritesOnly ||
             searchQuery.isNotBlank()
 
-    // LB1: favourites-on with nothing favourited is neither an empty filter nor an empty library;
-    // the honest state says where the star lives (each row's ⋮ menu).
+    // Favoritter slået til uden favoritter er hverken tomt filter eller tomt bibliotek.
     val favouritesUnstarted = uiState.filterFavoritesOnly &&
             uiState.favoriteIds.isEmpty() &&
             uiState.filterMuscle == null &&
@@ -316,14 +312,11 @@ fun ExerciseLibraryScreen(
                 )
             }
 
-            // isLoading gates the skeleton: debounce(300) delays the first emission, so without
-            // this the empty state flashed on open and on every keystroke.
+            // Skeleton mens debounce(300) løber; ellers blinker tom-tilstanden ved hvert tastetryk.
             if (uiState.isLoading) {
                 ExerciseListSkeleton(modifier = Modifier.padding(top = 8.dp))
             } else if (uiState.loadFailed) {
-                // Before this branch existed, a failed read fell through to the empty state and
-                // told the lifter to create their first exercise — while their library sat intact
-                // in the database. An absence and a failure are not the same screen.
+                // Fejlet læsning er ikke en tom database; ellers beder skærmen om at oprette den første øvelse.
                 EmptyStateCompact(
                     title = "Could not load exercises",
                     subtitle = "Your library is still saved. Try again.",
@@ -385,7 +378,7 @@ fun ExerciseLibraryScreen(
         }
     }
 
-    // #13/#15: muskel-sheet med eksplicit X + cirkel-radio (U3) på ALLE rækker.
+    // Muskel-sheet: eksplicit X + cirkel-radio på alle rækker.
     if (showMuscleFilterSheet) {
         IronLogBottomSheet(
             onDismissRequest = { showMuscleFilterSheet = false },
@@ -444,19 +437,17 @@ fun ExerciseLibraryScreen(
         }
     }
 
-    // #13/#14: brand-sheet med eksplicit X + adfærdsmatchende undertekst; overflow bevaret (funktionelt, K28).
+    // Brand-arket: eksplicit X og en undertekst, der matcher handlingen.
     activeBrandPickerGroup?.let { group ->
         BrandPickerBottomSheet(
             group = group,
             favoriteIds = uiState.favoriteIds,
-            // Grupperede øvelser skal kunne vælges som enkeltøvelser; program builderens
-            // navigation gør onExerciseClick til en no-op under picking.
+            // Grupperede øvelser vælges som enkeltøvelser; picking-navigation er en no-op.
             isSelecting = isBatchAddMode || selectionMode,
             isSingleSelect = false,
             selectedIds = selectedIds,
             onSelectVariant = { exerciseId ->
-                // Stays open: picking two brands of the same movement is a normal thing to
-                // want, and reopening the sheet for each one is the tax for closing it.
+                // Bliver åben: at vælge to brands af samme bevægelse er normalt.
                 if (isBatchAddMode || selectionMode) {
                     viewModel.toggleExerciseSelection(exerciseId)
                 } else {

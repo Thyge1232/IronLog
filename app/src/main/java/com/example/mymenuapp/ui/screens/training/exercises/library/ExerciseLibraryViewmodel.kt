@@ -88,7 +88,6 @@ class ExerciseLibraryViewModel @Inject constructor(
     private val _activeBrandPickerGroup = MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
     val activeBrandPickerGroup: StateFlow<ExerciseListItem.VariantGroup?> = _activeBrandPickerGroup.asStateFlow()
 
-    // ID #11: State for øvelses-muligheder Bottom Sheet
     private val _activeOptionsExercise = MutableStateFlow<ExerciseWithMeta?>(null)
     val activeOptionsExercise: StateFlow<ExerciseWithMeta?> = _activeOptionsExercise.asStateFlow()
 
@@ -101,7 +100,7 @@ class ExerciseLibraryViewModel @Inject constructor(
         loadExercises()
     }
 
-    // Kaldes fra init og fra fejlflagen; hver collect genudsender hele biblioteket fra Room.
+    // Hver collect genudsender hele biblioteket; kaldes også fra fejlflagen.
     fun loadExercises() {
         observeExercisesJob?.cancel()
         observeExercisesJob = viewModelScope.launch(ioDispatcher) {

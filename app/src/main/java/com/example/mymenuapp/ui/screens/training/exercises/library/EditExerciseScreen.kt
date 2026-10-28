@@ -232,7 +232,7 @@ fun EditExerciseScreen(
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 shadowElevation = 8.dp,
-                // A#8: SAVE over IME; ingen layout-hop i baren
+                // Save-knappen ligger over IME uden layout-hop i baren.
                 modifier = Modifier.imePadding().footerTopEdge()
             ) {
                 Column(

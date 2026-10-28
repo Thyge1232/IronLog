@@ -1054,7 +1054,7 @@ object ExerciseSeedData {
         chestPressTechnogym,
         chestPressPrecor,
         pecFlyMatrix,
-        inclinePressHammer, // <--- NYE
+        inclinePressHammer,
         // Back
         deadlift,
         sumoDeadlift,
@@ -1075,7 +1075,7 @@ object ExerciseSeedData {
         latPulldownTechnogym,
         latPulldownPrecor,
         highRowHammer,
-        divergingRowMatrix, // <--- NYE
+        divergingRowMatrix,
         // Shoulders
         lateralRaise,
         dumbbellLateralRaise,
@@ -1087,7 +1087,7 @@ object ExerciseSeedData {
         cableYRaise,
         shoulderPressTechnogym,
         shoulderPressPrecor,
-        lateralRaiseMatrix, // <--- NYE
+        lateralRaiseMatrix,
         // Triceps
         jmSmithPress,
         closeGripBench,
@@ -1102,7 +1102,7 @@ object ExerciseSeedData {
         tricepsExtensionMatrix,
         tricepsExtensionTechnogym,
         seatedDipHammer,
-        tricepsPressPrecor, // <--- NYE
+        tricepsPressPrecor,
         // Biceps
         concentrationCurl,
         inclineDumbbellCurl,
@@ -1112,7 +1112,7 @@ object ExerciseSeedData {
         preacherCurl,
         dragCurl,
         armCurlTechnogym,
-        bicepsCurlMatrix, // <--- NYE
+        bicepsCurlMatrix,
         // Legs - Quads
         barbellSquat,
         frontSquat,
@@ -1146,13 +1146,13 @@ object ExerciseSeedData {
         seatedLegCurlPrecor,
         lyingLegCurlTechnogym,
         gluteTrainerMatrix,
-        watsonHackSquat,// <--- NYE
+        watsonHackSquat,
         // Calves
         calfRaise,
         seatedCalfRaise,
         donkeyCalfRaise,
         seatedCalfHammer,
-        rotaryCalfPrecor, // <--- NYE
+        rotaryCalfPrecor,
         // Core
         hangingLegRaise,
         cableCrunch,
@@ -1160,7 +1160,7 @@ object ExerciseSeedData {
         plank,
         deadBug,
         abCrunchMatrix,
-        totalAbTechnogym, // <--- NYE
+        totalAbTechnogym,
         // Push-ups
         pushUp,
         diamondPushUp,
