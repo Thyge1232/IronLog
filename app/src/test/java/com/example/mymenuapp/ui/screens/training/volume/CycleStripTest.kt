@@ -127,7 +127,7 @@ class CycleStripTest {
         render()
 
         compose.onNodeWithContentDescription(weekDescription(1))
-            .performTouchInput { swipeRight(startX = centerX, endX = centerX + width) }
+            .performTouchInput { swipeRight(startX = centerX, endX = centerX + width / CyclePlan.cycle.size) }
 
         assertEquals(1, selected.intValue)
     }
