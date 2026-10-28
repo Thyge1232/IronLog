@@ -13,7 +13,8 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.ActualRepPr
-import com.example.mymenuapp.domain.RelativeStrengthTrendimport com.example.mymenuapp.domain.TrainingFrequency
+import com.example.mymenuapp.domain.RelativeStrengthTrend
+import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsUiState
 import com.example.mymenuapp.ui.screens.analytics.BodyweightSheetState
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
@@ -417,7 +418,8 @@ class ProgressScreenScreenshotTest {
         compose.onNode(hasScrollAction())
             .performScrollToNode(hasText("Bodyweight"))
         compose.onNodeWithText("Bodyweight").assertExists()
-        compose.onNodeWithText("—").assertExists()
+        // The pinned-but-empty key lift is still on screen above: match the KPI tile itself.
+        compose.onNode(hasText("—") and hasText("Tap to log")).assertExists()
         compose.onNodeWithText("Tap to log").assertExists()
 
         compose.onNodeWithText("Bodyweight").performClick()
