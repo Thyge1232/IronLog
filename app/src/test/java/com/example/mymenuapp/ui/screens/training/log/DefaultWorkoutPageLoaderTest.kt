@@ -24,12 +24,7 @@ import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * The real loader, against mocked repositories.
- *
- * `runTest` is safe here and nowhere near `WorkoutSessionViewModel` — see CLAUDE.md rule 27. This
- * class has no `init`, no scope and no self-rescheduling loop; it is one suspend function.
- */
+/** The real loader against mocked repositories: one suspend function, so `runTest` is safe here. */
 class DefaultWorkoutPageLoaderTest {
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -556,13 +551,7 @@ class DefaultWorkoutPageLoaderTest {
             assertEquals(BlockType.PEAK.weekConfig(1).baseRpe, strategy.targetRpe)
         }
 
-    /**
-     * The stored column beats inference, and that is the point of storing it.
-     *
-     * CLAUDE.md rule 24: keying the block's reach off an inferred property was correct only by
-     * coincidence. `progression_preset` is what block changes never rewrite, so a lifter who
-     * chose their own RPE keeps it through a Peak week.
-     */
+    /** The stored column beats inference: a Peak week must not rewrite a lifter's own RPE (rule 24). */
     @Test
     fun `a stored custom preset survives the block`() = runTest(testDispatcher) {
         val peak = periodization.copy(blockType = BlockType.PEAK, weekInBlock = 1)

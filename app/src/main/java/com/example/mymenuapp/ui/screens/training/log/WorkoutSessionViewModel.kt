@@ -1387,17 +1387,6 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    internal fun computeToggleMutation(
-        page: WorkoutPageState,
-        setId: Long,
-        isCompleted: Boolean,
-        activeFocusTarget: FocusTarget?,
-        now: Long = System.currentTimeMillis(),
-        findNextTarget: (WorkoutPageState, Long, Long) -> FocusTarget?
-    ): ToggleMutation = computeToggleMutationFor(
-        page, setId, isCompleted, activeFocusTarget, now, findNextTarget
-    )
-
     private fun pruneSupportCaches() {
         if (pageJobs.values.any { it.isActive }) return
         val pageExercises = _state.value.pageCache.values.flatMap { it.exercises }

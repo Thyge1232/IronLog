@@ -154,7 +154,7 @@ class DefaultWorkoutPageLoader @Inject constructor(
             val currentBest = sets.filter { it.isCompleted }.maxOfOrNull { it.estimated1RM } ?: 0.0
 
             val parsedStrategy = parseStrategy(ex.progressionStrategyJson)
-                ?: fallbackStrategy(ex, db.tplSnapshot)
+                ?: fallbackStrategy(ex)
 
             val parsedPreset = resolveProgressionPreset(
                 jsonParser = jsonParser,
@@ -238,8 +238,7 @@ class DefaultWorkoutPageLoader @Inject constructor(
 
     /** Rebuilt from loose columns for pre-JSON rows; only when a back-off percentage is set. */
     private fun fallbackStrategy(
-        ex: com.example.mymenuapp.data.models.PlannedExercise,
-        tplSnapshot: Map<Long, Exercise?>
+        ex: com.example.mymenuapp.data.models.PlannedExercise
     ): ProgressionStrategy? {
         return caches.fallbackStrategy(ex.exerciseId)
     }
