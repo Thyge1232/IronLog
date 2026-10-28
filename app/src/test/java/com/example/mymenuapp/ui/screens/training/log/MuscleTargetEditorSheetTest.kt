@@ -36,7 +36,8 @@ class MuscleTargetEditorSheetTest {
         block: BlockType? = BlockType.ACCUMULATION,
         multiplier: Float? = 1.5f,
         rotationDays: Int = RotationCalculator.DEFAULT_LENGTH_DAYS,
-        onDismiss: () -> Unit = {}
+        onDismiss: () -> Unit = {},
+        onToggleVisibility: (MuscleGroup) -> Unit = {}
     ) {
         compose.setContent {
             IronLogTheme {
@@ -48,7 +49,7 @@ class MuscleTargetEditorSheetTest {
                     rotationDays = rotationDays,
                     onDismiss = onDismiss,
                     onSaveTargets = {},
-                    onToggleVisibility = {}
+                    onToggleVisibility = onToggleVisibility
                 )
             }
         }
@@ -58,7 +59,7 @@ class MuscleTargetEditorSheetTest {
     fun `the effective number is computed from the sheet's own baseline`() {
         show()
 
-        compose.onNodeWithText("Baseline 12 → 18 sets").assertExists()
+        compose.onNodeWithText("Baseline 12 · this block 18").assertExists()
     }
 
     /** S3-03: an eight-day rotation must land on the same number the cockpit's ledger shows. */
@@ -68,7 +69,7 @@ class MuscleTargetEditorSheetTest {
 
         val cockpit = computeEffectiveTarget(MuscleGroup.CHEST, 12, 1.5f, rotationDays = 8)
         assertEquals(21, cockpit)
-        compose.onNodeWithText("Baseline 12 → $cockpit sets").assertExists()
+        compose.onNodeWithText("Baseline 12 · this block $cockpit").assertExists()
     }
 
     @Test
@@ -90,8 +91,8 @@ class MuscleTargetEditorSheetTest {
         compose.mainClock.advanceTimeByFrame()
 
         // 13 × 1.50 = 19.5, rounded up. onSaveTargets was never called.
-        compose.onNodeWithText("Baseline 13 → 20 sets").assertExists()
-        compose.onNodeWithText("Baseline 12 → 18 sets").assertDoesNotExist()
+        compose.onNodeWithText("Baseline 13 · this block 20").assertExists()
+        compose.onNodeWithText("Baseline 12 · this block 18").assertDoesNotExist()
     }
 
     /** A null multiplier leaves the baseline unscaled, so the row keeps its plain line. */
@@ -126,10 +127,10 @@ class MuscleTargetEditorSheetTest {
         var dismissed = false
         show(onDismiss = { dismissed = true })
 
-        compose.onNodeWithText("Weekly set targets").assertExists()
+        compose.onNodeWithText("Weekly baselines").assertExists()
         // Undo changes holds the footer slot but is dead until the sheet is dirty.
         compose.onNodeWithText("Undo changes").assertIsNotEnabled()
-        compose.onNodeWithContentDescription("Close weekly set targets").performClick()
+        compose.onNodeWithContentDescription("Close weekly baselines").performClick()
 
         assertTrue(dismissed)
         compose.onNodeWithText("Discard volume changes?").assertDoesNotExist()
@@ -151,9 +152,44 @@ class MuscleTargetEditorSheetTest {
 
         compose.mainClock.autoAdvance = true
         compose.onNodeWithText("Undo changes").assertExists()
-        compose.onNodeWithContentDescription("Close weekly set targets").performClick()
+        compose.onNodeWithContentDescription("Close weekly baselines").performClick()
 
         assertFalse(dismissed)
         compose.onNodeWithText("Discard volume changes?").assertExists()
+    }
+
+    @Test
+    fun `the visibility switch waits for Save all`() {
+        val toggles = mutableListOf<MuscleGroup>()
+        show(onToggleVisibility = { toggles += it })
+
+        compose.onNodeWithContentDescription("Hide Chest on volume bar").performClick()
+        assertTrue("switchen må ikke gemme straks", toggles.isEmpty())
+
+        compose.onNodeWithText("Save all").performClick()
+        assertEquals(listOf(MuscleGroup.CHEST), toggles)
+    }
+
+    @Test
+    fun `a visibility change alone makes the sheet dirty`() {
+        var dismissed = false
+        show(onDismiss = { dismissed = true })
+
+        compose.onNodeWithContentDescription("Hide Chest on volume bar").performClick()
+        compose.onNodeWithContentDescription("Close weekly baselines").performClick()
+
+        assertFalse(dismissed)
+        compose.onNodeWithText("Discard volume changes?").assertExists()
+    }
+
+    @Test
+    fun `Undo changes restores the visibility buffer`() {
+        show()
+
+        compose.onNodeWithContentDescription("Hide Chest on volume bar").performClick()
+        compose.onNodeWithText("Undo changes").performClick()
+        compose.onNodeWithText("Reset").performClick()
+
+        compose.onNodeWithContentDescription("Hide Chest on volume bar").assertExists()
     }
 }
