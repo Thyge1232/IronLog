@@ -21,6 +21,8 @@ data class EditExerciseUiState(
     val isLoading: Boolean = true,
     val name: String = "",
     val primaryMuscle: MuscleGroup? = null,
+    /** Primære muskler ud over den redigerede; bevares ved gem, så en to-primær øvelse ikke mister en. */
+    val extraPrimaryMuscles: List<MuscleGroup> = emptyList(),
     val secondaryMuscles: Set<MuscleGroup> = emptySet(),
     val equipment: EquipmentType? = null,
     val brand: String = "",
@@ -55,10 +57,14 @@ class EditExerciseViewModel @Inject constructor(
             _uiState.update {
                 if (exercise != null) {
                     val primary = exercise.primaryMuscles.firstOrNull()
+                    val extraPrimaries = exercise.primaryMuscles.drop(1)
                     it.copy(
                         isLoading = false, name = exercise.name,
                         primaryMuscle = primary,
-                        secondaryMuscles = exercise.secondaryMuscles.filter { it != primary }.toSet(),
+                        extraPrimaryMuscles = extraPrimaries,
+                        secondaryMuscles = exercise.secondaryMuscles
+                            .filter { muscle -> muscle != primary && muscle !in extraPrimaries }
+                            .toSet(),
                         equipment = exercise.equipment,
                         brand = exercise.brand ?: "",
                         preferredIncrementKg = exercise.preferredIncrementKg,
@@ -79,26 +85,28 @@ class EditExerciseViewModel @Inject constructor(
 
     fun toggleMuscle(muscle: MuscleGroup) {
         _uiState.update { state ->
-            val primary = state.primaryMuscle
+            val primaries = (listOfNotNull(state.primaryMuscle) + state.extraPrimaryMuscles).distinct()
             val secondaries = state.secondaryMuscles.toMutableList()
 
             when {
-                primary == muscle -> {
-                    if (secondaries.isNotEmpty()) {
-                        val newPrimary = secondaries.removeAt(0)
-                        state.copy(
-                            primaryMuscle = newPrimary,
-                            secondaryMuscles = secondaries.toSet(),
-                            isDirty = true,
-                            showValidationErrors = false
-                        )
-                    } else {
-                        state.copy(
-                            primaryMuscle = null,
-                            secondaryMuscles = emptySet(),
-                            isDirty = true
-                        )
-                    }
+                primaries.firstOrNull() == muscle -> {
+                    val remaining = primaries.drop(1)
+                    val promoted = remaining.firstOrNull()
+                        ?: if (secondaries.isEmpty()) null else secondaries.removeAt(0)
+                    state.copy(
+                        primaryMuscle = promoted,
+                        extraPrimaryMuscles = remaining.drop(1),
+                        secondaryMuscles = secondaries.toSet(),
+                        isDirty = true,
+                        showValidationErrors = false
+                    )
+                }
+                primaries.contains(muscle) -> {
+                    state.copy(
+                        extraPrimaryMuscles = primaries.filterNot { it == muscle }.drop(1),
+                        isDirty = true,
+                        showValidationErrors = false
+                    )
                 }
                 secondaries.contains(muscle) -> {
                     secondaries.remove(muscle)
@@ -107,7 +115,7 @@ class EditExerciseViewModel @Inject constructor(
                         isDirty = true
                     )
                 }
-                primary == null -> {
+                primaries.isEmpty() -> {
                     state.copy(
                         primaryMuscle = muscle,
                         isDirty = true,
@@ -135,6 +143,7 @@ class EditExerciseViewModel @Inject constructor(
     fun setPrimaryMuscle(muscle: MuscleGroup) = _uiState.update {
         it.copy(
             primaryMuscle = muscle,
+            extraPrimaryMuscles = emptyList(),
             secondaryMuscles = it.secondaryMuscles - muscle,
             isDirty = true,
             showValidationErrors = false
@@ -227,7 +236,10 @@ class EditExerciseViewModel @Inject constructor(
                 val exerciseToSave = Exercise(
                     id = if (currentExerciseId == -1L) 0L else currentExerciseId,
                     name = state.name.trim(),
-                    primaryMuscles = listOfNotNull(state.primaryMuscle).toImmutableList(),
+                    // Alle primære bevares; en to-primær øvelse må ikke miste sin anden muskel ved gem.
+                    primaryMuscles = (listOfNotNull(state.primaryMuscle) + state.extraPrimaryMuscles)
+                        .distinct()
+                        .toImmutableList(),
                     secondaryMuscles = state.secondaryMuscles.filter { it != state.primaryMuscle }.toImmutableList(),
                     isCustom = if (currentExerciseId == -1L) true else state.originalIsCustom,
                     equipment = state.equipment,

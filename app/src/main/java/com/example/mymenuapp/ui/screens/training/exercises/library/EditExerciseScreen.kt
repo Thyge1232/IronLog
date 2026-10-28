@@ -391,7 +391,8 @@ fun EditExerciseScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 MuscleGroup.entries.forEach { muscle ->
-                                    val isPrimary = uiState.primaryMuscle == muscle
+                                    val isPrimary = uiState.primaryMuscle == muscle ||
+                                            uiState.extraPrimaryMuscles.contains(muscle)
                                     val isSecondary = uiState.secondaryMuscles.contains(muscle)
                                     val isSelected = isPrimary || isSecondary
 

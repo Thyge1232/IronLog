@@ -77,6 +77,71 @@ class EditExerciseViewModelTest {
     }
 
     @Test
+    fun `loading a two-primary exercise keeps the second primary out of the secondaries`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.BACK)
+        )
+
+        viewModel.loadExercise(5L)
+
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.BACK, state.primaryMuscle)
+        assertEquals(listOf(MuscleGroup.HAMSTRINGS), state.extraPrimaryMuscles)
+        assertEquals(setOf(MuscleGroup.GLUTES), state.secondaryMuscles)
+    }
+
+    @Test
+    fun `saving a two-primary exercise keeps both primary muscles`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = listOf(MuscleGroup.GLUTES)
+        )
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
+        viewModel.loadExercise(5L)
+
+        viewModel.saveExercise()
+
+        assertEquals(
+            listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            captured.captured.primaryMuscles
+        )
+        assertEquals(listOf(MuscleGroup.GLUTES), captured.captured.secondaryMuscles)
+    }
+
+    @Test
+    fun `tapping the second primary muscle deselects it instead of adding a secondary`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = emptyList()
+        )
+        viewModel.loadExercise(5L)
+
+        viewModel.toggleMuscle(MuscleGroup.HAMSTRINGS)
+
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.BACK, state.primaryMuscle)
+        assertTrue(state.extraPrimaryMuscles.isEmpty())
+        assertTrue(state.secondaryMuscles.isEmpty())
+    }
+
+    @Test
+    fun `changing the primary muscle drops the secondary primaries`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise(
+            primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS),
+            secondaryMuscles = emptyList()
+        )
+        viewModel.loadExercise(5L)
+
+        viewModel.setPrimaryMuscle(MuscleGroup.QUADS)
+
+        val state = viewModel.uiState.value
+        assertEquals(MuscleGroup.QUADS, state.primaryMuscle)
+        assertTrue(state.extraPrimaryMuscles.isEmpty())
+    }
+
+    @Test
     fun `changing the weight step keeps the equipment default as the brand default`() {
         coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
         viewModel.loadExercise(5L)
