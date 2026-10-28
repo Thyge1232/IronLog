@@ -16,7 +16,6 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.TimeSource
 import io.mockk.Runs
-import io.mockk.capture
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
