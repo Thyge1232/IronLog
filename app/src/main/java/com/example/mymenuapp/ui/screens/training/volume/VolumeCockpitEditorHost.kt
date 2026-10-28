@@ -33,4 +33,7 @@ interface VolumeCockpitEditorHost {
     val canUndo: StateFlow<Boolean> get() = MutableStateFlow(false)
     val snackbarEvent: Flow<BuilderSnackbar> get() = emptyFlow()
     fun undo() {}
+
+    /** Retry på en mislykket gemning; uden implementering er Retry en no-op. */
+    fun onSave() {}
 }

@@ -71,6 +71,7 @@ import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
+import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitViewModel
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
@@ -91,36 +92,14 @@ fun ProgramBuilderScreen(
     onActivateProgram: (Long) -> Unit,
     navController: NavController,
     onNavigateToLog: () -> Unit = {},
-    viewModel: ProgramBuilderViewModel = hiltViewModel()
+    viewModel: ProgramBuilderViewModel = hiltViewModel(),
+    volumeCockpitViewModel: VolumeCockpitViewModel? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    if (uiState.showVolumeCockpit) {
-        val closeCockpit = {
-            viewModel.flushPendingSave()
-            viewModel.closeVolumeCockpit()
-        }
-        BackHandler(onBack = closeCockpit)
-        VolumeCockpitScreen(
-            onBack = closeCockpit,
-            host = viewModel,
-            editorHost = viewModel
-        )
-        return
-    }
-
-    val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
-    val pendingRpeCustom by viewModel.pendingRpeCustom.collectAsStateWithLifecycle()
-    val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
 
-    // Land an edit made inside the debounce window before the screen goes away.
-    BackHandler(enabled = uiState.isDirty) {
-        viewModel.flushPendingSave()
-        onBack()
-    }
-
+    // Cockpittet er en overlay: feedback fra builderen skal blive ved med at virke, mens det er åbent.
     LaunchedEffect(Unit) {
         viewModel.invalidInputEvent.collect {
             haptic.perform(TouchRole.REJECT)
@@ -137,6 +116,46 @@ fun ProgramBuilderScreen(
         }
     }
 
+    val selectedIds: List<Long>? = navController.currentBackStackEntry
+        ?.savedStateHandle?.get<List<Long>>("selected_exercises")
+    val addingToDayId = navController.currentBackStackEntry
+        ?.savedStateHandle?.get<Long>("adding_to_day_id")
+
+    LaunchedEffect(selectedIds) {
+        if (selectedIds != null && addingToDayId != null) {
+            viewModel.onExercisesBatchSelected(addingToDayId, selectedIds)
+            navController.currentBackStackEntry?.savedStateHandle?.remove<List<Long>>("selected_exercises")
+            navController.currentBackStackEntry?.savedStateHandle?.remove<Long>("adding_to_day_id")
+        }
+    }
+
+    if (uiState.showVolumeCockpit) {
+        val closeCockpit = {
+            viewModel.flushPendingSave()
+            viewModel.closeVolumeCockpit()
+        }
+        BackHandler(onBack = closeCockpit)
+        VolumeCockpitScreen(
+            onBack = closeCockpit,
+            host = viewModel,
+            editorHost = viewModel,
+            snackbarHostState = snackbarHostState,
+            vm = volumeCockpitViewModel ?: hiltViewModel()
+        )
+        return
+    }
+
+    val deleteConfirmDayId by viewModel.deleteConfirmDayId.collectAsState()
+    val pendingRpeCustom by viewModel.pendingRpeCustom.collectAsStateWithLifecycle()
+    val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
+
+    // Land an edit made inside the debounce window before the screen goes away.
+    BackHandler(enabled = uiState.isDirty) {
+        viewModel.flushPendingSave()
+        onBack()
+    }
+
+    // Kun builderen viser denne snackbar; cockpittet har sin egen collector på samme host.
     LaunchedEffect(Unit) {
         viewModel.snackbarEvent.collect { event ->
             val result = snackbarHostState.showSnackbar(
@@ -156,19 +175,6 @@ fun ProgramBuilderScreen(
                     event.withUndo -> viewModel.undo()
                 }
             }
-        }
-    }
-
-    val selectedIds: List<Long>? = navController.currentBackStackEntry
-        ?.savedStateHandle?.get<List<Long>>("selected_exercises")
-    val addingToDayId = navController.currentBackStackEntry
-        ?.savedStateHandle?.get<Long>("adding_to_day_id")
-
-    LaunchedEffect(selectedIds) {
-        if (selectedIds != null && addingToDayId != null) {
-            viewModel.onExercisesBatchSelected(addingToDayId, selectedIds)
-            navController.currentBackStackEntry?.savedStateHandle?.remove<List<Long>>("selected_exercises")
-            navController.currentBackStackEntry?.savedStateHandle?.remove<Long>("adding_to_day_id")
         }
     }
 
