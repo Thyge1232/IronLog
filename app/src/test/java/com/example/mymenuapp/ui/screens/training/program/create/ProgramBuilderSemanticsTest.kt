@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import android.app.Application
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -294,7 +295,8 @@ class ProgramBuilderSemanticsTest {
             }
         }
 
-        compose.onNodeWithText("Saved 07:24").assertExists()
+        compose.onNodeWithText("Saved 07:24")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
         compose.onAllNodesWithText("Save program").assertCountEquals(0)
     }
 

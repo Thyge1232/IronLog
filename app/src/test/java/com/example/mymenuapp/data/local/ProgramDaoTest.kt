@@ -127,4 +127,39 @@ class ProgramDaoTest {
         assertEquals(listOf(keptDayId), dao.getDaysForProgramSync(programId).map { it.id })
         assertEquals(emptyList<ExerciseSlot>(), dao.getSlotsForDaySync(droppedDayId))
     }
+
+    @Test
+    fun `a slot missing from a kept day is deleted and the kept slot survives`() = runTest {
+        // The save is a diff, so a removed exercise now has to be deleted by the diff itself;
+        // REPLACE + delete no longer hides a missing delete.
+        val programId = dao.insertProgram(ProgramTemplate(name = "PPL", isDraft = false))
+        val dayId = dao.insertDay(
+            WorkoutDayTemplate(programId = programId, name = "Push", orderIndex = 0)
+        )
+        val keptSlotId = dao.insertSlot(
+            ExerciseSlot(workoutDayId = dayId, exerciseId = 1L, orderIndex = 0)
+        )
+        val droppedSlotId = dao.insertSlot(
+            ExerciseSlot(workoutDayId = dayId, exerciseId = 2L, orderIndex = 1)
+        )
+
+        val ids = dao.updateFullProgram(
+            ProgramTemplate(id = programId, name = "PPL", isDraft = false),
+            listOf(
+                WorkoutDayTemplate(id = dayId, programId = programId, name = "Push", orderIndex = 0) to
+                        listOf(
+                            ExerciseSlot(
+                                id = keptSlotId,
+                                workoutDayId = dayId,
+                                exerciseId = 1L,
+                                orderIndex = 0
+                            )
+                        )
+            )
+        )
+
+        assertEquals(listOf(dayId to listOf(keptSlotId)), ids)
+        assertNull(dao.getSlotById(droppedSlotId))
+        assertEquals(listOf(keptSlotId), dao.getSlotsForDaySync(dayId).map { it.id })
+    }
 }

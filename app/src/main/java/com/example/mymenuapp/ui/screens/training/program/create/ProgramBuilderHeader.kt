@@ -32,7 +32,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -100,7 +102,11 @@ internal fun ProgramBuilderHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(end = 4.dp)
+                    // #76: with the Save FAB gone this text is the only save feedback, so TalkBack
+                    // has to announce "Saving…"/"Saved" as it changes.
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .semantics { liveRegion = LiveRegionMode.Polite }
                 )
             }
             if (canUndo) {
