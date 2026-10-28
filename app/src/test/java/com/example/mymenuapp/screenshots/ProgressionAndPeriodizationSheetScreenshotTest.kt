@@ -166,7 +166,12 @@ class ProgressionAndPeriodizationSheetScreenshotTest {
 
         assertEquals("$value skal stå på én linje", 1, layout.lineCount)
         assertFalse("$value må ikke ombrydes", layout.layoutInput.softWrap)
-        assertFalse("$value må ikke klippes", layout.didOverflowWidth)
+        // didOverflowWidth måler den tilbudte bredde, ikke den brugte; mål den tegnede linje i stedet.
+        val inkWidth = layout.getLineRight(0) - layout.getLineLeft(0)
+        assertTrue(
+            "$value må ikke klippes: tekst ${inkWidth}px i ${layout.size.width}px",
+            inkWidth <= layout.size.width + 0.5f
+        )
         assertTrue(
             "værdien skal være mindst 40dp bred, var ${node.getUnclippedBoundsInRoot().width.value}",
             node.getUnclippedBoundsInRoot().width.value >= 40f
