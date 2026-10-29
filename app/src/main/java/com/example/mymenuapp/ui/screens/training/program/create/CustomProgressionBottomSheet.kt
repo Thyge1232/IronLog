@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Trash2
+import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.FlowChipGroup
@@ -51,7 +51,7 @@ import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.components.horizontalFadeEdges
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.SheetContainer
@@ -269,8 +269,10 @@ fun CustomProgressionBottomSheet(
                             .fillMaxWidth()
                             .onGloballyPositioned { backoffRowWidthPx = it.size.width.toFloat() }
                             .horizontalScroll(backoffScrollState)
-                            .horizontalFadeEdges(
-                                SheetContainer, 0.08f
+                            .scrollAwareFadeEdges(
+                                SheetContainer,
+                                canScrollLeft = backoffScrollState.canScrollBackward,
+                                canScrollRight = backoffScrollState.canScrollForward
                             ),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -333,6 +335,12 @@ fun CustomProgressionBottomSheet(
                             backoffPercentLine(topWeight, strategy.backoffPercentage)
                         } else null
                     )
+                    Text(
+                        text = "Back-offs run 2 RPE under the top set, never below " +
+                            "${formatRpe(HardSetConstants.RPE_THRESHOLD)}, so they count as volume.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -380,13 +388,12 @@ internal fun PreviewRow(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(80.dp)
-        )
         Column(Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleSmall,

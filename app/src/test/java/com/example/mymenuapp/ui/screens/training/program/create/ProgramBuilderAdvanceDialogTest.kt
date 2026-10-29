@@ -74,8 +74,8 @@ class ProgramBuilderAdvanceDialogTest {
         compose.onNodeWithText("Advance to week 2?").assertExists()
         compose.onNodeWithText("Accumulation week 1 → week 2", substring = true).assertExists()
         compose.onNodeWithText("Completes", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("volume ×1.10 → ×1.25", substring = true).assertExists()
-        compose.onNodeWithText("top-set RPE 7 → 7.5", substring = true).assertExists()
+        compose.onNodeWithText("Targets rise ×1.10 → ×1.25. Your sets don't change.", substring = true).assertExists()
+        compose.onNodeWithText("Top-set RPE 7 → 7.5", substring = true).assertExists()
         compose.onNodeWithText("2 × 85% back-offs", substring = true).assertExists()
         assertFalse("ugen må ikke være anvendt før bekræftelse", confirmed)
 
