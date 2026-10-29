@@ -432,7 +432,7 @@ class WorkoutSessionViewModelTest {
         viewModel.onContextSub()
         assertEquals("1000", viewModel.activeInput.value!!.currentValue)
 
-        activateWeightInput("450.5")
+        activateWeightInput("1000.5")
         viewModel.onContextAdd()
         assertEquals("1003", viewModel.activeInput.value!!.currentValue)
         viewModel.onContextSub()

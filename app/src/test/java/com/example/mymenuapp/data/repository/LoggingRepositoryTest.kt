@@ -752,6 +752,8 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.insertSets(any()) } returns listOf(3000L)
         coEvery { workoutDao.deleteExercisesByWorkoutId(any()) } just Runs
         coEvery { workoutDao.deleteWorkoutById(any()) } just Runs
+        // The occupied date holds a real session (exercises), not just a weigh-in (R5:LOGIC-022).
+        coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns listOf(mockk<PlannedExercise>())
     }
 
     @Test

@@ -89,7 +89,7 @@ class ExerciseLibraryScreenshotTest {
             )
         ),
         favoriteIds = setOf(1L, 7L),
-        // L49: to rækker med e1RM, resten uden badge; 8-dp-afstanden og titel-ellipsen ses i goldens.
+        // #96: rækkerne viser ikke e1RM, selv om to øvelser har en; 8-dp-afstanden og titel-ellipsen ses i goldens.
         e1RmByExerciseId = mapOf(1L to 120.0, 6L to 115.2),
         totalExerciseCountByMuscle = mapOf(
             MuscleGroup.CHEST to 3,
@@ -99,7 +99,7 @@ class ExerciseLibraryScreenshotTest {
         )
     )
 
-    // A11Y-008: 28-tegns navn med brand, favorit og e1RM; ved fontScale 1,3 skal navnet ombrydes, ikke klippes.
+    // A11Y-008: 28-tegns navn med brand og favorit; ved fontScale 1,3 skal navnet ombrydes, ikke klippes.
     private val longNameState = libraryState.copy(
         groupedExercises = linkedMapOf(
             MuscleGroup.CHEST to listOf(

@@ -94,7 +94,7 @@ class ExerciseLibrarySemanticsTest {
     }
 
     @Test
-    fun `the library row shows the e1RM badge when the exercise has a logged set`() {
+    fun `the library row shows no e1RM even when the exercise has a logged set`() {
         renderLibrary(
             ExerciseLibraryUiState(
                 isLoading = false,
@@ -105,8 +105,9 @@ class ExerciseLibrarySemanticsTest {
             )
         )
 
-        compose.onNode(hasText("120", substring = true) and hasText("e1RM", substring = true))
-            .assertExists()
+        // #96: e1RM is no longer shown on library rows.
+        compose.onAllNodes(hasText("e1RM", substring = true)).assertCountEquals(0)
+        compose.onAllNodes(hasText("120", substring = true)).assertCountEquals(0)
     }
 
     @Test
@@ -124,7 +125,7 @@ class ExerciseLibrarySemanticsTest {
     }
 
     @Test
-    fun `the e1RM badge rounds to a whole number`() {
+    fun `a logged e1RM reaches the row neither rounded nor raw`() {
         renderLibrary(
             ExerciseLibraryUiState(
                 isLoading = false,
@@ -135,12 +136,12 @@ class ExerciseLibrarySemanticsTest {
             )
         )
 
-        compose.onNode(hasText("120", substring = true) and hasText("e1RM", substring = true)).assertExists()
+        compose.onAllNodes(hasText("120", substring = true)).assertCountEquals(0)
         compose.onAllNodes(hasText("119.6", substring = true)).assertCountEquals(0)
     }
 
     @Test
-    fun `a brand group shows the highest e1RM of its brands and a favorite label`() {
+    fun `a brand group shows no e1RM and a favorite label`() {
         val group = ExerciseListItem.VariantGroup(
             groupKey = "lat pulldown_MACHINE",
             name = "Lat Pulldown",
@@ -159,7 +160,7 @@ class ExerciseLibrarySemanticsTest {
             )
         )
 
-        compose.onNode(hasText("140", substring = true) and hasText("e1RM", substring = true)).assertExists()
+        compose.onAllNodes(hasText("e1RM", substring = true)).assertCountEquals(0)
         compose.onAllNodesWithContentDescription("Favorite").assertCountEquals(1)
         compose.onNodeWithContentDescription("Choose brand for Lat Pulldown").assertExists()
         compose.onAllNodesWithContentDescription("Options").assertCountEquals(0)

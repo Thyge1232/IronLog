@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.padding
-import kotlin.math.roundToInt
 import com.composables.icons.lucide.ChevronRight
 import com.example.mymenuapp.ui.components.GroupedCardItem
 import com.example.mymenuapp.ui.components.IronLogRow
@@ -95,7 +94,6 @@ internal fun LazyListScope.exerciseLibraryGroups(
                         val meta = item.meta
                         ExerciseLibraryRow(
                             meta = meta,
-                            e1RmKg = uiState.e1RmByExerciseId[meta.exercise.id],
                             selectionMode = selectionMode,
                             isSelected = selectedIds.contains(meta.exercise.id),
                             isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
@@ -125,7 +123,6 @@ internal fun LazyListScope.exerciseLibraryGroups(
                             },
                             isSelecting = isBatchAddMode || selectionMode,
                             isSingleSelect = false,
-                            e1RmKg = item.variants.mapNotNull { uiState.e1RmByExerciseId[it.exercise.id] }.maxOrNull(),
                             onClick = { viewModel.openBrandPicker(item) }
                         )
                     }
@@ -149,9 +146,7 @@ fun ExerciseLibraryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSingleSelect: Boolean = false,
-    variantOf: String? = null,
-    /** Tavlen viser e1RM til højre på rækken; null = ingen badge (aldrig løftet). */
-    e1RmKg: Double? = null
+    variantOf: String? = null
 ) {
     val haptic = LocalHapticFeedback.current
     var showRowMenu by remember { mutableStateOf(false) }
@@ -200,10 +195,6 @@ fun ExerciseLibraryRow(
             }
         },
         trailing = {
-            if (e1RmKg != null) {
-                Spacer(Modifier.width(8.dp))
-                E1RmBadge(e1RmKg)
-            }
             Box {
                 RowTrailingIconButton(
                     onClick = { showRowMenu = true },
@@ -288,28 +279,6 @@ fun ExerciseLibraryRow(
     }
 }
 
-/** Tallet før enheden, som tavlen: 16/800 på `titleMedium`, enheden i `labelSmall` 12/500 og dæmpet. */
-@Composable
-private fun E1RmBadge(kg: Double) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = kg.roundToInt().toString(),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight(800),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = "e1RM",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
-        )
-    }
-}
-
 @Composable
 fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null, brandCount: Int = 0) {
     val showSplit = totalCount != null && totalCount != filteredCount
@@ -360,8 +329,6 @@ private fun FlatVariantGroupRow(
     /** Picking rather than browsing — the row then carries an indicator like every other row. */
     isSelecting: Boolean,
     isSingleSelect: Boolean,
-    /** Højeste e1RM blandt brands; null = ingen har løftet. */
-    e1RmKg: Double?,
     onClick: () -> Unit
 ) {
     val equipName = group.equipment?.displayName()
@@ -396,10 +363,6 @@ private fun FlatVariantGroupRow(
         minHeight = SetRowHeight,
         onClick = onClick,
         trailing = {
-            if (e1RmKg != null) {
-                Spacer(Modifier.width(8.dp))
-                E1RmBadge(e1RmKg)
-            }
             RowTrailingIconButton(
                 onClick = onClick,
                 icon = Lucide.ChevronRight,
