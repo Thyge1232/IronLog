@@ -1,0 +1,31 @@
+{
+ "runde": "R5+R6 telefonfund T-01..T-06",
+ "dato": "2026-10-29",
+ "beslutning": "[AUTO-BESLUTTET — kræver ejer-review] #99/#100",
+ "ændrede": [
+  "ai-coach-studio-privacy-gate-dark.png",
+  "ai-coach-studio-privacy-gate-light.png",
+  "k1-datestrip-dark.png",
+  "k1-datestrip-light.png",
+  "log-today-empty-dark.png",
+  "log-today-empty-light.png",
+  "workout-calendar-dark.png",
+  "workout-calendar-empty-future-dark.png",
+  "workout-calendar-empty-future-light.png",
+  "workout-calendar-empty-past-dark.png",
+  "workout-calendar-empty-past-light.png",
+  "workout-calendar-large-font-dark.png",
+  "workout-calendar-large-font-light.png",
+  "workout-calendar-light.png",
+  "workout-calendar-loading-dark.png",
+  "workout-calendar-loading-light.png",
+  "workout-calendar-next-up-dark.png",
+  "workout-calendar-next-up-light.png",
+  "workout-calendar-no-program-dark.png",
+  "workout-calendar-no-program-light.png",
+  "workout-calendar-partial-dark.png",
+  "workout-calendar-partial-light.png"
+ ],
+ "nye": [],
+ "slettede": []
+}

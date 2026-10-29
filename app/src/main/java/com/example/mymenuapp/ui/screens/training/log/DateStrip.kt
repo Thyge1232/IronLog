@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -111,7 +112,7 @@ fun DateStrip(
                             .fillMaxWidth()
                             .heightIn(min = 74.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top)
                     ) {
                         // Valgt = flade + 1dp SelectedOutline; ✓ kun for gennemførte pas (#64, #76).
                         // labelMedium er 650 i temaet (DESIGN.md:233), så "Today" bæres af farven
@@ -123,6 +124,10 @@ fun DateStrip(
                             color = if (isToday) scheme.primary else scheme.onSurfaceVariant,
                             maxLines = 1,
                             softWrap = false,
+                            // Fast linjehøjde i alle kolonner: et krympet "Today" må ikke flytte datotallet.
+                            modifier = Modifier.height(
+                                with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }
+                            ),
                             autoSize = TextAutoSize.StepBased(
                                 minFontSize = ironLogScaleIndependentFloor(10f, labelMax),
                                 maxFontSize = labelMax

@@ -726,8 +726,8 @@ class AiReportEngine @Inject constructor(
             // Rotation keys are the rotation's first epoch day. Only rotations overlapping the
             // window count, so the numerator is the same unit as the denominator.
             val logged = dateRange?.let { (from, to) ->
-                volume.entries.count { (key, v) ->
-                    v.label == null || key.toLong() in (from.toEpochDay() - rotationDays + 1)..to.toEpochDay()
+                volume.keys.count { key ->
+                    key.toLong() in (from.toEpochDay() - rotationDays + 1)..to.toEpochDay()
                 }
             } ?: volume.size
             // A window not aligned to rotation starts can touch one more rotation than days/length+1.

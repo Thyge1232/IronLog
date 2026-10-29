@@ -333,7 +333,7 @@ class AiExportDataLoaderTest {
     @Test
     fun `a six-month export holds only the rotations inside the window`() {
         val window = LocalDate.of(2026, 4, 29) to LocalDate.of(2026, 10, 29)
-        // One-day program: 1 training day + 7 rest = 8-day rotations, one session starts each.
+        // One-day program with default rest: 7-day rotations; sessions every 8 days anchor each one.
         val sessions = generateSequence(LocalDate.of(2026, 5, 2)) { it.plusDays(8) }
             .takeWhile { !it.isAfter(window.second) }
             .map { RotationSession(it, 0) }.toList()
@@ -350,7 +350,7 @@ class AiExportDataLoaderTest {
         // Before the fix the session lookup stopped 120 days back, the May dates had no
         // rotation boundary, and every date became its own rolling row (4 here, 57 on the phone).
         assertEquals(2, loaded.data.weeklyVolume.size)
-        assertTrue(loaded.data.weeklyVolume.values.all { it.label != null && it.windowDays == 8 })
+        assertTrue(loaded.data.weeklyVolume.values.all { it.label != null && it.windowDays == 7 })
         val first = LocalDate.of(2026, 5, 2).toEpochDay().toInt()
         val second = LocalDate.of(2026, 5, 10).toEpochDay().toInt()
         assertEquals(setOf(first, second), loaded.data.weeklyVolume.keys)
