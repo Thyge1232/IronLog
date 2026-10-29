@@ -1020,12 +1020,13 @@ internal fun swapUndoMessage(payload: SwapUndoPayload, exercises: List<ExerciseW
     return if (name == null) "Exercise swapped" else "Swapped to $name"
 }
 
-/** Id på den gemte øvelse i vælgerens liste, fundet på navn (IL-133). */
+/** Id på den gemte øvelse i vælgerens liste, fundet på navn (IL-133); ved flere med samme navn vælges den nyeste (højeste id). */
 internal fun pickerIdForSavedName(
     results: Map<MuscleGroup, List<ExerciseDao.ExerciseWithMeta>>,
     name: String
 ): Long? = results.values.flatten()
-    .firstOrNull { it.exercise.name.equals(name, ignoreCase = true) }?.exercise?.id
+    .filter { it.exercise.name.equals(name, ignoreCase = true) }
+    .maxByOrNull { it.exercise.id }?.exercise?.id
 
 /** §3-B2f: one set is not identifiable without its exercise and set number. */
 internal fun setDeletedMessage(payload: SetUndoPayload, exercises: List<ExerciseWithSets>): String {

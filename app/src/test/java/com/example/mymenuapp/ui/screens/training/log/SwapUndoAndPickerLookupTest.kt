@@ -52,4 +52,13 @@ class SwapUndoAndPickerLookupTest {
         assertEquals(2L, pickerIdForSavedName(results, "cable row"))
         assertNull(pickerIdForSavedName(results, "Unknown"))
     }
+
+    @Test
+    fun `same name twice picks the newest exercise`() {
+        val results = mapOf(
+            MuscleGroup.CHEST to listOf(meta(5L, "Press"), meta(9L, "Press")),
+            MuscleGroup.BACK to listOf(meta(7L, "press"))
+        )
+        assertEquals(9L, pickerIdForSavedName(results, "Press"))
+    }
 }
