@@ -87,6 +87,7 @@ class WorkoutCalendarSavedExerciseTest {
         every { viewModel.reactiveToday } returns MutableStateFlow(day)
         every { viewModel.hiddenMuscleGroups } returns MutableStateFlow(emptySet<MuscleGroup>())
         every { viewModel.exerciseRestSeconds } returns MutableStateFlow(emptyMap<Long, Int>())
+        every { viewModel.surveySaveState } returns MutableStateFlow(SurveySaveState.IDLE)
         every { viewModel.muscleVolumes } returns MutableStateFlow(persistentListOf<MuscleVolume>())
         every { viewModel.rotationLengthDays } returns MutableStateFlow(7)
         every { viewModel.activeInput } returns MutableStateFlow<ActiveInputTarget?>(null)
