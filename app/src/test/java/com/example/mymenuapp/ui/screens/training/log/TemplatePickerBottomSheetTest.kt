@@ -114,4 +114,23 @@ class TemplatePickerBottomSheetTest {
         compose.onNodeWithText("Day A").assertExists()
         compose.onNodeWithText("Day B").assertExists()
     }
+
+    /** R6:LOGIC-019c: a picker with nothing to pick says why instead of opening blank. */
+    @Test
+    fun `a picker without any training day explains itself`() {
+        compose.setContent {
+            IronLogTheme {
+                TemplatePickerBottomSheet(
+                    programsWithDays = persistentMapOf(
+                        program(id = 1L, name = "Empty") to persistentListOf<WorkoutDayTemplate>()
+                    ),
+                    onDismiss = {},
+                    onSelect = {},
+                    targetDate = LocalDate.of(2026, 8, 14)
+                )
+            }
+        }
+
+        compose.onNodeWithText("No templates yet").assertExists()
+    }
 }

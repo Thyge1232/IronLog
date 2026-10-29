@@ -15,7 +15,9 @@ import com.example.mymenuapp.ui.screens.training.log.PAGER_CENTER
 import com.example.mymenuapp.ui.screens.training.log.PAGER_PAGE_COUNT
 import com.example.mymenuapp.ui.screens.training.log.WorkoutCalendarContent
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
+import com.example.mymenuapp.ui.screens.training.log.testExercise
 import com.example.mymenuapp.ui.screens.training.log.testPage
+import com.example.mymenuapp.ui.screens.training.log.testSet
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.collections.immutable.ImmutableList
@@ -53,7 +55,9 @@ class WorkoutCalendarScreenshotTest {
         cache: Map<LocalDate, WorkoutPageState> = pageCache,
         labels: Map<LocalDate, DayLabel> = emptyMap(),
         volumes: ImmutableList<MuscleVolume> = rotationMuscles,
-        hideChrome: Boolean = false
+        hideChrome: Boolean = false,
+        hasProgram: Boolean = true,
+        nextUpDayName: String? = null
     ) {
         compose.setContent {
             val today = fixedDate
@@ -101,7 +105,9 @@ class WorkoutCalendarScreenshotTest {
                         onAddExercise = {},
                         onFetchHistoryNotes = { _, _ -> emptyList() },
                         muscleVolumes = volumes,
-                        hideDateChrome = hideChrome
+                        hideDateChrome = hideChrome,
+                        hasProgram = hasProgram,
+                        nextUpDayName = nextUpDayName
                     )
                 }
             }
@@ -202,4 +208,51 @@ class WorkoutCalendarScreenshotTest {
     @Test
     fun `workout calendar large font dark`() =
         capture("workout-calendar-large-font-dark", dark = true)
+
+    private val noProgramToday = mapOf(fixedDate to WorkoutPageState.empty(fixedDate))
+
+    @Test
+    fun `workout calendar no program light`() = capture(
+        "workout-calendar-no-program-light", dark = false,
+        cache = noProgramToday, volumes = persistentListOf(), hasProgram = false
+    )
+
+    @Test
+    fun `workout calendar no program dark`() = capture(
+        "workout-calendar-no-program-dark", dark = true,
+        cache = noProgramToday, volumes = persistentListOf(), hasProgram = false
+    )
+
+    @Test
+    fun `workout calendar next up light`() = capture(
+        "workout-calendar-next-up-light", dark = false,
+        cache = noProgramToday, nextUpDayName = "Pull A"
+    )
+
+    @Test
+    fun `workout calendar next up dark`() = capture(
+        "workout-calendar-next-up-dark", dark = true,
+        cache = noProgramToday, nextUpDayName = "Pull A"
+    )
+
+    private val partialYesterday = fixedDate.minusDays(1)
+    private val partialCache = mapOf(
+        partialYesterday to testPage(
+            partialYesterday,
+            exercises = listOf(testExercise(sets = listOf(testSet(id = 1L, isCompleted = true))))
+        )
+    )
+    private val partialLabels = mapOf(partialYesterday to DayLabel("Push", isCompleted = false))
+
+    @Test
+    fun `workout calendar partial day light`() = capture(
+        "workout-calendar-partial-light", dark = false, dayOffset = -1,
+        cache = partialCache, labels = partialLabels, volumes = persistentListOf()
+    )
+
+    @Test
+    fun `workout calendar partial day dark`() = capture(
+        "workout-calendar-partial-dark", dark = true, dayOffset = -1,
+        cache = partialCache, labels = partialLabels, volumes = persistentListOf()
+    )
 }
