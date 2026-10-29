@@ -55,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,6 +75,8 @@ import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionViewModel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramBuilderViewModel
+import com.example.mymenuapp.ui.screens.training.log.allSetsLogged
+import com.example.mymenuapp.ui.theme.NavLabelMinFontSize
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.navigationBlue
 import com.example.mymenuapp.ui.theme.perform
@@ -160,7 +161,9 @@ fun IronLogScaffold(navController: NavHostController) {
 
     val pageCache by (logViewModel?.pageCacheFlow ?: flowOf(emptyMap<LocalDate, WorkoutPageState>()))
         .collectAsStateWithLifecycle(initialValue = emptyMap())
-    val loggedSetCount = countLoggedSets(scaffoldState.currentPageDate?.let { pageCache[it] })
+    val currentPage = scaffoldState.currentPageDate?.let { pageCache[it] }
+    val loggedSetCount = countLoggedSets(currentPage)
+    val everySetLogged = currentPage?.allSetsLogged == true
 
     val timerState by timerManager.timerState.collectAsStateWithLifecycle()
     val timerBarVisible = timerState.isRunning
@@ -333,6 +336,7 @@ fun IronLogScaffold(navController: NavHostController) {
                 AnimatedVisibility(visible = finishBarVisible) {
                     FinishWorkoutBar(
                         loggedSetCount = loggedSetCount,
+                        allSetsLogged = everySetLogged,
                         onFinish = onFinishClick,
                         applyNavigationPadding = !showBottomBar
                     )
@@ -586,7 +590,7 @@ internal fun BottomNavBar(
                         softWrap = false,
                         overflow = TextOverflow.Visible,
                         autoSize = TextAutoSize.StepBased(
-                            minFontSize = 8.sp,
+                            minFontSize = NavLabelMinFontSize,
                             maxFontSize = MaterialTheme.typography.labelSmall.fontSize
                         )
                     )

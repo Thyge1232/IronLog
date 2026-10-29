@@ -46,6 +46,7 @@ import com.example.mymenuapp.ui.theme.ControlBorderStroke
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -55,7 +56,8 @@ import java.util.Locale
 internal fun FinishWorkoutBar(
     loggedSetCount: Int,
     onFinish: () -> Unit,
-    applyNavigationPadding: Boolean = false
+    applyNavigationPadding: Boolean = false,
+    allSetsLogged: Boolean = false
 ) {
     val canFinish = loggedSetCount > 0
     Surface(
@@ -65,7 +67,7 @@ internal fun FinishWorkoutBar(
             .then(if (applyNavigationPadding) Modifier.navigationBarsPadding() else Modifier)
     ) {
         IronLogPrimaryButton(
-            text = if (canFinish) "Finish workout" else "Log a set first",
+            text = finishBarText(canFinish, allSetsLogged),
             onClick = onFinish,
             enabled = canFinish,
             height = 52.dp,
@@ -74,6 +76,12 @@ internal fun FinishWorkoutBar(
                 .padding(horizontal = ScreenPadding, vertical = 8.dp)
         )
     }
+}
+
+internal fun finishBarText(canFinish: Boolean, allSetsLogged: Boolean): String = when {
+    !canFinish -> "Log a set first"
+    allSetsLogged -> "All sets logged · Finish workout"
+    else -> "Finish workout"
 }
 
 // Under denne skala kan tiden og handlingerne dele række; derover klipper "Skip" (#86c).
@@ -195,8 +203,8 @@ private fun RestTimerActions(
         Box {
             RestTimerActionButton(
                 text = "$selectedText ▾",
-                container = scheme.secondaryContainer,
-                content = scheme.onSecondaryContainer,
+                container = scheme.primaryContainer,
+                content = TextBlue,
                 shape = timerActionShape(roundStart = true, roundEnd = false),
                 border = ControlBorderStroke,
                 horizontalPadding = 12.dp,
@@ -238,8 +246,8 @@ private fun RestTimerActions(
         }
         RestTimerActionButton(
             text = "+30",
-            container = scheme.secondaryContainer,
-            content = scheme.onSecondaryContainer,
+            container = scheme.primaryContainer,
+            content = TextBlue,
             shape = timerActionShape(roundStart = false, roundEnd = false),
             border = ControlBorderStroke,
             horizontalPadding = 12.dp,
@@ -248,8 +256,8 @@ private fun RestTimerActions(
         )
         RestTimerActionButton(
             text = "Skip",
-            container = Color.Transparent,
-            content = scheme.onSurface,
+            container = scheme.primaryContainer,
+            content = TextBlue,
             shape = timerActionShape(roundStart = false, roundEnd = true),
             border = ControlBorderStroke,
             horizontalPadding = 16.dp,
