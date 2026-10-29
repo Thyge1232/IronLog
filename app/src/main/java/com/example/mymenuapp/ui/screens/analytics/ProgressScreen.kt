@@ -25,13 +25,10 @@ import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
@@ -40,9 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -64,15 +59,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Plus
-import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.TrendingUp
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.components.EmptyStateCompact
-import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogScreenHeader
+import com.example.mymenuapp.ui.components.IronLogRootHeader
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
@@ -166,9 +159,9 @@ internal fun ProgressContent(
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { IronLogSnackbarHost(snackbarHostState) },
         topBar = {
-            IronLogScreenHeader(
+            IronLogRootHeader(
                 title = "Progress",
-                actions = { ProgressSettingsMenu(onOpenSettings = onOpenSettings) }
+                onOpenSettings = onOpenSettings
             )
         }
     ) { innerPadding ->
@@ -331,31 +324,6 @@ internal fun ProgressContent(
                 onDateChange = onBodyweightDateChange,
                 onDismiss = onDismissBodyweightSheet,
                 onSave = onLogBodyweight
-            )
-        }
-    }
-}
-
-@Composable
-private fun ProgressSettingsMenu(onOpenSettings: () -> Unit) {
-    var showMenu by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
-            Icon(
-                imageVector = Icons.Default.MoreVert,
-                contentDescription = "More options",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-            DropdownMenuItem(
-                text = { Text("Settings") },
-                leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
-                onClick = {
-                    showMenu = false
-                    onOpenSettings()
-                }
             )
         }
     }

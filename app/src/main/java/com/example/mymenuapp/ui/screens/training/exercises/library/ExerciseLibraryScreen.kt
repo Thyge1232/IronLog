@@ -24,13 +24,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -72,8 +69,7 @@ import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
-import com.example.mymenuapp.ui.components.IronLogOverflowMenu
-import com.example.mymenuapp.ui.components.IronLogScreenHeader
+import com.example.mymenuapp.ui.components.IronLogRootHeader
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
@@ -89,7 +85,6 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import com.composables.icons.lucide.Filter
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Settings
 import java.util.Locale
 
 // Testhåndtag: rækken rulles og fanges alene i ExerciseLibraryScreenshotTest.
@@ -244,10 +239,10 @@ fun ExerciseLibraryScreen(
                         }
                     )
                 } else {
-                    IronLogScreenHeader(
+                    IronLogRootHeader(
                         title = "Exercises",
                         onBack = onBack.takeIf { isBatchAddMode },
-                        actions = { LibrarySettingsMenu(onOpenSettings = onOpenSettings) }
+                        onOpenSettings = onOpenSettings
                     )
                 }
 
@@ -548,28 +543,3 @@ internal fun activeFilterSummary(
     equipment?.displayName(),
     if (favoritesOnly) "Favorites" else null
 ).joinToString(" · ").ifEmpty { null }
-
-@Composable
-private fun LibrarySettingsMenu(onOpenSettings: () -> Unit) {
-    var showMenu by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
-            Icon(
-                Icons.Default.MoreVert,
-                contentDescription = "More options",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-            DropdownMenuItem(
-                text = { Text("Settings") },
-                leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
-                onClick = {
-                    showMenu = false
-                    onOpenSettings()
-                }
-            )
-        }
-    }
-}

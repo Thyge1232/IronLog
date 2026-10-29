@@ -146,6 +146,14 @@ class ProgramListScreenshotTest {
         compose.onAllNodesWithContentDescription("Back").assertCountEquals(0)
     }
 
+    // R5:DS-002: Settings-indgangen er den samme gear-knap på alle faner.
+    @Test
+    fun `program list root tab exposes the shared Settings action`() {
+        render(dark = false, state = populatedState)
+        compose.onNodeWithContentDescription("Settings").assertExists()
+        compose.onAllNodesWithContentDescription("More options").assertCountEquals(0)
+    }
+
     @Test
     fun `program list loading light`() =
         capture("program-list-loading-light", dark = false, state = loadingState)

@@ -52,12 +52,13 @@ class ScreenHeaderAdoptionTest {
         screens.forEach { screen ->
             val text = source(screen)
             val call = headerCall(text, screen.path) ?: error("${screen.path} mangler IronLogScreenHeader")
+            val marker = headerMarker(text) ?: error("${screen.path} mangler header-markør")
             val ownArgs = call.substringBefore("actions =")
             assertFalse("${screen.path} sender egen modifier til header", ownArgs.contains("modifier"))
             assertFalse("${screen.path} padder header-området selv", ownArgs.contains("padding"))
             assertFalse(
                 "${screen.path} padder omkring header-kaldet",
-                text.substring(0, text.indexOf("IronLogScreenHeader("))
+                text.substring(0, text.indexOf(marker))
                     .lines()
                     .takeLast(3)
                     .any { it.contains("padding") }
@@ -74,10 +75,27 @@ class ScreenHeaderAdoptionTest {
         }
     }
 
+    @Test
+    fun `root tabs use the root header with the shared Settings action`() {
+        screens.filter { it.title in setOf("Progress", "Exercises", "Program") }.forEach { screen ->
+            val text = source(screen)
+            val call = headerCall(text, screen.path)
+                ?: error("${screen.path} mangler IronLogRootHeader")
+            assertEquals(
+                "${screen.path} skal bruge IronLogRootHeader",
+                "IronLogRootHeader(",
+                call.take("IronLogRootHeader(".length)
+            )
+            assertTrue(
+                "${screen.path} mangler den fælles Settings-indgang",
+                call.contains("onOpenSettings =")
+            )
+        }
+    }
+
     private fun headerCall(text: String, path: String): String? {
-        val marker = "IronLogScreenHeader("
+        val marker = headerMarker(text) ?: return null
         val start = text.indexOf(marker)
-        if (start < 0) return null
         val open = start + marker.length - 1
         var depth = 0
         for (index in open until text.length) {
@@ -89,7 +107,13 @@ class ScreenHeaderAdoptionTest {
                 }
             }
         }
-        error("Ubalanceret IronLogScreenHeader-kald i $path")
+        error("Ubalanceret header-kald i $path")
+    }
+
+    private fun headerMarker(text: String): String? = when {
+        text.contains("IronLogRootHeader(") -> "IronLogRootHeader("
+        text.contains("IronLogScreenHeader(") -> "IronLogScreenHeader("
+        else -> null
     }
 
     private fun source(screen: Screen): String = sourceFile(screen.path.replace("...", SCREENS_ROOT)).readText()

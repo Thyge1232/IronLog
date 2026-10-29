@@ -7,7 +7,6 @@ import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Settings
 import android.annotation.SuppressLint
 import android.Manifest
 import android.content.pm.PackageManager
@@ -70,6 +69,7 @@ import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.HazeState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.ui.components.SettingsTopBarAction
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
@@ -453,7 +453,6 @@ internal fun WorkoutLogTopBar(
         subtitle = subtitle,
         modifier = Modifier.statusBarsPadding(),
         actions = {
-            SettingsTopBarAction(onClick = onSettingsClick)
             Box {
                 IconButton(
                     onClick = { showMenu = true },
@@ -552,6 +551,7 @@ internal fun WorkoutLogTopBar(
                     }
                 }
             }
+            SettingsTopBarAction(onClick = onSettingsClick)
         }
     )
 }
@@ -604,17 +604,5 @@ internal fun BottomNavBar(
                 )
             )
         }
-    }
-}
-
-@Composable
-internal fun SettingsTopBarAction(onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-        Icon(
-            Lucide.Settings,
-            contentDescription = "Settings",
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(22.dp)
-        )
     }
 }

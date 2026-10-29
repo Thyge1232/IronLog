@@ -9,6 +9,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onRoot
@@ -77,6 +79,15 @@ class SettingsScreenshotTest {
     fun `settings light`() = capture("settings-light", dark = false) {
         compose.onNodeWithText("Light").assertIsSelected()
         compose.onNodeWithText("Dark").assertIsNotSelected()
+    }
+
+    // R5:DS-002: Settings-skærmen er ikke en fane og skal ikke tilbyde sin egen indgang.
+    @Test
+    fun `the settings screen offers no Settings entry of its own`() {
+        setContent(dark = false)
+
+        compose.onNodeWithContentDescription("Back").assertExists()
+        compose.onAllNodesWithContentDescription("Settings").assertCountEquals(0)
     }
 
     @Test
