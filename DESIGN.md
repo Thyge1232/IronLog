@@ -263,7 +263,7 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
   |---|---|---|---|---|---|
   | Gruppe/kort | `GroupShape` | 16 | `shapes.large` | kort, sektionsrammer, listecontainere | `IndustrialSectionCard.kt:47` |
   | Kort/flise | `CardShape` | 20 | — | statistik- og indholdsfliser | `PostSessionFlashScreen.kt:701` |
-  | Handling/knap | `ActionShape` | 12 | `shapes.medium` | FAB, stepperknapper, vælger-rækker (`PickerRowShape`); knapper er `PillShape` | `IronLogButtons.kt:56` |
+  | Handling/knap | `ActionShape` | 12 | `shapes.medium` | FAB, vælger-rækker (`PickerRowShape`); knapper og stepperknapper er `PillShape` | `IronLogButtons.kt:56` |
   | Input/celle | `InputShape` | 8 | `shapes.small`, `shapes.extraSmall`, `SetCellShape` | sæt-celler, chips, mærker, inputfelter (`IronLogTextField.kt:71,114`) | `WorkoutSetRowComponents.kt:369` |
 
 - **Forbrugsregel:** vælg trinnet efter funktion, ikke efter størrelse. En indlejret container bruger trinnet under den ydre (overlay 28 → gruppe 16 → handling 12 → input 8), og en knap arver aldrig gruppens trin.

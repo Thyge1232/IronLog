@@ -190,7 +190,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S11 b1 | R6:UI-004b | recency `maxLines=2`/FlowRow | 3 | `P/TrainingProgramListScreen.kt:~518-523` | [LUKKET 2026-10-29 — bølge 1] |
 | S11 b1 | R6:UI-011d | kortet klikbart til `onEdit` | 3 | `P/TrainingProgramListScreen.kt:489-495,618` | [LUKKET 2026-10-29 — bølge 1] |
 | S11 b1 | R5:UI-009 | to metalinjer; fjern "Inactive"-pille og menu-Activate | 3 | `P/TrainingProgramListScreen.kt:105-134,505-540,573,604,723` | [LUKKET 2026-10-29 — bølge 1] |
-| S11 b2 (efter S08B) | R5:LOGIC-017 (del) | send `ChartPeriod`-datoer, ikke uger | 2 | `TrainingProgramNavHost.kt` | [ÅBEN] bølge 4 (W4-G2): kræver `nav/Screen.kt`, `ProgressScreen.kt`, `AiExportViewModel.kt` |
+| S11 b2 (efter S08B) | R5:LOGIC-017 (del) | send `ChartPeriod`-datoer, ikke uger | 2 | `TrainingProgramNavHost.kt` | [LUKKET 2026-10-29 — bølge 4 (w4-g2): ruten bærer fromDate/toDate] |
 | S11 b2 (efter S05) | R5:DS-002 (del) | rod-header | 2 | `P/TrainingProgramListScreen.kt:248` | [LUKKET 2026-10-29 — bølge 3 (w3-f): `IronLogRootHeader`, Settings yderst på alle faner] |
 | S12 b1 | R5:LOGIC-006b, R6:LOGIC-012 | neutral deload-linje uden advarselsikon/farve; "Under band" ligeså (#92c) | 2 | `V/VolumeCockpitScreen.kt:569-611`, `V/LedgerRowView.kt:99`, evt. `VolumeCockpitViewModel.kt` (`VolumeCockpitPanels.kt:383-396`) | [LUKKET 2026-10-29 — bølge 1] |
 | S12 b1 | R5:UI-004, R6:UI-005a | bånd som lys zone/2 dp kløft (målt 1,14:1 lys, 1,22:1 mørk); behold `bandEdge` | 2 | `V/LedgerRowView.kt:106,147-153` | [LUKKET 2026-10-29 — bølge 1] |
@@ -309,7 +309,9 @@ Lukket uden byg fra H6: IL-129, FR-58a/b, FR-79a/c, FR-86a/b/c, FR-91a/b/c (rett
 | W4-G1 | K3-05 | `completedSummary` bruger gammelt format "100×5 @8" | 3 | `WorkoutPageBuilders.kt:23` | [ÅBEN] bølge 4 |
 | W4-G1 | K3-06 | hviletid: én preset-liste og ét tidsformat for kort og timerbar; menuen viser nuværende valg | 3 | `ExerciseGridCard.kt:84`, `ScaffoldBars.kt:199`, VM-gruppe Today | [ÅBEN] bølge 4 |
 | W4-G1 | K3-07 | More options-ikon 20 dp mod Settings 22 dp i Today-baren | 3 | `IronLogScaffold.kt:465` | [ÅBEN] bølge 4 |
-| W4-G2 | K3-08 | `emphasiseDismiss` er død efter DS-007 → fjern flag, kommentar og parameter | 3 | `EditExerciseScreen.kt:141-152`, `IronLogConfirmDialog.kt:43` | [ÅBEN] bølge 4 |
-| W4-G2 | K3-09 | stepperens egen `shapes.medium`/tryktone (DS-007-rest) | 3 | `IndustrialStepper.kt:169,243` | [ÅBEN] bølge 4 |
-| W4-G2 | K3-10 | `today = LocalDate.now()`-default i programbyggeren | 3 | `ProgramBuilderExerciseCard.kt:91`, `ProgramBuilderScreen.kt:265` | [ÅBEN] bølge 4 |
-| W4-G2 | K3-11 | `ScreenHeaderAdoptionTest` filtrerer på titeltekst | 3 | `ScreenHeaderAdoptionTest.kt:80` | [ÅBEN] bølge 4 |
+| W4-G2 | K3-08 | `emphasiseDismiss` er død efter DS-007 → fjern flag, kommentar og parameter | 3 | `EditExerciseScreen.kt:141-152`, `IronLogConfirmDialog.kt:43` | [LUKKET 2026-10-29 — bølge 4 (w4-g2)] |
+| W4-G2 | K3-09 | stepperens egen `shapes.medium`/tryktone (DS-007-rest) | 3 | `IndustrialStepper.kt:169,243` | [LUKKET 2026-10-29 — bølge 4 (w4-g2)] |
+| W4-G2 | K3-10 | `today = LocalDate.now()`-default i programbyggeren | 3 | `ProgramBuilderExerciseCard.kt:91`, `ProgramBuilderScreen.kt:265` | [LUKKET 2026-10-29 — bølge 4 (w4-g2)] |
+| W4-G2 | K3-11 | `ScreenHeaderAdoptionTest` filtrerer på titeltekst | 3 | `ScreenHeaderAdoptionTest.kt:80` | [LUKKET 2026-10-29 — bølge 4 (w4-g2)] |
+| W5 | K4-01 | Progress-grafens 6M/1Y bruger `minusWeeks(26/52)`, eksporten `minusMonths(6)`/`minusYears(1)` — ét periodebegreb | 3 | `A/AnalyticsViewModel.kt:162,458` | [ÅBEN] bølge 5 |
+| W5 | K4-02 | `formatRecency` bruger `LocalDate.now()` → `TimeSource` | 3 | `P/TrainingProgramListScreen.kt:100` (+ VM) | [ÅBEN] bølge 5 |
