@@ -396,6 +396,28 @@ class NumpadFitTest {
         )
     }
 
+    /** IL-141: som assertNumpadClearsThirdSet, men båndet er den målte indholdsflade mellem de rigtige bjælker. */
+    private fun assertNumpadClearsThirdSetWithMeasuredBars() {
+        val content = compose.onNodeWithTag("contentArea").getUnclippedBoundsInRoot()
+        val numpad = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot()
+        val cell = compose
+            .onNodeWithContentDescription("Edit weight, currently 150")
+            .getUnclippedBoundsInRoot()
+        val cellInset = (SetRowHeight - (cell.bottom - cell.top)) / 2
+        val rowTop = cell.top - cellInset
+        val rowBottom = cell.bottom + cellInset
+
+        assertTrue(
+            "tredje sæt-række bund ${rowBottom.value}dp > numpad top ${numpad.top.value}dp " +
+                "ved fontScale ${compose.density.fontScale}",
+            rowBottom.value <= numpad.top.value + 0.5f
+        )
+        assertTrue(
+            "tredje sæt-række top ${rowTop.value}dp < indholdets top ${content.top.value}dp",
+            rowTop.value >= content.top.value - 0.5f
+        )
+    }
+
     @Test
     fun `numpad and three set row fit at w393 light`() {
         renderAndOpenNumpad(dark = false)
@@ -424,6 +446,19 @@ class NumpadFitTest {
         renderAndOpenNumpad(dark = true)
         compose.onRoot().captureRoboImage("src/test/screenshots/numpad-fit-640-dark.png")
         assertNumpadClearsThirdSet()
+    }
+
+    @Test
+    fun `numpad clears third set with measured bars at 1_3 w393`() {
+        renderWithMeasuredBars(dark = false)
+        assertNumpadClearsThirdSetWithMeasuredBars()
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `numpad clears third set with measured bars at 1_3 w360`() {
+        renderWithMeasuredBars(dark = false)
+        assertNumpadClearsThirdSetWithMeasuredBars()
     }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.5f)

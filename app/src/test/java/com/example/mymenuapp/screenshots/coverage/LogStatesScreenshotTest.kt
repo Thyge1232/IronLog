@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -343,6 +344,19 @@ class LogStatesScreenshotTest {
         window = true,
         before = { compose.onNodeWithText("History (2)").performClick() }
     ) { NotesSample() }
+
+    private fun discardNoteDialog() {
+        compose.onNodeWithText("Pause 1 s on the chest.").performTextReplacement("Pause 2 s on the chest.")
+        compose.onNodeWithText("Cancel").performClick()
+    }
+
+    @Test
+    fun `notes discard dialog light`() =
+        capture("log-notes-discard-light", dark = false, window = true, before = ::discardNoteDialog) { NotesSample() }
+
+    @Test
+    fun `notes discard dialog dark`() =
+        capture("log-notes-discard-dark", dark = true, window = true, before = ::discardNoteDialog) { NotesSample() }
 
     @Test
     fun `post session advance light`() = capture(

@@ -145,15 +145,32 @@ class WorkoutRepositoryTest {
         assertEquals(listOf("2026-10-10"), dates)
     }
 
+    @Test
+    fun `volume and duration ignore a newer completed session on another day`() = runTest {
+        val ownDay = workout(LocalDate.of(2026, 10, 1), completed = true, durationMinutes = 3600L)
+        addSets(ownDay, listOf(100.0))
+
+        // FR-115: newer and completed, but on day 8; the day filter alone keeps it out.
+        val otherDay = workout(
+            LocalDate.of(2026, 10, 6), completed = true, durationMinutes = 9000L, forDayId = dayId + 1
+        )
+        addSets(otherDay, listOf(900.0))
+
+        assertEquals(100.0, repository.getPreviousSessionVolume(dayId, before)!!, 1e-9)
+        assertEquals(3600L, repository.getPreviousSessionDuration(dayId, before))
+        assertEquals(900.0, repository.getPreviousSessionVolume(dayId + 1, before)!!, 1e-9)
+    }
+
     private suspend fun workout(
         date: LocalDate,
         completed: Boolean,
-        durationMinutes: Long? = null
+        durationMinutes: Long? = null,
+        forDayId: Long = dayId
     ): Long = dao.insertWorkout(
         PlannedWorkout(
             scheduledDate = date,
             programId = 1L,
-            dayId = dayId,
+            dayId = forDayId,
             dayType = null,
             isCompleted = completed,
             durationMinutes = durationMinutes

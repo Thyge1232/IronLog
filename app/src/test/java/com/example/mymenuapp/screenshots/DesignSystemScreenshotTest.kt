@@ -180,9 +180,9 @@ private fun TokenSheet() {
 @Composable
 private fun NumpadSample() = CustomNumpad(
     config = NumpadConfig(
-        echoLabel = "WEIGHT",
+        echoLabel = "KG",
         echoValue = "102.5",
-        echoContext = "Bench Press (Speed) - Set 2",
+        echoContext = "Bench Press (Speed) · Set 2",
         contextStepAdd = "+2.5",
         contextStepSub = "-2.5",
         decimalSeparatorEnabled = true,
@@ -190,8 +190,11 @@ private fun NumpadSample() = CustomNumpad(
         onBackspace = {},
         onContextAdd = {},
         onContextSub = {},
+        showNextButton = true,
+        showDoneButton = true,
         onNext = {},
-        onDone = {}
+        onDone = {},
+        onCancel = {}
     )
 )
 

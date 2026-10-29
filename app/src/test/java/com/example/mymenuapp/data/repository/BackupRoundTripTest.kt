@@ -171,4 +171,35 @@ class BackupRoundTripTest {
         assertEquals(1, dao.getAllPlannedExercises().size)
         assertEquals(1, dao.getAllMuscleTargets().size)
     }
+
+    @Test
+    fun `orphan days, slots and planned exercises are left out of the round trip`() = runTest {
+        seedSourceWithOrphans()
+        val dao = source.backupDao()
+        // IL-143: de tre øvrige FK-filtre. Forældreløse rækker peger på et program/dag/pas der ikke findes.
+        dao.insertDays(listOf(WorkoutDayTemplate(id = 900000L, programId = 900000L, name = "Orphan", orderIndex = 1)))
+        dao.insertSlots(listOf(ExerciseSlot(id = 900000L, workoutDayId = 900000L, exerciseId = 1L, orderIndex = 0)))
+        dao.insertPlannedExercises(
+            listOf(
+                PlannedExercise(
+                    id = 900000L, exerciseId = 1L, workoutId = 900000L,
+                    order = 1, targetSets = 3, targetReps = 5
+                )
+            )
+        )
+
+        val export = sourceRepository.exportBackup(uri)
+        assertTrue("eksporten fejlede: ${export.exceptionOrNull()}", export.isSuccess)
+        val exported = Json.decodeFromString(BackupPayload.serializer(), backupFile.readText())
+        assertEquals(listOf(1L), exported.days.map { it.id })
+        assertEquals(listOf(1L), exported.slots.map { it.id })
+        assertEquals(listOf(1L), exported.plannedExercises.map { it.id })
+
+        val import = targetRepository.importBackup(uri)
+        assertTrue("importen fejlede: ${import.exceptionOrNull()}", import.isSuccess)
+        val targetDao = target.backupDao()
+        assertEquals(listOf(1L), targetDao.getAllDays().map { it.id })
+        assertEquals(listOf(1L), targetDao.getAllSlots().map { it.id })
+        assertEquals(listOf(1L), targetDao.getAllPlannedExercises().map { it.id })
+    }
 }

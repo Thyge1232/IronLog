@@ -5,6 +5,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ai.AiReportEngine
+import com.example.mymenuapp.domain.ai.ExerciseWithSetsManual
+import com.example.mymenuapp.domain.ai.ExportConfig
+import com.example.mymenuapp.domain.ai.MetricType
+import com.example.mymenuapp.domain.ai.WeeklyVolumeData
+import com.example.mymenuapp.domain.ai.WorkoutWithExercisesAndSetsManual
 import com.example.mymenuapp.ui.screens.analytics.CustomDateRangeSheet
 import com.example.mymenuapp.ui.screens.analytics.FullPromptSheet
 import com.example.mymenuapp.ui.screens.analytics.MetricHelpSheet
@@ -19,6 +30,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.util.TimeZone
 
@@ -42,31 +54,53 @@ class SheetCoverageScreenshotTest {
         "Fri, Oct 16, 2026" to "Elbow flared on the last set — reset the setup cue."
     )
 
-    private val aiPrompt = """
-        You are an experienced strength coach analysing my training export.
-
-        ### ATHLETE
-        - 4 sessions/week: Push, Pull, Legs, Upper
-        - Block: Accumulation, week 2 of 5
-
-        ### DATA WINDOW
-        - Period: 2026-09-28 to 2026-10-26
-        - Granularity: per session
-        - Metrics: volume, strength trend, recovery, program context, notes
-
-        ### TRAINING LOG
-        ## 2026-10-24
-        Bench Press 100 kg x 5 @8
-        ## 2026-10-22
-        Back Squat 140 kg x 3 @9
-
-        ### WHAT I NEED
-        1. Flag exercises where e1RM has stalled for 3+ sessions.
-        2. Compare weekly hard-set counts per muscle against block targets.
-        3. Recommend at most three changes for next week with the evidence row for each.
-
-        Reply with a short summary, a findings table, then the three changes.
-    """.trimIndent()
+    // Produced by the real AiReportEngine so the golden shows the text users actually copy.
+    private val aiPrompt: String = AiReportEngine(Json { ignoreUnknownKeys = true }).generatePrompt(
+        workouts = listOf(
+            WorkoutWithExercisesAndSetsManual(
+                workout = PlannedWorkout(
+                    id = 1L, scheduledDate = LocalDate.of(2026, 10, 24), programId = 1L, dayId = 1L,
+                    dayType = null, isCompleted = true
+                ),
+                exercises = listOf(
+                    ExerciseWithSetsManual(
+                        exercise = PlannedExercise(
+                            id = 1L, exerciseId = 1L, workoutId = 1L, order = 0,
+                            targetSets = 2, targetReps = 5
+                        ),
+                        exerciseName = "Bench Press",
+                        sets = listOf(
+                            SetInput(
+                                id = 1L, plannedExerciseId = 1L, setNumber = 1, reps = 5, rpe = 8f,
+                                weight = 100.0, isCompleted = true, volume = 500.0, estimated1RM = 116.7
+                            ),
+                            SetInput(
+                                id = 2L, plannedExerciseId = 1L, setNumber = 2, reps = 5, rpe = 8.5f,
+                                weight = 100.0, isCompleted = true, volume = 500.0, estimated1RM = 116.7
+                            )
+                        )
+                    )
+                )
+            )
+        ),
+        config = ExportConfig(
+            includedMetrics = setOf(MetricType.Volume, MetricType.Program_CTX),
+            dateRange = LocalDate.of(2026, 9, 28) to LocalDate.of(2026, 10, 26)
+        ),
+        activeProgram = AiReportEngine.ActiveProgramContext(
+            name = "Upper/Lower", blockType = BlockType.ACCUMULATION, week = 2
+        ),
+        weeklyVolume = mapOf(
+            202643 to WeeklyVolumeData(
+                muscleVolumes = mapOf(MuscleGroup.CHEST to 8.0),
+                secondaryVolumes = mapOf(MuscleGroup.TRICEPS to 3.0),
+                avgRpe = 8f
+            )
+        ),
+        muscleTargets = mapOf(MuscleGroup.CHEST to 12),
+        baselineTargets = mapOf(MuscleGroup.CHEST to 12),
+        today = today
+    ).first
 
     @Before
     fun setUp() {
