@@ -420,7 +420,6 @@ private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long)
     val age = backupAge(lastBackupAt, nowMillis)
     val valueColor = when (age) {
         BackupAge.RECENT -> MaterialTheme.colorScheme.onSurface
-        BackupAge.CRITICAL -> MaterialTheme.colorScheme.error
         else -> WarningIndicator
     }
     Row(

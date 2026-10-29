@@ -155,7 +155,6 @@ internal fun BackupAgeLine(
     val color = when {
         justBackedUp -> MaterialTheme.colorScheme.onTertiaryContainer
         age == BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
-        age == BackupAge.CRITICAL -> MaterialTheme.colorScheme.error
         else -> WarningIndicator
     }
     Row(
