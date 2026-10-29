@@ -16,7 +16,6 @@ internal fun <T> FlowChipGroup(
     items: ImmutableList<T>,
     selected: Set<T>,
     onSelect: (T) -> Unit,
-    multiSelect: Boolean = false,
     modifier: Modifier = Modifier,
     label: (T) -> String = { it.toString().replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase(Locale.ENGLISH) } }
 ) {
@@ -31,7 +30,6 @@ internal fun <T> FlowChipGroup(
             IronLogFilterChip(
                 selected = isSelected,
                 onClick = { onSelect(item) },
-                multiSelect = multiSelect,
                 label = { Text(label(item)) }
             )
         }

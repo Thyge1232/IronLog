@@ -93,10 +93,7 @@ internal fun IronLogConfirmDialog(
                         onDismiss()
                     },
                     shape = PillShape,
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    ),
+                    colors = ironLogSecondaryButtonColors(),
                     modifier = Modifier.heightIn(min = SecondaryActionHeight)
                 ) { Text(dismissLabel) }
             }

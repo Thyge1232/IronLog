@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.forEachGesture
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -95,6 +96,7 @@ internal fun IndustrialStepperCard(
                 color = TextBlue,
                 fontWeight = FontWeight(650),
                 maxLines = 1,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
             Row(
@@ -135,10 +137,13 @@ internal fun IndustrialStepperCard(
 internal fun pressedStateTone(): Color =
     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PressedStateAlpha)
 
-/** Hvileflade = den trykkede tone, så knappen læses som en kontrol (B3-16).
- *  Delegerer, så hvile og tryk ikke kan divergere som to kopier af samme udtryk. */
+/** Hvileflade: surfaceBright med outline-ramme (målt >= 3:1 mod kort og flade); trykket lægges ovenpå. */
 @Composable
-internal fun industrialStepperContainerColor(): Color = pressedStateTone()
+internal fun industrialStepperContainerColor(): Color = MaterialTheme.colorScheme.surfaceBright
+
+@Composable
+private fun industrialStepperBorder(enabled: Boolean): BorderStroke? =
+    if (enabled) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null
 
 /** Deaktiveret knap har ingen flade; ikonet skal stadig måle ≥ 3:1 mod kortet. */
 @Composable
@@ -165,6 +170,7 @@ private fun IndustrialStepperButton(
     // size(48.dp), not height(48.dp): the icon shrinks here, not the target the thumb must hit.
     val containerColor = industrialStepperButtonContainer(enabled)
     val tint = industrialStepperIconTint(enabled)
+    val border = industrialStepperBorder(enabled)
     // Alias: `androidx.compose.ui.semantics.onClick` is also in scope inside the semantics
     // block below, so the parameter cannot keep that name (PB-1, #23).
     val step = onClick
@@ -175,6 +181,7 @@ private fun IndustrialStepperButton(
             modifier = modifier
                 .size(48.dp)
                 .background(containerColor, MaterialTheme.shapes.medium)
+                .then(if (border != null) Modifier.border(border, MaterialTheme.shapes.medium) else Modifier)
                 .semantics {
                     role = Role.Button
                     contentDescription = label
@@ -201,6 +208,7 @@ private fun IndustrialStepperButton(
             enabled = enabled,
             shape = MaterialTheme.shapes.medium,
             color = containerColor,
+            border = border,
             modifier = modifier
                 .size(48.dp)
                 .semantics { contentDescription = label }

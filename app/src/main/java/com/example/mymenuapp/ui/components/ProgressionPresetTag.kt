@@ -1,12 +1,16 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 
 @Composable
 internal fun ProgressionPresetTag(
@@ -25,11 +29,11 @@ internal fun ProgressionPresetTag(
     } else {
         Surface(
             onClick = onClick,
-            modifier = modifier,
+            modifier = modifier.heightIn(min = SecondaryActionHeight),
             shape = MaterialTheme.shapes.small,
             color = MaterialTheme.colorScheme.surfaceContainerHighest
         ) {
-            PresetTagLabel(label)
+            Box(contentAlignment = Alignment.Center) { PresetTagLabel(label) }
         }
     }
 }

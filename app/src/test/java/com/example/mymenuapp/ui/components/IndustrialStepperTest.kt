@@ -83,14 +83,22 @@ class IndustrialStepperTest {
         return results.first()
     }
 
-    private fun assertRestMatchesPressedTone(dark: Boolean) {
+    private fun assertRestIsBrightWithOutline(dark: Boolean) {
         val probe = probeRest(dark)
-        assertEquals(probe.scheme.onSurfaceVariant.copy(alpha = PressedStateAlpha), probe.rest)
-        assertNotEquals(Color.Transparent, probe.rest)
-        val rested = composite(probe.rest, probe.scheme.surfaceVariant)
+        val card = probe.scheme.surfaceVariant
+        assertEquals(probe.scheme.surfaceBright, probe.rest)
+        assertNotEquals(probe.scheme.onSurfaceVariant.copy(alpha = PressedStateAlpha), probe.rest)
         assertTrue(
-            "minus/plus paa hvilefladen skal maale mindst 4,5:1, var ${contrast(probe.scheme.onSurface, rested)}",
-            contrast(probe.scheme.onSurface, rested) >= 4.5
+            "minus/plus paa hvilefladen skal maale mindst 4,5:1, var ${contrast(probe.scheme.onSurface, probe.rest)}",
+            contrast(probe.scheme.onSurface, probe.rest) >= 4.5
+        )
+        assertTrue(
+            "rammen mod kortet skal maale mindst 3:1, var ${contrast(probe.scheme.outline, card)}",
+            contrast(probe.scheme.outline, card) >= 3.0
+        )
+        assertTrue(
+            "rammen mod hvilefladen skal maale mindst 3:1, var ${contrast(probe.scheme.outline, probe.rest)}",
+            contrast(probe.scheme.outline, probe.rest) >= 3.0
         )
     }
 
@@ -102,10 +110,10 @@ class IndustrialStepperTest {
     }
 
     @Test
-    fun `hvilefladen er den trykkede tone i lyst tema`() = assertRestMatchesPressedTone(dark = false)
+    fun `hvilefladen er surfaceBright med outline-ramme i lyst tema`() = assertRestIsBrightWithOutline(dark = false)
 
     @Test
-    fun `hvilefladen er den trykkede tone i moerkt tema`() = assertRestMatchesPressedTone(dark = true)
+    fun `hvilefladen er surfaceBright med outline-ramme i moerkt tema`() = assertRestIsBrightWithOutline(dark = true)
 
     @Test
     fun `vaerdien staar i onSurface i lyst tema`() = assertValueIsOnSurface(dark = false)

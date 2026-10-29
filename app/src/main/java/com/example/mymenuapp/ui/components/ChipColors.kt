@@ -2,7 +2,9 @@ package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -63,7 +65,6 @@ internal fun IronLogFilterChip(
     onClick: () -> Unit,
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    multiSelect: Boolean = false,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: @Composable (() -> Unit)? = null,
     // Removable chip: false — gruppen er valgt per definition, og et tryk sletter.
@@ -195,3 +196,29 @@ internal fun ironLogAssistChipOutlineColors(): ChipColors =
         leadingIconContentColor = TextBlue,
         trailingIconContentColor = TextBlue
     )
+
+/** Lige brede periodechips i én række; uden flueben, som klippede "12W" ved stor skrift. */
+@Composable
+internal fun <T> PeriodChips(
+    items: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: (T) -> String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        items.forEach { item ->
+            IronLogFilterChip(
+                selected = item == selected,
+                onClick = { onSelect(item) },
+                minHeight = SecondaryActionHeight,
+                showSelectedCheck = false,
+                modifier = Modifier.weight(1f),
+                label = { Text(text = label(item), maxLines = 1) }
+            )
+        }
+    }
+}
