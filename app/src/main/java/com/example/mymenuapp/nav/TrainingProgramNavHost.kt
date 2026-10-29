@@ -28,6 +28,10 @@ import java.time.LocalDate
 import com.example.mymenuapp.ui.screens.settings.SettingsScreen
 import com.example.mymenuapp.BuildConfig
 
+// #38: brand-vælgerens Edit og øvelsesrækken åbner samme editor; testen bruger samme handler.
+internal fun exerciseEditorHandler(navigate: (Screen.EditExercise) -> Unit): (Long) -> Unit =
+    { exerciseId -> navigate(Screen.EditExercise(exerciseId = exerciseId)) }
+
 @Composable
 fun TrainingProgramNavHost(
     navController: NavHostController,
@@ -170,10 +174,7 @@ fun TrainingProgramNavHost(
                         }
                     }
             }
-            // #38: brand-vælgerens Edit er samme redigering i browse og vælger-mode.
-            val openExerciseEditor: (Long) -> Unit = { exerciseId ->
-                navController.navigate(Screen.EditExercise(exerciseId = exerciseId))
-            }
+            val openExerciseEditor = exerciseEditorHandler { navController.navigate(it) }
             ExerciseLibraryScreen(
                 isBatchAddMode = isBatchAddMode,
                 savedExerciseName = savedExerciseName,

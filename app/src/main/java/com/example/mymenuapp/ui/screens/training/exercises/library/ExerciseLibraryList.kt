@@ -64,7 +64,7 @@ internal fun LazyListScope.exerciseLibraryGroups(
     isBatchAddMode: Boolean,
     viewModel: ExerciseLibraryViewModel,
     onExerciseClick: (Long) -> Unit,
-    onEditExerciseClick: ((Long) -> Unit)?
+    onEditExerciseClick: (Long) -> Unit
 ) {
     uiState.groupedExercises.forEach { (muscleGroup, rowItems) ->
         val totalCount = rowItems.sumOf { item ->
@@ -99,7 +99,7 @@ internal fun LazyListScope.exerciseLibraryGroups(
                             isSelected = selectedIds.contains(meta.exercise.id),
                             isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
                             onToggleFavorite = { viewModel.toggleFavorite(meta.exercise.id) },
-                            onEdit = { onEditExerciseClick?.invoke(meta.exercise.id) ?: onExerciseClick(meta.exercise.id) },
+                            onEdit = { onEditExerciseClick(meta.exercise.id) },
                             onDelete = { viewModel.requestDelete(meta.exercise.id) },
                             // Langt tryk starter kun multi-select hvor "Add (N)" faktisk tilføjer.
                             onLongClick = if (isBatchAddMode) {

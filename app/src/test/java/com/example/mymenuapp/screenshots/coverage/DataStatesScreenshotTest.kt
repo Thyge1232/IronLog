@@ -167,6 +167,7 @@ class DataStatesScreenshotTest {
                     onExerciseClick = {},
                     onBatchAdd = {},
                     onAddExerciseClick = {},
+                    onEditExerciseClick = {},
                     viewModel = viewModel
                 )
             }
@@ -185,6 +186,7 @@ class DataStatesScreenshotTest {
                     onExerciseClick = {},
                     onBatchAdd = {},
                     onAddExerciseClick = {},
+                    onEditExerciseClick = {},
                     viewModel = viewModel
                 )
             }
@@ -203,6 +205,7 @@ class DataStatesScreenshotTest {
                     onExerciseClick = {},
                     onBatchAdd = {},
                     onAddExerciseClick = {},
+                    onEditExerciseClick = {},
                     viewModel = viewModel
                 )
             }
