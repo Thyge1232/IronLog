@@ -173,7 +173,6 @@ class WorkoutTimerService : Service() {
                 when (focusChange) {
                     AudioManager.AUDIOFOCUS_LOSS -> {
                         abandonAudioFocus()
-                        timerManager.stopTimer()
                     }
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                     }
@@ -258,8 +257,8 @@ class WorkoutTimerService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // Swipe fra seneste apps stopper ikke hvilen; kun lydfokus slippes.
     override fun onTaskRemoved(rootIntent: Intent?) {
-        timerManager.stopTimer()
         abandonAudioFocus()
         super.onTaskRemoved(rootIntent)
     }

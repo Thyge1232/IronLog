@@ -69,7 +69,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.HazeState
-import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
@@ -112,15 +111,16 @@ fun IronLogScaffold(navController: NavHostController) {
         hiltViewModel<WorkoutSessionViewModel>(it)
     }
 
-    val onTimerAdd30 = remember(logViewModel) {
-        { logViewModel?.timerManager?.addTime(30) ?: Unit }
-    }
-
-    val onTimerSkip = remember(logViewModel) {
-        { logViewModel?.timerManager?.skipTimer() ?: Unit }
-    }
-    val onTimerPreset = remember(logViewModel) {
-        { seconds: Int -> logViewModel?.startRestTimer(seconds) ?: Unit }
+    val scaffoldTimerViewModel: ScaffoldTimerViewModel = hiltViewModel()
+    val timerManager = scaffoldTimerViewModel.timerManager
+    val onTimerAdd30 = remember(timerManager) { { timerManager.addTime(30) } }
+    val onTimerSkip = remember(timerManager) { { timerManager.skipTimer() } }
+    val onTimerPreset = remember(logViewModel, timerManager) {
+        { seconds: Int ->
+            // Uden for Log-grafen findes ingen passtilstand; timeren genstartes direkte.
+            if (logViewModel != null) logViewModel.startRestTimer(seconds)
+            else timerManager.startTimer(seconds)
+        }
     }
     val onFinishClick = remember(logViewModel) {
         { logViewModel?.openSurvey() ?: Unit }
@@ -162,9 +162,8 @@ fun IronLogScaffold(navController: NavHostController) {
         .collectAsStateWithLifecycle(initialValue = emptyMap())
     val loggedSetCount = countLoggedSets(scaffoldState.currentPageDate?.let { pageCache[it] })
 
-    val timerState by (logViewModel?.timerManager?.timerState ?: flowOf(TimerState()))
-        .collectAsStateWithLifecycle(initialValue = TimerState())
-    val timerBarVisible = logViewModel != null && timerState.isRunning
+    val timerState by timerManager.timerState.collectAsStateWithLifecycle()
+    val timerBarVisible = timerState.isRunning
 
     // Android 13+ hides the rest-timer notification until the user grants it; ask at first run.
     val permissionContext = LocalContext.current
@@ -184,22 +183,23 @@ fun IronLogScaffold(navController: NavHostController) {
         }
     }
 
-    LaunchedEffect(logViewModel?.timerManager) {
-        logViewModel?.timerManager?.onTimerFinished?.collect {
+    LaunchedEffect(timerManager) {
+        timerManager.onTimerFinished.collect {
             haptic.perform(TouchRole.ALERT)
         }
     }
 
     // LX22: Finish står i bund-baren og i top-menuen; begge kræver mindst ét logget sæt.
     val canFinish = loggedSetCount > 0
-    val finishBarVisible = logViewModel != null && scaffoldState.hasActiveWorkout
+    val finishBarVisible = logViewModel != null &&
+        finishBarVisible(scaffoldState.hasActiveWorkout, loggedSetCount, scaffoldState.isNumpadOpen)
     var showEditConfirm by rememberSaveable { mutableStateOf(false) }
     var showDeleteWorkoutConfirm by rememberSaveable { mutableStateOf(false) }
     val restDurationFlow = remember(logViewModel) {
         logViewModel?.uiMetaFlow
             ?.map { it.restTimerDuration }
             ?.distinctUntilChanged()
-            ?: flowOf(180)
+            ?: scaffoldTimerViewModel.restSeconds
     }
     val restTimerDuration by restDurationFlow.collectAsStateWithLifecycle(initialValue = 180)
 
@@ -342,12 +342,16 @@ fun IronLogScaffold(navController: NavHostController) {
                         selectedTab = selectedTab,
                         onTabClick = { destination ->
                             haptic.perform(TouchRole.TICK)
-                            navController.navigate(destination.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+                            if (destination == selectedTab) {
+                                navController.popBackStack(destination.route, inclusive = false)
+                            } else {
+                                navController.navigate(destination.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
                             }
                         },
                         modifier = Modifier.hazeEffect(
@@ -419,6 +423,10 @@ internal fun bottomBarContentPadding(
     showBottomBar -> scaffoldBottomPadding
     else -> scaffoldBottomPadding.coerceAtLeast(navigationBarInset)
 }
+
+/** #92e: afslut-baren vises først efter første logget sæt og skjules, mens numpaden er åben. */
+internal fun finishBarVisible(hasActiveWorkout: Boolean, loggedSetCount: Int, numpadOpen: Boolean): Boolean =
+    hasActiveWorkout && loggedSetCount > 0 && !numpadOpen
 
 internal fun countLoggedSets(page: WorkoutPageState?): Int =
     page?.exercises?.sumOf { exercise -> exercise.sets.count { it.isCompleted } } ?: 0
@@ -559,11 +567,11 @@ internal fun BottomNavBar(
             val isSelected = destination == selectedTab
             NavigationBarItem(
                 selected = isSelected,
-                onClick = { if (!isSelected) onTabClick(destination) },
+                onClick = { onTabClick(destination) },
                 icon = {
                     Icon(
                         imageVector = if (isSelected) destination.selectedIcon else destination.unselectedIcon,
-                        contentDescription = destination.label,
+                        contentDescription = null,
                         modifier = Modifier.size(24.dp)
                     )
                 },

@@ -101,6 +101,14 @@ class ShellBarsScreenshotTest {
     }
 
     @Test
+    fun `finish bar waits for the first logged set and hides while the numpad is open`() {
+        assertFalse(finishBarVisible(hasActiveWorkout = true, loggedSetCount = 0, numpadOpen = false))
+        assertTrue(finishBarVisible(hasActiveWorkout = true, loggedSetCount = 1, numpadOpen = false))
+        assertFalse(finishBarVisible(hasActiveWorkout = true, loggedSetCount = 1, numpadOpen = true))
+        assertFalse(finishBarVisible(hasActiveWorkout = false, loggedSetCount = 3, numpadOpen = false))
+    }
+
+    @Test
     fun `hidden bottom nav keeps the system inset under settings content`() {
         compose.setContent {
             IronLogTheme {

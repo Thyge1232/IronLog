@@ -171,7 +171,8 @@ private fun TimerReadout(timeText: String) {
     Text(
         text = timeText,
         style = MaterialTheme.typography.displayLarge,
-        color = MaterialTheme.colorScheme.primary
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.semantics { contentDescription = "Rest time remaining $timeText" }
     )
 }
 
@@ -242,6 +243,7 @@ private fun RestTimerActions(
             shape = timerActionShape(roundStart = false, roundEnd = false),
             border = ControlBorderStroke,
             horizontalPadding = 12.dp,
+            contentLabel = "Add 30 seconds",
             onClick = { haptic.perform(TouchRole.TICK); onAdd30() }
         )
         RestTimerActionButton(
@@ -251,6 +253,7 @@ private fun RestTimerActions(
             shape = timerActionShape(roundStart = false, roundEnd = true),
             border = ControlBorderStroke,
             horizontalPadding = 16.dp,
+            contentLabel = "Skip rest",
             onClick = { haptic.perform(TouchRole.TICK); onSkip() }
         )
     }
