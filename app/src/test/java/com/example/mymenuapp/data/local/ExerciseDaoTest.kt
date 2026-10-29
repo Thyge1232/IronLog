@@ -5,9 +5,12 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
