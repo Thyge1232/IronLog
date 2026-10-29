@@ -59,6 +59,8 @@ class ProgramBuilderActions(
     val onApplyNotes: (Long, Long, String?) -> Unit = { _, _, _ -> },
     val onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() },
     val onFetchNextSessionReps: suspend (Long) -> Int? = { null },
+    val onFetchNextSessionRpe: suspend (Long) -> Float? = { null },
+    val onActivateProgram: () -> Unit = {},
     val onAddDay: () -> Unit = {},
     val onPeriodizationDismiss: () -> Unit = {},
     val onUpdatePeriodization: (BlockType, String, Int) -> Unit = { _, _, _ -> },
@@ -165,7 +167,9 @@ data class ExerciseSlotDraft(
     /** Set only by a finished session; a save keeps it unless this slot's weight was edited. */
     val previousTargetWeight: Double? = null,
     /** The slot weight as loaded; the baseline that tells a weight edit from an untouched slot. */
-    val loadedTargetWeight: Double? = null
+    val loadedTargetWeight: Double? = null,
+    /** The reps as loaded; a differing draft means the last session's carried-over reps no longer apply. */
+    val loadedReps: String? = null
 )
 
 internal fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
@@ -336,7 +340,8 @@ internal fun buildDayDrafts(
             preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
             primaryMuscles = exercise?.primaryMuscles ?: emptyList(),
             previousTargetWeight = slot.previousTargetWeight,
-            loadedTargetWeight = slot.targetWeight
+            loadedTargetWeight = slot.targetWeight,
+            loadedReps = slot.targetReps.toString()
         )
     }
     WorkoutDayDraft(
