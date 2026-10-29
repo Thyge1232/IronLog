@@ -69,7 +69,6 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
 import dev.chrisbanes.haze.HazeState
-import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
