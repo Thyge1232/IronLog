@@ -83,7 +83,7 @@ class VolumeCockpitScreenshotTest {
                     VolumeCockpitScreen(
                         onBack = {},
                         host = FakeHost(MutableStateFlow(inputs())),
-                        editorHost = null,
+                        editorHost = FakeVolumeCockpitEditorHost(),
                         vm = vm
                     )
                 }

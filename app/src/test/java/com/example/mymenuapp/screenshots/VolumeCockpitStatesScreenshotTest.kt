@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Loading (state == null — aldrig hvid flade) og empty (alle muskler skjult). */
+/** Loading (state == null — aldrig hvid flade) og all-hidden (alle muskler skjult). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -76,7 +76,7 @@ class VolumeCockpitStatesScreenshotTest {
                     VolumeCockpitScreen(
                         onBack = {},
                         host = host,
-                        editorHost = null,
+                        editorHost = FakeVolumeCockpitEditorHost(),
                         vm = vm
                     )
                 }
@@ -91,25 +91,31 @@ class VolumeCockpitStatesScreenshotTest {
     }
 
     @Test
+    fun `loading dark`() {
+        setContent(dark = true, host = neverHost(), allHidden = false)
+        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-loading-dark.png")
+    }
+
+    @Test
     fun `loading names the volume skeleton instead of a bare spinner`() {
         setContent(dark = false, host = neverHost(), allHidden = false)
         compose.onNodeWithText("Loading volume…").assertExists()
     }
 
     @Test
-    fun `empty state light`() {
+    fun `all hidden light`() {
         setContent(dark = false, host = FakeHost(MutableStateFlow(inputs(allHidden = true))), allHidden = true)
-        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-empty-light.png")
+        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-all-hidden-light.png")
     }
 
     @Test
-    fun `empty state dark`() {
+    fun `all hidden dark`() {
         setContent(dark = true, host = FakeHost(MutableStateFlow(inputs(allHidden = true))), allHidden = true)
-        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-empty-dark.png")
+        compose.onRoot().captureRoboImage("src/test/screenshots/volume-cockpit-all-hidden-dark.png")
     }
 
     @Test
-    fun `empty state names hidden muscles and the full baseline count`() {
+    fun `all hidden state names hidden muscles and the full baseline count`() {
         setContent(dark = false, host = FakeHost(MutableStateFlow(inputs(allHidden = true))), allHidden = true)
 
         compose.onNodeWithText("All muscles hidden").assertExists()

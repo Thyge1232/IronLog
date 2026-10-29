@@ -75,7 +75,7 @@ internal fun VolumeRotationCard(
             // Én linje, krymp i stedet for at ombryde: fast højde klipper descenders.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Volume per rotation",
+                    text = "Volume per week",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,

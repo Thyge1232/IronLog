@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,13 +50,15 @@ class CycleStripTest {
     private fun render(dark: Boolean = false) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
-                Box(modifier = Modifier.padding(horizontal = ScreenPadding)) {
-                    CycleStrip(
-                        cycle = CyclePlan.cycle,
-                        selectedIndex = selected.intValue,
-                        currentIndex = null,
-                        onSelect = { selected.intValue = it }
-                    )
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Box(modifier = Modifier.padding(horizontal = ScreenPadding)) {
+                        CycleStrip(
+                            cycle = CyclePlan.cycle,
+                            selectedIndex = selected.intValue,
+                            currentIndex = null,
+                            onSelect = { selected.intValue = it }
+                        )
+                    }
                 }
             }
         }

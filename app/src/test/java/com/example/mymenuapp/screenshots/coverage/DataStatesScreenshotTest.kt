@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.example.mymenuapp.screenshots.FakeVolumeCockpitEditorHost
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
@@ -307,7 +308,7 @@ class DataStatesScreenshotTest {
         val host = FakeHost(MutableStateFlow(inputs()))
         capture("volume-cockpit-load-error") { dark ->
             Frame(dark) {
-                VolumeCockpitScreen(onBack = {}, host = host, editorHost = null, vm = viewModel)
+                VolumeCockpitScreen(onBack = {}, host = host, editorHost = FakeVolumeCockpitEditorHost(), vm = viewModel)
             }
         }
     }
@@ -324,7 +325,7 @@ class DataStatesScreenshotTest {
                 // Klikkets ripple tonede ud med ustabil timing (rækken skiftede op til 8/255 mellem kørsler).
                 @OptIn(ExperimentalMaterial3Api::class)
                 CompositionLocalProvider(LocalRippleConfiguration provides null) {
-                    VolumeCockpitScreen(onBack = {}, host = host, editorHost = null, vm = viewModel)
+                    VolumeCockpitScreen(onBack = {}, host = host, editorHost = FakeVolumeCockpitEditorHost(), vm = viewModel)
                 }
             }
         }

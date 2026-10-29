@@ -144,10 +144,10 @@ private fun DeltaLabel(status: VolumeRowStatus, planned: Int, target: Int) {
 fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val target = row.chain.target
     val track = MaterialTheme.colorScheme.outlineVariant
-    val bandColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val bandColor = MaterialTheme.colorScheme.primary.copy(alpha = VOLUME_BAND_ALPHA)
     val fill = MaterialTheme.colorScheme.primary
     val overFill = signalPalette(volumeOvershootRole()).base
-    // Kanten males kun uden for fyldet; onPrimary mod båndet (onSurfaceVariant) måler 5,81:1.
+    // Kanten males kun uden for fyldet; onPrimary mod den lyse bånd-zone er [UMÅLT] efter zone-skiftet.
     val bandEdge = MaterialTheme.colorScheme.onPrimary
     val tick = MaterialTheme.colorScheme.onSurface
     val tickOnFill = MaterialTheme.colorScheme.onPrimary
@@ -233,6 +233,9 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
 }
 
 internal const val VOLUME_BAR_SCALE = 1.25f
+
+/** Båndet er en lys zone i fyldets farve, så det ikke smelter sammen med fyldet (1,14:1 før). */
+internal const val VOLUME_BAND_ALPHA = 0.3f
 
 /** B7-01: en båndkant inde under fyldet er usynlig og må ikke males oven på det. */
 internal fun volumeBandEdgeVisible(edge: Float, fill: Float): Boolean = edge > fill

@@ -115,18 +115,16 @@ class VolumeCockpitUiStateTest {
     // ── KPI-kortene ──────────────────────────────────────────────────────
 
     @Test
-    fun `kpi cards show block status and total targets`() {
+    fun `kpi card shows total targets and no block status card`() {
         setContent(weekIndex = 0)   // ACC u. 1: uge 1 ER referencen → ingen baseline linje
-        compose.onNodeWithText("Block Status").assertIsDisplayed()
-        compose.onNodeWithText("Accumulation").assertIsDisplayed()
-        compose.onNodeWithText("Week\u00A01").assertIsDisplayed()
-        compose.onNodeWithText("RPE\u00A07").assertIsDisplayed()
+        compose.onNodeWithText("Block Status").assertDoesNotExist()
+        compose.onNodeWithText("RPE\u00A07").assertDoesNotExist()
         compose.onNodeWithText("Planned / target").assertIsDisplayed()
         compose.onNodeWithText("24 / 26").assertIsDisplayed()
         compose.onAllNodesWithText("sets").onFirst().assertIsDisplayed()
         compose.onNodeWithText("vs target −2").assertIsDisplayed()
         // uge 1 er referencen — der er ingen uge-til-uge-linje at vise mod sig selv
-        compose.onNodeWithText("vs week 1", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("vs week 1", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -141,13 +139,13 @@ class VolumeCockpitUiStateTest {
     fun `selecting another week shows the baseline reference line and updated badge`() {
         setContent(weekIndex = 0)
         // uge 1 ER referencen — ingen uge-til-uge-linje før "Next week"-klikket
-        compose.onNodeWithText("vs week 1", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("vs week 1", substring = true).assertDoesNotExist()
 
         compose.onNodeWithContentDescription("Next week").performClick()
         // uge 2 (index 1, ×1.25): planned 24 / target 28, delta -4
         compose.onNodeWithText("24 / 28").assertIsDisplayed()
         compose.onNodeWithText("vs target −4").assertIsDisplayed()
-        compose.onNodeWithText("+2 sets vs week 1").assertIsDisplayed()
+        compose.onNodeWithText("+2 sets vs week 1").assertIsDisplayed()
     }
 
     // ── Rækkerne ─────────────────────────────────────────────────────────
@@ -278,7 +276,7 @@ class VolumeCockpitUiStateTest {
         setContent()
         compose.onNodeWithText("24 / 32").assertIsDisplayed()
         compose.onNodeWithText("vs target −8").assertIsDisplayed()
-        compose.onNodeWithText("+6 sets vs week 1").assertIsDisplayed()
+        compose.onNodeWithText("+6 sets vs week 1").assertIsDisplayed()
     }
 
     /** Samme pille ved 393dp: der er plads til den fulde reference, så den forkortes ikke. */
@@ -288,6 +286,6 @@ class VolumeCockpitUiStateTest {
         setContent()
         compose.onNodeWithText("24 / 32").assertIsDisplayed()
         compose.onNodeWithText("vs target −8").assertIsDisplayed()
-        compose.onNodeWithText("+6 sets vs week 1").assertIsDisplayed()
+        compose.onNodeWithText("+6 sets vs week 1").assertIsDisplayed()
     }
 }

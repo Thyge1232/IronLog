@@ -262,7 +262,7 @@ fun MuscleTargetEditorSheet(
                                 muscle.displayName(),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
                                 color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
@@ -323,7 +323,7 @@ fun MuscleTargetEditorSheet(
                     append(formatMultiplier(volumeMultiplier))
                     append(" in ")
                     append(activeBlock.displayName)
-                    append(", rounded to whole sets per rotation. ")
+                    append(", rounded to whole sets per week. ")
                 }
                 append("Volume cockpit compares against these. Only primary muscles count.")
             },
