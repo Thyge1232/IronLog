@@ -1,8 +1,11 @@
 package com.example.mymenuapp.screenshots.coverage
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -318,7 +321,11 @@ class DataStatesScreenshotTest {
             interact = { compose.onNodeWithContentDescription("Expand zero volume").performClick() }
         ) { dark ->
             Frame(dark) {
-                VolumeCockpitScreen(onBack = {}, host = host, editorHost = null, vm = viewModel)
+                // Klikkets ripple tonede ud med ustabil timing (rækken skiftede op til 8/255 mellem kørsler).
+                @OptIn(ExperimentalMaterial3Api::class)
+                CompositionLocalProvider(LocalRippleConfiguration provides null) {
+                    VolumeCockpitScreen(onBack = {}, host = host, editorHost = null, vm = viewModel)
+                }
             }
         }
     }
