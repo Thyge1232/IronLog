@@ -1,0 +1,84 @@
+package com.example.mymenuapp.ui.screens.training.program.create
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import kotlinx.collections.immutable.persistentListOf
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+// #86d: "Add day" skal nås uden at rulle dagfanerne — også ved 7 dage på 360dp.
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi")
+class ProgramBuilderDayTabsTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val dayNames = listOf(
+        "Lower 1 — Squat",
+        "Upper 1 — Bench",
+        "Lower 2 — Deadlift",
+        "Upper 2 — Press",
+        "Lower 3 — Front Squat",
+        "Upper 3 — Overhead",
+        "Full body — Row"
+    )
+
+    private val sevenDays: List<WorkoutDayDraft> = dayNames.mapIndexed { index, name ->
+        WorkoutDayDraft(id = index + 1L, name = name, exercises = persistentListOf())
+    }
+
+    private fun showSevenDays(onAddDay: () -> Unit = {}) {
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.width(360.dp)) {
+                        DayTabsRow(
+                            days = sevenDays,
+                            selectedDayId = 7L,
+                            onSelect = {},
+                            onAddDay = onAddDay,
+                            onReorderDay = { _, _ -> },
+                            onRenameDay = { _, _ -> },
+                            onToggleRestDay = {},
+                            onRequestDeleteDay = {}
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `add day is reachable without scrolling at seven days and 360dp`() {
+        var addClicks = 0
+        showSevenDays(onAddDay = { addClicks++ })
+
+        compose.onNodeWithText("Add day").assertIsDisplayed().performClick()
+
+        assertEquals("Add day skal kunne trykkes uden scroll", 1, addClicks)
+    }
+
+    @Test
+    fun `day tabs keep 48dp height at seven days`() {
+        showSevenDays()
+
+        dayNames.forEach { name ->
+            compose.onNodeWithText(name).assertHeightIsAtLeast(48.dp)
+        }
+    }
+}
