@@ -15,6 +15,7 @@ import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.domain.WeekConfig
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
@@ -59,7 +60,11 @@ data class NextSessionTargetUi(
     val reps: Int,
     val rpe: Float,
     /** HOLD because a governing set has no RPE (`ProgressionEngine.kt:209`). */
-    val isRpeMissing: Boolean = false
+    val isRpeMissing: Boolean = false,
+    /** What this session earned; the card names it instead of implying the weight moved. */
+    val verdict: SessionVerdict = SessionVerdict.HOLD,
+    /** Short sessions in a row ending with this one; the weight drops from the second. */
+    val failureStreak: Int = 0
 )
 
 /** Travels with the snackbar that offers to undo it, so two quick deletes cannot cross wires. */

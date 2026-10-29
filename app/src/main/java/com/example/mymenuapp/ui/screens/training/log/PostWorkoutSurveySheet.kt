@@ -76,7 +76,9 @@ private val SESSION_RPE_WHOLE = listOf(6f, 7f, 8f, 9f, 10f)
 fun PostWorkoutSurveyDialog(
     onDismiss: () -> Unit,
     onSubmit: (Int?, Int?, Float?, Double?) -> Unit,
-    incompleteSets: Int = 0
+    incompleteSets: Int = 0,
+    /** Post-session entry: the workout is already saved, so closing only drops these answers. */
+    workoutAlreadySaved: Boolean = false
 ) {
     val haptic = LocalHapticFeedback.current
     var sleep by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -86,8 +88,12 @@ fun PostWorkoutSurveyDialog(
     var showCancelDialog by rememberSaveable { mutableStateOf(false) }
     if (showCancelDialog) {
         IronLogConfirmDialog(
-            title = "Discard survey?",
-            body = "Workout will remain active.",
+            title = if (workoutAlreadySaved) "Discard metrics?" else "Discard survey?",
+            body = if (workoutAlreadySaved) {
+                "Workout is already saved."
+            } else {
+                "Workout will remain active."
+            },
             confirmLabel = "Discard",
             onConfirm = { showCancelDialog = false; onDismiss() },
             onDismiss = { showCancelDialog = false },

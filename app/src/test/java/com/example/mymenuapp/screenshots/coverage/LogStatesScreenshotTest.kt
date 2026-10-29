@@ -557,6 +557,7 @@ class LogStatesScreenshotTest {
             onAdvanceWeek = {},
             onExport = {},
             onNavigateToBackup = {},
+            onSaveMetrics = { _, _, _, _ -> },
             onDone = {}
         )
     }

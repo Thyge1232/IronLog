@@ -43,6 +43,25 @@ class PostWorkoutSurveySheetTest {
         compose.onNodeWithText("Session effort").assertDoesNotExist()
     }
 
+    /** #86(e): a finish with one unfinished set must still say so before the workout is saved. */
+    @Test
+    fun `one unfinished set is warned about before the workout is saved`() {
+        compose.setContent {
+            IronLogTheme {
+                PostWorkoutSurveyDialog(
+                    onDismiss = {},
+                    onSubmit = { _, _, _, _ -> },
+                    incompleteSets = 1
+                )
+            }
+        }
+
+        compose.onNodeWithText("1 incomplete set").assertExists()
+        compose.onNodeWithText(
+            "Incomplete sets stay in the log but count as neither hard sets nor volume."
+        ).assertExists()
+    }
+
     /** B5-07: noten må ikke skubbe Bodyweight-feltet, hverken når den kommer eller forsvinder. */
     @Test
     fun `the max effort note does not move the row below`() {
