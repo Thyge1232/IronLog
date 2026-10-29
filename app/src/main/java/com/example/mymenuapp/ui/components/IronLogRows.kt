@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -47,9 +48,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.AccentBarWidth
 import com.example.mymenuapp.ui.theme.HighlightAlpha
+import com.example.mymenuapp.ui.theme.IronLogRowStatusStyle
+import com.example.mymenuapp.ui.theme.IronLogRowSubtitleStyle
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -160,13 +162,9 @@ internal fun IronLogRow(
 internal fun RowStatus(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(
-            // design-rules:allow K13-fontsize — 12sp med bodyMedium 20sp lineHeight (K5-beslutning udestår).
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Normal
-        ),
+        style = IronLogRowStatusStyle,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = rowTextMaxLines(),
         overflow = TextOverflow.Ellipsis
     )
 }
@@ -270,11 +268,15 @@ internal fun RowMenuHeader(title: String) {
     )
 }
 
+/** 1 linje som standard, 2 når skriften er forstørret (fontScale >= 1,3). */
+@Composable
+private fun rowTextMaxLines(): Int = if (LocalDensity.current.fontScale >= 1.3f) 2 else 1
+
 @Composable
 internal fun RowTitle(
     text: String,
     modifier: Modifier = Modifier,               // M4: bær long-press / padding fra builder-navn; Compose-konvention (modifier efter required)
-    maxLines: Int = 1,
+    maxLines: Int = rowTextMaxLines(),
     fontWeight: FontWeight = FontWeight(650)
 ) {
     Text(
@@ -292,15 +294,9 @@ internal fun RowTitle(
 internal fun RowSubtitle(text: String) {
     Text(
         text = text,
-        style = MaterialTheme.typography.bodyMedium.copy(
-            // design-rules:allow K13-fontsize — 12sp MEDIUM has no token at all. bodySmall is
-            // 12sp Normal, and the weight is what separates a subtitle from the status text in
-            // RowStatus above. Same owner decision as that one; they should be settled together.
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium
-        ),
+        style = IronLogRowSubtitleStyle,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = rowTextMaxLines(),
         overflow = TextOverflow.Ellipsis
     )
 }
@@ -318,8 +314,8 @@ internal fun RowTrailingIconButton(
         onClick = onClick,
         enabled = enabled,
         modifier = Modifier
-            .size(48.dp)
             .padding(start = 8.dp)
+            .size(48.dp)
     ) {
         Icon(
             imageVector = icon,

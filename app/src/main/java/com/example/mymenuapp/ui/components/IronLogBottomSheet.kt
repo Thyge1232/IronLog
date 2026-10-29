@@ -53,6 +53,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.X
 import com.example.mymenuapp.ui.theme.CardShadowElevation
+import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectedOutline
@@ -110,6 +111,7 @@ internal fun IronLogBottomSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .footerTopEdge()
                         .padding(horizontal = SheetGutter)
                         .padding(top = 12.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -131,7 +133,7 @@ private fun SheetDragHandle() {
             modifier = Modifier
                 .size(width = 36.dp, height = 4.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
         )
     }
 }

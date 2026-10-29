@@ -73,7 +73,7 @@ internal fun IronLogSettingRow(
                     text = subtitle,
                     style = subtitleStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
             }
