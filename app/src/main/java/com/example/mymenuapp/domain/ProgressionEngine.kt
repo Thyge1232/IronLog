@@ -343,19 +343,6 @@ object ProgressionEngine {
         )
     }
 
-    /**
-     * Whether this session adds to the consecutive-failure streak.
-     *
-     * Defined as the regress verdict itself so the counter and the weight drop cannot drift apart
-     * again — they are now the same sentence read twice.
-     */
-    fun isFailedSession(
-        strategy: ProgressionStrategy.RpeAuto,
-        sets: List<LoggedSetData>,
-        prescribedWeight: Double? = null,
-    ): Boolean = evaluateSession(strategy, sets, prescribedWeight) == SessionVerdict.REGRESS
-
-
     fun floorToIncrement(value: Double, increment: Float): Double {
         if (increment <= 0f) return value
         val inc = increment.toDouble()

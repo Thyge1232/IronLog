@@ -1,6 +1,7 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +15,8 @@ import com.example.mymenuapp.ui.screens.training.log.PostSessionFlashScreen
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -268,6 +271,18 @@ class PostSessionFlashScreenshotTest {
         )
     )
 
+    /** DoubleProgression has no streak counter, so the card must not invent an ordinal. */
+    private val doubleProgressionShortTargets = listOf(
+        NextSessionTargetUi(
+            exerciseName = "Triceps Pushdown",
+            weight = 27.5,
+            reps = 12,
+            rpe = 8f,
+            verdict = SessionVerdict.REGRESS,
+            failureStreak = 0
+        )
+    )
+
     @Test
     fun `next session light`() =
         capture("post-session-next-light", dark = false, targets = nextTargets)
@@ -283,6 +298,96 @@ class PostSessionFlashScreenshotTest {
     @Test
     fun `next time regress dark`() =
         capture("post-session-next-regress-dark", dark = true, targets = shortTargets)
+
+    @Test
+    fun `next time double progression regress light`() =
+        capture(
+            "post-session-next-dp-regress-light",
+            dark = false,
+            targets = doubleProgressionShortTargets
+        )
+
+    @Test
+    fun `next time double progression regress dark`() =
+        capture(
+            "post-session-next-dp-regress-dark",
+            dark = true,
+            targets = doubleProgressionShortTargets
+        )
+
+    @Test
+    fun `double progression has no ordinal because it counts no streak`() {
+        render(dark = false, targets = doubleProgressionShortTargets)
+
+        compose.onNodeWithText("Reps short", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Reps short · 1st", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Reps short · 0th", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `name verdict and weight share one line`() {
+        render(dark = false, targets = doubleProgressionShortTargets)
+
+        val name = compose.onNodeWithText("Triceps Pushdown", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val verdict = compose.onNodeWithText("Reps short", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val weight = compose.onNodeWithText("27.5 kg", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+
+        val centers = listOf(name, verdict, weight).map { (it.top.value + it.bottom.value) / 2f }
+        val spread = centers.maxOrNull()!! - centers.minOrNull()!!
+        assertTrue("verdict and weight sit on the name's line, spread ${spread}dp", spread <= 1f)
+    }
+
+    @Test
+    fun `a long name ellipsizes before the verdict and weight are pushed out`() {
+        val longName = "Standing Single-Arm Cable Triceps Pushdown"
+        render(
+            dark = false,
+            targets = doubleProgressionShortTargets.map { it.copy(exerciseName = longName) }
+        )
+
+        val name = compose.onNodeWithText(longName, useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val verdict = compose.onNodeWithText("Reps short", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val weight = compose.onNodeWithText("27.5 kg", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val root = compose.onRoot().getUnclippedBoundsInRoot()
+
+        assertTrue("the name ends before the verdict starts", name.right <= verdict.left)
+        assertTrue("the verdict ends before the weight starts", verdict.right <= weight.left)
+        assertTrue("the weight is not pushed out of the card", weight.right <= root.right)
+    }
+
+    /** The board has a fixed 64px weight column, so the numbers line up whatever the verdict says. */
+    @Test
+    fun `weights share one right edge even when the verdicts differ in length`() {
+        render(
+            dark = false,
+            targets = listOf(
+                doubleProgressionShortTargets.first().copy(
+                    exerciseName = "Cable Fly",
+                    weight = 25.0,
+                    verdict = SessionVerdict.PROGRESS
+                ),
+                doubleProgressionShortTargets.first()
+            )
+        )
+
+        val progressWeight = compose.onNodeWithText("25 kg", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val shortWeight = compose.onNodeWithText("27.5 kg", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+
+        assertEquals(
+            "both weights end on the same right edge",
+            progressWeight.right.value,
+            shortWeight.right.value,
+            1f
+        )
+    }
 
     @Test
     fun `next session names every exercise and the weight it will start at`() {

@@ -204,7 +204,6 @@ class ProgressionEngineTest {
             SessionVerdict.HOLD,
             ProgressionEngine.evaluateSession(defaultStrategy, sets, prescribedWeight = 100.0)
         )
-        assertFalse(ProgressionEngine.isFailedSession(defaultStrategy, sets, prescribedWeight = 100.0))
 
         val next = ProgressionEngine.calculateNextSessionTarget(
             strategy = defaultStrategy,
@@ -394,13 +393,12 @@ class ProgressionEngineTest {
     // ── one failure threshold, not two ──────────────────────────────────────
 
     @Test
-    fun `missing reps at exactly target RPE is not a failure in either place`() {
+    fun `missing reps at exactly target RPE holds the weight`() {
         // The streak counter used `rpe >= targetRpe` while the weight drop used
         // `rpe > targetRpe + 0.25`. In the band between them the streak grew every session and the
         // weight never came down — a lifter could accumulate failures forever with nothing happening.
         val sets = listOf(set(1, reps = 5, rpe = 8.0f))
 
-        assertFalse(ProgressionEngine.isFailedSession(defaultStrategy, sets))
         assertEquals(
             SessionVerdict.HOLD,
             ProgressionEngine.evaluateSession(defaultStrategy, sets)
@@ -416,10 +414,13 @@ class ProgressionEngineTest {
     }
 
     @Test
-    fun `the streak counter and the weight drop agree on what a failure is`() {
+    fun `a failed RPE session drops the weight one step`() {
         val failed = listOf(set(1, reps = 5, rpe = 9.5f))
 
-        assertTrue(ProgressionEngine.isFailedSession(defaultStrategy, failed))
+        assertEquals(
+            SessionVerdict.REGRESS,
+            ProgressionEngine.evaluateSession(defaultStrategy, failed)
+        )
         assertEquals(
             97.5,
             ProgressionEngine.calculateNextSessionTarget(
