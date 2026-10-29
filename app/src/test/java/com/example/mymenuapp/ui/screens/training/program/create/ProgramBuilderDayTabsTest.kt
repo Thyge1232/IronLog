@@ -7,6 +7,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,6 +16,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,7 +70,13 @@ class ProgramBuilderDayTabsTest {
         var addClicks = 0
         showSevenDays(onAddDay = { addClicks++ })
 
-        compose.onNodeWithText("Add day").assertIsDisplayed().performClick()
+        val addDay = compose.onNodeWithText("Add day").assertIsDisplayed()
+        val bounds = addDay.getUnclippedBoundsInRoot()
+        assertTrue(
+            "Add day skal staa helt inde i 360dp: ${bounds.left} til ${bounds.right}",
+            bounds.left.value >= -0.5f && bounds.right.value <= 360.5f
+        )
+        addDay.performClick()
 
         assertEquals("Add day skal kunne trykkes uden scroll", 1, addClicks)
     }
