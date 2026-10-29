@@ -316,3 +316,14 @@ Lukket uden byg fra H6: IL-129, FR-58a/b, FR-79a/c, FR-86a/b/c, FR-91a/b/c (rett
 | W5 | K4-01 | Progress-grafens 6M/1Y bruger `minusWeeks(26/52)`, eksporten `minusMonths(6)`/`minusYears(1)` — ét periodebegreb | 3 | `A/AnalyticsViewModel.kt:162,458` | [LUKKET 2026-10-29 — bølge 5 (w5), #98] |
 | W5 | K4-02 | `formatRecency` bruger `LocalDate.now()` → `TimeSource` | 3 | `P/TrainingProgramListScreen.kt:100` (+ VM) | [LUKKET 2026-10-29 — bølge 5 (w5), #98] |
 | W5 | K4-03 | Settings' hviletidsliste bruger fælles `RestTimePresets` og `formatRestTime` | 3 | `settings/SettingsScreen.kt:452` | [LUKKET 2026-10-29 — Orkestratoren: Settings på `RestTimePresets` + 300 s] |
+
+## Telefontest 2026-10-29 (`docs/redesign/telefon-2026-10-29.md`)
+
+| Spor | ID | hvad bygges | fase | filer | status |
+|---|---|---|---|---|---|
+| fix4 | T-01 | AI-rapportens rotationsvolumen og "Rotations with logged sessions" dækker kun eksportvinduet (målt 57/23) | 1 | `AiExportDataLoader.kt`, `AiReportEngine.kt:719-728` | [ÅBEN] |
+| T-A | T-02 | datostribens "Today" brydes til "Tod/ay" ved fontScale 2,0 og skubber datoen ned → ét-linjes etiket med autosize/gulv | 2 | `log/DateStrip.kt` | [ÅBEN] |
+| T-A | T-04 | programkortets undertitel mister vægten ved 1,3 ("3 × 8 @8 …") → 2 linjer ved stor skrift | 3 | `P/ProgramBuilderExerciseCard.kt` | [ÅBEN] |
+| T-B | T-03 | dag-fanerne: næste fane ("Lower …") ligger under "+ Add day" | 2 | `P/ProgramBuilderDayTabs.kt` | [ÅBEN] |
+| T-B | T-05 | AI-eksportens Volume-kontakt siger "Weekly hard-set counts", rapporten tæller pr. rotation | 3 | `A/AiExportSections.kt` | [ÅBEN] |
+| T-B | T-06 | systemets navigationsbjælke er lys under mørke bundark (edge-to-edge, #50) | 2 | `C/IronLogBottomSheet.kt` | [ÅBEN] |
