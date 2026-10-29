@@ -175,6 +175,7 @@ internal fun IronLogSelectableRow(
     supportingText: String? = null,
     role: Role = Role.RadioButton,
     leading: (@Composable () -> Unit)? = null,
+    showTrailingCheck: Boolean = true,
     title: @Composable () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -220,7 +221,7 @@ internal fun IronLogSelectableRow(
                 )
             }
         }
-        if (selected) {
+        if (selected && showTrailingCheck) {
             Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = Lucide.Check,

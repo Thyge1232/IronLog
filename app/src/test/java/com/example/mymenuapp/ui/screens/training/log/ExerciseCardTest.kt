@@ -117,6 +117,7 @@ class ExerciseCardTest {
         expanded: Boolean,
         onDeleteSet: (Long) -> Unit = {},
         onDeleteExercise: () -> Unit = {},
+        onSwap: () -> Unit = {},
         isReadOnly: Boolean = false,
         setsEditable: Boolean = false
     ) {
@@ -133,7 +134,7 @@ class ExerciseCardTest {
                             onCellTap = { _, _, _, _ -> },
                             onLogSet = { _, _ -> },
                             onUpdateSet = { _, _, _, _ -> },
-                            onSwap = {},
+                            onSwap = onSwap,
                             onAddSet = {},
                             onDeleteSet = onDeleteSet,
                             onDeleteExercise = onDeleteExercise,
@@ -350,6 +351,34 @@ class ExerciseCardTest {
         compose.onNodeWithText("Add set").assertDoesNotExist()
         compose.onNodeWithText("Done").assertIsDisplayed().performClick()
         compose.onNodeWithText("Done").assertDoesNotExist()
+    }
+
+    @Test
+    fun `swap uden loggede saet sker uden bekraeftelse`() {
+        var swapped = 0
+        show(item("Squat", EquipmentType.BARBELL, null), expanded = true, onSwap = { swapped++ })
+        compose.onNodeWithContentDescription("More options for Squat").performClick()
+        compose.onNodeWithText("Swap exercise").performClick()
+
+        compose.runOnIdle { assertEquals(1, swapped) }
+        compose.onNodeWithText("Swap exercise?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `swap med loggede saet spoerger foerst og kalder onSwap ved Swap`() {
+        var swapped = 0
+        val logged = item(
+            "Squat", EquipmentType.BARBELL, null,
+            sets = persistentListOf(completedSet(1001L, 1, 100.0, 8))
+        )
+        show(logged, expanded = true, onSwap = { swapped++ })
+        compose.onNodeWithContentDescription("More options for Squat").performClick()
+        compose.onNodeWithText("Swap exercise").performClick()
+
+        compose.runOnIdle { assertEquals(0, swapped) }
+        compose.onNodeWithText("Swap exercise?").assertIsDisplayed()
+        compose.onNodeWithText("Swap").performClick()
+        compose.runOnIdle { assertEquals(1, swapped) }
     }
 
     private fun deleteFromMenu(card: ExerciseWithSets, onDelete: () -> Unit) {
