@@ -2,10 +2,11 @@ package com.example.mymenuapp.ui.components
 
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
@@ -28,7 +29,9 @@ class IronLogBottomSheetInsetTest {
 
     @Test
     fun `sheet footer keeps its distance to the bottom`() {
+        var density: Density? = null
         compose.setContent {
+            density = LocalDensity.current
             IronLogTheme {
                 IronLogBottomSheet(
                     onDismissRequest = {},
@@ -37,9 +40,12 @@ class IronLogBottomSheetInsetTest {
             }
         }
         compose.waitForIdle()
-        val rootBottom = compose.onRoot().getUnclippedBoundsInRoot().bottom
-        val footerBottom = compose.onNodeWithText("Footer action").getUnclippedBoundsInRoot().bottom
-        val gap = rootBottom - footerBottom
+        // Sheetet ligger i dialog-vinduets eget rod; onRoot() ville se to rødder.
+        val footer = compose.onNodeWithText("Footer action")
+        val footerBottomPx = footer.fetchSemanticsNode().boundsInRoot.bottom
+        val rootHeightPx = footer.fetchSemanticsNode().layoutInfo.coordinates
+            .findRootCoordinates().size.height
+        val gap = with(density!!) { (rootHeightPx - footerBottomPx).toDp() }
         assertTrue("Footer skal have mindst 16dp til bunden, var $gap", gap >= 16.dp)
     }
 }

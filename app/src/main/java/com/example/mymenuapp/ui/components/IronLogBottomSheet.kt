@@ -1,5 +1,7 @@
 package com.example.mymenuapp.ui.components
 
+import android.os.Build
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
@@ -95,9 +98,15 @@ internal fun IronLogBottomSheet(
         // T-06: dialog-vinduets egen nav-bar-farve er systemgraa; faerg den som sheetet.
         val view = LocalView.current
         SideEffect {
-            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            val window = ((view.parent as? DialogWindowProvider) ?: (view as? DialogWindowProvider))?.window
+                ?: return@SideEffect
+            @Suppress("DEPRECATION")
             window.navigationBarColor = sheetContainer.toArgb()
-            window.isNavigationBarContrastEnforced = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+            }
+            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars =
+                sheetContainer.luminance() > 0.5f
         }
         Column(
             modifier = Modifier
