@@ -1,5 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import com.example.mymenuapp.domain.ProgressionEngine
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -114,6 +116,21 @@ class ProgramBuilderCardTextTest {
             "80% → 82.0, rounded down",
             backoffPercentLine(topWeight = 102.5, percentage = 0.8f)
         )
+    }
+
+    @Test
+    fun `the shared back-off line drops the redundant zero but keeps a real decimal`() {
+        val originalLocale = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("da-DK"))
+        try {
+            val whole = ProgressionEngine.BackoffMetrics(weight = 85.0, reps = 6, rpe = 7.0f)
+            val fractional = ProgressionEngine.BackoffMetrics(weight = 87.1, reps = 6, rpe = 7.0f)
+
+            assertEquals("2 × 6 @7 · 85 kg", logBackoffLine(whole, count = 2))
+            assertEquals("2 × 6 @7 · 87.1 kg", logBackoffLine(fractional, count = 2))
+        } finally {
+            Locale.setDefault(originalLocale)
+        }
     }
 
     @Test

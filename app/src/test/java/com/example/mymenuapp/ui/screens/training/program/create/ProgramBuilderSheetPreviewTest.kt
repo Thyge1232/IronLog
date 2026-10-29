@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,7 +40,10 @@ class ProgramBuilderSheetPreviewTest {
         progressionPreset = ProgressionPreset.BLOCK_DEFAULT
     )
 
-    private fun showCard(slot: ExerciseSlotDraft) {
+    private fun showCard(
+        slot: ExerciseSlotDraft,
+        onFetchNextSessionReps: suspend (Long) -> Int? = { null }
+    ) {
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -56,15 +60,19 @@ class ProgramBuilderSheetPreviewTest {
                         onSaveCustom = { _, _, _, _ -> },
                         onRemove = {},
                         onSaveNotes = {},
-                        onFetchHistoryNotes = { emptyList() }
+                        onFetchHistoryNotes = { emptyList() },
+                        onFetchNextSessionReps = onFetchNextSessionReps
                     )
                 }
             }
         }
     }
 
-    private fun openEditSheet(slot: ExerciseSlotDraft) {
-        showCard(slot)
+    private fun openEditSheet(
+        slot: ExerciseSlotDraft,
+        onFetchNextSessionReps: suspend (Long) -> Int? = { null }
+    ) {
+        showCard(slot, onFetchNextSessionReps)
         compose.onNodeWithText("Bench Press").performClick()
         compose.waitForIdle()
     }
@@ -77,6 +85,28 @@ class ProgramBuilderSheetPreviewTest {
         compose.onNodeWithText("1 × 6 @8 · 102.5 kg").assertExists()
         compose.onNodeWithText("2 × 6 @7 · 85 kg").assertExists()
         compose.onNodeWithText("85% → 87.1, rounded down").assertExists()
+    }
+
+    @Test
+    fun `slot edit previews the reps the log will start the next session with`() {
+        openEditSheet(bench, onFetchNextSessionReps = { 8 })
+
+        compose.onNodeWithText("1 × 8 @8 · 102.5 kg").assertExists()
+    }
+
+    @Test
+    fun `slot edit keeps the slot reps when there is no history`() {
+        openEditSheet(bench, onFetchNextSessionReps = { null })
+
+        compose.onNodeWithText("1 × 6 @8 · 102.5 kg").assertExists()
+    }
+
+    @Test
+    fun `slot edit asks for the next-session reps once per opening`() {
+        var calls = 0
+        openEditSheet(bench) { calls++; 8 }
+
+        assertEquals(1, calls)
     }
 
     @Test

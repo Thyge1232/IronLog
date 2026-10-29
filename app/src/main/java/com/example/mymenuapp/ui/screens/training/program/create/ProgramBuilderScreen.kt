@@ -214,6 +214,7 @@ fun ProgramBuilderScreen(
             onApplyCustomStrategy = viewModel::applyCustomStrategy,
             onApplyNotes = viewModel::applyNotes,
             onFetchHistoryNotes = viewModel::getPreviousNotesForExercise,
+            onFetchNextSessionReps = viewModel::getNextSessionRepsForSlot,
             onAddDay = viewModel::addDay,
             onPeriodizationDismiss = viewModel::onPeriodizationDismiss,
             onUpdatePeriodization = viewModel::updatePeriodization,
@@ -573,6 +574,7 @@ fun ProgramBuilderContent(
                                     onRemove = onRemove,
                                     onSaveNotes = onSaveNotes,
                                     onFetchHistoryNotes = actions.onFetchHistoryNotes,
+                                    onFetchNextSessionReps = actions.onFetchNextSessionReps,
                                     isActive = uiState.activeInput?.slotId == slot.id,
                                     index = slotIndex,
                                     count = selectedDay.exercises.size

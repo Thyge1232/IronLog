@@ -58,6 +58,7 @@ class ProgramBuilderActions(
     val onApplyCustomStrategy: (Long, Long, String, String, String, Float) -> Unit = { _, _, _, _, _, _ -> },
     val onApplyNotes: (Long, Long, String?) -> Unit = { _, _, _ -> },
     val onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() },
+    val onFetchNextSessionReps: suspend (Long) -> Int? = { null },
     val onAddDay: () -> Unit = {},
     val onPeriodizationDismiss: () -> Unit = {},
     val onUpdatePeriodization: (BlockType, String, Int) -> Unit = { _, _, _ -> },

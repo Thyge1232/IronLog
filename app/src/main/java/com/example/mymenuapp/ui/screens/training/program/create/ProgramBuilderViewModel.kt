@@ -76,6 +76,23 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
+    /** The reps the log starts the next session with, matched as [LoggingRepository.createSessionFromTemplate]
+     *  does; null means no history, so the sheet keeps the slot's own reps. */
+    suspend fun getNextSessionRepsForSlot(slotId: Long): Int? = withContext(ioDispatcher) {
+        val days = _uiState.value.days
+        val day = days.firstOrNull { day -> day.exercises.any { it.id == slotId } }
+            ?: return@withContext null
+        val exerciseId = day.exercises.first { it.id == slotId }.exerciseId
+        val occurrence = day.exercises.takeWhile { it.id != slotId }
+            .count { it.exerciseId == exerciseId }
+        loggingRepository.getLastCompletedExercisesForDay(day.id)
+            .filter { it.exerciseId == exerciseId }
+            .sortedBy { it.id }
+            .getOrNull(occurrence)
+            ?.nextSessionTargetReps
+            ?.takeIf { it > 0 }
+    }
+
     private val _uiState = MutableStateFlow(ProgramBuilderUiState())
     val uiState = _uiState.asStateFlow()
 
