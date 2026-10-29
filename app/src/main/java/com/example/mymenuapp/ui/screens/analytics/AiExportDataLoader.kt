@@ -36,6 +36,7 @@ import kotlinx.serialization.json.Json
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
@@ -337,16 +338,45 @@ internal class AiExportDataLoader(
     ) {
         private val cache = mutableMapOf<LocalDate, RotationRange>()
 
+        // Fixed grid for dates no anchored boundary reaches (before the active program, or in a
+        // training break): whole steps of lengthDays from the earliest known session. Without it
+        // windowContaining returns a rolling window keyed by the date itself, one row per date.
+        private val gridOrigin: LocalDate = sessions.minOf { it.date }
+
         private fun rangeFor(date: LocalDate): RotationRange = cache.getOrPut(date) {
-            RotationCalculator.windowContaining(
-                sessions = sessions,
-                trainingDays = trainingDays,
-                restDaysPerRotation = restDaysPerRotation,
-                restDaysInList = restDaysInList,
-                date = date,
-                today = today
+            val found = window(date)
+            if (found.anchored) return@getOrPut found
+            val steps = Math.floorDiv(ChronoUnit.DAYS.between(gridOrigin, date), lengthDays.toLong())
+            val bucketStart = gridOrigin.plusDays(steps * lengthDays)
+            val bucketEnd = bucketStart.plusDays((lengthDays - 1).toLong())
+            // Keep the grid row disjoint from anchored rotations, so no two labels overlap: start
+            // after the anchored rotation reaching into the bucket, stop before the first one in it.
+            val previous = window(bucketStart.minusDays(1))
+            val start = if (previous.anchored) maxOf(bucketStart, previous.end.plusDays(1)) else bucketStart
+            var firstAnchored: LocalDate? = null
+            var d = start
+            while (firstAnchored == null && !d.isAfter(bucketEnd)) {
+                if (window(d).anchored) firstAnchored = d
+                d = d.plusDays(1)
+            }
+            val end = firstAnchored?.minusDays(1) ?: bucketEnd
+            RotationRange(
+                start = start,
+                end = minOf(end, today),
+                lengthDays = lengthDays,
+                anchored = false,
+                isCurrent = !end.isBefore(today)
             )
         }
+
+        private fun window(date: LocalDate): RotationRange = RotationCalculator.windowContaining(
+            sessions = sessions,
+            trainingDays = trainingDays,
+            restDaysPerRotation = restDaysPerRotation,
+            restDaysInList = restDaysInList,
+            date = date,
+            today = today
+        )
 
         /** Ordered key: the rotation's first day, so sorting the map sorts chronologically. */
         fun keyFor(date: LocalDate): Int = rangeFor(date).start.toEpochDay().toInt()

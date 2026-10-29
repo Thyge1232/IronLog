@@ -1148,7 +1148,7 @@ class AiReportEngineTest {
         assertTrue(
             "numerator must count window rotations only; was: " +
                 prompt.lines().first { it.contains("Rotations with logged sessions") },
-            prompt.contains("- Rotations with logged sessions: 3/23 (8-day rotations)")
+            prompt.contains("- Rotations with logged sessions: 3/24 (8-day rotations)")
         )
     }
 }
