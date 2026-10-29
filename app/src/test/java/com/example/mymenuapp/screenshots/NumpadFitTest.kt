@@ -41,6 +41,7 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.nav.FinishWorkoutBar
 import com.example.mymenuapp.nav.RestTimerBar
+import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
@@ -236,7 +237,12 @@ class NumpadFitTest {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Box(Modifier.fillMaxSize()) {
                         Column(Modifier.fillMaxSize()) {
-                            Spacer(Modifier.height(topBarHeight))
+                            // The real top bar grows with the font scale; the 56.dp constant would
+                            // hand the content ~30dp it does not have at 2,0.
+                            CompactIndustrialTopBar(
+                                title = "Workout",
+                                subtitle = "Today · LOWER 1 - SQUAT"
+                            )
                             Box(
                                 Modifier
                                     .fillMaxWidth()
@@ -322,13 +328,14 @@ class NumpadFitTest {
 
     /** Numpad og timer skal begge ligge mellem topbaren og finish-baren uden at dække hinanden. */
     private fun assertNumpadFitsBetweenBars() {
-        val root = compose.onRoot().getUnclippedBoundsInRoot()
         val content = compose.onNodeWithTag("contentArea").getUnclippedBoundsInRoot()
         val numpad = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot()
         val timerBar = compose.onNodeWithTag("restTimerBar").getUnclippedBoundsInRoot()
         val finishBar = compose.onNodeWithTag("finishBar").getUnclippedBoundsInRoot()
         val scale = compose.density.fontScale
 
+        // Wiring guards: the pad lives in the content area and the bars stack, so these two hold
+        // by construction. They catch a fixture that put the pad outside the content area.
         assertTrue(
             "numpad bund ${numpad.bottom.value}dp > timerbar top ${timerBar.top.value}dp",
             numpad.bottom.value <= timerBar.top.value + 0.5f
@@ -337,20 +344,20 @@ class NumpadFitTest {
             "timerbar bund ${timerBar.bottom.value}dp > finish-bar top ${finishBar.top.value}dp",
             timerBar.bottom.value <= finishBar.top.value + 0.5f
         )
+
+        // The measurement: one whole set row must stay above the pad. The band is content height
+        // minus the pad, so a taller RestTimerBar at 1,5/2,0 shrinks it and turns this red — the
+        // fixed 56.dp in the 1,3 fixture could not.
+        val freeBand = numpad.top - content.top
         assertTrue(
-            "finish-bar bund ${finishBar.bottom.value}dp > skærmens bund ${root.bottom.value}dp",
-            finishBar.bottom.value <= root.bottom.value + 0.5f
+            "frit bånd over numpad ${freeBand.value}dp < sæt-rækkehøjde ${SetRowHeight.value}dp " +
+                "ved fontScale $scale (indhold ${content.height.value}dp, " +
+                "timerbar ${timerBar.height.value}dp, finish-bar ${finishBar.height.value}dp)",
+            freeBand.value + 0.5f >= SetRowHeight.value
         )
         assertTrue(
-            "numpad top ${numpad.top.value}dp < indholdsarealets top ${content.top.value}dp",
-            numpad.top.value >= content.top.value - 0.5f
-        )
-        assertTrue(
-            "numpad ${numpad.height.value}dp > indholdsarealet ${content.height.value}dp",
-            numpad.height.value <= content.height.value + 0.5f
-        )
-        assertTrue(
-            "RestTimerBar måler ${timerBar.height.value}dp ved fontScale $scale; 56.dp er for lav",
+            "RestTimerBar måler ${timerBar.height.value}dp ved fontScale $scale; " +
+                "testen skulle måle den hævede bar, ikke 56.dp",
             timerBar.height.value > 56f
         )
     }

@@ -159,6 +159,10 @@ class BackupRoundTripTest {
         assertEquals(2, rawSetCount(target))
         val dao = target.backupDao()
         assertEquals(listOf(1L, 2L), dao.getAllSets().map { it.id }.sorted())
+        assertTrue(
+            "round-trip tabte sættenes værdier: ${dao.getAllSets().map { it.weight to it.reps }}",
+            dao.getAllSets().all { it.weight == 100.0 && it.reps == 5 }
+        )
         assertEquals(listOf("Squat", "Bench"), dao.getAllExercises().map { it.name }.sorted())
         assertEquals(1, dao.getAllPrograms().size)
         assertEquals(1, dao.getAllDays().size)
