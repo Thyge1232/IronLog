@@ -102,6 +102,8 @@ fun WorkoutCalendarScreen(
     onNavigateToSwap: ((Long, LocalDate) -> Unit)? = null,
     /** PR-06: the post-session footer's BACK UP action; defaulted for previews. */
     onNavigateToBackup: () -> Unit = {},
+    /** Pickerens "Create new exercise" går til øvelseseditoren med id -1, som biblioteket gør. */
+    onCreateExercise: () -> Unit = {},
     /** Mirrors the settled page date into the caller's saved state for library returns. */
     onCurrentDateChanged: (LocalDate) -> Unit = {}
 ) {
@@ -315,6 +317,12 @@ fun WorkoutCalendarScreen(
                 viewModel.clearExercisePickerSelection()
                 sheets.clearExerciseSheet()
                 showExercisePicker = false
+            },
+            onCreateExercise = {
+                viewModel.clearExercisePickerSelection()
+                sheets.clearExerciseSheet()
+                showExercisePicker = false
+                onCreateExercise()
             },
             onDismiss = {
                 viewModel.clearExercisePickerSelection()

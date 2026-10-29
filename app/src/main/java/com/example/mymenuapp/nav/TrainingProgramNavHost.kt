@@ -61,6 +61,9 @@ fun TrainingProgramNavHost(
             WorkoutCalendarScreen(
                 viewModel = viewModel,
                 onNavigateToBackup = { navController.navigate(Screen.Backup) },
+                onCreateExercise = {
+                    navController.navigate(Screen.EditExercise(exerciseId = -1L))
+                },
                 onCurrentDateChanged = { date ->
                     savedStateHandle["selected_exercises_date"] = date.toEpochDay()
                 }

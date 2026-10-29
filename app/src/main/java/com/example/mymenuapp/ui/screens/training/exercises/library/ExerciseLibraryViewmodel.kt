@@ -8,6 +8,7 @@ import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.ui.components.displayName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
@@ -54,6 +55,8 @@ data class ExerciseLibraryUiState(
     val filterEquipmentType: EquipmentType? = null,
     val filterFavoritesOnly: Boolean = false,
     val favoriteIds: Set<Long> = emptySet(),
+    /** e1RM fra seneste sæt, kun for sæt inden for [OneRMCalculator]s pålidelige reps-loft. */
+    val e1RmByExerciseId: Map<Long, Double> = emptyMap(),
     val totalExerciseCountByMuscle: Map<MuscleGroup, Int> = emptyMap(),
     val activeBrandPickerGroup: ExerciseListItem.VariantGroup? = null
 )
@@ -239,12 +242,24 @@ class ExerciseLibraryViewModel @Inject constructor(
             .groupingBy { it }
             .eachCount()
 
+        // Manglende RPE er et arbejdssæt, ikke et max-forsøg; samme regel som resten af e1RM-fladerne.
+        val e1RmByExerciseId = exercises
+            .distinctBy { it.exercise.id }
+            .mapNotNull { meta ->
+                val weight = meta.lastWeight ?: return@mapNotNull null
+                val reps = meta.lastReps ?: return@mapNotNull null
+                if (!OneRMCalculator.isReliableSet(weight, reps)) return@mapNotNull null
+                meta.exercise.id to OneRMCalculator.estimate1RM(weight, reps)
+            }
+            .toMap()
+
         ExerciseLibraryUiState(
             groupedExercises = filtered,
             searchQuery = query,
             filterMuscle = muscle,
             filterEquipmentType = equip,
             isLoading = !hasLoaded,
+            e1RmByExerciseId = e1RmByExerciseId,
             totalExerciseCountByMuscle = totalExerciseCountByMuscle
         )
     }

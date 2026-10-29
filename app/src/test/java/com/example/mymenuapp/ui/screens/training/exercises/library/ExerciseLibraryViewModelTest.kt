@@ -47,7 +47,9 @@ class ExerciseLibraryViewModelTest {
         name: String,
         muscle: MuscleGroup = MuscleGroup.CHEST,
         equipment: EquipmentType? = EquipmentType.BARBELL,
-        brand: String? = null
+        brand: String? = null,
+        lastWeight: Double? = null,
+        lastReps: Int? = null
     ) = ExerciseWithMeta(
         exercise = Exercise(
             id = id,
@@ -56,8 +58,8 @@ class ExerciseLibraryViewModelTest {
             equipment = equipment,
             brand = brand
         ),
-        lastWeight = null,
-        lastReps = null
+        lastWeight = lastWeight,
+        lastReps = lastReps
     )
 
     private fun setUp(
@@ -373,4 +375,34 @@ class ExerciseLibraryViewModelTest {
                 viewModel.uiState.value.groupedExercises.keys.toList()
             )
         }
+
+    // ── e1RM-badge (L49) ────────────────────────────────────────────
+
+    @Test
+    fun `the last set yields an e1RM keyed by exercise id`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Bench Press", lastWeight = 100.0, lastReps = 5)))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        val e1Rm = viewModel.uiState.value.e1RmByExerciseId[1L]
+        assertEquals(120.0, e1Rm!!, 0.05)
+    }
+
+    @Test
+    fun `an exercise without a logged set has no e1RM badge value`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Bench Press")))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.e1RmByExerciseId.isEmpty())
+    }
+
+    @Test
+    fun `a set beyond the reliable rep ceiling has no e1RM badge value`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Bench Press", lastWeight = 60.0, lastReps = 15)))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.e1RmByExerciseId.isEmpty())
+    }
 }
