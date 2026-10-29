@@ -60,7 +60,7 @@ class BackupRepositoryTest {
         override fun wallClockMs(): Long = now
     }
 
-    private val APP_DB_VERSION = 41
+    private val APP_DB_VERSION = 42
 
     @Before
     fun setUp() {

@@ -277,7 +277,7 @@ class ProgramDaoTest {
     }
 
     @Test
-    fun `saving the slot from the program builder clears the marker`() = runTest {
+    fun `a program save that carries the marker keeps it in the stored slot`() = runTest {
         val (programId, dayId, slotId) = slotWithWeight(80.0)
         dao.updateSlotWeightFromWorkout(slotId, 82.5)
 
@@ -288,12 +288,12 @@ class ProgramDaoTest {
                     listOf(
                         ExerciseSlot(
                             id = slotId, workoutDayId = dayId, exerciseId = 1L, orderIndex = 0,
-                            targetWeight = 82.5
+                            targetWeight = 82.5, previousTargetWeight = 80.0
                         )
                     )
             )
         )
 
-        assertNull(dao.getSlotById(slotId)!!.previousTargetWeight)
+        assertEquals(80.0, dao.getSlotById(slotId)!!.previousTargetWeight!!, 0.0)
     }
 }

@@ -162,8 +162,10 @@ data class ExerciseSlotDraft(
     val notes: String? = null,
     val preferredIncrementKg: Float = 2.5f,
     val primaryMuscles: List<MuscleGroup> = emptyList(),
-    /** Set only by a finished session; the save drops it, so a builder edit clears the marker. */
-    val previousTargetWeight: Double? = null
+    /** Set only by a finished session; a save keeps it unless this slot's weight was edited. */
+    val previousTargetWeight: Double? = null,
+    /** The slot weight as loaded; the baseline that tells a weight edit from an untouched slot. */
+    val loadedTargetWeight: Double? = null
 )
 
 internal fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
@@ -282,6 +284,12 @@ internal fun ExerciseSlotDraft.toExerciseSlot(
     }
 
     val slotIdToSave = if (id < 0) 0L else id
+    val savedWeight = weight.toDoubleOrNull()
+    val weightUnchanged = if (savedWeight == null || loadedTargetWeight == null) {
+        savedWeight == null && loadedTargetWeight == null
+    } else {
+        kotlin.math.abs(savedWeight - loadedTargetWeight) < 1e-9
+    }
 
     return ExerciseSlot(
         id = slotIdToSave,
@@ -291,10 +299,12 @@ internal fun ExerciseSlotDraft.toExerciseSlot(
         targetSets = sets.toIntOrNull() ?: 3,
         targetReps = reps.toIntOrNull() ?: strategyReps ?: 8,
         targetRpe = rpe.toFloatOrNull() ?: strategyRpe ?: 8.0f,
-        targetWeight = weight.toDoubleOrNull(),
+        targetWeight = savedWeight,
         notes = notes?.takeIf { it.isNotBlank() },
         progressionStrategyJson = jsonToSave,
-        progressionPreset = progressionPreset.name
+        progressionPreset = progressionPreset.name,
+        // Only an edit of this slot's own weight clears the marker; any other save keeps it.
+        previousTargetWeight = previousTargetWeight.takeIf { weightUnchanged }
     )
 }
 
@@ -325,7 +335,8 @@ internal fun buildDayDrafts(
             notes = slot.notes,
             preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
             primaryMuscles = exercise?.primaryMuscles ?: emptyList(),
-            previousTargetWeight = slot.previousTargetWeight
+            previousTargetWeight = slot.previousTargetWeight,
+            loadedTargetWeight = slot.targetWeight
         )
     }
     WorkoutDayDraft(

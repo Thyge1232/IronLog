@@ -892,8 +892,8 @@ class LoggingRepositoryTest {
         coEvery {
             workoutDao.updateNextSessionTargets(2L, 90.0, 8, 8.0f, 0, any())
         } coAnswers { if (!inTransaction) writesOutside += "target 2" }
-        coEvery { programDao.updateSlotWeightDirect(11L, 105.0) } coAnswers { if (!inTransaction) writesOutside += "slot 11" }
-        coEvery { programDao.updateSlotWeightDirect(12L, null) } coAnswers { if (!inTransaction) writesOutside += "slot 12" }
+        coEvery { programDao.updateSlotWeightFromWorkout(11L, 105.0) } coAnswers { if (!inTransaction) writesOutside += "slot 11" }
+        coEvery { programDao.updateSlotWeightFromWorkout(12L, null) } coAnswers { if (!inTransaction) writesOutside += "slot 12" }
 
         repository.completeWorkoutAndProgressTargets(
             workoutId = 42L,
@@ -924,8 +924,8 @@ class LoggingRepositoryTest {
         }
         coVerify(exactly = 1) { workoutDao.updateNextSessionTargets(1L, 105.0, 6, 7.5f, 1, any()) }
         coVerify(exactly = 1) { workoutDao.updateNextSessionTargets(2L, 90.0, 8, 8.0f, 0, any()) }
-        coVerify(exactly = 1) { programDao.updateSlotWeightDirect(11L, 105.0) }
-        coVerify(exactly = 1) { programDao.updateSlotWeightDirect(12L, null) }
+        coVerify(exactly = 1) { programDao.updateSlotWeightFromWorkout(11L, 105.0) }
+        coVerify(exactly = 1) { programDao.updateSlotWeightFromWorkout(12L, null) }
     }
 
     @Test

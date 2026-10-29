@@ -197,7 +197,7 @@ class ProgramBuilderCardTextTest {
     }
 
     @Test
-    fun `a stored marker loads into the draft and the builder save drops it`() {
+    fun `a stored marker survives a builder save, and only a weight edit of that slot clears it`() {
         val stored = com.example.mymenuapp.data.local.ProgramDao.WorkoutDayWithSlots(
             com.example.mymenuapp.data.models.WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0),
             listOf(
@@ -213,10 +213,19 @@ class ProgramBuilderCardTextTest {
             .first().exercises.first()
 
         assertEquals(80.0, draft.previousTargetWeight!!, 0.0)
-        val saved = draft.toExerciseSlot(
-            kotlinx.serialization.json.Json { ignoreUnknownKeys = true }, 0,
-            com.example.mymenuapp.domain.BlockType.ACCUMULATION, 1
-        )
-        assertNull(saved.previousTargetWeight)
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val block = com.example.mymenuapp.domain.BlockType.ACCUMULATION
+
+        // Untouched weight (other fields edited, or a plain autosave): the marker stays.
+        val untouched = draft.copy(reps = "10", notes = "tempo").toExerciseSlot(json, 0, block, 1)
+        assertEquals(80.0, untouched.previousTargetWeight!!, 0.0)
+        assertEquals(82.5, untouched.targetWeight!!, 0.0)
+
+        // Typing the same weight again is not an edit.
+        assertEquals(80.0, draft.copy(weight = "82.50").toExerciseSlot(json, 0, block, 1).previousTargetWeight!!, 0.0)
+
+        // A new weight for this slot clears the marker, as does clearing the field.
+        assertNull(draft.copy(weight = "85").toExerciseSlot(json, 0, block, 1).previousTargetWeight)
+        assertNull(draft.copy(weight = "").toExerciseSlot(json, 0, block, 1).previousTargetWeight)
     }
 }
