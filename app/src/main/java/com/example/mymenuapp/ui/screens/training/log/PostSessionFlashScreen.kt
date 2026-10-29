@@ -624,25 +624,27 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
         targets.forEachIndexed { index, target ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 VerdictIcon(verdict = target.verdict)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = target.exerciseName,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight(650),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2
-                    )
-                    VerdictLine(target = target)
-                }
+                // Name shrinks first, so the verdict and the weight stay whole.
+                Text(
+                    text = target.exerciseName,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight(650),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                VerdictLine(target = target)
                 Text(
                     text = "${formatWeight(target.weight)} kg",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(800)),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
             if (target.verdict == SessionVerdict.REGRESS && target.failureStreak >= 2) {
@@ -759,7 +761,12 @@ private fun VerdictLine(target: NextSessionTargetUi) {
 internal fun verdictLabel(target: NextSessionTargetUi): String = when (target.verdict) {
     SessionVerdict.PROGRESS -> "Progress"
     SessionVerdict.HOLD -> "Hold"
-    SessionVerdict.REGRESS -> "Reps short · ${failureStreakOrdinal(target.failureStreak)}"
+    // Only RpeAuto counts short sessions in a row, so a zero streak is DoubleProgression.
+    SessionVerdict.REGRESS -> if (target.failureStreak <= 0) {
+        "Reps short"
+    } else {
+        "Reps short · ${failureStreakOrdinal(target.failureStreak)}"
+    }
 }
 
 internal fun failureStreakOrdinal(streak: Int): String {

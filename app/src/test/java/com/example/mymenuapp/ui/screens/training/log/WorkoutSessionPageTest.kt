@@ -1423,6 +1423,7 @@ class WorkoutSessionPageTest {
         val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
         assertEquals(SessionVerdict.REGRESS, target.verdict)
         assertEquals("the card names the second short session", 2, target.failureStreak)
+        assertEquals("Reps short · 2nd", verdictLabel(target))
         assertEquals("the drop is one step", 97.5, target.weight, 0.001)
     }
 
@@ -1445,7 +1446,9 @@ class WorkoutSessionPageTest {
 
         val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
         assertEquals(SessionVerdict.REGRESS, target.verdict)
-        assertEquals("Reps short · 1st", verdictLabel(target))
+        assertEquals("DoubleProgression counts no streak", 0, target.failureStreak)
+        assertEquals("Reps short", verdictLabel(target))
+        assertFalse("no ordinal for a strategy without a streak", verdictLabel(target).contains("·"))
     }
 
     @Test
