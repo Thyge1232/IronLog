@@ -79,7 +79,7 @@ class WorkoutTimerServiceLifecycleTest {
     fun `losing audio focus stops the sound but not the rest`() {
         timerManager.startTimer(90)
         requestFocus()
-        val listener = shadowOf(audioManager).lastAudioFocusRequest.audioFocusRequest.onAudioFocusChangeListener
+        val listener = shadowOf(audioManager).lastAudioFocusRequest.listener
 
         listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS)
 
