@@ -18,4 +18,14 @@ object HardSetConstants {
     ): Boolean = isCompleted && (rpe ?: DEFAULT_RPE) >= RPE_THRESHOLD
 
     fun isHardSet(set: SetInput): Boolean = isHardSet(set.rpe, set.isCompleted)
+
+    /** A set below this share of the exercise's heaviest is a warm-up, not work. */
+    const val WARMUP_SHARE_OF_MAX = 0.4
+
+    /** Below this load the share rule cannot tell a warm-up from a working set. */
+    const val WARMUP_MAX_BELOW_KG = 15.0
+
+    /** True for a loaded set under [WARMUP_SHARE_OF_MAX] of [exerciseMaxKg]; bodyweight (0 kg) never is. */
+    fun isWarmup(weight: Double, exerciseMaxKg: Double): Boolean =
+        weight > 0.0 && exerciseMaxKg >= WARMUP_MAX_BELOW_KG && weight < exerciseMaxKg * WARMUP_SHARE_OF_MAX
 }

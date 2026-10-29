@@ -26,13 +26,14 @@ interface AnalyticsDao {
       AND pw.scheduledDate <= :endDate
       AND s.isCompleted = 1
       AND pe.isDeleted = 0
-      AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
+      AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1 OR pw.scheduledDate = :today)
     """
     )
     fun getCompletedSetsForPeriod(
         startDate: LocalDate,
         endDate: LocalDate,
-        legacyCutoff: LocalDate
+        legacyCutoff: LocalDate,
+        today: LocalDate
     ): Flow<List<SetForMuscleStats>>
 
 

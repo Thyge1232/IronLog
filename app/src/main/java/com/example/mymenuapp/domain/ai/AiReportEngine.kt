@@ -3,6 +3,7 @@ package com.example.mymenuapp.domain.ai
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -148,11 +149,8 @@ class AiReportEngine @Inject constructor(
         /** An exercise untrained this long drops out of the trend section. */
         const val TREND_RECENCY_DAYS = 21L
 
-        /** A set below this share of the exercise's heaviest is a warm-up, not work. */
-        const val WARMUP_SHARE_OF_MAX = 0.4
-
-        /** Below this load the share rule cannot tell a warm-up from a working set. */
-        const val WARMUP_MAX_BELOW_KG = 15.0
+        const val WARMUP_SHARE_OF_MAX = HardSetConstants.WARMUP_SHARE_OF_MAX
+        const val WARMUP_MAX_BELOW_KG = HardSetConstants.WARMUP_MAX_BELOW_KG
 
         /** Replaces an empty log for a session that only logged warm-ups. */
         const val NO_WORKING_SETS_LINE =

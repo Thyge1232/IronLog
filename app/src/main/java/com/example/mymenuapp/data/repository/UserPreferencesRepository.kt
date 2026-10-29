@@ -65,6 +65,8 @@ class UserPreferencesRepository @Inject constructor(
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
     private val FAVORITE_EXERCISES_KEY = stringSetPreferencesKey("favorite_exercises")
     private val VOLUME_COCKPIT_ENABLED_KEY = booleanPreferencesKey("volume_cockpit_enabled")
+    private val AI_IMPORT_UNDO_KEY = stringPreferencesKey("ai_import_undo_json")
+    private val DATA_SEEDED_KEY = booleanPreferencesKey("data_seeded")
 
     // IOException falls back to defaults for reads; exportSnapshot must not use this.
     private val prefsData: Flow<Preferences> = dataStore.data.catch { e ->
@@ -252,6 +254,34 @@ class UserPreferencesRepository @Inject constructor(
 
 
 
+
+    /** The last AI import's undo snapshot as JSON; null once undone, dismissed or never made. */
+    val aiImportUndoJson: Flow<String?> = prefsData.map { prefs -> prefs[AI_IMPORT_UNDO_KEY] }
+
+    suspend fun saveAiImportUndoJson(json: String) {
+        dataStore.edit { prefs -> prefs[AI_IMPORT_UNDO_KEY] = json }
+    }
+
+    suspend fun clearAiImportUndo() {
+        dataStore.edit { prefs -> prefs.remove(AI_IMPORT_UNDO_KEY) }
+    }
+
+    /** True once the first-run seed has run, so deleting a seeded program does not bring it back. */
+    suspend fun isDataSeeded(): Boolean = prefsData.first()[DATA_SEEDED_KEY] ?: false
+
+    suspend fun markDataSeeded() {
+        dataStore.edit { prefs -> prefs[DATA_SEEDED_KEY] = true }
+    }
+
+    private fun exerciseRestKey(exerciseId: Long) = intPreferencesKey("rest_seconds_exercise_$exerciseId")
+
+    /** Rest length chosen for one exercise; null falls back to the global [setRestTimerSeconds]. */
+    fun getExerciseRestSeconds(exerciseId: Long): Flow<Int?> =
+        prefsData.map { prefs -> prefs[exerciseRestKey(exerciseId)] }
+
+    suspend fun setExerciseRestSeconds(exerciseId: Long, seconds: Int) {
+        dataStore.edit { prefs -> prefs[exerciseRestKey(exerciseId)] = seconds.coerceIn(30, 600) }
+    }
 
     // AC3/AC4: clamped because a restored backup or an older build can be out of range.
     suspend fun setRestTimerSeconds(seconds: Int) {

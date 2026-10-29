@@ -164,4 +164,25 @@ class ProgramRepositoryTest {
 
         assertEquals(listOf(70L to listOf(700L), 71L to listOf(710L, 711L)), dayResults)
     }
+
+    @Test
+    fun `editing a slot's reps drops the carried-over reps, leaving other slots alone`() = runTest {
+        val repsChanged = ExerciseSlot(id = 11L, workoutDayId = 4L, exerciseId = 1L, orderIndex = 0, targetReps = 8)
+        val repsSame = ExerciseSlot(id = 12L, workoutDayId = 4L, exerciseId = 2L, orderIndex = 1, targetReps = 10)
+        coEvery { programDao.getProgramById(5L) } returns ProgramTemplate(id = 5L, name = "P")
+        coEvery { programDao.getDaysForProgramSync(5L) } returns listOf(WorkoutDayTemplate(id = 4L, programId = 5L, name = "Push", orderIndex = 0))
+        coEvery { programDao.getSlotsForDaySync(4L) } returns listOf(repsChanged, repsSame)
+        coEvery { programDao.updateFullProgram(any(), any()) } returns listOf(4L to listOf(11L, 12L))
+
+        repository.saveFullProgram(
+            ProgramTemplate(id = 5L, name = "P"),
+            listOf(
+                WorkoutDayTemplate(id = 4L, programId = 5L, name = "Push", orderIndex = 0) to
+                    listOf(repsChanged.copy(targetReps = 12), repsSame)
+            )
+        )
+
+        coVerify(exactly = 1) { workoutDao.clearNextSessionTargetReps(4L, 1L, any()) }
+        coVerify(exactly = 0) { workoutDao.clearNextSessionTargetReps(4L, 2L, any()) }
+    }
 }

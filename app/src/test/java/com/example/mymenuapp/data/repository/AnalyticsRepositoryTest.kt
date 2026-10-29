@@ -9,6 +9,7 @@ import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.workoutJoinRow
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -36,7 +37,13 @@ class AnalyticsRepositoryTest {
     private val workoutDao = mockk<WorkoutDao>(relaxed = true)
     private val db = mockk<AppDatabase>(relaxed = true)
     private val testDispatcher = UnconfinedTestDispatcher()
-    private val repository = AnalyticsRepository(analyticsDao, workoutDao, db, testDispatcher)
+    private val today = LocalDate.of(2026, 10, 29)
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long =
+            today.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+    private val repository = AnalyticsRepository(analyticsDao, workoutDao, db, testDispatcher, timeSource)
 
     @Before
     fun stubRoomTransactions() {
@@ -258,7 +265,7 @@ class AnalyticsRepositoryTest {
 
     @Test
     fun `a weigh-in on a future date is not written`() = runTest {
-        val future = LocalDate.now().plusDays(1)
+        val future = today.plusDays(1)
 
         repository.logBodyweight(future, 80.0)
 
@@ -307,6 +314,20 @@ class AnalyticsRepositoryTest {
         assertEquals(3L, exercises.single().exercise.exerciseId)
     }
 
+    // ── IL-136: IN-lists are chunked ──
+
+    @Test
+    fun `raw PR sets are fetched in chunks of at most 900 ids`() = runTest {
+        val ids = (1L..2000L).toList()
+        coEvery { analyticsDao.getRawPrSetsForExercises(any(), any()) } returns emptyList()
+
+        repository.getRawPrSetsForExercises(ids)
+
+        coVerify(exactly = 1) { analyticsDao.getRawPrSetsForExercises(ids.subList(0, 900), IMPORT_CUTOFF) }
+        coVerify(exactly = 1) { analyticsDao.getRawPrSetsForExercises(ids.subList(900, 1800), IMPORT_CUTOFF) }
+        coVerify(exactly = 1) { analyticsDao.getRawPrSetsForExercises(ids.subList(1800, 2000), IMPORT_CUTOFF) }
+    }
+
     // ── getMuscleVolume ──────────────────────────────────────────────
 
     @Test
@@ -314,7 +335,7 @@ class AnalyticsRepositoryTest {
         val weekStart = LocalDate.of(2026, 10, 19)
         val weekEnd = weekStart.plusDays(6)
         every {
-            analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd, IMPORT_CUTOFF)
+            analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd, IMPORT_CUTOFF, today)
         } returns flowOf(
             listOf(
             SetForMuscleStats(

@@ -24,6 +24,7 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationSession
 import com.example.mymenuapp.domain.RpeSample
 import com.example.mymenuapp.domain.Session1RMPoint
+import com.example.mymenuapp.domain.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Named
@@ -58,11 +60,18 @@ class AnalyticsRepository @Inject constructor(
     private val workoutDao: WorkoutDao,
     private val db: AppDatabase,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
+    private val timeSource: TimeSource,
 ) {
+
+    private fun today(): LocalDate =
+        java.time.Instant.ofEpochMilli(timeSource.wallClockMs()).atZone(ZoneId.systemDefault()).toLocalDate()
 
     private companion object {
         /** Same fallback as AnalyticsCalculator and AiReportEngine.resolveTargetRpe. */
         const val DEFAULT_TARGET_RPE = 8.0f
+
+        /** SQLite caps bound variables per statement (999 on older builds); IN lists stay below it. */
+        const val SQLITE_IN_CHUNK = 900
 
         /** `ignoreUnknownKeys`: a strategy written by a newer build must not take the whole
          *  RPE figure down with it. */
@@ -195,7 +204,7 @@ class AnalyticsRepository @Inject constructor(
         .sortedBy { it.date }
 
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
-        val startDate = LocalDate.now().minusWeeks(weeks.toLong())
+        val startDate = today().minusWeeks(weeks.toLong())
         return analyticsDao.getCompletedSetsSince(exerciseId, startDate, IMPORT_CUTOFF)
             .map { it.toSession1RMPoints() }.flowOn(ioDispatcher)
     }
@@ -234,7 +243,7 @@ class AnalyticsRepository @Inject constructor(
     suspend fun logBodyweight(date: LocalDate, weightKg: Double) {
         withContext(ioDispatcher) {
             // The sheet stops its date arrow at today; a direct call must not write the future either.
-            if (date.isAfter(LocalDate.now())) return@withContext
+            if (date.isAfter(today())) return@withContext
             db.withTransaction {
                 val existing = workoutDao.getAnyWorkoutForDate(date)
                 if (existing != null) {
@@ -270,7 +279,7 @@ class AnalyticsRepository @Inject constructor(
         weekEnd: LocalDate = weekStart.plusDays(6)
     ): Flow<List<MuscleVolumeStats>> {
         // 🔥 Eliminerer combine med allExercises. SQL JOIN'et håndterer relationen.
-        return analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd, IMPORT_CUTOFF).map { sets ->
+        return analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd, IMPORT_CUTOFF, today()).map { sets ->
             val accumulator = mutableMapOf<MuscleGroup, MuscleStatsAccumulator>()
 
             sets.forEach { set ->
@@ -317,6 +326,20 @@ class AnalyticsRepository @Inject constructor(
             analyticsDao.getAllUsedExerciseIds()
         }
 
+    private suspend fun extended1RMCandidates(
+        ids: List<Long>,
+        start: LocalDate,
+        end: LocalDate
+    ) = ids.chunked(SQLITE_IN_CHUNK).flatMap {
+        analyticsDao.getExtended1RMCandidates(
+            exerciseIds = it,
+            start = start,
+            end = end,
+            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING,
+            legacyCutoff = IMPORT_CUTOFF
+        )
+    }
+
     /** Best e1RM per day per exercise, recomputed from raw sets, for the AI export's strength
      *  trend. */
     suspend fun getExtended1RMTrendData(
@@ -324,13 +347,7 @@ class AnalyticsRepository @Inject constructor(
         start: LocalDate,
         end: LocalDate
     ): Map<Long, List<Pair<LocalDate, Double>>> = withContext(ioDispatcher) {
-        analyticsDao.getExtended1RMCandidates(
-            exerciseIds = exerciseIds.toList(),
-            start = start,
-            end = end,
-            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING,
-            legacyCutoff = IMPORT_CUTOFF
-        )
+        extended1RMCandidates(exerciseIds.toList(), start, end)
             .groupBy { it.exerciseId }
             .mapValues { (_, rows) ->
                 rows.groupBy { it.date }
@@ -350,13 +367,7 @@ class AnalyticsRepository @Inject constructor(
         val ids = analyticsDao.getAllUsedExerciseIds()
         if (ids.isEmpty()) return@withContext emptyList()
 
-        analyticsDao.getExtended1RMCandidates(
-            exerciseIds = ids,
-            start = LocalDate.of(2000, 1, 1),
-            end = LocalDate.now(),
-            repCeiling = OneRMCalculator.E1RM_RELIABLE_REP_CEILING,
-            legacyCutoff = IMPORT_CUTOFF
-        ).map {
+        extended1RMCandidates(ids, LocalDate.of(2000, 1, 1), today()).map {
             PrCalculator.SetRow(
                 exerciseId = it.exerciseId,
                 date = it.date,
@@ -453,7 +464,9 @@ class AnalyticsRepository @Inject constructor(
     suspend fun getRawPrSetsForExercises(exerciseIds: List<Long>): List<RawPrSet> =
         withContext(ioDispatcher) {
             if (exerciseIds.isEmpty()) emptyList()
-            else analyticsDao.getRawPrSetsForExercises(exerciseIds, IMPORT_CUTOFF)
+            else exerciseIds.chunked(SQLITE_IN_CHUNK).flatMap {
+                analyticsDao.getRawPrSetsForExercises(it, IMPORT_CUTOFF)
+            }
         }
 
 }

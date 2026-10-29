@@ -38,10 +38,19 @@ class ProgramRepository @Inject constructor(
             if (storedId != null) {
                 // createdAt is the list's sort key; a save must not reorder the program.
                 val stored = programDao.getProgramById(storedId) ?: return@withTransaction null
-                storedId to programDao.updateFullProgram(
+                val oldReps = programDao.getDaysForProgramSync(storedId)
+                    .flatMap { programDao.getSlotsForDaySync(it.id) }
+                    .associate { it.id to it.targetReps }
+                val saved = programDao.updateFullProgram(
                     program.copy(createdAt = stored.createdAt),
                     daysWithSlots
                 )
+                // The last session's carried-over reps would otherwise outrank the edited slot.
+                daysWithSlots.forEach { (day, slots) ->
+                    slots.filter { it.id > 0 && oldReps[it.id]?.let { r -> r != it.targetReps } == true }
+                        .forEach { workoutDao.clearNextSessionTargetReps(day.id, it.exerciseId) }
+                }
+                storedId to saved
             } else {
                 insertProgram(program, daysWithSlots)
             }

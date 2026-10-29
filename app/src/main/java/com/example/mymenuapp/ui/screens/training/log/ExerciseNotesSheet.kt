@@ -67,7 +67,9 @@ fun ExerciseNotesSheet(
     exerciseId: Long,
     onDismiss: () -> Unit,
     onSaveNotes: (String?) -> Unit,
-    onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>
+    onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>,
+    /** Callers pass the TimeSource-derived date; the default only serves previews. */
+    today: LocalDate = LocalDate.now()
 ) {
     var notesText by rememberSaveable { mutableStateOf(initialNotes) }
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -236,7 +238,7 @@ fun ExerciseNotesSheet(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(historicalNotes, key = { it.first }) { (dateStr, noteStr) ->
-                                val weekTag = remember(dateStr) {
+                                val weekTag = remember(dateStr, today) {
                                     runCatching {
                                         LocalDate.parse(
                                             dateStr,
@@ -246,7 +248,6 @@ fun ExerciseNotesSheet(
                                             )
                                         )
                                     }.getOrNull()?.let { d ->
-                                        val today = LocalDate.now()
                                         val thisWeekStart = today.with(DayOfWeek.MONDAY)
                                         val lastWeekStart = thisWeekStart.minusWeeks(1)
                                         when {
