@@ -146,6 +146,15 @@ internal fun ProgressionStrategySheet(
                     )
                 }
             }
+        },
+        footer = {
+            Text(
+                "Changes save as you pick.",
+                style = IronLogSheetSubtitle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f)
+            )
         }
     ) {
         val scrollState = rememberScrollState()
@@ -181,15 +190,6 @@ internal fun ProgressionStrategySheet(
                 onRangeChange = onDoubleProgressionRange,
                 onPick = selectOrConfirm,
                 onOpenCustom = onOpenCustom
-            )
-            Text(
-                "Changes save as you pick.",
-                style = IronLogSheetSubtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 8.dp)
             )
             if (pendingOverwrite != null) {
                 IronLogConfirmDialog(

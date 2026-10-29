@@ -99,6 +99,13 @@ class AiExportExercisePickerSheetTest {
     }
 
     @Test
+    fun `header names where the selection is used instead of counting`() {
+        setSheet()
+
+        compose.onNodeWithText("Shown in the Strength Trend section").assertIsDisplayed()
+    }
+
+    @Test
     fun `clear all is the only destructive tinted action in the sheet`() {
         val source = generateSequence(File("").absoluteFile) { it.parentFile }
             .map { File(it, SOURCE_PATH) }
