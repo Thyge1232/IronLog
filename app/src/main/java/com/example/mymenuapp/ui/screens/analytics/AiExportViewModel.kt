@@ -128,6 +128,7 @@ class AiExportViewModel @Inject constructor(
     private var cachedSplitProgramId: Long? = null
 
     fun onOpenInGeminiClicked() = guardPrivacy {
+        refreshForExport(rebuildPrompt = true)
         val prompt = _uiState.value.generatedPrompt
         _events.trySend(ExportEvent.CopyAndOpenGemini(prompt))
     }
@@ -319,23 +320,9 @@ class AiExportViewModel @Inject constructor(
             _uiState.update { it.copy(isGenerating = true) }
             try {
                 delay(300)
-                val currentState = _uiState.value
-                if (currentState.workouts.isNotEmpty()) {
-                    val extendedDataSnapshot = latestExtendedTrendData
-                    val (prompt, tokens) = promptEngine.generatePrompt(
-                        workouts = currentState.workouts,
-                        config = currentState.config,
-                        activeProgram = currentState.activeProgramContext,
-                        weeklyVolume = currentState.weeklyVolumeSummary,
-                        extendedTrendData = extendedDataSnapshot,
-                        muscleTargets = currentState.muscleTargets,
-                        baselineTargets = currentState.baselineTargets
-                    )
-                    _uiState.update { it.copy(generatedPrompt = prompt, tokenCount = tokens) }
-                    writePromptToCache(prompt)
-                } else {
-                    _uiState.update { it.copy(generatedPrompt = "", tokenCount = 0) }
-                }
+                val (prompt, tokens) = buildPrompt()
+                _uiState.update { it.copy(generatedPrompt = prompt, tokenCount = tokens) }
+                writePromptToCache(prompt)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -347,13 +334,31 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
+    /** The prompt for the state as it is now; empty when there is nothing to export. */
+    private fun buildPrompt(): Pair<String, Int> {
+        val state = _uiState.value
+        if (state.workouts.isEmpty()) return "" to 0
+        return promptEngine.generatePrompt(
+            workouts = state.workouts,
+            config = state.config,
+            activeProgram = state.activeProgramContext,
+            weeklyVolume = state.weeklyVolumeSummary,
+            extendedTrendData = latestExtendedTrendData,
+            muscleTargets = state.muscleTargets,
+            baselineTargets = state.baselineTargets,
+            today = today(),
+        )
+    }
+
     fun onSharePromptClicked() = guardPrivacy {
+        refreshForExport(rebuildPrompt = true)
         val prompt = _uiState.value.generatedPrompt
         _events.trySend(ExportEvent.SharePrompt(prompt))
     }
 
     /** The primary CTA copies a lifter's training history out of the app, so it goes through the same gate. */
     fun onCopyPromptClicked() = guardPrivacy {
+        refreshForExport(rebuildPrompt = true)
         val prompt = _uiState.value.generatedPrompt
         if (prompt.isBlank()) return@guardPrivacy
         copyPromptToClipboard(context, prompt)
@@ -361,12 +366,14 @@ class AiExportViewModel @Inject constructor(
     }
 
     fun onOpenInChatGptClicked() = guardPrivacy {
+        refreshForExport(rebuildPrompt = true)
         val prompt = _uiState.value.generatedPrompt
         _events.trySend(ExportEvent.CopyAndOpenChatGpt(prompt))
     }
 
 
     fun onShareCsvClicked() = guardPrivacy {
+        refreshForExport(rebuildPrompt = false)
         _uiState.update { it.copy(isLoading = true) }
         try {
             val config = _uiState.value.config
@@ -407,11 +414,11 @@ class AiExportViewModel @Inject constructor(
             .atZone(ZoneId.systemDefault())
             .toLocalDate()
 
-    /** The screen is resumed, so `today` and the period chips must not stay on yesterday. */
-    fun refreshToday() {
+    /** Re-reads the clock when an export runs, not only on resume; true when the day moved. */
+    fun refreshToday(): Boolean {
         val state = _uiState.value
         val now = today()
-        if (now == state.today) return
+        if (now == state.today) return false
         // The chips are relative to `today`: a preset must stay selected instead of silently
         // turning into a custom window. A custom window keeps the dates the lifter picked.
         val movedRange = state.config.dateRange
@@ -423,6 +430,16 @@ class AiExportViewModel @Inject constructor(
                 config = if (movedRange != null) it.config.copy(dateRange = movedRange) else it.config
             )
         }
+        return true
+    }
+
+    /** The day and prompt are recomputed when the export runs, not only when the screen opened. */
+    private suspend fun refreshForExport(rebuildPrompt: Boolean) {
+        refreshToday()
+        if (!rebuildPrompt || _uiState.value.workouts.isEmpty()) return
+        val (prompt, tokens) = withContext(defaultDispatcher) { buildPrompt() }
+        _uiState.update { it.copy(generatedPrompt = prompt, tokenCount = tokens) }
+        writePromptToCache(prompt)
     }
 
     private fun getDefaultDateRange(): Pair<LocalDate, LocalDate> {
