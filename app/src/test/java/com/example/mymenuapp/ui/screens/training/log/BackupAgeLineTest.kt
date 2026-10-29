@@ -69,6 +69,6 @@ class BackupAgeLineTest {
     fun `never backed up reads as a warning, not as a deletion error`() {
         show(lastBackupAt = null)
 
-        compose.onNodeWithText("No backup taken").assertIsDisplayed()
+        compose.onNodeWithText("No backup yet").assertIsDisplayed()
     }
 }

@@ -142,6 +142,9 @@ internal fun backupSizeLabel(bytes: Long?): String = when {
 private const val BACKUP_COVERAGE =
     "Included: workouts, sets, programs, exercises, muscle targets and your settings."
 
+private const val RESTORE_REPLACES =
+    "All workouts, programs, exercises, muscle targets and settings on this phone are replaced"
+
 private data class PendingRestore(
     val uri: Uri,
     val fileName: String,
@@ -298,25 +301,14 @@ fun BackupScreen(
                 title = "Restore",
                 subtitle = "Replaces all data on this phone"
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Lucide.TriangleAlert,
-                        contentDescription = null,
-                        tint = WarningIndicator,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "Overwrites your current data",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = WarningIndicator
-                    )
-                }
                 Text(
-                    text = "A copy of the current data is saved before anything is replaced. Settings are restored with your data.",
+                    text = "Overwrites your current data, including settings and muscle targets",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = WarningIndicator
+                )
+                Text(
+                    text = "A copy of the current data is saved before anything is replaced.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -398,7 +390,7 @@ internal fun RestoreConfirmDialog(
     }
     IronLogConfirmDialog(
         title = "Restore from file?",
-        body = "$source\n\nAll workouts, programs and exercises on this phone are replaced with the data in the backup file. A copy of the current data is saved first.",
+        body = "$source\n\n$RESTORE_REPLACES with the data in the backup file. A copy of the current data is saved first.",
         confirmLabel = "Restore",
         icon = Lucide.TriangleAlert,
         onConfirm = onConfirm,
@@ -414,7 +406,7 @@ internal fun PreRestoreConfirmDialog(
 ) {
     IronLogConfirmDialog(
         title = "Restore this copy?",
-        body = "All workouts, programs and exercises on this phone are replaced by the copy from $timeLabel. A copy of the current data is saved first.",
+        body = "$RESTORE_REPLACES by the copy from $timeLabel. A copy of the current data is saved first.",
         confirmLabel = "Restore copy",
         icon = Lucide.TriangleAlert,
         onConfirm = onConfirm,
@@ -428,6 +420,7 @@ private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long)
     val age = backupAge(lastBackupAt, nowMillis)
     val valueColor = when (age) {
         BackupAge.RECENT -> MaterialTheme.colorScheme.onSurface
+        BackupAge.CRITICAL -> MaterialTheme.colorScheme.error
         else -> WarningIndicator
     }
     Row(
@@ -514,7 +507,8 @@ private fun BackupCard(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = subtitle,

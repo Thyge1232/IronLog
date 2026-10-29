@@ -15,7 +15,7 @@ class BackupAgeTest {
 
     @Test
     fun `never backed up is its own step, not the oldest one`() {
-        // NEVER and CRITICAL render the same colour but not the same sentence: "No backup taken"
+        // NEVER and CRITICAL render the same colour but not the same sentence: "No backup yet"
         // is a different fact from "Last backup 200 days ago", and only one of them can be fixed
         // by remembering when you last did it.
         assertEquals(BackupAge.NEVER, backupAge(null, now))
@@ -61,5 +61,13 @@ class BackupAgeTest {
     fun `the day count floors, so 47 hours is one day`() {
         // A backup taken late yesterday evening must not read as two days old this morning.
         assertEquals(1L, backupAgeDays(now - (2 * day - 3_600_000L), now))
+    }
+
+    @Test
+    fun `the age line uses the same words as Settings and Backup`() {
+        assertEquals("No backup yet", backupAgeMessage(null, now))
+        assertEquals("Last backup 14 days ago · due soon", backupAgeMessage(now - 14 * day, now))
+        assertEquals("Last backup 30 days ago · overdue", backupAgeMessage(now - 30 * day, now))
+        assertEquals("Last backup 90 days ago · critical", backupAgeMessage(now - 90 * day, now))
     }
 }

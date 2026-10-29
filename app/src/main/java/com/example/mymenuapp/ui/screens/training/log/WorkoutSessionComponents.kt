@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.screens.backup.backupAgeLabel
+import com.example.mymenuapp.ui.screens.backup.backupStatusLabel
 import com.example.mymenuapp.ui.theme.EmptyStatePadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TextBlue
@@ -126,17 +128,13 @@ internal fun backupAge(lastBackupAt: Long?, nowMillis: Long): BackupAge {
     }
 }
 
-/** Alderslinjens tekst; OVERDUE og CRITICAL har hvert sit ord (R4:LOGIC-020b). */
+/** Alderslinjens tekst; ordene kommer fra `backupAgeLabel`/`backupStatusLabel`, som Settings og Backup også bruger. */
 internal fun backupAgeMessage(lastBackupAt: Long?, nowMillis: Long): String {
-    if (lastBackupAt == null) return "No backup taken"
-    val age = backupAge(lastBackupAt, nowMillis)
-    val days = backupAgeDays(lastBackupAt, nowMillis)
-    return when (age) {
-        BackupAge.RECENT -> "Last backup today"
-        BackupAge.DUE -> "Last backup $days days ago · due soon"
-        BackupAge.OVERDUE -> "Last backup $days days ago · overdue"
-        BackupAge.NEVER, BackupAge.CRITICAL -> "Last backup $days days ago · critical"
-    }
+    if (lastBackupAt == null) return backupAgeLabel(null, nowMillis)
+    if (backupAge(lastBackupAt, nowMillis) == BackupAge.RECENT) return "Last backup today"
+    val ago = backupAgeLabel(lastBackupAt, nowMillis)
+    val status = backupStatusLabel(lastBackupAt, nowMillis).lowercase(java.util.Locale.ENGLISH)
+    return "Last backup $ago · $status"
 }
 
 /** Post-session backup statuslinje under eksportknapperne. */
@@ -157,6 +155,7 @@ internal fun BackupAgeLine(
     val color = when {
         justBackedUp -> MaterialTheme.colorScheme.onTertiaryContainer
         age == BackupAge.DUE -> MaterialTheme.colorScheme.onSurfaceVariant
+        age == BackupAge.CRITICAL -> MaterialTheme.colorScheme.error
         else -> WarningIndicator
     }
     Row(
