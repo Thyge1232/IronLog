@@ -86,6 +86,7 @@ internal fun ExerciseSlotCard(
     onSaveNotes: (String?) -> Unit,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>,
     onFetchNextSessionReps: suspend (Long) -> Int? = { null },
+    onFetchNextSessionRpe: suspend (Long) -> Float? = { null },
     isActive: Boolean = false,
     index: Int = 0,
     count: Int = 1,
@@ -94,6 +95,13 @@ internal fun ExerciseSlotCard(
     var showEditSheet by rememberSaveable { mutableStateOf(false) }
     var showStrategySheet by rememberSaveable { mutableStateOf(false) }
     var showCustomConfig by rememberSaveable { mutableStateOf(false) }
+    var returnToEdit by rememberSaveable { mutableStateOf(false) }
+    val reopenEditSheet = {
+        if (returnToEdit) {
+            returnToEdit = false
+            showEditSheet = true
+        }
+    }
     var showSetsInfo by rememberSaveable { mutableStateOf(false) }
     var showNotesSheet by rememberSaveable { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
@@ -218,6 +226,7 @@ internal fun ExerciseSlotCard(
             blockLabel = blockLabel,
             backoffStrategy = backoffStrategy,
             onFetchNextSessionReps = onFetchNextSessionReps,
+            onFetchNextSessionRpe = onFetchNextSessionRpe,
             onDismiss = { showEditSheet = false },
             onCellTap = { field ->
                 showEditSheet = false
@@ -227,6 +236,7 @@ internal fun ExerciseSlotCard(
             onShowSetsInfo = { showSetsInfo = true },
             onEditPreset = {
                 showEditSheet = false
+                returnToEdit = true
                 showStrategySheet = true
             },
             onEditNotes = {
@@ -260,14 +270,20 @@ internal fun ExerciseSlotCard(
             maxReps = doubleMaxReps,
             onDoubleProgressionRange = onSetDoubleProgressionRange,
             onSelectPreset = { preset ->
-                if (preset != ProgressionPreset.DOUBLE_PROGRESSION) showStrategySheet = false
+                if (preset != ProgressionPreset.DOUBLE_PROGRESSION) {
+                    showStrategySheet = false
+                    reopenEditSheet()
+                }
                 onUpdatePreset(preset)
             },
             onOpenCustom = {
                 showStrategySheet = false
                 showCustomConfig = true
             },
-            onDismiss = { showStrategySheet = false }
+            onDismiss = {
+                showStrategySheet = false
+                reopenEditSheet()
+            }
         )
     }
     if (showCustomConfig) {
@@ -276,9 +292,13 @@ internal fun ExerciseSlotCard(
             initialJson = slot.progressionStrategyJson,
             slot = slot,
             dayName = dayName,
-            onDismiss = { showCustomConfig = false },
+            onDismiss = {
+                showCustomConfig = false
+                reopenEditSheet()
+            },
             onSave = { json, rpe, reps, increment ->
                 showCustomConfig = false
+                reopenEditSheet()
                 onSaveCustom(json, rpe, reps, increment)
             }
         )
@@ -334,6 +354,7 @@ private fun ExerciseSlotEditSheet(
     blockLabel: String?,
     backoffStrategy: ProgressionStrategy.RpeAuto?,
     onFetchNextSessionReps: suspend (Long) -> Int?,
+    onFetchNextSessionRpe: suspend (Long) -> Float?,
     onDismiss: () -> Unit,
     onCellTap: (SlotField) -> Unit,
     onSwipeStep: (SlotField, Int) -> Unit,
@@ -344,8 +365,10 @@ private fun ExerciseSlotEditSheet(
 ) {
     val haptic = LocalHapticFeedback.current
     var nextSessionReps by remember(slot.id) { mutableStateOf<Int?>(null) }
+    var nextSessionRpe by remember(slot.id) { mutableStateOf<Float?>(null) }
     LaunchedEffect(slot.id) {
         nextSessionReps = onFetchNextSessionReps(slot.id)
+        nextSessionRpe = onFetchNextSessionRpe(slot.id)
     }
     val topWeight = remember(slot.weight) { slot.weight.toDoubleOrNull()?.takeIf { it > 0.0 } }
     val previewBackoffs = remember(backoffStrategy, topWeight, slot.rpe) {
@@ -361,7 +384,9 @@ private fun ExerciseSlotEditSheet(
     }
     val backoffCount = previewBackoffs.size.takeIf { it > 0 } ?: backoffStrategy?.backoffSetCount
     val setsLocked = backoffStrategy != null
-    val lockedSetsValue = backoffCount?.let { backoffSetsText(slot.reps, it) } ?: slot.sets
+    // Reps-feltet redigerer slottet; Sets-linjen og previewen viser det, loggen starter med.
+    val displayReps = nextSessionReps?.toString() ?: slot.reps
+    val lockedSetsValue = backoffCount?.let { backoffSetsText(displayReps, it) } ?: slot.sets
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -455,9 +480,7 @@ private fun ExerciseSlotEditSheet(
             }
             if (setsLocked && backoffCount != null && backoffCount > 0) {
                 Text(
-                    text = "Sets follow the block (${blockLabel ?: "the block"}): " +
-                        (if (backoffCount == 1) "1 back-off" else "$backoffCount back-offs") +
-                        ". Change Progression to Manual to set them yourself.",
+                    text = setsFollowText(slot.progressionPreset, blockLabel, backoffCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -481,8 +504,10 @@ private fun ExerciseSlotEditSheet(
                             value = logTopSetLine(
                                 slot = slot,
                                 topWeight = topWeight,
-                                reps = nextSessionReps?.toString() ?: slot.reps
-                            )
+                                reps = displayReps,
+                                nextRpe = nextSessionRpe
+                            ),
+                            detail = if (nextSessionReps != null || nextSessionRpe != null) "From last session" else null
                         )
                         PreviewRow(
                             label = "Back-offs",
@@ -557,22 +582,39 @@ private fun ProgressionButton(preset: ProgressionPreset, onClick: () -> Unit) {
 internal fun backoffSetsText(reps: String, backoffCount: Int): String =
     "1 × $reps + $backoffCount back-off"
 
-private fun logTopSetLine(slot: ExerciseSlotDraft, topWeight: Double, reps: String): String = buildString {
-    append("1 × $reps")
-    val rpe = formatRpeText(slot.rpe)
-    if (rpe.isNotBlank()) append(" $rpe")
-    append(" · ${formatWeight(topWeight)} kg")
-}
+/** Loggen starter med næste pas' RPE, når den findes, ellers slottets (som LoggingRepository, #76). */
+internal fun logTopSetLine(slot: ExerciseSlotDraft, topWeight: Double, reps: String, nextRpe: Float? = null): String =
+    buildString {
+        append("1 × $reps")
+        val rpe = nextRpe?.takeIf { it > 0f }?.let { formatRpeTarget(it) } ?: formatRpeText(slot.rpe)
+        if (rpe.isNotBlank()) append(" $rpe")
+        append(" · ${formatWeight(topWeight)} kg")
+    }
 
 /** Shared by both previews: computed kg on the 0,1 kg step with no bare ".0", as the board shows "85 kg". */
 internal fun logBackoffLine(backoff: ProgressionEngine.BackoffMetrics, count: Int): String =
-    "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · " +
-        "${formatComputedKg(backoff.weight).trimEnd('0').trimEnd('.')} kg"
+    "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${trimmedKg(backoff.weight)} kg"
 
-/** Procentresultatet før trinnet: 85% af 102.5 = 87.1, rundet ned til visnings-trinnet på 0,1 kg. */
-internal fun backoffPercentLine(topWeight: Double, percentage: Float): String =
-    "${formatPercent(percentage * 100)} → " +
-        "${formatComputedKg(ProgressionEngine.floorToIncrement(topWeight * percentage, 0.1f))}, rounded down"
+/** Procentresultatet før trinnet: 85% af 102.5 = 87.1; ", rounded down" kun når trinnet på 0,1 kg ændrer vægten. */
+internal fun backoffPercentLine(topWeight: Double, percentage: Float): String {
+    val raw = topWeight * percentage
+    val floored = ProgressionEngine.floorToIncrement(raw, 0.1f)
+    val rounded = raw - floored > 0.0005
+    return "${formatPercent(percentage * 100)} → ${trimmedKg(floored)}" + if (rounded) ", rounded down" else ""
+}
+
+private fun trimmedKg(kg: Double): String = formatComputedKg(kg).trimEnd('0').trimEnd('.')
+
+/** Sets-forklaringen under felterne; "the block" nævnes kun ved BLOCK_DEFAULT (#93.3). */
+internal fun setsFollowText(preset: ProgressionPreset, blockLabel: String?, backoffCount: Int): String {
+    val follow = if (preset == ProgressionPreset.BLOCK_DEFAULT) {
+        "Sets follow the block" + blockLabel?.let { " ($it)" }.orEmpty()
+    } else {
+        "Sets follow the progression"
+    }
+    val backoffs = if (backoffCount == 1) "1 back-off" else "$backoffCount back-offs"
+    return "$follow: $backoffs. Change Progression to Manual to set them yourself."
+}
 
 internal fun prescriptionText(slot: ExerciseSlotDraft, backoffCount: Int?): String {
     val sets = if (backoffCount != null) backoffSetsText(slot.reps, backoffCount)
