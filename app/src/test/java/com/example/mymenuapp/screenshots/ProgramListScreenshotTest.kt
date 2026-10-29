@@ -180,17 +180,17 @@ class ProgramListScreenshotTest {
     }
 
     @Test
-    fun `program list summarises the days in one line`() {
+    fun `program list has no per-day summary line`() {
         render(dark = false, state = populatedState)
 
         compose.onAllNodesWithText("Upper Heavy").assertCountEquals(0)
         compose.onAllNodesWithText("Push 1").assertCountEquals(0)
-        compose.onNodeWithText("4 days ·\u00A0next\u00A0Upper Heavy +3").assertExists()
-        compose.onNodeWithText("6 days ·\u00A0next\u00A0Push 1 +5").assertExists()
+        compose.onAllNodesWithText("4 days ·\u00A0next\u00A0Upper Heavy +3").assertCountEquals(0)
+        compose.onAllNodesWithText("6 days ·\u00A0next\u00A0Push 1 +5").assertCountEquals(0)
     }
 
     @Test
-    fun `program list shows a single day without a plus count`() {
+    fun `program list shows no day summary for a single day either`() {
         render(
             dark = false,
             state = TrainingProgramListUiState(
@@ -201,7 +201,7 @@ class ProgramListScreenshotTest {
             )
         )
 
-        compose.onNodeWithText("1 day ·\u00A0next\u00A0Upper Heavy").assertExists()
+        compose.onAllNodesWithText("1 day ·\u00A0next\u00A0Upper Heavy").assertCountEquals(0)
     }
 
     /** Formatet låses i `TrainingProgramListMetaTest`; her bevises blokbinding pr. kort og ingen "Week N of M". */
