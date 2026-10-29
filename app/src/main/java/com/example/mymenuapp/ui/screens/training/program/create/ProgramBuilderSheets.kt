@@ -389,64 +389,77 @@ private fun FixedSchemeGroup(
 ) {
     val haptic = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        FixedSchemeRow(
-            title = "Double progression",
-            description = "Reps $minReps–$maxReps · add weight at the top",
-            selected = currentPreset == ProgressionPreset.DOUBLE_PROGRESSION,
-            onClick = {
-                haptic.perform(TouchRole.TICK)
-                onPick(ProgressionPreset.DOUBLE_PROGRESSION)
-            },
-            content = if (currentPreset == ProgressionPreset.DOUBLE_PROGRESSION) {
-                {
-                    // To kort à 2×48dp knapper kan ikke dele 360dp; stablet får hvert kort 276dp.
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 32.dp, end = 12.dp, bottom = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+        PICKER_PRESETS
+            .filter { it != ProgressionPreset.BLOCK_DEFAULT }
+            .forEach { preset ->
+                FixedSchemeRow(
+                    title = preset.pickerRowTitle(),
+                    description = preset.pickerRowDescription(),
+                    selected = currentPreset.pickerChoice() == preset,
+                    onClick = if (preset == ProgressionPreset.CUSTOM) {
+                        onOpenCustom
+                    } else {
+                        {
+                            haptic.perform(TouchRole.TICK)
+                            onPick(preset)
+                        }
+                    },
+                    showChevron = preset == ProgressionPreset.CUSTOM,
+                    content = if (preset == ProgressionPreset.CUSTOM &&
+                        currentPreset == ProgressionPreset.DOUBLE_PROGRESSION
                     ) {
-                        IndustrialStepperCard(
-                            label = "Min reps",
-                            value = minReps.toString(),
-                            onDecrease = { onRangeChange(minReps - 1, maxReps) },
-                            onIncrease = { onRangeChange(minReps + 1, maxReps) },
-                            modifier = Modifier.fillMaxWidth(),
-                            decreaseEnabled = minReps > 1,
-                            increaseEnabled = minReps < maxReps
-                        )
-                        IndustrialStepperCard(
-                            label = "Max reps",
-                            value = maxReps.toString(),
-                            onDecrease = { onRangeChange(minReps, maxReps - 1) },
-                            onIncrease = { onRangeChange(minReps, maxReps + 1) },
-                            modifier = Modifier.fillMaxWidth(),
-                            decreaseEnabled = maxReps > minReps,
-                            increaseEnabled = maxReps < 30
-                        )
+                        {
+                            // To kort à 2×48dp knapper kan ikke dele 360dp; stablet får hvert kort 276dp.
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 32.dp, end = 12.dp, bottom = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                IndustrialStepperCard(
+                                    label = "Min reps",
+                                    value = minReps.toString(),
+                                    onDecrease = { onRangeChange(minReps - 1, maxReps) },
+                                    onIncrease = { onRangeChange(minReps + 1, maxReps) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    decreaseEnabled = minReps > 1,
+                                    increaseEnabled = minReps < maxReps
+                                )
+                                IndustrialStepperCard(
+                                    label = "Max reps",
+                                    value = maxReps.toString(),
+                                    onDecrease = { onRangeChange(minReps, maxReps - 1) },
+                                    onIncrease = { onRangeChange(minReps, maxReps + 1) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    decreaseEnabled = maxReps > minReps,
+                                    increaseEnabled = maxReps < 30
+                                )
+                            }
+                        }
+                    } else {
+                        null
                     }
-                }
-            } else {
-                null
+                )
             }
-        )
-        FixedSchemeRow(
-            title = "Manual",
-            description = "Fixed weight and reps · no automatic change",
-            selected = currentPreset == ProgressionPreset.NONE,
-            onClick = {
-                haptic.perform(TouchRole.TICK)
-                onPick(ProgressionPreset.NONE)
-            }
-        )
-        FixedSchemeRow(
-            title = "Custom…",
-            description = "Your own RPE, reps and back-offs",
-            selected = currentPreset.pickerChoice() == ProgressionPreset.CUSTOM,
-            onClick = onOpenCustom,
-            showChevron = true
-        )
     }
+}
+
+private fun ProgressionPreset.pickerRowTitle(): String = when (this) {
+    ProgressionPreset.STRAIGHT_SETS -> "Straight sets"
+    ProgressionPreset.NONE -> "Manual"
+    ProgressionPreset.CUSTOM -> "Custom…"
+    ProgressionPreset.BLOCK_DEFAULT,
+    ProgressionPreset.HIT_STANDARD,
+    ProgressionPreset.DOUBLE_PROGRESSION -> tagLabel()
+}
+
+private fun ProgressionPreset.pickerRowDescription(): String = when (this) {
+    ProgressionPreset.STRAIGHT_SETS -> "Same weight on every set · no back-offs"
+    ProgressionPreset.NONE -> "Fixed weight and reps · no automatic change"
+    ProgressionPreset.CUSTOM -> "Your own RPE, reps and back-offs"
+    ProgressionPreset.BLOCK_DEFAULT,
+    ProgressionPreset.HIT_STANDARD,
+    ProgressionPreset.DOUBLE_PROGRESSION -> ""
 }
 
 @Composable

@@ -206,6 +206,7 @@ fun ProgramBuilderScreen(
         pendingRpeCustom = pendingRpeCustom,
         jsonParser = viewModel.jsonParser,
         snackbarHostState = snackbarHostState,
+        today = viewModel.today,
         actions = ProgramBuilderActions(
             onBack = leaveScreen,
             onUndo = viewModel::undo,
@@ -237,7 +238,7 @@ fun ProgramBuilderScreen(
             onFetchHistoryNotes = viewModel::getPreviousNotesForExercise,
             onFetchNextSessionReps = viewModel::getNextSessionRepsForSlot,
             onFetchNextSessionRpe = viewModel::getNextSessionRpeForSlot,
-            onActivateProgram = viewModel::activateProgram,
+            onActivateProgram = { viewModel.activateProgram(onActivateProgram) },
             onAddDay = viewModel::addDay,
             onPeriodizationDismiss = viewModel::onPeriodizationDismiss,
             onUpdatePeriodization = viewModel::updatePeriodization,
