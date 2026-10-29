@@ -133,6 +133,29 @@ class WorkoutFinishFlowTest {
     }
 
     @Test
+    fun `the unfinished-sets dialog says they do not count, without jargon`() {
+        showScreen(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, isCompleted = true),
+                            testSet(id = 1001L, setNumber = 2, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+
+        compose.onNodeWithText("1 set not logged").assertExists()
+        compose.onNodeWithText(
+            "Unfinished sets stay in the log but don't count toward this workout's totals."
+        ).assertExists()
+        compose.onAllNodesWithText("hard sets", substring = true).assertCountEquals(0)
+    }
+
+    @Test
     fun `cancelling the confirmation leaves the session active`() {
         every { viewModel.closeSurvey() } answers {
             uiMeta.value = uiMeta.value.copy(showSurvey = false)

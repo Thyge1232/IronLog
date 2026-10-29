@@ -153,6 +153,38 @@ class CustomNumpadTest {
     }
 
     @Test
+    fun `a weight over twice the best warns without hiding the typed value`() {
+        show(defaultConfig().copy(echoWarning = "Over 2× your best — check"))
+
+        compose.onNodeWithText("Over 2× your best — check").assertExists()
+        compose.onNodeWithText("102.5", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the warning ink keeps 4_5 to 1 on the pad surface in light mode`() =
+        assertWarningContrast(dark = false)
+
+    @Test
+    fun `the warning ink keeps 4_5 to 1 on the pad surface in dark mode`() =
+        assertWarningContrast(dark = true)
+
+    private fun assertWarningContrast(dark: Boolean) {
+        var ink: Color? = null
+        var surface: Color? = null
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                ink = numpadWarningColor()
+                surface = MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+        }
+        compose.waitForIdle()
+
+        val ratio = contrast(requireNotNull(ink), requireNotNull(surface))
+        assertTrue("warning ink measured $ratio:1", ratio >= 4.5)
+    }
+
+    @Test
     fun `standardhandlingerne er neutrale`() {
         show()
 

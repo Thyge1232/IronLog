@@ -37,12 +37,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.Delete
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.ControlOutline
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetShape
+import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import com.example.mymenuapp.ui.theme.signalPalette
 
 /** UI2-#13: tastens rolle, ikke dens farve. Kontrast sikres pr. rolle. */
 enum class NumpadKeyRole { DIGIT, BACKSPACE, STEP, NEXT, DONE }
@@ -69,6 +72,8 @@ data class NumpadConfig(
     val echoValue: String? = null,
     /** Hvilken celle der tastes i ("Bench Press · Set 2"). */
     val echoContext: String? = null,
+    /** En tastet værdi langt over tidligere løft: vises uden at blokere værdien. */
+    val echoWarning: String? = null,
     val showNextButton: Boolean = true,
     val showDoneButton: Boolean = true,
     /** Neutral: builder NEXT goes to the next field, not the next set (UI-04). */
@@ -151,6 +156,28 @@ fun CustomNumpad(
                     }
                 }
                 Spacer(Modifier.height(NumpadKeyGap))
+                config.echoWarning?.let { warning ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = NumpadKeyGap),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Lucide.TriangleAlert,
+                            contentDescription = null,
+                            tint = numpadWarningColor(),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = warning,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = numpadWarningColor(),
+                            maxLines = 2
+                        )
+                    }
+                }
             }
 
             NumpadKeyGrid(config)
@@ -266,6 +293,10 @@ private fun NumpadCancelAction(label: String, onClick: () -> Unit) {
         }
     }
 }
+
+/** Advarselsfarve mod pad'ens flade; målt ≥ 4,5:1 i begge temaer. */
+@Composable
+internal fun numpadWarningColor(): Color = signalPalette(SignalRole.WARNING).base
 
 /** UI2-#13: container og indhold kommer altid parvis fra rollen. */
 internal data class NumpadKeyColors(

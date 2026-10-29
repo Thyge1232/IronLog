@@ -14,6 +14,7 @@ import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.ui.screens.training.log.NextSessionTargetUi
 import com.example.mymenuapp.ui.screens.training.log.PostSessionFlashScreen
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.screens.training.log.WeightDirection
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
@@ -130,7 +131,7 @@ class PostSessionFlashScreenshotTest {
                     onAdvanceWeek = {},
                     onExport = {},
                     onNavigateToBackup = {},
-                    onSaveMetrics = { _, _, _, _ -> },
+                    onSaveMetrics = { _, _, _, _, onResult -> onResult(true) },
                     onDone = {}
                 )
             }
@@ -250,6 +251,46 @@ class PostSessionFlashScreenshotTest {
             failureStreak = 0
         )
     )
+
+    /** A6: one row per weight direction; the middle row holds its weight. */
+    private val directionTargets = listOf(
+        NextSessionTargetUi(
+            exerciseName = "Bench Press",
+            weight = 102.5,
+            reps = 5,
+            rpe = 7f,
+            verdict = SessionVerdict.PROGRESS,
+            oldWeight = 100.0,
+            direction = WeightDirection.UP
+        ),
+        NextSessionTargetUi(
+            exerciseName = "Back Squat",
+            weight = 120.0,
+            reps = 5,
+            rpe = 7f,
+            verdict = SessionVerdict.HOLD,
+            oldWeight = 120.0,
+            direction = WeightDirection.SAME
+        ),
+        NextSessionTargetUi(
+            exerciseName = "Triceps Pushdown",
+            weight = 27.5,
+            reps = 12,
+            rpe = 8f,
+            verdict = SessionVerdict.REGRESS,
+            failureStreak = 2,
+            oldWeight = 30.0,
+            direction = WeightDirection.DOWN
+        )
+    )
+
+    @Test
+    fun `next time direction light`() =
+        capture("post-session-next-direction-light", dark = false, targets = directionTargets)
+
+    @Test
+    fun `next time direction dark`() =
+        capture("post-session-next-direction-dark", dark = true, targets = directionTargets)
 
     @Test
     fun `next session light`() =

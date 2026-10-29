@@ -304,8 +304,9 @@ fun WorkoutCalendarScreen(
                 .let { pickerIdForSavedName(it, name) }
         }
         if (id != null) {
+            // En genkørsel efter rotation må ikke vælge den samme øvelse fra igen.
             if (sheets.swappingPlannedExerciseId != null) viewModel.selectSingleExercisePicker(id)
-            else viewModel.toggleExercisePicker(id)
+            else if (id !in uiMeta.exercisePickerSelected) viewModel.toggleExercisePicker(id)
             showExercisePicker = true
         }
         onConsumeSavedExercise()
@@ -515,13 +516,14 @@ fun WorkoutCalendarScreen(
                 onUndoAdvanceWeek = viewModel::undoAdvanceWeek,
                 onExport = { viewModel.exportSessionData() },
                 onNavigateToBackup = onNavigateToBackup,
-                onSaveMetrics = { sleep, stress, rpe, bodyweight ->
+                onSaveMetrics = { sleep, stress, rpe, bodyweight, onResult ->
                     viewModel.finishWorkout(
                         date = sessionDate,
                         sleep = sleep,
                         stress = stress,
                         fatigueRating = rpe,
-                        bodyweightKg = bodyweight
+                        bodyweightKg = bodyweight,
+                        onResult = onResult
                     )
                 },
                 onDone = { viewModel.dismissSessionSummary() })
@@ -531,7 +533,7 @@ fun WorkoutCalendarScreen(
                     if (incompleteSets == 1) "1 set not logged" else "$incompleteSets sets not logged"
                 IronLogConfirmDialog(
                     title = title,
-                    body = "Incomplete sets stay in the log but count as neither hard sets nor volume.",
+                    body = "Unfinished sets stay in the log but don't count toward this workout's totals.",
                     confirmLabel = "Finish",
                     onConfirm = {
                         viewModel.finishWorkout(
@@ -843,6 +845,12 @@ fun WorkoutCalendarContent(
     }
 }
 
+/** A2: the typed weight is kept, but a jump over twice the best earlier lift is called out. */
+internal const val WEIGHT_ECHO_WARNING = "Over 2× your best — check"
+
+internal fun weightEchoWarning(input: ActiveInputTarget): String? =
+    WEIGHT_ECHO_WARNING.takeIf { input.type == AdjustType.WEIGHT && input.weightEcho }
+
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
 private fun NumpadOverlay(
@@ -897,6 +905,7 @@ private fun NumpadOverlay(
                     },
                     echoValue = input.currentValue,
                     echoContext = echoContext,
+                    echoWarning = weightEchoWarning(input),
                     nextLabel = numpadNextLabel(input.type),
                     doneLabel = "Close",
                     showNextButton = true,

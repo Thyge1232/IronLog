@@ -75,7 +75,8 @@ data class SurveyAnswers(
 @Composable
 fun PostWorkoutSurveyDialog(
     onDismiss: () -> Unit,
-    onSubmit: (Int?, Int?, Float?, Double?) -> Unit,
+    /** Melder saved=true kun når lagringen tog imod svarene; false holder arket åbent. */
+    onSubmit: (Int?, Int?, Float?, Double?, (Boolean) -> Unit) -> Unit,
     initial: SurveyAnswers = SurveyAnswers(),
 ) {
     val haptic = LocalHapticFeedback.current
@@ -84,9 +85,15 @@ fun PostWorkoutSurveyDialog(
     var rpe by rememberSaveable { mutableStateOf(initial.rpe) }
     var bodyweight by rememberSaveable { mutableStateOf(initial.bodyweight) }
     var showCancelDialog by rememberSaveable { mutableStateOf(false) }
+    var isSaving by rememberSaveable { mutableStateOf(false) }
+    var saveFailed by rememberSaveable { mutableStateOf(false) }
     val isDirty = SurveyAnswers(sleep, stress, rpe, bodyweight) != initial
-    // Urørt ark lukker uden spørgsmål; kun ændrede svar kræver bekræftelse.
-    val requestClose = { if (isDirty) showCancelDialog = true else onDismiss() }
+    // IL-132: ingen vej lukker arket, før lagringen har svaret; bagefter kræver ændrede svar bekræftelse.
+    val requestClose = {
+        if (!isSaving) {
+            if (isDirty) showCancelDialog = true else onDismiss()
+        }
+    }
     // Arkets tilstand huskes; uden dette ville den se det første isDirty for evigt.
     val latestRequestClose by rememberUpdatedState(requestClose)
     if (showCancelDialog) {
@@ -128,11 +135,30 @@ fun PostWorkoutSurveyDialog(
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
                 Spacer(Modifier.height(12.dp))
+                if (saveFailed) {
+                    Text(
+                        text = "Couldn't save. Your answers are kept — try again.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                }
                 IronLogPrimaryButton(
                     text = "Save",
+                    enabled = !isSaving,
                     onClick = {
                         haptic.perform(TouchRole.COMMIT)
-                        onSubmit(sleep, stress, rpe, bodyweight.toDoubleOrNull()?.takeIf { it > 0.0 })
+                        isSaving = true
+                        saveFailed = false
+                        onSubmit(
+                            sleep,
+                            stress,
+                            rpe,
+                            bodyweight.toDoubleOrNull()?.takeIf { it > 0.0 }
+                        ) { saved ->
+                            isSaving = false
+                            saveFailed = !saved
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     height = PrimaryActionHeight,

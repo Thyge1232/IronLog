@@ -55,6 +55,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -124,7 +126,7 @@ fun PostSessionFlashScreen(
     onUndoAdvanceWeek: (WeekAdvanceUndoPayload) -> Unit = {},
     onExport: () -> Unit,
     onNavigateToBackup: () -> Unit,
-    onSaveMetrics: (Int?, Int?, Float?, Double?) -> Unit,
+    onSaveMetrics: (Int?, Int?, Float?, Double?, (Boolean) -> Unit) -> Unit,
     onDone: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
@@ -150,12 +152,17 @@ fun PostSessionFlashScreen(
         PostWorkoutSurveyDialog(
             initial = savedAnswers,
             onDismiss = { showMetrics = false },
-            onSubmit = { sleep, stress, rpe, bodyweight ->
-                savedAnswers = SurveyAnswers(
-                    sleep, stress, rpe, bodyweight?.let(::formatWeightInput).orEmpty()
-                )
-                showMetrics = false
-                onSaveMetrics(sleep, stress, rpe, bodyweight)
+            onSubmit = { sleep, stress, rpe, bodyweight, onResult ->
+                // IL-132: the sheet stays open until the store confirms; a failed save keeps the answers.
+                onSaveMetrics(sleep, stress, rpe, bodyweight) { saved ->
+                    if (saved) {
+                        savedAnswers = SurveyAnswers(
+                            sleep, stress, rpe, bodyweight?.let(::formatWeightInput).orEmpty()
+                        )
+                        showMetrics = false
+                    }
+                    onResult(saved)
+                }
             }
         )
     }
@@ -640,7 +647,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                VerdictIcon(verdict = target.verdict)
+                NextWeightIcon(target = target)
                 // The name wraps to two lines before it gives up width; the verdict and weight stay whole.
                 Text(
                     text = target.exerciseName,
@@ -652,16 +659,34 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     modifier = Modifier.weight(1f)
                 )
                 VerdictLine(target = target)
-                // The board keeps a fixed 64px weight column, so the numbers line up whatever
-                // the verdict says.
+                // Two lines keep "100 →" out of the name's width at 360dp and large text.
+                Column(horizontalAlignment = Alignment.End) {
+                    nextWeightStart(target)?.let { start ->
+                        Text(
+                            text = start,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    Text(
+                        text = nextWeightLabel(target),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(800)),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.widthIn(min = 64.dp)
+                    )
+                }
+            }
+            if (weightWasHeld(target)) {
                 Text(
-                    text = "${formatWeight(target.weight)} kg × ${target.reps}",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(800)),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.widthIn(min = 64.dp)
+                    text = "Weight held",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 24.dp, top = 4.dp)
                 )
             }
             if (target.verdict == SessionVerdict.REGRESS && target.failureStreak >= 2) {
@@ -737,17 +762,55 @@ private fun SessionMetricsRow(answers: SurveyAnswers, onClick: () -> Unit) {
 }
 
 @Composable
-private fun VerdictIcon(verdict: SessionVerdict) {
+private fun NextWeightIcon(target: NextSessionTargetUi) {
     Icon(
-        imageVector = when (verdict) {
-            SessionVerdict.PROGRESS -> Lucide.ArrowUp
-            SessionVerdict.HOLD -> Lucide.Equal
-            SessionVerdict.REGRESS -> Lucide.ArrowDown
-        },
+        imageVector = nextWeightIcon(target),
         contentDescription = null,
-        tint = verdictIconColor(verdict),
+        tint = nextWeightIconColor(target),
         modifier = Modifier.size(18.dp)
     )
+}
+
+/** The arrow follows the weight, not the verdict: a hold can follow a good session. */
+internal fun nextWeightIcon(target: NextSessionTargetUi): ImageVector {
+    if (!hasKnownStartWeight(target)) return when (target.verdict) {
+        SessionVerdict.PROGRESS -> Lucide.ArrowUp
+        SessionVerdict.HOLD -> Lucide.Equal
+        SessionVerdict.REGRESS -> Lucide.ArrowDown
+    }
+    return when (target.direction) {
+        WeightDirection.UP -> Lucide.ArrowUp
+        WeightDirection.SAME -> Lucide.Equal
+        WeightDirection.DOWN -> Lucide.ArrowDown
+    }
+}
+
+/** "102.5 kg × 5": the weight the next session starts at. */
+internal fun nextWeightLabel(target: NextSessionTargetUi): String =
+    "${formatWeight(target.weight)} kg × ${target.reps}"
+
+/** "100 →" above [nextWeightLabel] when the weight moves; null when it holds or starts unknown. */
+internal fun nextWeightStart(target: NextSessionTargetUi): String? {
+    val old = target.oldWeight?.takeIf { it > 0.0 } ?: return null
+    if (target.direction == WeightDirection.SAME) return null
+    return "${formatWeight(old)} →"
+}
+
+internal fun weightWasHeld(target: NextSessionTargetUi): Boolean =
+    hasKnownStartWeight(target) && target.direction == WeightDirection.SAME
+
+private fun hasKnownStartWeight(target: NextSessionTargetUi): Boolean =
+    target.oldWeight != null && target.oldWeight > 0.0
+
+@Composable
+private fun nextWeightIconColor(target: NextSessionTargetUi): Color {
+    val gained = if (hasKnownStartWeight(target)) {
+        target.direction == WeightDirection.UP
+    } else {
+        target.verdict == SessionVerdict.PROGRESS
+    }
+    return if (gained) signalPalette(SignalRole.SUCCESS).base
+    else MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 /** The board puts the warning triangle with the words, not at the head of the row. */
@@ -807,14 +870,6 @@ internal fun failureStreakOrdinal(streak: Int): String {
 private fun verdictStatusColor(verdict: SessionVerdict) =
     if (verdict == SessionVerdict.REGRESS) {
         signalPalette(SignalRole.WARNING).base
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-@Composable
-private fun verdictIconColor(verdict: SessionVerdict) =
-    if (verdict == SessionVerdict.PROGRESS) {
-        signalPalette(SignalRole.SUCCESS).base
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }

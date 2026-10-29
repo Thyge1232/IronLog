@@ -38,7 +38,7 @@ class PostWorkoutSurveyScreenshotTest {
             IronLogTheme(darkTheme = dark) {
                 PostWorkoutSurveyDialog(
                     onDismiss = {},
-                    onSubmit = { _, _, _, _ -> }
+                    onSubmit = { _, _, _, _, onResult -> onResult(true) }
                 )
             }
         }
@@ -54,7 +54,7 @@ class PostWorkoutSurveyScreenshotTest {
                 ) {
                     IronLogConfirmDialog(
                         title = "3 sets not logged",
-                        body = "Incomplete sets stay in the log but count as neither hard sets nor volume.",
+                        body = "Unfinished sets stay in the log but don't count toward this workout's totals.",
                         confirmLabel = "Finish",
                         onConfirm = {},
                         onDismiss = {},
@@ -105,6 +105,34 @@ class PostWorkoutSurveyScreenshotTest {
     fun `finish confirmation with incomplete sets dark`() {
         showFinishConfirm(dark = true)
         capture("post-session-finish-confirm-dark")
+    }
+
+    /** IL-132: a failed save keeps the sheet and its answers and names the failure. */
+    private fun showFailingSave(dark: Boolean) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                PostWorkoutSurveyDialog(
+                    onDismiss = {},
+                    onSubmit = { _, _, _, _, onResult -> onResult(false) }
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `post session survey save failed light`() {
+        showFailingSave(dark = false)
+        markSleepFiveAndRpeTen()
+        compose.onNodeWithText("Save").performClick()
+        capture("post-session-survey-save-failed-light")
+    }
+
+    @Test
+    fun `post session survey save failed dark`() {
+        showFailingSave(dark = true)
+        markSleepFiveAndRpeTen()
+        compose.onNodeWithText("Save").performClick()
+        capture("post-session-survey-save-failed-dark")
     }
 
     @Test
