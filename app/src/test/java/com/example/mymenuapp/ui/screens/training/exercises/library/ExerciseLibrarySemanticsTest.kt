@@ -23,6 +23,8 @@ import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.nav.Screen
+import com.example.mymenuapp.nav.exerciseEditorHandler
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import io.mockk.every
 import io.mockk.mockk
@@ -91,7 +93,7 @@ class ExerciseLibrarySemanticsTest {
         savedExerciseName: String? = null,
         stateFlow: MutableStateFlow<ExerciseLibraryUiState>? = null,
         brandPickerGroup: ExerciseListItem.VariantGroup? = null,
-        onEditExerciseClick: ((Long) -> Unit)? = null
+        onEditExerciseClick: (Long) -> Unit = {}
     ): ExerciseLibraryViewModel {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
         val uiStateFlow = stateFlow ?: MutableStateFlow(state)
@@ -138,8 +140,8 @@ class ExerciseLibrarySemanticsTest {
     }
 
     @Test
-    fun `brand picker edit in the program builder picker calls the edit handler`() {
-        var editedId: Long? = null
+    fun `brand picker edit in the program builder picker routes to the exercise editor through nav`() {
+        val routes = mutableListOf<Screen>()
         val group = ExerciseListItem.VariantGroup(
             groupKey = "Chest Press|MACHINE",
             name = "Chest Press",
@@ -156,14 +158,14 @@ class ExerciseLibrarySemanticsTest {
             ),
             isBatchAddMode = true,
             brandPickerGroup = group,
-            onEditExerciseClick = { editedId = it }
+            onEditExerciseClick = exerciseEditorHandler { routes += it }
         )
         compose.mainClock.advanceTimeBy(1_000)   // ModalBottomSheet-animationen
 
         compose.onAllNodesWithContentDescription("Brand options")[0].performClick()
         compose.onNodeWithText("Edit exercise").performClick()
 
-        assertEquals(5L, editedId)
+        assertEquals(listOf<Screen>(Screen.EditExercise(exerciseId = 5L)), routes)
     }
 
     @Test

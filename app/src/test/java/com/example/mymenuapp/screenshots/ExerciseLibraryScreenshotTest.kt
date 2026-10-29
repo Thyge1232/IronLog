@@ -111,6 +111,7 @@ class ExerciseLibraryScreenshotTest {
                         onExerciseClick = {},
                         onBatchAdd = {},
                         onAddExerciseClick = {},
+                        onEditExerciseClick = {},
                         viewModel = viewModel
                     )
                 }

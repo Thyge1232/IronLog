@@ -97,7 +97,7 @@ fun ExerciseLibraryScreen(
     onExerciseClick: (Long) -> Unit,
     onBatchAdd: (List<Long>) -> Unit,
     onAddExerciseClick: () -> Unit,
-    onEditExerciseClick: ((Long) -> Unit)? = null,
+    onEditExerciseClick: (Long) -> Unit,
     isBatchAddMode: Boolean = false,
     savedExerciseName: String? = null,
     onConsumeSavedExercise: () -> Unit = {},
@@ -480,7 +480,7 @@ fun ExerciseLibraryScreen(
             },
             onEditVariant = { exerciseId ->
                 viewModel.closeBrandPicker()
-                onEditExerciseClick?.invoke(exerciseId) ?: onExerciseClick(exerciseId)
+                onEditExerciseClick(exerciseId)
             },
             onDeleteVariant = { exerciseId ->
                 viewModel.closeBrandPicker()
