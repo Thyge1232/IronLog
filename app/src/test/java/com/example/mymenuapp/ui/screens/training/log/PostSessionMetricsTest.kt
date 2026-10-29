@@ -125,6 +125,25 @@ class PostSessionMetricsTest {
     }
 
     @Test
+    fun `no close path leaves the sheet while the save is in flight`() {
+        var finish: ((Boolean) -> Unit)? = null
+        show(onSaveMetrics = { _, _, _, _, onResult -> finish = onResult })
+
+        compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("10").performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithContentDescription("Close session metrics").performClick()
+
+        compose.onNodeWithText("Sleep quality").assertExists()
+        compose.onNodeWithText("Discard metrics?").assertDoesNotExist()
+
+        compose.runOnIdle { requireNotNull(finish).invoke(false) }
+        compose.waitForIdle()
+        compose.onNodeWithText("10").assertIsSelected()
+        compose.onNodeWithText("Couldn't save. Your answers are kept — try again.").assertExists()
+    }
+
+    @Test
     fun `saved answers show on the row and prefill the sheet when it reopens`() {
         show()
 

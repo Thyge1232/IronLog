@@ -304,8 +304,9 @@ fun WorkoutCalendarScreen(
                 .let { pickerIdForSavedName(it, name) }
         }
         if (id != null) {
+            // En genkørsel efter rotation må ikke vælge den samme øvelse fra igen.
             if (sheets.swappingPlannedExerciseId != null) viewModel.selectSingleExercisePicker(id)
-            else viewModel.toggleExercisePicker(id)
+            else if (id !in uiMeta.exercisePickerSelected) viewModel.toggleExercisePicker(id)
             showExercisePicker = true
         }
         onConsumeSavedExercise()

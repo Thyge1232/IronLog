@@ -5,6 +5,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -59,7 +60,8 @@ fun TrainingProgramNavHost(
                     }
             }
             // IL-133: navnet på en ny øvelse fra editoren; S02 giver skærmen en parameter og sender den videre.
-            var savedExerciseName by remember { mutableStateOf<String?>(null) }
+            // rememberSaveable: navnet må ikke gå tabt, hvis skærmen roterer, før det er valgt.
+            var savedExerciseName by rememberSaveable { mutableStateOf<String?>(null) }
             LaunchedEffect(Unit) {
                 savedStateHandle.getStateFlow<String?>("saved_exercise_name", null)
                     .collectLatest { name ->

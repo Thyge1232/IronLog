@@ -88,8 +88,12 @@ fun PostWorkoutSurveyDialog(
     var isSaving by rememberSaveable { mutableStateOf(false) }
     var saveFailed by rememberSaveable { mutableStateOf(false) }
     val isDirty = SurveyAnswers(sleep, stress, rpe, bodyweight) != initial
-    // Urørt ark lukker uden spørgsmål; kun ændrede svar kræver bekræftelse.
-    val requestClose = { if (isDirty) showCancelDialog = true else onDismiss() }
+    // IL-132: ingen vej lukker arket, før lagringen har svaret; bagefter kræver ændrede svar bekræftelse.
+    val requestClose = {
+        if (!isSaving) {
+            if (isDirty) showCancelDialog = true else onDismiss()
+        }
+    }
     // Arkets tilstand huskes; uden dette ville den se det første isDirty for evigt.
     val latestRequestClose by rememberUpdatedState(requestClose)
     if (showCancelDialog) {
