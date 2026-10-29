@@ -3,6 +3,9 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.composables.icons.lucide.ArrowDown
+import com.composables.icons.lucide.ArrowUp
+import com.composables.icons.lucide.Equal
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.SessionVerdict

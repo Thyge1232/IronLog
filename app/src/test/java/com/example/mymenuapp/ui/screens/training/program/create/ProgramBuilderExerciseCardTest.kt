@@ -23,10 +23,13 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** EJ-2026-10-29a: håndtag, titel/undertitel og preset-chip deler én lodret akse med lige luft. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+// Native grafik måler rigtig tekst; uden den er etiketter 0 dp brede, og chippen polstres til 48 dp.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ProgramBuilderExerciseCardTest {
 
     @get:Rule

@@ -200,7 +200,7 @@ Fire bindinger gælder hele systemet: **én blå hue i to mætninger** (handling
 
 ## Colors
 Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColorScheme()`/`darkColorScheme()`.
-- **To blå roller (ejerordre #37):** `primary` = primær handling med **fuld mætning** (lys `#1560D0`, mørk `#4C9AFF`); `navigationBlue` = navigation og aktiv/valgt tilstand, **dæmpet** (lys `#2F5A86`, mørk `#9DBAD8`). Knap, FAB og CTA er `primary`; navigation er `navigationBlue` (`IronLogScaffold.kt:587-589`). Rollerne må ikke byttes.
+- **Tre blå roller (ejerordre #37, #70):** `primary` = primær handling med **fuld mætning** (lys `#1560D0`, mørk `#4C9AFF`); `navigationBlue` = navigation og aktiv/valgt tilstand, **dæmpet** (lys `#2F5A86`, mørk `#9DBAD8`); `TextBlue` = `onPrimaryContainer`, blå tekst på `primaryContainer`-flader (`Theme.kt:399`). Knap, FAB og CTA er `primary`; navigation er `navigationBlue`. Rollerne må ikke byttes. `SelectedOutline` = `primary` (#70) er en kantrolle, ikke en fjerde blå.
 - **Målt kontrast (WCAG 2.1):** `navigationBlue` som tekst/ikon 6,86:1 mod `surface` og 5,15:1 mod `surfaceContainerHighest` (lys), 9,17:1 / 6,06:1 (mørk) — ≥ 4,5:1. `primary` som flade 5,56:1 mod `surface` (lys) og 6,47:1 (mørk) — ≥ 3:1; tekst på `primary` er `onPrimary` 5,81:1 (lys) / 5,74:1 (mørk); `navigationBlue` på `secondaryContainer`-indikatoren i bundbjælken måler 5,28:1 (lys) / 6,13:1 (mørk).
 - **Grøn = fremgang:** `tertiary` = færdigt sæt, PR og positivt delta; tilbagegang vises neutralt, aldrig rødt. Grøn **tekst** under 18,66px bruger `onTertiaryContainer` (6,78:1 lys / 10,73:1 mørk på `surfaceContainer`), fordi `tertiary` kun måler 4,40:1 der; `tertiary` er flader, ikoner og store tal.
 - **Advarsel og fejl:** `warning`/`warningContainer` (udvidet rolle) kun ved reel risiko; `error`/`errorContainer` til fejl og slet.
@@ -233,7 +233,7 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 | label | `labelMedium` | 12 / 16 | 650 | 100 |
 | overline | `labelSmall` | 12 / 16 (+0,04em) | 650 | 100 |
 
-Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `IronLogHeroValue` = `displayMedium`, `IronLogCellValue` = `titleLarge`, `IronLogDataLabel` = `labelMedium`, `IronLogSheetSubtitle` = `bodyMedium`. Nye skærme bruger `MaterialTheme.typography` eller disse tokens — aldrig `fontSize = N.sp` uden for `ui/theme/`. TextAutoSize-gulve: `IronLogAutoSizeFloorTitle` 12sp og `IronLogAutoSizeFloorMeta` 11sp er faste gulve til `TextAutoSize.StepBased(minFontSize = …)` og følger ikke typografiskalaen.
+Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `IronLogHeroValue` = `displayMedium`, `IronLogCellValue` = `titleLarge`, `IronLogDataLabel` = `labelMedium`, `IronLogSheetSubtitle` = `bodyMedium`. Nye skærme bruger `MaterialTheme.typography` eller disse tokens — aldrig `fontSize = N.sp` uden for `ui/theme/`. TextAutoSize-gulve: `IronLogAutoSizeFloorTitle` 12sp, `IronLogAutoSizeFloorMeta` 11sp, `IronLogAutoSizeFloorCaption` 10sp, `IronLogAutoSizeFloorValue` 14sp og `NavLabelMinFontSize` 8sp (bundbjælkens etiket) er faste gulve til `TextAutoSize.StepBased(minFontSize = …)` og følger ikke typografiskalaen.
 
 ### Rollefordeling (bindende)
 | Rolle | Token | M3-slot | Må bruges til | Må ikke bruges til |
@@ -263,20 +263,20 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
   |---|---|---|---|---|---|
   | Gruppe/kort | `GroupShape` | 16 | `shapes.large` | kort, sektionsrammer, listecontainere | `IndustrialSectionCard.kt:47` |
   | Kort/flise | `CardShape` | 20 | — | statistik- og indholdsfliser | `PostSessionFlashScreen.kt:701` |
-  | Handling/knap | `ActionShape` | 12 | `shapes.medium` | knapper, FAB, stepperknapper, vælger-rækker (`PickerRowShape`) | `IronLogButtons.kt:56` |
+  | Handling/knap | `ActionShape` | 12 | `shapes.medium` | FAB, stepperknapper, vælger-rækker (`PickerRowShape`); knapper er `PillShape` | `IronLogButtons.kt:56` |
   | Input/celle | `InputShape` | 8 | `shapes.small`, `shapes.extraSmall`, `SetCellShape` | sæt-celler, chips, mærker, inputfelter (`IronLogTextField.kt:71,114`) | `WorkoutSetRowComponents.kt:369` |
 
 - **Forbrugsregel:** vælg trinnet efter funktion, ikke efter størrelse. En indlejret container bruger trinnet under den ydre (overlay 28 → gruppe 16 → handling 12 → input 8), og en knap arver aldrig gruppens trin.
-- **Overlay (fjerde, separat trin):** `SheetShape`/`DialogShape` 28 og `TimerBarShape` 32; `IronLogCompactShape` 6 er kun indre led i knapgrupper, `PillShape` 999 kun periode-/dagvælger.
+- **Overlay (fjerde, separat trin):** `SheetShape`/`DialogShape` 28 og `TimerBarShape` 32; `IronLogCompactShape` 6 er kun indre led i knapgrupper, `PillShape` 999 er alle knapper (primær, sekundær og tertiær — én form, R5:DS-007/#29), periode-/dagvælger og enkeltvalgschips.
 - **Kortflade (ét trin, ud over de tre):** `CardShape` 20 (`Theme.kt:293`); `PickerRowShape` er alias for `ActionShape` 12 og bruges af vælger-rækker, der åbner et ark (`EditExerciseScreen.kt:465`).
 - **Touch:** ydre hit-box minimum `48.dp`; `56.dp` på sæt færdigt, steppere, timer-knapper og FAB (`SetRowHeight = 56.dp`, `SecondaryActionHeight = 48.dp`), mens det visuelle indre felt holdes kompakt (`ChipMinHeight = 40.dp`).
 - **Bundpadding:** lister under flydende FAB eller timer-bar har bundpadding = elementets højde + `16.dp`.
 
 ## Elevation, tonale flader og overlays
-- **Tonale flader frem for 1dp-kasserammer:** kort, taster og inputfelter adskilles i mørkt tema via tonen, i lyst tema via tonen + `CardShadowElevation`: `surfaceContainerLow` → `surfaceContainer` → `surfaceContainerHigh`. Synlig kant (`primary` / `ControlBorderStroke`) på det aktive/fokuserede felt og på de dæmpede timerhandlinger (`ScaffoldBars.kt:170,179`).
+- **Tonale flader frem for 1dp-kasserammer:** kort, taster og inputfelter adskilles i mørkt tema via tonen, i lyst tema via tonen + `CardShadowElevation`: `surfaceContainerLow` → `surfaceContainer` → `surfaceContainerHigh`. Synlig kant (`primary` / `ControlBorderStroke`) på det aktive/fokuserede felt; timerhandlingerne er `IronLogSecondaryButton` uden egen kant.
 - **Kortskygge (`CardShadowElevation`):** `2.dp` i lyst tema, `0.dp` i mørkt. `GroupedCardItem` klipper skyggen ved rækkegrænsen (ingen sømme).
 - **Menuflade (`MenuBorder`):** `IronLogOverflowMenu` har 16dp hjørner; mørkt: `surfaceContainerHighest` uden kant; lyst: `surfaceContainer` + `1dp outline` + skygge.
-- **Sticky bars og floating overlays:** `Haze` (`1.5.4`) med subtil surface-tint og `1dp` hairline, så indhold kan scrolle under top-bar, hviletimer og bund-bar uden at stjæle plads.
+- **Sticky bars og floating overlays:** `Haze` (`1.5.4`) kun på bundbjælken (`IronLogScaffold.kt` `hazeEffect`); top-bar og hviletimer er tonale flader. Ingen ny Haze (#92e).
 - **Grafer:** ingen lodrette gitterlinjer; vandrette hjælpelinjer solide og afdæmpede (`alpha ≤ 0.14f`), så datakurven dominerer.
 
 ## Grundregler (bindende)
@@ -287,7 +287,7 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 5. **Input blokeres aldrig:** ingen animation eller overgang forsinker logning.
 6. **Afvigelse er ikke fejl:** plan-afvigelse vises neutralt; advarsel kun ved reel risiko (belastningsgrænse, misset reps).
 7. **Data er neutral:** søjler, grafer og sparklines i `onSurfaceVariant`; blå kun til fokus. Overskridelse er neutral tekst, aldrig farve.
-8. **Valg:** enkeltvalg = pill (20dp), flervalg = 12dp med flueben. Valgt dag = `secondaryContainer`-flade + 16dp `navigationBlue`-flueben + 1dp `SelectedOutline`-ring (#76, `DateStrip.kt:135`); i dag = fed `primary` "Today"-label; misset = `Ban`-ikon i `outline`.
+8. **Valg:** enkeltvalg = pill (20dp), flervalg = 12dp med flueben. Valgt dag = `secondaryContainer`-flade + 16dp `navigationBlue`-flueben + 1dp `SelectedOutline`-ring (#76, `DateStrip.kt:135`); i dag = fed `primary` "Today"-label; færdig = `Lucide.Check`, misset = `Lucide.X`, loggede sæt uden afsluttet pas = "partial" (`DateStrip.kt:56-75,149,167`).
 9. **Skelet:** vises først efter 300 ms; samme layout som skærmen.
 10. **Bundnavigation:** skærme inde i en fane beholder den og fremhæver fanen man kom fra; globale skærme og fokusflows skjuler den.
 11. **Haptik:** kort tik ved sæt færdigt, dobbeltvibration når hvile slutter, eget mønster ved PR — altid via `TouchRole`, aldrig rå `HapticFeedbackType`.
@@ -299,7 +299,7 @@ Gentages et UI-mønster 2+ steder, skal det bruge standardkomponenten i `ui/comp
 - `IndustrialSectionCard` — tonal fladeadskillelse, semantisk heading, intern 16dp polstring.
 - `KpiTile` — 3-/2-kolonne KPI-flise med tal-token som primærværdi og `LabelSmall`-sublabel.
 - `IronLogSheetHeader` — `titleLarge`, valgfrit ikon i 36dp `primaryContainer`-cirkel, luk i 40dp cirkel med 48dp touch.
-- `IronLogSheetFooter`, `IronLogSheetSearchField`, `IronLogSelectableRow`, `IronLogConfirmDialog` — faste sheet- og dialogmønstre (`SheetShape` 28dp, `DialogShape` 28dp, `PillShape` til primær handling).
+- `IronLogSheetFooter`, `IronLogSheetSearchField`, `IronLogSelectableRow`, `IronLogConfirmDialog` — faste sheet- og dialogmønstre (`SheetShape` 28dp, `DialogShape` 28dp, `PillShape` på alle knapper; ark-footeren har `.footerTopEdge()`, `IronLogBottomSheet.kt:114`).
 - `NumericKeypad` — tonale talfelter (56dp), auto-advance, direkte RPE-trin, decimalbeskyttelse.
 - `UnifiedSetRow` — `SetRowHeight = 56dp`, kompakte input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), `primary`-accent på næste uafsluttede sæt og `SetStatus.Done` (tertiary scallop + check) på fuldførte sæt.
 - **Anti-nesting:** maksimalt ét ydre kort-lag; indvendig opdeling med sektionsluft (8–16dp) eller 1dp `outlineVariant`.
