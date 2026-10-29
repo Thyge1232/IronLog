@@ -72,6 +72,6 @@ data class ExerciseSlot(
     val notes: String? = null,
     val progressionStrategyJson: String? = null,
     @ColumnInfo(name = "progression_preset")
-    val progressionPreset: String? = null
-
+    val progressionPreset: String? = null,
+    val previousTargetWeight: Double? = null
 )

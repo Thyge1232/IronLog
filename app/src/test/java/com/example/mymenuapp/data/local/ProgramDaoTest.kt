@@ -236,4 +236,64 @@ class ProgramDaoTest {
         assertNull(dao.getSlotById(droppedSlotId))
         assertEquals(listOf(keptSlotId), dao.getSlotsForDaySync(dayId).map { it.id })
     }
+
+    private suspend fun slotWithWeight(weight: Double?): Triple<Long, Long, Long> {
+        val programId = dao.insertProgram(ProgramTemplate(name = "PPL", isDraft = false))
+        val dayId = dao.insertDay(WorkoutDayTemplate(programId = programId, name = "Push", orderIndex = 0))
+        val slotId = dao.insertSlot(
+            ExerciseSlot(workoutDayId = dayId, exerciseId = 1L, orderIndex = 0, targetWeight = weight)
+        )
+        return Triple(programId, dayId, slotId)
+    }
+
+    @Test
+    fun `a session that changes the slot weight remembers the replaced weight`() = runTest {
+        val (_, _, slotId) = slotWithWeight(80.0)
+
+        dao.updateSlotWeightFromWorkout(slotId, 82.5)
+
+        val slot = dao.getSlotById(slotId)!!
+        assertEquals(82.5, slot.targetWeight!!, 0.0)
+        assertEquals(80.0, slot.previousTargetWeight!!, 0.0)
+    }
+
+    @Test
+    fun `a session that leaves the weight unchanged keeps the earlier marker`() = runTest {
+        val (_, _, slotId) = slotWithWeight(80.0)
+        dao.updateSlotWeightFromWorkout(slotId, 82.5)
+
+        dao.updateSlotWeightFromWorkout(slotId, 82.5)
+
+        assertEquals(80.0, dao.getSlotById(slotId)!!.previousTargetWeight!!, 0.0)
+    }
+
+    @Test
+    fun `the direct weight write used by the AI patch does not set the marker`() = runTest {
+        val (_, _, slotId) = slotWithWeight(80.0)
+
+        dao.updateSlotWeightDirect(slotId, 85.0)
+
+        assertNull(dao.getSlotById(slotId)!!.previousTargetWeight)
+    }
+
+    @Test
+    fun `a program save that carries the marker keeps it in the stored slot`() = runTest {
+        val (programId, dayId, slotId) = slotWithWeight(80.0)
+        dao.updateSlotWeightFromWorkout(slotId, 82.5)
+
+        dao.updateFullProgram(
+            ProgramTemplate(id = programId, name = "PPL", isDraft = false),
+            listOf(
+                WorkoutDayTemplate(id = dayId, programId = programId, name = "Push", orderIndex = 0) to
+                    listOf(
+                        ExerciseSlot(
+                            id = slotId, workoutDayId = dayId, exerciseId = 1L, orderIndex = 0,
+                            targetWeight = 82.5, previousTargetWeight = 80.0
+                        )
+                    )
+            )
+        )
+
+        assertEquals(80.0, dao.getSlotById(slotId)!!.previousTargetWeight!!, 0.0)
+    }
 }

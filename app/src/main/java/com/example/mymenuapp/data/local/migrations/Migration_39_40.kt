@@ -244,3 +244,10 @@ val MIGRATION_40_41 = object : Migration(40, 41) {
         // Ingen skemaændring: 40.json og 41.json har samme identityHash.
     }
 }
+
+/** 41 -> 42: `previousTargetWeight` holds the slot weight a finished session replaced; NULL until then. */
+val MIGRATION_41_42 = object : Migration(41, 42) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE exercise_slots ADD COLUMN previousTargetWeight REAL")
+    }
+}

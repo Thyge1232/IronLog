@@ -172,6 +172,48 @@ class BackupRoundTripTest {
         assertEquals(1, dao.getAllMuscleTargets().size)
     }
 
+    private suspend fun seedSlotWithMarker() {
+        seedSourceWithOrphans()
+        source.backupDao().insertSlots(
+            listOf(
+                ExerciseSlot(
+                    id = 2L, workoutDayId = 1L, exerciseId = 2L, orderIndex = 1,
+                    targetWeight = 82.5, previousTargetWeight = 80.0
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `the previous-weight marker survives export and import`() = runTest {
+        seedSlotWithMarker()
+
+        assertTrue(sourceRepository.exportBackup(uri).isSuccess)
+        assertTrue(targetRepository.importBackup(uri).isSuccess)
+
+        val slots = target.backupDao().getAllSlots().associateBy { it.id }
+        assertEquals(80.0, slots.getValue(2L).previousTargetWeight!!, 0.0)
+        assertEquals(null, slots.getValue(1L).previousTargetWeight)
+    }
+
+    @Test
+    fun `an older backup without the previous-weight field imports it as null`() = runTest {
+        seedSlotWithMarker()
+        assertTrue(sourceRepository.exportBackup(uri).isSuccess)
+        val withField = backupFile.readText()
+        val oldFormat = withField.replace(Regex(",\\s*\"previousTargetWeight\":\\s*[^,\\n}]+"), "")
+        assertTrue("fixturen skal have fjernet feltet", oldFormat != withField && "previousTargetWeight" !in oldFormat)
+        backupFile.writeText(oldFormat)
+
+        val import = targetRepository.importBackup(uri)
+
+        assertTrue("importen fejlede: ${import.exceptionOrNull()}", import.isSuccess)
+        val slots = target.backupDao().getAllSlots()
+        assertEquals(2, slots.size)
+        assertTrue(slots.all { it.previousTargetWeight == null })
+        assertEquals(82.5, slots.first { it.id == 2L }.targetWeight!!, 0.0)
+    }
+
     @Test
     fun `orphan days, slots and planned exercises are left out of the round trip`() = runTest {
         seedSourceWithOrphans()

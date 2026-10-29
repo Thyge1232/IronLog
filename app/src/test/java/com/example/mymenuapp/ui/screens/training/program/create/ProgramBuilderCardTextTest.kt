@@ -182,4 +182,50 @@ class ProgramBuilderCardTextTest {
         assertEquals("1 × 6 @8 · 100 kg", logTopSetLine(slot, 100.0, "6"))
         assertEquals("1 × 6 @9 · 100 kg", logTopSetLine(slot, 100.0, "6", nextRpe = 9.0f))
     }
+
+    @Test
+    fun `the updated-by-workout line names the replaced weight and trims a bare decimal`() {
+        assertEquals("Updated by workout · was 80 kg", updatedByWorkoutLine(80.0, 82.5))
+        assertEquals("Updated by workout · was 77.5 kg", updatedByWorkoutLine(77.5, 80.0))
+    }
+
+    @Test
+    fun `the updated-by-workout line is absent without a marker or when the weight is back`() {
+        assertNull(updatedByWorkoutLine(null, 82.5))
+        assertNull(updatedByWorkoutLine(80.0, 80.0))
+        assertNull(updatedByWorkoutLine(80.0, null))
+    }
+
+    @Test
+    fun `a stored marker survives a builder save, and only a weight edit of that slot clears it`() {
+        val stored = com.example.mymenuapp.data.local.ProgramDao.WorkoutDayWithSlots(
+            com.example.mymenuapp.data.models.WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0),
+            listOf(
+                com.example.mymenuapp.data.models.ExerciseSlot(
+                    id = 5L, workoutDayId = 10L, exerciseId = 3L, orderIndex = 0,
+                    targetWeight = 82.5, previousTargetWeight = 80.0,
+                    progressionPreset = ProgressionPreset.NONE.name
+                )
+            )
+        )
+
+        val draft = buildDayDrafts(listOf(stored), emptyMap(), com.example.mymenuapp.domain.BlockType.ACCUMULATION, 1)
+            .first().exercises.first()
+
+        assertEquals(80.0, draft.previousTargetWeight!!, 0.0)
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val block = com.example.mymenuapp.domain.BlockType.ACCUMULATION
+
+        // Untouched weight (other fields edited, or a plain autosave): the marker stays.
+        val untouched = draft.copy(reps = "10", notes = "tempo").toExerciseSlot(json, 0, block, 1)
+        assertEquals(80.0, untouched.previousTargetWeight!!, 0.0)
+        assertEquals(82.5, untouched.targetWeight!!, 0.0)
+
+        // Typing the same weight again is not an edit.
+        assertEquals(80.0, draft.copy(weight = "82.50").toExerciseSlot(json, 0, block, 1).previousTargetWeight!!, 0.0)
+
+        // A new weight for this slot clears the marker, as does clearing the field.
+        assertNull(draft.copy(weight = "85").toExerciseSlot(json, 0, block, 1).previousTargetWeight)
+        assertNull(draft.copy(weight = "").toExerciseSlot(json, 0, block, 1).previousTargetWeight)
+    }
 }

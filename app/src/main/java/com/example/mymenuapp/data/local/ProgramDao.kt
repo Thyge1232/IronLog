@@ -238,6 +238,10 @@ interface ProgramDao {
     @Query("UPDATE exercise_slots SET targetWeight = :weight WHERE id = :slotId")
     suspend fun updateSlotWeightDirect(slotId: Long, weight: Double?)
 
+    /** Session-driven weight change: remembers the replaced weight; an unchanged weight keeps the older marker. */
+    @Query("UPDATE exercise_slots SET previousTargetWeight = CASE WHEN targetWeight IS NOT :weight THEN targetWeight ELSE previousTargetWeight END, targetWeight = :weight WHERE id = :slotId")
+    suspend fun updateSlotWeightFromWorkout(slotId: Long, weight: Double?)
+
     @Query("UPDATE exercise_slots SET targetRpe = :rpe WHERE id = :slotId")
     suspend fun updateSlotRpeDirect(slotId: Long, rpe: Float?)
 
