@@ -1,7 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import android.app.Application
-import android.view.MotionEvent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -10,13 +9,13 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowDialog
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", application = Application::class)
@@ -52,20 +51,6 @@ class ProgramBuilderAdvanceDialogTest {
         }
     }
 
-    // Scrim/back rammer DialogWrapper.onTouchEvent; klik på knapper går via semantik-handlingen.
-    private fun dismissThroughScrim() {
-        val dialog = checkNotNull(ShadowDialog.getLatestDialog()) { "dialogen skal være vist" }
-        val down = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_DOWN, 4000f, 4000f, 0)
-        val up = MotionEvent.obtain(0L, 1L, MotionEvent.ACTION_UP, 4000f, 4000f, 0)
-        compose.runOnIdle {
-            dialog.onTouchEvent(down)
-            dialog.onTouchEvent(up)
-        }
-        down.recycle()
-        up.recycle()
-        compose.waitForIdle()
-    }
-
     @Test
     fun `advance names the next week metrics before anything is applied`() {
         var confirmed = false
@@ -97,27 +82,6 @@ class ProgramBuilderAdvanceDialogTest {
     }
 
     @Test
-    fun `scrim closes the advance dialog without opening the editor`() {
-        compose.setContent {
-            IronLogTheme {
-                ProgramPeriodizationSheet(
-                    current = weekOne,
-                    onDismiss = {},
-                    onSave = { _, _, _ -> }
-                )
-            }
-        }
-
-        compose.onNodeWithText("Advance to week 2").performSemanticsAction(SemanticsActions.OnClick)
-        compose.onNodeWithText("Change week…").assertExists()
-
-        dismissThroughScrim()
-
-        compose.onNodeWithText("Advance to week 2?").assertDoesNotExist()
-        compose.onNodeWithText("Apply block").assertDoesNotExist()
-    }
-
-    @Test
     fun `change block opens editing from the periodization sheet`() {
         compose.setContent {
             IronLogTheme {
@@ -129,10 +93,8 @@ class ProgramBuilderAdvanceDialogTest {
             }
         }
 
-        compose.onNodeWithText("Advance to Intensification week 1").performSemanticsAction(SemanticsActions.OnClick)
-        compose.onNodeWithText("Change block…").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Change block or week…").performSemanticsAction(SemanticsActions.OnClick)
 
-        compose.onNodeWithText("Advance to Intensification week 1?").assertDoesNotExist()
         compose.onNodeWithText("Apply block").assertExists()
     }
 
@@ -149,19 +111,23 @@ class ProgramBuilderAdvanceDialogTest {
     }
 
     @Test
-    fun `advance button in the periodization sheet opens the confirmation`() {
+    fun `advance button in the periodization sheet advances at once without a confirmation`() {
+        var advanced = 0
         compose.setContent {
             IronLogTheme {
                 ProgramPeriodizationSheet(
                     current = weekOne,
                     onDismiss = {},
-                    onSave = { _, _, _ -> }
+                    onSave = { _, _, _ -> },
+                    onAdvance = { advanced++ }
                 )
             }
         }
 
         compose.onNodeWithText("Advance to week 2").performSemanticsAction(SemanticsActions.OnClick)
 
-        compose.onNodeWithText("Advance to week 2?").assertExists()
+        assertEquals(1, advanced)
+        compose.onNodeWithText("Advance to week 2?").assertDoesNotExist()
+        compose.onNodeWithText("Change week…").assertDoesNotExist()
     }
 }

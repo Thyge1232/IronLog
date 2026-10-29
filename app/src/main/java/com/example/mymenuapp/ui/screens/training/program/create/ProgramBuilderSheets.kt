@@ -390,24 +390,6 @@ private fun FixedSchemeGroup(
     val haptic = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FixedSchemeRow(
-            title = "HIT Standard",
-            description = "Top set @ RPE 9 · 2 back-offs at −15%",
-            selected = currentPreset == ProgressionPreset.HIT_STANDARD,
-            onClick = {
-                haptic.perform(TouchRole.TICK)
-                onPick(ProgressionPreset.HIT_STANDARD)
-            }
-        )
-        FixedSchemeRow(
-            title = "Straight sets",
-            description = "All sets @ target RPE · no back-offs",
-            selected = currentPreset == ProgressionPreset.STRAIGHT_SETS,
-            onClick = {
-                haptic.perform(TouchRole.TICK)
-                onPick(ProgressionPreset.STRAIGHT_SETS)
-            }
-        )
-        FixedSchemeRow(
             title = "Double progression",
             description = "Reps $minReps–$maxReps · add weight at the top",
             selected = currentPreset == ProgressionPreset.DOUBLE_PROGRESSION,
@@ -460,7 +442,7 @@ private fun FixedSchemeGroup(
         FixedSchemeRow(
             title = "Custom…",
             description = "Your own RPE, reps and back-offs",
-            selected = currentPreset == ProgressionPreset.CUSTOM,
+            selected = currentPreset.pickerChoice() == ProgressionPreset.CUSTOM,
             onClick = onOpenCustom,
             showChevron = true
         )
@@ -542,7 +524,6 @@ fun ProgramPeriodizationSheet(
     var editing by remember { mutableStateOf(false) }
     var selectedBlockType by remember { mutableStateOf(current.blockType) }
     var week by remember { mutableIntStateOf(current.weekInBlock) }
-    var showAdvanceDialog by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     var showClampMessage by remember { mutableStateOf(false) }
     LaunchedEffect(selectedBlockType) {
@@ -667,8 +648,8 @@ fun ProgramPeriodizationSheet(
                     IronLogPrimaryButton(
                         text = advanceLabel(current),
                         onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            showAdvanceDialog = true
+                            haptic.perform(TouchRole.COMMIT)
+                            onAdvance()
                         },
                         modifier = Modifier.fillMaxWidth(),
                         shape = SheetSectionShape
@@ -691,22 +672,6 @@ fun ProgramPeriodizationSheet(
             }
             Spacer(Modifier.height(4.dp))
         }
-    }
-    if (showAdvanceDialog) {
-        AdvancePeriodizationDialog(
-            current = current,
-            onConfirm = {
-                showAdvanceDialog = false
-                onAdvance()
-            },
-            onDismiss = {
-                showAdvanceDialog = false
-            },
-            onEdit = {
-                showAdvanceDialog = false
-                editing = true
-            }
-        )
     }
 }
 
