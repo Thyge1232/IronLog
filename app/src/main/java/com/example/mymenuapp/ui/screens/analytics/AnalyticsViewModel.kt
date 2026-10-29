@@ -8,7 +8,6 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
-import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.ActualRepPr
 import com.example.mymenuapp.domain.ActualRepPrCalculator
 import com.example.mymenuapp.domain.HardSetConstants
@@ -145,7 +144,6 @@ private data class SelectionInfo(
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
     private val analyticsRepository: AnalyticsRepository,
-    private val workoutRepository: WorkoutRepository,
     private val loggingRepository: LoggingRepository,
     private val exerciseRepository: ExerciseRepository,
     private val trainingProgramRepository: TrainingProgramRepository,

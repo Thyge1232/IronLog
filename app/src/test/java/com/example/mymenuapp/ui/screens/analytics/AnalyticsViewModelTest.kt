@@ -10,7 +10,6 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
-import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -50,7 +49,6 @@ class AnalyticsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule(dispatcher)
 
     private val analyticsRepository = mockk<AnalyticsRepository>(relaxed = true)
-    private val workoutRepository = mockk<WorkoutRepository>(relaxed = true)
     private val loggingRepository = mockk<LoggingRepository>(relaxed = true)
     private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
     private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
@@ -83,7 +81,6 @@ class AnalyticsViewModelTest {
 
     private fun createVm() = AnalyticsViewModel(
         analyticsRepository = analyticsRepository,
-        workoutRepository = workoutRepository,
         loggingRepository = loggingRepository,
         exerciseRepository = exerciseRepository,
         trainingProgramRepository = trainingProgramRepository,

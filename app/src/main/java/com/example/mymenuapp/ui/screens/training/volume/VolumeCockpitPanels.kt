@@ -107,7 +107,7 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Weekly muscle targets are computed from your baseline values scaled by the active training block and your rotation schedule, then rounded to whole sets (2–36 per muscle):",
+                    text = "Targets scale your weekly baselines by the active block and rotation schedule, then round to whole sets per rotation (2–36 per muscle):",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )

@@ -15,10 +15,13 @@ import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.SlotInput
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.testutil.MainDispatcherRule
+import com.example.mymenuapp.ui.screens.training.volume.TargetCalculationInfoDialog
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitViewModel
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,7 +38,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Fixture: baseline 10 × ACC uge 3 (×1.40) × 8-dages rotation (1.14) → target 16;
  *  planen er de uskalerede sæt: CHEST 16 (In band), QUADS 12 (In band −4), BACK 0.
  *  Hver dag skal have en slot: tomme dage tæller ikke som træningsdage (R3:LOGIC-010c). */
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -138,4 +141,23 @@ class VolumeCockpitScreenshotTest {
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
     @Test
     fun `volume cockpit light large font`() = capture("volume-cockpit-light-large-font", dark = false)
+
+    // UX-030: dialogen skal navngive både den ugentlige baseline og target pr. rotation.
+    private fun captureTargetCalculationDialog(name: String, dark: Boolean) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                TargetCalculationInfoDialog(onDismiss = {})
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/$name.png")
+    }
+
+    @Test
+    fun `target calculation dialog light`() =
+        captureTargetCalculationDialog("volume-target-calculation-light", dark = false)
+
+    @Test
+    fun `target calculation dialog dark`() =
+        captureTargetCalculationDialog("volume-target-calculation-dark", dark = true)
 }

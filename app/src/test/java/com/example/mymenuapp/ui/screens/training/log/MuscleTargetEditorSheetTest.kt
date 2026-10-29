@@ -63,7 +63,7 @@ class MuscleTargetEditorSheetTest {
     fun `the effective number is computed from the sheet's own baseline`() {
         show()
 
-        compose.onNodeWithText("Baseline 12 · this\u00A0block\u00A018").assertExists()
+        compose.onNodeWithText("12\u00A0sets/week · target 18 per rotation").assertExists()
     }
 
     /** S3-03: an eight-day rotation must land on the same number the cockpit's ledger shows. */
@@ -73,7 +73,7 @@ class MuscleTargetEditorSheetTest {
 
         val cockpit = computeEffectiveTarget(MuscleGroup.CHEST, 12, 1.5f, rotationDays = 8)
         assertEquals(21, cockpit)
-        compose.onNodeWithText("Baseline 12 · this\u00A0block\u00A0$cockpit").assertExists()
+        compose.onNodeWithText("12\u00A0sets/week · target $cockpit per rotation").assertExists()
     }
 
     @Test
@@ -95,8 +95,8 @@ class MuscleTargetEditorSheetTest {
         compose.mainClock.advanceTimeByFrame()
 
         // 13 × 1.50 = 19.5, rounded up. onSaveTargets was never called.
-        compose.onNodeWithText("Baseline 13 · this\u00A0block\u00A020").assertExists()
-        compose.onNodeWithText("Baseline 12 · this\u00A0block\u00A018").assertDoesNotExist()
+        compose.onNodeWithText("13\u00A0sets/week · target 20 per rotation").assertExists()
+        compose.onNodeWithText("12\u00A0sets/week · target 18 per rotation").assertDoesNotExist()
     }
 
     /** A null multiplier leaves the baseline unscaled, so the row keeps its plain line. */
@@ -104,7 +104,7 @@ class MuscleTargetEditorSheetTest {
     fun `with no active program the row shows the baseline alone`() {
         show(block = null, multiplier = null)
 
-        compose.onNodeWithText("Baseline 12\u00A0sets/week").assertExists()
+        compose.onNodeWithText("12\u00A0sets/week").assertExists()
     }
 
     /** The board centres the number between the two steppers, so the gaps must stay equal. */

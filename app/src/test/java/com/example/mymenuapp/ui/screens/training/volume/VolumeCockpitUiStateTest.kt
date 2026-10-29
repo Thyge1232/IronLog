@@ -286,6 +286,19 @@ class VolumeCockpitUiStateTest {
         setContent()
         compose.onNodeWithText("24 / 32").assertIsDisplayed()
         compose.onNodeWithText("vs target −8").assertIsDisplayed()
-        compose.onNodeWithText("+6 sets vs week 1").assertIsDisplayed()
+        compose.onNodeWithText("+6 sets vs week\u00A01").assertIsDisplayed()
+    }
+
+    // UX-030: baseline er ugentlig, cockpittets target pr. rotation — dialogen navngiver begge.
+    @Test
+    fun `calculation dialog names the baseline and the target unit`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                TargetCalculationInfoDialog(onDismiss = {})
+            }
+        }
+
+        compose.onNodeWithText("weekly baselines", substring = true).assertExists()
+        compose.onNodeWithText("per rotation", substring = true).assertExists()
     }
 }
