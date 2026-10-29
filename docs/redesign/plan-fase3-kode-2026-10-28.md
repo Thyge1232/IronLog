@@ -118,7 +118,19 @@ Målt 2026-10-28 på `HEAD 33a2a904` (+ Orkestratorens ucommittede port-fix). Ki
 - [LUKKET 2026-10-28 — `905a33fa`] T3 RPE-loft på skrivestien + én auto-udvidelse.
 - [LUKKET 2026-10-28 — `f2327ede`] T4 recreate beholder dialoger, synlig share-fejl, notice én gang.
 - [LUKKET 2026-10-28 — `10c53451`] T6 tre DAO-tests med mutationsbevis.
-- [ÅBEN] T5, T7, T8, T9, T10 — startes efter næste golden-batch.
+- [LUKKET 2026-10-29 — `e2f9140f`] T5 12 no-op 650 fjernet (31 -> 19) + lookback 126 dage.
+- [LUKKET 2026-10-29 — `c6e7f164`] T7 `TimeSource` i log-VM'en (midnat krydses deterministisk).
+- [LUKKET 2026-10-29 — `ade4bae1`] T8 `DESIGN.md` peger på koden (3 linjer) + `PROJEKTKORT` verifyDesign.
+- [LUKKET 2026-10-29 — `aea7e954`] T10 død Mock-kode + `updateAutoSyncToggleDirect` fjernet; FK-kommentar rettet.
+- [LUKKET 2026-10-29 — `0d05126b`] Kandidat-lukning: CSV-adherence-filter, "no working sets", 8.-dags-afvisning, gemt samtykke-handling, `DESIGN.md:241`.
+- [LUKKET 2026-10-29 — `0c7700af`] Eksportens og kopi-arkets dato beregnes ved brug (ejerbeslutning).
+- [LUKKET 2026-10-29 — `70741e8a`] #38: edit-handler er krævet parameter; nav-handleren deles med testen.
+- [LUKKET 2026-10-29 — `fd3a4140`] Firebase fjernet (deps + version); INTERNET forsvinder med AAR-manifestet.
+- [LUKKET 2026-10-29 — `7e31c96d` + `0bd8167b`] Log-skærmens dato overlever process death og rulles ikke tilbage ved første settle.
+- [LUKKET 2026-10-29 — `a3aa7ae2`] Progress PR-mærke som 12-takket burst; caption forbliver sand.
+- [LUKKET 2026-10-29 — `cbe4a97a`] Ark/vælger: flueben 12dp (DESIGN.md:290 + #24); valgt flade var korrekt.
+- [ÅBEN 2026-10-29] L57 (session metrics, timer "Open set", numpad-feltvælger), L62 ("Rest"-label + bundbar), L56 (inline PR-mærke; kræver PR-flag) — ikke startet.
+- [BLOKERET 2026-10-29] Porten: test-JVM OOM ved ~2000 tests trods `-Xmx3g` + `forkEvery=250`; skal bisecttes eller deles.
 
 ## 5. Næste handling
 
