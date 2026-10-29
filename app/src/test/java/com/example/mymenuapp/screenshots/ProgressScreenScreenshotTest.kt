@@ -323,14 +323,14 @@ class ProgressScreenScreenshotTest {
     }
 
     @Test
-    fun `progress records card carries the tavle's caption and one badge per row`() {
+    fun `progress records card carries the period caption and one badge per row`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(uiState) }
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("New records"))
 
-        compose.onNodeWithText("other exercises · best set").assertExists()
-        compose.onNodeWithText("best set · last 12 weeks").assertDoesNotExist()
+        compose.onNodeWithText("best set · last 12 weeks").assertExists()
+        compose.onNodeWithText("other exercises · best set").assertDoesNotExist()
         compose.onAllNodesWithContentDescription("Personal record").assertCountEquals(3)
     }
 

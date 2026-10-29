@@ -253,7 +253,12 @@ internal fun ProgressContent(
                         onEditKeyLifts = { onKeyLiftPickerVisibilityChange(true) }
                     )
                 }
-                item { PersonalRecordsCard(prs = uiState.recentPrs) }
+                item {
+                    PersonalRecordsCard(
+                        prs = uiState.recentPrs,
+                        weeks = uiState.selectedPeriod.weeks
+                    )
+                }
                 item {
                     WholeBodyStats(
                         frequency = uiState.frequency,
@@ -592,10 +597,12 @@ private fun E1rmSparkline(
 }
 
 @Composable
-private fun PersonalRecordsCard(prs: List<PrRow>) {
+private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int) {
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            SectionHeader(title = "New records", caption = "other exercises · best set")
+            // recentPrs har alle øvelser inkl. key lifts; "other exercises" kræver PR-flag på
+            // key-lift-rækken (ActualRepPr.kt:5-12), så captionen er den sande indtil da.
+            SectionHeader(title = "New records", caption = "best set · last $weeks weeks")
             if (prs.isEmpty()) {
                 EmptySectionText("No PRs recorded in period")
             } else {
