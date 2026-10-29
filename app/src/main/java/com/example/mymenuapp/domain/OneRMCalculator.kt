@@ -21,7 +21,7 @@ object OneRMCalculator {
         return weight / (1.0278 - 0.0278 * effectiveReps)
     }
 
-    /** Inverse of [estimate1RM] for the same explicit RPE; a null RPE assumes a max-effort set. */
+    /** Inverse of [estimate1RM] for the same explicit RPE; a null RPE adds no RPE adjustment, unlike [estimate1RM]. */
     fun estimateLoad(target1RM: Double, targetReps: Int, targetRpe: Float? = null): Double {
         if (target1RM <= 0.0 || targetReps <= 0) return 0.0
 
