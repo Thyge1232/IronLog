@@ -126,7 +126,7 @@ Find sektionen for det du skal ændre, læs de 3–5 filer den nævner, lad rest
 
 ### LIBRARY (bundfane 4)
 
-`ExerciseLibraryScreen.kt` (595 l.; utdraget: `ExerciseLibraryList.kt` liste + rækker, `BrandPickerBottomSheet.kt`) → `ExerciseLibraryViewModel` → `ExerciseRepository` → `ExerciseDao`.
+`ExerciseLibraryScreen.kt` (595 l.; utdraget: `ExerciseLibraryList.kt` liste + rækker, `BrandPickerBottomSheet.kt`) → `ExerciseLibraryViewModel` → `ExerciseRepository` → `ExerciseDao`; e1RM-mærket via `AnalyticsRepository.getRawPrSetsForExercises` (samme regel som Progress' key lifts, #87a).
 Redigering: `Screen.EditExercise(exerciseId)`, `-1L` = ny. `EditExerciseScreen` (702 l.) → `EditExerciseViewModel`.
 Udvælgelse tilbage til LOG går gennem `savedStateHandle["selected_exercises"]`, ikke gennem en delt VM.
 Tests: `ExerciseLibraryViewModelTest`, `ExerciseLibrarySemanticsTest`, `EditExerciseViewModelTest`, `ExerciseDisplayNameTest`, `RecencyBucketTest`, `LastPerformanceLabelTest`, `ExerciseLibraryScreenshotTest`, `EditExerciseScreenshotTest`.
@@ -260,7 +260,7 @@ ANALYTICS · LOG · PROGRAMS · LIBRARY · SETTINGS), `TrainingProgramNavHost.kt
 `hiltViewModel<…>(it)` (linje 102–103)** — samme instans som skærmen, med vilje.
 
 **`services/WorkoutTimerService.kt`** — foreground service (`specialUse`), injicerer `TimerManager`
-og `UserPreferencesRepository`. Styres via `Intent`-actions fra `WorkoutSessionViewModel`.
+og `UserPreferencesRepository`. Styres via `Intent`-actions fra `WorkoutSessionViewModel` (næste sæt som extras). To kanaler: nedtælling (LOW) og "Rest over" (`workout_timer_done_channel`, HIGH, eget notifikations-id; #86f).
 Eneste baggrundsarbejde i appen — **ingen WorkManager, ingen netværk.**
 
 **`ui/components/` (23 filer)** — designsystemet: `IronLogButtons`, `IronLogRows` (462 l.), `GroupedCardItem` (grupperet kort-række, Library + Programs),
