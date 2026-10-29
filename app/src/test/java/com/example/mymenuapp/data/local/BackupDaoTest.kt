@@ -126,11 +126,45 @@ class BackupDaoTest {
         assertEquals(listOf(1L), dao.getAllSlots().map { it.id })
     }
 
-    private fun workout(id: Long) = PlannedWorkout(
+    @Test
+    fun `a database without orphans exports every row`() = runTest {
+        dao.insertPrograms(
+            listOf(ProgramTemplate(id = 1L, name = "Base"), ProgramTemplate(id = 2L, name = "Peak"))
+        )
+        dao.insertDays(listOf(day(id = 1L, programId = 1L), day(id = 2L, programId = 2L)))
+        dao.insertSlots(listOf(slot(id = 1L, workoutDayId = 1L), slot(id = 2L, workoutDayId = 2L)))
+        dao.insertWorkouts(listOf(workout(id = 1L), workout(id = 2L)))
+        dao.insertPlannedExercises(
+            listOf(plannedExercise(id = 1L, workoutId = 1L), plannedExercise(id = 2L, workoutId = 2L))
+        )
+        dao.insertSets(
+            listOf(setRow(id = 1L, plannedExerciseId = 1L), setRow(id = 2L, plannedExerciseId = 2L))
+        )
+
+        assertEquals(listOf(1L, 2L), dao.getAllDays().map { it.id }.sorted())
+        assertEquals(listOf(1L, 2L), dao.getAllSlots().map { it.id }.sorted())
+        assertEquals(listOf(1L, 2L), dao.getAllWorkouts().map { it.id }.sorted())
+        assertEquals(listOf(1L, 2L), dao.getAllPlannedExercises().map { it.id }.sorted())
+        assertEquals(listOf(1L, 2L), dao.getAllSets().map { it.id }.sorted())
+    }
+
+    @Test
+    fun `a workout whose program and day are gone is still exported`() = runTest {
+        // 398 of the phone's workouts point at no program or day; neither is a foreign key (#88).
+        dao.insertWorkouts(listOf(workout(id = 1L, programId = 900000L, dayId = 900000L)))
+        dao.insertPlannedExercises(listOf(plannedExercise(id = 1L, workoutId = 1L)))
+        dao.insertSets(listOf(setRow(id = 1L, plannedExerciseId = 1L)))
+
+        assertEquals(listOf(1L), dao.getAllWorkouts().map { it.id })
+        assertEquals(listOf(1L), dao.getAllPlannedExercises().map { it.id })
+        assertEquals(listOf(1L), dao.getAllSets().map { it.id })
+    }
+
+    private fun workout(id: Long, programId: Long = 1L, dayId: Long = 1L) = PlannedWorkout(
         id = id,
         scheduledDate = LocalDate.of(2026, 1, 1),
-        programId = 1L,
-        dayId = 1L,
+        programId = programId,
+        dayId = dayId,
         dayType = "A"
     )
 
