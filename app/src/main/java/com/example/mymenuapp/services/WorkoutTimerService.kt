@@ -16,7 +16,10 @@ import android.os.Build
 import android.os.IBinder
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.example.mymenuapp.MainActivity
 import com.example.mymenuapp.R
+import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.components.formatWeight
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +43,10 @@ class WorkoutTimerService : Service() {
     private var isSoundEnabled = true
     private var isBeepEnabled = false
 
+    // The running rest's full length and the set it leads into; extras arrive only with ACTION_START.
+    private var restTotalSeconds = 0
+    private var nextSet: NextSetInfo? = null
+
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var hasAudioFocus = false
@@ -59,13 +66,22 @@ class WorkoutTimerService : Service() {
     companion object {
         private const val TAG = "WorkoutTimerService"
         private const val NOTIFICATION_ID = 142
-        private const val CHANNEL_ID = "workout_timer_channel"
+        private const val DONE_NOTIFICATION_ID = 143
+        internal const val CHANNEL_ID = "workout_timer_channel"
+        internal const val DONE_CHANNEL_ID = "workout_timer_done_channel"
         private const val MUTE_DURATION_MS = 2500L
         internal const val FINISH_LINGER_MS = 3_000L
         private const val BEEP_VOLUME = 100
         private const val BEEP_COUNT = 3
         private const val BEEP_DURATION_MS = 200
         private const val BEEP_GAP_MS = 120L
+
+        internal const val EXTRA_EXERCISE = "EXERCISE"
+        internal const val EXTRA_SET_NUMBER = "SET_NUMBER"
+        internal const val EXTRA_IS_BACKOFF = "IS_BACKOFF"
+        internal const val EXTRA_WEIGHT_KG = "WEIGHT_KG"
+        internal const val EXTRA_REPS = "REPS"
+        internal const val EXTRA_RPE = "RPE"
     }
 
     override fun onCreate() {
@@ -80,7 +96,7 @@ class WorkoutTimerService : Service() {
             }
         }
 
-        createNotificationChannel()
+        createNotificationChannels(this)
 
         serviceScope.launch {
             timerManager.onTimerFinished.collect {
@@ -186,15 +202,27 @@ class WorkoutTimerService : Service() {
         when (intent?.action) {
             "ACTION_START" -> {
                 val seconds = intent.getIntExtra("SECONDS", 120)
+                restTotalSeconds = seconds
+                nextSet = intent.readNextSet()
+                val notification = buildNotification(
+                    this,
+                    seconds = seconds,
+                    totalSeconds = restTotalSeconds,
+                    appInForeground = timerManager.appInForeground.value,
+                    nextSet = nextSet,
+                )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-
-                    startForeground(NOTIFICATION_ID, buildNotification(seconds, appInForeground = timerManager.appInForeground.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                    startForeground(
+                        NOTIFICATION_ID, notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                    )
                 } else {
-                    startForeground(NOTIFICATION_ID, buildNotification(seconds, appInForeground = timerManager.appInForeground.value))
+                    startForeground(NOTIFICATION_ID, notification)
                 }
             }
             "ACTION_ADD_30S" -> {
                 abandonAudioFocus()
+                restTotalSeconds += 30
                 timerManager.addTime(30)
             }
             "ACTION_SKIP" -> {
@@ -208,45 +236,16 @@ class WorkoutTimerService : Service() {
     }
 
     private fun updateNotification(seconds: Int, appInForeground: Boolean) {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID, buildNotification(seconds, appInForeground))
-    }
-    private fun buildNotification(seconds: Int, appInForeground: Boolean): Notification {
-        // I forgrunden bærer appens egen bjælke tallet; trækbeskeden må ikke gentage det.
-        val contentText = if (seconds > 0) {
-            val clock = String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
-            if (appInForeground) "Rest" else "Rest · $clock"
-        } else {
-            "Rest over"
-        }
-        val addPendingIntent = PendingIntent.getService(
-            this, 1,
-            Intent(this, WorkoutTimerService::class.java).apply { action = "ACTION_ADD_30S" },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val notification = buildNotification(
+            this,
+            seconds = seconds,
+            totalSeconds = restTotalSeconds,
+            appInForeground = appInForeground,
+            nextSet = nextSet,
         )
-        val skipPendingIntent = PendingIntent.getService(
-            this, 2,
-            Intent(this, WorkoutTimerService::class.java).apply { action = "ACTION_SKIP" },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("IronLog")
-            .setContentText(contentText)
-            .setSmallIcon(R.drawable.ic_rest_timer)
-            .setOnlyAlertOnce(true)
-            .setOngoing(seconds > 0)
-            .addAction(android.R.drawable.ic_input_add, "+30s", addPendingIntent)
-            .addAction(android.R.drawable.ic_media_next, "Skip rest", skipPendingIntent)
-            .build()
-    }
-
-    private fun createNotificationChannel() {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Rest Timer",
-            NotificationManager.IMPORTANCE_LOW
-        ).apply { description = "Shows the active rest timer during workouts" }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        // "Rest over" needs a new notification id: Android keeps an already-posted notification's channel.
+        if (seconds > 0) startForeground(NOTIFICATION_ID, notification)
+        else startForeground(DONE_NOTIFICATION_ID, notification)
     }
 
     override fun onDestroy() {
@@ -264,4 +263,115 @@ class WorkoutTimerService : Service() {
         abandonAudioFocus()
         super.onTaskRemoved(rootIntent)
     }
+}
+
+internal data class NextSetInfo(
+    val exerciseName: String,
+    val setNumber: Int,
+    val isBackoff: Boolean,
+    val weightKg: Double,
+    val reps: Int,
+    val rpe: Float?,
+)
+
+internal fun buildNotification(
+    context: Context,
+    seconds: Int,
+    totalSeconds: Int,
+    appInForeground: Boolean,
+    nextSet: NextSetInfo?,
+): Notification {
+    val isResting = seconds > 0
+    val go = if (isResting) null else nextSet?.let(::goText)
+    val contentText = when {
+        go != null -> go
+        isResting && appInForeground -> "Rest"
+        isResting -> "Rest · " + String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
+        else -> null
+    }
+    val addPendingIntent = PendingIntent.getService(
+        context, 1,
+        Intent(context, WorkoutTimerService::class.java).apply { action = "ACTION_ADD_30S" },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val skipPendingIntent = PendingIntent.getService(
+        context, 2,
+        Intent(context, WorkoutTimerService::class.java).apply { action = "ACTION_SKIP" },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val openSetPendingIntent = PendingIntent.getActivity(
+        context, 3,
+        Intent(context, MainActivity::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+    val builder = NotificationCompat.Builder(
+        context,
+        if (isResting) WorkoutTimerService.CHANNEL_ID else WorkoutTimerService.DONE_CHANNEL_ID
+    )
+        .setContentTitle(if (isResting) "IronLog" else "Rest over")
+        .setContentText(contentText)
+        .setSmallIcon(R.drawable.ic_rest_timer)
+        .setOnlyAlertOnce(true)
+        .setOngoing(isResting)
+
+    if (!isResting) {
+        builder.setContentIntent(openSetPendingIntent)
+        builder.addAction(android.R.drawable.ic_menu_edit, "Open set", openSetPendingIntent)
+    }
+    builder.addAction(android.R.drawable.ic_input_add, "+30s", addPendingIntent)
+    if (isResting) {
+        if (totalSeconds > 0) {
+            builder.setProgress(totalSeconds, (totalSeconds - seconds).coerceIn(0, totalSeconds), false)
+        }
+        builder.addAction(android.R.drawable.ic_media_next, "Skip rest", skipPendingIntent)
+    }
+    return builder.build()
+}
+
+private fun goText(nextSet: NextSetInfo): String? {
+    val name = nextSet.exerciseName.trim()
+    if (name.isEmpty()) return null
+    val setLabel = when {
+        !nextSet.isBackoff -> "set ${nextSet.setNumber}"
+        nextSet.setNumber <= 1 -> "top set ${nextSet.setNumber}"
+        else -> "back-off ${nextSet.setNumber}"
+    }
+    val rpe = nextSet.rpe?.let { " @ ${formatRpe(it)}" }.orEmpty()
+    return "Go: $name · $setLabel · ${formatWeight(nextSet.weightKg)} × ${nextSet.reps}$rpe"
+}
+
+internal fun createNotificationChannels(context: Context) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    manager.createNotificationChannel(
+        NotificationChannel(
+            WorkoutTimerService.CHANNEL_ID,
+            "Rest Timer",
+            NotificationManager.IMPORTANCE_LOW
+        ).apply { description = "Shows the active rest timer during workouts" }
+    )
+    manager.createNotificationChannel(
+        NotificationChannel(
+            WorkoutTimerService.DONE_CHANNEL_ID,
+            "Rest over",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply { description = "Alerts when the rest timer finishes" }
+    )
+}
+
+internal fun Intent.readNextSet(): NextSetInfo? {
+    val name = getStringExtra(WorkoutTimerService.EXTRA_EXERCISE) ?: return null
+    val setNumber = getIntExtra(WorkoutTimerService.EXTRA_SET_NUMBER, 0)
+    if (setNumber <= 0) return null
+    return NextSetInfo(
+        exerciseName = name,
+        setNumber = setNumber,
+        isBackoff = getBooleanExtra(WorkoutTimerService.EXTRA_IS_BACKOFF, false),
+        weightKg = getDoubleExtra(WorkoutTimerService.EXTRA_WEIGHT_KG, 0.0),
+        reps = getIntExtra(WorkoutTimerService.EXTRA_REPS, 0),
+        rpe = if (hasExtra(WorkoutTimerService.EXTRA_RPE)) {
+            getFloatExtra(WorkoutTimerService.EXTRA_RPE, 0f)
+        } else {
+            null
+        },
+    )
 }
