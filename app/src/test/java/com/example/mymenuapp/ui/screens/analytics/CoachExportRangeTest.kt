@@ -34,6 +34,37 @@ class CoachExportRangeTest {
     }
 
     @Test
+    fun `captions name calendar months for the 6M and 1Y chips`() {
+        assertEquals("4 weeks", chartPeriodSpanLabel(ChartPeriod.LAST_4_WEEKS))
+        assertEquals("12 weeks", chartPeriodSpanLabel(ChartPeriod.LAST_12_WEEKS))
+        assertEquals("6 months", chartPeriodSpanLabel(ChartPeriod.LAST_6_MONTHS))
+        assertEquals("1 year", chartPeriodSpanLabel(ChartPeriod.LAST_YEAR))
+    }
+
+    @Test
+    fun `the 6M key-lift caption reads six months, never 26 weeks`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgressContent(
+                    uiState = AnalyticsUiState(
+                        selectedPeriod = ChartPeriod.LAST_6_MONTHS,
+                        today = today,
+                        keyLifts = listOf(
+                            KeyLiftRow(exerciseId = 1L, exerciseName = "Bench Press", topSet = null)
+                        ),
+                        hardSets = 12
+                    ),
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _, _ -> }
+                )
+            }
+        }
+
+        compose.onNodeWithText("e1RM · change over 6 months").assertExists()
+        compose.onNodeWithText("26 weeks", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `the coach button sends the 6M chip's dates and the shown key lifts`() {
         var from: LocalDate? = null
         var to: LocalDate? = null

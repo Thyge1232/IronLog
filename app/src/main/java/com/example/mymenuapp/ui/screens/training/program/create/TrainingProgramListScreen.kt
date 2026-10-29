@@ -95,9 +95,9 @@ import kotlinx.coroutines.flow.collectLatest
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-private fun formatRecency(lastTrainedDate: LocalDate?): String? {
+internal fun formatRecency(lastTrainedDate: LocalDate?, today: LocalDate): String? {
     if (lastTrainedDate == null) return null
-    val days = ChronoUnit.DAYS.between(lastTrainedDate, LocalDate.now())
+    val days = ChronoUnit.DAYS.between(lastTrainedDate, today)
     return if (days <= 0L) "Trained today" else "Last trained ${formatRecencyBucket(days)}"
 }
 
@@ -134,6 +134,7 @@ fun TrainingProgramListScreen(
     viewModel: TrainingProgramListViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val today = viewModel.today
     val snackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
 
@@ -303,6 +304,7 @@ fun TrainingProgramListScreen(
                 items(activePrograms + inactivePrograms, key = { it.program.id }) { summary ->
                     ProgramCard(
                         summary = summary,
+                        today = today,
                         modifier = Modifier.animateItem(),
                         isMenuOpen = openMenuForId == summary.program.id,
                         onMenuOpen = { openMenuForId = summary.program.id },
@@ -424,6 +426,7 @@ private fun RenameProgramDialog(
 @Composable
 private fun ProgramCard(
     summary: ProgramSummary,
+    today: LocalDate,
     isMenuOpen: Boolean,
     onMenuOpen: () -> Unit,
     onMenuDismiss: () -> Unit,
@@ -438,7 +441,7 @@ private fun ProgramCard(
     val active = summary.program.isActive
     val meta = remember(summary) { programMeta(summary) }
     val week = remember(summary) { programWeekLabel(summary) }
-    val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
+    val recency = remember(summary.lastTrainedDate, today) { formatRecency(summary.lastTrainedDate, today) }
 
     IndustrialSectionCard(
         modifier = modifier

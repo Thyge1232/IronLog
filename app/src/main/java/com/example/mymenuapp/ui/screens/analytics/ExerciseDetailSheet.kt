@@ -35,7 +35,7 @@ import java.util.Locale
 @Composable
 internal fun ExerciseDetailSheet(
     detail: ExerciseDetailState,
-    weeks: Int,
+    span: String,
     onDismiss: () -> Unit
 ) {
     IronLogBottomSheet(
@@ -74,7 +74,7 @@ internal fun ExerciseDetailSheet(
                     }
                 }
             }
-            IronLogSheetSection(title = "e1RM · last $weeks weeks") {
+            IronLogSheetSection(title = "e1RM · last $span") {
                 val series = detail.e1rmSeries
                 when {
                     detail.isLoading -> SheetLine("Loading")

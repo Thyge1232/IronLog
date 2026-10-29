@@ -156,6 +156,8 @@ internal fun ProgressContent(
         (uiState.hardSets ?: 0) > 0 ||
         uiState.frequency?.hasData == true ||
         uiState.relativeStrength.hasData
+    // Captions name the chip's calendar span, so 6M/1Y never read as 26/52 weeks (K4-01).
+    val periodSpan = chartPeriodSpanLabel(uiState.selectedPeriod)
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -271,7 +273,7 @@ internal fun ProgressContent(
                 item {
                     KeyLiftsCard(
                         rows = uiState.keyLifts,
-                        weeks = uiState.selectedPeriod.weeks,
+                        span = periodSpan,
                         onEditKeyLifts = { onKeyLiftPickerVisibilityChange(true) },
                         onOpenDetail = onOpenExerciseDetail
                     )
@@ -279,7 +281,7 @@ internal fun ProgressContent(
                 item {
                     PersonalRecordsCard(
                         prs = uiState.recentPrs,
-                        weeks = uiState.selectedPeriod.weeks,
+                        span = periodSpan,
                         onOpenDetail = onOpenExerciseDetail
                     )
                 }
@@ -288,7 +290,7 @@ internal fun ProgressContent(
                         frequency = uiState.frequency,
                         relativeStrength = uiState.relativeStrength,
                         hardSets = uiState.hardSets,
-                        weeks = uiState.selectedPeriod.weeks,
+                        span = periodSpan,
                         onOpenBodyweightSheet = onOpenBodyweightSheet
                     )
                 }
@@ -313,7 +315,7 @@ internal fun ProgressContent(
         uiState.exerciseDetail?.let { detail ->
             ExerciseDetailSheet(
                 detail = detail,
-                weeks = uiState.selectedPeriod.weeks,
+                span = periodSpan,
                 onDismiss = onDismissExerciseDetail
             )
         }
@@ -399,7 +401,7 @@ private fun SectionCaption(caption: String, modifier: Modifier = Modifier) {
 @Composable
 private fun KeyLiftsCard(
     rows: List<KeyLiftRow>,
-    weeks: Int,
+    span: String,
     onEditKeyLifts: () -> Unit,
     onOpenDetail: (Long, String) -> Unit
 ) {
@@ -411,7 +413,7 @@ private fun KeyLiftsCard(
             ) {
                 SectionHeader(
                     title = "Key lifts",
-                    caption = "e1RM · change over $weeks weeks",
+                    caption = "e1RM · change over $span",
                     modifier = Modifier
                         .weight(1f)
                         .clickable(
@@ -591,12 +593,12 @@ internal fun E1rmSparkline(
 }
 
 @Composable
-private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int, onOpenDetail: (Long, String) -> Unit) {
+private fun PersonalRecordsCard(prs: List<PrRow>, span: String, onOpenDetail: (Long, String) -> Unit) {
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // recentPrs har alle øvelser inkl. key lifts, også nu hvor key-lift-rækken har sit eget
             // PR-flag (#86g); listen deles derfor ikke i "other exercises", og captionen er perioden.
-            SectionHeader(title = "New records", caption = "best set · last $weeks weeks")
+            SectionHeader(title = "New records", caption = "best set · last $span")
             if (prs.isEmpty()) {
                 EmptySectionText("No PRs recorded in period")
             } else {
@@ -698,7 +700,7 @@ private fun WholeBodyStats(
     frequency: TrainingFrequency?,
     relativeStrength: RelativeStrengthTrend,
     hardSets: Int?,
-    weeks: Int,
+    span: String,
     onOpenBodyweightSheet: () -> Unit
 ) {
     val sessions = frequency?.takeIf { it.hasData }
@@ -725,7 +727,7 @@ private fun WholeBodyStats(
         KpiTile(
             label = "Bodyweight",
             value = weighIns.lastOrNull()?.let { formatComputedKg(it.toDouble()) } ?: "—",
-            sub = if (weighIns.isEmpty()) "Tap to log" else bodyweightSub(weighIns, weeks),
+            sub = if (weighIns.isEmpty()) "Tap to log" else bodyweightSub(weighIns, span),
             modifier = m,
             onClick = onOpenBodyweightSheet
         )
@@ -840,6 +842,14 @@ private fun KpiTile(
     }
 }
 
+/** The chip's calendar span in words, so a caption never names 26 or 52 weeks for 6M/1Y (K4-01). */
+internal fun chartPeriodSpanLabel(period: ChartPeriod): String = when (period) {
+    ChartPeriod.LAST_4_WEEKS -> "4 weeks"
+    ChartPeriod.LAST_12_WEEKS -> "12 weeks"
+    ChartPeriod.LAST_6_MONTHS -> "6 months"
+    ChartPeriod.LAST_YEAR -> "1 year"
+}
+
 /** The button names the chip the lifter picked, so "6M" never reads as "26 weeks". */
 internal fun coachCtaLabel(period: ChartPeriod): String = when (period) {
     ChartPeriod.LAST_4_WEEKS -> "Ask the coach about the last 4 weeks"
@@ -897,9 +907,9 @@ private fun EmptySectionText(text: String) {
     )
 }
 
-private fun bodyweightSub(weighIns: List<Float>, weeks: Int): String =
+private fun bodyweightSub(weighIns: List<Float>, span: String): String =
     if (weighIns.size >= 2) {
-        "${formatDeltaKg(weighIns.last() - weighIns.first())} · $weeks weeks"
+        "${formatDeltaKg(weighIns.last() - weighIns.first())} · $span"
     } else {
         "kg"
     }

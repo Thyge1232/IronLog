@@ -610,13 +610,13 @@ class ProgressScreenScreenshotTest {
     @Test
     fun `exercise detail sheet light`() =
         captureSheet("progress-exercise-detail-light", dark = false) {
-            ExerciseDetailSheet(detail = detail, weeks = 12, onDismiss = {})
+            ExerciseDetailSheet(detail = detail, span = "12 weeks", onDismiss = {})
         }
 
     @Test
     fun `exercise detail sheet dark`() =
         captureSheet("progress-exercise-detail-dark", dark = true) {
-            ExerciseDetailSheet(detail = detail, weeks = 12, onDismiss = {})
+            ExerciseDetailSheet(detail = detail, span = "12 weeks", onDismiss = {})
         }
 
     @Test
@@ -625,7 +625,7 @@ class ProgressScreenScreenshotTest {
             IronLogTheme(darkTheme = false) {
                 ExerciseDetailSheet(
                     detail = ExerciseDetailState(1L, "Bench Press", isLoading = false),
-                    weeks = 12,
+                    span = "12 weeks",
                     onDismiss = {}
                 )
             }

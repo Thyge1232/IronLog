@@ -63,6 +63,9 @@ class ProgramStatesScreenshotTest {
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    /** Fast dato: recency-teksten skal ikke afhænge af, hvornår testen kører. */
+    private val screenDate = LocalDate.of(2026, 10, 29)
+
     private val programs = listOf(
         ProgramSummary(
             program = ProgramTemplate(
@@ -73,7 +76,7 @@ class ProgramStatesScreenshotTest {
             dayNames = "Upper Heavy, Lower Quad, Upper Hypertrophy, Lower Hams",
             daysCount = 4,
             exerciseCount = 22,
-            lastTrainedDate = LocalDate.now()
+            lastTrainedDate = screenDate
         ),
         ProgramSummary(
             program = ProgramTemplate(
@@ -84,7 +87,7 @@ class ProgramStatesScreenshotTest {
             dayNames = "Push 1, Pull 1, Legs 1, Push 2, Pull 2, Legs 2",
             daysCount = 6,
             exerciseCount = 30,
-            lastTrainedDate = LocalDate.now().minusDays(3)
+            lastTrainedDate = screenDate.minusDays(3)
         )
     )
 
@@ -135,6 +138,7 @@ class ProgramStatesScreenshotTest {
         val viewModel = mockk<TrainingProgramListViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(state)
         every { viewModel.effect } returns emptyFlow<TrainingProgramListEffect>()
+        every { viewModel.today } returns screenDate
         return {
             TrainingProgramListScreen(
                 onNavigateToProgramBuilder = {},

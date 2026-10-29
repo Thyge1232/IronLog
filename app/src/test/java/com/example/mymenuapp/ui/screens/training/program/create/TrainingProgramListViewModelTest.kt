@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -10,6 +11,8 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.Runs
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -34,6 +37,12 @@ class TrainingProgramListViewModelTest {
     val mainDispatcherRule = MainDispatcherRule(testDispatcher)
 
     private val repository = mockk<TrainingProgramRepository>()
+    private val clockDate = LocalDate.of(2030, 1, 15)
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long =
+            clockDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
     private lateinit var viewModel: TrainingProgramListViewModel
 
     private fun summary(
@@ -59,7 +68,12 @@ class TrainingProgramListViewModelTest {
         coEvery { repository.renameProgram(any(), any()) } just Runs
         coEvery { repository.activateProgram(any()) } just Runs
         coEvery { repository.deleteProgram(any()) } just Runs
-        viewModel = TrainingProgramListViewModel(repository)
+        viewModel = TrainingProgramListViewModel(repository, timeSource)
+    }
+
+    @Test
+    fun `today comes from the injected clock`() {
+        assertEquals(LocalDate.of(2030, 1, 15), viewModel.today)
     }
 
     @Test
@@ -89,7 +103,7 @@ class TrainingProgramListViewModelTest {
         val pendingRepository = mockk<TrainingProgramRepository>()
         every { pendingRepository.getAllProgramsDaySummary() } returns emptyFlow()
 
-        val pendingViewModel = TrainingProgramListViewModel(pendingRepository)
+        val pendingViewModel = TrainingProgramListViewModel(pendingRepository, timeSource)
 
         assertTrue(pendingViewModel.uiState.value.isLoading)
     }
@@ -162,7 +176,7 @@ class TrainingProgramListViewModelTest {
             every { repository.getAllProgramsDaySummary() } returns flowOf(
                 listOf(summary(1L, "Full Body 3x"), summary(2L, "Upper/Lower Bench"))
             )
-            val vm = TrainingProgramListViewModel(repository)
+            val vm = TrainingProgramListViewModel(repository, timeSource)
 
             vm.onEvent(TrainingProgramListEvent.OnActivateProgram(1L))
 

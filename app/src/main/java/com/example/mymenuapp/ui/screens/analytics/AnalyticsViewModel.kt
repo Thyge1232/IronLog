@@ -48,6 +48,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import javax.inject.Named
@@ -60,6 +61,10 @@ enum class ChartPeriod(val weeks: Int, val label: String) {
     LAST_6_MONTHS(26, "6M"),
     LAST_YEAR(52, "1Y")
 }
+
+/** Weeks a 1RM fetch must span to reach [startDate]; the window can start before the chip's weeks. */
+internal fun fetchWeeksForWindow(startDate: LocalDate, today: LocalDate): Int =
+    ((ChronoUnit.DAYS.between(startDate, today) + 6) / 7).toInt()
 
 /** One e1RM point per training day in the selected period, oldest first. */
 data class KeyLiftE1rmTrend(val series: List<Float> = emptyList()) {
@@ -157,11 +162,16 @@ class AnalyticsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AnalyticsUiState(today = today(), isLoading = true))
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
-    // Every chart derives its x from this: Monday for week periods, first-of-month for yearly.
+    // Every chart derives its x from this; months and years use the export's calendar span (K4-01).
     internal fun windowStart(period: ChartPeriod): LocalDate {
-        val base = today().minusWeeks(period.weeks.toLong())
-        return if (period.weeks >= 52) base.withDayOfMonth(1)
-        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val from = chartPeriodRange(period, today()).first
+        return when (period) {
+            ChartPeriod.LAST_4_WEEKS, ChartPeriod.LAST_12_WEEKS ->
+                from.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            // The yearly ratio chart plots a month index, so its left edge is the month's first day.
+            ChartPeriod.LAST_YEAR -> from.withDayOfMonth(1)
+            ChartPeriod.LAST_6_MONTHS -> from
+        }
     }
 
 
@@ -198,12 +208,14 @@ class AnalyticsViewModel @Inject constructor(
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
-            // +1 week because windowStart snaps back to a Monday, up to six days earlier
-            // than `period.weeks` alone implies.
+            // The window can start a month before the chip's weeks imply: fetch the actual span.
             val pointsFlow = if (sel.exerciseId == null) {
                 flowOf(emptyList<Session1RMPoint>())
             } else {
-                analyticsRepository.getSession1RMProgression(sel.exerciseId, sel.period.weeks + 1)
+                analyticsRepository.getSession1RMProgression(
+                    sel.exerciseId,
+                    fetchWeeksForWindow(sel.startDate, sel.today)
+                )
             }
             combine(
                 pointsFlow,
@@ -455,7 +467,7 @@ class AnalyticsViewModel @Inject constructor(
             .filter { (all, _, _) -> all.isNotEmpty() }
             .debounce(300L)
             .flatMapLatest { (all, period, end) ->
-                val start = end.minusWeeks(period.weeks.toLong())
+                val start = chartPeriodRange(period, end).first
                 flow {
                     val frequencies = withContext(ioDispatcher) {
                         analyticsRepository.getExercisesUsedInPeriod(start, end)
