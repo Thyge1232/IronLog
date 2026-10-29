@@ -61,6 +61,9 @@ class LoggingRepositoryTest {
 
     private val repository = LoggingRepository(workoutDao, programDao, exerciseDao, db, json, testDispatcher)
 
+    // createSessionFromTemplate skips soft-deleted exercises (R5:LOGIC-009) and so asks for each slot's exercise.
+    init { coEvery { programDao.getExerciseById(any()) } returns null }
+
     private fun day(id: Long, orderIndex: Int, programId: Long = 1L, isRestDay: Boolean = false) =
         WorkoutDayTemplate(
             id = id,

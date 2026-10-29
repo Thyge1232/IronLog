@@ -116,6 +116,7 @@ class WorkoutSessionPageTest {
             UserPreferences(startDate = null, nextWorkoutIndex = 0, hasSeenAiDisclaimer = false)
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)
+        every { userPrefsRepository.getExerciseRestSeconds(any()) } returns flowOf(null)
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
         every { trainingProgramRepository.getActiveProgramFlow() } returns activeProgram
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
@@ -732,9 +733,9 @@ class WorkoutSessionPageTest {
         assertEquals(8.0f, set.rpe)
     }
 
-    // DATA-08: feltet tager "12"; rækken må ikke. Guarden sidder i skrivestien, før DB-kaldet.
+    // S01B: "12" er ikke 1,2 på 0,5-trin; rækken beholder sin værdi. Guarden sidder i skrivestien, før DB-kaldet.
     @Test
-    fun `an RPE above 10 is clamped before the row is written`() {
+    fun `an RPE off the 1 to 10 half-step grid is refused before the row is written`() {
         observePages()
         pageLoader.givePage(
             testPage(
@@ -756,12 +757,12 @@ class WorkoutSessionPageTest {
         viewModel.commitActiveInput(day)
         settle()
 
-        assertEquals("rækken står på loftet", 10f, sets().single { it.id == 1000L }.rpe)
-        coVerify { loggingRepository.updateSetAtomically(1000L, any(), any(), 10f) }
+        assertEquals("rækken beholder sin værdi", 8f, sets().single { it.id == 1000L }.rpe)
+        coVerify { loggingRepository.updateSetAtomically(1000L, any(), any(), 8f) }
     }
 
     @Test
-    fun `an RPE above 10 typed before Next is clamped before the row is written`() {
+    fun `an RPE above 10 typed before Next is refused before the row is written`() {
         observePages()
         pageLoader.givePage(
             testPage(
@@ -783,8 +784,8 @@ class WorkoutSessionPageTest {
         viewModel.onNextInputRequested(day)
         settle()
 
-        assertEquals("rækken står på loftet", 10f, sets().single { it.id == 1000L }.rpe)
-        coVerify { loggingRepository.updateSetAtomically(1000L, any(), any(), 10f) }
+        assertEquals("rækken beholder sin værdi", 8f, sets().single { it.id == 1000L }.rpe)
+        coVerify { loggingRepository.updateSetAtomically(1000L, any(), any(), 8f) }
     }
 
     // ═══════════════════════════════════════════════════════════════════════
