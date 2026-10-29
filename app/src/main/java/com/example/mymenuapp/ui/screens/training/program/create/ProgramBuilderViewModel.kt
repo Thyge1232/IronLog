@@ -105,7 +105,7 @@ class ProgramBuilderViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 autoSaveJob?.cancel()
-                val programId = performSave() ?: return@launch
+                val programId = performSave() ?: run { reportProgramDeleted(); return@launch }
                 trainingProgramRepository.activateProgram(programId)
                 _uiState.update { it.copy(originalIsActive = true) }
                 _snackbarEvent.emit(BuilderSnackbar("Program activated"))
