@@ -264,7 +264,7 @@ internal fun metricLabel(metric: MetricType): String = when (metric) {
 }
 
 internal fun metricHelp(metric: MetricType): String = when (metric) {
-    MetricType.Volume -> "Weekly hard-set counts per muscle vs targets"
+    MetricType.Volume -> "Hard-set counts per muscle vs targets"
     MetricType.Strength_Trend -> "Max e1RM lines for the selected exercises"
     MetricType.Recovery -> "Sleep, stress & session RPE per workout"
     MetricType.Program_CTX -> "Active block, split & progression scheme"

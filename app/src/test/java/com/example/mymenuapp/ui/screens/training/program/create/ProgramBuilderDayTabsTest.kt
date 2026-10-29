@@ -89,4 +89,35 @@ class ProgramBuilderDayTabsTest {
             compose.onNodeWithText(name).assertHeightIsAtLeast(48.dp)
         }
     }
+
+    // T-03: den næste fane må aldrig ligge under "Add day" — chippen er søsken til scroll-rækken.
+    @Test
+    fun `add day does not overlap any day tab with three days`() {
+        val threeDays = sevenDays.take(3)
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.width(360.dp)) {
+                        DayTabsRow(
+                            days = threeDays,
+                            selectedDayId = 1L,
+                            onSelect = {},
+                            onAddDay = {},
+                            onReorderDay = { _, _ -> },
+                            onRenameDay = { _, _ -> },
+                            onToggleRestDay = {},
+                            onRequestDeleteDay = {}
+                        )
+                    }
+                }
+            }
+        }
+        val add = compose.onNodeWithText("Add day").getUnclippedBoundsInRoot()
+        dayNames.take(3).forEach { name ->
+            val tab = compose.onNodeWithText(name).getUnclippedBoundsInRoot()
+            val overlaps = tab.left < add.right && add.left < tab.right &&
+                tab.top < add.bottom && add.top < tab.bottom
+            assertTrue("Add day ($add) overlapper fanen $name ($tab)", !overlaps)
+        }
+    }
 }
