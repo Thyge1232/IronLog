@@ -10,10 +10,7 @@ import java.time.LocalDate
 private const val MAX_RPE = 10f
 private const val MAX_WEIGHT_KG = 500.0
 
-/**
- * RPE is 1-10 in steps of 0.5. A two-digit entry without a dot reads as tenths ("65" is 6.5);
- * anything else off the grid is refused and the row keeps its value.
- */
+/** RPE is 1-10 in steps of 0.5; "65" reads as 6.5, anything else off the grid keeps the old value. */
 internal fun parseRpeInput(raw: String, current: Float?): Float? {
     val typed = raw.toFloatOrNull() ?: return current
     val value = if (!raw.contains('.') && raw.length == 2 && typed > MAX_RPE) typed / 10f else typed
@@ -21,11 +18,16 @@ internal fun parseRpeInput(raw: String, current: Float?): Float? {
     return if (onGrid) value else current
 }
 
-/** A typed weight above 500 kg, or above twice the heaviest earlier lift, is an echo error; keep the old one. */
-internal fun parseWeightInput(raw: String, current: Double, referenceMax: Double): Double {
+/** Above 500 kg is refused (old value kept); a jump over 2x history is accepted, see [weightNeedsEcho]. */
+internal fun parseWeightInput(raw: String, current: Double): Double {
     val typed = raw.toDoubleOrNull() ?: return current
-    val tooHeavy = typed > MAX_WEIGHT_KG || (referenceMax > 0.0 && typed > 2 * referenceMax)
-    return if (typed < 0.0 || tooHeavy) current else typed
+    return if (typed < 0.0 || typed > MAX_WEIGHT_KG) current else typed
+}
+
+/** True when the typed weight is more than twice [referenceMax]; no history (0) switches the check off. */
+internal fun weightNeedsEcho(raw: String, referenceMax: Double): Boolean {
+    val typed = raw.toDoubleOrNull() ?: return false
+    return referenceMax > 0.0 && typed > 2 * referenceMax
 }
 
 /** RPE er sidste felt: Next logger sættet, så knappen siger det (R5:UX-011). */
@@ -77,9 +79,7 @@ internal class WorkoutSessionInput(
         when (input.type) {
             AdjustType.WEIGHT -> sets.updateSetAtomically(
                 input.setId,
-                parseWeightInput(
-                    input.currentValue, currentSet.weight, referenceWeightMax(pageState, input.exerciseId)
-                ),
+                parseWeightInput(input.currentValue, currentSet.weight),
                 currentSet.reps,
                 currentSet.rpe,
                 date
@@ -107,7 +107,15 @@ internal class WorkoutSessionInput(
         val current = activeInput.value ?: return
         if (key == "." && current.currentValue.contains(".")) return
         val newValue = if (current.isFirstKeystroke) key else current.currentValue + key
-        activeInput.value = current.copy(currentValue = newValue, isFirstKeystroke = false)
+        activeInput.value = withEcho(current.copy(currentValue = newValue, isFirstKeystroke = false))
+    }
+
+    /** Sets [ActiveInputTarget.weightEcho] so the numpad can show the typed weight is far above history. */
+    private fun withEcho(input: ActiveInputTarget): ActiveInputTarget {
+        if (input.type != AdjustType.WEIGHT) return input.copy(weightEcho = false)
+        val page = state.value.pageCache[state.value.currentPageDate]
+        val ref = page?.let { referenceWeightMax(it, input.exerciseId) } ?: 0.0
+        return input.copy(weightEcho = weightNeedsEcho(input.currentValue, ref))
     }
 
     fun onNumpadBackspace() {
@@ -115,7 +123,7 @@ internal class WorkoutSessionInput(
         if (current.currentValue.isNotEmpty()) {
             val newValue = current.currentValue.dropLast(1)
             activeInput.value =
-                current.copy(currentValue = newValue, isFirstKeystroke = newValue.isEmpty())
+                withEcho(current.copy(currentValue = newValue, isFirstKeystroke = newValue.isEmpty()))
         }
     }
 
@@ -130,9 +138,7 @@ internal class WorkoutSessionInput(
         val rpe: Float?
         when (current.type) {
             AdjustType.WEIGHT -> {
-                weight = parseWeightInput(
-                    current.currentValue, currentSet.weight, referenceWeightMax(pageState, current.exerciseId)
-                ); reps =
+                weight = parseWeightInput(current.currentValue, currentSet.weight); reps =
                     currentSet.reps; rpe = currentSet.rpe
             }
 
@@ -250,7 +256,7 @@ internal class WorkoutSessionInput(
                 AdjustType.REPS -> newValue.toInt().toString()
                 AdjustType.RPE -> formatRpe(newValue.toFloat())
             }
-            input.copy(currentValue = formatted, isFirstKeystroke = false)
+            withEcho(input.copy(currentValue = formatted, isFirstKeystroke = false))
         }
     }
 }

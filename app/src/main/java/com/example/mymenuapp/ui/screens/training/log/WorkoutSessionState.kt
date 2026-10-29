@@ -264,7 +264,9 @@ data class ActiveInputTarget(
     val type: AdjustType,
     val currentValue: String,
     val isFirstKeystroke: Boolean = true,
-    val weightIncrement: Double = 2.5
+    val weightIncrement: Double = 2.5,
+    /** Typed weight is more than twice the heaviest earlier lift: accepted, but the UI should echo it. */
+    val weightEcho: Boolean = false
 )
 
 @Immutable

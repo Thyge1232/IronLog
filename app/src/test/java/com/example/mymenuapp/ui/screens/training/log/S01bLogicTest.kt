@@ -3,7 +3,9 @@ package com.example.mymenuapp.ui.screens.training.log
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.RotationSession
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -26,11 +28,26 @@ class S01bLogicTest {
     }
 
     @Test
-    fun `weight echo above 500 kg or twice the heaviest lift is refused`() {
-        assertEquals(100.0, parseWeightInput("1000", 100.0, 0.0), 1e-9)
-        assertEquals(100.0, parseWeightInput("250", 100.0, 100.0), 1e-9)
-        assertEquals(190.0, parseWeightInput("190", 100.0, 100.0), 1e-9)
-        assertEquals(300.0, parseWeightInput("300", 100.0, 0.0), 1e-9)
+    fun `weight above 500 kg is refused and the old weight kept`() {
+        assertEquals(100.0, parseWeightInput("1000", 100.0), 1e-9)
+        assertEquals(500.0, parseWeightInput("500", 100.0), 1e-9)
+        assertEquals(100.0, parseWeightInput("500.5", 100.0), 1e-9)
+    }
+
+    @Test
+    fun `weight far above history is accepted but flagged, never blocked`() {
+        // New exercise with small history: 20 kg -> 45 kg is legitimate.
+        assertEquals(45.0, parseWeightInput("45", 20.0), 1e-9)
+        assertTrue(weightNeedsEcho("45", 20.0))
+        assertFalse(weightNeedsEcho("40", 20.0))
+        assertFalse(weightNeedsEcho("190", 100.0))
+        assertTrue(weightNeedsEcho("250", 100.0))
+    }
+
+    @Test
+    fun `no history means no 2x echo`() {
+        assertFalse(weightNeedsEcho("300", 0.0))
+        assertEquals(300.0, parseWeightInput("300", 100.0), 1e-9)
     }
 
     @Test
