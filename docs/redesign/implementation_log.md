@@ -135,3 +135,9 @@ Fravalg: `CompactIndustrialTopBar` (fælles skal, afvist); Cockpit som egen skæ
 - [ÅBEN] KANDIDAT 2026-10-29: Biblioteksmærket viser e1RM med 1 decimal (`Formatters.kt:25`), Progress og tavlen hele tal (`ProgressScreen.kt:874`, `C1-Library.dc.html:23`) — samme værdi, forskellig visning (`ExerciseLibraryList.kt:295`).
 - [ÅBEN] KANDIDAT 2026-10-29: `AnalyticsDao.kt:459` binder alle øvelses-id'er i `IN(...)`; > 999 id'er giver `SQLiteException` på API 28-30 (seed 122).
 - [LUKKET 2026-10-29 — catch i flatMapLatest, Orkestratoren] KANDIDAT 2026-10-29: `AnalyticsViewModel.kt:334` kalder analytics i `collect` uden fejlfang (samme mønster som rettet i biblioteket).
+- [ÅBEN] KANDIDAT 2026-10-29: SlotEdit "Top set" viser slottets RPE, mens loggen starter på `nextSessionTargetRpe` (`LoggingRepository.kt:421-425`) — #90 K1 dækkede kun reps.
+- [ÅBEN] KANDIDAT 2026-10-29: Next time-status har ingen `maxLines`; ved 360dp + fontScale 2,0 ombryder den, og navnet får 0 bredde (`PostSessionFlashScreen.kt:752`).
+- [ÅBEN] KANDIDAT 2026-10-29: SlotEdit-detaljelinjen "85% → 85.0, rounded down" beholder et nul, som værdien ikke har (`ProgramBuilderExerciseCard.kt:574`).
+- [ÅBEN] KANDIDAT 2026-10-29: `NumpadFitTest` 1,3-fixturen og `assertNumpadClearsThirdSet` bruger stadig faste bjælkehøjder (`NumpadFitTest.kt:80-82`).
+- [ÅBEN] KANDIDAT 2026-10-29: `FontWeight.SemiBold` uden for 500/650/800 på Progress (`ProgressScreen.kt:537,641`); pixel-identisk med 650.
+- [ÅBEN] KANDIDAT 2026-10-29: Backup round-trip dækker kun sæt→planned exercise; de tre andre FK-filtre kun i `BackupDaoTest` (`BackupRoundTripTest.kt:92-133`).
