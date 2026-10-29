@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -90,6 +90,9 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun ProgressScreen(
@@ -250,7 +253,12 @@ internal fun ProgressContent(
                         onEditKeyLifts = { onKeyLiftPickerVisibilityChange(true) }
                     )
                 }
-                item { PersonalRecordsCard(prs = uiState.recentPrs, weeks = uiState.selectedPeriod.weeks) }
+                item {
+                    PersonalRecordsCard(
+                        prs = uiState.recentPrs,
+                        weeks = uiState.selectedPeriod.weeks
+                    )
+                }
                 item {
                     WholeBodyStats(
                         frequency = uiState.frequency,
@@ -592,6 +600,8 @@ private fun E1rmSparkline(
 private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int) {
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // recentPrs har alle øvelser inkl. key lifts; "other exercises" kræver PR-flag på
+            // key-lift-rækken (ActualRepPr.kt:5-12), så captionen er den sande indtil da.
             SectionHeader(title = "New records", caption = "best set · last $weeks weeks")
             if (prs.isEmpty()) {
                 EmptySectionText("No PRs recorded in period")
@@ -636,10 +646,32 @@ private fun RecordRow(pr: PrRow) {
     }
 }
 
+// Tavlens PR-mærke: 12-takket burst, `poly(12, 0.1, 0, 17)` i 40-enheders viewBox
+// (C1-Progress.dc.html:60); DESIGN.md:295.
+private const val PrBurstLobes = 12
+private const val PrBurstAmplitude = 0.1f
+private const val PrBurstBaseRatio = 17f / 20f
+private const val PrBurstSegments = 96
+private val TwoPi = (2 * PI).toFloat()
+
+private val PrBurstShape = GenericShape { size, _ ->
+    val centerX = size.width / 2f
+    val centerY = size.height / 2f
+    val baseRadius = size.minDimension / 2f * PrBurstBaseRatio
+    for (segment in 0 until PrBurstSegments) {
+        val angle = segment.toFloat() / PrBurstSegments * TwoPi
+        val radius = baseRadius * (1f + PrBurstAmplitude * cos(PrBurstLobes * angle))
+        val x = centerX + radius * cos(angle)
+        val y = centerY + radius * sin(angle)
+        if (segment == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
 @Composable
 private fun RecordBadge() {
     Surface(
-        shape = CircleShape,
+        shape = PrBurstShape,
         color = MaterialTheme.colorScheme.tertiary,
         modifier = Modifier.semantics { contentDescription = "Personal record" }
     ) {
