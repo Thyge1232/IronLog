@@ -379,7 +379,12 @@ class WorkoutSessionViewModel @Inject constructor(
                     WorkoutTimerService.EXTRA_IS_BACKOFF,
                     ProgressionEngine.producesBackoffs(exercise.progressionStrategy)
                 )
-                putExtra(WorkoutTimerService.EXTRA_WEIGHT_KG, set.weight)
+                // Samme kg som rækken viser: et planlagt sæt kan have weight 0.0 og suggestedWeight
+                // som pladsholder (WorkoutSetRowComponents.weightTapText), ellers stod der "0 × 8".
+                putExtra(
+                    WorkoutTimerService.EXTRA_WEIGHT_KG,
+                    set.weight.takeIf { it > 0.0 } ?: exercise.suggestedWeight ?: 0.0
+                )
                 putExtra(WorkoutTimerService.EXTRA_REPS, set.reps)
                 set.rpe?.let { putExtra(WorkoutTimerService.EXTRA_RPE, it) }
             }

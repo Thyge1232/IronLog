@@ -358,7 +358,7 @@ internal fun createNotificationChannels(context: Context) {
     )
 }
 
-private fun Intent.readNextSet(): NextSetInfo? {
+internal fun Intent.readNextSet(): NextSetInfo? {
     val name = getStringExtra(WorkoutTimerService.EXTRA_EXERCISE) ?: return null
     val setNumber = getIntExtra(WorkoutTimerService.EXTRA_SET_NUMBER, 0)
     if (setNumber <= 0) return null

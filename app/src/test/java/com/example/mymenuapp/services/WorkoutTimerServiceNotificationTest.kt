@@ -3,6 +3,7 @@ package com.example.mymenuapp.services
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -87,6 +88,61 @@ class WorkoutTimerServiceNotificationTest {
         assertEquals(
             NotificationManager.IMPORTANCE_LOW,
             manager.getNotificationChannel(WorkoutTimerService.CHANNEL_ID).importance
+        )
+    }
+
+    @Test
+    fun `the start intent's extras become the next set`() {
+        val intent = Intent(context, WorkoutTimerService::class.java).apply {
+            action = "ACTION_START"
+            putExtra(WorkoutTimerService.EXTRA_EXERCISE, "Back Squat")
+            putExtra(WorkoutTimerService.EXTRA_SET_NUMBER, 2)
+            putExtra(WorkoutTimerService.EXTRA_IS_BACKOFF, true)
+            putExtra(WorkoutTimerService.EXTRA_WEIGHT_KG, 85.0)
+            putExtra(WorkoutTimerService.EXTRA_REPS, 8)
+            putExtra(WorkoutTimerService.EXTRA_RPE, 7f)
+        }
+
+        assertEquals(
+            NextSetInfo(
+                exerciseName = "Back Squat",
+                setNumber = 2,
+                isBackoff = true,
+                weightKg = 85.0,
+                reps = 8,
+                rpe = 7f,
+            ),
+            intent.readNextSet()
+        )
+    }
+
+    @Test
+    fun `a start intent without an exercise or set number has no next set`() {
+        assertNull(
+            "an unknown exercise means no Go line",
+            Intent(context, WorkoutTimerService::class.java).readNextSet()
+        )
+        assertNull(
+            "set number 0 is not a set",
+            Intent(context, WorkoutTimerService::class.java)
+                .putExtra(WorkoutTimerService.EXTRA_EXERCISE, "Back Squat")
+                .putExtra(WorkoutTimerService.EXTRA_SET_NUMBER, 0)
+                .readNextSet()
+        )
+        assertEquals(
+            "a start without an RPE extra must leave the @ off the Go line",
+            NextSetInfo(
+                exerciseName = "Back Squat",
+                setNumber = 1,
+                isBackoff = false,
+                weightKg = 0.0,
+                reps = 0,
+                rpe = null,
+            ),
+            Intent(context, WorkoutTimerService::class.java)
+                .putExtra(WorkoutTimerService.EXTRA_EXERCISE, "Back Squat")
+                .putExtra(WorkoutTimerService.EXTRA_SET_NUMBER, 1)
+                .readNextSet()
         )
     }
 }
