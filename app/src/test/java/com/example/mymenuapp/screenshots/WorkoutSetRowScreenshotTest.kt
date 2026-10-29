@@ -176,10 +176,8 @@ class WorkoutSetRowScreenshotTest {
     fun `workout set row backoff 2x dark`() =
         captureBackoff("workout-set-row-backoff-2x-dark", dark = true)
 
-    /** 72dp-kolonnen: titel og undertitel må ombryde, men ikke klippes, og prikken må ikke ramme teksten. */
-    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
-    @Test
-    fun `backoff label fits without clipping or marker overlap at 2x`() {
+    /** 72dp-kolonnen: titel og undertitel må ombryde, men ikke klippes, og prikken har egen kolonne til venstre. */
+    private fun assertBackoffFits() {
         showBackoff(dark = false)
 
         assertWrappedWithoutClipping("Back-off")
@@ -189,8 +187,16 @@ class WorkoutSetRowScreenshotTest {
             .getUnclippedBoundsInRoot()
         val title = compose.onNodeWithText("Back-off", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-        assertTrue("markøren overlapper titlen", marker.bottom <= title.top)
+        assertTrue("markøren overlapper titlen", marker.right <= title.left)
     }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `backoff label keeps percent unclipped and marker apart at 1_3x`() = assertBackoffFits()
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `backoff label fits without clipping or marker overlap at 2x`() = assertBackoffFits()
 
     private fun assertWrappedWithoutClipping(text: String) {
         val node = compose.onNodeWithText(text, useUnmergedTree = true)

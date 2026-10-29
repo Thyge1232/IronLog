@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -58,6 +57,7 @@ import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
@@ -69,7 +69,6 @@ import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
-import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.collections.immutable.ImmutableList
@@ -240,8 +239,7 @@ fun QuickExercisePickerSheet(
                     )
                     tabs.forEachIndexed { index, muscleGroup ->
                         val isSelected = pagerState.currentPage == index + 1
-                        val label = muscleGroup.name.replace("_", " ").lowercase()
-                            .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+                        val label = muscleGroup.displayName()
                         IronLogFilterChip(
                             selected = isSelected,
                             onClick = {
@@ -263,8 +261,9 @@ fun QuickExercisePickerSheet(
                         tabs.getOrNull(page - 1)?.let { exercises[it] }.orEmpty()
                     }
                 }
-                val availableEquipment = remember(pageExercises) {
-                    pageExercises.mapNotNull { it.exercise.equipment }.distinct()
+                val availableEquipment = remember(pageExercises, isSwapMode, replacing) {
+                    pageExercises.filter { !isSwapMode || it.exercise.id != replacing?.id }
+                        .mapNotNull { it.exercise.equipment }.distinct()
                         .sortedBy { it.name }
                 }
                 if (availableEquipment.isNotEmpty()) {
@@ -348,10 +347,11 @@ fun QuickExercisePickerSheet(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = when {
                                     searchQuery.isNotBlank() && muscleGroup != null -> "No matches in ${
-                                        muscleGroup.name.replace("_", " ")
+                                        muscleGroup.displayName()
                                     }"
 
                                     searchQuery.isNotBlank() -> "No exercises match \"$searchQuery\""
@@ -376,6 +376,15 @@ fun QuickExercisePickerSheet(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (onlyReplacing && muscleGroup != null && searchQuery.isBlank()) {
+                                IronLogTertiaryButton(
+                                    text = "Show all muscles",
+                                    onClick = {
+                                        coroutineScope.launch { pagerState.animateScrollToPage(0) }
+                                    }
+                                )
+                            }
+                            }
                         }
                     } else {
                         val listState = rememberLazyListState()
@@ -424,48 +433,20 @@ private fun ExercisePickerRow(
         brandDisplayName(exercise.brand).takeIf { it.isNotBlank() },
         lastPerformanceLabel
     ).joinToString("\n").ifEmpty { null }
-    val haptic = LocalHapticFeedback.current
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .clip(SheetSectionShape)
-            .background(
-                if (isSelected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
-            )
-            .selectable(
-                selected = isSelected,
-                role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onClick()
-                }
-            )
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+    IronLogSelectableRow(
+        selected = isSelected,
+        onClick = onClick,
+        modifier = Modifier.heightIn(min = 64.dp),
+        supportingText = supporting,
+        role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
+        leading = if (isSingleSelect) null else ({ SelectionMark(selected = isSelected) })
     ) {
-        SelectionMark(selected = isSelected)
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = exercise.name,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (supporting != null) {
-                Text(
-                    text = supporting,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
+        Text(
+            text = exercise.name,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -491,9 +472,12 @@ private fun SelectionMark(selected: Boolean) {
         } else {
             Box(
                 modifier = Modifier
-                    .size(26.dp)
+                    .size(28.dp)
                     .border(2.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
             )
         }
     }
 }
+
+private fun MuscleGroup.displayName(): String =
+    name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }

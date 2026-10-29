@@ -185,7 +185,7 @@ fun ExerciseGridCard(
     if (showDeleteExerciseDialog) {
         IronLogConfirmDialog(
             title = "Delete exercise?",
-            body = "All sets will be deleted.",
+            body = "The exercise leaves this workout. Your logged history is kept.",
             confirmLabel = "Delete",
             onConfirm = { onDeleteExercise(); showDeleteExerciseDialog = false },
             onDismiss = { showDeleteExerciseDialog = false },
@@ -269,8 +269,8 @@ fun ExerciseGridCard(
                             item.targetDisplay?.let { RowInstruction(it) }
                             nextSessionDisplay?.let { RowMeta(it) }
                         } else {
-                            targetRx?.let { rx ->
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                targetRx?.let { rx ->
                                     Text(
                                         text = "Target",
                                         style = MaterialTheme.typography.bodySmall,
@@ -304,8 +304,8 @@ fun ExerciseGridCard(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    lastLine?.let { RowMeta(it) }
                                 }
+                                lastLine?.let { RowMeta(it) }
                             }
                         }
                     } else {
@@ -316,8 +316,7 @@ fun ExerciseGridCard(
                                     style = rxStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 if (presetLabel != null) {
                                     Text(
@@ -334,6 +333,8 @@ fun ExerciseGridCard(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
+                                ,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                             }
                         }
@@ -423,7 +424,11 @@ fun ExerciseGridCard(
                                             modifier = Modifier.size(18.dp)
                                         )
                                     },
-                                    onClick = { showRowMenu = false; showDeleteExerciseDialog = true }
+                                    onClick = {
+                                        showRowMenu = false
+                                        if (item.sets.any { it.isCompleted }) showDeleteExerciseDialog = true
+                                        else onDeleteExercise()
+                                    }
                                 )
                             }
                         }
@@ -523,8 +528,7 @@ fun ExerciseGridCard(
                                 SetActionPill(
                                     label = "Done",
                                     icon = Icons.Default.Check,
-                                    tint = MaterialTheme.colorScheme.onErrorContainer,
-                                    container = MaterialTheme.colorScheme.errorContainer,
+                                    tint = MaterialTheme.colorScheme.onSurface,
                                     onClick = { isDeleteMode = false }
                                 )
                             } else {

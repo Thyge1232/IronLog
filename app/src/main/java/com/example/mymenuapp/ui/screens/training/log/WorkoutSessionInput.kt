@@ -13,6 +13,9 @@ private const val MAX_RPE = 10f
 private fun clampedRpe(raw: String, current: Float?): Float? =
     (raw.toFloatOrNull() ?: current)?.coerceAtMost(MAX_RPE)
 
+/** RPE er sidste felt: Next logger sættet, så knappen siger det (R5:UX-011). */
+internal fun numpadNextLabel(type: AdjustType): String = if (type == AdjustType.RPE) "Log set" else "Next"
+
 internal class WorkoutSessionInput(
     private val state: MutableStateFlow<WorkoutSessionState>,
     private val activeInput: MutableStateFlow<ActiveInputTarget?>,

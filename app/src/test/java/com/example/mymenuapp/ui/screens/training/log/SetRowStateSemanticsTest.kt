@@ -61,7 +61,7 @@ class SetRowStateSemanticsTest {
     fun `gennemfoert saet forbliver klikbart med Logged-status`() {
         var toggled: Boolean? = null
         render(completed = true) { toggled = it }
-        compose.onNodeWithContentDescription("Unlog set")
+        compose.onNodeWithContentDescription("Unlog set 1, 100 kg, 5 reps, RPE 8")
             .assertIsDisplayed()
             .assert(hasClickAction())
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Logged"))
@@ -72,7 +72,7 @@ class SetRowStateSemanticsTest {
     @Test
     fun `ulogget saet har Not logged-status`() {
         render(completed = false) {}
-        compose.onNodeWithContentDescription("Log set")
+        compose.onNodeWithContentDescription("Log set 1, 100 kg, 5 reps, RPE 8")
             .assertIsDisplayed()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not logged"))
     }
