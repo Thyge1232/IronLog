@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +85,7 @@ internal fun ExerciseSlotCard(
     onRemove: () -> Unit,
     onSaveNotes: (String?) -> Unit,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>,
+    onFetchNextSessionReps: suspend (Long) -> Int? = { null },
     isActive: Boolean = false,
     index: Int = 0,
     count: Int = 1,
@@ -215,6 +217,7 @@ internal fun ExerciseSlotCard(
             dayName = dayName,
             blockLabel = blockLabel,
             backoffStrategy = backoffStrategy,
+            onFetchNextSessionReps = onFetchNextSessionReps,
             onDismiss = { showEditSheet = false },
             onCellTap = { field ->
                 showEditSheet = false
@@ -330,6 +333,7 @@ private fun ExerciseSlotEditSheet(
     dayName: String?,
     blockLabel: String?,
     backoffStrategy: ProgressionStrategy.RpeAuto?,
+    onFetchNextSessionReps: suspend (Long) -> Int?,
     onDismiss: () -> Unit,
     onCellTap: (SlotField) -> Unit,
     onSwipeStep: (SlotField, Int) -> Unit,
@@ -339,6 +343,10 @@ private fun ExerciseSlotEditSheet(
     onRemove: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    var nextSessionReps by remember(slot.id) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(slot.id) {
+        nextSessionReps = onFetchNextSessionReps(slot.id)
+    }
     val topWeight = remember(slot.weight) { slot.weight.toDoubleOrNull()?.takeIf { it > 0.0 } }
     val previewBackoffs = remember(backoffStrategy, topWeight, slot.rpe) {
         if (backoffStrategy == null || topWeight == null) {
@@ -470,7 +478,11 @@ private fun ExerciseSlotEditSheet(
                         SheetGroupLabel("What the log will show")
                         PreviewRow(
                             label = "Top set",
-                            value = logTopSetLine(slot, topWeight)
+                            value = logTopSetLine(
+                                slot = slot,
+                                topWeight = topWeight,
+                                reps = nextSessionReps?.toString() ?: slot.reps
+                            )
                         )
                         PreviewRow(
                             label = "Back-offs",
@@ -545,15 +557,16 @@ private fun ProgressionButton(preset: ProgressionPreset, onClick: () -> Unit) {
 internal fun backoffSetsText(reps: String, backoffCount: Int): String =
     "1 × $reps + $backoffCount back-off"
 
-private fun logTopSetLine(slot: ExerciseSlotDraft, topWeight: Double): String = buildString {
-    append("1 × ${slot.reps}")
+private fun logTopSetLine(slot: ExerciseSlotDraft, topWeight: Double, reps: String): String = buildString {
+    append("1 × $reps")
     val rpe = formatRpeText(slot.rpe)
     if (rpe.isNotBlank()) append(" $rpe")
     append(" · ${formatWeight(topWeight)} kg")
 }
 
-private fun logBackoffLine(backoff: ProgressionEngine.BackoffMetrics, count: Int): String =
-    "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${formatWeight(backoff.weight)} kg"
+/** Shared by the slot-edit and custom-progression previews; computed kg keeps one decimal (rule 29). */
+internal fun logBackoffLine(backoff: ProgressionEngine.BackoffMetrics, count: Int): String =
+    "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${formatComputedKg(backoff.weight)} kg"
 
 /** Procentresultatet før trinnet: 85% af 102.5 = 87.1, rundet ned til visnings-trinnet på 0,1 kg. */
 internal fun backoffPercentLine(topWeight: Double, percentage: Float): String =

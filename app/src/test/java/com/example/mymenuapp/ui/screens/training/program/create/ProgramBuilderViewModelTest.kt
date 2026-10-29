@@ -5,6 +5,7 @@ import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.ExerciseRepository
@@ -512,6 +513,71 @@ class ProgramBuilderViewModelTest {
             assertEquals(0.85f, strategy.backoffPercentage)
             assertEquals("the top set stays one", "1", setsOfFirstSlot())
             assertEquals(4, plannedChestSets())
+        }
+
+    // ── the slot sheet reads the reps the log will start with ──────
+
+    private fun loadTwoBenchSlots() {
+        coEvery { programRepository.getProgramById(7L) } returns ProgramTemplate(
+            id = 7L, name = "PPL", isDraft = false,
+            blockType = BlockType.ACCUMULATION.name, weekInBlock = 1
+        )
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 3L, name = "Bench Press", primaryMuscles = listOf(MuscleGroup.CHEST))
+        )
+        coEvery { trainingProgramRepository.getDaysWithSlotsForProgram(7L) } returns flowOf(
+            listOf(
+                ProgramDao.WorkoutDayWithSlots(
+                    WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0),
+                    listOf(
+                        ExerciseSlot(
+                            id = 11L, workoutDayId = 10L, exerciseId = 3L, orderIndex = 0,
+                            targetSets = 1, targetReps = 6, targetRpe = 8f,
+                            progressionPreset = ProgressionPreset.BLOCK_DEFAULT.name
+                        ),
+                        ExerciseSlot(
+                            id = 12L, workoutDayId = 10L, exerciseId = 3L, orderIndex = 1,
+                            targetSets = 1, targetReps = 6, targetRpe = 8f,
+                            progressionPreset = ProgressionPreset.BLOCK_DEFAULT.name
+                        )
+                    )
+                )
+            )
+        )
+    }
+
+    private fun plannedBench(id: Long, order: Int, nextReps: Int?) = PlannedExercise(
+        id = id, exerciseId = 3L, workoutId = 9L, order = order,
+        targetSets = 1, targetReps = 6, nextSessionTargetReps = nextReps
+    )
+
+    @Test
+    fun `the next-session reps come from the matched last row, not the slot`() =
+        runTest(testDispatcher) {
+            loadTwoBenchSlots()
+            coEvery { loggingRepository.getLastCompletedExercisesForDay(10L) } returns listOf(
+                plannedBench(id = 22L, order = 1, nextReps = 8),
+                plannedBench(id = 21L, order = 0, nextReps = 5)
+            )
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+
+            assertEquals(5, viewModel.getNextSessionRepsForSlot(11L))
+            assertEquals(8, viewModel.getNextSessionRepsForSlot(12L))
+        }
+
+    @Test
+    fun `a missing or non-positive next-session target keeps the slot reps`() =
+        runTest(testDispatcher) {
+            loadTwoBenchSlots()
+            coEvery { loggingRepository.getLastCompletedExercisesForDay(10L) } returns listOf(
+                plannedBench(id = 21L, order = 0, nextReps = 0)
+            )
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+
+            assertNull(viewModel.getNextSessionRepsForSlot(11L))
+            assertNull(viewModel.getNextSessionRepsForSlot(12L))
         }
 
     // ── a failed save offers a retry that knows what to repeat ──────

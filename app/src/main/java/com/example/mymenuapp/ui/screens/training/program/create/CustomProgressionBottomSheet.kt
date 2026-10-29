@@ -323,7 +323,7 @@ fun CustomProgressionBottomSheet(
                     PreviewRow(
                         label = "Back-offs",
                         value = if (backoff != null) {
-                            "${strategy.backoffSetCount} × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${formatWeight(backoff.weight)} kg"
+                            logBackoffLine(backoff, strategy.backoffSetCount)
                         } else {
                             "${strategy.backoffSetCount} × ${strategy.targetReps} " +
                                 "${formatRpeTarget(ProgressionEngine.backoffRpe(strategy.targetRpe))} · " +

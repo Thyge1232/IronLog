@@ -1,5 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import com.example.mymenuapp.domain.ProgressionEngine
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -114,6 +116,19 @@ class ProgramBuilderCardTextTest {
             "80% → 82.0, rounded down",
             backoffPercentLine(topWeight = 102.5, percentage = 0.8f)
         )
+    }
+
+    @Test
+    fun `the shared back-off line shows computed kg with one decimal`() {
+        val originalLocale = Locale.getDefault()
+        Locale.setDefault(Locale.forLanguageTag("da-DK"))
+        try {
+            val backoff = ProgressionEngine.BackoffMetrics(weight = 85.0, reps = 6, rpe = 7.0f)
+
+            assertEquals("2 × 6 @7 · 85.0 kg", logBackoffLine(backoff, count = 2))
+        } finally {
+            Locale.setDefault(originalLocale)
+        }
     }
 
     @Test
