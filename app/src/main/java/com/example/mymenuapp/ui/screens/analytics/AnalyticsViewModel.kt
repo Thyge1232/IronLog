@@ -27,6 +27,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -330,6 +331,9 @@ class AnalyticsViewModel @Inject constructor(
                 }
 
                 emit(KeyLiftSnapshot(rows = rows, activeIds = targetIds))
+            }.catch { e ->
+                // Inde i flatMapLatest: en fejlet læsning dræber ikke combine, næste ændring prøver igen.
+                Log.e("Analytics", "Failed to load key lifts", e)
             }
         }.flowOn(ioDispatcher).onEach { snapshot ->
             // En igangværende skrivning er endnu ikke emitteret tilbage: bevar brugerens valg.
