@@ -562,7 +562,6 @@ private fun MuscleRow(
                 IronLogFilterChip(
                     selected = isSelected,
                     onClick = { onToggle(muscle) },
-                    multiSelect = true,
                     enabled = isSelected || !full,
                     label = { Text(muscle.displayName()) }
                 )
