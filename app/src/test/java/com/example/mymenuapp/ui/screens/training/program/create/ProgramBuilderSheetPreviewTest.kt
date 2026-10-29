@@ -42,7 +42,8 @@ class ProgramBuilderSheetPreviewTest {
 
     private fun showCard(
         slot: ExerciseSlotDraft,
-        onFetchNextSessionReps: suspend (Long) -> Int? = { null }
+        onFetchNextSessionReps: suspend (Long) -> Int? = { null },
+        onFetchNextSessionRpe: suspend (Long) -> Float? = { null }
     ) {
         compose.setContent {
             IronLogTheme {
@@ -61,7 +62,8 @@ class ProgramBuilderSheetPreviewTest {
                         onRemove = {},
                         onSaveNotes = {},
                         onFetchHistoryNotes = { emptyList() },
-                        onFetchNextSessionReps = onFetchNextSessionReps
+                        onFetchNextSessionReps = onFetchNextSessionReps,
+                        onFetchNextSessionRpe = onFetchNextSessionRpe
                     )
                 }
             }
@@ -70,9 +72,10 @@ class ProgramBuilderSheetPreviewTest {
 
     private fun openEditSheet(
         slot: ExerciseSlotDraft,
-        onFetchNextSessionReps: suspend (Long) -> Int? = { null }
+        onFetchNextSessionReps: suspend (Long) -> Int? = { null },
+        onFetchNextSessionRpe: suspend (Long) -> Float? = { null }
     ) {
-        showCard(slot, onFetchNextSessionReps)
+        showCard(slot, onFetchNextSessionReps, onFetchNextSessionRpe)
         compose.onNodeWithText("Bench Press").performClick()
         compose.waitForIdle()
     }
@@ -102,9 +105,26 @@ class ProgramBuilderSheetPreviewTest {
     }
 
     @Test
+    fun `slot edit shows next-session reps and rpe in sets line and top set with a source label`() {
+        openEditSheet(bench, onFetchNextSessionReps = { 8 }, onFetchNextSessionRpe = { 9.0f })
+
+        compose.onNodeWithText("1 × 8 + 2 back-off", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("1 × 8 @9 · 102.5 kg").assertExists()
+        compose.onNodeWithText("From last session").assertExists()
+        compose.onNodeWithText("Sets follow the block", substring = true).assertExists()
+    }
+
+    @Test
+    fun `slot edit has no source label without history`() {
+        openEditSheet(bench)
+
+        compose.onAllNodesWithText("From last session").assertCountEquals(0)
+    }
+
+    @Test
     fun `slot edit asks for the next-session reps once per opening`() {
         var calls = 0
-        openEditSheet(bench) { calls++; 8 }
+        openEditSheet(bench, onFetchNextSessionReps = { calls++; 8 })
 
         assertEquals(1, calls)
     }

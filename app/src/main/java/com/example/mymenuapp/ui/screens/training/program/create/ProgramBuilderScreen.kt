@@ -445,11 +445,6 @@ fun ProgramBuilderContent(
                             title = "No days yet",
                             subtitle = "Add a training day to start building this program.",
                             icon = Lucide.CalendarPlus,
-                            actionLabel = "Add day",
-                            onAction = {
-                                haptic.perform(TouchRole.TICK)
-                                actions.onAddDay()
-                            },
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                         )
                     }
@@ -632,7 +627,7 @@ fun ProgramBuilderContent(
 
                     CustomNumpad(
                         config = NumpadConfig(
-                            decimalSeparatorEnabled = active.field != SlotField.REPS,
+                            decimalSeparatorEnabled = active.field == SlotField.WEIGHT || active.field == SlotField.RPE,
                             contextStepAdd = "+$step",
                             contextStepSub = "-$step",
                             echoLabel = when (active.field) {

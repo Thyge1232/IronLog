@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import com.example.mymenuapp.domain.ProgressionEngine
+import com.example.mymenuapp.domain.ProgressionPreset
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -111,9 +112,9 @@ class ProgramBuilderCardTextTest {
             "85% → 87.1, rounded down",
             backoffPercentLine(topWeight = 102.5, percentage = 0.85f)
         )
-        // Beregnet kg vises med én decimal (regel 29), også når trinnet rammer et helt tal.
+        // Rammer trinnet et helt tal, vises hverken ".0" eller "rounded down" (IL-140, LOGIC-017c).
         assertEquals(
-            "80% → 82.0, rounded down",
+            "80% → 82",
             backoffPercentLine(topWeight = 102.5, percentage = 0.8f)
         )
     }
@@ -150,5 +151,35 @@ class ProgramBuilderCardTextTest {
         assertEquals("Barbell", equipmentText(barbell))
 
         assertNull(equipmentText(ExerciseSlotDraft(exerciseId = 1L)))
+    }
+
+    @Test
+    fun `the back-off percent line names rounding only when the step changes the weight`() {
+        assertEquals("85% → 85", backoffPercentLine(topWeight = 100.0, percentage = 0.85f))
+        assertEquals("85% → 87.1, rounded down", backoffPercentLine(topWeight = 102.5, percentage = 0.85f))
+    }
+
+    @Test
+    fun `sets text names the block only for the block default`() {
+        assertEquals(
+            "Sets follow the block (Peak, Week 2 of 4): 2 back-offs. Change Progression to Manual to set them yourself.",
+            setsFollowText(ProgressionPreset.BLOCK_DEFAULT, "Peak, Week 2 of 4", 2)
+        )
+        assertEquals(
+            "Sets follow the block: 1 back-off. Change Progression to Manual to set them yourself.",
+            setsFollowText(ProgressionPreset.BLOCK_DEFAULT, null, 1)
+        )
+        assertEquals(
+            "Sets follow the progression: 2 back-offs. Change Progression to Manual to set them yourself.",
+            setsFollowText(ProgressionPreset.HIT_STANDARD, "Peak, Week 2 of 4", 2)
+        )
+    }
+
+    @Test
+    fun `top set line uses the next session rpe over the slot rpe`() {
+        val slot = ExerciseSlotDraft(exerciseId = 1L, reps = "6", rpe = "8.0")
+
+        assertEquals("1 × 6 @8 · 100 kg", logTopSetLine(slot, 100.0, "6"))
+        assertEquals("1 × 6 @9 · 100 kg", logTopSetLine(slot, 100.0, "6", nextRpe = 9.0f))
     }
 }

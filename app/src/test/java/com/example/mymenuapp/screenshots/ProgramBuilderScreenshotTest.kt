@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -234,6 +235,16 @@ class ProgramBuilderScreenshotTest {
     @Test
     fun `program builder empty light`() =
         capture("program-builder-empty-light", dark = false, state = emptyState)
+
+    @Test
+    fun `program builder empty dark`() =
+        capture("program-builder-empty-dark", dark = true, state = emptyState)
+
+    @Test
+    fun `program builder empty state offers a single add day action`() {
+        showBuilder(emptyState)
+        compose.onAllNodesWithText("Add day").assertCountEquals(1)
+    }
 
     @Test
     fun `program builder new program light`() =
