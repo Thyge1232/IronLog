@@ -50,6 +50,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.LocalDate
 import javax.inject.Inject
@@ -106,6 +110,7 @@ class AiExportViewModel @Inject constructor(
             val prefs = userPrefsRepository.userPreferencesFlow.first()
             _uiState.update { it.copy(hasAcceptedPrivacy = prefs.hasSeenAiDisclaimer) }
         }
+        viewModelScope.launch { restoreStoredImportUndo() }
         // Keys match Screen.AiExport's route properties; renaming one there silently drops this.
         presetExerciseIds = savedStateHandle.get<LongArray>("keyLiftIds")?.toSet()?.takeIf { it.isNotEmpty() }
         val initialRange = initialDateRange()
@@ -710,11 +715,12 @@ class AiExportViewModel @Inject constructor(
                         }
                     }
 
-                    AiImportUndo(plannedExercises, slots, nextTargets, touchedSets, swaps)
+                    AiImportUndo(plannedExercises, slots, nextTargets, touchedSets, swaps, actionsToApply.size, timeSource.wallClockMs())
                 }
-                _events.trySend(ExportEvent.ShowImportUndo("Applied ${actionsToApply.size} AI adjustments"))
+                lastImportUndo?.let { saveImportUndo(it) }
                 _uiState.update {
                     it.copy(
+                        importConfirmation = importConfirmationText(actionsToApply.size),
                         isImporting = false,
                         parsedPatch = null,
                         importedRawText = "",
@@ -742,6 +748,54 @@ class AiExportViewModel @Inject constructor(
     /** Only a row that already holds a computed target can be rewritten and restored exactly. */
     private fun PlannedExercise.carriesNextTarget(): Boolean =
         nextSessionTargetReps != null && nextSessionTargetRpe != null
+
+    /** The lifter keeps the applied changes; the stored undo is dropped. */
+    fun dismissImportConfirmation() {
+        viewModelScope.launch(ioDispatcher) { clearImportUndo() }
+    }
+
+    private suspend fun clearImportUndo() {
+        lastImportUndo = null
+        _uiState.update { it.copy(importConfirmation = null) }
+        userPrefsRepository.clearAiImportUndo()
+    }
+
+    private suspend fun saveImportUndo(undo: AiImportUndo) {
+        try {
+            userPrefsRepository.saveAiImportUndoJson(undoJson.encodeToString(undo))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("AiExport", "Could not store import undo", e)
+        }
+    }
+
+    /** Undo outlives the screen: a stored snapshot is read back on entry; an unreadable one is dropped. */
+    private suspend fun restoreStoredImportUndo() {
+        val json = try {
+            userPrefsRepository.aiImportUndoJson.first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: return
+        val undo = try {
+            undoJson.decodeFromString<AiImportUndo>(json)
+        } catch (e: SerializationException) {
+            Log.e("AiExport", "Dropping unreadable stored import undo", e)
+            userPrefsRepository.clearAiImportUndo()
+            return
+        }
+        if (lastImportUndo != null) return
+        // Rows may have been edited since; an old snapshot would overwrite them.
+        val age = timeSource.wallClockMs() - undo.appliedAtMs
+        if (undo.appliedAtMs <= 0L || age < 0L || age > IMPORT_UNDO_MAX_AGE_MS) {
+            userPrefsRepository.clearAiImportUndo()
+            return
+        }
+        lastImportUndo = undo
+        _uiState.update { it.copy(importConfirmation = importConfirmationText(undo.appliedCount)) }
+    }
 
     fun undoLastImport() {
         val undo = lastImportUndo ?: return
@@ -788,7 +842,7 @@ class AiExportViewModel @Inject constructor(
                         )
                     }
                 }
-                lastImportUndo = null
+                clearImportUndo()
                 _events.trySend(ExportEvent.ShowInfo("Import undone"))
                 val currentRange = _uiState.value.config.dateRange ?: getDefaultDateRange()
                 loadData(currentRange, isUserInitiated = false)
@@ -802,3 +856,10 @@ class AiExportViewModel @Inject constructor(
     }
 }
 
+
+private const val IMPORT_UNDO_MAX_AGE_MS = 24L * 60 * 60 * 1000
+
+private val undoJson = Json { ignoreUnknownKeys = true }
+
+internal fun importConfirmationText(count: Int): String =
+    "Applied $count AI adjustment" + if (count == 1) "" else "s"

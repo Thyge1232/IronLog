@@ -23,7 +23,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -62,12 +61,12 @@ import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
-import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogRemovableChip
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
+import com.example.mymenuapp.ui.components.PeriodChips
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatRpeTarget
@@ -272,6 +271,8 @@ internal fun metricHelp(metric: MetricType): String = when (metric) {
     MetricType.Notes -> "Exercise notes logged during sessions"
 }
 
+private const val CustomPeriodLabel = "Custom"
+
 internal fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> =
     listOf(
         "4W" to (today.minusWeeks(4) to today),
@@ -298,7 +299,6 @@ internal fun periodSummary(from: LocalDate, to: LocalDate, sessionCount: Int): S
 }
 
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PeriodPresetsRow(
     currentRange: Pair<LocalDate, LocalDate>?,
@@ -313,25 +313,23 @@ internal fun PeriodPresetsRow(
         currentRange?.let { (from, to) -> periodSummary(from, to, sessionCount) }
     }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            presets.forEach { (label, range) ->
-                IronLogFilterChip(
-                    selected = !isCustom && currentRange == range,
-                    onClick = { onSelect(range.first, range.second) },
-                    label = { Text(label) }
-                )
-            }
-            IronLogFilterChip(
-                selected = isCustom,
-                onClick = onCustomClick,
-                leadingIcon = { Icon(Icons.Default.CalendarMonth, null, Modifier.size(16.dp)) },
-                label = { Text("Custom") }
-            )
+        val labels = remember(presets) { presets.map { it.first } + CustomPeriodLabel }
+        val selectedLabel = when {
+            isCustom -> CustomPeriodLabel
+            else -> presets.firstOrNull { it.second == currentRange }?.first.orEmpty()
         }
+        PeriodChips(
+            items = labels,
+            selected = selectedLabel,
+            onSelect = { label ->
+                if (label == CustomPeriodLabel) {
+                    onCustomClick()
+                } else {
+                    presets.firstOrNull { it.first == label }?.second?.let { onSelect(it.first, it.second) }
+                }
+            },
+            label = { it }
+        )
         if (summary != null) {
             Text(
                 text = summary,
@@ -368,7 +366,9 @@ internal fun AiImportSection(
     onImportTextChanged: (String) -> Unit,
     onParseClick: () -> Unit,
     onToggleAction: (String) -> Unit,
-    onApplyActions: () -> Unit
+    onApplyActions: () -> Unit,
+    onUndoImport: () -> Unit = {},
+    onDismissImportConfirmation: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -382,6 +382,14 @@ internal fun AiImportSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
+        uiState.importConfirmation?.let { message ->
+            ImportConfirmationLine(
+                message = message,
+                onUndo = onUndoImport,
+                onDismiss = onDismissImportConfirmation
+            )
+        }
+
         IndustrialSectionCard(title = "Paste AI Response") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 IronLogTextField(
@@ -789,3 +797,28 @@ internal fun targetDiffItems(
     }
 }
 
+
+/** Stays until undone or dismissed, also after the lifter leaves and returns. */
+@Composable
+private fun ImportConfirmationLine(message: String, onUndo: () -> Unit, onDismiss: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            IronLogTertiaryButton(text = "Undo", onClick = onUndo)
+            IronLogTertiaryButton(text = "Keep", onClick = onDismiss)
+        }
+    }
+}
