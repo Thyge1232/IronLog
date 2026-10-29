@@ -607,8 +607,8 @@ private fun E1rmSparkline(
 private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int) {
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            // recentPrs har alle øvelser inkl. key lifts; "other exercises" kræver PR-flag på
-            // key-lift-rækken (ActualRepPr.kt:5-12), så captionen er den sande indtil da.
+            // recentPrs har alle øvelser inkl. key lifts, også nu hvor key-lift-rækken har sit eget
+            // PR-flag (#86g); listen deles derfor ikke i "other exercises", og captionen er perioden.
             SectionHeader(title = "New records", caption = "best set · last $weeks weeks")
             if (prs.isEmpty()) {
                 EmptySectionText("No PRs recorded in period")
