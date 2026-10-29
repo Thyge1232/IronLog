@@ -650,7 +650,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     text = SHORT_SESSIONS_NOTE,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 24.dp, top = 2.dp)
+                    modifier = Modifier.padding(start = 24.dp, top = 4.dp)
                 )
             }
             if (target.isRpeMissing) {
