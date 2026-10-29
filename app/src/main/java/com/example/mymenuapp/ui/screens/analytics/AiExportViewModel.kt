@@ -715,7 +715,7 @@ class AiExportViewModel @Inject constructor(
                         }
                     }
 
-                    AiImportUndo(plannedExercises, slots, nextTargets, touchedSets, swaps, actionsToApply.size)
+                    AiImportUndo(plannedExercises, slots, nextTargets, touchedSets, swaps, actionsToApply.size, timeSource.wallClockMs())
                 }
                 lastImportUndo?.let { saveImportUndo(it) }
                 _uiState.update {
@@ -787,6 +787,12 @@ class AiExportViewModel @Inject constructor(
             return
         }
         if (lastImportUndo != null) return
+        // Rows may have been edited since; an old snapshot would overwrite them.
+        val age = timeSource.wallClockMs() - undo.appliedAtMs
+        if (undo.appliedAtMs <= 0L || age < 0L || age > IMPORT_UNDO_MAX_AGE_MS) {
+            userPrefsRepository.clearAiImportUndo()
+            return
+        }
         lastImportUndo = undo
         _uiState.update { it.copy(importConfirmation = importConfirmationText(undo.appliedCount)) }
     }
@@ -850,6 +856,8 @@ class AiExportViewModel @Inject constructor(
     }
 }
 
+
+private const val IMPORT_UNDO_MAX_AGE_MS = 24L * 60 * 60 * 1000
 
 private val undoJson = Json { ignoreUnknownKeys = true }
 

@@ -22,6 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.foundation.text.TextAutoSize
+import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorMeta
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -217,7 +219,17 @@ internal fun <T> PeriodChips(
                 minHeight = SecondaryActionHeight,
                 showSelectedCheck = false,
                 modifier = Modifier.weight(1f),
-                label = { Text(text = label(item), maxLines = 1) }
+                label = {
+                    Text(
+                        text = label(item),
+                        maxLines = 1,
+                        softWrap = false,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = IronLogAutoSizeFloorMeta,
+                            maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+                        )
+                    )
+                }
             )
         }
     }

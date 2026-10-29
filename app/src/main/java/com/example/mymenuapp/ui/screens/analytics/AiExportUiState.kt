@@ -60,7 +60,9 @@ internal data class AiImportUndo(
     val nextTargets: Map<Long, PlannedExercise> = emptyMap(),
     val touchedSets: Map<Long, List<SetInput>> = emptyMap(),
     val swaps: Map<Long, AiSwapUndo> = emptyMap(),
-    val appliedCount: Int = 0
+    val appliedCount: Int = 0,
+    /** Wall-clock time of the apply; 0 for a snapshot that never recorded it, which is treated as expired. */
+    val appliedAtMs: Long = 0L
 )
 
 /** A swap rebuilds both the row and its sets, so undo needs the pair, not just the targets. */

@@ -1136,6 +1136,22 @@ class AiExportViewModelTest {
     }
 
     @Test
+    fun `a stored undo older than 24 hours is dropped and cannot be applied`() {
+        stubAdjustTargetImport()
+        parseAndApplyAdjustTarget()
+        val stored = io.mockk.slot<String>()
+        coVerify { userPrefsRepository.saveAiImportUndoJson(capture(stored)) }
+        val later = AdjustableClock(timeSource.wallClockMs() + 24L * 60 * 60 * 1000 + 1)
+
+        buildViewModel(storedImportUndoJson = stored.captured, timeSource = later)
+        viewModel.undoLastImport()
+
+        assertNull(viewModel.uiState.value.importConfirmation)
+        coVerify { userPrefsRepository.clearAiImportUndo() }
+        coVerify(exactly = 0) { workoutDao.restorePlannedExerciseTargets(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `undoing an import writes the previous targets back`() {
         stubAdjustTargetImport()
         parseAndApplyAdjustTarget()
