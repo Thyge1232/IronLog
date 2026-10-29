@@ -149,6 +149,7 @@ class VolumeCockpitScreenshotTest {
                 TargetCalculationInfoDialog(onDismiss = {})
             }
         }
+        compose.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/$name.png")
     }
 
