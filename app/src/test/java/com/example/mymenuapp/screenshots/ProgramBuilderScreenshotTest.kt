@@ -327,7 +327,7 @@ class ProgramBuilderScreenshotTest {
             summaryBounds.right.value <= card.right.value + 0.5f
         )
         assertSingleUnclippedLine(summaryLine, "resuméet")
-        assertSingleUnclippedLine(compose.onNodeWithText("Volume per week", useUnmergedTree = true), "titlen")
+        assertSingleUnclippedLine(compose.onNodeWithText("Volume per rotation", useUnmergedTree = true), "titlen")
         assertSingleUnclippedLine(compose.onNodeWithText("Open cockpit", useUnmergedTree = true), "cockpit-linket")
 
         val muscleRows = compose.onAllNodesWithText("Quads", useUnmergedTree = true).fetchSemanticsNodes()

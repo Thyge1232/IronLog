@@ -323,7 +323,7 @@ fun MuscleTargetEditorSheet(
                     append(formatMultiplier(volumeMultiplier))
                     append(" in ")
                     append(activeBlock.displayName)
-                    append(", rounded to whole sets per week. ")
+                    append(", rounded to whole sets per rotation. ")
                 }
                 append("Volume cockpit compares against these. Only primary muscles count.")
             },

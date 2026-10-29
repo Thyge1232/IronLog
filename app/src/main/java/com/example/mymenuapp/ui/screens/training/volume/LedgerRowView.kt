@@ -147,7 +147,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val bandColor = MaterialTheme.colorScheme.primary.copy(alpha = VOLUME_BAND_ALPHA)
     val fill = MaterialTheme.colorScheme.primary
     val overFill = signalPalette(volumeOvershootRole()).base
-    // Kanten males kun uden for fyldet; onPrimary mod den lyse bånd-zone er [UMÅLT] efter zone-skiftet.
+    // Kanten males kun uden for fyldet; onPrimary mod den lyse bånd-zone: fyld/bånd 2,42:1, kant/bånd 2,40:1 (målt 2026-10-29).
     val bandEdge = MaterialTheme.colorScheme.onPrimary
     val tick = MaterialTheme.colorScheme.onSurface
     val tickOnFill = MaterialTheme.colorScheme.onPrimary
