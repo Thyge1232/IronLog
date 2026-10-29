@@ -1,9 +1,11 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
+import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -27,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.time.LocalDate
 
 class ExerciseLibraryViewModelTest {
 
@@ -39,6 +42,7 @@ class ExerciseLibraryViewModelTest {
     val mainDispatcherRule = MainDispatcherRule(testDispatcher)
 
     private val exerciseRepository = mockk<ExerciseRepository>()
+    private val analyticsRepository = mockk<AnalyticsRepository>()
     private val userPrefsRepository = mockk<UserPreferencesRepository>()
     private lateinit var viewModel: ExerciseLibraryViewModel
 
@@ -65,13 +69,21 @@ class ExerciseLibraryViewModelTest {
     private fun setUp(
         exercises: List<ExerciseWithMeta>,
         favoriteIds: Set<Long> = emptySet(),
+        rawSets: List<RawPrSet> = emptyList(),
         exercisesFlow: Flow<List<ExerciseWithMeta>> = flowOf(exercises)
     ) {
         every { exerciseRepository.allExercisesWithPerformance } returns exercisesFlow
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns rawSets
         every { userPrefsRepository.getFavoriteExerciseIds() } returns flowOf(favoriteIds)
         coEvery { userPrefsRepository.toggleFavoriteExercise(any()) } just Runs
         coEvery { exerciseRepository.softDeleteExercise(any()) } just Runs
-        viewModel = ExerciseLibraryViewModel(exerciseRepository, userPrefsRepository, testDispatcher, testDispatcher)
+        viewModel = ExerciseLibraryViewModel(
+            exerciseRepository,
+            analyticsRepository,
+            userPrefsRepository,
+            testDispatcher,
+            testDispatcher
+        )
     }
 
     @Before
@@ -379,13 +391,43 @@ class ExerciseLibraryViewModelTest {
     // ── e1RM-badge (L49) ────────────────────────────────────────────
 
     @Test
-    fun `the last set yields an e1RM keyed by exercise id`() = runTest(testDispatcher) {
-        setUp(listOf(meta(1L, "Bench Press", lastWeight = 100.0, lastReps = 5)))
+    fun `the best reliable set wins over a lighter latest back-off set`() = runTest(testDispatcher) {
+        setUp(
+            exercises = listOf(meta(1L, "Bench Press", lastWeight = 80.0, lastReps = 5)),
+            rawSets = listOf(
+                RawPrSet(1L, "Bench Press", weight = 100.0, reps = 3, rpe = 9f, date = LocalDate.of(2026, 10, 20)),
+                RawPrSet(1L, "Bench Press", weight = 80.0, reps = 5, rpe = 8f, date = LocalDate.of(2026, 10, 27))
+            )
+        )
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
 
-        val e1Rm = viewModel.uiState.value.e1RmByExerciseId[1L]
-        assertEquals(120.0, e1Rm!!, 0.05)
+        // 100 kg x 3 @9 = 109.1; the latest back-off set alone would read 96.0.
+        assertEquals(109.1, viewModel.uiState.value.e1RmByExerciseId[1L]!!, 0.05)
+    }
+
+    @Test
+    fun `rpe on the set changes the e1RM exactly as estimate1RM does`() = runTest(testDispatcher) {
+        setUp(
+            exercises = listOf(meta(1L, "Bench Press")),
+            rawSets = listOf(
+                RawPrSet(1L, "Bench Press", weight = 100.0, reps = 5, rpe = 9.5f, date = LocalDate.of(2026, 10, 27))
+            )
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        // 100 kg x 5 @9.5 = 100 / (1.0278 - 0.0278 * 5.5) = 114.3; ignoring RPE would read 120.0.
+        assertEquals(114.3, viewModel.uiState.value.e1RmByExerciseId[1L]!!, 0.05)
+    }
+
+    @Test
+    fun `all exercises' e1RM is read in one query`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Bench Press"), meta(2L, "Squat", muscle = MuscleGroup.QUADS)))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { analyticsRepository.getRawPrSetsForExercises(listOf(1L, 2L)) }
     }
 
     @Test
@@ -398,8 +440,14 @@ class ExerciseLibraryViewModelTest {
     }
 
     @Test
-    fun `a set beyond the reliable rep ceiling has no e1RM badge value`() = runTest(testDispatcher) {
-        setUp(listOf(meta(1L, "Bench Press", lastWeight = 60.0, lastReps = 15)))
+    fun `an exercise without reliable sets has no e1RM badge value`() = runTest(testDispatcher) {
+        setUp(
+            exercises = listOf(meta(1L, "Bench Press", lastWeight = 60.0, lastReps = 15)),
+            rawSets = listOf(
+                RawPrSet(1L, "Bench Press", weight = 60.0, reps = 15, rpe = 9f, date = LocalDate.of(2026, 10, 20)),
+                RawPrSet(1L, "Bench Press", weight = 0.0, reps = 5, rpe = 9f, date = LocalDate.of(2026, 10, 27))
+            )
+        )
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
 

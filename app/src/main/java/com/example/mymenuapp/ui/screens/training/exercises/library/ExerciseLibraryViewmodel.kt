@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.OneRMCalculator
@@ -55,7 +56,7 @@ data class ExerciseLibraryUiState(
     val filterEquipmentType: EquipmentType? = null,
     val filterFavoritesOnly: Boolean = false,
     val favoriteIds: Set<Long> = emptySet(),
-    /** e1RM fra seneste sæt, kun for sæt inden for [OneRMCalculator]s pålidelige reps-loft. */
+    /** Bedste e1RM over alle pålidelige sæt (all-time) inden for [OneRMCalculator]s reps-loft. */
     val e1RmByExerciseId: Map<Long, Double> = emptyMap(),
     val totalExerciseCountByMuscle: Map<MuscleGroup, Int> = emptyMap(),
     val activeBrandPickerGroup: ExerciseListItem.VariantGroup? = null
@@ -64,12 +65,18 @@ data class ExerciseLibraryUiState(
 @HiltViewModel
 class ExerciseLibraryViewModel @Inject constructor(
     private val exerciseRepository: ExerciseRepository,
+    private val analyticsRepository: AnalyticsRepository,
     private val userPrefsRepository: UserPreferencesRepository,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
-    private val _allExercises = MutableStateFlow<List<ExerciseWithMeta>>(emptyList())
+    private data class LibraryData(
+        val exercises: List<ExerciseWithMeta> = emptyList(),
+        val e1RmByExerciseId: Map<Long, Double> = emptyMap()
+    )
+
+    private val _libraryData = MutableStateFlow(LibraryData())
     private val _favoriteIds = MutableStateFlow<Set<Long>>(emptySet())
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -116,7 +123,16 @@ class ExerciseLibraryViewModel @Inject constructor(
                     _hasInitialLoadCompleted.value = true
                 }
                 .collect { exercises ->
-                    _allExercises.value = exercises
+                    val rawSets = if (exercises.isEmpty()) emptyList()
+                        else analyticsRepository.getRawPrSetsForExercises(exercises.map { it.exercise.id })
+                    // Bedste e1RM over alle pålidelige sæt (all-time); samme RPE-regel som Progress' key lifts.
+                    val e1RmByExerciseId = rawSets
+                        .filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
+                        .groupBy { it.exerciseId }
+                        .mapValues { (_, sets) ->
+                            sets.maxOf { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
+                        }
+                    _libraryData.value = LibraryData(exercises, e1RmByExerciseId)
                     _loadFailed.value = false
                     _hasInitialLoadCompleted.value = true
                 }
@@ -193,12 +209,13 @@ class ExerciseLibraryViewModel @Inject constructor(
     }
 
     private val baseUiState: Flow<ExerciseLibraryUiState> = combine(
-        _allExercises,
+        _libraryData,
         _searchQuery.debounce(300),
         _filterMuscle,
         _filterEquipmentType,
         _hasInitialLoadCompleted
-    ) { exercises, query, muscle, equip, hasLoaded ->
+    ) { library, query, muscle, equip, hasLoaded ->
+        val exercises = library.exercises
         val filtered = exercises
             .filter { meta ->
                 val matchesSearch = query.isBlank() || run {
@@ -242,24 +259,13 @@ class ExerciseLibraryViewModel @Inject constructor(
             .groupingBy { it }
             .eachCount()
 
-        // Manglende RPE er et arbejdssæt, ikke et max-forsøg; samme regel som resten af e1RM-fladerne.
-        val e1RmByExerciseId = exercises
-            .distinctBy { it.exercise.id }
-            .mapNotNull { meta ->
-                val weight = meta.lastWeight ?: return@mapNotNull null
-                val reps = meta.lastReps ?: return@mapNotNull null
-                if (!OneRMCalculator.isReliableSet(weight, reps)) return@mapNotNull null
-                meta.exercise.id to OneRMCalculator.estimate1RM(weight, reps)
-            }
-            .toMap()
-
         ExerciseLibraryUiState(
             groupedExercises = filtered,
             searchQuery = query,
             filterMuscle = muscle,
             filterEquipmentType = equip,
             isLoading = !hasLoaded,
-            e1RmByExerciseId = e1RmByExerciseId,
+            e1RmByExerciseId = library.e1RmByExerciseId,
             totalExerciseCountByMuscle = totalExerciseCountByMuscle
         )
     }
