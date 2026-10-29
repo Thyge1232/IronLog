@@ -133,6 +133,33 @@ class WorkoutFinishFlowTest {
     }
 
     @Test
+    fun `cancelling the confirmation leaves the session active`() {
+        every { viewModel.closeSurvey() } answers {
+            uiMeta.value = uiMeta.value.copy(showSurvey = false)
+        }
+        showScreen(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, setNumber = 1, isCompleted = true),
+                            testSet(id = 1001L, setNumber = 2, isCompleted = false)
+                        )
+                    )
+                )
+            )
+        )
+
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+
+        compose.onAllNodesWithText("1 set not logged").assertCountEquals(0)
+        compose.onAllNodesWithText("Workout complete").assertCountEquals(0)
+        verify(exactly = 0) { viewModel.finishWorkout(day, null, null, null, null) }
+    }
+
+    @Test
     fun `the last logged set closes straight to the post-session report`() {
         every { viewModel.finishWorkout(day, null, null, null, null) } answers {
             uiMeta.value = uiMeta.value.copy(
