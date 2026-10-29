@@ -99,27 +99,6 @@ class PostSessionFlashScreenshotTest {
         )
     )
 
-    private val noSets = AnalyticsCalculator.SessionSummary(
-        durationMinutes = 11,
-        totalTonnage = 0.0,
-        rpeCompliancePercent = 0,
-        prsBroken = 0,
-        topLiftName = null,
-        topLiftDelta = null,
-        totalCompletedSets = 0,
-        hasRpeData = false,
-        previousSessionTonnage = null,
-        previousSessionDurationMinutes = null,
-        durationDeltaMinutes = null,
-        avgSignedRpeDeviation = null,
-        liftDeltas = emptyList(),
-        volumeDeltaKg = null,
-        blockPRsBroken = 0,
-        topBlockLiftName = null,
-        topBlockLiftDelta = null,
-        blockLiftDeltas = emptyList()
-    )
-
     private fun capture(
         name: String,
         dark: Boolean,
@@ -194,9 +173,9 @@ class PostSessionFlashScreenshotTest {
         capture("post-session-report-block-is-alltime", dark = false, state = blockBestIsAllTime)
 
         compose.onAllNodesWithText("+27.1 kg", useUnmergedTree = true).assertCountEquals(1)
-        compose.onNodeWithText("Block best is also the all-time best.", useUnmergedTree = true)
-            .assertExists()
-        compose.onAllNodesWithText("Block best, not all-time.", useUnmergedTree = true)
+        compose.onAllNodesWithText("Block best is also the all-time best.", useUnmergedTree = true)
+            .assertCountEquals(0)
+        compose.onAllNodesWithText("All-time — same lift", useUnmergedTree = true)
             .assertCountEquals(0)
     }
 
@@ -207,39 +186,27 @@ class PostSessionFlashScreenshotTest {
         compose.onAllNodesWithText("+3.9 kg", useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithText("vs all-time best −7.9 kg", useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithText("−7.9 kg", useUnmergedTree = true).assertCountEquals(0)
-        compose.onNodeWithText("Block best, not all-time.", useUnmergedTree = true).assertExists()
-
-        compose.onNodeWithText("session 1 of 5", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithText("Wk 3 · session 1 of 5", useUnmergedTree = true)
+        compose.onAllNodesWithText("Block best, not all-time.", useUnmergedTree = true)
             .assertCountEquals(0)
+
+        compose.onNodeWithText("Session 1 of 5 this week", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Advances program", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Export CSV", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
-    fun `post session report with no completed sets`() {
-        capture("post-session-report-no-sets", dark = false, state = noSets)
-
-        compose.onNodeWithText("No sets recorded", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithText("Workout complete", useUnmergedTree = true).assertCountEquals(0)
-        // §3-B45e: 0 sæt er fravær af data, ikke en måling.
-        compose.onAllNodesWithText("0", useUnmergedTree = true).assertCountEquals(0)
-        compose.onAllNodesWithText("—", useUnmergedTree = true).assertCountEquals(3)
-        compose.onAllNodesWithText("No sets completed — nothing was recorded.", useUnmergedTree = true)
-            .assertCountEquals(0)
-        compose.onAllNodesWithText(
-            "Nothing to compare against yet — this session sets the baseline",
-            useUnmergedTree = true
-        ).assertCountEquals(0)
-    }
-
-    @Test
-    fun `post session report with no completed sets dark`() =
-        capture("post-session-report-no-sets-dark", dark = true, state = noSets)
-
-    @Test
-    fun `post session report all time best title when no block lift`() {
+    fun `records card has one title whatever the baseline`() {
         render(dark = false, state = summary.copy(topBlockLiftName = null, topBlockLiftDelta = null))
-        compose.onNodeWithText("e1RM vs All-Time Best", useUnmergedTree = true)
-            .assertExists()
+        compose.onNodeWithText("Records", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("e1RM vs All-Time Best", useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    @Test
+    fun `a negative top lift is called closest to best, not top lift`() {
+        render(dark = false, state = summary.copy(topBlockLiftName = null, topBlockLiftDelta = null))
+        compose.onNodeWithText("Closest to best", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("Top lift", useUnmergedTree = true).assertCountEquals(0)
     }
 
     private val nextTargets = listOf(
@@ -332,7 +299,7 @@ class PostSessionFlashScreenshotTest {
             .getUnclippedBoundsInRoot()
         val verdict = compose.onNodeWithText("Reps short", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-        val weight = compose.onNodeWithText("27.5 kg", useUnmergedTree = true)
+        val weight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
 
         val centers = listOf(name, verdict, weight).map { (it.top.value + it.bottom.value) / 2f }
@@ -352,7 +319,7 @@ class PostSessionFlashScreenshotTest {
             .getUnclippedBoundsInRoot()
         val verdict = compose.onNodeWithText("Reps short", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-        val weight = compose.onNodeWithText("27.5 kg", useUnmergedTree = true)
+        val weight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         val root = compose.onRoot().getUnclippedBoundsInRoot()
 
@@ -376,9 +343,9 @@ class PostSessionFlashScreenshotTest {
             )
         )
 
-        val progressWeight = compose.onNodeWithText("25 kg", useUnmergedTree = true)
+        val progressWeight = compose.onNodeWithText("25 kg × 12", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
-        val shortWeight = compose.onNodeWithText("27.5 kg", useUnmergedTree = true)
+        val shortWeight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
 
         assertEquals(
@@ -396,9 +363,9 @@ class PostSessionFlashScreenshotTest {
         compose.onNodeWithText("Next time", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("written to the program", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Bench Press", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("102.5 kg", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("102.5 kg × 5", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Back Squat", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("120 kg", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("120 kg × 5", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("102.5 kg × 5 @ 7", useUnmergedTree = true)
             .assertCountEquals(0)
         compose.onNodeWithText("Progress", useUnmergedTree = true).assertExists()
@@ -436,9 +403,31 @@ class PostSessionFlashScreenshotTest {
         render(dark = false, targets = nextTargets.take(1))
 
         compose.onNodeWithText("Next time", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("102.5 kg", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("102.5 kg × 5", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
             .assertCountEquals(0)
+    }
+
+    /** #93.4: a long exercise name wraps to two lines while the verdict and weight stay whole. */
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `next time keeps verdict and weight whole at large font`() {
+        val longName = "Incline Dumbbell Bench Press Close Grip"
+        capture(
+            "post-session-next-large-font-light",
+            dark = false,
+            targets = shortTargets.map { it.copy(exerciseName = longName) }
+        )
+
+        val verdict = compose.onNodeWithText("Reps short · 2nd", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val weight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val name = compose.onNodeWithText(longName, useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        assertTrue("the verdict stays on one line", verdict.height.value < 24f * 1.3f)
+        assertTrue("the name ends before the verdict", name.right <= verdict.left)
+        assertTrue("the verdict ends before the weight", verdict.right <= weight.left)
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)

@@ -3,6 +3,9 @@ package com.example.mymenuapp.domain
 import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
 
 object AnalyticsCalculator {
+    /** Ét bånd for "på plan": rapportens RPE-flise og andelen af sæt bruger begge denne grænse. */
+    const val RPE_ON_PLAN_BAND = 0.25f
+
     // #17: e1RM comparisons are gated on OneRMCalculator's reliable range; `prsBroken` comes
     // from ExerciseWithSets.isPrInSession and stays ungated.
 
@@ -100,7 +103,7 @@ object AnalyticsCalculator {
                     val signed = set.rpe - expectedRpe
                     sumSignedRpeDev += signed
                     rpeDeviationSamples++
-                    if (kotlin.math.abs(signed) < 0.001f) compliantSets++
+                    if (kotlin.math.abs(signed) < RPE_ON_PLAN_BAND) compliantSets++
                 }
 
                 if (OneRMCalculator.isReliableSet(set.weight, set.reps) &&

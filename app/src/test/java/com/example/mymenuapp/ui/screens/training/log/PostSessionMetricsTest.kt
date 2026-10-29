@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -94,6 +95,28 @@ class PostSessionMetricsTest {
     }
 
     @Test
+    fun `saved answers show on the row and prefill the sheet when it reopens`() {
+        show()
+
+        compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("10").performClick()
+        compose.onNodeWithText("Save").performClick()
+
+        compose.onNodeWithText("RPE 10 ›", substring = true).assertExists()
+        compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("10").assertIsSelected()
+    }
+
+    @Test
+    fun `the survey summary lists only what was answered`() {
+        assertEquals(null, surveySummary(SurveyAnswers()))
+        assertEquals(
+            "Sleep 4 · RPE 8.5 · 82.5 kg",
+            surveySummary(SurveyAnswers(sleep = 4, rpe = 8.5f, bodyweight = "82.5"))
+        )
+    }
+
+    @Test
     fun `the post-session sheet carries no unfinished-set warning`() {
         show()
 
@@ -110,6 +133,7 @@ class PostSessionMetricsTest {
         show()
 
         compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("10").performClick()
         compose.onNodeWithContentDescription("Close session metrics").performClick()
 
         compose.onNodeWithText("Discard metrics?").assertExists()

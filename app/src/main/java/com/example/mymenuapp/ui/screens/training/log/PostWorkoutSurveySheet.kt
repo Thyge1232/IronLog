@@ -31,6 +31,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,18 +66,32 @@ import com.example.mymenuapp.ui.theme.perform
 
 private val SESSION_RPE_WHOLE = listOf(6f, 7f, 8f, 9f, 10f)
 
+/** Svarene i spørgeskemaet; ens med udgangspunktet betyder, at intet er ændret. */
+data class SurveyAnswers(
+    val sleep: Int? = null,
+    val stress: Int? = null,
+    val rpe: Float? = null,
+    val bodyweight: String = ""
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PostWorkoutSurveyDialog(
     onDismiss: () -> Unit,
     onSubmit: (Int?, Int?, Float?, Double?) -> Unit,
+    initial: SurveyAnswers = SurveyAnswers(),
 ) {
     val haptic = LocalHapticFeedback.current
-    var sleep by rememberSaveable { mutableStateOf<Int?>(null) }
-    var stress by rememberSaveable { mutableStateOf<Int?>(null) }
-    var rpe by rememberSaveable { mutableStateOf<Float?>(null) }
-    var bodyweight by rememberSaveable { mutableStateOf("") }
+    var sleep by rememberSaveable { mutableStateOf(initial.sleep) }
+    var stress by rememberSaveable { mutableStateOf(initial.stress) }
+    var rpe by rememberSaveable { mutableStateOf(initial.rpe) }
+    var bodyweight by rememberSaveable { mutableStateOf(initial.bodyweight) }
     var showCancelDialog by rememberSaveable { mutableStateOf(false) }
+    val isDirty = SurveyAnswers(sleep, stress, rpe, bodyweight) != initial
+    // Urørt ark lukker uden spørgsmål; kun ændrede svar kræver bekræftelse.
+    val requestClose = { if (isDirty) showCancelDialog = true else onDismiss() }
+    // Arkets tilstand huskes; uden dette ville den se det første isDirty for evigt.
+    val latestRequestClose by rememberUpdatedState(requestClose)
     if (showCancelDialog) {
         IronLogConfirmDialog(
             title = "Discard metrics?",
@@ -92,17 +107,17 @@ fun PostWorkoutSurveyDialog(
         skipPartiallyExpanded = true,
         confirmValueChange = { value ->
             if (value == SheetValue.Hidden) {
-                showCancelDialog = true
+                latestRequestClose()
                 false
             } else true
         }
     )
     IronLogBottomSheet(
-        onDismissRequest = { showCancelDialog = true },
+        onDismissRequest = requestClose,
         sheetState = surveySheetState,
         header = {
             IronLogSheetHeader(
-                onClose = { showCancelDialog = true },
+                onClose = requestClose,
                 closeContentDescription = "Close session metrics",
                 subtitle = "Optional recovery and exertion metrics."
             ) {
@@ -166,7 +181,6 @@ fun PostWorkoutSurveyDialog(
                     rpe = it; haptic.perform(TouchRole.TICK)
                 },
                 display = { formatRpe(it) },
-                selectedNote = { if (it == 10f) "Max effort" else null },
                 startLabel = "Light",
                 endLabel = "Maximal"
             )

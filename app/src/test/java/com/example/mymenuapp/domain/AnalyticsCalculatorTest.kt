@@ -160,13 +160,14 @@ class AnalyticsCalculatorTest {
     }
 
     @Test
-    fun `RPE compliance requires an exact match and is measured only over sets that have one`() {
+    fun `RPE compliance uses the on-plan band and is measured only over sets that have one`() {
         val strategy = ProgressionStrategy.RpeAuto(targetRpe = 8.0f)
         val exercise = testExerciseWithSets(
             progressionStrategy = strategy,
             sets = listOf(
                 testSet(reps = 5, weight = 100.0, rpe = 8.0f),  // exact match: compliant
-                testSet(reps = 5, weight = 100.0, rpe = 8.5f),  // off-target: not compliant
+                testSet(reps = 5, weight = 100.0, rpe = 8.2f),  // inside the 0.25 band: compliant
+                testSet(reps = 5, weight = 100.0, rpe = 8.5f),  // outside the band: not compliant
                 testSet(reps = 5, weight = 100.0, rpe = null)   // unmeasurable: out of the ratio
             )
         )
@@ -177,7 +178,7 @@ class AnalyticsCalculatorTest {
             nowMillis = System.currentTimeMillis()
         )
 
-        assertEquals(50, summary.rpeCompliancePercent) // 1 compliant / 2 sets carrying an RPE
+        assertEquals(66, summary.rpeCompliancePercent) // 2 compliant / 3 sets carrying an RPE
         assertTrue(summary.hasRpeData)
     }
 
