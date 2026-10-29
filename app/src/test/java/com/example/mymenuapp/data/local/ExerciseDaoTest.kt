@@ -114,6 +114,7 @@ class ExerciseDaoTest {
         assertNull(unused.lastWeight)
         assertNull(unused.lastReps)
         assertNull(unused.lastPerformedAt)
+    }
 
     @Test
     fun `usage count counts programs, not slots, and ignores unused exercises`() = runTest {

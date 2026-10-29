@@ -1,5 +1,6 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.ui.unit.height
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule

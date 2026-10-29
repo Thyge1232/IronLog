@@ -141,7 +141,7 @@ class EditExerciseScreenshotTest {
     }
 
     @Test
-    fun `built in exercise can be deleted like any other (#94.2)`() {
+    fun `built in exercise can be deleted like any other (#94-2)`() {
         render(dark = false, state = editState.copy(originalIsCustom = false))
 
         compose.onAllNodesWithContentDescription("More options").assertCountEquals(1)
