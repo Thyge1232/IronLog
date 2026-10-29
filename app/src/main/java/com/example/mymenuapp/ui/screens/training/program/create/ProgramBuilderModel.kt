@@ -74,6 +74,9 @@ private val tempIdCounter = AtomicLong(-1L)
 fun generateTempId(): Long = tempIdCounter.getAndDecrement()
 internal const val UNDO_LIMIT = 25
 
+/** VolumeCockpit sizes its window from 7 training days + up to 7 rest days (`VolumeCockpitViewModel.kt:219`). */
+internal const val MAX_DAYS_PER_ROTATION = 7
+
 /** Long enough that a held stepper is one write; short enough that leaving right after an edit lands it. */
 internal const val AUTOSAVE_DEBOUNCE_MS = 1_500L
 internal data class ProgramSnapshot(

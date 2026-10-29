@@ -831,6 +831,14 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     fun addDay() {
+        if (_uiState.value.days.size >= MAX_DAYS_PER_ROTATION) {
+            viewModelScope.launch {
+                _snackbarEvent.emit(
+                    BuilderSnackbar("A rotation holds at most $MAX_DAYS_PER_ROTATION days")
+                )
+            }
+            return
+        }
         pushUndo()
         _uiState.update { state ->
             val newDay = WorkoutDayDraft(name = "Day ${state.days.size + 1}")

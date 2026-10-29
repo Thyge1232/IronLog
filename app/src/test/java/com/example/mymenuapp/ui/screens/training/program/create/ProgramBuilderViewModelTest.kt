@@ -126,6 +126,22 @@ class ProgramBuilderViewModelTest {
     }
 
     @Test
+    fun `an eighth day is refused with a visible reason`() = runTest(testDispatcher) {
+        repeat(MAX_DAYS_PER_ROTATION) { viewModel.addDay() }
+        val events = mutableListOf<BuilderSnackbar>()
+        backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
+
+        viewModel.addDay()
+        runCurrent()
+
+        // VolumeCockpit sizes its window from a 14-day rotation, so an eighth training day
+        // would silently fall outside every window it can compute.
+        assertEquals(MAX_DAYS_PER_ROTATION, viewModel.uiState.value.days.size)
+        assertEquals("Day 7", viewModel.uiState.value.days.last().name)
+        assertEquals(1, events.count { it.message.contains("at most 7 days") })
+    }
+
+    @Test
     fun `removing the currently expanded day collapses the panel instead of leaving a dangling id`() {
         viewModel.addDay()
         val dayId = viewModel.uiState.value.days.single().id

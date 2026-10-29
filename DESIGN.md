@@ -238,7 +238,7 @@ Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `I
 ### Rollefordeling (bindende)
 | Rolle | Token | M3-slot | Må bruges til | Må ikke bruges til |
 |---|---|---|---|---|
-| Sætværdi | `IronLogHeroValue` (åbent input) / `IronLogCellValue` (færdigt sæt) | `displayMedium` 24/28, 800 / `titleLarge` 18/24, 500 | Det loggede tal i sættets kerne — 24/800 kun mens feltet redigeres; færdige sæt dæmpes til 18/500 i `onSurfaceVariant` (#20, `WorkoutSetRowComponents.kt:515-527`) | Plan-/target-tal, labels, knaptekst |
+| Sætværdi | `IronLogHeroValue` (åbent input) / `IronLogCellValue` (færdigt sæt) | `displayMedium` 24/28, 800 / `titleLarge` 18/24, 500 | Det loggede tal i sættets kerne — 24/800 kun mens feltet redigeres; færdige sæt dæmpes til 18/500 i `onSurfaceVariant` (#20, `WorkoutSetRowComponents.kt:592-602`) | Plan-/target-tal, labels, knaptekst |
 | Target | `IronLogCellValue` | `titleLarge` 18/24, 500 (650 ved fremhævning) | Foreskrevet vægt×reps og andre plan-tal i celler | Kerneværdi, knaptekst |
 | Label | `IronLogDataLabel` + `overline` til kolonnehoveder | `labelMedium` / `labelSmall` 12/16, 650 | Felt-, kolonne- og sektionslabels | Sætværdier, metadata |
 | Metadata | `IronLogSheetSubtitle` / `bodySmall` | `bodyMedium` / `bodySmall` 13/18, 500 | Sekundær metadata i `onSurfaceVariant`: tidligere vægt, tid, tællere | Tal der konkurrerer med sætværdien |
