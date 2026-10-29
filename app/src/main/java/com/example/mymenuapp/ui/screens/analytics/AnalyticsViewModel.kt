@@ -48,6 +48,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import javax.inject.Named
@@ -60,6 +61,10 @@ enum class ChartPeriod(val weeks: Int, val label: String) {
     LAST_6_MONTHS(26, "6M"),
     LAST_YEAR(52, "1Y")
 }
+
+/** Weeks a 1RM fetch must span to reach [startDate]; the window can start before the chip's weeks. */
+internal fun fetchWeeksForWindow(startDate: LocalDate, today: LocalDate): Int =
+    ((ChronoUnit.DAYS.between(startDate, today) + 6) / 7).toInt()
 
 /** One e1RM point per training day in the selected period, oldest first. */
 data class KeyLiftE1rmTrend(val series: List<Float> = emptyList()) {
@@ -203,12 +208,14 @@ class AnalyticsViewModel @Inject constructor(
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
-            // +1 week because a Monday-snapped week window or a calendar month/year edge
-            // starts earlier than `period.weeks` alone implies.
+            // The window can start a month before the chip's weeks imply: fetch the actual span.
             val pointsFlow = if (sel.exerciseId == null) {
                 flowOf(emptyList<Session1RMPoint>())
             } else {
-                analyticsRepository.getSession1RMProgression(sel.exerciseId, sel.period.weeks + 1)
+                analyticsRepository.getSession1RMProgression(
+                    sel.exerciseId,
+                    fetchWeeksForWindow(sel.startDate, sel.today)
+                )
             }
             combine(
                 pointsFlow,

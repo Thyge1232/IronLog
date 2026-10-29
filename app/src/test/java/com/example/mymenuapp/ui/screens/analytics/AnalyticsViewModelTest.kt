@@ -314,6 +314,19 @@ class AnalyticsViewModelTest {
     }
 
     @Test
+    fun `the 1RM fetch reaches the yearly window's month edge`() {
+        val end = LocalDate.of(2026, 10, 29)
+        val yearStart = LocalDate.of(2025, 10, 1)
+
+        val weeks = fetchWeeksForWindow(yearStart, end)
+
+        assertEquals(57, weeks)
+        assertTrue(end.minusWeeks(weeks.toLong()) <= yearStart)
+        // A Monday-snapped 4W window needs no extra week on top of its own span.
+        assertEquals(5, fetchWeeksForWindow(LocalDate.of(2026, 9, 28), end))
+    }
+
+    @Test
     fun `key lift e1RM trend reports last minus first inside the period`() {
         every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
         coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
