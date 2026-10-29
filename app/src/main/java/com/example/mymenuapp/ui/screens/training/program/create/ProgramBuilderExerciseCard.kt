@@ -50,7 +50,11 @@ import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.ProgressionPresetTag
+import com.example.mymenuapp.ui.components.formatComputedKg
+import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatRpeText
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
@@ -58,6 +62,7 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.serialization.json.Json
@@ -209,8 +214,7 @@ internal fun ExerciseSlotCard(
             slot = slot,
             dayName = dayName,
             blockLabel = blockLabel,
-            backoffCount = backoffCount,
-            setsLocked = backoffStrategy != null,
+            backoffStrategy = backoffStrategy,
             onDismiss = { showEditSheet = false },
             onCellTap = { field ->
                 showEditSheet = false
@@ -268,6 +272,7 @@ internal fun ExerciseSlotCard(
             jsonParser = jsonParser,
             initialJson = slot.progressionStrategyJson,
             slot = slot,
+            dayName = dayName,
             onDismiss = { showCustomConfig = false },
             onSave = { json, rpe, reps, increment ->
                 showCustomConfig = false
@@ -324,8 +329,7 @@ private fun ExerciseSlotEditSheet(
     slot: ExerciseSlotDraft,
     dayName: String?,
     blockLabel: String?,
-    backoffCount: Int?,
-    setsLocked: Boolean,
+    backoffStrategy: ProgressionStrategy.RpeAuto?,
     onDismiss: () -> Unit,
     onCellTap: (SlotField) -> Unit,
     onSwipeStep: (SlotField, Int) -> Unit,
@@ -335,6 +339,20 @@ private fun ExerciseSlotEditSheet(
     onRemove: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val topWeight = remember(slot.weight) { slot.weight.toDoubleOrNull()?.takeIf { it > 0.0 } }
+    val previewBackoffs = remember(backoffStrategy, topWeight, slot.rpe) {
+        if (backoffStrategy == null || topWeight == null) {
+            emptyList()
+        } else {
+            ProgressionEngine.calculatePreviewBackoffs(
+                topWeight = topWeight,
+                topRpe = slot.rpe.toFloatOrNull() ?: backoffStrategy.targetRpe,
+                strategy = backoffStrategy
+            )
+        }
+    }
+    val backoffCount = previewBackoffs.size.takeIf { it > 0 } ?: backoffStrategy?.backoffSetCount
+    val setsLocked = backoffStrategy != null
     val lockedSetsValue = backoffCount?.let { backoffSetsText(slot.reps, it) } ?: slot.sets
 
     IronLogBottomSheet(
@@ -436,6 +454,32 @@ private fun ExerciseSlotEditSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            if (backoffStrategy != null && topWeight != null && previewBackoffs.isNotEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = SheetSectionShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    shadowElevation = CardShadowElevation
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SheetGroupLabel("What the log will show")
+                        PreviewRow(
+                            label = "Top set",
+                            value = logTopSetLine(slot, topWeight)
+                        )
+                        PreviewRow(
+                            label = "Back-offs",
+                            value = logBackoffLine(previewBackoffs.first(), previewBackoffs.size),
+                            detail = backoffPercentLine(topWeight, backoffStrategy.backoffPercentage)
+                        )
+                    }
+                }
+            }
             IronLogSettingRow(
                 icon = Lucide.NotebookPen,
                 label = "Notes",
@@ -500,6 +544,21 @@ private fun ProgressionButton(preset: ProgressionPreset, onClick: () -> Unit) {
 // #35: back-off-sættet er ét top-sæt plus strategiens back-offs (ProgressionEngine.topSetCount).
 internal fun backoffSetsText(reps: String, backoffCount: Int): String =
     "1 × $reps + $backoffCount back-off"
+
+private fun logTopSetLine(slot: ExerciseSlotDraft, topWeight: Double): String = buildString {
+    append("1 × ${slot.reps}")
+    val rpe = formatRpeText(slot.rpe)
+    if (rpe.isNotBlank()) append(" $rpe")
+    append(" · ${formatWeight(topWeight)} kg")
+}
+
+private fun logBackoffLine(backoff: ProgressionEngine.BackoffMetrics, count: Int): String =
+    "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${formatWeight(backoff.weight)} kg"
+
+/** Procentresultatet før trinnet: 85% af 102.5 = 87.1, rundet ned til visnings-trinnet på 0,1 kg. */
+internal fun backoffPercentLine(topWeight: Double, percentage: Float): String =
+    "${formatPercent(percentage * 100)} → " +
+        "${formatComputedKg(ProgressionEngine.floorToIncrement(topWeight * percentage, 0.1f))}, rounded down"
 
 internal fun prescriptionText(slot: ExerciseSlotDraft, backoffCount: Int?): String {
     val sets = if (backoffCount != null) backoffSetsText(slot.reps, backoffCount)

@@ -93,7 +93,8 @@ fun CustomProgressionBottomSheet(
     initialJson: String?,
     slot: ExerciseSlotDraft,
     onDismiss: () -> Unit,
-    onSave: (newJson: String, newRpe: String, newReps: String, newIncrement: Float) -> Unit
+    onSave: (newJson: String, newRpe: String, newReps: String, newIncrement: Float) -> Unit,
+    dayName: String? = null
 ) {
     val haptic = LocalHapticFeedback.current
 
@@ -185,7 +186,11 @@ fun CustomProgressionBottomSheet(
                     haptic.perform(TouchRole.TICK)
                     requestDismiss()
                 },
-                subtitle = "${slot.exerciseName} · independent of the block",
+                subtitle = listOfNotNull(
+                    slot.exerciseName,
+                    dayName?.takeIf { it.isNotBlank() },
+                    "independent of the block"
+                ).joinToString(" · "),
                 closeContentDescription = "Close custom progression"
             ) {
                 Text(
@@ -323,7 +328,10 @@ fun CustomProgressionBottomSheet(
                             "${strategy.backoffSetCount} × ${strategy.targetReps} " +
                                 "${formatRpeTarget(ProgressionEngine.backoffRpe(strategy.targetRpe))} · " +
                                 formatPercent(strategy.backoffPercentage * 100)
-                        }
+                        },
+                        detail = if (backoff != null && topWeight != null) {
+                            backoffPercentLine(topWeight, strategy.backoffPercentage)
+                        } else null
                     )
                 }
             }
@@ -363,9 +371,10 @@ private fun RepsAndBackoffsSteppers(
 }
 
 @Composable
-private fun PreviewRow(
+internal fun PreviewRow(
     label: String,
-    value: String
+    value: String,
+    detail: String? = null
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -377,10 +386,19 @@ private fun PreviewRow(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(80.dp)
         )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurface
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            if (detail != null) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }

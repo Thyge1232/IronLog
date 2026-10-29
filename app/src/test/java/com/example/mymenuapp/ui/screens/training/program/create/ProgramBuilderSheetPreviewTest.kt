@@ -1,0 +1,145 @@
+package com.example.mymenuapp.ui.screens.training.program.create
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class ProgramBuilderSheetPreviewTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    private val bench = ExerciseSlotDraft(
+        id = 101L,
+        exerciseId = 1L,
+        exerciseName = "Bench Press",
+        equipment = "BARBELL",
+        sets = "1",
+        reps = "6",
+        weight = "102.5",
+        rpe = "8.0",
+        progressionStrategyJson = """{"type":"RpeAuto","targetRpe":8.0,"targetReps":6,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}""",
+        progressionPreset = ProgressionPreset.BLOCK_DEFAULT
+    )
+
+    private fun showCard(slot: ExerciseSlotDraft) {
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ExerciseSlotCard(
+                        slot = slot,
+                        dayName = "Push A",
+                        blockPreview = null,
+                        jsonParser = json,
+                        dragHandleModifier = null,
+                        onCellTap = {},
+                        onSwipeStep = { _, _ -> },
+                        onUpdatePreset = {},
+                        onSetDoubleProgressionRange = { _, _ -> },
+                        onSaveCustom = { _, _, _, _ -> },
+                        onRemove = {},
+                        onSaveNotes = {},
+                        onFetchHistoryNotes = { emptyList() }
+                    )
+                }
+            }
+        }
+    }
+
+    private fun openEditSheet(slot: ExerciseSlotDraft) {
+        showCard(slot)
+        compose.onNodeWithText("Bench Press").performClick()
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `slot edit previews the log with the strategy back-off weight`() {
+        openEditSheet(bench)
+
+        compose.onNodeWithText("What the log will show").assertExists()
+        compose.onNodeWithText("1 × 6 @8 · 102.5 kg").assertExists()
+        compose.onNodeWithText("2 × 6 @7 · 85 kg").assertExists()
+        compose.onNodeWithText("85% → 87.1, rounded down").assertExists()
+    }
+
+    @Test
+    fun `the sheet shows the Block sync chip`() {
+        openEditSheet(bench)
+
+        // Kortets tag + arkets Progression-række.
+        compose.onAllNodesWithText("Block sync", useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun `the Block sync chip is gone at Manual`() {
+        openEditSheet(
+            bench.copy(
+                progressionPreset = ProgressionPreset.NONE,
+                progressionStrategyJson = null
+            )
+        )
+
+        compose.onAllNodesWithText("Block sync", useUnmergedTree = true).assertCountEquals(0)
+        assertTrue(
+            "arket skal vise Manual",
+            compose.onAllNodesWithText("Manual", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+        // Uden back-offs er der ingen flade at fylde: ingen tom "Back-offs"-linje (tavlen viser den kun med strategi).
+        compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Back-offs", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    private fun showCustomSheet(dayName: String?) {
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    CustomProgressionBottomSheet(
+                        jsonParser = json,
+                        initialJson = bench.progressionStrategyJson,
+                        slot = bench,
+                        dayName = dayName,
+                        onDismiss = {},
+                        onSave = { _, _, _, _ -> }
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `custom progression subtitle names the day and preview explains the back-off weight`() {
+        showCustomSheet(dayName = "Push A")
+
+        compose.onNodeWithText("Bench Press · Push A · independent of the block", useUnmergedTree = true)
+            .assertExists()
+        compose.onNodeWithText("2 × 6 @7 · 85 kg", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("85% → 87.1, rounded down", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `custom progression subtitle without a day keeps a single separator`() {
+        showCustomSheet(dayName = null)
+
+        compose.onNodeWithText("Bench Press · independent of the block", useUnmergedTree = true)
+            .assertExists()
+    }
+}
