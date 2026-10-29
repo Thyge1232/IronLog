@@ -8,8 +8,6 @@ import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Star
 import com.composables.icons.lucide.StarOff
 import com.composables.icons.lucide.Lucide
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,9 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenuItem
@@ -41,7 +37,11 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.displayName
-import com.example.mymenuapp.ui.components.formatComputedKg
+import com.example.mymenuapp.ui.components.IronLogSelectableRow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.padding
+import kotlin.math.roundToInt
+import com.composables.icons.lucide.ChevronRight
 import com.example.mymenuapp.ui.components.GroupedCardItem
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.RowCountBadge
@@ -51,7 +51,6 @@ import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
 import com.example.mymenuapp.ui.components.nestedTreeLine
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -68,17 +67,15 @@ internal fun LazyListScope.exerciseLibraryGroups(
     onEditExerciseClick: (Long) -> Unit
 ) {
     uiState.groupedExercises.forEach { (muscleGroup, rowItems) ->
-        val totalCount = rowItems.sumOf { item ->
-            when (item) {
-                is ExerciseListItem.Single -> 1
-                is ExerciseListItem.VariantGroup -> item.variants.size
-            }
+        val brandCount = rowItems.sumOf { item ->
+            (item as? ExerciseListItem.VariantGroup)?.variants?.size ?: 0
         }
         stickyHeader(key = muscleGroup) {
             MuscleGroupHeader(
                 title = muscleGroup.displayName(),
-                filteredCount = totalCount,
-                totalCount = uiState.totalExerciseCountByMuscle[muscleGroup]
+                filteredCount = rowItems.size,
+                totalCount = uiState.totalExerciseCountByMuscle[muscleGroup],
+                brandCount = brandCount
             )
         }
         itemsIndexed(
@@ -126,6 +123,7 @@ internal fun LazyListScope.exerciseLibraryGroups(
                             },
                             isSelecting = isBatchAddMode || selectionMode,
                             isSingleSelect = false,
+                            e1RmKg = item.variants.mapNotNull { uiState.e1RmByExerciseId[it.exercise.id] }.maxOrNull(),
                             onClick = { viewModel.openBrandPicker(item) }
                         )
                     }
@@ -174,6 +172,17 @@ fun ExerciseLibraryRow(
         )
     } else modifier
 
+    if (selectionMode) {
+        IronLogSelectableRow(
+            selected = isSelected,
+            onClick = onClick,
+            supportingText = metaLabel,
+            role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
+            modifier = rowModifier.padding(horizontal = 4.dp)
+        ) { SelectableRowTitle(primaryText, isFavorite) }
+        return
+    }
+
     IronLogRow(
         modifier = rowModifier,
         emphasis = if (showRowMenu) RowEmphasis.MenuOpen else RowEmphasis.Normal,
@@ -188,14 +197,8 @@ fun ExerciseLibraryRow(
                 callback()
             }
         },
-        leading = {
-            if (selectionMode) {
-                SelectionIndicator(isSelected = isSelected, isSingleSelect = isSingleSelect)
-                Spacer(Modifier.width(12.dp))
-            }
-        },
         trailing = {
-            if (!selectionMode) {
+            run {
                 if (e1RmKg != null) {
                     Spacer(Modifier.width(8.dp))
                     E1RmBadge(e1RmKg)
@@ -266,24 +269,22 @@ fun ExerciseLibraryRow(
         }
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(14.dp)) {
-                if (isFavorite) {
-                    Icon(
-                        Icons.Default.Star,
-                        // LB2: not null — stjernen bærer favorit-tilstand, ikke dekoration.
-                        contentDescription = "Favourite",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+            if (isFavorite) {
+                Icon(
+                    Icons.Default.Star,
+                    // LB2: not null — stjernen bærer favorit-tilstand, ikke dekoration.
+                    contentDescription = "Favorite",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(FavoriteStarSize)
+                )
+                Spacer(Modifier.width(4.dp))
             }
-            Spacer(Modifier.width(4.dp))
             RowTitle(
                 primaryText,
                 fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight(650)
             )
         }
-        if (metaLabel != null) RowSubtitle(metaLabel)
+        if (metaLabel != null) TitleAlignedSubtitle(metaLabel, indented = isFavorite)
     }
 }
 
@@ -292,7 +293,7 @@ fun ExerciseLibraryRow(
 private fun E1RmBadge(kg: Double) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = formatComputedKg(kg),
+            text = kg.roundToInt().toString(),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight(800),
             color = MaterialTheme.colorScheme.onSurface,
@@ -310,7 +311,7 @@ private fun E1RmBadge(kg: Double) {
 }
 
 @Composable
-fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null) {
+fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null, brandCount: Int = 0) {
     val showSplit = totalCount != null && totalCount != filteredCount
     val unitLabel = remember(filteredCount, totalCount, showSplit) {
         if ((if (showSplit) totalCount!! else filteredCount) == 1) "exercise" else "exercises"
@@ -318,85 +319,34 @@ fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null
     IronLogGroupHeader(title = title.replace("_", " "), trailing = {
         RowCountBadge(filteredCount)
         Spacer(Modifier.width(4.dp))
-        RowStatus(if (showSplit) "/ $totalCount\u00A0$unitLabel" else unitLabel)
+        val countLabel = if (showSplit) "/ $totalCount\u00A0$unitLabel" else unitLabel
+        RowStatus(if (brandCount > 0) "$countLabel · $brandCount\u00A0brands" else countLabel)
     })
 }
 
-/** @param isPartial nogle men ikke alle brands i gruppen er valgt (tegnes som streg). Ignoreres ved [isSingleSelect]. */
+private val FavoriteStarSize = 14.dp
+
 @Composable
-internal fun SelectionIndicator(
-    isSelected: Boolean,
-    isSingleSelect: Boolean,
-    isPartial: Boolean = false,
-) {
-    if (!isSingleSelect && isPartial && !isSelected) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .background(
-                    MaterialTheme.colorScheme.secondaryContainer,
-                    MaterialTheme.shapes.small
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 10.dp, height = 2.dp)
-                    .background(MaterialTheme.colorScheme.onSecondaryContainer)
+private fun SelectableRowTitle(text: String, isFavorite: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (isFavorite) {
+            Icon(
+                Icons.Default.Star,
+                contentDescription = "Favorite",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(FavoriteStarSize)
             )
+            Spacer(Modifier.width(4.dp))
         }
-        return
+        Text(text)
     }
-    if (isSingleSelect) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .border(
-                    width = 2.dp,
-                    color = if (isSelected) SelectedOutline
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    shape = CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            if (isSelected) {
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .background(SelectedOutline, CircleShape)
-                )
-            }
-        }
-    } else {
-        if (isSelected) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .background(
-                        MaterialTheme.colorScheme.secondaryContainer,
-                        MaterialTheme.shapes.small
-                    )
-                    .border(1.dp, SelectedOutline, MaterialTheme.shapes.small),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .border(
-                        2.dp,
-                        MaterialTheme.colorScheme.onSurfaceVariant,
-                        MaterialTheme.shapes.small
-                    )
-            )
-        }
+}
+
+/** Undertitlen står under titlens kant: skubbes forbi stjernen, når den er der. */
+@Composable
+private fun TitleAlignedSubtitle(text: String, indented: Boolean) {
+    Box(Modifier.padding(start = if (indented) FavoriteStarSize + 4.dp else 0.dp)) {
+        RowSubtitle(text)
     }
 }
 
@@ -410,12 +360,26 @@ private fun FlatVariantGroupRow(
     /** Picking rather than browsing — the row then carries an indicator like every other row. */
     isSelecting: Boolean,
     isSingleSelect: Boolean,
+    /** Højeste e1RM blandt brands; null = ingen har løftet. */
+    e1RmKg: Double?,
     onClick: () -> Unit
 ) {
     val equipName = group.equipment?.displayName()
     val brandsPart = if (equipName != null) "${group.variants.size}\u00A0brands · $equipName"
     else "${group.variants.size}\u00A0brands"
     val subtitle = if (selectedCount > 0) "$brandsPart · $selectedCount\u00A0selected" else brandsPart
+
+    if (isSelecting) {
+        // Hele rækken åbner brand-sheetet; "N selected" i undertitlen viser delvist valg.
+        IronLogSelectableRow(
+            selected = selectedCount == group.variants.size,
+            onClick = onClick,
+            supportingText = subtitle,
+            role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        ) { SelectableRowTitle(group.name, isFavorite) }
+        return
+    }
 
     IronLogRow(
         modifier = Modifier.fillMaxWidth(),
@@ -424,39 +388,30 @@ private fun FlatVariantGroupRow(
         startPadding = ScreenPadding,
         minHeight = SetRowHeight,
         onClick = onClick,
-        leading = if (isSelecting) {
-            {
-                // Tilstand, ikke separat kontrol: hele rækken åbner brand-sheetet; tom slot lignede "kan ikke vælges".
-                SelectionIndicator(
-                    isSelected = selectedCount == group.variants.size,
-                    isSingleSelect = isSingleSelect,
-                    isPartial = selectedCount > 0
-                )
-                Spacer(Modifier.width(12.dp))
-            }
-        } else null,
         trailing = {
+            if (e1RmKg != null) {
+                Spacer(Modifier.width(8.dp))
+                E1RmBadge(e1RmKg)
+            }
             RowTrailingIconButton(
                 onClick = onClick,
-                icon = Icons.Default.MoreVert,
-                contentDescription = "Options"
+                icon = Lucide.ChevronRight,
+                contentDescription = "Choose brand for ${group.name}"
             )
         }
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(14.dp)) {
-                if (isFavorite) {
-                    Icon(
-                        Icons.Default.Star,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
+            if (isFavorite) {
+                Icon(
+                    Icons.Default.Star,
+                    contentDescription = "Favorite",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(FavoriteStarSize)
+                )
+                Spacer(Modifier.width(4.dp))
             }
-            Spacer(Modifier.width(4.dp))
             RowTitle(group.name, fontWeight = FontWeight(650))
         }
-        RowSubtitle(subtitle)
+        TitleAlignedSubtitle(subtitle, indented = isFavorite)
     }
 }

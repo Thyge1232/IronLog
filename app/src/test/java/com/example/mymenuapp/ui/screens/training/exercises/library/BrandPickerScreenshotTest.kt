@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -124,6 +126,26 @@ class BrandPickerScreenshotTest {
         render(isSelecting = false)
 
         compose.onNodeWithText("Machine · tap a brand to open the exercise").assertExists()
+    }
+
+    @Test
+    fun `the title is the exercise name and the missing brand reads No brand`() {
+        render(isSelecting = false)
+
+        compose.onNodeWithText("Lat Pulldown").assertExists()
+        compose.onNodeWithText("No brand").assertExists()
+    }
+
+    @Test
+    fun `Done only exists while picking`() {
+        render(isSelecting = false)
+        compose.onAllNodesWithText("Done").assertCountEquals(0)
+    }
+
+    @Test
+    fun `Done exists while picking`() {
+        render(isSelecting = true)
+        compose.onNodeWithText("Done").assertExists()
     }
 
     @Test
