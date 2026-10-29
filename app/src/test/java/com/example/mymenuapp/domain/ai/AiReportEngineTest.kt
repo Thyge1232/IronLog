@@ -637,6 +637,44 @@ class AiReportEngineTest {
         assertFalse(prompt.contains("ROTATIONS of"))
     }
 
+    // ── S08A: end-to-end report ─────────────────────────────────────────────
+
+    @Test
+    fun `only the newest row is scaled by the block multiplier, older rows keep the baseline`() {
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Volume)),
+            activeProgram = AiReportEngine.ActiveProgramContext(
+                name = "Upper/Lower", blockType = BlockType.ACCUMULATION, week = 2
+            ),
+            weeklyVolume = mapOf(
+                202631 to WeeklyVolumeData(mapOf(MuscleGroup.BACK to 10.0), avgRpe = null),
+                202632 to WeeklyVolumeData(mapOf(MuscleGroup.BACK to 10.0), avgRpe = null)
+            ),
+            muscleTargets = mapOf(MuscleGroup.BACK to 13),
+            baselineTargets = mapOf(MuscleGroup.BACK to 10)
+        ).first
+
+        assertTrue(prompt, prompt.contains("W31 2026: BACK: 10.0 sets / target 10 (100%)"))
+        assertTrue(prompt, prompt.contains("W32 2026: BACK: 10.0 sets / target 13 (77%)"))
+        assertTrue(prompt, prompt.contains("scales only the newest row"))
+    }
+
+    @Test
+    fun `an unrated set is labelled with the RPE the arithmetic used`() {
+        val sets = listOf(loggedSet(1, 100.0, 8, rpe = null))
+        for (g in listOf(Granularity.Raw, Granularity.Summary)) {
+            val prompt = engine.generatePrompt(
+                workouts = listOf(workoutWith(LocalDate.of(2026, 8, 3), "Squat", null, null, sets)),
+                config = ExportConfig(granularity = g),
+                activeProgram = null,
+                weeklyVolume = emptyMap()
+            ).first
+            assertTrue("$g: $prompt", prompt.contains("assumes RPE 8)"))
+            assertFalse("$g", prompt.contains("RPE10"))
+        }
+    }
+
     // ── strength trends: what still counts as a trend ───────────────────────
 
     private fun trendPrompt(

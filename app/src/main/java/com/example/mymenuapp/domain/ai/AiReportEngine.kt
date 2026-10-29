@@ -203,7 +203,7 @@ class AiReportEngine @Inject constructor(
             builder.appendLine("### EXECUTIVE SUMMARY (Weekly Volume vs Targets)")
             builder.appendLine("> Volume = hard sets as PRIMARY mover — the same count the app's weekly heatmap shows and the targets are set against, so the percentages here and in the app agree.")
             builder.appendLine("> Secondary work is listed separately as \"+N.N sec\" (0.5 sets each) and is deliberately NOT folded into the percentage: a target calibrated on primary work cannot be compared against primary plus secondary.")
-            builder.appendLine("> Percentages use each row's target: the baseline scaled by the active block's multiplier and pro-rated to the row's window. The list below is the unscaled baseline.")
+            builder.appendLine("> Percentages use each row's target: the baseline pro-rated to the row's window. The active block's multiplier scales only the newest row; older rows are held against the unscaled baseline, since their block is unknown. The list below is the unscaled baseline.")
             val windowDays = weeklyVolume.values.map { it.windowDays }.distinct()
             if (weeklyVolume.values.any { it.label != null } && windowDays.size == 1) {
                 // Rows are not weeks; say so when the window is a single day.
@@ -211,8 +211,8 @@ class AiReportEngine @Inject constructor(
                     "> Rows are ROTATIONS of ${windowDays.single()} days, not calendar weeks — this program does not run on a 7-day cycle."
                 )
             }
-            // One unscaled map feeds the header; each row scales it by the current block
-            // multiplier and its own window length.
+            // One unscaled map feeds the header; each row is pro-rated to its window, and only
+            // the newest row is scaled by the current block multiplier.
             val unscaledTargets = (baselineTargets.keys + muscleTargets.keys).associateWith {
                 baselineTargets[it] ?: com.example.mymenuapp.data.models.getDefaultTarget(it)
             }
@@ -226,6 +226,7 @@ class AiReportEngine @Inject constructor(
                     .joinToString(", ") { "${it.key}: ${it.value} sets" }
                 builder.appendLine("> Baseline weekly targets (before block scaling): $targetStr")
             }
+            val newestKey = weeklyVolume.keys.max()
             weeklyVolume.toSortedMap().forEach { (key, data) ->
                 val year = key / 100
                 val week = key % 100
@@ -248,7 +249,7 @@ class AiReportEngine @Inject constructor(
                             computeEffectiveTarget(
                                 muscle = muscle,
                                 baseline = it,
-                                volumeMultiplier = volumeMultiplier,
+                                volumeMultiplier = volumeMultiplier.takeIf { key == newestKey },
                                 rotationDays = data.windowDays
                             )
                         }
@@ -371,10 +372,8 @@ class AiReportEngine @Inject constructor(
                                     OneRMCalculator.estimate1RM(set.weight, set.reps, set.rpe)
                                 val e1rmStr = when {
                                     set.rpe != null -> " (e1RM: ${formatComputedKg(e1rm)})"
-                                    // No RPE was logged, so estimate1RM assumed zero reps in
-                                    // reserve — that is RPE 10, not 9. The label used to claim 9
-                                    // while the arithmetic said 10.
-                                    set.reps in 5..12 -> " (e1RM: ${formatComputedKg(e1rm)} assumes RPE10)"
+                                    // No RPE logged: estimate1RM falls back to HardSetConstants.DEFAULT_RPE.
+                                    set.reps in 5..12 -> " (e1RM: ${formatComputedKg(e1rm)} assumes RPE 8)"
                                     else -> ""
                                 }
                                 val rpeDisplay = set.rpe?.let(::formatRpeTarget) ?: "N/A"
@@ -387,7 +386,7 @@ class AiReportEngine @Inject constructor(
                                 val e1rm = OneRMCalculator.estimate1RM(weight, reps, rpe)
                                 val e1rmStr = when {
                                     rpe != null -> " (e1RM: ${formatComputedKg(e1rm)})"
-                                    reps in 5..12 -> " (e1RM: ${formatComputedKg(e1rm)} assumes RPE10)"
+                                    reps in 5..12 -> " (e1RM: ${formatComputedKg(e1rm)} assumes RPE 8)"
                                     else -> ""
                                 }
                                 val prefix = if (list.size > 1) "${list.size}x " else ""
