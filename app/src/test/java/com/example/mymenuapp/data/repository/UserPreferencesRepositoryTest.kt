@@ -320,4 +320,36 @@ class UserPreferencesRepositoryTest {
         assertEquals(ThemeMode.DARK, repository.userPreferencesFlow.first().themeMode)
         assertEquals(false, repository.volumeCockpitEnabled.first())
     }
+
+    @Test
+    fun `the AI undo snapshot survives and clears`() = runTest {
+        assertNull(repository.aiImportUndoJson.first())
+
+        repository.saveAiImportUndoJson("{\"a\":1}")
+        assertEquals("{\"a\":1}", repository.aiImportUndoJson.first())
+
+        repository.clearAiImportUndo()
+        assertNull(repository.aiImportUndoJson.first())
+    }
+
+    @Test
+    fun `seeded flag is false until marked`() = runTest {
+        assertFalse(repository.isDataSeeded())
+
+        repository.markDataSeeded()
+
+        assertTrue(repository.isDataSeeded())
+    }
+
+    @Test
+    fun `rest length is stored per exercise and clamped`() = runTest {
+        assertNull(repository.getExerciseRestSeconds(7L).first())
+
+        repository.setExerciseRestSeconds(7L, 120)
+        repository.setExerciseRestSeconds(8L, 5)
+
+        assertEquals(120, repository.getExerciseRestSeconds(7L).first())
+        assertEquals(30, repository.getExerciseRestSeconds(8L).first())
+        assertNull(repository.getExerciseRestSeconds(9L).first())
+    }
 }

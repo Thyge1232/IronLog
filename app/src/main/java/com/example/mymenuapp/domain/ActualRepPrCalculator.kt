@@ -6,8 +6,11 @@ object ActualRepPrCalculator {
 
     /** Laveste rep-tal vinder, derefter tungeste vægt; kun sæt inden for den fælles gyldighedsregel. */
     fun calculate(sets: List<RawPrSet>): ActualRepPr? {
-        val validSets = sets.filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
-        if (validSets.isEmpty()) return null
+        val reliable = sets.filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
+        if (reliable.isEmpty()) return null
+        // Warm-ups first: a light single must not outrank the working sets (R5:LOGIC-015).
+        val heaviest = reliable.maxOf { it.weight }
+        val validSets = reliable.filterNot { HardSetConstants.isWarmup(it.weight, heaviest) }
 
         val minReps = validSets.minOf { it.reps }
         val candidateSets = validSets.filter { it.reps == minReps }

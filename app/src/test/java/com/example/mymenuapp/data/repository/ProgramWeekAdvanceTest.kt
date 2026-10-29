@@ -100,7 +100,13 @@ class ProgramWeekAdvanceTest {
         workoutDao = db.workoutDao()
         val dispatcher = UnconfinedTestDispatcher()
         repository = ProgramRepository(programDao, workoutDao, db, json, dispatcher)
-        analyticsRepository = AnalyticsRepository(db.analyticsDao(), workoutDao, db, dispatcher)
+        analyticsRepository = AnalyticsRepository(
+            db.analyticsDao(), workoutDao, db, dispatcher,
+            object : com.example.mymenuapp.domain.TimeSource {
+                override fun elapsedRealtimeMs(): Long = 0L
+                override fun wallClockMs(): Long = System.currentTimeMillis()
+            }
+        )
 
         programId = programDao.insertProgram(
             ProgramTemplate(

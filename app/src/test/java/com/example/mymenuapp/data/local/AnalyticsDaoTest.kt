@@ -32,6 +32,7 @@ class AnalyticsDaoTest {
     private val start = LocalDate.of(2026, 3, 1)
     private val end = LocalDate.of(2026, 3, 31)
     private val cutoff = LocalDate.of(2026, 1, 1)
+    private val today = LocalDate.of(2026, 3, 20)
 
     @Before
     fun setUp() {
@@ -94,7 +95,7 @@ class AnalyticsDaoTest {
         session(exerciseId, LocalDate.of(2026, 3, 10), isCompleted = true, weight = 100.0)
         session(exerciseId, LocalDate.of(2026, 3, 11), isCompleted = false, weight = 200.0)
 
-        val sets = dao.getCompletedSetsForPeriod(start, end, cutoff).first()
+        val sets = dao.getCompletedSetsForPeriod(start, end, cutoff, today).first()
 
         assertEquals(1, sets.size)
         assertEquals(100.0, sets.single().volume / 5.0, 0.001)
@@ -160,12 +161,38 @@ class AnalyticsDaoTest {
     }
 
     @Test
+    fun `today's unfinished session counts but yesterday's does not`() = runTest {
+        val exerciseId = benchPress()
+        session(exerciseId, today, isCompleted = false, weight = 100.0)
+        session(exerciseId, today.minusDays(1), isCompleted = false, weight = 200.0)
+
+        val sets = dao.getCompletedSetsForPeriod(start, end, cutoff, today).first()
+
+        assertEquals(1, sets.size)
+        assertEquals(100.0, sets.single().volume / 5.0, 0.001)
+    }
+
+    @Test
+    fun `an empty rest row from a weigh-in is not a day label but a trained rest day is`() = runTest {
+        val exerciseId = benchPress()
+        val weighInDay = LocalDate.of(2026, 3, 5)
+        db.workoutDao().insertWorkout(
+            PlannedWorkout(scheduledDate = weighInDay, programId = 0L, dayId = 0L, dayType = "REST", isCompleted = false, bodyweightKg = 80.0)
+        )
+        session(exerciseId, LocalDate.of(2026, 3, 6), isCompleted = false, weight = 50.0)
+
+        val labels = db.workoutDao().getDayTypesInRange(start, end).map { it.scheduledDate }
+
+        assertEquals(listOf(LocalDate.of(2026, 3, 6)), labels)
+    }
+
+    @Test
     fun `history before the import cutoff survives without a completed flag`() = runTest {
         val importCutoff = LocalDate.of(2026, 4, 23)
         val exerciseId = benchPress()
         session(exerciseId, LocalDate.of(2026, 3, 10), isCompleted = false, weight = 90.0)
 
-        val sets = dao.getCompletedSetsForPeriod(start, end, importCutoff).first()
+        val sets = dao.getCompletedSetsForPeriod(start, end, importCutoff, today).first()
 
         assertEquals(1, sets.size)
     }

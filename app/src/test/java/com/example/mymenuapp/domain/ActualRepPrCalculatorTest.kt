@@ -160,4 +160,28 @@ class ActualRepPrCalculatorTest {
         assertEquals(130.0, benchPr.weightKg, 0.001)
         assertEquals(2, benchPr.reps)
     }
+
+
+    @Test
+    fun `a light warm-up single does not outrank the working sets`() {
+        val sets = listOf(
+            RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 40.0, reps = 1, rpe = 3.0f, date = jan1),
+            RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 120.0, reps = 5, rpe = 8.0f, date = feb1)
+        )
+
+        val pr = ActualRepPrCalculator.calculate(sets)
+
+        assertEquals(120.0, pr!!.weightKg, 0.001)
+        assertEquals(5, pr.reps)
+    }
+
+    @Test
+    fun `a set at exactly 40 percent of the heaviest is still work`() {
+        val sets = listOf(
+            RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 48.0, reps = 1, rpe = 6.0f, date = jan1),
+            RawPrSet(exerciseId = 1L, exerciseName = "Squat", weight = 120.0, reps = 5, rpe = 8.0f, date = feb1)
+        )
+
+        assertEquals(1, ActualRepPrCalculator.calculate(sets)!!.reps)
+    }
 }

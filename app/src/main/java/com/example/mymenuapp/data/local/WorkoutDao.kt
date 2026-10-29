@@ -226,11 +226,15 @@ AND pw.scheduledDate = (
     )
     suspend fun getLastCompletedWorkoutByDayId(dayId: Long): PlannedWorkout?
 
+    // A weigh-in alone leaves an empty REST row; that is not a missed day.
     @Query("""
     SELECT scheduledDate, dayType, isCompleted
     FROM planned_workouts
     WHERE dayType IS NOT NULL
       AND scheduledDate BETWEEN :start AND :end
+      AND NOT (dayType = 'REST' AND isCompleted = 0 AND NOT EXISTS (
+          SELECT 1 FROM planned_exercises pe
+          WHERE pe.workoutId = planned_workouts.id AND pe.isDeleted = 0))
 """)
     suspend fun getDayTypesInRange(
         start: LocalDate,
@@ -371,6 +375,20 @@ WHERE id = :id
 
     @Query("SELECT * FROM set_inputs WHERE id = :setId")
     suspend fun getSetById(setId: Long): SetInput?
+    /** Drops the carried-over reps on the day's last completed session when the slot's reps change. */
+    @Query("""
+    UPDATE planned_exercises
+    SET nextSessionTargetReps = NULL, updatedAt = :now
+    WHERE exerciseId = :exerciseId AND nextSessionTargetReps IS NOT NULL
+    AND workoutId = (SELECT id FROM planned_workouts WHERE dayId = :dayId AND isCompleted = 1
+                     ORDER BY scheduledDate DESC LIMIT 1)
+    """)
+    suspend fun clearNextSessionTargetReps(
+        dayId: Long,
+        exerciseId: Long,
+        now: Long = System.currentTimeMillis()
+    )
+
     @Query("""
     UPDATE planned_exercises 
     SET nextSessionTargetWeight = :weight, 
@@ -600,6 +618,7 @@ ORDER BY s.setNumber ASC
     JOIN planned_workouts pw ON pe.workoutId = pw.id
     WHERE pe.exerciseId IN (:exerciseIds)
     AND s.isCompleted = 1
+    AND s.weight > 0
     AND s.estimated1RM > 0
     AND s.reps BETWEEN 1 AND :repCeiling
     AND pe.isDeleted = 0

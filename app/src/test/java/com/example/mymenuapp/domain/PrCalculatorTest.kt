@@ -423,4 +423,20 @@ class PrCalculatorTest {
         assertEquals(81.0, prs.single().bodyweightKg!!, 0.001)
         assertEquals(2.0, prs.single().bodyweightMultiple!!, 0.001)
     }
+
+    @Test
+    fun `a tie is not a PR and does not move the bar`() {
+        val prs = PrCalculator.findPrs(
+            listOf(best(bench, 1, 100.0, 5), best(bench, 8, 100.0, 5), best(bench, 15, 105.0, 5))
+        )
+
+        assertEquals(listOf(day(15)), prs.map { it.date })
+    }
+
+    @Test
+    fun `isNewPr needs a measurable earlier best and a real improvement`() {
+        assertTrue(PrCalculator.isNewPr(e1rm = 111.0, previousBest = 110.0))
+        assertTrue("equal is no record", !PrCalculator.isNewPr(110.0, 110.0))
+        assertTrue("nothing earlier to beat", !PrCalculator.isNewPr(110.0, 0.0))
+    }
 }

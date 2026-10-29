@@ -166,7 +166,7 @@ internal class AiExportDataLoader(
                             // Kept in separate buckets — see WeeklyVolumeData. Summing
                             // them and comparing the total to a primary-only target is
                             // what made the prompt and the heatmap disagree.
-                            details?.primaryMuscles?.forEach { m ->
+                            details?.primaryMuscles?.ifEmpty { listOf(MuscleGroup.CORE) }?.forEach { m ->
                                 primary[m] = (primary[m] ?: 0.0) + 1.0
                             }
                             details?.secondaryMuscles?.forEach { m ->

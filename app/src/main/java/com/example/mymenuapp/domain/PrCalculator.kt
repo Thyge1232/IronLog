@@ -38,6 +38,13 @@ object PrCalculator {
             get() = bodyweightKg?.takeIf { it > 0.0 }?.let { weight / it }
     }
 
+    /** The one definition of "new PR": a measurable earlier best exists and [e1rm] beats it by
+     *  more than float noise. A tie is not a record; neither is a first-ever entry. */
+    fun isNewPr(e1rm: Double, previousBest: Double): Boolean =
+        previousBest > 0.0 && e1rm > previousBest + PR_EPSILON
+
+    private const val PR_EPSILON = 1e-9
+
     // Every PR in [sets], newest first: a first session and a tie are not records; each day
     // yields at most one; sets outside the reliable rep range are dropped, never estimated.
     fun findPrs(
@@ -64,12 +71,9 @@ object PrCalculator {
                     .sortedBy { it.date }
                     .mapNotNull { row ->
                         val e1rm = row.e1rm
-                        if (e1rm <= best) return@mapNotNull null
-
                         val previous = best
-                        best = e1rm
-                        // The first entry sets the bar rather than clearing it.
-                        if (previous <= 0.0) null
+                        if (e1rm > best) best = e1rm
+                        if (!isNewPr(e1rm, previous)) null
                         else {
                             val resolvedBw = when {
                                 row.bodyweightKg != null && row.bodyweightKg > 0.0 -> row.bodyweightKg
