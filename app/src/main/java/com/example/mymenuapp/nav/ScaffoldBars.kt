@@ -165,21 +165,14 @@ internal fun RestTimerBar(
     }
 }
 
-/** "Rest" som tavlens toolbar-label (#86c); over tiden, så bjælken ikke bliver højere ved 1,0. */
+/** Kun tiden; ejeren afviste "Rest"-labelen (#89). */
 @Composable
 private fun TimerReadout(timeText: String) {
-    Column {
-        Text(
-            text = "Rest",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = timeText,
-            style = MaterialTheme.typography.displayLarge,
-            color = MaterialTheme.colorScheme.primary
-        )
-    }
+    Text(
+        text = timeText,
+        style = MaterialTheme.typography.displayLarge,
+        color = MaterialTheme.colorScheme.primary
+    )
 }
 
 @Composable

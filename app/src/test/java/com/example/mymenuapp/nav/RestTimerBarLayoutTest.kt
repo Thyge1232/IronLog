@@ -36,7 +36,6 @@ class RestTimerBarLayoutTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private var labelMediumSize = 0f
     private var fontScaleInComposition = 0f
 
     private fun showAtFontScale(fontScale: Float) {
@@ -46,7 +45,6 @@ class RestTimerBarLayoutTest {
                 LocalDensity provides Density(density = density.density, fontScale = fontScale)
             ) {
                 IronLogTheme {
-                    labelMediumSize = MaterialTheme.typography.labelMedium.fontSize.value
                     fontScaleInComposition = LocalDensity.current.fontScale
                     Surface(
                         modifier = Modifier.fillMaxSize(),
@@ -69,29 +67,10 @@ class RestTimerBarLayoutTest {
     }
 
     @Test
-    fun `Rest staar over tiden i temaets labelstil`() {
+    fun `timeren viser kun tiden uden Rest-label`() {
         showAtFontScale(1f)
-
-        val rest = compose.onNodeWithText("Rest", useUnmergedTree = true)
-        rest.assertIsDisplayed()
-        assertEquals(
-            "Rest skal bruge MaterialTheme.typography.labelMedium",
-            labelMediumSize,
-            rest.textLayout().layoutInput.style.fontSize.value,
-            0.01f
-        )
-
-        val label = rest.getUnclippedBoundsInRoot()
-        val time = compose.onNodeWithText("1:42", useUnmergedTree = true)
-            .getUnclippedBoundsInRoot()
-        assertEquals("Rest og tiden skal starte samme sted", label.left.value, time.left.value, 0.5f)
-        assertTrue("Rest skal staa over tiden", label.bottom.value <= time.top.value + 0.5f)
-        assertEquals(
-            "Rest + tid skal fylde de 56dp, baren havde foer labelen",
-            56f,
-            time.bottom.value - label.top.value,
-            0.5f
-        )
+        compose.onNodeWithText("1:42", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Rest", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -109,7 +88,7 @@ class RestTimerBarLayoutTest {
 
     private fun assertSkipNotClipped() {
         assertEquals("fontScale skal vaere 2,0 i denne test", 2f, fontScaleInComposition)
-        compose.onNodeWithText("Rest").assertIsDisplayed()
+        compose.onNodeWithText("1:42").assertIsDisplayed()
 
         val skipButton = compose.onNodeWithText("Skip").assertIsDisplayed()
         val button = skipButton.getUnclippedBoundsInRoot()
