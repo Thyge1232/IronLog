@@ -478,14 +478,21 @@ private fun KeyLiftRowItem(row: KeyLiftRow) {
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = row.exerciseName,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = row.exerciseName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (row.isPr) RecordBadge()
+            }
             Text(
                 text = row.topSet?.let { "top set ${formatWeight(it.weightKg)} × ${it.reps}" }
                     ?: "No top set in period",
@@ -600,8 +607,8 @@ private fun E1rmSparkline(
 private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int) {
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            // recentPrs har alle øvelser inkl. key lifts; "other exercises" kræver PR-flag på
-            // key-lift-rækken (ActualRepPr.kt:5-12), så captionen er den sande indtil da.
+            // recentPrs har alle øvelser inkl. key lifts, også nu hvor key-lift-rækken har sit eget
+            // PR-flag (#86g); listen deles derfor ikke i "other exercises", og captionen er perioden.
             SectionHeader(title = "New records", caption = "best set · last $weeks weeks")
             if (prs.isEmpty()) {
                 EmptySectionText("No PRs recorded in period")

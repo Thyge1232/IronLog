@@ -335,6 +335,33 @@ class ProgressScreenScreenshotTest {
     }
 
     @Test
+    fun `progress key lift shows the PR badge inline when it is a personal record`() {
+        val lift = uiState.keyLifts.first().copy(isPr = true)
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Content(uiState.copy(keyLifts = listOf(lift), recentPrs = emptyList()))
+            }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        compose.onNodeWithText("Bench Press").assertExists()
+        compose.onNodeWithContentDescription("Personal record").assertExists()
+    }
+
+    @Test
+    fun `progress key lift without a PR hides the badge`() {
+        val lift = uiState.keyLifts.first().copy(isPr = false)
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Content(uiState.copy(keyLifts = listOf(lift), recentPrs = emptyList()))
+            }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        compose.onNodeWithContentDescription("Personal record").assertDoesNotExist()
+    }
+
+    @Test
     fun `progress initial load shows skeleton instead of empty state`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(emptyState.copy(isLoading = true)) }

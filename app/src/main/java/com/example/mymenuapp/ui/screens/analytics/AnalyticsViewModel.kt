@@ -72,7 +72,9 @@ data class KeyLiftRow(
     val exerciseId: Long,
     val exerciseName: String,
     val topSet: ActualRepPr?,
-    val trend: KeyLiftE1rmTrend = KeyLiftE1rmTrend()
+    val trend: KeyLiftE1rmTrend = KeyLiftE1rmTrend(),
+    /** True when the period's best e1RM beats every reliable set before the window. */
+    val isPr: Boolean = false
 )
 
 /** The weight sheet's date is owned here, so the logged value can be read before it is replaced. */
@@ -287,6 +289,18 @@ class AnalyticsViewModel @Inject constructor(
                 val scoredSets = periodSets.filter {
                     OneRMCalculator.isReliableSet(it.weight, it.reps)
                 }
+                // #86g: PR kræver en målbar base før vinduet; uden den er der intet at slå.
+                val bestBeforeWindow = rawSets
+                    .filter { it.date.isBefore(since) && OneRMCalculator.isReliableSet(it.weight, it.reps) }
+                    .groupBy { it.exerciseId }
+                    .mapValues { (_, sets) ->
+                        sets.maxOf { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
+                    }
+                val bestInWindow = scoredSets
+                    .groupBy { it.exerciseId }
+                    .mapValues { (_, sets) ->
+                        sets.maxOf { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
+                    }
                 val names = if (targetIds.isNotEmpty()) {
                     exerciseRepository.getExercisesByIds(targetIds).associateBy { it.id }
                 } else {
@@ -308,7 +322,10 @@ class AnalyticsViewModel @Inject constructor(
                         exerciseId = id,
                         exerciseName = name,
                         topSet = topSet,
-                        trend = KeyLiftE1rmTrend(daily)
+                        trend = KeyLiftE1rmTrend(daily),
+                        isPr = bestBeforeWindow[id]?.let { before ->
+                            (bestInWindow[id] ?: 0.0) > before
+                        } ?: false
                     )
                 }
 
