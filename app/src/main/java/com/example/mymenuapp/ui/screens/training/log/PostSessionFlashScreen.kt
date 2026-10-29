@@ -44,14 +44,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ArrowDown
 import com.composables.icons.lucide.ArrowUp
+import com.composables.icons.lucide.Equal
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Minus
 import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
@@ -342,12 +346,9 @@ fun PostSessionFlashScreen(
                 }
             }
             if (nextSessionTargets.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
                 NextSessionCard(targets = nextSessionTargets)
             }
-            Spacer(modifier = Modifier.height(8.dp))
             SessionMetricsRow(onClick = { showMetrics = true })
-            Spacer(modifier = Modifier.height(8.dp))
 
                 if (heroCardPresent) {
                     val hero = heroName
@@ -634,7 +635,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     Text(
                         text = target.exerciseName,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight(650),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2
                     )
@@ -690,7 +691,13 @@ private fun SessionMetricsRow(onClick: () -> Unit) {
             BorderStroke(1.dp, CardHairline)
         },
         shadowElevation = CardShadowElevation,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                // The "›" is decoration; without a description TalkBack spells it out.
+                contentDescription = "Session metrics, optional"
+            }
     ) {
         Row(
             modifier = Modifier
@@ -722,7 +729,7 @@ private fun VerdictIcon(verdict: SessionVerdict) {
     Icon(
         imageVector = when (verdict) {
             SessionVerdict.PROGRESS -> Lucide.ArrowUp
-            SessionVerdict.HOLD -> Lucide.Minus
+            SessionVerdict.HOLD -> Lucide.Equal
             SessionVerdict.REGRESS -> Lucide.ArrowDown
         },
         contentDescription = null,

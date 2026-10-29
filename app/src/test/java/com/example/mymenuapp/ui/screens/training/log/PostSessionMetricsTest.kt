@@ -1,5 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -41,7 +45,10 @@ class PostSessionMetricsTest {
         blockLiftDeltas = emptyList()
     )
 
-    private fun show(incompleteSets: Int = 0) {
+    private fun show(
+        incompleteSets: Int = 0,
+        onSaveMetrics: (Int?, Int?, Float?, Double?) -> Unit = { _, _, _, _ -> }
+    ) {
         compose.setContent {
             IronLogTheme {
                 PostSessionFlashScreen(
@@ -52,7 +59,7 @@ class PostSessionMetricsTest {
                     onAdvanceWeek = {},
                     onExport = {},
                     onNavigateToBackup = {},
-                    onSaveMetrics = { _, _, _, _ -> },
+                    onSaveMetrics = onSaveMetrics,
                     onDone = {}
                 )
             }
@@ -63,10 +70,26 @@ class PostSessionMetricsTest {
     fun `the session metrics row opens the sheet`() {
         show()
 
-        compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("Session metrics")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .performClick()
 
         compose.onNodeWithText("Optional recovery and exertion metrics.").assertExists()
         compose.onNodeWithText("Sleep quality").assertExists()
+    }
+
+    @Test
+    fun `saving the sheet reports the answers once and closes it`() {
+        var saved: List<Any?>? = null
+        show(onSaveMetrics = { sleep, stress, rpe, bodyweight ->
+            saved = listOf(sleep, stress, rpe, bodyweight)
+        })
+
+        compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("Save").performClick()
+
+        assertEquals(listOf(null, null, null, null), saved)
+        compose.onNodeWithText("Sleep quality").assertDoesNotExist()
     }
 
     @Test
