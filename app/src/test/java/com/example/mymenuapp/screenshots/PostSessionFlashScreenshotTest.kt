@@ -285,16 +285,17 @@ class PostSessionFlashScreenshotTest {
         capture("post-session-next-regress-dark", dark = true, targets = shortTargets)
 
     @Test
-    fun `next session names every exercise and the number it will start at`() {
+    fun `next session names every exercise and the weight it will start at`() {
         render(dark = false, targets = nextTargets)
 
         compose.onNodeWithText("Next time", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("written to the program", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Bench Press", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("102.5 kg × 5 @ 7", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("102.5 kg", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Back Squat", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("120 kg × 5", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithText("120 kg × 5 @ 7", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("120 kg", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("102.5 kg × 5 @ 7", useUnmergedTree = true)
+            .assertCountEquals(0)
         compose.onNodeWithText("Progress", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Hold", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
@@ -330,7 +331,7 @@ class PostSessionFlashScreenshotTest {
         render(dark = false, targets = nextTargets.take(1))
 
         compose.onNodeWithText("Next time", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("102.5 kg × 5 @ 7", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("102.5 kg", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
             .assertCountEquals(0)
     }

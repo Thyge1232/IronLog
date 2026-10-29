@@ -4,7 +4,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -46,7 +49,6 @@ class PostSessionMetricsTest {
     )
 
     private fun show(
-        incompleteSets: Int = 0,
         onSaveMetrics: (Int?, Int?, Float?, Double?) -> Unit = { _, _, _, _ -> }
     ) {
         compose.setContent {
@@ -55,7 +57,6 @@ class PostSessionMetricsTest {
                     summary = summary,
                     isToday = false,
                     activePeriodization = null,
-                    incompleteSets = incompleteSets,
                     onAdvanceWeek = {},
                     onExport = {},
                     onNavigateToBackup = {},
@@ -93,12 +94,26 @@ class PostSessionMetricsTest {
     }
 
     @Test
-    fun `the post-session sheet still warns about one unfinished set`() {
-        show(incompleteSets = 1)
+    fun `the post-session sheet carries no unfinished-set warning`() {
+        show()
 
         compose.onNodeWithText("Session metrics").performClick()
 
-        compose.onNodeWithText("1 incomplete set").assertExists()
+        compose.onAllNodesWithText("1 incomplete set").assertCountEquals(0)
+        compose.onAllNodesWithText(
+            "Incomplete sets stay in the log but count as neither hard sets nor volume."
+        ).assertCountEquals(0)
+    }
+
+    @Test
+    fun `closing the post-session sheet offers to discard metrics only`() {
+        show()
+
+        compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithContentDescription("Close session metrics").performClick()
+
+        compose.onNodeWithText("Discard metrics?").assertExists()
+        compose.onAllNodesWithText("Workout will remain active.").assertCountEquals(0)
     }
 
     @Test

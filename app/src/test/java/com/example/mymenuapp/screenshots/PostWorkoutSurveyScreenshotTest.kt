@@ -1,5 +1,9 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -7,6 +11,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.composables.icons.lucide.ClipboardX
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.screens.training.log.PostWorkoutSurveyDialog
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -26,14 +33,35 @@ class PostWorkoutSurveyScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun show(dark: Boolean, incompleteSets: Int = 0) {
+    private fun show(dark: Boolean) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
                 PostWorkoutSurveyDialog(
                     onDismiss = {},
-                    onSubmit = { _, _, _, _ -> },
-                    incompleteSets = incompleteSets
+                    onSubmit = { _, _, _, _ -> }
                 )
+            }
+        }
+    }
+
+    /** The pre-session confirmation that replaced the warning inside the sheet (#86e). */
+    private fun showFinishConfirm(dark: Boolean) {
+        compose.setContent {
+            IronLogTheme(darkTheme = dark) {
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    IronLogConfirmDialog(
+                        title = "3 sets not logged",
+                        body = "Incomplete sets stay in the log but count as neither hard sets nor volume.",
+                        confirmLabel = "Finish",
+                        onConfirm = {},
+                        onDismiss = {},
+                        destructive = false,
+                        icon = Lucide.ClipboardX
+                    )
+                }
             }
         }
     }
@@ -68,15 +96,15 @@ class PostWorkoutSurveyScreenshotTest {
     }
 
     @Test
-    fun `post session survey incomplete sets light`() {
-        show(dark = false, incompleteSets = 3)
-        capture("post-session-survey-incomplete-light")
+    fun `finish confirmation with incomplete sets light`() {
+        showFinishConfirm(dark = false)
+        capture("post-session-finish-confirm-light")
     }
 
     @Test
-    fun `post session survey incomplete sets dark`() {
-        show(dark = true, incompleteSets = 3)
-        capture("post-session-survey-incomplete-dark")
+    fun `finish confirmation with incomplete sets dark`() {
+        showFinishConfirm(dark = true)
+        capture("post-session-finish-confirm-dark")
     }
 
     @Test

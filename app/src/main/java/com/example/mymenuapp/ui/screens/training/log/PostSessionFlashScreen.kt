@@ -69,6 +69,7 @@ import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
 import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -106,8 +107,6 @@ fun PostSessionFlashScreen(
     weekSessionsTotal: Int = 0,
     lastBackupAt: Long? = null,
     nextSessionTargets: List<NextSessionTargetUi> = emptyList(),
-    /** Unfinished sets on the page; the metrics sheet still warns about them after the session saved. */
-    incompleteSets: Int = 0,
     onAdvanceWeek: () -> Unit,
     onExport: () -> Unit,
     onNavigateToBackup: () -> Unit,
@@ -119,8 +118,6 @@ fun PostSessionFlashScreen(
     var showMetrics by rememberSaveable { mutableStateOf(false) }
     if (showMetrics) {
         PostWorkoutSurveyDialog(
-            incompleteSets = incompleteSets,
-            workoutAlreadySaved = true,
             onDismiss = { showMetrics = false },
             onSubmit = { sleep, stress, rpe, bodyweight ->
                 showMetrics = false
@@ -634,7 +631,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = target.exerciseName,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight(650),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2
@@ -642,12 +639,8 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     VerdictLine(target = target)
                 }
                 Text(
-                    text = formatSetTarget(
-                        weight = target.weight,
-                        reps = target.reps,
-                        rpe = target.rpe.takeUnless { target.isRpeMissing }
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
+                    text = "${formatWeight(target.weight)} kg",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(800)),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
                 )

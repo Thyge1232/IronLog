@@ -93,6 +93,15 @@ class WorkoutSessionPageTest {
             smallestIncrementKg = 2.5f
         )
     )
+    private val doubleProgressionJson = jsonParser.encodeToString(
+        ProgressionStrategy.serializer(),
+        ProgressionStrategy.DoubleProgression(
+            minReps = 8,
+            maxReps = 12,
+            targetRpe = 8f,
+            smallestIncrementKg = 2.5f
+        )
+    )
 
     /** Stands in for the screen. Cancelled in [tearDown] so a collector cannot outlive its test. */
     private val collectors = CoroutineScope(testDispatcher)
@@ -1060,6 +1069,34 @@ class WorkoutSessionPageTest {
         )
     }
 
+    private fun doubleProgressionExercise(
+        plannedId: Long,
+        weight: Double,
+        reps: Int,
+        prescribedReps: Int = 8
+    ): ExerciseWithSets {
+        val built = testExercise(
+            plannedId = plannedId,
+            sets = listOf(
+                testSet(
+                    id = plannedId * 10,
+                    plannedExerciseId = plannedId,
+                    weight = weight,
+                    reps = reps,
+                    rpe = 8f,
+                    isCompleted = true
+                )
+            )
+        )
+        return built.copy(
+            exercise = built.exercise.copy(
+                targetReps = prescribedReps,
+                progressionStrategyJson = doubleProgressionJson,
+                progressionPreset = "CUSTOM"
+            )
+        )
+    }
+
     private fun captureTargetUpdates(): List<LoggingRepository.TargetUpdate> {
         val captured = mutableListOf<List<LoggingRepository.TargetUpdate>>()
         coVerify {
@@ -1387,6 +1424,50 @@ class WorkoutSessionPageTest {
         assertEquals(SessionVerdict.REGRESS, target.verdict)
         assertEquals("the card names the second short session", 2, target.failureStreak)
         assertEquals("the drop is one step", 97.5, target.weight, 0.001)
+    }
+
+    @Test
+    fun `a double progression session short of its reps is labelled reps short`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    doubleProgressionExercise(plannedId = 600L, weight = 100.0, reps = 6)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
+        assertEquals(SessionVerdict.REGRESS, target.verdict)
+        assertEquals("Reps short · 1st", verdictLabel(target))
+    }
+
+    @Test
+    fun `a double progression session at its prescribed reps holds`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    doubleProgressionExercise(plannedId = 700L, weight = 100.0, reps = 8)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
+        assertEquals(SessionVerdict.HOLD, target.verdict)
+        assertEquals("Hold", verdictLabel(target))
     }
 
     @Test

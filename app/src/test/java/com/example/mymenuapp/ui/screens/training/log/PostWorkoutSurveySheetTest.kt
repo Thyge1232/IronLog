@@ -4,8 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -43,23 +45,15 @@ class PostWorkoutSurveySheetTest {
         compose.onNodeWithText("Session effort").assertDoesNotExist()
     }
 
-    /** #86(e): a finish with one unfinished set must still say so before the workout is saved. */
+    /** #86(e): the sheet is post-session only, so unfinished sets are confirmed before it opens. */
     @Test
-    fun `one unfinished set is warned about before the workout is saved`() {
-        compose.setContent {
-            IronLogTheme {
-                PostWorkoutSurveyDialog(
-                    onDismiss = {},
-                    onSubmit = { _, _, _, _ -> },
-                    incompleteSets = 1
-                )
-            }
-        }
+    fun `the post-session sheet has no unfinished-set warning`() {
+        show()
 
-        compose.onNodeWithText("1 incomplete set").assertExists()
-        compose.onNodeWithText(
+        compose.onAllNodesWithText("1 incomplete set").assertCountEquals(0)
+        compose.onAllNodesWithText(
             "Incomplete sets stay in the log but count as neither hard sets nor volume."
-        ).assertExists()
+        ).assertCountEquals(0)
     }
 
     /** B5-07: noten må ikke skubbe Bodyweight-feltet, hverken når den kommer eller forsvinder. */
