@@ -163,7 +163,7 @@ class BackupRoundTripTest {
             "round-trip tabte sættenes værdier: ${dao.getAllSets().map { it.weight to it.reps }}",
             dao.getAllSets().all { it.weight == 100.0 && it.reps == 5 }
         )
-        assertEquals(listOf("Squat", "Bench"), dao.getAllExercises().map { it.name }.sorted())
+        assertEquals(listOf("Bench", "Squat"), dao.getAllExercises().map { it.name }.sorted())
         assertEquals(1, dao.getAllPrograms().size)
         assertEquals(1, dao.getAllDays().size)
         assertEquals(1, dao.getAllSlots().size)
