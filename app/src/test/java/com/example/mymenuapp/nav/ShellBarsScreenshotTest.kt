@@ -274,8 +274,11 @@ class ShellBarsScreenshotTest {
         compose.onNodeWithContentDescription("More options").assertExists()
 
         // R5:DS-002: Settings er den yderste handling på Today-baren, som på de øvrige faner.
-        val more = compose.onNodeWithContentDescription("More options").getUnclippedBoundsInRoot()
-        val settings = compose.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
+        // Ikon-noderne (ufusionerede) måles, ikke de 48 dp store knapper.
+        val more = compose.onNodeWithContentDescription("More options", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val settings = compose.onNodeWithContentDescription("Settings", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
         assertTrue("Settings skal sidde yderst til højre", settings.left >= more.right)
         assertEquals("K3-07: More options har samme ikonstørrelse som Settings", 22f, more.width.value, 0.5f)
         assertEquals(22f, more.height.value, 0.5f)
