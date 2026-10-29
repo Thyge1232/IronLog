@@ -39,8 +39,26 @@ data class EditExerciseUiState(
     val showDiscardDialog: Boolean = false,
     val showValidationErrors: Boolean = false,
     val showDeleteDialog: Boolean = false,
-    val isDeleted: Boolean = false
+    /** Antal programmer øvelsen indgår i; hentes når slette-dialogen åbnes. */
+    val deleteUsageCount: Int = 0,
+    val isDeleted: Boolean = false,
+    /** Brand og udstyr som de var ved indlæsning; bruges til at se et skift på en øvelse med historik. */
+    val originalBrand: String = "",
+    val originalEquipment: EquipmentType? = null,
+    val showBrandChangeDialog: Boolean = false
 )
+
+/** Slette-dialogens tekst; blød sletning, så historik og programmer bevares. */
+internal fun deleteDialogBody(name: String, programCount: Int): String {
+    val usage = when (programCount) {
+        0 -> "It is not used in any program."
+        1 -> "It is used in 1 program, which keeps it."
+        else -> "It is used in $programCount programs, which keep it."
+    }
+    return "Delete '$name'? $usage Your history is kept, and you can undo right after."
+}
+
+internal const val MAX_MUSCLES_PER_ROW = 2
 
 @HiltViewModel
 class EditExerciseViewModel @Inject constructor(
@@ -71,7 +89,10 @@ class EditExerciseViewModel @Inject constructor(
                             .filter { muscle -> muscle != primaryForEditor && muscle !in extraPrimaries }
                             .toSet(),
                         equipment = exercise.equipment,
-                        brand = exercise.brand ?: "",
+                        // Seed-brands er gemt som "HAMMER_STRENGTH"; vist og gemt igen som "Hammer Strength".
+                        brand = brandDisplayName(exercise.brand),
+                        originalBrand = brandDisplayName(exercise.brand),
+                        originalEquipment = exercise.equipment,
                         preferredIncrementKg = exercise.preferredIncrementKg,
                         originalPreferredIncrementKg = exercise.equipment?.defaultIncrementKg()
                             ?: exercise.preferredIncrementKg,
@@ -88,72 +109,33 @@ class EditExerciseViewModel @Inject constructor(
 
     fun updateName(name: String) = updateState { it.copy(name = name, isDirty = true, showValidationErrors = false) }
 
-    fun toggleMuscle(muscle: MuscleGroup) {
-        updateState { state ->
-            val primaries = (listOfNotNull(state.primaryMuscle) + state.extraPrimaryMuscles).distinct()
-            val secondaries = state.secondaryMuscles.toMutableList()
+    /** Primær-rækken: op til [MAX_MUSCLES_PER_ROW]; en muskel ligger kun i én række, og intet rykkes op automatisk. */
+    fun togglePrimary(muscle: MuscleGroup) = updateState { state ->
+        val primaries = state.primaries()
+        when {
+            muscle in primaries -> state.withPrimaries(primaries - muscle)
+            primaries.size >= MAX_MUSCLES_PER_ROW -> state
+            else -> state.withPrimaries(primaries + muscle)
+                .copy(secondaryMuscles = state.secondaryMuscles - muscle)
+        }.let { if (it === state) it else it.copy(isDirty = true, showValidationErrors = false) }
+    }
 
-            when {
-                primaries.firstOrNull() == muscle -> {
-                    val remaining = primaries.drop(1)
-                    val promoted = remaining.firstOrNull()
-                        ?: if (secondaries.isEmpty()) null else secondaries.removeAt(0)
-                    state.copy(
-                        primaryMuscle = promoted,
-                        extraPrimaryMuscles = remaining.drop(1),
-                        secondaryMuscles = secondaries.toSet(),
-                        isDirty = true,
-                        showValidationErrors = false
-                    )
-                }
-                primaries.contains(muscle) -> {
-                    state.copy(
-                        extraPrimaryMuscles = primaries.filterNot { it == muscle }.drop(1),
-                        isDirty = true,
-                        showValidationErrors = false
-                    )
-                }
-                secondaries.contains(muscle) -> {
-                    secondaries.remove(muscle)
-                    state.copy(
-                        secondaryMuscles = secondaries.toSet(),
-                        isDirty = true
-                    )
-                }
-                primaries.isEmpty() -> {
-                    state.copy(
-                        primaryMuscle = muscle,
-                        isDirty = true,
-                        showValidationErrors = false
-                    )
-                }
-                secondaries.size < 2 -> {
-                    secondaries.add(muscle)
-                    state.copy(
-                        secondaryMuscles = secondaries.toSet(),
-                        isDirty = true
-                    )
-                }
-                else -> {
-                    secondaries[1] = muscle
-                    state.copy(
-                        secondaryMuscles = secondaries.toSet(),
-                        isDirty = true
-                    )
-                }
-            }
+    fun toggleSecondary(muscle: MuscleGroup) = updateState { state ->
+        when {
+            muscle in state.secondaryMuscles ->
+                state.copy(secondaryMuscles = state.secondaryMuscles - muscle, isDirty = true)
+            state.secondaryMuscles.size >= MAX_MUSCLES_PER_ROW -> state
+            else -> state.withPrimaries(state.primaries() - muscle)
+                .copy(secondaryMuscles = state.secondaryMuscles + muscle, isDirty = true)
         }
     }
 
-    fun setPrimaryMuscle(muscle: MuscleGroup) = updateState {
-        it.copy(
-            primaryMuscle = muscle,
-            extraPrimaryMuscles = emptyList(),
-            secondaryMuscles = it.secondaryMuscles - muscle,
-            isDirty = true,
-            showValidationErrors = false
-        )
-    }
+    private fun EditExerciseUiState.primaries() =
+        (listOfNotNull(primaryMuscle) + extraPrimaryMuscles).distinct()
+
+    private fun EditExerciseUiState.withPrimaries(list: List<MuscleGroup>) =
+        copy(primaryMuscle = list.firstOrNull(), extraPrimaryMuscles = list.drop(1))
+
     fun requestDiscard() {
         if (_uiState.value.isDirty) updateState { it.copy(showDiscardDialog = true) }
     }
@@ -190,16 +172,20 @@ class EditExerciseViewModel @Inject constructor(
     fun setBrand(brand: String) = updateState { it.copy(brand = brand, isDirty = true) }
 
     fun setPreferredIncrement(increment: Float) = updateState { it.copy(preferredIncrementKg = increment.coerceAtLeast(0.1f), isDirty = true) }
-    fun toggleSecondaryMuscle(muscle: MuscleGroup) {
-        updateState { state ->
-            val current = state.secondaryMuscles.toMutableSet()
-            if (current.contains(muscle)) current.remove(muscle) else current.add(muscle)
-            state.copy(secondaryMuscles = current, isDirty = true)
-        }
-    }
-
+    /** Henter programantallet først, så dialogen viser det fra første billede. */
     fun requestDelete() {
-        updateState { it.copy(showDeleteDialog = true) }
+        if (currentExerciseId == -1L) return
+        viewModelScope.launch {
+            val count = try {
+                exerciseRepository.getExerciseUsageCount(currentExerciseId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateState { it.copy(errorMessage = "Failed to check programs: ${e.message}") }
+                return@launch
+            }
+            updateState { it.copy(showDeleteDialog = true, deleteUsageCount = count) }
+        }
     }
 
     fun dismissDelete() {
@@ -210,7 +196,7 @@ class EditExerciseViewModel @Inject constructor(
         if (currentExerciseId == -1L) return
         viewModelScope.launch {
             try {
-                exerciseRepository.deleteExercise(currentExerciseId)
+                exerciseRepository.softDeleteExercise(currentExerciseId)
                 updateState { it.copy(isDeleted = true, showDeleteDialog = false) }
             } catch (e: CancellationException) {
                 throw e
@@ -225,7 +211,25 @@ class EditExerciseViewModel @Inject constructor(
         }
     }
 
-    fun saveExercise(): Boolean {
+    /** Fortryder [confirmDelete]; formularen forbliver åben. */
+    fun undoDelete() {
+        if (currentExerciseId == -1L) return
+        viewModelScope.launch {
+            try {
+                exerciseRepository.restoreExercise(currentExerciseId)
+                updateState { it.copy(isDeleted = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateState { it.copy(errorMessage = "Failed to undo: ${e.message}") }
+            }
+        }
+    }
+
+    fun dismissBrandChange() { updateState { it.copy(showBrandChangeDialog = false) } }
+
+    /** [asNew]: gem som ny og lad den gamle stå; [renameConfirmed]: spring historik-spørgsmålet over. */
+    fun saveExercise(asNew: Boolean = false, renameConfirmed: Boolean = false): Boolean {
         val state = _uiState.value
         if (state.name.isBlank() || state.primaryMuscle == null) {
             updateState { it.copy(showValidationErrors = true) }
@@ -241,24 +245,31 @@ class EditExerciseViewModel @Inject constructor(
             return false
         }
         if (state.isSaving) return false
-        updateState { it.copy(errorMessage = null, isSaving = true, showValidationErrors = false) }
+        updateState { it.copy(errorMessage = null, isSaving = true, showValidationErrors = false, showBrandChangeDialog = false) }
         viewModelScope.launch {
             try {
+                val isNew = currentExerciseId == -1L || asNew
+                val gearChanged = state.brand.trim() != state.originalBrand ||
+                    state.equipment != state.originalEquipment
+                if (!isNew && !renameConfirmed && gearChanged && exerciseRepository.hasHistory(currentExerciseId)) {
+                    updateState { it.copy(showBrandChangeDialog = true) }
+                    return@launch
+                }
                 val exerciseToSave = Exercise(
-                    id = if (currentExerciseId == -1L) 0L else currentExerciseId,
+                    id = if (isNew) 0L else currentExerciseId,
                     name = state.name.trim(),
                     // Alle primære bevares; en to-primær øvelse må ikke miste sin anden muskel ved gem.
                     primaryMuscles = (listOfNotNull(state.primaryMuscle) + state.extraPrimaryMuscles)
                         .distinct()
                         .toImmutableList(),
                     secondaryMuscles = state.secondaryMuscles.filter { it != state.primaryMuscle }.toImmutableList(),
-                    isCustom = if (currentExerciseId == -1L) true else state.originalIsCustom,
+                    isCustom = if (isNew) true else state.originalIsCustom,
                     equipment = state.equipment,
                     brand = state.brand.trim().ifBlank { null },
                     preferredIncrementKg = state.preferredIncrementKg
                 )
                 val savedId = exerciseRepository.insertOrUpdateExercise(exerciseToSave)
-                if (currentExerciseId == -1L) currentExerciseId = savedId
+                if (currentExerciseId == -1L || asNew) currentExerciseId = savedId
                 updateState { it.copy(isSaved = true, isDirty = false) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { updateState { it.copy(errorMessage = "Failed to save: ${e.message}") } }
@@ -288,6 +299,8 @@ class EditExerciseViewModel @Inject constructor(
         savedStateHandle[KEY_SECONDARIES] = ArrayList(state.secondaryMuscles.map { it.name })
         savedStateHandle[KEY_EQUIPMENT] = state.equipment?.name
         savedStateHandle[KEY_BRAND] = state.brand
+        savedStateHandle[KEY_ORIGINAL_BRAND] = state.originalBrand
+        savedStateHandle[KEY_ORIGINAL_EQUIPMENT] = state.originalEquipment?.name
         savedStateHandle[KEY_INCREMENT] = state.preferredIncrementKg
         savedStateHandle[KEY_ORIGINAL_INCREMENT] = state.originalPreferredIncrementKg
         savedStateHandle[KEY_ORIGINAL_CUSTOM] = state.originalIsCustom
@@ -306,6 +319,8 @@ class EditExerciseViewModel @Inject constructor(
                 .orEmpty().mapNotNull(::muscleOrNull).toSet(),
             equipment = savedStateHandle.get<String>(KEY_EQUIPMENT)?.let(::equipmentOrNull),
             brand = savedStateHandle[KEY_BRAND] ?: "",
+            originalBrand = savedStateHandle[KEY_ORIGINAL_BRAND] ?: "",
+            originalEquipment = savedStateHandle.get<String>(KEY_ORIGINAL_EQUIPMENT)?.let(::equipmentOrNull),
             preferredIncrementKg = savedStateHandle[KEY_INCREMENT] ?: 2.5f,
             originalPreferredIncrementKg = savedStateHandle[KEY_ORIGINAL_INCREMENT] ?: 2.5f,
             originalIsCustom = savedStateHandle[KEY_ORIGINAL_CUSTOM] ?: true,
@@ -328,6 +343,8 @@ class EditExerciseViewModel @Inject constructor(
         const val KEY_SECONDARIES = "ee_secondaries"
         const val KEY_EQUIPMENT = "ee_equipment"
         const val KEY_BRAND = "ee_brand"
+        const val KEY_ORIGINAL_BRAND = "ee_original_brand"
+        const val KEY_ORIGINAL_EQUIPMENT = "ee_original_equipment"
         const val KEY_INCREMENT = "ee_increment"
         const val KEY_ORIGINAL_INCREMENT = "ee_original_increment"
         const val KEY_ORIGINAL_CUSTOM = "ee_original_custom"

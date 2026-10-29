@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -34,8 +33,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,8 +49,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -108,7 +107,7 @@ fun EditExerciseScreen(
     val formIncomplete = uiState.name.isBlank() || uiState.primaryMuscle == null
     // Hint only once the form is known: an existing exercise is briefly blank while it loads.
     val showRequirement = formIncomplete && !uiState.isLoading
-    val canDelete = !uiState.isLoading && exerciseId != -1L && uiState.originalIsCustom
+    val canDelete = !uiState.isLoading && exerciseId != -1L
 
     LaunchedEffect(exerciseId) { viewModel.loadExercise(exerciseId) }
     LaunchedEffect(uiState.isSaved) {
@@ -118,9 +117,13 @@ fun EditExerciseScreen(
         }
     }
     LaunchedEffect(uiState.isDeleted) {
-        if (uiState.isDeleted) {
-            onBack()
-        }
+        if (!uiState.isDeleted) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = "Deleted '${uiState.name}'",
+            actionLabel = "Undo",
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else onBack()
     }
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
@@ -153,7 +156,7 @@ fun EditExerciseScreen(
     if (uiState.showDeleteDialog) {
         IronLogConfirmDialog(
             title = "Delete exercise?",
-            body = "Are you sure you want to delete '${uiState.name}'? This cannot be undone.",
+            body = deleteDialogBody(uiState.name, uiState.deleteUsageCount),
             confirmLabel = "Delete",
             icon = Lucide.Trash2,
             onConfirm = { viewModel.confirmDelete() },
@@ -162,6 +165,21 @@ fun EditExerciseScreen(
                 viewModel.dismissDelete()
             },
             destructive = true
+        )
+    }
+
+    if (uiState.showBrandChangeDialog) {
+        val gearChange = if (uiState.equipment != uiState.originalEquipment) "equipment" else "brand"
+        IronLogConfirmDialog(
+            title = "Change $gearChange?",
+            body = "This exercise has logged sets. Rename keeps them on this exercise; " +
+                "Save as new leaves them on the old one.",
+            confirmLabel = "Rename",
+            destructive = false,
+            onConfirm = { viewModel.saveExercise(renameConfirmed = true) },
+            onDismiss = { viewModel.saveExercise(asNew = true) },
+            dismissLabel = "Save as new",
+            onDismissRequest = { viewModel.dismissBrandChange() }
         )
     }
 
@@ -328,10 +346,7 @@ fun EditExerciseScreen(
                                 EquipmentType.entries.forEach { equip ->
                                     IronLogFilterChip(
                                         selected = uiState.equipment == equip,
-                                        onClick = {
-                                            haptic.perform(TouchRole.TICK)
-                                            viewModel.setEquipment(equip)
-                                        },
+                                        onClick = { viewModel.setEquipment(equip) },
                                         label = { Text(equip.displayName()) }
                                     )
                                 }
@@ -348,9 +363,9 @@ fun EditExerciseScreen(
                             val incrementOverridden =
                                 kotlin.math.abs(uiState.preferredIncrementKg - incrementDefault) > 0.001f
                             val defaultLabel =
-                                if (uiState.brand.isBlank()) "Default" else "Brand default"
+                                "${uiState.equipment?.displayName() ?: "Equipment"} default"
                             FormSection(
-                                title = if (showsBrand) "Brand & increment (optional)" else "Weight step"
+                                title = if (showsBrand) "Brand & weight step" else "Weight step"
                             ) {
                                 if (showsBrand) {
                                     BrandSelector(
@@ -389,79 +404,23 @@ fun EditExerciseScreen(
                         }
                     }
 
-                    item(key = "muscles") {
-                        FormSection(title = "Target muscles *") {
-                            Text(
-                                text = "Tap to select your primary muscle. Tap up to 2 more for secondary.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                MuscleGroup.entries.forEach { muscle ->
-                                    val isPrimary = uiState.primaryMuscle == muscle ||
-                                            uiState.extraPrimaryMuscles.contains(muscle)
-                                    val isSecondary = uiState.secondaryMuscles.contains(muscle)
-                                    val isSelected = isPrimary || isSecondary
-
-                                    IronLogFilterChip(
-                                        selected = isSelected,
-                                        onClick = {
-                                            haptic.perform(TouchRole.TICK)
-                                            viewModel.toggleMuscle(muscle)
-                                        },
-                                        modifier = Modifier.semantics {
-                                            stateDescription = when {
-                                                isPrimary -> "Primary muscle"
-                                                isSecondary -> "Secondary muscle"
-                                                else -> "Not selected"
-                                            }
-                                        },
-                                        label = {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Text(muscle.displayName())
-                                                if (isPrimary) {
-                                                    Surface(
-                                                        color = MaterialTheme.colorScheme.primary,
-                                                        shape = RoundedCornerShape(4.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = "Primary",
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontWeight = FontWeight(650)
-                                                            ),
-                                                            color = MaterialTheme.colorScheme.onPrimary,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                                        )
-                                                    }
-                                                } else if (isSecondary) {
-                                                    Surface(
-                                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                                        shape = RoundedCornerShape(4.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = "Secondary",
-                                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                                fontWeight = FontWeight(650)
-                                                            ),
-                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    )
-                                }
-                            }
-                        }
+                    item(key = "primary_muscles") {
+                        MuscleRow(
+                            title = "Primary muscles *",
+                            hint = "Up to 2.",
+                            selected = (listOfNotNull(uiState.primaryMuscle) + uiState.extraPrimaryMuscles).toSet(),
+                            full = uiState.extraPrimaryMuscles.isNotEmpty(),
+                            onToggle = viewModel::togglePrimary
+                        )
+                    }
+                    item(key = "secondary_muscles") {
+                        MuscleRow(
+                            title = "Secondary muscles",
+                            hint = "Up to 2, optional.",
+                            selected = uiState.secondaryMuscles,
+                            full = uiState.secondaryMuscles.size >= MAX_MUSCLES_PER_ROW,
+                            onToggle = viewModel::toggleSecondary
+                        )
                     }
                 }
             }
@@ -497,7 +456,7 @@ fun EditExerciseScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = brandDisplayName(selectedBrand).ifBlank { "Standard / custom" },
+                    text = brandDisplayName(selectedBrand).ifBlank { "No brand" },
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -541,10 +500,10 @@ fun EditExerciseScreen(
                                 onPick("")
                                 sheetExpanded = false
                             }
-                        ) { Text(text = "Standard / custom") }
+                        ) { Text(text = "No brand") }
 
                         brandPresets.forEach { brand ->
-                            val isPicked = brand.equals(selectedBrand, ignoreCase = true)
+                            val isPicked = brandDisplayName(brand).equals(brandDisplayName(selectedBrand), ignoreCase = true)
                             IronLogSelectableRow(
                                 selected = isPicked,
                                 onClick = {
@@ -574,5 +533,40 @@ private fun FormSection(
         )
         Spacer(Modifier.height(8.dp))
         content()
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MuscleRow(
+    title: String,
+    hint: String,
+    selected: Set<MuscleGroup>,
+    full: Boolean,
+    onToggle: (MuscleGroup) -> Unit
+) {
+    FormSection(title = title) {
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp)
+        )
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            MuscleGroup.entries.forEach { muscle ->
+                val isSelected = muscle in selected
+                IronLogFilterChip(
+                    selected = isSelected,
+                    onClick = { onToggle(muscle) },
+                    multiSelect = true,
+                    enabled = isSelected || !full,
+                    label = { Text(muscle.displayName()) }
+                )
+            }
+        }
     }
 }

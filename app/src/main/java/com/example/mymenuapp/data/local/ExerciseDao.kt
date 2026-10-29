@@ -77,8 +77,27 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercises WHERE isDeleted = 0 ORDER BY name ASC")
     fun getAllExercises(): Flow<List<Exercise>>
 
-    @Query("SELECT COUNT(*) FROM planned_exercises WHERE exerciseId = :exerciseId")
+    @Query("UPDATE exercises SET isDeleted = 0 WHERE id = :id")
+    suspend fun restoreExercise(id: Long)
+
+    // Antal programmer (ikke pladser): en øvelse på tre dage i ét program tæller 1.
+    @Query(
+        """
+        SELECT COUNT(DISTINCT d.programId) FROM exercise_slots s
+        JOIN workout_day_templates d ON d.id = s.workoutDayId
+        WHERE s.exerciseId = :exerciseId
+        """
+    )
     suspend fun getExerciseUsageCount(exerciseId: Long): Int
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM set_inputs si
+        JOIN planned_exercises pe ON si.plannedExerciseId = pe.id
+        WHERE pe.exerciseId = :exerciseId AND si.isCompleted = 1
+        """
+    )
+    suspend fun getCompletedSetCount(exerciseId: Long): Int
 
     @Query("SELECT * FROM exercises WHERE isCustom = :isCustom AND isDeleted = 0")
     fun getCustomByCustomFlag(isCustom: Boolean = true): Flow<List<Exercise>>

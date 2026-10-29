@@ -34,16 +34,18 @@ class ExerciseRepository @Inject constructor(
         return exerciseDao.insertExercise(exercise)
     }
 
+    /** Antal programmer øvelsen indgår i; til slette-dialogen. */
+    suspend fun getExerciseUsageCount(id: Long): Int = exerciseDao.getExerciseUsageCount(id)
+
+    /** Sand når mindst ét gennemført sæt hører til øvelsen. */
+    suspend fun hasHistory(id: Long): Boolean = exerciseDao.getCompletedSetCount(id) > 0
+
+    /** Blød sletning: rækken, historikken og programpladserne bevares; [restoreExercise] fortryder. */
     suspend fun softDeleteExercise(id: Long) {
         exerciseDao.softDeleteExercise(id)
     }
 
-    suspend fun deleteExercise(id: Long) {
-        softDeleteExercise(id)
+    suspend fun restoreExercise(id: Long) {
+        exerciseDao.restoreExercise(id)
     }
 }
-
-
-
-
-
