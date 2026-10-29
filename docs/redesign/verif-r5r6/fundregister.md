@@ -321,9 +321,9 @@ Lukket uden byg fra H6: IL-129, FR-58a/b, FR-79a/c, FR-86a/b/c, FR-91a/b/c (rett
 
 | Spor | ID | hvad bygges | fase | filer | status |
 |---|---|---|---|---|---|
-| fix4 | T-01 | AI-rapportens rotationsvolumen og "Rotations with logged sessions" dækker kun eksportvinduet (målt 57/23) | 1 | `AiExportDataLoader.kt`, `AiReportEngine.kt:719-728` | [ÅBEN] |
-| T-A | T-02 | datostribens "Today" brydes til "Tod/ay" ved fontScale 2,0 og skubber datoen ned → ét-linjes etiket med autosize/gulv | 2 | `log/DateStrip.kt` | [ÅBEN] |
-| T-A | T-04 | programkortets undertitel mister vægten ved 1,3 ("3 × 8 @8 …") → 2 linjer ved stor skrift | 3 | `P/ProgramBuilderExerciseCard.kt` | [ÅBEN] |
-| T-B | T-03 | dag-fanerne: næste fane ("Lower …") ligger under "+ Add day" | 2 | `P/ProgramBuilderDayTabs.kt` | [ÅBEN] |
-| T-B | T-05 | AI-eksportens Volume-kontakt siger "Weekly hard-set counts", rapporten tæller pr. rotation | 3 | `A/AiExportSections.kt` | [ÅBEN] |
-| T-B | T-06 | systemets navigationsbjælke er lys under mørke bundark (edge-to-edge, #50) | 2 | `C/IronLogBottomSheet.kt` | [ÅBEN] |
+| fix4 | T-01 | AI-rapportens rotationsvolumen og "Rotations with logged sessions" dækker kun eksportvinduet (målt 57/23) | 1 | `AiExportDataLoader.kt`, `AiReportEngine.kt:719-728` | [ÅBEN] fix5: telefonen viser 57/57 efter fix4 — ældre programmers datoer får egen rullende rotation |
+| T-A | T-02 | datostribens "Today" brydes til "Tod/ay" ved fontScale 2,0 og skubber datoen ned → ét-linjes etiket med autosize/gulv | 2 | `log/DateStrip.kt` | [LUKKET 2026-10-29 — fast etikethøjde + skalauafhængigt gulv; set på telefonen ved 2,0] |
+| T-A | T-04 | programkortets undertitel mister vægten ved 1,3 ("3 × 8 @8 …") → 2 linjer ved stor skrift | 3 | `P/ProgramBuilderExerciseCard.kt` | [LUKKET 2026-10-29 — 2 linjer ved fontScale ≥ 1,3 (t-a)] |
+| T-B | T-03 | dag-fanerne: næste fane ("Lower …") ligger under "+ Add day" | 2 | `P/ProgramBuilderDayTabs.kt` | [LUKKET 2026-10-29 — bevidst, #100; ny overlap-test] |
+| T-B | T-05 | AI-eksportens Volume-kontakt siger "Weekly hard-set counts", rapporten tæller pr. rotation | 3 | `A/AiExportSections.kt` | [LUKKET 2026-10-29 — "Hard-set counts per muscle vs targets"] |
+| T-B | T-06 | systemets navigationsbjælke er lys under mørke bundark (edge-to-edge, #50) | 2 | `C/IronLogBottomSheet.kt` | [LUKKET 2026-10-29 — sheet-vinduets navbar = SheetContainer; set mørk på telefonen] |
