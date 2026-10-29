@@ -36,6 +36,7 @@ import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseS
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseUiState
 import com.example.mymenuapp.ui.screens.training.exercises.library.EditExerciseViewModel
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryScreen
+import com.example.mymenuapp.ui.screens.training.exercises.library.LibraryDeleteRequest
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryUiState
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryViewModel
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseListItem
@@ -157,7 +158,9 @@ class DataStatesScreenshotTest {
         every { viewModel.selectionMode } returns MutableStateFlow(selectionMode)
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
-        every { viewModel.deleteConfirmId } returns MutableStateFlow<Long?>(null)
+        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
         return viewModel
     }
 

@@ -33,7 +33,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,7 +56,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -109,7 +114,9 @@ fun ExerciseLibraryScreen(
     val selectionMode by viewModel.selectionMode.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val activeBrandPickerGroup by viewModel.activeBrandPickerGroup.collectAsStateWithLifecycle()
-    val deleteConfirmId by viewModel.deleteConfirmId.collectAsStateWithLifecycle()
+    val deleteRequest by viewModel.deleteRequest.collectAsStateWithLifecycle()
+    val deletedExercise by viewModel.deletedExercise.collectAsStateWithLifecycle()
+    val errorMessage by viewModel.errorMessage.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -175,6 +182,25 @@ fun ExerciseLibraryScreen(
         snackbarHostState.showSnackbar(if (selectionMode) "$name saved and selected" else "$name saved")
         onConsumeSavedExercise()
     }
+
+    // Blød sletning: Undo gendanner rækken; snackbaren forsvinder af sig selv ellers.
+    LaunchedEffect(deletedExercise) {
+        val deleted = deletedExercise ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = "Deleted '${deleted.name}'",
+            actionLabel = "Undo",
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.consumeDeleted()
+    }
+    LaunchedEffect(errorMessage) {
+        val message = errorMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message)
+        viewModel.consumeError()
+    }
+
+    // Annulleret oprettelse efterlader ikke et mærke, der vælger den næste øvelse.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.cancelPendingCreate() }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -323,13 +349,15 @@ fun ExerciseLibraryScreen(
                 .padding(innerPadding)
                 .fillMaxSize()
         ) {
-            if (deleteConfirmId != null) {
+            deleteRequest?.let { request ->
                 IronLogConfirmDialog(
-                    title = "Delete exercise from library?",
-                    body = "Historical logs will be preserved.",
+                    title = "Delete exercise?",
+                    body = deleteDialogBody(request.name, request.programCount),
                     confirmLabel = "Delete",
+                    icon = Lucide.Trash2,
                     onConfirm = { viewModel.confirmDelete() },
-                    onDismiss = { viewModel.cancelDelete() }
+                    onDismiss = { viewModel.cancelDelete() },
+                    destructive = true
                 )
             }
 

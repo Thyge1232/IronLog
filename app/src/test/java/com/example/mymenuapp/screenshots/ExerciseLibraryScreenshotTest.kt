@@ -3,11 +3,13 @@ package com.example.mymenuapp.screenshots
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,6 +22,7 @@ import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibra
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryUiState
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseLibraryViewModel
 import com.example.mymenuapp.ui.screens.training.exercises.library.ExerciseListItem
+import com.example.mymenuapp.ui.screens.training.exercises.library.LibraryDeleteRequest
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.mockk.every
@@ -96,6 +99,19 @@ class ExerciseLibraryScreenshotTest {
         )
     )
 
+    // A11Y-008: 28-tegns navn med brand, favorit og e1RM; ved fontScale 1,3 skal navnet ombrydes, ikke klippes.
+    private val longNameState = libraryState.copy(
+        groupedExercises = linkedMapOf(
+            MuscleGroup.CHEST to listOf(
+                ExerciseListItem.Single(
+                    meta(9, "Incline Dumbbell Bench Press", MuscleGroup.CHEST, EquipmentType.DUMBBELL, "Eleiko")
+                )
+            ) + libraryState.groupedExercises.getValue(MuscleGroup.CHEST)
+        ),
+        favoriteIds = libraryState.favoriteIds + 9L,
+        e1RmByExerciseId = libraryState.e1RmByExerciseId + (9L to 102.5)
+    )
+
     private fun render(dark: Boolean, state: ExerciseLibraryUiState = libraryState) {
         val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(state)
@@ -103,7 +119,9 @@ class ExerciseLibraryScreenshotTest {
         every { viewModel.selectionMode } returns MutableStateFlow(false)
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
-        every { viewModel.deleteConfirmId } returns MutableStateFlow<Long?>(null)
+        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
 
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
@@ -190,11 +208,19 @@ class ExerciseLibraryScreenshotTest {
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
     @Test
+    fun `exercise library large font shows the whole long name`() {
+        render(dark = false, state = longNameState)
+
+        compose.onNodeWithText("Incline Dumbbell Bench Press").assertIsDisplayed()
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
     fun `exercise library large font light`() =
-        capture("exercise-library-large-font-light", dark = false)
+        capture("exercise-library-large-font-light", dark = false, state = longNameState)
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
     @Test
     fun `exercise library large font dark`() =
-        capture("exercise-library-large-font-dark", dark = true)
+        capture("exercise-library-large-font-dark", dark = true, state = longNameState)
 }
