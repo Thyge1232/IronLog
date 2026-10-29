@@ -29,12 +29,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -109,7 +107,6 @@ fun AiExportScreen(
 
     var showFullPrompt by rememberSaveable { mutableStateOf(false) }
     var showCustomRange by rememberSaveable { mutableStateOf(false) }
-    var showMetricHelp by rememberSaveable { mutableStateOf(false) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.refreshToday()
@@ -203,7 +200,6 @@ fun AiExportScreen(
         onOpenExercisePicker = { viewModel.toggleExercisePicker(true) },
         onGranularityChange = { viewModel.setGranularity(it) },
         onMetricToggle = { viewModel.toggleMetric(it) },
-        onShowMetricHelp = { showMetricHelp = true },
         onShowFullPrompt = { showFullPrompt = true },
         onExportCsv = { viewModel.onShareCsvClicked() },
         onChatGpt = { viewModel.onOpenInChatGptClicked() },
@@ -237,10 +233,6 @@ fun AiExportScreen(
         )
     }
 
-    if (showMetricHelp) {
-        MetricHelpSheet(onDismiss = { showMetricHelp = false })
-    }
-
     if (uiState.isExercisePickerVisible) {
         AiExportExercisePickerSheet(
             uiState = uiState,
@@ -256,7 +248,7 @@ fun AiExportScreen(
     if (uiState.showPrivacyDialog) {
         IronLogConfirmDialog(
             title = "Export prompt",
-            body = "Copies training data to clipboard.",
+            body = "Copies your training data, including exercise notes and set notes, to the clipboard.",
             confirmLabel = "Continue",
             onConfirm = { viewModel.acceptPrivacy() },
             onDismiss = { viewModel.dismissPrivacyDialog() },
@@ -281,7 +273,6 @@ fun AiExportScreenContent(
     onOpenExercisePicker: () -> Unit = {},
     onGranularityChange: (Granularity) -> Unit = {},
     onMetricToggle: (MetricType) -> Unit = {},
-    onShowMetricHelp: () -> Unit = {},
     onShowFullPrompt: () -> Unit = {},
     onExportCsv: () -> Unit = {},
     onChatGpt: () -> Unit = {},
@@ -428,25 +419,7 @@ fun AiExportScreenContent(
                     }
                 }
                 item {
-                    ExportSection(
-                        title = "Include metrics",
-                        trailing = {
-                            IconButton(
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    onShowMetricHelp()
-                                },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Info,
-                                    contentDescription = "Show metric descriptions",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                    ) {
+                    ExportSection(title = "Include metrics") {
                         IncludeMetricsContent(
                             config = uiState.config,
                             onMetricToggle = onMetricToggle
@@ -491,7 +464,7 @@ private fun StudioTabSelector(
                         role = Role.Tab,
                         onClick = { onSelect(index) }
                     )
-                    .padding(horizontal = 4.dp),
+                    .padding(vertical = 6.dp, horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -522,7 +495,6 @@ private fun StudioTabSelector(
 @Composable
 private fun ExportSection(
     title: String,
-    trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val dark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
@@ -544,7 +516,6 @@ private fun ExportSection(
                         .weight(1f)
                         .semantics { heading() }
                 )
-                trailing?.invoke()
             }
             content()
         }

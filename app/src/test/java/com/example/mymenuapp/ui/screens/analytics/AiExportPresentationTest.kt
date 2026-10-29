@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.ui.components.equipmentFullName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -68,5 +69,13 @@ class AiExportPresentationTest {
         )
         // The custom window is its own chip in PeriodPresetsRow, not a fifth preset.
         assertFalse(periodPresets(today).any { it.first == "7 days" || it.first == "YTD" })
+    }
+
+    @Test
+    fun `every action title is name and day`() {
+        val sets = ValidatedAiAction.AdjustSets("a", 1, 2, "Push A", 3, "Bench Press", 3, 4, null)
+        val swap = ValidatedAiAction.SwapExercise("b", 1, 2, "Push A", 3, "Bench Press", 4, "Incline Press", null)
+        assertEquals("Bench Press (Push A)", actionTitle(sets))
+        assertEquals("Bench Press (Push A)", actionTitle(swap))
     }
 }
