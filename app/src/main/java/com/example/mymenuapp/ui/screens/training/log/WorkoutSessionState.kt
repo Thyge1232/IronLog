@@ -74,6 +74,27 @@ data class SetUndoPayload(
     val originalOrder: List<Long>
 )
 
+/** A swap that kept logged sets by adding a new row; [WorkoutSessionViewModel.undoSwap] reverses it. */
+@Immutable
+data class SwapUndoPayload(
+    val date: LocalDate,
+    val originalPlannedExerciseId: Long,
+    val newPlannedExerciseId: Long,
+    val removedSets: List<SetInput>,
+    val originalTargetSets: Int
+)
+
+/** What [WorkoutSessionViewModel.undoAdvanceWeek] needs to put the program back after a week skip. */
+@Immutable
+data class WeekAdvanceUndoPayload(
+    val programId: Long,
+    val previousBlockType: BlockType,
+    val previousWeekInBlock: Int,
+    val previousCurrentWeek: Int,
+    val newBlockType: BlockType,
+    val newWeekInBlock: Int
+)
+
 @Immutable
 data class HistoricalWorkoutState(
     val date: LocalDate,
@@ -244,7 +265,9 @@ data class ToggleMutation(
     val backoffsToPersist: List<SetInput>,
     val backoffsToRemove: List<Long>,
     val didUndoSet1: Boolean,
-    val shouldTriggerSurvey: Boolean
+    val allSetsLogged: Boolean,
+    /** A tick on a loaded exercise at 0 kg is refused; nothing in the mutation is to be applied. */
+    val rejectedZeroWeight: Boolean = false
 )
 
 @Immutable

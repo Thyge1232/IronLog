@@ -1778,6 +1778,77 @@ class WorkoutSessionPageTest {
     }
 
     @Test
+    fun `a failed week advance is reported to the lifter`() {
+        givenActiveProgram(block = BlockType.ACCUMULATION, weekInBlock = 2, currentWeek = 5)
+        coEvery {
+            programRepository.advanceProgramToWeek(any(), any(), any(), any())
+        } throws IllegalStateException("db")
+        val errors = mutableListOf<String>()
+        collectors.launch { viewModel.dbSyncError.collect { errors.add(it) } }
+
+        viewModel.advanceToNextWeek()
+        settle()
+
+        assertEquals(listOf("Week not advanced — try again"), errors)
+    }
+
+    @Test
+    fun `an advanced week can be put back`() {
+        givenActiveProgram(block = BlockType.INTENSIFICATION, weekInBlock = 3, currentWeek = 5)
+        val events = mutableListOf<WeekAdvanceUndoPayload>()
+        collectors.launch { viewModel.weekAdvancedEvent.collect { events.add(it) } }
+
+        viewModel.advanceToNextWeek()
+        settle()
+        viewModel.undoAdvanceWeek(events.single())
+        settle()
+
+        assertEquals(BlockType.PEAK, events.single().newBlockType)
+        coVerify {
+            programRepository.advanceProgramToWeek(any(), BlockType.INTENSIFICATION, 3, 5)
+        }
+    }
+
+    @Test
+    fun `logging the last set does not finish the session by itself`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(day, exercises = listOf(testExercise(sets = listOf(testSet(id = 1000L)))))
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, true, day)
+        settle()
+
+        assertTrue(page()!!.allSetsLogged)
+        assertFalse(viewModel.uiMetaFlow.value.showSurvey)
+        assertFalse(viewModel.uiMetaFlow.value.isSessionFinished)
+    }
+
+    @Test
+    fun `ticking a set at 0 kg with no suggestion is refused with a message`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(testExercise(sets = listOf(testSet(id = 1000L, weight = 0.0))))
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+        val errors = mutableListOf<String>()
+        collectors.launch { viewModel.dbSyncError.collect { errors.add(it) } }
+
+        viewModel.toggleSetCompleted(1000L, true, day)
+        settle()
+
+        assertFalse(sets().single().isCompleted)
+        assertEquals(listOf("Enter a weight before logging the set"), errors)
+        coVerify(exactly = 0) { loggingRepository.updateSetCompleted(any(), any()) }
+    }
+
+    @Test
     fun `advancing a mid-block week writes the next week`() {
         givenActiveProgram(block = BlockType.ACCUMULATION, weekInBlock = 2, currentWeek = 5)
         val updated = mutableListOf<ProgramTemplate>()

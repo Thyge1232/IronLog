@@ -1,7 +1,11 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.domain.LoggedSetData
+import com.example.mymenuapp.domain.ProgressionStrategy
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -26,6 +30,23 @@ class WorkoutSessionLogicTest {
         val muscles = musclesWithDayVolume(page(testExercise(sets = emptyList())))
 
         assertEquals(emptySet<MuscleGroup>(), muscles)
+    }
+
+    private val dp = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12)
+
+    private fun logged(reps: Int, rpe: Float?, n: Int = 1) =
+        LoggedSetData(setNumber = n, weight = 50.0, reps = reps, rpe = rpe)
+
+    @Test
+    fun `a double-progression card says RPE is missing when top-of-range sets have none`() {
+        assertTrue(isDoubleProgressionRpeMissing(dp, listOf(logged(12, null), logged(12, 8f, 2))))
+    }
+
+    @Test
+    fun `no RPE note when the reps already explain the hold, or the RPE is there`() {
+        assertFalse(isDoubleProgressionRpeMissing(dp, listOf(logged(10, null))))
+        assertFalse(isDoubleProgressionRpeMissing(dp, listOf(logged(12, 8f))))
+        assertFalse(isDoubleProgressionRpeMissing(dp, emptyList()))
     }
 
     @Test

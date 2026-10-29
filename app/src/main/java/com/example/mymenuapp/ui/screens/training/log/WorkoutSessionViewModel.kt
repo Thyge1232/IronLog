@@ -128,6 +128,12 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _setDeletedEvent = Channel<SetUndoPayload>(Channel.BUFFERED)
     val setDeletedEvent: Flow<SetUndoPayload> = _setDeletedEvent.receiveAsFlow()
 
+    private val _weekAdvancedEvent = Channel<WeekAdvanceUndoPayload>(Channel.BUFFERED)
+    val weekAdvancedEvent: Flow<WeekAdvanceUndoPayload> = _weekAdvancedEvent.receiveAsFlow()
+
+    private val _swapUndoEvent = Channel<SwapUndoPayload>(Channel.BUFFERED)
+    val swapUndoEvent: Flow<SwapUndoPayload> = _swapUndoEvent.receiveAsFlow()
+
     private val _state = MutableStateFlow(
         WorkoutSessionState(
             isLoading = true,
@@ -292,14 +298,14 @@ class WorkoutSessionViewModel @Inject constructor(
         loggingRepository = loggingRepository, exerciseRepository = exerciseRepository,
         trainingProgramRepository = trainingProgramRepository, pageLoader = pageLoader,
         jsonParser = jsonParser, reorderChannel = _reorderChannel, dbSyncError = _dbSyncError,
-        nextTempId = ::nextTempId, pages = pages,
+        swapUndoEvent = _swapUndoEvent, nextTempId = ::nextTempId, pages = pages,
     )
 
     private val workout = WorkoutSessionWorkout(
         state = _state, scope = viewModelScope, ioDispatcher = ioDispatcher, context = context,
         loggingRepository = loggingRepository, userPrefsRepository = userPrefsRepository,
         programRepository = programRepository, notesSaved = _notesSaved,
-        dbSyncError = _dbSyncError, pages = pages,
+        dbSyncError = _dbSyncError, weekAdvancedEvent = _weekAdvancedEvent, pages = pages,
     )
 
     private val sets = WorkoutSessionSets(
@@ -363,6 +369,8 @@ class WorkoutSessionViewModel @Inject constructor(
         _notesSaved.close()
         _dbSyncError.close()
         _setDeletedEvent.close()
+        _swapUndoEvent.close()
+        _weekAdvancedEvent.close()
     }
 
     fun toggleMuscleVisibility(muscle: MuscleGroup) {
@@ -614,6 +622,8 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun advanceToNextWeek() = workout.advanceToNextWeek()
 
+    fun undoAdvanceWeek(payload: WeekAdvanceUndoPayload) = workout.undoAdvanceWeek(payload)
+
     fun preloadDates(visibleDates: Set<LocalDate>) = pages.preloadDates(visibleDates)
 
     fun addExercisesToWorkout(exerciseIds: List<Long>, date: LocalDate) =
@@ -634,6 +644,8 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun confirmSwapFromLibrary(plannedExerciseId: Long, newTemplateId: Long, date: LocalDate) =
         exercises.confirmSwapFromLibrary(plannedExerciseId, newTemplateId, date)
+
+    fun undoSwap(payload: SwapUndoPayload) = exercises.undoSwap(payload)
 
     fun deleteExercise(plannedExerciseId: Long, date: LocalDate) =
         exercises.deleteExercise(plannedExerciseId, date)
