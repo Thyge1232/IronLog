@@ -35,6 +35,7 @@ internal class WorkoutSessionWorkout(
     private val programRepository: ProgramRepository,
     private val notesSaved: Channel<String>,
     private val dbSyncError: Channel<String>,
+    private val weekAdvancedEvent: Channel<WeekAdvanceUndoPayload>,
     private val pages: WorkoutSessionPages,
 ) {
     private fun getVolumeMultiplier(): Float =
@@ -254,8 +255,12 @@ internal class WorkoutSessionWorkout(
     fun advanceToNextWeek() {
         scope.launch {
             try {
-                val current = state.value.activeProgramPeriodization ?: return@launch
-                val program = programRepository.getProgramById(current.programId) ?: return@launch
+                val current = state.value.activeProgramPeriodization ?: run {
+                    dbSyncError.trySend("No active program — week not advanced"); return@launch
+                }
+                val program = programRepository.getProgramById(current.programId) ?: run {
+                    dbSyncError.trySend("Program not found — week not advanced"); return@launch
+                }
                 val nextWeekInBlock = current.weekInBlock + 1
                 val (newBlockType, newWeekInBlock, newMacroWeek) = if (nextWeekInBlock > current.blockType.maxWeeks) {
                     Triple(current.blockType.nextBlock(), 1, program.currentWeek + 1)
@@ -266,8 +271,38 @@ internal class WorkoutSessionWorkout(
                     weekInBlock = newWeekInBlock,
                     currentWeek = newMacroWeek
                 )
+                weekAdvancedEvent.trySend(
+                    WeekAdvanceUndoPayload(
+                        programId = program.id,
+                        previousBlockType = current.blockType,
+                        previousWeekInBlock = current.weekInBlock,
+                        previousCurrentWeek = program.currentWeek,
+                        newBlockType = newBlockType,
+                        newWeekInBlock = newWeekInBlock
+                    )
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "Week advance failed", e)
+                dbSyncError.trySend("Week not advanced — try again")
+            }
+        }
+    }
+
+    fun undoAdvanceWeek(payload: WeekAdvanceUndoPayload) {
+        scope.launch {
+            try {
+                val program = programRepository.getProgramById(payload.programId) ?: run {
+                    dbSyncError.trySend("Program not found — week not restored"); return@launch
+                }
+                programRepository.advanceProgramToWeek(
+                    program = program,
+                    blockType = payload.previousBlockType,
+                    weekInBlock = payload.previousWeekInBlock,
+                    currentWeek = payload.previousCurrentWeek
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Week advance undo failed", e)
+                dbSyncError.trySend("Undo failed — the week stays advanced")
             }
         }
     }

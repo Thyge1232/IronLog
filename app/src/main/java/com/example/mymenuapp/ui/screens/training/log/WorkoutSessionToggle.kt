@@ -91,6 +91,10 @@ internal class WorkoutSessionToggle(
                         timeSource.wallClockMs(),
                         ::findNextTarget,
                     )
+                    if (mutation.rejectedZeroWeight) {
+                        dbSyncError.trySend("Enter a weight before logging the set")
+                        return@launch
+                    }
                     toggledSet = mutation.exercises.flatMap { it.sets }.find { it.id == setId }
                     // Before the state update: observeFocusSeed would otherwise see the new page with the old target.
                     activeFocusTarget.value = mutation.focusTarget
@@ -118,7 +122,6 @@ internal class WorkoutSessionToggle(
                                 )
                             ),
                             sessionStartTime = newSessionStartTime,
-                            showSurvey = mutation.shouldTriggerSurvey
                         )
                     }
                     // Persisted so a process death mid-session does not lose the start time.

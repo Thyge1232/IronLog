@@ -271,6 +271,7 @@ internal class WorkoutSessionFinish(
                                     // stays because the reps did not reach the prescription.
                                     verdict = SessionVerdict.REGRESS
                                 }
+                                isRpeMissing = isDoubleProgressionRpeMissing(rpeStrategy, loggedSets)
                                 target to 0
                             }
 

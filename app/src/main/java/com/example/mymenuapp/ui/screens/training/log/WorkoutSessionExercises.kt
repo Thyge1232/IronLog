@@ -46,6 +46,7 @@ internal class WorkoutSessionExercises(
     private val jsonParser: Json,
     private val reorderChannel: Channel<Pair<LocalDate, List<ExerciseOrderUpdate>>>,
     private val dbSyncError: Channel<String>,
+    private val swapUndoEvent: Channel<SwapUndoPayload>,
     private val nextTempId: () -> Long,
     private val pages: WorkoutSessionPages,
 ) {
@@ -362,8 +363,21 @@ internal class WorkoutSessionExercises(
                 ); return@launch
             }
             try {
-                val newSetIds = withContext(ioDispatcher) {
-                    loggingRepository.swapExerciseInWorkout(plannedExerciseId, newTemplateId)
+                val swap = withContext(ioDispatcher) {
+                    loggingRepository.swapKeepingLogged(plannedExerciseId, newTemplateId)
+                }
+                val newSetIds = swap.setIds
+                if (swap.newPlannedExerciseId != null) {
+                    // Logged sets stay on the old row; the new lift is a new row, so reload the page.
+                    caches.putTemplate(newTemplateId, newTemplate)
+                    pages.invalidateCache(date)
+                    swapUndoEvent.trySend(
+                        SwapUndoPayload(
+                            date, plannedExerciseId, swap.newPlannedExerciseId,
+                            swap.removedSets, swap.originalTargetSets
+                        )
+                    )
+                    return@launch
                 }
 
                 state.update { s ->
@@ -416,6 +430,21 @@ internal class WorkoutSessionExercises(
                 Log.e(TAG, "confirmSwapFromLibrary DB sync failed", e)
                 pages.invalidateCache(date); state.update { it.copy(errorMessage = "Swap failed: ${e.localizedMessage}") }
             }
+        }
+    }
+
+    fun undoSwap(payload: SwapUndoPayload) {
+        scope.launch {
+            try {
+                loggingRepository.undoSwapKeepingLogged(
+                    payload.originalPlannedExerciseId, payload.newPlannedExerciseId,
+                    payload.removedSets, payload.originalTargetSets
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "undoSwap failed", e)
+                dbSyncError.trySend("Undo failed — the swap stands")
+            }
+            pages.invalidateCache(payload.date)
         }
     }
 

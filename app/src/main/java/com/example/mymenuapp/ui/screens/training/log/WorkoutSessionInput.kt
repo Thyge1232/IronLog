@@ -205,7 +205,9 @@ internal class WorkoutSessionInput(
             val set = exWithSets?.sets?.find { it.id == input.setId }
             val baseValue = if (input.currentValue.isEmpty()) {
                 when (input.type) {
+                    // Same chain as the row placeholder (ExerciseGridCard) and the logged weight.
                     AdjustType.WEIGHT -> set?.weight?.takeIf { it > 0.0 }
+                        ?: exWithSets?.suggestedWeight
                         ?: exWithSets?.exercise?.targetWeight ?: 0.0
 
                     AdjustType.REPS -> set?.reps?.toDouble()?.takeIf { it > 0.0 }

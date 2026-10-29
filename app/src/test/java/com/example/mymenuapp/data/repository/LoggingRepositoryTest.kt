@@ -649,6 +649,69 @@ class LoggingRepositoryTest {
     }
 
     @Test
+    fun `a swap after a logged set keeps the logged set and adds the new lift as a new row`() = runTest {
+        val current = plannedExercise().copy(id = 11L, order = 2, targetSets = 3)
+        val logged = manualSet(1, 100.0, 5, 8f).copy(id = 501L, plannedExerciseId = 11L)
+        val unlogged = logged.copy(id = 502L, setNumber = 2, isCompleted = false)
+        coEvery { workoutDao.getPlannedExerciseById(11L) } returns current
+        coEvery { workoutDao.getSetsForExerciseDirect(11L) } returns listOf(logged, unlogged)
+        coEvery { workoutDao.deleteSetById(any()) } just Runs
+        val updated = slot<PlannedExercise>()
+        coEvery { workoutDao.updatePlannedExercise(capture(updated)) } just Runs
+        val later = plannedExercise().copy(id = 12L, order = 3)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(current.workoutId) } returns
+            listOf(current, later)
+        coEvery { workoutDao.updateExerciseOrder(any(), any()) } just Runs
+        val inserted = slot<PlannedExercise>()
+        coEvery { workoutDao.insertExercise(capture(inserted)) } returns 77L
+        coEvery { workoutDao.insertSets(any()) } returns listOf(1L, 2L, 3L)
+
+        val result = repository.swapKeepingLogged(11L, 999L)
+
+        assertEquals(77L, result.newPlannedExerciseId)
+        assertEquals(listOf(unlogged), result.removedSets)
+        assertEquals(999L, inserted.captured.exerciseId)
+        assertEquals(3, inserted.captured.order)
+        assertEquals(1, updated.captured.targetSets)
+        coVerify { workoutDao.deleteSetById(502L) }
+        coVerify(exactly = 0) { workoutDao.deleteSetById(501L) }
+        coVerify { workoutDao.updateExerciseOrder(12L, 4) }
+        coVerify(exactly = 0) { workoutDao.deleteSetsByPlannedExercise(11L) }
+    }
+
+    @Test
+    fun `undoing a kept-logged swap drops the new row and restores the unlogged sets`() = runTest {
+        val removed = manualSet(2, 100.0, 5, 8f).copy(id = 502L, isCompleted = false)
+        coEvery { workoutDao.deleteSetsByPlannedExercise(77L) } just Runs
+        coEvery { workoutDao.deletePlannedExercise(77L) } just Runs
+        coEvery { workoutDao.insertSetRaw(any()) } returns 502L
+        coEvery { workoutDao.getPlannedExerciseById(11L) } returns plannedExercise().copy(id = 11L)
+        coEvery { workoutDao.updatePlannedExercise(any()) } just Runs
+
+        repository.undoSwapKeepingLogged(11L, 77L, listOf(removed), 3)
+
+        coVerify { workoutDao.deletePlannedExercise(77L) }
+        coVerify { workoutDao.insertSetRaw(removed) }
+        coVerify { workoutDao.updatePlannedExercise(match { it.targetSets == 3 }) }
+    }
+
+    @Test
+    fun `a swap with nothing logged is the in-place swap`() = runTest {
+        val current = plannedExercise().copy(id = 11L)
+        coEvery { workoutDao.getPlannedExerciseById(11L) } returns current
+        coEvery { workoutDao.getSetsForExerciseDirect(11L) } returns
+            listOf(manualSet(1, 0.0, 5, 8f).copy(isCompleted = false))
+        coEvery { workoutDao.deleteSetsByPlannedExercise(11L) } just Runs
+        coEvery { workoutDao.updatePlannedExercise(any()) } just Runs
+        coEvery { workoutDao.insertSets(any()) } returns listOf(1L, 2L, 3L)
+
+        val result = repository.swapKeepingLogged(11L, 999L)
+
+        assertNull(result.newPlannedExerciseId)
+        assertEquals(listOf(1L, 2L, 3L), result.setIds)
+    }
+
+    @Test
     fun `a swap that finds no row changes nothing`() = runTest {
         coEvery { workoutDao.getPlannedExerciseById(11L) } returns null
 

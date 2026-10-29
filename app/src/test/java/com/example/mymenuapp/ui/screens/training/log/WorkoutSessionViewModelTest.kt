@@ -355,6 +355,30 @@ class WorkoutSessionViewModelTest {
     }
 
     @Test
+    fun `an empty weight steps from the weight the row shows, not the slot target`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(testSet(id = 1000L, weight = 0.0)),
+                        suggestedWeight = 60.0
+                    )
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "")
+
+        viewModel.onContextAdd()
+
+        assertEquals("62.5", viewModel.activeInput.value!!.currentValue)
+    }
+
+    @Test
     fun `reps step by whole numbers and render without a decimal`() {
         viewModel.setActiveInput(1L, 10L, AdjustType.REPS, "8")
 
@@ -1384,8 +1408,8 @@ class WorkoutSessionViewModelTest {
         coEvery { trainingProgramRepository.getExercise(999L) } returns Exercise(
             id = 999L, name = "Incline Press", primaryMuscles = listOf(MuscleGroup.CHEST)
         )
-        coEvery { loggingRepository.swapExerciseInWorkout(100L, 999L) } returns
-                listOf(2001L, 2002L)
+        coEvery { loggingRepository.swapKeepingLogged(100L, 999L) } returns
+                LoggingRepository.SwapResult(null, listOf(2001L, 2002L), emptyList(), 0)
 
         viewModel.confirmSwapFromLibrary(plannedExerciseId = 100L, newTemplateId = 999L, date = day)
         settle()
