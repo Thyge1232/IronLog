@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +35,7 @@ import com.composables.icons.lucide.X
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.perform
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -113,11 +115,18 @@ fun DateStrip(
                     ) {
                         // Valgt = flade + 1dp SelectedOutline; ✓ kun for gennemførte pas (#64, #76).
                         // labelMedium er 650 i temaet (DESIGN.md:233), så "Today" bæres af farven
-                        // alene — en vægtgren her ville være identisk i begge ben.
+                        // alene. Gulv 10 dp uanset skala, så "Today" krymper i stedet for at klippe.
+                        val labelMax = MaterialTheme.typography.labelMedium.fontSize
                         Text(
                             text = if (isToday) "Today" else date.format(DATE_STRIP_DAY_FORMATTER),
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (isToday) scheme.primary else scheme.onSurfaceVariant
+                            color = if (isToday) scheme.primary else scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = ironLogScaleIndependentFloor(10f, labelMax),
+                                maxFontSize = labelMax
+                            )
                         )
                         Box(
                             contentAlignment = Alignment.Center,
