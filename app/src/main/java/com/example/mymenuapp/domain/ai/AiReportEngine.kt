@@ -153,6 +153,10 @@ class AiReportEngine @Inject constructor(
 
         /** Below this load the share rule cannot tell a warm-up from a working set. */
         const val WARMUP_MAX_BELOW_KG = 15.0
+
+        /** Replaces an empty log for a session that only logged warm-ups. */
+        const val NO_WORKING_SETS_LINE =
+            " > No working sets logged: warm-up sets only, so this session is not scored."
     }
 
     private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
@@ -330,20 +334,24 @@ class AiReportEngine @Inject constructor(
                         )
                     }
                 }
-                computeRpeAdherence(adherenceSamples)?.let { adh ->
-                    val devPart = adh.avgDeviation?.let { " · avg ${formatSignedRpeDev(it)} vs target" } ?: ""
-                    if (adh.rated == 0) {
-                        builder.appendLine(" > RPE adherence: no RPE logged (0/${adh.total} sets rated)")
-                    } else {
-                        // Two separate facts: how well the rated sets hit target, and how much
-                        // of the session was rated at all. Merging them made a logging gap look
-                        // like an execution failure.
-                        val coverage =
-                            if (adh.rated < adh.total) " · ${adh.rated}/${adh.total} sets rated" else ""
-                        builder.appendLine(
-                            " > RPE adherence: ${formatPercent(adh.percent)} on-target " +
-                                    "(${adh.onTarget}/${adh.rated} rated sets)$coverage$devPart"
-                        )
+                if (adherenceSamples.isEmpty()) {
+                    builder.appendLine(NO_WORKING_SETS_LINE)
+                } else {
+                    computeRpeAdherence(adherenceSamples)?.let { adh ->
+                        val devPart = adh.avgDeviation?.let { " · avg ${formatSignedRpeDev(it)} vs target" } ?: ""
+                        if (adh.rated == 0) {
+                            builder.appendLine(" > RPE adherence: no RPE logged (0/${adh.total} sets rated)")
+                        } else {
+                            // Two separate facts: how well the rated sets hit target, and how much
+                            // of the session was rated at all. Merging them made a logging gap look
+                            // like an execution failure.
+                            val coverage =
+                                if (adh.rated < adh.total) " · ${adh.rated}/${adh.total} sets rated" else ""
+                            builder.appendLine(
+                                " > RPE adherence: ${formatPercent(adh.percent)} on-target " +
+                                        "(${adh.onTarget}/${adh.rated} rated sets)$coverage$devPart"
+                            )
+                        }
                     }
                 }
                 w.exercises.forEach { ex ->
@@ -761,10 +769,14 @@ class AiReportEngine @Inject constructor(
                 .maxOfOrNull { it.weight } ?: 0.0
         }
 
-    /** The report's one definition of a logged set: the set log and DATA QUALITY both use it. */
-    private fun isLoggedSet(set: SetInput, exMax: Double): Boolean =
-        set.isCompleted &&
-            (set.weight >= exMax * WARMUP_SHARE_OF_MAX || set.weight == 0.0 || exMax < WARMUP_MAX_BELOW_KG)
+    /** The report's one definition of a logged set: the set log, DATA QUALITY and the CSV export use it. */
+    fun isLoggedSet(set: SetInput, exMax: Double): Boolean =
+        isLoggedSet(set.isCompleted, set.weight, exMax)
+
+    /** [isLoggedSet] for a joined export row, which is not a [SetInput]. */
+    fun isLoggedSet(isCompleted: Boolean, weight: Double, exMax: Double): Boolean =
+        isCompleted &&
+            (weight >= exMax * WARMUP_SHARE_OF_MAX || weight == 0.0 || exMax < WARMUP_MAX_BELOW_KG)
 
     private fun buildTrendFromWorkouts(
         workouts: List<WorkoutWithExercisesAndSetsManual>,

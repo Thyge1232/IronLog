@@ -298,6 +298,49 @@ class AiReportEngineTest {
     }
 
     @Test
+    fun `a session of warm-ups alone states that it has no working sets`() {
+        val prompt = engine.generatePrompt(
+            workouts = listOf(
+                workoutWith(
+                    date = LocalDate.parse("2026-07-14"),
+                    exerciseName = "Bench Press",
+                    strategyJson = null,
+                    preset = null,
+                    sets = listOf(loggedSet(1, 140.0, 5, 8.0f))
+                ),
+                workoutWith(
+                    date = LocalDate.parse("2026-07-21"),
+                    exerciseName = "Bench Press",
+                    strategyJson = null,
+                    preset = null,
+                    sets = listOf(
+                        loggedSet(1, 40.0, 5, 10.0f),
+                        loggedSet(2, 50.0, 5, 10.0f)
+                    )
+                )
+            ),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Program_CTX)),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        // A dated heading with nothing under it read as a session that lost its data; saying
+        // "warm-ups only" keeps the session visible without inventing work.
+        val lines = prompt.lineSequence().toList()
+        val lightHeader = lines.indexOf("## 2026-07-21")
+        assertTrue("the session must still be dated", lightHeader >= 0)
+        assertTrue(
+            lines[lightHeader + 1],
+            lines[lightHeader + 1].startsWith(" > No working sets logged")
+        )
+        assertEquals(
+            "a warm-up-only session must not print an exercise row",
+            1,
+            lines.count { it.startsWith("- Bench Press") }
+        )
+    }
+
+    @Test
     fun `a completed row the app generated counts in data quality too`() {
         val prompt = engine.generatePrompt(
             workouts = listOf(

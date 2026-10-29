@@ -275,6 +275,38 @@ class AiExportViewModelTest {
     }
 
     @Test
+    fun `accepting the dialog runs the blocked export exactly once`() {
+        buildViewModelWithPrompt(hasSeenAiDisclaimer = false)
+        collectEvents()
+        val prompt = viewModel.uiState.value.generatedPrompt
+
+        viewModel.onSharePromptClicked()
+        assertTrue("nothing is shared before consent", emitted.isEmpty())
+
+        viewModel.acceptPrivacy()
+
+        // Accepting is the tap: the CTA must not have to be pressed a second time.
+        assertEquals(1, emitted.filterIsInstance<ExportEvent.SharePrompt>().count { it.prompt == prompt })
+
+        // A double tap on Continue must not replay the stored export.
+        viewModel.acceptPrivacy()
+
+        assertEquals(1, emitted.filterIsInstance<ExportEvent.SharePrompt>().count { it.prompt == prompt })
+    }
+
+    @Test
+    fun `dismissing the dialog drops the blocked export, so later consent runs nothing`() {
+        buildViewModelWithPrompt(hasSeenAiDisclaimer = false)
+        collectEvents()
+
+        viewModel.onSharePromptClicked()
+        viewModel.dismissPrivacyDialog()
+        viewModel.acceptPrivacy()
+
+        assertTrue("a declined export must not fire when consent arrives later", emitted.isEmpty())
+    }
+
+    @Test
     fun `a previously accepted disclaimer is restored on startup, so the user is not asked twice`() {
         buildViewModel(hasSeenAiDisclaimer = true)
 
@@ -1241,6 +1273,63 @@ class AiExportCsvFileProviderTest {
         )
         // FileProvider-rod-opløsningen kan ikke måles i Robolectric (ingen rod matcher selv `path="."`);
         // delingen verificeres på telefonen, se plan-fase3-telefon §[UMÅLT].
+    }
+
+    @Test
+    fun `the CSV adherence matches the prompt for a set under the warm-up threshold`() {
+        // 40 kg is below 40% of the 140 kg top set, so the prompt drops it from the adherence.
+        // The CSV used to count it and printed 66% for the same session the prompt called 100%.
+        val engine = AiReportEngine(Json { ignoreUnknownKeys = true })
+        val bench = PlannedExercise(
+            id = 11L, exerciseId = 7L, workoutId = 100L, order = 0,
+            targetSets = 3, targetReps = 5, targetWeight = 140.0, targetRpe = 8.0f
+        )
+        coEvery { analyticsRepository.getCompletedWorkoutsAggregated(any(), any()) } returns listOf(
+            WorkoutAggregate(
+                workout = PlannedWorkout(
+                    id = 100L,
+                    scheduledDate = LocalDate.of(2026, 2, 20),
+                    programId = 1L,
+                    dayId = 1L,
+                    dayType = null,
+                    isCompleted = true
+                ),
+                exercises = listOf(
+                    ExerciseAggregate(
+                        bench,
+                        listOf(
+                            loggedSet.copy(setId = 1L, setNumber = 1, weight = 40.0, rpe = 10.0f, targetRpe = 8.0f),
+                            loggedSet.copy(setId = 2L, setNumber = 2, weight = 140.0, rpe = 8.0f, targetRpe = 8.0f),
+                            loggedSet.copy(setId = 3L, setNumber = 3, weight = 140.0, rpe = 8.0f, targetRpe = 8.0f)
+                        )
+                    )
+                )
+            )
+        )
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns
+            listOf(Exercise(id = 7L, name = "Bench Press"))
+        every { analyticsRepository.exportWorkoutDataFlow(any(), any(), any()) } returns flowOf(
+            listOf(
+                loggedSet.copy(setId = 1L, setNumber = 1, weight = 40.0, rpe = 10.0f, targetRpe = 8.0f),
+                loggedSet.copy(setId = 2L, setNumber = 2, weight = 140.0, rpe = 8.0f, targetRpe = 8.0f),
+                loggedSet.copy(setId = 3L, setNumber = 3, weight = 140.0, rpe = 8.0f, targetRpe = 8.0f)
+            )
+        )
+        viewModel = AiExportViewModel(
+            analyticsRepository, exerciseRepository, userPrefsRepository, engine,
+            trainingProgramRepository, loggingRepository, targetRepository, programDao,
+            workoutDao, db, SavedStateHandle(), context, testDispatcher, testDispatcher, timeSource
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onShareCsvClicked()
+
+        assertTrue(
+            viewModel.uiState.value.generatedPrompt,
+            viewModel.uiState.value.generatedPrompt.contains("100% on-target (2/2 rated sets)")
+        )
+        val csv = File(File(context.cacheDir, "exports"), "ironlog_export_latest.csv").readLines()
+        assertEquals("the same session must export the same figure", "100", csv[1].split(",")[11])
     }
 
     @Test

@@ -82,6 +82,8 @@ class AiExportViewModel @Inject constructor(
     private var generateJob: Job? = null
     private var lastImportUndo: AiImportUndo? = null
     private var presetExerciseIds: Set<Long>? = null
+    /** The export the lifter asked for before consenting; run once after the dialog is accepted. */
+    private var pendingPrivacyAction: (suspend () -> Unit)? = null
     // BUFFERED rather than a one-slot channel: the collector suspends in showSnackbar, so events
     // raised meanwhile would be dropped.
     private val _events = Channel<ExportEvent>(Channel.BUFFERED)
@@ -139,6 +141,7 @@ class AiExportViewModel @Inject constructor(
     // ----------------------------------------------------------------------
     private fun guardPrivacy(block: suspend () -> Unit) {
         if (!_uiState.value.hasAcceptedPrivacy) {
+            pendingPrivacyAction = block
             _uiState.update { it.copy(showPrivacyDialog = true) }
             return
         }
@@ -264,13 +267,29 @@ class AiExportViewModel @Inject constructor(
         val nameMap = exerciseRepository.getExercisesByIds(allBaseIds)
             .associate { it.id to it.displayName() }
 
+        val exMaxByExercise: Map<Long, Double> = allRows
+            .filter { it.setCompleted == true }
+            .mapNotNull { row ->
+                val baseId = row.baseExerciseId ?: row.exerciseId ?: return@mapNotNull null
+                baseId to (row.weight ?: 0.0)
+            }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, weights) -> weights.max() }
+
         val adherenceByWorkout: Map<Long, Int?> = allRows
             .groupBy { it.workoutId }
             .mapValues { (_, rows) ->
-                // Same two corrections as the prompt's adherence figure; back-offs are scored
+                // Same warm-up rule as the prompt's adherence figure; back-offs are scored
                 // against the back-off RPE, so this map must match `rpeAdherence`.
                 val samples = rows
-                    .filter { it.setCompleted == true && it.setId != null }
+                    .filter { row ->
+                        val baseId = row.baseExerciseId ?: row.exerciseId
+                        row.setId != null && promptEngine.isLoggedSet(
+                            isCompleted = row.setCompleted == true,
+                            weight = row.weight ?: 0.0,
+                            exMax = baseId?.let { exMaxByExercise[it] } ?: 0.0
+                        )
+                    }
                     .map { row ->
                         row.rpe to promptEngine.resolveSetTargetRpe(
                             row.progressionStrategyJson,
@@ -440,10 +459,13 @@ class AiExportViewModel @Inject constructor(
 
     fun acceptPrivacy() {
         _uiState.update { it.copy(hasAcceptedPrivacy = true, showPrivacyDialog = false) }
+        val pending = pendingPrivacyAction
+        pendingPrivacyAction = null
         viewModelScope.launch {
             userPrefsRepository.setHasSeenAiDisclaimer(true)
             // A prompt generated before consent was never cached; the copy follows the consent.
             writePromptToCache(_uiState.value.generatedPrompt)
+            pending?.invoke()
         }
     }
 
@@ -453,6 +475,7 @@ class AiExportViewModel @Inject constructor(
     }
 
     fun dismissPrivacyDialog() {
+        pendingPrivacyAction = null
         _uiState.update { it.copy(showPrivacyDialog = false) }
     }
 
