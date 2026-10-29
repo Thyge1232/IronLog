@@ -903,7 +903,9 @@ class WorkoutSessionViewModelTest {
         val start = wallClockAt("2026-06-15T23:59:00")
         clock.wallClock = start
         every { userPrefsRepository.getSessionStart() } returns flowOf(start to day)
-        viewModel = buildViewModel()
+        // Hung in the loader before the ViewModel exists: `init` preloads today() on the injected
+        // clock, which here IS the session day, and `preloadDates` never reloads a cached page.
+        // Handed over later, the cache would keep the empty page from that first preload.
         pageLoader.givePage(
             testPage(
                 day,
@@ -914,6 +916,15 @@ class WorkoutSessionViewModelTest {
                 )
             )
         )
+        viewModel = buildViewModel()
+        settle()
+        // Without the workout, finishWorkout returns at its page guard; without the set, at the
+        // "nothing to finish" guard — both before the repository call, with no hint in the failure.
+        assertEquals(
+            "the cached page must carry the set the session logs",
+            listOf(1000L),
+            viewModel.state.value.pageCache[day]?.exercises?.flatMap { it.sets }?.map { it.id }
+        )
         viewModel.preloadDates(setOf(day))
         settle()
 
@@ -921,6 +932,11 @@ class WorkoutSessionViewModelTest {
         clock.wallClock = wallClockAt("2026-06-16T00:29:00")
         viewModel.toggleSetCompleted(setId = 1000L, isCompleted = true, date = day)
         settle()
+        assertTrue(
+            "the toggle must land on the cached page, or finish sees no logged work",
+            viewModel.state.value.pageCache[day]?.exercises?.flatMap { it.sets }
+                ?.firstOrNull { it.id == 1000L }?.isCompleted == true
+        )
         viewModel.finishWorkout(day, sleep = 7, stress = 3, fatigueRating = 6f)
         settle()
 
