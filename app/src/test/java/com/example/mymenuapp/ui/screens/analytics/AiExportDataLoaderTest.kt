@@ -15,6 +15,7 @@ import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
+import com.example.mymenuapp.domain.RotationSession
 import com.example.mymenuapp.domain.ai.AiReportEngine
 import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.MetricType
@@ -128,6 +129,8 @@ class AiExportDataLoaderTest {
         trendPoints: List<Pair<LocalDate, Double>> = emptyList(),
         withProgram: Boolean = false,
         history: List<WorkoutAggregate> = emptyList(),
+        workoutDates: List<LocalDate>? = null,
+        sessions: List<RotationSession> = emptyList(),
     ): Loaded {
         var result: Loaded? = null
         runTest {
@@ -139,7 +142,7 @@ class AiExportDataLoaderTest {
             val from = firstArg<LocalDate>()
             val to = secondArg<LocalDate>()
             reportWindows += from to to
-            listOf(aggregate(to))
+            workoutDates?.filter { !it.isBefore(from) && !it.isAfter(to) }?.map { aggregate(it) } ?: listOf(aggregate(to))
         }
         // The DAO answers with the newest completed session for the day, whatever its date.
         val lastPlanned = history.maxByOrNull { it.workout.scheduledDate }?.exercises.orEmpty()
@@ -170,8 +173,10 @@ class AiExportDataLoaderTest {
                     flowOf(listOf(programDay))
             every { trainingProgramRepository.getDaysWithSlotsForProgram(program.id) } returns
                     flowOf(listOf(ProgramDao.WorkoutDayWithSlots(programDay, listOf(slot(100.0)))))
-            every { analyticsRepository.getCompletedSessionDays(program.id, any()) } returns
-                    flowOf(emptyList())
+            every { analyticsRepository.getCompletedSessionDays(program.id, any()) } answers {
+                val since = secondArg<LocalDate>()
+                flowOf(sessions.filter { !it.date.isBefore(since) })
+            }
             coEvery { loggingRepository.getNextScheduledDayId() } returns programDay.id
         }
 
@@ -323,5 +328,31 @@ class AiExportDataLoaderTest {
             loaded.frequencyWindow.first
         )
         assertEquals(DayOfWeek.MONDAY, loaded.frequencyWindow.first.dayOfWeek)
+    }
+
+    @Test
+    fun `a six-month export holds only the rotations inside the window`() {
+        val window = LocalDate.of(2026, 4, 29) to LocalDate.of(2026, 10, 29)
+        // One-day program: 1 training day + 7 rest = 8-day rotations, one session starts each.
+        val sessions = generateSequence(LocalDate.of(2026, 5, 2)) { it.plusDays(8) }
+            .takeWhile { !it.isAfter(window.second) }
+            .map { RotationSession(it, 0) }.toList()
+        // Three sessions in the first rotation, one in the second; all older than 120 days.
+        val workoutDates = listOf(
+            LocalDate.of(2026, 5, 2), LocalDate.of(2026, 5, 3),
+            LocalDate.of(2026, 5, 4), LocalDate.of(2026, 5, 10),
+        )
+        val loaded = load(
+            window, today = window.second, withProgram = true,
+            workoutDates = workoutDates, sessions = sessions,
+        )
+
+        // Before the fix the session lookup stopped 120 days back, the May dates had no
+        // rotation boundary, and every date became its own rolling row (4 here, 57 on the phone).
+        assertEquals(2, loaded.data.weeklyVolume.size)
+        assertTrue(loaded.data.weeklyVolume.values.all { it.label != null && it.windowDays == 8 })
+        val first = LocalDate.of(2026, 5, 2).toEpochDay().toInt()
+        val second = LocalDate.of(2026, 5, 10).toEpochDay().toInt()
+        assertEquals(setOf(first, second), loaded.data.weeklyVolume.keys)
     }
 }

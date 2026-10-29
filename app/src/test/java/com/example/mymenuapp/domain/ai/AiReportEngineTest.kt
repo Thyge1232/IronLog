@@ -1122,4 +1122,33 @@ class AiReportEngineTest {
                 .contains("3 sessions (Mon, Tue, Wed) – 4 rest days (in progress)")
         )
     }
+
+    @Test
+    fun `rotation count never exceeds the rotations the window spans`() {
+        val from = LocalDate.of(2026, 4, 29)
+        val to = LocalDate.of(2026, 10, 29)
+        fun rotation(start: LocalDate) = start.toEpochDay().toInt() to WeeklyVolumeData(
+            muscleVolumes = mapOf(MuscleGroup.CHEST to 4.0),
+            avgRpe = null,
+            label = "Rotation",
+            windowDays = 8
+        )
+        // Three rotations inside the window, plus 54 older ones that leaked in (57 rows in all).
+        val inside = (0L..2L).map { rotation(from.plusDays(10 + it * 8)) }
+        val outside = (1L..54L).map { rotation(from.minusDays(it * 3 + 10)) }
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Volume), dateRange = from to to),
+            activeProgram = null,
+            weeklyVolume = (inside + outside).toMap(),
+            muscleTargets = emptyMap(),
+            baselineTargets = emptyMap()
+        ).first
+
+        assertTrue(
+            "numerator must count window rotations only; was: " +
+                prompt.lines().first { it.contains("Rotations with logged sessions") },
+            prompt.contains("- Rotations with logged sessions: 3/23 (8-day rotations)")
+        )
+    }
 }
