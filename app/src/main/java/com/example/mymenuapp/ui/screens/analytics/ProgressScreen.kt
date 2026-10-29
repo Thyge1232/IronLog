@@ -485,7 +485,7 @@ private fun KeyLiftRowItem(row: KeyLiftRow) {
                 Text(
                     text = row.exerciseName,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight(650),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

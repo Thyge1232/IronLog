@@ -1,9 +1,13 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -11,9 +15,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.Exercise
@@ -30,6 +39,9 @@ import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.nav.FinishWorkoutBar
+import com.example.mymenuapp.nav.RestTimerBar
+import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.CustomNumpad
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.screens.training.log.ActiveInputTarget
@@ -51,7 +63,8 @@ import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
 /** #44-fit-gate: numpad'ens overkant skal ligge under tredje sæt-række, også med hviletimer-bar.
- *  NumpadOverlay er private i WorkoutCalendarScreen; her måles samme lag med den rigtige CustomNumpad. */
+ *  NumpadOverlay er private i WorkoutCalendarScreen; her måles samme lag med den rigtige CustomNumpad.
+ *  #90/K4: ved fontScale 1,5 og 2,0 måles den rigtige RestTimerBar, fordi 56.dp-antagelsen er for lav der. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
@@ -64,6 +77,7 @@ class NumpadFitTest {
 
     // The app embeds WorkoutSessionScreen between the top bar and the two bottom bars; the nav is
     // hidden while a card is expanded, so timer + finish + system inset consume the window bottom.
+    // Only the 1,3-goldens use these constants; 1,5/2,0 measure the composed bars instead.
     private val topBarHeight = 56.dp       // CompactIndustrialTopBar.kt:40
     private val timerBarHeight = 56.dp     // ScaffoldBars.kt RestTimerBar heightIn(min = 56.dp)
     private val finishBarHeight = 68.dp    // ScaffoldBars.kt FinishWorkoutBar (52 + 8 + 8)
@@ -209,6 +223,145 @@ class NumpadFitTest {
         }
     }
 
+    /** #90/K4: indholdet reserverer præcis den højde de rigtige bjælker måler, ikke 56.dp. */
+    private fun renderWithMeasuredBars(dark: Boolean) {
+        val activeInput = MutableStateFlow<ActiveInputTarget?>(null)
+        compose.setContent {
+            val input by activeInput.collectAsState()
+            val expandedStates = remember {
+                mutableStateMapOf<String, Boolean>().apply { put("ex_squat_1", true) }
+            }
+            var barsHeightPx by remember { mutableStateOf(0) }
+            val barsHeight = with(LocalDensity.current) { barsHeightPx.toDp() }
+            IronLogTheme(darkTheme = dark) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Box(Modifier.fillMaxSize()) {
+                        Column(Modifier.fillMaxSize()) {
+                            // The real top bar grows with the font scale; the 56.dp constant would
+                            // hand the content ~30dp it does not have at 2,0.
+                            CompactIndustrialTopBar(
+                                title = "Workout",
+                                subtitle = "Today · LOWER 1 - SQUAT"
+                            )
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .testTag("contentArea")
+                            ) {
+                                WorkoutSessionScreen(
+                                    pageState = pageState,
+                                    activeInputFlow = activeInput,
+                                    activeFocusTarget = null,
+                                    isToday = true,
+                                    onCellTap = { exerciseId, setId, type, value ->
+                                        activeInput.value = ActiveInputTarget(exerciseId, setId, type, value)
+                                    },
+                                    onEmptyAction = {},
+                                    onLogSet = { _, _ -> },
+                                    onUpdateSet = { _, _, _, _ -> },
+                                    onSwap = {},
+                                    onAddSet = {},
+                                    onDeleteSet = {},
+                                    onDeleteExercise = {},
+                                    onSaveNotes = { _, _ -> },
+                                    onReorder = {},
+                                    onAddExercise = {},
+                                    setsEditable = false,
+                                    expandedStates = expandedStates,
+                                    onGoToToday = {}
+                                )
+                                input?.let { active ->
+                                    CustomNumpad(
+                                        config = NumpadConfig(
+                                            decimalSeparatorEnabled = true,
+                                            contextStepAdd = "+2.5",
+                                            contextStepSub = "-2.5",
+                                            echoLabel = "KG",
+                                            echoValue = active.currentValue,
+                                            echoContext = "Squat · Set 3",
+                                            onKeyPress = {},
+                                            onBackspace = {},
+                                            onContextAdd = {},
+                                            onContextSub = {},
+                                            onNext = {},
+                                            onDone = {},
+                                            onCancel = {}
+                                        ),
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .testTag("numpad")
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(barsHeight))
+                        }
+                        Column(
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .onSizeChanged { barsHeightPx = it.height }
+                        ) {
+                            Box(Modifier.testTag("restTimerBar")) {
+                                RestTimerBar(
+                                    secondsRemaining = 102,
+                                    selectedDuration = 150,
+                                    onPresetSelected = {},
+                                    onAdd30 = {},
+                                    onSkip = {}
+                                )
+                            }
+                            Box(Modifier.testTag("finishBar")) {
+                                FinishWorkoutBar(
+                                    loggedSetCount = 1,
+                                    onFinish = {},
+                                    applyNavigationPadding = true
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Edit weight, currently 150").performClick()
+        compose.waitForIdle()
+    }
+
+    /** Numpad og timer skal begge ligge mellem topbaren og finish-baren uden at dække hinanden. */
+    private fun assertNumpadFitsBetweenBars() {
+        val content = compose.onNodeWithTag("contentArea").getUnclippedBoundsInRoot()
+        val numpad = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot()
+        val timerBar = compose.onNodeWithTag("restTimerBar").getUnclippedBoundsInRoot()
+        val finishBar = compose.onNodeWithTag("finishBar").getUnclippedBoundsInRoot()
+        val scale = compose.density.fontScale
+
+        // Wiring guards: the pad lives in the content area and the bars stack, so these two hold
+        // by construction. They catch a fixture that put the pad outside the content area.
+        assertTrue(
+            "numpad bund ${numpad.bottom.value}dp > timerbar top ${timerBar.top.value}dp",
+            numpad.bottom.value <= timerBar.top.value + 0.5f
+        )
+        assertTrue(
+            "timerbar bund ${timerBar.bottom.value}dp > finish-bar top ${finishBar.top.value}dp",
+            timerBar.bottom.value <= finishBar.top.value + 0.5f
+        )
+
+        // The measurement: one whole set row must stay above the pad. The band is content height
+        // minus the pad, so a taller RestTimerBar at 1,5/2,0 shrinks it and turns this red — the
+        // fixed 56.dp in the 1,3 fixture could not.
+        val freeBand = numpad.top - content.top
+        assertTrue(
+            "frit bånd over numpad ${freeBand.value}dp < sæt-rækkehøjde ${SetRowHeight.value}dp " +
+                "ved fontScale $scale (indhold ${content.height.value}dp, " +
+                "timerbar ${timerBar.height.value}dp, finish-bar ${finishBar.height.value}dp)",
+            freeBand.value + 0.5f >= SetRowHeight.value
+        )
+        assertTrue(
+            "RestTimerBar måler ${timerBar.height.value}dp ved fontScale $scale; " +
+                "testen skulle måle den hævede bar, ikke 56.dp",
+            timerBar.height.value > 56f
+        )
+    }
+
     private fun assertNumpadClearsThirdSet() {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val numpad = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot()
@@ -271,6 +424,20 @@ class NumpadFitTest {
         renderAndOpenNumpad(dark = true)
         compose.onRoot().captureRoboImage("src/test/screenshots/numpad-fit-640-dark.png")
         assertNumpadClearsThirdSet()
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.5f)
+    @Test
+    fun `numpad fits above the real timer bar at 1_5`() {
+        renderWithMeasuredBars(dark = false)
+        assertNumpadFitsBetweenBars()
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
+    @Test
+    fun `numpad fits above the real timer bar at 2_0`() {
+        renderWithMeasuredBars(dark = true)
+        assertNumpadFitsBetweenBars()
     }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)

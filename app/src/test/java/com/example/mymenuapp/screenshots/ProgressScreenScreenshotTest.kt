@@ -1,6 +1,7 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasScrollAction
@@ -12,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.ActualRepPr
@@ -185,6 +188,17 @@ class ProgressScreenScreenshotTest {
         captureScreenRoboImage("src/test/screenshots/$name.png")
     }
 
+    /** Én key lift med PR-badge og ingen PR-liste, så tavlens inline-badge er det eneste ekstra. */
+    private fun capturePrInline(name: String, dark: Boolean) {
+        val lift = uiState.keyLifts.first().copy(isPr = true)
+        capture(
+            name = name,
+            dark = dark,
+            state = uiState.copy(keyLifts = listOf(lift), recentPrs = emptyList()),
+            scrollTo = "Key lifts"
+        )
+    }
+
     @Composable
     private fun BodyweightSample() {
         LogBodyweightSheet(
@@ -219,6 +233,14 @@ class ProgressScreenScreenshotTest {
     @Test
     fun `progress empty dark`() =
         capture("progress-screen-empty-dark", dark = true, state = emptyState)
+
+    @Test
+    fun `progress key lift PR inline light`() =
+        capturePrInline("progress-key-lift-pr-light", dark = false)
+
+    @Test
+    fun `progress key lift PR inline dark`() =
+        capturePrInline("progress-key-lift-pr-dark", dark = true)
 
     @Test
     fun `a failed load offers a retry instead of the empty state`() {
@@ -359,6 +381,23 @@ class ProgressScreenScreenshotTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
 
         compose.onNodeWithContentDescription("Personal record").assertDoesNotExist()
+    }
+
+    @Test
+    fun `progress key lift name uses the tavle weight 650`() {
+        val lift = uiState.keyLifts.first().copy(isPr = true)
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                Content(uiState.copy(keyLifts = listOf(lift), recentPrs = emptyList()))
+            }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText("Bench Press", useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsActions.GetTextLayoutResult].action!!.invoke(layouts)
+
+        assertEquals(FontWeight(650), layouts.first().layoutInput.style.fontWeight)
     }
 
     @Test
