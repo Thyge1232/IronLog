@@ -64,3 +64,18 @@ internal fun ProgressionPreset.tagLabel(): String = when (this) {
     ProgressionPreset.DOUBLE_PROGRESSION -> "Double progression"
 }
 
+
+/** The picker shows four choices (#94.3); the enum and stored names keep all six. */
+internal val PICKER_PRESETS = listOf(
+    ProgressionPreset.BLOCK_DEFAULT,
+    ProgressionPreset.DOUBLE_PROGRESSION,
+    ProgressionPreset.NONE,
+    ProgressionPreset.CUSTOM,
+)
+
+/** HIT and Straight sets are shortcuts inside Custom, not choices of their own. */
+internal val CUSTOM_SHORTCUT_PRESETS = listOf(ProgressionPreset.HIT_STANDARD, ProgressionPreset.STRAIGHT_SETS)
+
+/** Which of the four picker rows a stored preset lights up. */
+internal fun ProgressionPreset.pickerChoice(): ProgressionPreset =
+    if (this in CUSTOM_SHORTCUT_PRESETS) ProgressionPreset.CUSTOM else this

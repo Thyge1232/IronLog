@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.ui.components.formatWeightInput
 import java.util.Locale
@@ -9,12 +10,14 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 
 /** The slice of [ProgramBuilderViewModel] the extracted helpers call back into. */
 internal interface ProgramBuilderEditHost {
     fun pushUndo()
     fun finalizeUndo()
     fun triggerAutoSave()
+    fun notify(message: String, withUndo: Boolean = false)
     fun updateExerciseSlot(
         dayId: Long,
         slotId: Long,
@@ -29,6 +32,7 @@ internal class ProgramBuilderNumpad(
     private val pendingRpeCustom: MutableStateFlow<PendingRpeCustom?>,
     private val invalidInputEvent: MutableSharedFlow<Unit>,
     private val scope: CoroutineScope,
+    private val json: Json,
     private val host: ProgramBuilderEditHost,
 ) {
     private var bufferedRpeStep = 0
@@ -48,8 +52,12 @@ internal class ProgramBuilderNumpad(
     private fun isBlockSynced(dayId: Long, slotId: Long): Boolean {
         val preset = uiState.value.days.firstOrNull { it.id == dayId }
             ?.exercises?.firstOrNull { it.id == slotId }?.progressionPreset ?: return false
-        return preset == ProgressionPreset.BLOCK_DEFAULT || preset == ProgressionPreset.HIT_STANDARD
+        return preset == ProgressionPreset.BLOCK_DEFAULT   // HIT is a fixed scheme, not block-synced (#93.3)
     }
+
+    /** Same test as the card: a back-off strategy owns the Sets cell, so it is not editable. */
+    private fun isSetsLocked(slot: ExerciseSlotDraft): Boolean =
+        ProgressionEngine.producesBackoffs(parseStrategy(json, slot.progressionStrategyJson))
 
     /** Custom RPE detaches the slot from the block, so it is a confirmed choice (#76). */
     fun confirmRpeCustom() {
@@ -149,40 +157,29 @@ internal class ProgramBuilderNumpad(
     fun onNumpadNext() {
         val current = uiState.value.activeInput ?: return
         host.pushUndo()
-        val fields = listOf(SlotField.SETS, SlotField.WEIGHT, SlotField.REPS, SlotField.RPE)
-        if (current.field == SlotField.RPE) {
-            val day = uiState.value.days.firstOrNull { it.id == current.dayId }
-            val exercises = day?.exercises.orEmpty()
-            val currentIndex = exercises.indexOfFirst { it.id == current.slotId }
-            if (currentIndex != -1 && currentIndex + 1 < exercises.size) {
-                val nextSlot = exercises[currentIndex + 1]
-                uiState.update {
-                    it.copy(
-                        activeInput = ActiveInputTarget(
-                            dayId = current.dayId,
-                            slotId = nextSlot.id,
-                            field = SlotField.SETS,
-                            isFirstKeystroke = true
-                        )
-                    )
-                }
-            } else {
-                onNumpadDone()
+        val order = listOf(SlotField.SETS, SlotField.REPS, SlotField.WEIGHT, SlotField.RPE)
+        val nextIndex = order.indexOf(current.field) + 1
+        if (nextIndex in order.indices) {
+            val next = order[nextIndex]
+            if (next == SlotField.RPE && isBlockSynced(current.dayId, current.slotId)) {
+                bufferedRpeStep = 0
+                pendingRpeCustom.value = PendingRpeCustom(current.dayId, current.slotId, opensInput = true)
+                uiState.update { it.copy(activeInput = null) }
+                return
             }
-        } else {
-            val nextIndex = fields.indexOf(current.field) + 1
-            if (nextIndex in fields.indices) {
-                uiState.update {
-                    it.copy(
-                        activeInput = current.copy(
-                            field = fields[nextIndex],
-                            isFirstKeystroke = true
-                        )
-                    )
-                }
-            } else {
-                onNumpadDone()
-            }
+            uiState.update { it.copy(activeInput = current.copy(field = next, isFirstKeystroke = true)) }
+            return
+        }
+        val exercises = uiState.value.days.firstOrNull { it.id == current.dayId }?.exercises.orEmpty()
+        val currentIndex = exercises.indexOfFirst { it.id == current.slotId }
+        val nextSlot = if (currentIndex == -1) null else exercises.getOrNull(currentIndex + 1)
+        if (nextSlot == null) {
+            onNumpadDone()
+            return
+        }
+        val first = if (isSetsLocked(nextSlot)) SlotField.REPS else SlotField.SETS
+        uiState.update {
+            it.copy(activeInput = ActiveInputTarget(current.dayId, nextSlot.id, first, isFirstKeystroke = true))
         }
     }
 

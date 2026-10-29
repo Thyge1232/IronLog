@@ -112,6 +112,9 @@ class ProgramBuilderViewModel @Inject constructor(
         override fun pushUndo() = this@ProgramBuilderViewModel.pushUndo()
         override fun finalizeUndo() = this@ProgramBuilderViewModel.finalizeUndo()
         override fun triggerAutoSave() = this@ProgramBuilderViewModel.triggerAutoSave()
+        override fun notify(message: String, withUndo: Boolean) {
+            viewModelScope.launch { _snackbarEvent.emit(BuilderSnackbar(message, withUndo = withUndo)) }
+        }
         override fun updateExerciseSlot(
             dayId: Long,
             slotId: Long,
@@ -119,7 +122,7 @@ class ProgramBuilderViewModel @Inject constructor(
             update: (ExerciseSlotDraft) -> ExerciseSlotDraft
         ) = this@ProgramBuilderViewModel.updateExerciseSlot(dayId, slotId, autoSave, update)
     }
-    private val numpad = ProgramBuilderNumpad(_uiState, _pendingRpeCustom, _invalidInputEvent, viewModelScope, editHost)
+    private val numpad = ProgramBuilderNumpad(_uiState, _pendingRpeCustom, _invalidInputEvent, viewModelScope, json, editHost)
     private val presets = ProgramBuilderPresets(_uiState, json, editHost)
     private val saver = ProgramBuilderSaver(json, repository, _uiState)
 
@@ -229,7 +232,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 currentWeek = snap.currentWeek,
                 progressionScheme = snap.progressionScheme,
                 restDaysPerRotation = snap.restDaysPerRotation,
-                activeInput = null, isDirty = true, canSave = evaluateCanSave(snap.programName)
+                activeInput = null, isDirty = true, canSave = evaluateCanSave(snap.programName, snap.days)
             )
         }
         // Undo must persist, or the pre-undo autosave stands on disk.
@@ -367,7 +370,13 @@ class ProgramBuilderViewModel @Inject constructor(
     }
 
     // ─── AUTO-SAVE ──────────────────────────────────────────────────────────
+    /** Adding the first exercise makes an unnamed program worth keeping. */
+    private fun refreshCanSave() {
+        _uiState.update { it.copy(canSave = evaluateCanSave(it.programName, it.days)) }
+    }
+
     private fun triggerAutoSave() {
+        refreshCanSave()
         if (!_uiState.value.canSave || programDeletedDuringEdit) return
 
         autoSaveJob?.cancel()
@@ -458,7 +467,7 @@ class ProgramBuilderViewModel @Inject constructor(
                         draftProgramId = if (program.isDraft) programId else null,
                         isLoading = false,
                         isDirty = false,
-                        canSave = evaluateCanSave(program.name),
+                        canSave = evaluateCanSave(program.name, dayDrafts),
                         lastSavedText = if (program.isDraft) "Draft loaded" else "",
                         originalIsActive = program.isActive,
                         restDaysPerRotation = program.restDaysPerRotation,
@@ -509,7 +518,7 @@ class ProgramBuilderViewModel @Inject constructor(
             it.copy(
                 programName = newName,
                 isDirty = true,
-                canSave = evaluateCanSave(newName)
+                canSave = evaluateCanSave(newName, it.days)
             )
         }
         triggerAutoSave()
@@ -532,7 +541,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 days = updatedDays,
                 expandedDayId = newDay.id,
                 isDirty = true,
-                canSave = evaluateCanSave(state.programName)
+                canSave = evaluateCanSave(state.programName, updatedDays)
             )
         }
         triggerAutoSave()
@@ -547,7 +556,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 days = updatedDays,
                 expandedDayId = if (state.expandedDayId == dayId) null else state.expandedDayId,
                 isDirty = true,
-                canSave = evaluateCanSave(state.programName)
+                canSave = evaluateCanSave(state.programName, updatedDays)
             )
         }
         viewModelScope.launch {
@@ -651,6 +660,7 @@ class ProgramBuilderViewModel @Inject constructor(
 
     /** Autosave already persists every edit; this retries a failed write and reports it. */
     fun saveProgramFinal() {
+        refreshCanSave()
         if (!_uiState.value.canSave) return
         if (programDeletedDuringEdit) {
             reportProgramDeleted()
@@ -674,6 +684,7 @@ class ProgramBuilderViewModel @Inject constructor(
     fun flushPendingSave() {
         if (autoSaveJob?.isActive != true) return
         autoSaveJob?.cancel()
+        refreshCanSave()
         if (!_uiState.value.canSave || programDeletedDuringEdit) return
         viewModelScope.launch {
             runCatching { performSave() }
@@ -719,6 +730,13 @@ class ProgramBuilderViewModel @Inject constructor(
                 .firstOrNull { it.id == dayId }
                 ?.exercises?.firstOrNull { it.id == slotId }
                 ?.let { isBackoffSlot(json, it, config) } == true
+            val preset = _uiState.value.days.firstOrNull { it.id == dayId }
+                ?.exercises?.firstOrNull { it.id == slotId }?.progressionPreset
+            if (supplierStepperEditsBackoffs && preset != ProgressionPreset.CUSTOM) {
+                viewModelScope.launch {
+                    _snackbarEvent.emit(BuilderSnackbar("Editing back-offs makes this exercise Custom"))
+                }
+            }
         }
         updateExerciseSlot(dayId, slotId) { slot ->
             if (supplierStepperEditsBackoffs) slot.withBackoffCount(json, clamped, config)

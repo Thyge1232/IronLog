@@ -1427,32 +1427,154 @@ class ProgramBuilderViewModelTest {
         assertEquals(12, vm.uiState.value.muscleGroupTargets[MuscleGroup.BACK])
     }
 
+    // ── unnamed programs, presets in the picker, notes ──────────────
+
+    @Test
+    fun `an unnamed program with an exercise can be saved and is stored as Untitled program`() = runTest(testDispatcher) {
+        val saved = mutableListOf<ProgramTemplate>()
+        coEvery { programRepository.saveFullProgram(capture(saved), any()) } coAnswers {
+            val days: List<Pair<*, *>> = secondArg()
+            42L to days.map { 100L to listOf(200L) }
+        }
+        addBlockDefaultExercise()
+        assertTrue(viewModel.uiState.value.canSave)
+
+        viewModel.onSave()
+        advanceUntilIdle()
+
+        assertEquals(UNTITLED_PROGRAM_NAME, saved.last().name)
+    }
+
+    @Test
+    fun `an unnamed program with only an empty day is still not saveable`() {
+        viewModel.addDay()
+        assertFalse(viewModel.uiState.value.canSave)
+    }
+
+    @Test
+    fun `the picker offers four presets and HIT and Straight sets light up Custom`() {
+        assertEquals(
+            listOf(
+                ProgressionPreset.BLOCK_DEFAULT, ProgressionPreset.DOUBLE_PROGRESSION,
+                ProgressionPreset.NONE, ProgressionPreset.CUSTOM
+            ),
+            PICKER_PRESETS
+        )
+        assertEquals(ProgressionPreset.CUSTOM, ProgressionPreset.HIT_STANDARD.pickerChoice())
+        assertEquals(ProgressionPreset.CUSTOM, ProgressionPreset.STRAIGHT_SETS.pickerChoice())
+        assertEquals(ProgressionPreset.NONE, ProgressionPreset.NONE.pickerChoice())
+        assertEquals(6, ProgressionPreset.entries.size) // stored names stay untouched (#94.3)
+    }
+
+    @Test
+    fun `advancing the week says so and offers undo`() = runTest(testDispatcher) {
+        addBlockDefaultExercise()
+        val events = mutableListOf<BuilderSnackbar>()
+        backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
+
+        viewModel.advancePeriodization()
+        runCurrent()
+
+        assertTrue(events.any { it.withUndo && it.message.startsWith("Advanced to") })
+    }
+
+    @Test
+    fun `stepping the sets of a block slot warns that back-offs make it custom`() = runTest(testDispatcher) {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        val events = mutableListOf<BuilderSnackbar>()
+        backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
+
+        viewModel.updateSlotSets(dayId, slotId, 3)
+        runCurrent()
+
+        assertTrue(events.any { it.message.contains("makes this exercise Custom") })
+    }
+
     // ── numpad next navigation ──────────────────────────────────────
 
     @Test
-    fun `onNumpadNext advances through SETS to WEIGHT to REPS to RPE within same slot`() {
-        addBlockDefaultExercise()
-        val dayId = viewModel.uiState.value.days.first().id
+    fun `onNumpadNext advances SETS to REPS to WEIGHT to RPE within same slot`() {
+        val dayId = addBlockDefaultExercise()
         val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
 
         viewModel.onCellTapped(dayId, slotId, SlotField.SETS)
         assertEquals(SlotField.SETS, viewModel.uiState.value.activeInput?.field)
 
-        viewModel.onNumpadNext()
-        assertEquals(SlotField.WEIGHT, viewModel.uiState.value.activeInput?.field)
-        assertEquals(slotId, viewModel.uiState.value.activeInput?.slotId)
-
-        viewModel.onNumpadNext()
-        assertEquals(SlotField.REPS, viewModel.uiState.value.activeInput?.field)
-        assertEquals(slotId, viewModel.uiState.value.activeInput?.slotId)
-
-        viewModel.onNumpadNext()
-        assertEquals(SlotField.RPE, viewModel.uiState.value.activeInput?.field)
+        // The card lists Sets, Reps, kg, RPE; Next follows the same order (R6:LOGIC-011a).
+        val seen = (1..3).map {
+            viewModel.onNumpadNext()
+            viewModel.uiState.value.activeInput?.field
+        }
+        assertEquals(listOf(SlotField.REPS, SlotField.WEIGHT, SlotField.RPE), seen)
         assertEquals(slotId, viewModel.uiState.value.activeInput?.slotId)
     }
 
     @Test
-    fun `onNumpadNext on RPE jumps to SETS of next exercise on same day`() {
+    fun `onNumpadNext into RPE of a block-synced slot asks before it goes custom`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        viewModel.onCellTapped(dayId, slotId, SlotField.WEIGHT)
+
+        viewModel.onNumpadNext()
+
+        assertNull(viewModel.uiState.value.activeInput)
+        assertEquals(PendingRpeCustom(dayId, slotId, opensInput = true), viewModel.pendingRpeCustom.value)
+        assertEquals(
+            ProgressionPreset.BLOCK_DEFAULT,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+        viewModel.confirmRpeCustom()
+        assertEquals(SlotField.RPE, viewModel.uiState.value.activeInput?.field)
+    }
+
+    @Test
+    fun `HIT is a fixed scheme so its RPE cell opens without asking`() {
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        viewModel.applyPreset(dayId, slotId, ProgressionPreset.HIT_STANDARD)
+
+        viewModel.onCellTapped(dayId, slotId, SlotField.RPE)
+
+        assertNull(viewModel.pendingRpeCustom.value)
+        assertEquals(SlotField.RPE, viewModel.uiState.value.activeInput?.field)
+        assertEquals(
+            ProgressionPreset.HIT_STANDARD,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+    }
+
+    @Test
+    fun `onNumpadNext into the next slot skips Sets when back-offs own it`() {
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 7L, name = "Bench Press", primaryMuscles = listOf(MuscleGroup.CHEST)),
+            Exercise(id = 8L, name = "Incline Press", primaryMuscles = listOf(MuscleGroup.CHEST)),
+            Exercise(id = 9L, name = "Fly", primaryMuscles = listOf(MuscleGroup.CHEST))
+        )
+        viewModel.addDay()
+        val dayId = viewModel.uiState.value.days.first().id
+        viewModel.onExercisesBatchSelected(dayId, listOf(7L, 8L, 9L))
+        val slots = viewModel.uiState.value.days.first().exercises
+        viewModel.applyPreset(dayId, slots[0].id, ProgressionPreset.STRAIGHT_SETS)
+        viewModel.applyPreset(dayId, slots[2].id, ProgressionPreset.STRAIGHT_SETS)
+
+        viewModel.onCellTapped(dayId, slots[0].id, SlotField.RPE)
+        viewModel.onNumpadNext()
+        // Slot 1 is block-synced with back-offs: Sets is locked, so input starts on Reps.
+        assertEquals(slots[1].id, viewModel.uiState.value.activeInput?.slotId)
+        assertEquals(SlotField.REPS, viewModel.uiState.value.activeInput?.field)
+
+        viewModel.onCellTapped(dayId, slots[1].id, SlotField.RPE)
+        viewModel.confirmRpeCustom()
+        viewModel.onNumpadNext()
+        // Slot 2 is straight sets: Sets is editable and comes first.
+        assertEquals(slots[2].id, viewModel.uiState.value.activeInput?.slotId)
+        assertEquals(SlotField.SETS, viewModel.uiState.value.activeInput?.field)
+    }
+
+    @Test
+    fun `onNumpadNext on RPE jumps to the first editable field of the next exercise`() {
         coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
             Exercise(id = 7L, name = "Bench Press", primaryMuscles = listOf(MuscleGroup.CHEST)),
             Exercise(id = 8L, name = "Incline Dumbbell Press", primaryMuscles = listOf(MuscleGroup.CHEST))
@@ -1473,7 +1595,7 @@ class ProgramBuilderViewModelTest {
 
         val active = viewModel.uiState.value.activeInput
         assertEquals(secondSlotId, active?.slotId)
-        assertEquals(SlotField.SETS, active?.field)
+        assertEquals(SlotField.REPS, active?.field) // Sets is locked by the block back-offs
         assertTrue(active?.isFirstKeystroke == true)
     }
 
