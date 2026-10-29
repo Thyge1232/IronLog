@@ -47,7 +47,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.data.repository.ThemeMode
-import com.example.mymenuapp.ui.components.IronLogScreenHeader
+import com.example.mymenuapp.ui.components.IronLogRootHeader
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.screens.backup.backupAgeLabel
@@ -77,7 +77,7 @@ fun SettingsScreen(
     val haptic = LocalHapticFeedback.current
 
     Column(modifier = modifier.fillMaxSize()) {
-        IronLogScreenHeader(
+        IronLogRootHeader(
             title = "Settings",
             titleStyle = MaterialTheme.typography.headlineMedium,
             onBack = onBack

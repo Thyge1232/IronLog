@@ -4,7 +4,6 @@ import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.CaseSensitive
-import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
@@ -79,7 +78,7 @@ import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogExtendedFab
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.IronLogScreenHeader
+import com.example.mymenuapp.ui.components.IronLogRootHeader
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.ProgramListSkeleton
@@ -232,9 +231,9 @@ fun TrainingProgramListScreen(
             }
         },
         topBar = {
-            IronLogScreenHeader(
+            IronLogRootHeader(
                 title = "Program",
-                actions = { ProgramSettingsMenu(onOpenSettings = onOpenSettings) }
+                onOpenSettings = onOpenSettings
             )
         },
         floatingActionButton = {
@@ -332,31 +331,6 @@ fun TrainingProgramListScreen(
                     )
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ProgramSettingsMenu(onOpenSettings: () -> Unit) {
-    var showMenu by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { showMenu = true }, modifier = Modifier.size(48.dp)) {
-            Icon(
-                Icons.Default.MoreVert,
-                contentDescription = "More options",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        IronLogOverflowMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-            DropdownMenuItem(
-                text = { Text("Settings") },
-                leadingIcon = { Icon(Lucide.Settings, contentDescription = null) },
-                onClick = {
-                    showMenu = false
-                    onOpenSettings()
-                }
-            )
         }
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -204,6 +205,14 @@ class ExerciseLibraryScreenshotTest {
 
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(1)
         compose.onAllNodesWithTag(ExerciseLibraryChipRowTag).assertCountEquals(1)
+    }
+
+    // R5:DS-002: Settings-indgangen er den samme gear-knap på alle faner.
+    @Test
+    fun `exercise library root tab exposes the shared Settings action`() {
+        render(dark = false)
+
+        compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)

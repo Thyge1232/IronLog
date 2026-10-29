@@ -278,6 +278,16 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithText("Ask the coach", substring = true).assertDoesNotExist()
     }
 
+    // R5:DS-002: Settings-indgangen er den samme gear-knap på alle faner.
+    @Test
+    fun `progress root tab exposes the shared Settings action`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(emptyState) }
+        }
+        compose.onNodeWithContentDescription("Settings").assertExists()
+        compose.onAllNodesWithContentDescription("More options").assertCountEquals(0)
+    }
+
     @Test
     fun `empty screen opens the weigh-in sheet`() {
         var requested = false

@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Settings
 import com.example.mymenuapp.ui.theme.ScreenPadding
 
 /** Fælles skærmhoved: titel, luft og tilbage-knap; handlinger leveres af skærmen. */
@@ -60,5 +61,39 @@ fun IronLogScreenHeader(
             modifier = Modifier.weight(1f).semantics { heading() }
         )
         actions()
+    }
+}
+
+/** Fanernes rod-header: titlen og Settings-knappen sidder samme sted på alle faner. */
+@Composable
+fun IronLogRootHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    titleStyle: TextStyle = MaterialTheme.typography.displaySmall,
+    onBack: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null
+) {
+    IronLogScreenHeader(
+        title = title,
+        modifier = modifier,
+        titleStyle = titleStyle,
+        onBack = onBack
+    ) {
+        if (onOpenSettings != null) {
+            SettingsTopBarAction(onClick = onOpenSettings)
+        }
+    }
+}
+
+/** Den ene Settings-indgang: samme ikon, størrelse og contentDescription på alle rodskærme. */
+@Composable
+internal fun SettingsTopBarAction(onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Icon(
+            Lucide.Settings,
+            contentDescription = "Settings",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp)
+        )
     }
 }
