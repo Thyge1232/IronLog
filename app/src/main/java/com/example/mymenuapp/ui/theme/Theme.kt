@@ -402,9 +402,6 @@ val SignalAmberOnTint: Color
 val SignalRedOnTint: Color
     @Composable get() = MaterialTheme.colorScheme.onErrorContainer
 
-val SelectionBlueOnTint: Color
-    @Composable get() = MaterialTheme.colorScheme.onPrimaryContainer
-
 @Composable
 fun blockAccent(block: BlockType): Color = when (block) {
     BlockType.ACCUMULATION -> MaterialTheme.colorScheme.primaryContainer

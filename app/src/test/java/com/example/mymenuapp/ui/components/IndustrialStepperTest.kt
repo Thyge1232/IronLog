@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -250,9 +251,11 @@ class IndustrialStepperTest {
     }
 
     @Test
-    fun `deaktiveret knap har ingen klik-handling`() {
+    fun `deaktiveret knap har ingen klik-handling og melder deaktiveret`() {
         showStepperCard(increaseEnabled = false)
-        compose.onNodeWithContentDescription("Increase Step").assertHasNoClickAction()
+        compose.onNodeWithContentDescription("Increase Step")
+            .assertHasNoClickAction()
+            .assertIsNotEnabled()
     }
 }
 
