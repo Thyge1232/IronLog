@@ -402,7 +402,7 @@ class ExerciseLibraryViewModelTest {
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
 
-        // 100 kg x 3 @9 = 109.1; the latest back-off set alone would read 96.0.
+        // 100 kg x 3 @9 = 109.1; the old lastWeight/lastReps path (80 x 5, no RPE) reads 90.0.
         assertEquals(109.1, viewModel.uiState.value.e1RmByExerciseId[1L]!!, 0.05)
     }
 
@@ -417,8 +417,23 @@ class ExerciseLibraryViewModelTest {
         backgroundScope.launch { viewModel.uiState.collect {} }
         advanceUntilIdle()
 
-        // 100 kg x 5 @9.5 = 100 / (1.0278 - 0.0278 * 5.5) = 114.3; ignoring RPE would read 120.0.
+        // 100 kg x 5 @9.5 = 100 / (1.0278 - 0.0278 * 5.5) = 114.3; a missing RPE (DEFAULT_RPE 8) reads 120.0.
         assertEquals(114.3, viewModel.uiState.value.e1RmByExerciseId[1L]!!, 0.05)
+    }
+
+    @Test
+    fun `a set without rpe is scored as a working set, not a max effort`() = runTest(testDispatcher) {
+        setUp(
+            exercises = listOf(meta(1L, "Bench Press")),
+            rawSets = listOf(
+                RawPrSet(1L, "Bench Press", weight = 100.0, reps = 5, rpe = null, date = LocalDate.of(2026, 10, 27))
+            )
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        // 100 kg x 5 with no RPE = DEFAULT_RPE 8 -> 5 + 2 effective reps = 120.0; a max effort reads 112.5.
+        assertEquals(120.0, viewModel.uiState.value.e1RmByExerciseId[1L]!!, 0.05)
     }
 
     @Test
