@@ -133,7 +133,9 @@ data class ScaffoldUiState(
     /** PSM-12: the report covers the page; `setEditCompletedSession(true)` does not clear this. */
     val isSessionFinished: Boolean = false,
     /** Owner #35: an expanded card hides the bottom bar, date strip and muscle bar. */
-    val isExerciseCardExpanded: Boolean = false
+    val isExerciseCardExpanded: Boolean = false,
+    /** #92e: numpaden dækker bunden; afslut-baren skjules. */
+    val isNumpadOpen: Boolean = false
 ) {
     /** PSM-12 (A): no session-editing action while the report is up; asserted by JVM test. */
     val canEditSets: Boolean get() = isCurrentPageCompleted && !isSessionFinished

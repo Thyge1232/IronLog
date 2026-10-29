@@ -151,6 +151,9 @@ class WorkoutSessionViewModel @Inject constructor(
             .toLocalDate()
 
 
+    private val _activeInput = MutableStateFlow<ActiveInputTarget?>(null)
+    val activeInput: StateFlow<ActiveInputTarget?> = _activeInput.asStateFlow()
+
     private val _exerciseCardExpanded = MutableStateFlow(false)
 
     // Third stream, so editing changes re-emit the scaffold state.
@@ -163,8 +166,10 @@ class WorkoutSessionViewModel @Inject constructor(
             _state.map { it.isEditingCompletedSession to it.isSessionFinished }
                 .distinctUntilChanged(),
             _reactiveToday,
-            _exerciseCardExpanded
-        ) { currentPageDate, (cache, periodization), (editing, finished), today, expanded ->
+            combine(_exerciseCardExpanded, _activeInput.map { it != null }.distinctUntilChanged()) { expanded, numpad ->
+                expanded to numpad
+            }
+        ) { currentPageDate, (cache, periodization), (editing, finished), today, (expanded, numpadOpen) ->
             val page = cache[currentPageDate]
             ScaffoldUiState(
                 hasActiveWorkout = page != null && page.workout != null &&
@@ -178,7 +183,8 @@ class WorkoutSessionViewModel @Inject constructor(
                 currentPageIsToday = currentPageDate == today,
                 // Top bar reads the page's own dayType: today's session is not completed yet.
                 currentPageDayType = page?.workout?.dayType,
-                isExerciseCardExpanded = expanded
+                isExerciseCardExpanded = expanded,
+                isNumpadOpen = numpadOpen
             )
         }.distinctUntilChanged().stateIn(
             scope = viewModelScope,
@@ -273,9 +279,6 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     val state: StateFlow<WorkoutSessionState> = _state.asStateFlow()
-
-    private val _activeInput = MutableStateFlow<ActiveInputTarget?>(null)
-    val activeInput: StateFlow<ActiveInputTarget?> = _activeInput.asStateFlow()
 
     private val toggleMutex = Mutex()
 
