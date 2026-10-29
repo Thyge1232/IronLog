@@ -122,11 +122,9 @@ private fun hasCuesColumn(db: SupportSQLiteDatabase): Boolean {
  * table declares `FOREIGN KEY(workoutId) REFERENCES planned_workouts(id)`, so if foreign
  * key enforcement is ever on when this migration runs, the copy fails with
  * `FOREIGN KEY constraint failed` and Room — correctly configured without
- * `fallbackToDestructiveMigration()` — turns that into a crash on startup. It happens to be
- * off today (Room 2.7.2 never issues `PRAGMA foreign_keys = ON` itself, and this app only
- * toggles it inside `BackupRepository`), so the orphans currently slip through unenforced.
- * Depending on that is depending on a default nobody chose; repairing the data removes the
- * dependency instead.
+ * `fallbackToDestructiveMigration()` — turns that into a crash on startup. Room 2.7.2 turns
+ * enforcement on in `onOpen`, after `onUpgrade` (generated `AppDatabase_Impl`), so it is off
+ * while migrations run; repairing the data keeps the copy safe if that order ever changes.
  *
  * Deleting the orphans would also satisfy the constraint, in one line. It is not what this
  * does: the rows are real training history, and a schema fix is not a licence to discard it.
