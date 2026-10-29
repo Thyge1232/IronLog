@@ -175,6 +175,7 @@ class ProgramStatesScreenshotTest {
             jsonParser = json,
             initialJson = slot.progressionStrategyJson,
             slot = slot,
+            dayName = "Push A",
             onDismiss = {},
             onSave = { _, _, _, _ -> }
         )
