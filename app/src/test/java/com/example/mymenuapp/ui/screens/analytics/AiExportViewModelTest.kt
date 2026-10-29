@@ -108,6 +108,7 @@ class AiExportViewModelTest {
         hasSeenAiDisclaimer: Boolean = false,
         savedState: SavedStateHandle = SavedStateHandle(),
         savedExerciseIds: Set<Long> = emptySet(),
+        pinnedKeyLiftIds: Set<Long>? = null,
         workoutAggregates: List<WorkoutAggregate> = emptyList(),
         timeSource: TimeSource = this.timeSource,
         engine: AiReportEngine = promptEngine
@@ -128,6 +129,7 @@ class AiExportViewModelTest {
         // Every Flow the init-time loadData() touches must be stubbed: a relaxed mock returns
         // a mock Flow, and .first() on it throws inside viewModelScope.launch.
         every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(savedExerciseIds)
+        every { userPrefsRepository.getPinnedKeyLiftIds() } returns flowOf(pinnedKeyLiftIds)
         every { context.cacheDir } returns temporaryFolder.root
 
         viewModel = AiExportViewModel(
@@ -631,6 +633,29 @@ class AiExportViewModelTest {
         buildViewModel(savedState = SavedStateHandle(mapOf("weeks" to 12)))
 
         assertEquals(today.minusWeeks(12) to today, viewModel.uiState.value.config.dateRange)
+    }
+
+    @Test
+    fun `a route with 26 weeks opens on the 6M chip dates and 52 weeks on the 1Y dates`() {
+        buildViewModel(savedState = SavedStateHandle(mapOf("weeks" to 26)))
+        assertEquals(today.minusMonths(6) to today, viewModel.uiState.value.config.dateRange)
+
+        buildViewModel(savedState = SavedStateHandle(mapOf("weeks" to 52)))
+        assertEquals(today.minusYears(1) to today, viewModel.uiState.value.config.dateRange)
+    }
+
+    @Test
+    fun `an empty saved list starts from the pinned key lifts`() {
+        buildViewModel(pinnedKeyLiftIds = setOf(3L, 4L))
+
+        assertEquals(setOf(3L, 4L), viewModel.uiState.value.config.strengthTrendExerciseIds)
+    }
+
+    @Test
+    fun `a saved list is not replaced by the pinned key lifts`() {
+        buildViewModel(savedExerciseIds = setOf(7L), pinnedKeyLiftIds = setOf(3L, 4L))
+
+        assertEquals(setOf(7L), viewModel.uiState.value.config.strengthTrendExerciseIds)
     }
 
     @Test
@@ -1314,6 +1339,7 @@ class AiExportCsvFileProviderTest {
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
         every { exerciseRepository.allExercises } returns flowOf(emptyList())
         every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(emptySet())
+        every { userPrefsRepository.getPinnedKeyLiftIds() } returns flowOf(null)
         coEvery { analyticsRepository.getCompletedWorkoutsAggregated(any(), any()) } returns emptyList()
         coEvery { analyticsRepository.getCompletedWorkoutDatesInRange(any(), any()) } returns emptyList()
         coEvery { exerciseRepository.getExercisesByIds(any()) } returns emptyList()

@@ -5,8 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -22,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -45,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
@@ -248,6 +249,12 @@ internal fun IncludeMetricsContent(
                 )
             }
         }
+        Text(
+            text = "Hard set = RPE ≥ ${HardSetConstants.RPE_THRESHOLD} (fixed threshold)",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp)
+        )
     }
 }
 
@@ -262,7 +269,7 @@ internal fun metricHelp(metric: MetricType): String = when (metric) {
     MetricType.Strength_Trend -> "Max e1RM lines for the selected exercises"
     MetricType.Recovery -> "Sleep, stress & session RPE per workout"
     MetricType.Program_CTX -> "Active block, split & progression scheme"
-    MetricType.Notes -> "Exercise & per-set notes logged during sessions"
+    MetricType.Notes -> "Exercise notes logged during sessions"
 }
 
 internal fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> =
@@ -300,7 +307,6 @@ internal fun PeriodPresetsRow(
     onCustomClick: () -> Unit,
     onSelect: (LocalDate, LocalDate) -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
     val presets = remember(today) { periodPresets(today) }
     val isCustom = currentRange != null && presets.none { it.second == currentRange }
     val summary = remember(currentRange, sessionCount) {
@@ -315,19 +321,13 @@ internal fun PeriodPresetsRow(
             presets.forEach { (label, range) ->
                 IronLogFilterChip(
                     selected = !isCustom && currentRange == range,
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onSelect(range.first, range.second)
-                    },
+                    onClick = { onSelect(range.first, range.second) },
                     label = { Text(label) }
                 )
             }
             IronLogFilterChip(
                 selected = isCustom,
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onCustomClick()
-                },
+                onClick = onCustomClick,
                 leadingIcon = { Icon(Icons.Default.CalendarMonth, null, Modifier.size(16.dp)) },
                 label = { Text("Custom") }
             )
@@ -465,6 +465,8 @@ internal fun AiImportSection(
 
                     HorizontalDivider(color = ControlBorder)
 
+                    patch.unresolvableErrors.forEach { UnresolvedActionCard(it) }
+
                     if (patch.actions.isEmpty()) {
                         Text(
                             text = "No adjustments found.",
@@ -536,6 +538,29 @@ internal fun applySummary(selected: Int, total: Int): String = when {
 private fun adjustmentCount(count: Int): String =
     if (count == 1) "1 adjustment" else "$count adjustments"
 
+/** One title shape for every action: "name (day)"; a target adjustment has no day in the patch. */
+internal fun actionTitle(action: ValidatedAiAction): String = when (action) {
+    is ValidatedAiAction.AdjustTarget -> action.exerciseName
+    is ValidatedAiAction.AdjustSets -> "${action.exerciseName} (${action.dayName})"
+    is ValidatedAiAction.SwapExercise -> "${action.currentExerciseName} (${action.dayName})"
+}
+
+@Composable
+internal fun UnresolvedActionCard(message: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            text = "Not applicable: $message",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(12.dp)
+        )
+    }
+}
+
 @Composable
 private fun AiActionItemCard(
     action: ValidatedAiAction,
@@ -543,17 +568,16 @@ private fun AiActionItemCard(
     onToggle: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else ControlBorder
-
+    // No own frame: the card sits inside a section card, and the checkbox shows the selection.
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = Color.Transparent,
         shape = MaterialTheme.shapes.medium,
-        border = BorderStroke(1.dp, borderColor),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(
+            .toggleable(
+                value = isSelected,
                 role = Role.Checkbox,
-                onClick = {
+                onValueChange = {
                     haptic.perform(TouchRole.TICK)
                     onToggle()
                 }
@@ -587,7 +611,7 @@ private fun AiActionItemCard(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = action.exerciseName,
+                                text = actionTitle(action),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight(650),
                                 color = MaterialTheme.colorScheme.onSurface
@@ -615,7 +639,7 @@ private fun AiActionItemCard(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "${action.exerciseName} (${action.dayName})",
+                                text = actionTitle(action),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight(650),
                                 color = MaterialTheme.colorScheme.onSurface
@@ -647,7 +671,7 @@ private fun AiActionItemCard(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Exercise Swap (${action.dayName})",
+                                text = actionTitle(action),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight(650),
                                 color = MaterialTheme.colorScheme.onSurface

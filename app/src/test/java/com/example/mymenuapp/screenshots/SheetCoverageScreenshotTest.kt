@@ -7,7 +7,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.screens.analytics.CustomDateRangeSheet
 import com.example.mymenuapp.ui.screens.analytics.FullPromptSheet
-import com.example.mymenuapp.ui.screens.analytics.MetricHelpSheet
 import com.example.mymenuapp.ui.screens.training.log.ExerciseNotesSheet
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -95,16 +94,6 @@ class SheetCoverageScreenshotTest {
 
     @Test
     fun `exercise-notes-dark`() = captureExerciseNotes("exercise-notes-dark", dark = true)
-
-    @Test
-    fun `metric-help-light`() = capture("metric-help-light", dark = false) {
-        MetricHelpSheet(onDismiss = {})
-    }
-
-    @Test
-    fun `metric-help-dark`() = capture("metric-help-dark", dark = true) {
-        MetricHelpSheet(onDismiss = {})
-    }
 
     @Test
     fun `full-prompt-light`() = capture("full-prompt-light", dark = false) {

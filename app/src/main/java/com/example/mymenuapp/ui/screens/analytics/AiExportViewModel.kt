@@ -110,7 +110,7 @@ class AiExportViewModel @Inject constructor(
         presetExerciseIds = savedStateHandle.get<LongArray>("keyLiftIds")?.toSet()?.takeIf { it.isNotEmpty() }
         val initialRange = initialDateRange()
         _uiState.update { it.copy(config = it.config.copy(dateRange = initialRange)) }
-        loadData(initialRange)
+        loadData(initialRange, prefillFromKeyLifts = true)
 
         viewModelScope.launch {
             _uiState
@@ -216,7 +216,11 @@ class AiExportViewModel @Inject constructor(
         }.onFailure { Log.e("AiExport", "Could not write prompt copy", it) }
     }
 
-    private fun loadData(range: Pair<LocalDate, LocalDate>, isUserInitiated: Boolean = false) {   // #3
+    private fun loadData(
+        range: Pair<LocalDate, LocalDate>,
+        isUserInitiated: Boolean = false,
+        prefillFromKeyLifts: Boolean = false,
+    ) {   // #3
         fetchJob?.cancel()
         fetchJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
@@ -233,6 +237,10 @@ class AiExportViewModel @Inject constructor(
                     cachedSplitProgramId = programId
                     cachedSplitDescription = description
                 }
+                // Only the first load: a list the user clears later stays empty (#86a).
+                val trendIds = if (prefillFromKeyLifts && data.savedIds.isEmpty()) {
+                    userPrefsRepository.getPinnedKeyLiftIds().first().orEmpty()
+                } else data.savedIds
                 _uiState.update { it.copy(
                     workouts = data.workouts,
                     availableExercises = data.availableExercises,
@@ -241,7 +249,7 @@ class AiExportViewModel @Inject constructor(
                     muscleTargets = data.effectiveTargets,
                     baselineTargets = data.baselineTargets,
                     orphanExerciseNames = data.orphanNames,
-                    config = it.config.copy(strengthTrendExerciseIds = data.savedIds, dateRange = range),
+                    config = it.config.copy(strengthTrendExerciseIds = trendIds, dateRange = range),
                     isLoading = false
                 )}
                 if (isUserInitiated && data.droppedTrendCount > 0) {
@@ -447,11 +455,18 @@ class AiExportViewModel @Inject constructor(
         return end.minusWeeks(4) to end
     }
 
+    // 26 and 52 weeks are the 6M and 1Y chips; the same period must reopen as the same dates.
+    internal fun routeStart(today: LocalDate, weeks: Int): LocalDate = when (weeks) {
+        26 -> today.minusMonths(6)
+        52 -> today.minusYears(1)
+        else -> today.minusWeeks(weeks.toLong())
+    }
+
     private fun initialDateRange(): Pair<LocalDate, LocalDate> {
         val routeWeeks = savedStateHandle.get<Int>("weeks") ?: 0
         if (routeWeeks <= 0) return getDefaultDateRange()
         val today = today()
-        return today.minusWeeks(routeWeeks.toLong()) to today
+        return routeStart(today, routeWeeks) to today
     }
 
     fun setCustomDateRange(start: LocalDate, end: LocalDate) {
@@ -552,9 +567,6 @@ class AiExportViewModel @Inject constructor(
                             parsedPatch = validated,
                             selectedActionIds = validated.actions.map { a -> a.id }.toSet()
                         )
-                    }
-                    validated.unresolvableErrors.forEach { error ->
-                        _events.trySend(ExportEvent.ShowInfo("Could not resolve action: $error"))
                     }
                 }.onFailure {
                     _events.trySend(ExportEvent.ShowInfo("No valid JSON patch found in text."))
