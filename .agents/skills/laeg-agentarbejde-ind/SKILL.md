@@ -40,7 +40,7 @@ Alt, som runden skaber, og som ellers vokser uden loft, ryddes af Orkestratoren 
 
 | Vokser | Hvornår | Hvordan |
 |---|---|---|
-| Worktrees `C:/IronLog/ironlog-<slug>` (inkl. deres `build/`) | når grenen er flettet og porten grøn; `git status --short` tom | `git worktree remove --force` → `rm -rf` → `git worktree prune` |
+| Worktrees `E:/workingtree/ironlog-<slug>` (inkl. deres `build/`) | når grenen er flettet og porten grøn; `git status --short` tom | `git worktree remove --force` → `rm -rf` → `git worktree prune` |
 | Grene `agents/<slug>` | samme tidspunkt, når `git branch --merged redesign` viser den | `git branch -D agents/<slug>` |
 | Opencode-sessioner | når afleveringen er læst og gemt; kørende røres ikke | `opencode session list` → `opencode session delete <id>` |
 | Rundens kladde (`oc-*.jsonl`, briefs, logs i scratchpad) | når sporet er lukket | slettes med den gamle Claude-sessions mappe (næste række) |
@@ -50,7 +50,7 @@ Alt, som runden skaber, og som ellers vokser uden loft, ryddes af Orkestratoren 
 
 ```bash
 R=C:/IronLog/IronLog_REDESIGN; T=/c/Users/thyge/AppData/Local/Temp
-git -C $R worktree remove --force C:/IronLog/ironlog-<slug>; rm -rf /c/IronLog/ironlog-<slug>; git -C $R worktree prune
+git -C $R worktree remove --force E:/workingtree/ironlog-<slug>; rm -rf /e/workingtree/ironlog-<slug>; git -C $R worktree prune
 git -C $R branch -D agents/<slug>
 rm -f $T/mockk_boot*.jar $T/sqlite-*-sqlitejdbc.dll* $T/conscrypt_openjdk_jni-*.dll $T/kotlin-daemon.*.log
 find $T/claude/c--IronLog-IronLog-REDESIGN -mindepth 1 -maxdepth 1 -not -name "<denne sessions id>" -exec rm -rf {} +

@@ -22,7 +22,7 @@ En brief er den eneste kontekst subagenten får. Hvert token i den betales igen 
 
 ## Opencode
 
-- **Kommando (Git Bash, opencode v2.2.0, målt 2026-10-28):** `cd C:/IronLog/ironlog-<slug> && env -u PWD "$APPDATA/npm/node_modules/@opencode/cli/bin/opencode.exe" run …` (`$APPDATA` = `C:/Users/<bruger>/AppData/Roaming`). Læse-agenter uden `--auto` kan køre i hovedtræet. Skriv til `<scratch>/oc-<slug>.jsonl` med `run_in_background` — ét Bash-kald pr. spor, aldrig `nohup … &` (ingen færdig-notifikation). npm-shimmen `opencode` sætter `PWD=/c/...`, og servicen fejler med `Failed to change directory`; derfor exe'en uden `PWD`.
+- **Kommando (Git Bash, opencode v2.2.0, målt 2026-10-28):** `cd E:/workingtree/ironlog-<slug> && env -u PWD "$APPDATA/npm/node_modules/@opencode/cli/bin/opencode.exe" run …` (`$APPDATA` = `C:/Users/<bruger>/AppData/Roaming`). Læse-agenter uden `--auto` kan køre i hovedtræet. Skriv til `<scratch>/oc-<slug>.jsonl` med `run_in_background` — ét Bash-kald pr. spor, aldrig `nohup … &` (ingen færdig-notifikation). npm-shimmen `opencode` sætter `PWD=/c/...`, og servicen fejler med `Failed to change directory`; derfor exe'en uden `PWD`.
   - **Beskeden** er briefen alene; opencode ser ikke samtalen, men læser skill og §1b fra disk via første linje (punkt 2).
   - **Baggrundsservicen** (standard uden `--server`) har web-UI på `http://127.0.0.1:28894` (målt 2026-10-23); kørslerne står dér med `--title <slug>`. `--server <url>` kræver `OPENCODE_PASSWORD`.
   - **Ikke `--standalone` eller `--server`:** `--standalone` gik i stå (2026-10-21, 5 af 5 kørsler); `--server` mod ejerens `:4096` fejlede med `UnexpectedStatus`.

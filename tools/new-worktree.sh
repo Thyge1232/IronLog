@@ -15,20 +15,22 @@ repo_win="$(cd "$(dirname "$0")/.." && pwd -W)"
 # Kun hovedtræet har en .git-mappe; et linket worktree har en .git-fil.
 [ -d "$repo/.git" ] || { echo "kør fra hovedtræet ($repo_win er et agent-worktree)"; exit 1; }
 
-parent_posix="$(cd "$repo/.." && pwd)"
-parent_win="$(cd "$repo/.." && pwd -W)"
+# Alle agent-træer samles i én mappe ved siden af repoet (ejer 2026-10-29).
+mkdir -p "$repo/../workingtree"
+parent_posix="$(cd "$repo/../workingtree" && pwd)"
+parent_win="$(cd "$repo/../workingtree" && pwd -W)"
 win="$parent_win/ironlog-$slug"
 posix="$parent_posix/ironlog-$slug"
 
 git -C "$repo_win" show-ref --verify --quiet "refs/heads/agents/$slug" \
   && { echo "grenen agents/$slug findes allerede — vælg et andet slug"; exit 1; }
 
-git -C "$repo_win" worktree add "$win" -b "agents/$slug" redesign
+git -C "$repo_win" worktree add "$win" -b "agents/$slug" refs/heads/redesign
 if [ -f "$repo/local.properties" ]; then
     cp "$repo/local.properties" "$posix/local.properties"
 fi
 
 echo
 echo "Træ:   $win"
-echo "Gren:  agents/$slug  (cuttet fra main)"
+echo "Gren:  agents/$slug  (cuttet fra redesign)"
 [ -f "$posix/local.properties" ] && echo "local.properties kopieret."
