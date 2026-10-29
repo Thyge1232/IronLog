@@ -114,7 +114,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S05 b1 | R6:LOGIC-007a | `onTaskRemoved` kalder ikke `stopTimer()` | 1 | `WorkoutTimerService.kt:261-265` | [LUKKET 2026-10-29 — bølge 1] |
 | S05 b1 | R6:LOGIC-007b | AUDIOFOCUS_LOSS stopper kun lyden | 1 | `WorkoutTimerService.kt:174-177` | [LUKKET 2026-10-29 — bølge 1] |
 | S05 b1 | R5:UX-009, R6:LOGIC-006a | hent TimerManager uden `logViewModel`; RestTimerBar på alle faner mens pas aktivt (#93.1) | 2 | `N/IronLogScaffold.kt:100-113,165-167` | [LUKKET 2026-10-29 — bølge 1] |
-| S05 b1 | R5:DS-002 | én rod-header; Settings samme sted på alle faner | 2 | `CompactIndustrialTopBar.kt:36,41`, `IronLogScreenHeader.kt:28-36`, `N/IronLogScaffold.kt:445` | [ÅBEN] bølge 3 (S20 rod-header) |
+| S05 b1 | R5:DS-002 | én rod-header; Settings samme sted på alle faner | 2 | `CompactIndustrialTopBar.kt:36,41`, `IronLogScreenHeader.kt:28-36`, `N/IronLogScaffold.kt:445` | [LUKKET 2026-10-29 — bølge 3 (w3-f): `IronLogRootHeader`, Settings yderst på alle faner] |
 | S05 b1 | R5:UX-010 | tryk på valgt fane: `popBackStack(route, false)` | 3 | `N/IronLogScaffold.kt:562` | [LUKKET 2026-10-29 — bølge 1] |
 | S05 b1 | R5:A11Y-009, R6:A11Y-005a | `contentDescription = null` på nav-ikon | 3 | `N/IronLogScaffold.kt:566,571-583` | [LUKKET 2026-10-29 — bølge 1] |
 | S05 b1 | R5:A11Y-010, NY-H5-03 | `heading()` i headere; labels på "+30", "Skip", tidsaflæsning (liveRegion) | 3 | `CompactIndustrialTopBar.kt`, `IronLogScreenHeader.kt`, `N/ScaffoldBars.kt:196-213` | [LUKKET 2026-10-29 — bølge 1] |
@@ -142,7 +142,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S07 b1 | R6:UI-013a | `weight(1f, fill=false)`/`heightIn(max)` på listen | 3 | `A/KeyLiftPickerSheet.kt:~97` | [LUKKET 2026-10-29 — bølge 1] |
 | S07 b2 (efter S06) | R5:LOGIC-013 (del) | Progress bruger fælles PR-funktion | 2 | `A/AnalyticsViewModel.kt:293-298,326-329` | [LUKKET 2026-10-29 — bølge 2] |
 | S07 b2 (efter S08B, S15B) | R5:LOGIC-017 (del), R5:DS-011 (del) | CTA følger valgt `ChartPeriod`; fælles `PeriodChips` | 2 | `A/ProgressScreen.kt:329-350,820-843`, `A/AnalyticsViewModel.kt:154-158` | [LUKKET 2026-10-29 — bølge 2] |
-| S07 b2 (efter S05) | R5:DS-002 (del) | rod-header + Settings-placering | 2 | `A/ProgressScreen.kt:151,304` | [ÅBEN] bølge 3 (S20 rod-header) |
+| S07 b2 (efter S05) | R5:DS-002 (del) | rod-header + Settings-placering | 2 | `A/ProgressScreen.kt:151,304` | [LUKKET 2026-10-29 — bølge 3 (w3-f): `IronLogRootHeader`, Settings yderst på alle faner] |
 | S08A b1 | R5:LOGIC-014, R6:LOGIC-010b, NY-H1-02 | "assumes RPE 8" + ret kommentarer/doc og test-strenge; rør ikke `estimateLoad` | 1 | `AiReportEngine.kt:372-390`, `OneRMCalculator.kt:16,24` (`HardSetConstants.kt:11`) | [LUKKET 2026-10-29 — bølge 1] |
 | S08A b1 | R5:LOGIC-018 | skalér kun nyeste uge; læs en rapport end-to-end (AGENTS §4) | 2 | `AiReportEngine.kt:220-257` | [LUKKET 2026-10-29 — bølge 1] |
 | S08B b1 | R5:LOGIC-017, R6:LOGIC-014b | ét periodebegreb: 26 uger → `minusMonths(6)`, 52 → `minusYears(1)` i `initialDateRange` | 1 | `A/AiExportViewModel.kt:450-455`, `A/AiExportSections.kt:268-274,305` | [LUKKET 2026-10-29 — bølge 1] |
@@ -191,7 +191,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S11 b1 | R6:UI-011d | kortet klikbart til `onEdit` | 3 | `P/TrainingProgramListScreen.kt:489-495,618` | [LUKKET 2026-10-29 — bølge 1] |
 | S11 b1 | R5:UI-009 | to metalinjer; fjern "Inactive"-pille og menu-Activate | 3 | `P/TrainingProgramListScreen.kt:105-134,505-540,573,604,723` | [LUKKET 2026-10-29 — bølge 1] |
 | S11 b2 (efter S08B) | R5:LOGIC-017 (del) | send `ChartPeriod`-datoer, ikke uger | 2 | `TrainingProgramNavHost.kt` | [ÅBEN] bølge 3 (S11 b2) |
-| S11 b2 (efter S05) | R5:DS-002 (del) | rod-header | 2 | `P/TrainingProgramListScreen.kt:248` | [ÅBEN] bølge 3 (S20 rod-header) |
+| S11 b2 (efter S05) | R5:DS-002 (del) | rod-header | 2 | `P/TrainingProgramListScreen.kt:248` | [LUKKET 2026-10-29 — bølge 3 (w3-f): `IronLogRootHeader`, Settings yderst på alle faner] |
 | S12 b1 | R5:LOGIC-006b, R6:LOGIC-012 | neutral deload-linje uden advarselsikon/farve; "Under band" ligeså (#92c) | 2 | `V/VolumeCockpitScreen.kt:569-611`, `V/LedgerRowView.kt:99`, evt. `VolumeCockpitViewModel.kt` (`VolumeCockpitPanels.kt:383-396`) | [LUKKET 2026-10-29 — bølge 1] |
 | S12 b1 | R5:UI-004, R6:UI-005a | bånd som lys zone/2 dp kløft (målt 1,14:1 lys, 1,22:1 mørk); behold `bandEdge` | 2 | `V/LedgerRowView.kt:106,147-153` | [LUKKET 2026-10-29 — bølge 1] |
 | S12 b1 | R5:UX-019, R6:UI-011a | slet Block Status, omdøb "Block ×", drop "Cycle n/m"; golden `volume-cockpit-empty-dark` genses | 2 | `V/VolumeCockpitPanels.kt:270-290`, `V/VolumeCockpitScreen.kt:353`, `CycleStrip.kt:~200,259` | [LUKKET 2026-10-29 — bølge 1] |
@@ -216,7 +216,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S13A b1 | R5:A11Y-006 | `toggleable(role=Checkbox)` + valgt i semantik (via modifier; `IronLogRows.kt:131-137` kun hvis nødvendigt → efter S15A) | 3 | `X/ExerciseLibraryList.kt` | [LUKKET 2026-10-29 — bølge 1] |
 | S13B b2 (efter S14) | R5:LOGIC-009 (del), R5:LOGIC-032 (del), R6:UX-005a (del) | én slettedialog med programantal + undo; samme regel som editoren | 1 | `X/ExerciseLibraryScreen.kt:326`, `X/ExerciseLibraryList.kt:244-262`, `X/BrandPickerBottomSheet.kt:215-310`, `ExerciseLibraryViewModel.kt` | [LUKKET 2026-10-29 — bølge 2] |
 | S13B b2 (efter S15A) | R5:A11Y-008 | lange navne ved stor skrift; fixture med 28-tegns navn | 3 | `X/ExerciseLibraryList.kt`, test `ExerciseLibraryScreenshotTest.kt:72` | [LUKKET 2026-10-29 — bølge 2] |
-| S13B b2 (efter S05) | R5:DS-002 (del) | rod-header + Settings-placering | 2 | `X/ExerciseLibraryScreen.kt:209,495` | [ÅBEN] bølge 3 (S20 rod-header) |
+| S13B b2 (efter S05) | R5:DS-002 (del) | rod-header + Settings-placering | 2 | `X/ExerciseLibraryScreen.kt:209,495` | [LUKKET 2026-10-29 — bølge 3 (w3-f): `IronLogRootHeader`, Settings yderst på alle faner] |
 | S14 b1 | R5:LOGIC-009, R5:LOGIC-032, R6:UX-005a, NY-H2-03 | ét sletteflow: `getExerciseUsageCount` tages i brug, undo; én regel (R5:LOGIC-032: alle må slettes; bekræftet #94.2); "cannot be undone" rettes (soft delete) | 1 | `EditExerciseScreen.kt:111,156`, `EditExerciseViewModel.kt`, `ExerciseRepository.kt`, `ExerciseDao.kt:81` | [LUKKET 2026-10-29 — bølge 1] |
 | S14 b1 | R5:UX-020, R6:UI-012d | to rækker Primary/Secondary (max 2), ingen auto-promovering; slet døde `setPrimaryMuscle`/`toggleSecondaryMuscle` | 2 | `EditExerciseViewModel.kt:91-113,136-148,193`, `EditExerciseScreen.kt` | [LUKKET 2026-10-29 — bølge 1] |
 | S14 b1 | R5:LOGIC-028 | brand/udstyrsskift på øvelse med historik: "Rename"/"Save as new" | 2 | `EditExerciseViewModel.kt:247-260`, `ExerciseDao.kt:71-72`, `ExerciseRepository.kt`, `EditExerciseScreen.kt` | [LUKKET 2026-10-29 — bølge 1] |
@@ -244,7 +244,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S16 b1 | R5:UX-035 | kun tekst: advarslen nævner indstillinger/muskelmål | 3 | `BackupScreen.kt:299,312,319,401,417` | [LUKKET 2026-10-29 — bølge 1] |
 | S16 b1 | R5:UX-034 | kun tekst: undertitel for AI Coach Studio | 3 | `SettingsScreen.kt:~235-238` | [LUKKET 2026-10-29 — bølge 1] |
 | S16 b1 | R6:A11Y-005a (del) | `toggleable` på rækken; Switch uden egen cd | 3 | `SettingsScreen.kt:~163,~198` | [LUKKET 2026-10-29 — bølge 1] |
-| S16 b2 (efter S05) | R5:DS-002 (del) | rod-header | 2 | `SettingsScreen.kt:81` | [ÅBEN] bølge 3 (S20 rod-header) |
+| S16 b2 (efter S05) | R5:DS-002 (del) | rod-header | 2 | `SettingsScreen.kt:81` | [LUKKET 2026-10-29 — bølge 3 (w3-f): `IronLogRootHeader`, Settings yderst på alle faner] |
 | S17 b1 | R6:TEST-001d, R5:TEST-004 | kun test: `NumpadSample` som produktion (`onCancel`, "KG", "· Set N", Next/Done) | 3 | `DesignSystemScreenshotTest.kt:181-196`, `TrainingBarsScreenshotTest.kt` | [LUKKET 2026-10-29 — bølge 1] |
 | S17 b1 | R5:TEST-003 | kun test: rigtig `aiPrompt`; `import-empty` lys variant | 3 | `SheetCoverageScreenshotTest.kt:45,110-116`, `AiCoachStudioScreenshotTest.kt:207` | [LUKKET 2026-10-29 — bølge 1] |
 | S18 b1 (orkestrator) | R5:DS-001 | kun tekst: DESIGN.md beskriver tre blå roller (SelectedOutline-del afvist, #70/#76) | 2 | `DESIGN.md` | [ÅBEN] S18: `DESIGN.md:203` siger stadig to blå roller |
