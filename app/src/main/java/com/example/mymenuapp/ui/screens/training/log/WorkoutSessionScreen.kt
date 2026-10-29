@@ -81,6 +81,7 @@ fun WorkoutSessionScreen(
     activeInputFlow: StateFlow<ActiveInputTarget?>,
     activeFocusTarget: FocusTarget?,
     isToday: Boolean,
+    today: LocalDate,
     onCellTap: (Long, Long, AdjustType, String) -> Unit,
     onEmptyAction: (EmptyWorkoutAction) -> Unit,
     onLogSet: (Long, Boolean) -> Unit,
@@ -90,6 +91,7 @@ fun WorkoutSessionScreen(
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: (Long) -> Unit,
     onSaveNotes: (Long, String?) -> Unit,
+    onSetExerciseRestSeconds: (Long, Int) -> Unit,
     onReorder: (List<ExerciseWithSets>) -> Unit,
     onAddExercise: () -> Unit,
     setsEditable: Boolean = false,
@@ -303,6 +305,10 @@ fun WorkoutSessionScreen(
                                     onDeleteExercise(exerciseId)
                                 },
                                 onSaveNotes = { notes -> onSaveNotes(exerciseId, notes) },
+                                onSetRestSeconds = { seconds ->
+                                    onSetExerciseRestSeconds(currentItem.exercise.exerciseId, seconds)
+                                },
+                                today = today,
                                 dragHandleModifier = if (isReadOnly) null else Modifier.longPressDraggableHandle(),
                                 isDragging = isDragging,
                                 isReadOnly = isReadOnly,

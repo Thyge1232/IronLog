@@ -104,6 +104,7 @@ class WorkoutCalendarScreenshotTest {
                         onReorder = { _, _ -> },
                         onAddExercise = {},
                         onFetchHistoryNotes = { _, _ -> emptyList() },
+                        onSetExerciseRestSeconds = { _, _ -> },
                         muscleVolumes = volumes,
                         hideDateChrome = hideChrome,
                         hasProgram = hasProgram,

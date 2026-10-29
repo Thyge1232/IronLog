@@ -16,6 +16,7 @@ import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
+import java.time.LocalDate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,7 +56,7 @@ class SetRoleLabelTextTest {
             )
         ),
         progressionStrategy = strategy,
-        targetDisplay = "→ 100×8 @7.5"
+        targetDisplay = "→ 100 kg × 8 @ 7.5"
     )
 
     private fun show(item: ExerciseWithSets) {
@@ -75,7 +76,8 @@ class SetRoleLabelTextTest {
                         onAddSet = {},
                         onDeleteSet = {},
                         onDeleteExercise = {},
-                        onSaveNotes = {}
+                        onSaveNotes = {},
+                        today = LocalDate.of(2026, 10, 28)
                     )
                 }
             }

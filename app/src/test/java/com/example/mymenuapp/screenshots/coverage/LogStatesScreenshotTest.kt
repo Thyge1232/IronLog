@@ -106,7 +106,7 @@ class LogStatesScreenshotTest {
         ),
         template = Exercise(id = 1L, name = "Bench Press", equipment = EquipmentType.BARBELL),
         sets = persistentListOf(set(1001L, 1, true), set(1002L, 2, false)),
-        targetDisplay = "→ 100×8 @8",
+        targetDisplay = "→ 100 kg × 8 @ 8",
         progressionPreset = ProgressionPreset.STRAIGHT_SETS
     )
 
@@ -434,6 +434,7 @@ class LogStatesScreenshotTest {
             onReorder = { _, _ -> },
             onAddExercise = {},
             onFetchHistoryNotes = { _, _ -> emptyList() },
+            onSetExerciseRestSeconds = { _, _ -> },
             muscleVolumes = persistentListOf()
         )
     }
@@ -455,6 +456,7 @@ class LogStatesScreenshotTest {
                 onDeleteSet = {},
                 onDeleteExercise = {},
                 onSaveNotes = {},
+                today = today,
                 isReadOnly = isReadOnly
             )
         }
@@ -499,6 +501,7 @@ class LogStatesScreenshotTest {
             activeInputFlow = remember { MutableStateFlow<ActiveInputTarget?>(null) },
             activeFocusTarget = null,
             isToday = false,
+            today = today,
             onCellTap = { _, _, _, _ -> },
             onEmptyAction = {},
             onLogSet = { _, _ -> },
@@ -508,6 +511,7 @@ class LogStatesScreenshotTest {
             onDeleteSet = {},
             onDeleteExercise = {},
             onSaveNotes = { _, _ -> },
+            onSetExerciseRestSeconds = { _, _ -> },
             onReorder = {},
             onAddExercise = {},
             setsEditable = false,
@@ -550,13 +554,13 @@ class LogStatesScreenshotTest {
             onDismiss = {},
             onSaveNotes = {},
             onFetchHistoryNotes = {
-                // Faste datoer > 2 uger tilbage: ExerciseNotesSheet regner "This week"/"Last week"
-                // ud fra LocalDate.now(), så nyere datoer ville ændre goldens fra uge til uge.
+                // Fixed dates far from `today`: a newer date would grow a week tag in the golden.
                 listOf(
                     "Fri, Aug 14, 2026" to "Pause reps felt crisp.",
                     "Fri, Aug 7, 2026" to "Elbow flared on the last set."
                 )
-            }
+            },
+            today = today
         )
     }
 

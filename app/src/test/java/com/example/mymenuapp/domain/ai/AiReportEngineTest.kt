@@ -147,7 +147,7 @@ class AiReportEngineTest {
         val prompt = nextSessionPrompt(
             AiReportEngine.NextSessionSlot(
                 exerciseName = "Bench Press",
-                targetDisplay = "→ 137.5×3 @8.5",
+                targetDisplay = "→ 137.5 kg × 3 @ 8.5",
                 sets = 1,
                 progressionStrategyJson =
                     """{"type":"RpeAuto","targetRpe":8.5,"targetReps":3,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}""",
@@ -527,7 +527,7 @@ class AiReportEngineTest {
         val prompt = nextSessionPrompt(
             AiReportEngine.NextSessionSlot(
                 exerciseName = "Bench Press",
-                targetDisplay = "→ 137.5×3 @8.5",
+                targetDisplay = "→ 137.5 kg × 3 @ 8.5",
                 sets = 1
             )
         )
@@ -536,7 +536,7 @@ class AiReportEngineTest {
         // have to invent the prescription it was commenting on.
         assertTrue(prompt.contains("NEXT SESSION"))
         assertTrue(prompt.contains("Day: Upper 1 - Strength"))
-        assertTrue(prompt.contains("Bench Press: 1 set · → 137.5×3 @8.5"))
+        assertTrue(prompt.contains("Bench Press: 1 set · → 137.5 kg × 3 @ 8.5"))
         // Not "(progressed)": the target is Today's own line, whatever direction it points.
         assertFalse(prompt.contains("(progressed)"))
     }
@@ -546,13 +546,13 @@ class AiReportEngineTest {
         val prompt = nextSessionPrompt(
             AiReportEngine.NextSessionSlot(
                 exerciseName = "Lateral Raise",
-                targetDisplay = "Plan: 35×12 @8",
+                targetDisplay = "Plan: 35 kg × 12 @ 8",
                 sets = 3
             )
         )
 
         // Re-deriving the line here is how the export came to disagree with the log screen.
-        assertTrue(prompt.contains("Lateral Raise: 3 sets · Plan: 35×12 @8"))
+        assertTrue(prompt.contains("Lateral Raise: 3 sets · Plan: 35 kg × 12 @ 8"))
         assertFalse(prompt.contains("(computed)"))
     }
 

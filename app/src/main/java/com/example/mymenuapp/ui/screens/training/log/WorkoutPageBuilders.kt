@@ -44,12 +44,12 @@ internal fun buildNextSessionDisplay(
     val rpePart =
         if (todaysTopRpe != null && kotlin.math.abs(todaysTopRpe - nextRpe) < 0.001f) null
         else nextRpe
-    return "Next: ${formatSetTarget(nextWeight, nextReps, rpePart)}"
+    return "Next: ${formatSetTarget(nextWeight, nextReps.toString(), rpePart)}"
 }
 
-/** "102.5 kg × 5 @ 7": one spelling for a set target, shared by the Next line and the post-session card (R4:UX-023a). */
-internal fun formatSetTarget(weight: Double, reps: Int, rpe: Float?): String {
-    val base = "${formatWeight(weight)} kg × $reps"
+/** "102.5 kg × 5 @ 7": the one spelling for a target or plan; [reps] is a count or a range. */
+internal fun formatSetTarget(weight: Double?, reps: String, rpe: Float?): String {
+    val base = weight?.takeIf { it > 0.0 }?.let { "${formatWeight(it)} kg × $reps" } ?: "$reps reps"
     return if (rpe == null) base else "$base @ ${formatRpe(rpe)}"
 }
 
@@ -74,30 +74,20 @@ internal fun buildTargetDisplay(
     periodization: ProgramPeriodization?
 ): String? {
     val isDeload = periodization?.blockType == BlockType.DELOAD
-    val prefix = if (isDeload) "Deload " else "→ "   // K8: kolon fjernet → matcher strategy-grenen
     if (nextWeight != null && nextWeight > 0 && nextReps != null && nextRpe != null) {
-        return "$prefix${formatWeight(nextWeight)}×$nextReps ${formatRpeTarget(nextRpe)}" // K8: SSOT formatters
+        val prefix = if (isDeload) "Deload " else "→ "
+        return prefix + formatSetTarget(nextWeight, nextReps.toString(), nextRpe)
     }
-    if (strategy is ProgressionStrategy.RpeAuto) {
-        // With the anchor known, the same weight×reps @rpe triple as the branch above — the two
-        // lines describe the same kind of thing and printing it two ways invites reading them as
-        // two different numbers. Without it, "reps" has to spell out what the bare figure is.
-        val plan = prescribedWeight?.takeIf { it > 0.0 }
-            ?.let { "${formatWeight(it)}×${strategy.targetReps} ${formatRpeTarget(strategy.targetRpe)}" }
-            ?: "${strategy.targetReps} reps ${formatRpeTarget(strategy.targetRpe)}"
-        return "${if (isDeload) "Deload " else ""}Plan: $plan"
+    val planPrefix = if (isDeload) "Deload Plan: " else "Plan: "
+    return when (strategy) {
+        is ProgressionStrategy.RpeAuto -> planPrefix +
+            formatSetTarget(prescribedWeight, strategy.targetReps.toString(), strategy.targetRpe)
+
+        is ProgressionStrategy.DoubleProgression -> planPrefix +
+            formatSetTarget(prescribedWeight, "${strategy.minReps}–${strategy.maxReps}", strategy.targetRpe)
+
+        else -> null
     }
-    if (strategy is ProgressionStrategy.DoubleProgression) {
-        val deloadPrefix = if (isDeload) "Deload " else ""
-        val range = "${strategy.minReps}–${strategy.maxReps}"
-        val anchor = prescribedWeight?.takeIf { it > 0.0 }
-        return if (anchor != null) {
-            "${deloadPrefix}Plan: ${formatWeight(anchor)}×$range ${formatRpeTarget(strategy.targetRpe)}"
-        } else {
-            "${deloadPrefix}$range reps ${formatRpeTarget(strategy.targetRpe)}"
-        }
-    }
-    return null
 }
 
 data class SetRoleLabel(val title: String, val subtitle: String)

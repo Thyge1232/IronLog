@@ -87,6 +87,7 @@ object AiPatchValidator {
                             id = actionId,
                             slotId = slot.id,
                             dayId = slot.workoutDayId,
+                            dayName = day.name,
                             exerciseId = exercise.id,
                             exerciseName = exercise.name,
                             currentTargetWeight = current.weight,

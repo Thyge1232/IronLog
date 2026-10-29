@@ -141,7 +141,7 @@ class NumpadFitTest {
                 ),
                 blockBest1RM = 160.0,
                 historicalBest1RM = 170.0,
-                targetDisplay = "→ 140×5 @8",
+                targetDisplay = "→ 140 kg × 5 @ 8",
                 progressionPreset = ProgressionPreset.BLOCK_DEFAULT
             )
         )
@@ -174,6 +174,7 @@ class NumpadFitTest {
                             activeInputFlow = activeInput,
                             activeFocusTarget = null,
                             isToday = true,
+                            today = fixedDate,
                             onCellTap = { exerciseId, setId, type, value ->
                                 activeInput.value = ActiveInputTarget(exerciseId, setId, type, value)
                             },
@@ -185,6 +186,7 @@ class NumpadFitTest {
                             onDeleteSet = {},
                             onDeleteExercise = {},
                             onSaveNotes = { _, _ -> },
+                            onSetExerciseRestSeconds = { _, _ -> },
                             onReorder = {},
                             onAddExercise = {},
                             setsEditable = false,
@@ -254,6 +256,7 @@ class NumpadFitTest {
                                     activeInputFlow = activeInput,
                                     activeFocusTarget = null,
                                     isToday = true,
+                                    today = fixedDate,
                                     onCellTap = { exerciseId, setId, type, value ->
                                         activeInput.value = ActiveInputTarget(exerciseId, setId, type, value)
                                     },
@@ -265,6 +268,7 @@ class NumpadFitTest {
                                     onDeleteSet = {},
                                     onDeleteExercise = {},
                                     onSaveNotes = { _, _ -> },
+                                    onSetExerciseRestSeconds = { _, _ -> },
                                     onReorder = {},
                                     onAddExercise = {},
                                     setsEditable = false,

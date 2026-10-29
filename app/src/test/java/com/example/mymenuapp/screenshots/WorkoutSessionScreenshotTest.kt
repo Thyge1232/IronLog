@@ -124,7 +124,7 @@ class WorkoutSessionScreenshotTest {
                 ),
                 blockBest1RM = 160.0,
                 historicalBest1RM = 170.0,
-                targetDisplay = "→ 140×5 @8",
+                targetDisplay = "→ 140 kg × 5 @ 8",
                 progressionPreset = ProgressionPreset.BLOCK_DEFAULT
             ),
             ExerciseWithSets(
@@ -177,7 +177,7 @@ class WorkoutSessionScreenshotTest {
                 ),
                 blockBest1RM = 125.0,
                 historicalBest1RM = 130.0,
-                targetDisplay = "→ 100×8 @8.5",
+                targetDisplay = "→ 100 kg × 8 @ 8.5",
                 progressionPreset = ProgressionPreset.STRAIGHT_SETS
             ),
             ExerciseWithSets(
@@ -231,7 +231,7 @@ class WorkoutSessionScreenshotTest {
                         estimated1RM = 0.0
                     )
                 ),
-                targetDisplay = "→ 60×10 @9",
+                targetDisplay = "→ 60 kg × 10 @ 9",
                 progressionPreset = ProgressionPreset.HIT_STANDARD
             )
         )
@@ -286,7 +286,7 @@ class WorkoutSessionScreenshotTest {
                         estimated1RM = 0.0
                     )
                 ),
-                targetDisplay = "→ 100×5 @8",
+                targetDisplay = "→ 100 kg × 5 @ 8",
                 progressionPreset = ProgressionPreset.BLOCK_DEFAULT
             )
         )
@@ -317,6 +317,7 @@ class WorkoutSessionScreenshotTest {
                         activeInputFlow = remember { MutableStateFlow(activeInput) },
                         activeFocusTarget = activeFocusTarget,
                         isToday = isToday,
+                        today = fixedDate,
                         onCellTap = { _, _, _, _ -> },
                         onEmptyAction = {},
                         onLogSet = { _, _ -> },
@@ -326,6 +327,7 @@ class WorkoutSessionScreenshotTest {
                         onDeleteSet = {},
                         onDeleteExercise = {},
                         onSaveNotes = { _, _ -> },
+                        onSetExerciseRestSeconds = { _, _ -> },
                         onReorder = {},
                         onAddExercise = {},
                         setsEditable = false,

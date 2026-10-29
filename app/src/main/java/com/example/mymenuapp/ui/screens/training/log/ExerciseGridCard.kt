@@ -69,6 +69,7 @@ import com.composables.icons.lucide.ArrowLeftRight
 import com.composables.icons.lucide.CircleMinus
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
+import com.composables.icons.lucide.Timer
 import com.composables.icons.lucide.Trash2
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -78,6 +79,9 @@ import java.util.Locale
 
 private val CardPadding = 16.dp
 private val CardEndPadding = 8.dp
+
+/** The same five presets as the rest timer bar. */
+private val RestTimePresets = listOf(60, 90, 120, 180, 240)
 
 @Composable
 fun ExerciseGridCard(
@@ -95,16 +99,18 @@ fun ExerciseGridCard(
     onDeleteSet: (Long) -> Unit,
     onDeleteExercise: () -> Unit,
     onSaveNotes: (String?) -> Unit,
+    today: LocalDate,
+    onSetRestSeconds: (Int) -> Unit = {},
     dragHandleModifier: Modifier? = null,
     isReadOnly: Boolean = false,
     setsEditable: Boolean = false,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() },
-    today: LocalDate = LocalDate.now(),
     modifier: Modifier = Modifier
 ) {
     var isDeleteMode by remember { mutableStateOf(false) }
     var showDeleteExerciseDialog by rememberSaveable { mutableStateOf(false) }
     var showRowMenu by remember { mutableStateOf(false) }
+    var showRestMenu by remember { mutableStateOf(false) }
     var showSwapDialog by rememberSaveable { mutableStateOf(false) }
     var showNotesDialog by rememberSaveable { mutableStateOf(false) }
     val currentOnLogSet by rememberUpdatedState(onLogSet)
@@ -397,6 +403,22 @@ fun ExerciseGridCard(
                             if (!setReadOnly) {
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 DropdownMenuItem(
+                                    text = { Text("Rest time") },
+                                    leadingIcon = {
+                                        Icon(
+                                            Lucide.Timer,
+                                            null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    },
+                                    onClick = {
+                                        showRowMenu = false
+                                        showRestMenu = true
+                                    }
+                                )
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                DropdownMenuItem(
                                     text = { Text("Swap exercise") },
                                     leadingIcon = {
                                         Icon(
@@ -445,6 +467,21 @@ fun ExerciseGridCard(
                                         showRowMenu = false
                                         if (item.sets.any { it.isCompleted }) showDeleteExerciseDialog = true
                                         else onDeleteExercise()
+                                    }
+                                )
+                            }
+                        }
+                        IronLogOverflowMenu(
+                            expanded = showRestMenu,
+                            onDismissRequest = { showRestMenu = false },
+                            header = "Rest time"
+                        ) {
+                            RestTimePresets.forEach { seconds ->
+                                DropdownMenuItem(
+                                    text = { Text("$seconds s") },
+                                    onClick = {
+                                        showRestMenu = false
+                                        onSetRestSeconds(seconds)
                                     }
                                 )
                             }

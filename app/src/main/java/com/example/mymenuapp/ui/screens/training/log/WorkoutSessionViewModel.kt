@@ -309,7 +309,7 @@ class WorkoutSessionViewModel @Inject constructor(
         state = _state, scope = viewModelScope, ioDispatcher = ioDispatcher,
         loggingRepository = loggingRepository, exerciseRepository = exerciseRepository,
         trainingProgramRepository = trainingProgramRepository, pageLoader = pageLoader,
-        jsonParser = jsonParser, reorderChannel = _reorderChannel, dbSyncError = _dbSyncError,
+        reorderChannel = _reorderChannel, dbSyncError = _dbSyncError,
         swapUndoEvent = _swapUndoEvent, nextTempId = ::nextTempId, pages = pages,
     )
 

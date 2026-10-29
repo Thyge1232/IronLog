@@ -546,9 +546,10 @@ internal fun applySummary(selected: Int, total: Int): String = when {
 private fun adjustmentCount(count: Int): String =
     if (count == 1) "1 adjustment" else "$count adjustments"
 
-/** One title shape for every action: "name (day)"; a target adjustment has no day in the patch. */
+/** One title shape for every action: "name (day)" when the day is known. */
 internal fun actionTitle(action: ValidatedAiAction): String = when (action) {
-    is ValidatedAiAction.AdjustTarget -> action.exerciseName
+    is ValidatedAiAction.AdjustTarget -> action.dayName
+        ?.let { "${action.exerciseName} ($it)" } ?: action.exerciseName
     is ValidatedAiAction.AdjustSets -> "${action.exerciseName} (${action.dayName})"
     is ValidatedAiAction.SwapExercise -> "${action.currentExerciseName} (${action.dayName})"
 }

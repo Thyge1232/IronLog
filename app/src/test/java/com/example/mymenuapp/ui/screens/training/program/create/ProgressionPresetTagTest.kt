@@ -40,6 +40,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
@@ -139,7 +140,8 @@ class ProgressionPresetTagTest {
                             onAddSet = {},
                             onDeleteSet = {},
                             onDeleteExercise = {},
-                            onSaveNotes = {}
+                            onSaveNotes = {},
+                            today = LocalDate.of(2026, 10, 28)
                         )
                     }
                 }
