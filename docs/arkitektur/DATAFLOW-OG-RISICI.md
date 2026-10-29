@@ -101,7 +101,7 @@ fra kode ([§ 3](#3-observationer)).
 ```
 EKSPORT: BackupScreen → SAF (ACTION_CREATE_DOCUMENT) → BackupViewModel.onBackupUri(uri)
    → BackupRepository.exportBackup(uri)
-        BackupDao.getAll*() × 8 tabeller → BackupPayload (@Serializable)
+        BackupDao.getAll*() × 8 tabeller (dage/slots/planned exercises/sæt kun med eksisterende forælder, #88) → BackupPayload (@Serializable)
         → prettyPrint Json → OutputStream i mode "wt"   ← AFKORTER; "w" efterlod hale
         → UserPreferencesRepository.setLastBackupAt()  KUN hvis filen kan læses tilbage
 
