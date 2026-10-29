@@ -34,7 +34,7 @@ object RpeAdherenceCalculator {
                 val signed = rpe - target
                 sumDev += signed
                 devSamples++
-                if (kotlin.math.abs(signed) < 0.001f) onTarget++
+                if (kotlin.math.abs(signed) < AnalyticsCalculator.RPE_ON_PLAN_BAND) onTarget++
             }
         }
         // Denominator is the RATED sets: counting unrated sets against the percentage caps a
