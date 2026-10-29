@@ -435,6 +435,24 @@ class ExerciseLibraryViewModelTest {
         }
 
     @Test
+    fun `a saved create selects the exercise even when its id arrives after resume`() =
+        runTest(testDispatcher) {
+            val flow = MutableStateFlow(listOf(meta(1L, "Squat", muscle = MuscleGroup.QUADS)))
+            setUp(emptyList(), exercisesFlow = flow)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+            viewModel.toggleSelectionMode(true)
+
+            // Skærmen kalder ikke cancelPendingCreate, når editoren sendte saved_exercise_name tilbage.
+            viewModel.prepareCreateWhileSelecting()
+            advanceUntilIdle()
+            flow.value = flow.value + meta(2L, "Leg Press", muscle = MuscleGroup.QUADS)
+            advanceUntilIdle()
+
+            assertEquals(setOf(2L), viewModel.selectedIds.value)
+        }
+
+    @Test
     fun `an exercise created outside selection mode is not selected`() =
         runTest(testDispatcher) {
             val flow = MutableStateFlow(listOf(meta(1L, "Squat", muscle = MuscleGroup.QUADS)))

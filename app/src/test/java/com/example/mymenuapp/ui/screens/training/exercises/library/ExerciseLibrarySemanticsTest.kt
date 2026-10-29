@@ -315,6 +315,20 @@ class ExerciseLibrarySemanticsTest {
     }
 
     @Test
+    fun `resume keeps the pending create mark when a saved result came back`() {
+        val viewModel = renderLibrary(ExerciseLibraryUiState(isLoading = false), savedExerciseName = "Leg Press")
+        compose.waitForIdle()
+        verify(exactly = 0) { viewModel.cancelPendingCreate() }
+    }
+
+    @Test
+    fun `resume clears the pending create mark when no saved result came back`() {
+        val viewModel = renderLibrary(ExerciseLibraryUiState(isLoading = false))
+        compose.waitForIdle()
+        verify(atLeast = 1) { viewModel.cancelPendingCreate() }
+    }
+
+    @Test
     fun `brand picker edit in the program builder picker routes to the exercise editor through nav`() {
         val routes = mutableListOf<Screen>()
         val group = ExerciseListItem.VariantGroup(

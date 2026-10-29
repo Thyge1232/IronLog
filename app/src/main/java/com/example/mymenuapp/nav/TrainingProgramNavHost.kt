@@ -191,6 +191,7 @@ fun TrainingProgramNavHost(
                 isBatchAddMode = isBatchAddMode,
                 savedExerciseName = savedExerciseName,
                 onConsumeSavedExercise = { savedExerciseName = null },
+                hasPendingSavedResult = { backStackEntry.savedStateHandle.contains("saved_exercise_name") },
                 onOpenSettings = { navController.navigate(Screen.Settings) },
                 onBack = { navController.popBackStack() },
                 onExerciseClick = { exerciseId ->

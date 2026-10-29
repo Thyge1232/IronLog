@@ -45,6 +45,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -106,6 +107,7 @@ fun ExerciseLibraryScreen(
     isBatchAddMode: Boolean = false,
     savedExerciseName: String? = null,
     onConsumeSavedExercise: () -> Unit = {},
+    hasPendingSavedResult: () -> Boolean = { false },
     onOpenSettings: () -> Unit = {},
     viewModel: ExerciseLibraryViewModel = hiltViewModel()
 ) {
@@ -199,8 +201,13 @@ fun ExerciseLibraryScreen(
         viewModel.consumeError()
     }
 
-    // Annulleret oprettelse efterlader ikke et mærke, der vælger den næste øvelse.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.cancelPendingCreate() }
+    // Annulleret oprettelse efterlader ikke et mærke, der vælger den næste øvelse. Kom der et gemt-signal
+    // tilbage fra editoren (navnet), må mærket blive: Room-flowet kan levere id'et efter ON_RESUME.
+    val currentSavedName by rememberUpdatedState(savedExerciseName)
+    val currentHasPendingSaved by rememberUpdatedState(hasPendingSavedResult)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (currentSavedName == null && !currentHasPendingSaved()) viewModel.cancelPendingCreate()
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
