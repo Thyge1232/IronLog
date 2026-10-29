@@ -33,10 +33,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +75,7 @@ import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
+import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.ProgressSkeleton
@@ -119,7 +122,10 @@ fun ProgressScreen(
         onBodyweightDateChange = viewModel::moveBodyweightDate,
         onDismissBodyweightSheet = viewModel::dismissBodyweightSheet,
         onLogBodyweight = viewModel::logBodyweight,
-        onRetry = viewModel::retryLoad
+        onRetry = viewModel::retryLoad,
+        onOpenExerciseDetail = viewModel::openExerciseDetail,
+        onDismissExerciseDetail = viewModel::dismissExerciseDetail,
+        onConsumeBodyweightConfirmation = viewModel::consumeBodyweightConfirmation
     )
 }
 
@@ -137,8 +143,19 @@ internal fun ProgressContent(
     onBodyweightDateChange: (Int) -> Unit = {},
     onDismissBodyweightSheet: () -> Unit = {},
     onLogBodyweight: (Double) -> Unit = {},
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    onOpenExerciseDetail: (Long, String) -> Unit = { _, _ -> },
+    onDismissExerciseDetail: () -> Unit = {},
+    onConsumeBodyweightConfirmation: () -> Unit = {}
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val confirmation = uiState.bodyweightConfirmation
+    LaunchedEffect(confirmation) {
+        if (confirmation != null) {
+            snackbarHostState.showSnackbar(confirmation)
+            onConsumeBodyweightConfirmation()
+        }
+    }
     val hasProgressData = uiState.keyLifts.any { it.topSet != null } ||
         uiState.recentPrs.isNotEmpty() ||
         (uiState.hardSets ?: 0) > 0 ||
@@ -147,6 +164,7 @@ internal fun ProgressContent(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { IronLogSnackbarHost(snackbarHostState) },
         topBar = {
             IronLogScreenHeader(
                 title = "Progress",
@@ -184,9 +202,14 @@ internal fun ProgressContent(
                             .weight(1f)
                     )
                 } else {
+                    // Logged sets exist, just none in this window: say so instead of "No progress yet".
                     EmptyStateCompact(
-                        title = "No progress yet",
-                        subtitle = "Log a workout and your key lifts and records show up here.",
+                        title = if (uiState.hasHistory) "Nothing in this period" else "No progress yet",
+                        subtitle = if (uiState.hasHistory) {
+                            "Pick a longer period to see earlier training."
+                        } else {
+                            "Log a workout and your key lifts and records show up here."
+                        },
                         icon = Lucide.TrendingUp,
                         actionLabel = "Log a workout",
                         onAction = onNavigateToLog,
@@ -250,13 +273,15 @@ internal fun ProgressContent(
                     KeyLiftsCard(
                         rows = uiState.keyLifts,
                         weeks = uiState.selectedPeriod.weeks,
-                        onEditKeyLifts = { onKeyLiftPickerVisibilityChange(true) }
+                        onEditKeyLifts = { onKeyLiftPickerVisibilityChange(true) },
+                        onOpenDetail = onOpenExerciseDetail
                     )
                 }
                 item {
                     PersonalRecordsCard(
                         prs = uiState.recentPrs,
-                        weeks = uiState.selectedPeriod.weeks
+                        weeks = uiState.selectedPeriod.weeks,
+                        onOpenDetail = onOpenExerciseDetail
                     )
                 }
                 item {
@@ -283,6 +308,13 @@ internal fun ProgressContent(
                 pinnedIds = uiState.pinnedKeyLiftIds,
                 onTogglePinned = onToggleKeyLiftPinned,
                 onDismiss = { onKeyLiftPickerVisibilityChange(false) }
+            )
+        }
+        uiState.exerciseDetail?.let { detail ->
+            ExerciseDetailSheet(
+                detail = detail,
+                weeks = uiState.selectedPeriod.weeks,
+                onDismiss = onDismissExerciseDetail
             )
         }
         uiState.bodyweightSheet?.let { sheet ->
@@ -396,7 +428,7 @@ private fun SectionTitle(title: String, modifier: Modifier = Modifier) {
     Text(
         text = title,
         style = MaterialTheme.typography.titleLarge,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight(650),
         color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
     )
@@ -408,7 +440,7 @@ private fun SectionCaption(caption: String, modifier: Modifier = Modifier) {
         text = caption,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
+        maxLines = 2,
         modifier = modifier
     )
 }
@@ -417,7 +449,8 @@ private fun SectionCaption(caption: String, modifier: Modifier = Modifier) {
 private fun KeyLiftsCard(
     rows: List<KeyLiftRow>,
     weeks: Int,
-    onEditKeyLifts: () -> Unit
+    onEditKeyLifts: () -> Unit,
+    onOpenDetail: (Long, String) -> Unit
 ) {
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -460,7 +493,7 @@ private fun KeyLiftsCard(
                 EmptySectionText("No key lifts yet")
             } else {
                 rows.forEach { row ->
-                    KeyLiftRowItem(row = row)
+                    KeyLiftRowItem(row = row, onClick = { onOpenDetail(row.exerciseId, row.exerciseName) })
                 }
             }
         }
@@ -468,9 +501,12 @@ private fun KeyLiftsCard(
 }
 
 @Composable
-private fun KeyLiftRowItem(row: KeyLiftRow) {
+private fun KeyLiftRowItem(row: KeyLiftRow, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClickLabel = "Open ${row.exerciseName} details", onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -534,7 +570,7 @@ private fun KeyLiftRowItem(row: KeyLiftRow) {
                     Text(
                         text = formatDeltaKg(delta),
                         style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight(650),
                         color = if (deltaSignalRole(delta) == SignalRole.SUCCESS) {
                             MaterialTheme.colorScheme.onTertiaryContainer
                         } else {
@@ -566,7 +602,7 @@ private fun KeyLiftRowItem(row: KeyLiftRow) {
 }
 
 @Composable
-private fun E1rmSparkline(
+internal fun E1rmSparkline(
     series: List<Float>,
     modifier: Modifier = Modifier
 ) {
@@ -604,7 +640,7 @@ private fun E1rmSparkline(
 }
 
 @Composable
-private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int) {
+private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int, onOpenDetail: (Long, String) -> Unit) {
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // recentPrs har alle øvelser inkl. key lifts, også nu hvor key-lift-rækken har sit eget
@@ -613,16 +649,19 @@ private fun PersonalRecordsCard(prs: List<PrRow>, weeks: Int) {
             if (prs.isEmpty()) {
                 EmptySectionText("No PRs recorded in period")
             } else {
-                prs.forEach { pr -> RecordRow(pr) }
+                prs.forEach { pr -> RecordRow(pr, onClick = { onOpenDetail(pr.exerciseId, pr.exerciseName) }) }
             }
         }
     }
 }
 
 @Composable
-private fun RecordRow(pr: PrRow) {
+private fun RecordRow(pr: PrRow, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(48.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clickable(role = Role.Button, onClickLabel = "Open ${pr.exerciseName} details", onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -638,7 +677,7 @@ private fun RecordRow(pr: PrRow) {
         Text(
             text = "${formatWeight(pr.weight)} × ${pr.reps}",
             style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight(650),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1
         )
@@ -686,12 +725,19 @@ private fun RecordBadge() {
             modifier = Modifier.size(28.dp),
             contentAlignment = Alignment.Center
         ) {
+            // Badgen er fast 28 dp; "PR" krymper i stedet for at skubbe kanten ud ved stor skrift.
+            val maxBadgeSize = MaterialTheme.typography.bodySmall.fontSize
+            val minBadgeSize = (8f / LocalDensity.current.fontScale).sp
+                .let { if (it.value > maxBadgeSize.value) maxBadgeSize else it }
             Text(
                 text = "PR",
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight(650),
                 color = MaterialTheme.colorScheme.onTertiary,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+                autoSize = TextAutoSize.StepBased(minFontSize = minBadgeSize, maxFontSize = maxBadgeSize)
             )
         }
     }
@@ -708,34 +754,58 @@ private fun WholeBodyStats(
     val sessions = frequency?.takeIf { it.hasData }
     val weighIns = relativeStrength.weighInY
 
-    // Fast højde: Bodyweight-deltaet fylder to linjer i den smalle tredjedel.
-    Row(
-        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Top
-    ) {
+    val sessionsTile: @Composable (Modifier) -> Unit = { m ->
         KpiTile(
             label = "Sessions",
             value = sessions?.sessions?.toString() ?: "—",
             sub = sessions?.takeIf { !it.tooShortToRate }
                 ?.let { String.format(Locale.US, "%.1f / week", it.sessionsPerWeek) },
-            modifier = Modifier.weight(1f).fillMaxHeight()
+            modifier = m
         )
+    }
+    val hardSetsTile: @Composable (Modifier) -> Unit = { m ->
         KpiTile(
             label = "Hard sets",
             value = hardSets?.toString() ?: "—",
-            sub = "RPE ≥ ${formatRpe(HardSetConstants.RPE_THRESHOLD)}",
-            modifier = Modifier.weight(1f).fillMaxHeight()
+            sub = "RPE ≥ ${formatRpe(HardSetConstants.RPE_THRESHOLD)} or unrated",
+            modifier = m
         )
+    }
+    val bodyweightTile: @Composable (Modifier) -> Unit = { m ->
         KpiTile(
             label = "Bodyweight",
             value = weighIns.lastOrNull()?.let { formatComputedKg(it.toDouble()) } ?: "—",
             sub = if (weighIns.isEmpty()) "Tap to log" else bodyweightSub(weighIns, weeks),
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = m,
             onClick = onOpenBodyweightSheet
         )
     }
+
+    // Fra 1,5x er en tredjedel for smal til tallet: fliserne stables i fuld bredde.
+    if (LocalDensity.current.fontScale >= KPI_STACK_FONT_SCALE) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            sessionsTile(Modifier.fillMaxWidth())
+            hardSetsTile(Modifier.fillMaxWidth())
+            bodyweightTile(Modifier.fillMaxWidth())
+        }
+    } else {
+        // Fast højde: Bodyweight-deltaet fylder to linjer i den smalle tredjedel.
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            sessionsTile(Modifier.weight(1f).fillMaxHeight())
+            hardSetsTile(Modifier.weight(1f).fillMaxHeight())
+            bodyweightTile(Modifier.weight(1f).fillMaxHeight())
+        }
+    }
 }
+
+private const val KPI_STACK_FONT_SCALE = 1.5f
 
 @Composable
 private fun KpiTile(
@@ -774,6 +844,10 @@ private fun KpiTile(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             // Eén linje, der krymper i stedet for at klippe: "Bodyweight" blev "Bodywe…" ved 1,3x.
+            val maxLabelSize = MaterialTheme.typography.labelMedium.fontSize
+            // 10 dp uanset skrifttypeskala: et sp-gulv vokser med skalaen og stoppede aldrig krympningen.
+            val floorSize = (10f / LocalDensity.current.fontScale).sp
+                .let { if (it.value > maxLabelSize.value) maxLabelSize else it }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -782,8 +856,8 @@ private fun KpiTile(
                 softWrap = false,
                 overflow = TextOverflow.Clip,
                 autoSize = TextAutoSize.StepBased(
-                    minFontSize = 10.sp,
-                    maxFontSize = MaterialTheme.typography.labelMedium.fontSize
+                    minFontSize = floorSize,
+                    maxFontSize = maxLabelSize
                 )
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -836,7 +910,7 @@ private fun CoachCta(
         Text(
             text = "Ask the coach about these $weeks weeks",
             style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -864,14 +938,14 @@ internal fun deltaSignalRole(delta: Float): SignalRole =
     if (delta > 0f) SignalRole.SUCCESS else SignalRole.NEUTRAL
 
 /** Delta i kg: "±0 kg" ved nul som på tavlen, ellers fortegn med ægte minus (B10-P2-6). */
-private fun formatDeltaKg(delta: Float): String =
+internal fun formatDeltaKg(delta: Float): String =
     if (formatComputedKg(kotlin.math.abs(delta).toDouble()) == "0.0") {
         "±0 kg"
     } else {
         formatSignedKg(delta.toDouble())
     }
 
-private fun formatE1rm(value: Float): String = String.format(Locale.US, "%.0f", value)
+internal fun formatE1rm(value: Float): String = String.format(Locale.US, "%.0f", value)
 
 /** Egen skala pr. løft (#68): 0 = seriens min, 1 = seriens max; en flad serie ligger på midterlinjen. */
 internal fun sparklineFractions(series: List<Float>): List<Float> {
