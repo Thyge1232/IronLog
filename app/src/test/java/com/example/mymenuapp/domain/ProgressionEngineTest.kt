@@ -648,4 +648,21 @@ class ProgressionEngineTest {
         assertEquals(92.5, target.weight, 0.0)
         assertEquals(8, target.reps)
     }
+
+    @Test
+    fun `straight sets with fewer sets than planned do not progress`() {
+        val sets = listOf(set(1), set(2))
+        assertEquals(SessionVerdict.PROGRESS, ProgressionEngine.evaluateSession(straightSets, sets, targetSets = 2))
+        assertEquals(SessionVerdict.HOLD, ProgressionEngine.evaluateSession(straightSets, sets, targetSets = 3))
+    }
+
+    @Test
+    fun `double progression needs every planned set at the top before the weight rises`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8f, smallestIncrementKg = 2.5f)
+        val sets = listOf(set(1, reps = 12, rpe = 8f), set(2, reps = 12, rpe = 8f))
+        val full = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 2)
+        val short = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 3)
+        assertEquals(102.5, full.weight, 1e-9)
+        assertEquals(100.0, short.weight, 1e-9)
+    }
 }

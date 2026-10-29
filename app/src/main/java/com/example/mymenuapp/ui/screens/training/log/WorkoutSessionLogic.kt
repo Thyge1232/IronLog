@@ -6,6 +6,7 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.computeEffectiveTarget as computeMuscleGroupTarget
 import com.example.mymenuapp.domain.LoggedSetData
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.SetMetricsCalculator
@@ -118,7 +119,7 @@ internal fun computeToggleMutationFor(
             .filter { it.isCompleted && OneRMCalculator.isReliableSet(it.weight, it.reps) }
             .maxOfOrNull { it.estimated1RM } ?: 0.0
         return ex.copy(
-            isPrInSession = sessionBest > ex.historicalBest1RM && ex.historicalBest1RM > 0.0
+            isPrInSession = PrCalculator.isNewPr(sessionBest, ex.historicalBest1RM)
         )
     }
 

@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -43,6 +44,7 @@ internal class WorkoutSessionToggle(
     private val dbSyncError: Channel<String>,
     private val sets: WorkoutSessionSets,
     private val startRestTimer: (Int) -> Unit,
+    private val startExerciseRestTimer: (Int) -> Unit = startRestTimer,
     private val timeSource: TimeSource,
 ) {
 
@@ -76,6 +78,7 @@ internal class WorkoutSessionToggle(
             var shouldStartTimer = false
             var shouldStopTimer = false
             var timerDuration = 0
+            var timerTemplateId: Long? = null
             var startTimerChangedTo: Long? = null
             toggleMutex.withLock {
                 try {
@@ -141,6 +144,8 @@ internal class WorkoutSessionToggle(
 
                     if (isCompleted) {
                         shouldStartTimer = true; timerDuration = state.value.restTimerDuration
+                        timerTemplateId = mutation.exercises
+                            .firstOrNull { ex -> ex.sets.any { it.id == setId } }?.exercise?.exerciseId
                     } else if (mutation.didUndoSet1) {
                         if (!mutation.exercises.flatMap { it.sets }
                                 .any { it.isCompleted }) shouldStopTimer = true
@@ -154,7 +159,11 @@ internal class WorkoutSessionToggle(
                     ); invalidateCache(date); return@launch
                 }
             }
-            if (shouldStartTimer) startRestTimer(timerDuration)
+            if (shouldStartTimer) {
+                // A length chosen for this exercise wins; it must not overwrite the global default.
+                val own = timerTemplateId?.let { userPrefsRepository.getExerciseRestSeconds(it).first() }
+                if (own != null) startExerciseRestTimer(own) else startRestTimer(timerDuration)
+            }
             if (shouldStopTimer) stopRestTimer()
             val capturedRemove = backoffsToRemove
             val capturedPersist = backoffsToPersist

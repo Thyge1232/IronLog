@@ -5,6 +5,7 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.ProgressionStrategy
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
@@ -80,7 +81,7 @@ internal fun WorkoutSessionState.withOptimisticSetUpdate(
         else {
             ex.copy(
                 sets = finalSets,
-                isPrInSession = currentBest > historicalBest && historicalBest > 0.0
+                isPrInSession = PrCalculator.isNewPr(currentBest, historicalBest)
             )
         }
     }

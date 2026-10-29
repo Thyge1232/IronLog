@@ -8,13 +8,33 @@ import kotlinx.coroutines.flow.update
 import java.time.LocalDate
 
 private const val MAX_RPE = 10f
+private const val MAX_WEIGHT_KG = 500.0
 
-/** DATA-08: et tastet RPE over 10 clampes før rækken; et tomt felt beholder rækkens værdi. */
-private fun clampedRpe(raw: String, current: Float?): Float? =
-    (raw.toFloatOrNull() ?: current)?.coerceAtMost(MAX_RPE)
+/**
+ * RPE is 1-10 in steps of 0.5. A two-digit entry without a dot reads as tenths ("65" is 6.5);
+ * anything else off the grid is refused and the row keeps its value.
+ */
+internal fun parseRpeInput(raw: String, current: Float?): Float? {
+    val typed = raw.toFloatOrNull() ?: return current
+    val value = if (!raw.contains('.') && raw.length == 2 && typed > MAX_RPE) typed / 10f else typed
+    val onGrid = value in 1f..MAX_RPE && (value * 2f) % 1f == 0f
+    return if (onGrid) value else current
+}
+
+/** A typed weight above 500 kg, or above twice the heaviest earlier lift, is an echo error; keep the old one. */
+internal fun parseWeightInput(raw: String, current: Double, referenceMax: Double): Double {
+    val typed = raw.toDoubleOrNull() ?: return current
+    val tooHeavy = typed > MAX_WEIGHT_KG || (referenceMax > 0.0 && typed > 2 * referenceMax)
+    return if (typed < 0.0 || tooHeavy) current else typed
+}
 
 /** RPE er sidste felt: Next logger sættet, så knappen siger det (R5:UX-011). */
 internal fun numpadNextLabel(type: AdjustType): String = if (type == AdjustType.RPE) "Log set" else "Next"
+
+/** Heaviest weight this exercise has history for; 0 when none, which switches the 2x check off. */
+private fun referenceWeightMax(page: WorkoutPageState, plannedExerciseId: Long): Double =
+    page.exercises.firstOrNull { it.exercise.id == plannedExerciseId }
+        ?.history?.maxOfOrNull { it.weight } ?: 0.0
 
 internal class WorkoutSessionInput(
     private val state: MutableStateFlow<WorkoutSessionState>,
@@ -57,7 +77,9 @@ internal class WorkoutSessionInput(
         when (input.type) {
             AdjustType.WEIGHT -> sets.updateSetAtomically(
                 input.setId,
-                input.currentValue.toDoubleOrNull() ?: currentSet.weight,
+                parseWeightInput(
+                    input.currentValue, currentSet.weight, referenceWeightMax(pageState, input.exerciseId)
+                ),
                 currentSet.reps,
                 currentSet.rpe,
                 date
@@ -75,7 +97,7 @@ internal class WorkoutSessionInput(
                 input.setId,
                 currentSet.weight,
                 currentSet.reps,
-                clampedRpe(input.currentValue, currentSet.rpe),
+                parseRpeInput(input.currentValue, currentSet.rpe),
                 date
             )
         }
@@ -108,7 +130,9 @@ internal class WorkoutSessionInput(
         val rpe: Float?
         when (current.type) {
             AdjustType.WEIGHT -> {
-                weight = current.currentValue.toDoubleOrNull() ?: currentSet.weight; reps =
+                weight = parseWeightInput(
+                    current.currentValue, currentSet.weight, referenceWeightMax(pageState, current.exerciseId)
+                ); reps =
                     currentSet.reps; rpe = currentSet.rpe
             }
 
@@ -119,7 +143,7 @@ internal class WorkoutSessionInput(
 
             AdjustType.RPE -> {
                 weight = currentSet.weight; reps = currentSet.reps; rpe =
-                    clampedRpe(current.currentValue, currentSet.rpe)
+                    parseRpeInput(current.currentValue, currentSet.rpe)
             }
         }
         val metrics = SetMetricsCalculator.calculate(weight, reps, rpe)

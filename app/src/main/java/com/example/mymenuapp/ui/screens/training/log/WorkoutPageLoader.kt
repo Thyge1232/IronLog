@@ -8,6 +8,7 @@ import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -173,7 +174,8 @@ class DefaultWorkoutPageLoader @Inject constructor(
                     nextReps = ex.nextSessionTargetReps,
                     nextRpe = ex.nextSessionTargetRpe,
                     prescribedWeight = ex.targetWeight,
-                    strategy = activeStrategy,
+                    // A free session has no prescription; the stored default is not a plan.
+                    strategy = activeStrategy.takeIf { workout.dayId != 0L },
                     periodization = periodization
                 )
             }
@@ -194,7 +196,7 @@ class DefaultWorkoutPageLoader @Inject constructor(
                 suggestedWeight = calculateLoadSuggestion(
                     ex, history, historicalBest, parsedStrategy
                 ),
-                isPrInSession = currentBest > historicalBest && historicalBest > 0.0,
+                isPrInSession = PrCalculator.isNewPr(currentBest, historicalBest),
                 historicalBest1RM = historicalBest,
                 progressionStrategy = activeStrategy,
                 progressionPreset = parsedPreset,
