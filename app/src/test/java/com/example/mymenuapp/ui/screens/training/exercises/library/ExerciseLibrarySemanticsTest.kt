@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.exercises.library
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -99,7 +100,7 @@ class ExerciseLibrarySemanticsTest {
             )
         )
 
-        compose.onNode(hasText("120.0", substring = true) and hasText("e1RM", substring = true))
+        compose.onNode(hasText("120", substring = true) and hasText("e1RM", substring = true))
             .assertExists()
     }
 
@@ -115,6 +116,97 @@ class ExerciseLibrarySemanticsTest {
         )
 
         compose.onAllNodes(hasText("e1RM", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `the e1RM badge rounds to a whole number`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                ),
+                e1RmByExerciseId = mapOf(1L to 119.6)
+            )
+        )
+
+        compose.onNode(hasText("120", substring = true) and hasText("e1RM", substring = true)).assertExists()
+        compose.onAllNodes(hasText("119.6", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a brand group shows the highest e1RM of its brands and a favorite label`() {
+        val group = ExerciseListItem.VariantGroup(
+            groupKey = "lat pulldown_MACHINE",
+            name = "Lat Pulldown",
+            equipment = EquipmentType.MACHINE,
+            variants = listOf(
+                meta(1L, "Lat Pulldown", equipment = EquipmentType.MACHINE, brand = "Gym80"),
+                meta(2L, "Lat Pulldown", equipment = EquipmentType.MACHINE, brand = "Hammer")
+            )
+        )
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(MuscleGroup.CHEST to listOf(group)),
+                favoriteIds = setOf(2L),
+                e1RmByExerciseId = mapOf(1L to 80.0, 2L to 140.0)
+            )
+        )
+
+        compose.onNode(hasText("140", substring = true) and hasText("e1RM", substring = true)).assertExists()
+        compose.onAllNodesWithContentDescription("Favorite").assertCountEquals(1)
+        compose.onNodeWithContentDescription("Choose brand for Lat Pulldown").assertExists()
+        compose.onAllNodesWithContentDescription("Options").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the muscle filter chip is announced as a dropdown`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.DropdownList)
+        ).assertExists()
+    }
+
+    @Test
+    fun `a selection row exposes checkbox role and its selected state`() {
+        compose.setContent {
+            IronLogTheme {
+                ExerciseLibraryRow(
+                    meta = meta(1L, "Bench Press"),
+                    selectionMode = true,
+                    isSelected = true,
+                    isFavorite = false,
+                    onToggleFavorite = {},
+                    onEdit = {},
+                    onDelete = {},
+                    onLongClick = null,
+                    onClick = {}
+                )
+            }
+        }
+
+        compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox) and
+                SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+        ).assertExists()
+    }
+
+    @Test
+    fun `no matches names the active filters`() {
+        assertEquals(
+            "\"row\" · Back · Barbell · Favorites",
+            activeFilterSummary("row", MuscleGroup.BACK, EquipmentType.BARBELL, true)
+        )
+        assertEquals(null, activeFilterSummary("  ", null, null, false))
     }
 
     private fun renderLibrary(

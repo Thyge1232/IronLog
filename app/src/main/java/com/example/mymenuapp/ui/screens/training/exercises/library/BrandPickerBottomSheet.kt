@@ -61,6 +61,7 @@ import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** "HAMMER_STRENGTH" → "Hammer Strength"; ord med blandet case bevares som brugeren skrev dem. */
 internal fun brandDisplayName(brand: String?): String =
@@ -90,7 +91,9 @@ internal fun BrandPickerBottomSheet(
     onToggleFavorite: (Long) -> Unit,
     onEditVariant: (Long) -> Unit,
     onDeleteVariant: (Long) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Bedste e1RM pr. øvelse; vises pr. brand når den findes. */
+    e1RmByExerciseId: Map<Long, Double> = emptyMap()
 ) {
     val haptic = LocalHapticFeedback.current
     var query by rememberSaveable { mutableStateOf("") }
@@ -118,20 +121,23 @@ internal fun BrandPickerBottomSheet(
                 subtitle = listOfNotNull(group.equipment?.displayName(), modeHint).joinToString(" · "),
                 closeContentDescription = "Close brand picker"
             ) {
-                Text(text = "Choose brand")
+                Text(text = group.name)
             }
         },
-        footer = {
-            IronLogPrimaryButton(
-                text = "Done",
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onDismiss()
-                },
-                shape = PillShape,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+        // Browsing navigerer ved tryk; kun valgtilstand har noget at bekræfte.
+        footer = if (isSelecting) {
+            {
+                IronLogPrimaryButton(
+                    text = "Done",
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onDismiss()
+                    },
+                    shape = PillShape,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        } else null
     ) {
         Spacer(Modifier.height(12.dp))
         IronLogSheetSearchField(
@@ -165,6 +171,7 @@ internal fun BrandPickerBottomSheet(
                                 isFavorite = true,
                                 isPicked = isSelecting && variant.exercise.id in selectedIds,
                                 isSingleSelect = isSingleSelect,
+                                e1RmKg = e1RmByExerciseId[variant.exercise.id],
                                 onSelect = { onSelectVariant(variant.exercise.id) },
                                 onToggleFavorite = { onToggleFavorite(variant.exercise.id) },
                                 onEdit = { onEditVariant(variant.exercise.id) },
@@ -180,6 +187,7 @@ internal fun BrandPickerBottomSheet(
                                 isFavorite = false,
                                 isPicked = isSelecting && variant.exercise.id in selectedIds,
                                 isSingleSelect = isSingleSelect,
+                                e1RmKg = e1RmByExerciseId[variant.exercise.id],
                                 onSelect = { onSelectVariant(variant.exercise.id) },
                                 onToggleFavorite = { onToggleFavorite(variant.exercise.id) },
                                 onEdit = { onEditVariant(variant.exercise.id) },
@@ -209,6 +217,7 @@ private fun BrandVariantRow(
     isFavorite: Boolean,
     isPicked: Boolean,
     isSingleSelect: Boolean,
+    e1RmKg: Double?,
     onSelect: () -> Unit,
     onToggleFavorite: () -> Unit,
     onEdit: () -> Unit,
@@ -216,8 +225,9 @@ private fun BrandVariantRow(
 ) {
     val haptic = LocalHapticFeedback.current
     var showBrandMenu by remember { mutableStateOf(false) }
-    val brandName = brandDisplayName(variant.exercise.brand).ifBlank { "Standard / custom" }
-    val supporting = "Weight step ${fmtInc(variant.exercise.preferredIncrementKg)} kg"
+    val brandName = brandDisplayName(variant.exercise.brand).ifBlank { "No brand" }
+    val step = "Weight step ${fmtInc(variant.exercise.preferredIncrementKg)} kg"
+    val supporting = if (e1RmKg != null) "$step · ${e1RmKg.roundToInt()} e1RM" else step
 
     Row(
         verticalAlignment = Alignment.CenterVertically,

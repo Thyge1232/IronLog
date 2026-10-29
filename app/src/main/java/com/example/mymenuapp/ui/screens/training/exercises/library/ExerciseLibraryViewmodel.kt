@@ -100,10 +100,10 @@ class ExerciseLibraryViewModel @Inject constructor(
     private val _activeBrandPickerGroup = MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
     val activeBrandPickerGroup: StateFlow<ExerciseListItem.VariantGroup?> = _activeBrandPickerGroup.asStateFlow()
 
-    private val _activeOptionsExercise = MutableStateFlow<ExerciseWithMeta?>(null)
-    val activeOptionsExercise: StateFlow<ExerciseWithMeta?> = _activeOptionsExercise.asStateFlow()
-
     private var observeExercisesJob: Job? = null
+
+    /** Id'er før "Create exercise" i valgtilstand; nye id'er bagefter vælges automatisk. */
+    private var idsBeforeCreate: Set<Long>? = null
 
     init {
         viewModelScope.launch {
@@ -141,6 +141,13 @@ class ExerciseLibraryViewModel @Inject constructor(
                             sets.maxOf { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
                         }
                     _libraryData.value = LibraryData(exercises, e1RmByExerciseId)
+                    idsBeforeCreate?.let { before ->
+                        val created = exercises.map { it.exercise.id }.toSet() - before
+                        if (created.isNotEmpty()) {
+                            _selectedIds.update { it + created }
+                            idsBeforeCreate = null
+                        }
+                    }
                     _loadFailed.value = false
                     _hasInitialLoadCompleted.value = true
                 }
@@ -163,14 +170,6 @@ class ExerciseLibraryViewModel @Inject constructor(
         _activeBrandPickerGroup.value = null
     }
 
-    fun openExerciseOptions(meta: ExerciseWithMeta) {
-        _activeOptionsExercise.value = meta
-    }
-
-    fun closeExerciseOptions() {
-        _activeOptionsExercise.value = null
-    }
-
     fun startSelectionWithItem(id: Long) {
         _selectionMode.value = true
         _selectedIds.update { it + id }
@@ -178,7 +177,17 @@ class ExerciseLibraryViewModel @Inject constructor(
 
     fun toggleSelectionMode(enabled: Boolean) {
         _selectionMode.value = enabled
-        if (!enabled) _selectedIds.value = emptySet()
+        if (!enabled) {
+            _selectedIds.value = emptySet()
+            idsBeforeCreate = null
+        }
+    }
+
+    /** Kaldes før navigation til oprettelse i valgtilstand: den nye øvelse vælges, når den dukker op. */
+    fun prepareCreateWhileSelecting() {
+        if (_selectionMode.value) {
+            idsBeforeCreate = _libraryData.value.exercises.map { it.exercise.id }.toSet()
+        }
     }
 
     fun toggleExerciseSelection(id: Long) {
@@ -260,11 +269,15 @@ class ExerciseLibraryViewModel @Inject constructor(
                     .sortedBy { it.sortKey }
             }
 
-        // Hver primær muskel tæller i sin gruppes total; en to-primær øvelse står i begge.
+        // Tæller rækker som listen viser dem (samme navn + udstyr = én række); en to-primær øvelse står i begge.
         val totalExerciseCountByMuscle = exercises
             .distinctBy { it.exercise.id }
-            .flatMap { it.exercise.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) } }
-            .groupingBy { it }
+            .flatMap { meta ->
+                val rowKey = meta.exercise.name.trim().lowercase() to meta.exercise.equipment
+                meta.exercise.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }.map { it to rowKey }
+            }
+            .distinct()
+            .groupingBy { it.first }
             .eachCount()
 
         ExerciseLibraryUiState(

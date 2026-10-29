@@ -47,7 +47,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -79,8 +81,6 @@ import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SheetSectionContainer
-import com.example.mymenuapp.ui.theme.TouchRole
-import com.example.mymenuapp.ui.theme.perform
 import com.composables.icons.lucide.Filter
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Settings
@@ -119,7 +119,6 @@ fun ExerciseLibraryScreen(
     var showMuscleFilterSheet by rememberSaveable { mutableStateOf(false) }
 
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
-    val haptic = LocalHapticFeedback.current
 
     // Rul i listen lukker muskelarket: et rul er en handling på et resultat, man ikke kan se hele.
     LaunchedEffect(listState.isScrollInProgress) {
@@ -151,7 +150,7 @@ fun ExerciseLibraryScreen(
             searchQuery.isNotBlank()
 
     // Favoritter slået til uden favoritter er hverken tomt filter eller tomt bibliotek.
-    val favouritesUnstarted = uiState.filterFavoritesOnly &&
+    val favoritesUnstarted = uiState.filterFavoritesOnly &&
             uiState.favoriteIds.isEmpty() &&
             uiState.filterMuscle == null &&
             uiState.filterEquipmentType == null &&
@@ -162,12 +161,18 @@ fun ExerciseLibraryScreen(
             !uiState.loadFailed &&
             uiState.groupedExercises.isEmpty() &&
             !hasFilters &&
-            !favouritesUnstarted
+            !favoritesUnstarted
+
+    // I valgtilstand vælges den nye øvelse selv, når den kommer tilbage fra oprettelsen.
+    val onCreateExercise = {
+        viewModel.prepareCreateWhileSelecting()
+        onAddExerciseClick()
+    }
 
     // Gemt-øvelse kommer tilbage fra edit-ruten med navnet på savedStateHandle.
     LaunchedEffect(savedExerciseName) {
         val name = savedExerciseName ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar("$name saved")
+        snackbarHostState.showSnackbar(if (selectionMode) "$name saved and selected" else "$name saved")
         onConsumeSavedExercise()
     }
 
@@ -242,9 +247,9 @@ fun ExerciseLibraryScreen(
                             item {
                                 val muscleLabel = uiState.filterMuscle?.displayName() ?: "All muscles"
                                 IronLogFilterChip(
+                                    modifier = Modifier.semantics { role = Role.DropdownList },
                                     selected = uiState.filterMuscle != null,
                                     onClick = {
-                                        haptic.perform(TouchRole.TICK)
                                         showMuscleFilterSheet = true
                                     },
                                     trailingIcon = {
@@ -261,7 +266,6 @@ fun ExerciseLibraryScreen(
                                 IronLogFilterChip(
                                     selected = uiState.filterFavoritesOnly,
                                     onClick = {
-                                        haptic.perform(TouchRole.TICK)
                                         viewModel.setFavoritesOnlyFilter(!uiState.filterFavoritesOnly)
                                     },
                                     leadingIcon = {
@@ -278,7 +282,6 @@ fun ExerciseLibraryScreen(
                                 IronLogFilterChip(
                                     selected = uiState.filterEquipmentType == equipment,
                                     onClick = {
-                                        haptic.perform(TouchRole.TICK)
                                         val next = if (uiState.filterEquipmentType == equipment) null
                                         else equipment
                                         viewModel.setEquipmentTypeFilter(next)
@@ -292,10 +295,10 @@ fun ExerciseLibraryScreen(
             }
         },
         floatingActionButton = {
-            if (!selectionMode && !showsEmptyCreateCta) {
+            if (!showsEmptyCreateCta && !uiState.loadFailed) {
                 IronLogExtendedFab(
                     expanded = fabExpanded,
-                    onClick = onAddExerciseClick,
+                    onClick = onCreateExercise,
                     text = {
                         Text(
                             "Create exercise",
@@ -345,9 +348,9 @@ fun ExerciseLibraryScreen(
                     modifier = Modifier.align(Alignment.Center)
                 )
             } else if (uiState.groupedExercises.isEmpty()) {
-                if (favouritesUnstarted) {
+                if (favoritesUnstarted) {
                     EmptyStateCompact(
-                        title = "No favourites yet",
+                        title = "No favorites yet",
                         subtitle = "Open any exercise's ⋮ menu and choose Add favorite.",
                         icon = Icons.Default.StarBorder,
                         actionLabel = "Show all exercises",
@@ -357,6 +360,12 @@ fun ExerciseLibraryScreen(
                 } else if (hasFilters) {
                     EmptyStateCompact(
                         title = "No matching exercises",
+                        subtitle = activeFilterSummary(
+                            query = searchQuery,
+                            muscle = uiState.filterMuscle,
+                            equipment = uiState.filterEquipmentType,
+                            favoritesOnly = uiState.filterFavoritesOnly
+                        ),
                         icon = Icons.Default.FilterAltOff,
                         actionLabel = "Clear filters",
                         onAction = {
@@ -372,7 +381,7 @@ fun ExerciseLibraryScreen(
                         title = "No exercises yet",
                         icon = Icons.Default.FitnessCenter,
                         actionLabel = "Create exercise",
-                        onAction = onAddExerciseClick,
+                        onAction = onCreateExercise,
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
@@ -462,6 +471,7 @@ fun ExerciseLibraryScreen(
         BrandPickerBottomSheet(
             group = group,
             favoriteIds = uiState.favoriteIds,
+            e1RmByExerciseId = uiState.e1RmByExerciseId,
             // Grupperede øvelser vælges som enkeltøvelser; picking-navigation er en no-op.
             isSelecting = isBatchAddMode || selectionMode,
             isSingleSelect = false,
@@ -490,6 +500,19 @@ fun ExerciseLibraryScreen(
         )
     }
 }
+
+/** Navngiver de aktive filtre, så et tomt resultat ikke efterlader brugeren i tvivl om hvorfor. */
+internal fun activeFilterSummary(
+    query: String,
+    muscle: MuscleGroup?,
+    equipment: EquipmentType?,
+    favoritesOnly: Boolean
+): String? = listOfNotNull(
+    query.trim().takeIf { it.isNotEmpty() }?.let { "\"$it\"" },
+    muscle?.displayName(),
+    equipment?.displayName(),
+    if (favoritesOnly) "Favorites" else null
+).joinToString(" · ").ifEmpty { null }
 
 @Composable
 private fun LibrarySettingsMenu(onOpenSettings: () -> Unit) {

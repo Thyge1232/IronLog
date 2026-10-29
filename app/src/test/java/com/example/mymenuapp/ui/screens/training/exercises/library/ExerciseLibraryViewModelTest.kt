@@ -370,6 +370,54 @@ class ExerciseLibraryViewModelTest {
         }
 
     @Test
+    fun `an exercise created while selecting is selected when it appears`() =
+        runTest(testDispatcher) {
+            val flow = MutableStateFlow(listOf(meta(1L, "Squat", muscle = MuscleGroup.QUADS)))
+            setUp(emptyList(), exercisesFlow = flow)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+            viewModel.toggleSelectionMode(true)
+            viewModel.toggleExerciseSelection(1L)
+
+            viewModel.prepareCreateWhileSelecting()
+            flow.value = flow.value + meta(2L, "Leg Press", muscle = MuscleGroup.QUADS)
+            advanceUntilIdle()
+
+            assertEquals(setOf(1L, 2L), viewModel.selectedIds.value)
+        }
+
+    @Test
+    fun `an exercise created outside selection mode is not selected`() =
+        runTest(testDispatcher) {
+            val flow = MutableStateFlow(listOf(meta(1L, "Squat", muscle = MuscleGroup.QUADS)))
+            setUp(emptyList(), exercisesFlow = flow)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+
+            viewModel.prepareCreateWhileSelecting()
+            flow.value = flow.value + meta(2L, "Leg Press", muscle = MuscleGroup.QUADS)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.selectedIds.value.isEmpty())
+        }
+
+    @Test
+    fun `the muscle total counts rows, so brands of one exercise count once`() =
+        runTest(testDispatcher) {
+            setUp(
+                listOf(
+                    meta(1L, "Lat Pulldown", muscle = MuscleGroup.BACK, brand = "Gym80"),
+                    meta(2L, "Lat Pulldown", muscle = MuscleGroup.BACK, brand = "Hammer"),
+                    meta(3L, "Row", muscle = MuscleGroup.BACK)
+                )
+            )
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+
+            assertEquals(2, viewModel.uiState.value.totalExerciseCountByMuscle[MuscleGroup.BACK])
+        }
+
+    @Test
     fun `muscle groups are ordered by muscle, not by the database name order`() =
         runTest(testDispatcher) {
             setUp(
