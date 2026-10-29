@@ -84,12 +84,28 @@ class RestTimerBarLayoutTest {
             .getUnclippedBoundsInRoot()
         assertEquals("Rest og tiden skal starte samme sted", label.left.value, time.left.value, 0.5f)
         assertTrue("Rest skal staa over tiden", label.bottom.value <= time.top.value + 0.5f)
+        assertEquals(
+            "Rest + tid skal fylde de 56dp, baren havde foer labelen",
+            56f,
+            time.bottom.value - label.top.value,
+            0.5f
+        )
     }
 
     @Test
     fun `Skip har fuld tekst og 48dp target ved fontScale 2_0`() {
         showAtFontScale(2f)
+        assertSkipNotClipped()
+    }
 
+    @Test
+    @Config(qualifiers = "w360dp-h873dp-440dpi")
+    fun `Skip har fuld tekst og 48dp target ved fontScale 2_0 paa 360dp`() {
+        showAtFontScale(2f)
+        assertSkipNotClipped()
+    }
+
+    private fun assertSkipNotClipped() {
         assertEquals("fontScale skal vaere 2,0 i denne test", 2f, fontScaleInComposition)
         compose.onNodeWithText("Rest").assertIsDisplayed()
 
