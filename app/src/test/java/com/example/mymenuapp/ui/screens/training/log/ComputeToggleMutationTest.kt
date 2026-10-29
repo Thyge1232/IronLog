@@ -478,9 +478,10 @@ class ComputeToggleMutationTest {
 
     @Test
     fun `ticking a set at 0 kg on a loaded lift is refused and changes nothing`() {
-        val p = page(exerciseWithSets(sets = listOf(set(10L, 1, weight = 0.0))))
+        val ex = exerciseWithSets(sets = listOf(set(10L, 1, weight = 0.0)))
+            .let { it.copy(template = it.template!!.copy(equipment = EquipmentType.BARBELL)) }
 
-        val result = toggle(p, setId = 10L, isCompleted = true)
+        val result = toggle(page(ex), setId = 10L, isCompleted = true)
 
         assertTrue(result.rejectedZeroWeight)
         assertFalse(result.exercises.single().sets.single().isCompleted)
@@ -491,6 +492,16 @@ class ComputeToggleMutationTest {
     fun `a bodyweight lift may be logged at 0 kg`() {
         val ex = exerciseWithSets(sets = listOf(set(10L, 1, weight = 0.0)))
             .let { it.copy(template = it.template!!.copy(equipment = EquipmentType.BODYWEIGHT)) }
+
+        val result = toggle(page(ex), setId = 10L, isCompleted = true)
+
+        assertFalse(result.rejectedZeroWeight)
+        assertTrue(result.exercises.single().sets.single().isCompleted)
+    }
+
+    @Test
+    fun `a lift with no equipment set may be logged at 0 kg`() {
+        val ex = exerciseWithSets(sets = listOf(set(10L, 1, weight = 0.0)))
 
         val result = toggle(page(ex), setId = 10L, isCompleted = true)
 

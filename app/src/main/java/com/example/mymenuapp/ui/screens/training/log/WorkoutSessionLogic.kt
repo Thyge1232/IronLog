@@ -95,8 +95,10 @@ internal fun computeToggleMutationFor(
     val isTopSet = set.setNumber == 1
     // The row shows suggestedWeight as a placeholder while set.weight is 0.0; log that number.
     val loggedWeight = set.weight.takeIf { it > 0.0 } ?: exercise.suggestedWeight ?: 0.0
-    // 0 kg is a real load only for bodyweight; elsewhere it is an unfilled row, not a logged set.
-    if (isCompleted && loggedWeight <= 0.0 && exercise.template?.equipment != EquipmentType.BODYWEIGHT) {
+    // 0 kg is a real load for bodyweight and for a custom lift with no equipment set; on any other
+    // equipment it is an unfilled row, not a logged set.
+    val equipment = exercise.template?.equipment
+    if (isCompleted && loggedWeight <= 0.0 && equipment != null && equipment != EquipmentType.BODYWEIGHT) {
         return ToggleMutation(
             page.exercises, page.totalVolume, activeFocusTarget,
             false, emptyList(), emptyList(), false, false, rejectedZeroWeight = true

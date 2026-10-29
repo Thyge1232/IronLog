@@ -686,6 +686,10 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.deletePlannedExercise(77L) } just Runs
         coEvery { workoutDao.insertSetRaw(any()) } returns 502L
         coEvery { workoutDao.getPlannedExerciseById(11L) } returns plannedExercise().copy(id = 11L)
+        coEvery { workoutDao.getPlannedExerciseById(77L) } returns plannedExercise().copy(id = 77L, order = 3)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns
+            listOf(plannedExercise().copy(id = 12L, order = 4))
+        coEvery { workoutDao.updateExerciseOrder(any(), any()) } just Runs
         coEvery { workoutDao.updatePlannedExercise(any()) } just Runs
 
         repository.undoSwapKeepingLogged(11L, 77L, listOf(removed), 3)
@@ -693,6 +697,7 @@ class LoggingRepositoryTest {
         coVerify { workoutDao.deletePlannedExercise(77L) }
         coVerify { workoutDao.insertSetRaw(removed) }
         coVerify { workoutDao.updatePlannedExercise(match { it.targetSets == 3 }) }
+        coVerify { workoutDao.updateExerciseOrder(12L, 3) }
     }
 
     @Test

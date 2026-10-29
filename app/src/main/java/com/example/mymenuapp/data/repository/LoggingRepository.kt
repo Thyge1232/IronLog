@@ -105,11 +105,8 @@ class LoggingRepository @Inject constructor(
     }
 
 
-    /**
-     * Swap for a live session. Logged sets are work done, so with any of them the old row stays with
-     * only its logged sets and the new lift becomes a new row right after it; without any, this is
-     * [swapExerciseInWorkout]. [SwapResult.removedSets] is what [undoSwapKeepingLogged] puts back.
-     */
+    /** Swap for a live session: with logged sets the old row keeps only them and the new lift is a new
+     *  row after it; otherwise an in-place swap. [SwapResult.removedSets] is what undo puts back. */
     suspend fun swapKeepingLogged(
         plannedExerciseId: Long,
         newExerciseId: Long,
@@ -168,8 +165,15 @@ class LoggingRepository @Inject constructor(
         originalTargetSets: Int,
     ) = withContext(ioDispatcher) {
         db.withTransaction {
+            val newRow = workoutDao.getPlannedExerciseById(newPlannedExerciseId)
             workoutDao.deleteSetsByPlannedExercise(newPlannedExerciseId)
             workoutDao.deletePlannedExercise(newPlannedExerciseId)
+            // Close the gap the swap opened, so the order is exactly what it was.
+            if (newRow != null) {
+                workoutDao.getExercisesForWorkoutDirect(newRow.workoutId)
+                    .filter { it.order > newRow.order }
+                    .forEach { workoutDao.updateExerciseOrder(it.id, it.order - 1) }
+            }
             removedSets.forEach { workoutDao.insertSetRaw(it) }
             workoutDao.getPlannedExerciseById(originalPlannedExerciseId)?.let {
                 workoutDao.updatePlannedExercise(it.copy(targetSets = originalTargetSets))
