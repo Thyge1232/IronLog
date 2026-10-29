@@ -256,6 +256,47 @@ class AnalyticsViewModelTest {
     }
 
     @Test
+    fun `key lift is a PR when the window's top e1RM beats the best before it`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Back Squat", weight = 100.0, reps = 5, rpe = 8f, date = today.minusWeeks(20)),
+            RawPrSet(1L, "Back Squat", weight = 105.0, reps = 5, rpe = 8f, date = today.minusWeeks(1))
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(vm.uiState.value.keyLifts.single().isPr)
+    }
+
+    @Test
+    fun `key lift is not a PR when the window only matches the best before it`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Back Squat", weight = 100.0, reps = 5, rpe = 8f, date = today.minusWeeks(20)),
+            RawPrSet(1L, "Back Squat", weight = 100.0, reps = 5, rpe = 8f, date = today.minusWeeks(1))
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(vm.uiState.value.keyLifts.single().isPr)
+    }
+
+    @Test
+    fun `key lift is not a PR without history before the window`() {
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns listOf(
+            RawPrSet(1L, "Back Squat", weight = 120.0, reps = 3, rpe = 8f, date = today.minusWeeks(1))
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(vm.uiState.value.keyLifts.single().isPr)
+    }
+
+    @Test
     fun `6M period starts the window 26 weeks back on a Monday`() {
         val vm = createVm()
         val expected = today.minusWeeks(26)
