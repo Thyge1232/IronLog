@@ -226,9 +226,17 @@ class AiExportViewModelTest {
         buildViewModel(hasSeenAiDisclaimer = true, timeSource = clock)
         every { analyticsRepository.exportWorkoutDataFlow(any(), any(), any()) } returns
             flowOf(emptyList())
+        // Den rigtige FileProvider læser sin XML gennem den relaxed Context-mock, hvis
+        // parser.next() aldrig når END_DOCUMENT — løkken optog ~800k mockk-kald og gik OOM.
+        mockkStatic(FileProvider::class)
+        every { FileProvider.getUriForFile(any(), any(), any<File>()) } returns mockk(relaxed = true)
         clock.nowMs += java.time.Duration.ofDays(1).toMillis()
 
-        viewModel.onShareCsvClicked()
+        try {
+            viewModel.onShareCsvClicked()
+        } finally {
+            unmockkStatic(FileProvider::class)
+        }
 
         // The 4W preset must end on the new day, or the CSV silently stops at yesterday.
         assertEquals(today.plusDays(1), viewModel.uiState.value.today)

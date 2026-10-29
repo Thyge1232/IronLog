@@ -130,7 +130,7 @@ Målt 2026-10-28 på `HEAD 33a2a904` (+ Orkestratorens ucommittede port-fix). Ki
 - [LUKKET 2026-10-29 — `a3aa7ae2`] Progress PR-mærke som 12-takket burst; caption forbliver sand.
 - [LUKKET 2026-10-29 — `cbe4a97a`] Ark/vælger: flueben 12dp (DESIGN.md:290 + #24); valgt flade var korrekt.
 - [ÅBEN 2026-10-29] L57 (session metrics, timer "Open set", numpad-feltvælger), L62 ("Rest"-label + bundbar), L56 (inline PR-mærke; kræver PR-flag) — ikke startet.
-- [BLOKERET 2026-10-29] Porten: test-JVM OOM ved ~2000 tests trods `-Xmx3g` + `forkEvery=250`; skal bisecttes eller deles.
+- [LUKKET 2026-10-29 — OOM var én test, ikke suitens størrelse] `AiExportViewModelTest` kaldte rigtig `FileProvider.getUriForFile` på relaxed `Context`-mock; XML-løkken nåede aldrig END_DOCUMENT. Stubbet; port 1943/0.
 
 ## 5. Næste handling
 
