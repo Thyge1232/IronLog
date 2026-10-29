@@ -720,10 +720,10 @@ class AiReportEngine @Inject constructor(
         // under a table of rotations left two different periods called the same thing again.
         val rotationDays = volume.values.firstOrNull { it.label != null }?.windowDays
         if (rotationDays != null) {
-            // Rotations overlapping the window: a window not aligned to rotation starts touches
-            // up to days/length + 2 of them. The numerator below counts overlap the same way.
+            // Most rotations overlapping the window: starts in [from-L+1, to] are (to-from)+L days,
+            // one start per L days, so ceil((days+L)/L). The numerator counts overlap the same way.
             val spanned = dateRange?.let { (from, to) ->
-                (ChronoUnit.DAYS.between(from, to) / rotationDays + 2).toInt()
+                ((ChronoUnit.DAYS.between(from, to) + 2L * rotationDays - 1) / rotationDays).toInt()
             }
             // Rotation keys are the rotation's first epoch day.
             val logged = dateRange?.let { (from, to) ->
