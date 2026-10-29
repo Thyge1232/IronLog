@@ -170,7 +170,13 @@ internal fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
     progressionScheme = s.progressionScheme, restDaysPerRotation = s.restDaysPerRotation
 )
 
-internal fun evaluateCanSave(name: String): Boolean = name.isNotBlank()
+/** Saved under this name when the user has built something but never named it (R5:UX-004). */
+internal const val UNTITLED_PROGRAM_NAME = "Untitled program"
+
+internal fun hasContent(days: List<WorkoutDayDraft>): Boolean = days.any { it.exercises.isNotEmpty() }
+
+internal fun evaluateCanSave(name: String, days: List<WorkoutDayDraft> = emptyList()): Boolean =
+    name.isNotBlank() || hasContent(days)
 
 internal fun parseStrategy(json: Json, raw: String?): ProgressionStrategy? = raw
     ?.let { runCatching { json.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }

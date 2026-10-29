@@ -130,8 +130,8 @@ internal class ProgramBuilderPresets(
     ) {
         // pushUndo makes week and block changes undoable.
         host.pushUndo()
+        val safeWeekInBlock = weekInBlock.coerceIn(1, blockType.maxWeeks)
         uiState.update { state ->
-            val safeWeekInBlock = weekInBlock.coerceIn(1, blockType.maxWeeks)
             val config = blockType.weekConfig(safeWeekInBlock)
             val updatedDays = state.days.map { day ->
                 day.copy(exercises = day.exercises.map { slot ->
@@ -157,6 +157,8 @@ internal class ProgramBuilderPresets(
             )
         }
         host.triggerAutoSave()
+        val label = "${blockType.displayName} · week $safeWeekInBlock"
+        host.notify(if (advance) "Advanced to $label" else "Moved to $label", withUndo = true)
     }
 
     fun applyCustomStrategy(

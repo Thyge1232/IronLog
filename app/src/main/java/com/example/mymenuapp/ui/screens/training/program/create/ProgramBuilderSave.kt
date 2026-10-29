@@ -46,7 +46,7 @@ internal class ProgramBuilderSaver(
 
         val program = ProgramTemplate(
             id = storedId ?: 0L,
-            name = stateAtSave.programName,
+            name = stateAtSave.programName.ifBlank { UNTITLED_PROGRAM_NAME },
             isDraft = false,
             isActive = existingProgram?.isActive ?: stateAtSave.originalIsActive,
             currentWeek = stateAtSave.currentWeek,
