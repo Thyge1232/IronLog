@@ -37,6 +37,16 @@ class RpeAdherenceCalculatorTest {
     }
 
     @Test
+    fun `on target uses the same band as the analytics report`() {
+        // 0.2 off is inside AnalyticsCalculator.RPE_ON_PLAN_BAND (0.25); 0.5 off is outside.
+        val inside = RpeAdherenceCalculator.compute(listOf(8.2f to 8f))!!
+        val outside = RpeAdherenceCalculator.compute(listOf(8.5f to 8f))!!
+
+        assertEquals(100, inside.percent)
+        assertEquals(0, outside.percent)
+    }
+
+    @Test
     fun `the average deviation keeps its sign`() {
         // Overshooting by one and undershooting by one is not the same as hitting target twice,
         // and an unsigned average would report both as 0.0.
