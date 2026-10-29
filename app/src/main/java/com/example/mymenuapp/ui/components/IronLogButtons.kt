@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,7 +42,26 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.ui.theme.TextBlue
+
+/** Fra denne skriftskala stables footerknapper lodret. */
+internal const val StackedFooterFontScale = 1.5f
+
+/** Gulvet for knaplabels følger ikke skriftskalaen, så autoSize har plads at krympe i. */
+@Composable
+internal fun buttonLabelMinFontSize(): TextUnit =
+    (MaterialTheme.typography.labelMedium.fontSize.value / LocalDensity.current.fontScale).sp
+
+/** Den ene sekundære knapstil: primaryContainer-flade, TextBlue-skrift. */
+@Composable
+internal fun ironLogSecondaryButtonColors(contentColor: Color = TextBlue): ButtonColors =
+    ButtonDefaults.buttonColors(
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = contentColor
+    )
 
 
 /** Filled primary action; [height] is a parameter so footer rows can match [IronLogSecondaryButton]. */
@@ -51,7 +71,7 @@ internal fun IronLogPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     height: Dp = PrimaryActionHeight,
-    shape: Shape = MaterialTheme.shapes.medium,
+    shape: Shape = PillShape,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit
@@ -76,7 +96,7 @@ internal fun IronLogPrimaryButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     height: Dp = PrimaryActionHeight,
-    shape: Shape = MaterialTheme.shapes.medium,
+    shape: Shape = PillShape,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding
 ) {
@@ -105,7 +125,7 @@ internal fun IronLogPrimaryButton(
             softWrap = false,
             overflow = TextOverflow.Visible,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = MaterialTheme.typography.labelMedium.fontSize,
+                minFontSize = buttonLabelMinFontSize(),
                 maxFontSize = MaterialTheme.typography.labelLarge.fontSize
             )
         )
@@ -167,7 +187,7 @@ internal fun IronLogTertiaryButton(
             softWrap = false,
             overflow = TextOverflow.Visible,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = MaterialTheme.typography.labelMedium.fontSize,
+                minFontSize = buttonLabelMinFontSize(),
                 maxFontSize = MaterialTheme.typography.labelLarge.fontSize
             )
         )
@@ -186,34 +206,44 @@ internal fun IronLogSheetFooter(
     secondaryEnabled: Boolean = true,
     primaryIcon: ImageVector? = null
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    val stacked = LocalDensity.current.fontScale >= StackedFooterFontScale
+    val secondary: @Composable (Modifier) -> Unit = { m ->
         if (secondaryText != null && onSecondaryClick != null) {
-            IronLogTertiaryButton(
+            IronLogSecondaryButton(
                 text = secondaryText,
                 onClick = onSecondaryClick,
                 enabled = secondaryEnabled,
-                shape = PillShape,
-                border = BorderStroke(0.dp, Color.Transparent),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ),
-                modifier = Modifier.weight(1f)
+                modifier = m
             )
         }
+    }
+    val primary: @Composable (Modifier) -> Unit = { m ->
         IronLogPrimaryButton(
             text = primaryText,
             onClick = onPrimaryClick,
             icon = primaryIcon,
             enabled = primaryEnabled,
             height = SecondaryActionHeight,
-            shape = PillShape,
-            modifier = Modifier.weight(1f)
+            modifier = m
         )
+    }
+    if (stacked) {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            primary(Modifier.fillMaxWidth())
+            secondary(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            secondary(Modifier.weight(1f))
+            primary(Modifier.weight(1f))
+        }
     }
 }
 
@@ -231,11 +261,8 @@ internal fun IronLogSecondaryButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.height(SecondaryActionHeight),
-        shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = contentColor
-        )
+        shape = PillShape,
+        colors = ironLogSecondaryButtonColors(contentColor)
     ) {
         if (icon != null) {
             Icon(
