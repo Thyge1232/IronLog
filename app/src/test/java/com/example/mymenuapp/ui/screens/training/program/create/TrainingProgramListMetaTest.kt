@@ -3,8 +3,10 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.domain.BlockType
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TrainingProgramListMetaTest {
@@ -45,5 +47,14 @@ class TrainingProgramListMetaTest {
         )
 
         assertEquals("7-day rotation, 1 training day", programMeta(summary))
+    }
+
+    @Test
+    fun `recency is measured from the screen's date, not the device clock`() {
+        val today = LocalDate.of(2030, 1, 15)
+
+        assertEquals("Trained today", formatRecency(LocalDate.of(2030, 1, 15), today))
+        assertEquals("Last trained 3d ago", formatRecency(LocalDate.of(2030, 1, 12), today))
+        assertNull(formatRecency(null, today))
     }
 }

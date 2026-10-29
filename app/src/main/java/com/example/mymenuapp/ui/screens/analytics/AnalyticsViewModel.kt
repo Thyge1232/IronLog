@@ -157,11 +157,16 @@ class AnalyticsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AnalyticsUiState(today = today(), isLoading = true))
     val uiState: StateFlow<AnalyticsUiState> = _uiState.asStateFlow()
 
-    // Every chart derives its x from this: Monday for week periods, first-of-month for yearly.
+    // Every chart derives its x from this; months and years use the export's calendar span (K4-01).
     internal fun windowStart(period: ChartPeriod): LocalDate {
-        val base = today().minusWeeks(period.weeks.toLong())
-        return if (period.weeks >= 52) base.withDayOfMonth(1)
-        else base.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val from = chartPeriodRange(period, today()).first
+        return when (period) {
+            ChartPeriod.LAST_4_WEEKS, ChartPeriod.LAST_12_WEEKS ->
+                from.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            // The yearly ratio chart plots a month index, so its left edge is the month's first day.
+            ChartPeriod.LAST_YEAR -> from.withDayOfMonth(1)
+            ChartPeriod.LAST_6_MONTHS -> from
+        }
     }
 
 
@@ -198,8 +203,8 @@ class AnalyticsViewModel @Inject constructor(
         }.distinctUntilChanged()
 
         selectionFlow.flatMapLatest { sel ->
-            // +1 week because windowStart snaps back to a Monday, up to six days earlier
-            // than `period.weeks` alone implies.
+            // +1 week because a Monday-snapped week window or a calendar month/year edge
+            // starts earlier than `period.weeks` alone implies.
             val pointsFlow = if (sel.exerciseId == null) {
                 flowOf(emptyList<Session1RMPoint>())
             } else {
@@ -455,7 +460,7 @@ class AnalyticsViewModel @Inject constructor(
             .filter { (all, _, _) -> all.isNotEmpty() }
             .debounce(300L)
             .flatMapLatest { (all, period, end) ->
-                val start = end.minusWeeks(period.weeks.toLong())
+                val start = chartPeriodRange(period, end).first
                 flow {
                     val frequencies = withContext(ioDispatcher) {
                         analyticsRepository.getExercisesUsedInPeriod(start, end)

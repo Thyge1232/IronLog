@@ -20,10 +20,8 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -297,12 +295,22 @@ class AnalyticsViewModelTest {
     }
 
     @Test
-    fun `6M period starts the window 26 weeks back on a Monday`() {
+    fun `6M period starts the window six calendar months back`() {
+        clockDate = LocalDate.of(2026, 10, 29)
         val vm = createVm()
-        val expected = today.minusWeeks(26)
-            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
-        assertEquals(expected, vm.windowStart(ChartPeriod.LAST_6_MONTHS))
+        assertEquals(LocalDate.of(2026, 4, 29), vm.windowStart(ChartPeriod.LAST_6_MONTHS))
+    }
+
+    @Test
+    fun `week windows still start on a Monday and the yearly one on the first of the month`() {
+        clockDate = LocalDate.of(2026, 10, 29)
+        val vm = createVm()
+
+        assertEquals(LocalDate.of(2026, 9, 28), vm.windowStart(ChartPeriod.LAST_4_WEEKS))
+        assertEquals(LocalDate.of(2026, 8, 3), vm.windowStart(ChartPeriod.LAST_12_WEEKS))
+        // The yearly ratio chart plots a month index from the window's start (RelativeStrength.kt:63).
+        assertEquals(LocalDate.of(2025, 10, 1), vm.windowStart(ChartPeriod.LAST_YEAR))
     }
 
     @Test
