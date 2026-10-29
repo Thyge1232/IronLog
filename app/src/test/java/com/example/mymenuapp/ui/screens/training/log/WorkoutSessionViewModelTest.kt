@@ -723,7 +723,7 @@ class WorkoutSessionViewModelTest {
     }
 
     @Test
-    fun `the post-workout survey opens and closes`() {
+    fun `the finish request opens and closes`() {
         viewModel.openSurvey()
         assertTrue(viewModel.state.value.showSurvey)
 

@@ -15,6 +15,7 @@ import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.domain.TimerState
 import com.example.mymenuapp.domain.TimeSource
@@ -89,6 +90,15 @@ class WorkoutSessionPageTest {
             targetReps = 5,
             backoffPercentage = 0f,
             backoffSetCount = 0,
+            smallestIncrementKg = 2.5f
+        )
+    )
+    private val doubleProgressionJson = jsonParser.encodeToString(
+        ProgressionStrategy.serializer(),
+        ProgressionStrategy.DoubleProgression(
+            minReps = 8,
+            maxReps = 12,
+            targetRpe = 8f,
             smallestIncrementKg = 2.5f
         )
     )
@@ -1059,6 +1069,34 @@ class WorkoutSessionPageTest {
         )
     }
 
+    private fun doubleProgressionExercise(
+        plannedId: Long,
+        weight: Double,
+        reps: Int,
+        prescribedReps: Int = 8
+    ): ExerciseWithSets {
+        val built = testExercise(
+            plannedId = plannedId,
+            sets = listOf(
+                testSet(
+                    id = plannedId * 10,
+                    plannedExerciseId = plannedId,
+                    weight = weight,
+                    reps = reps,
+                    rpe = 8f,
+                    isCompleted = true
+                )
+            )
+        )
+        return built.copy(
+            exercise = built.exercise.copy(
+                targetReps = prescribedReps,
+                progressionStrategyJson = doubleProgressionJson,
+                progressionPreset = "CUSTOM"
+            )
+        )
+    }
+
     private fun captureTargetUpdates(): List<LoggingRepository.TargetUpdate> {
         val captured = mutableListOf<List<LoggingRepository.TargetUpdate>>()
         coVerify {
@@ -1360,6 +1398,113 @@ class WorkoutSessionPageTest {
         val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
         assertEquals("a light day holds at the prescription", 100.0, target.weight, 0.001)
         assertFalse("the hold is under-prescription, not a missing RPE", target.isRpeMissing)
+    }
+
+    @Test
+    fun `a second short session reports the streak the weight drop is based on`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    rpeAutoExercise(
+                        plannedId = 500L, weight = 100.0, reps = 3, rpe = 8f,
+                        failures = 1, name = "Triceps Pushdown"
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
+        assertEquals(SessionVerdict.REGRESS, target.verdict)
+        assertEquals("the card names the second short session", 2, target.failureStreak)
+        assertEquals("the drop is one step", 97.5, target.weight, 0.001)
+    }
+
+    @Test
+    fun `a double progression session short of its reps is labelled reps short`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    doubleProgressionExercise(plannedId = 600L, weight = 100.0, reps = 6)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
+        assertEquals(SessionVerdict.REGRESS, target.verdict)
+        assertEquals("Reps short · 1st", verdictLabel(target))
+    }
+
+    @Test
+    fun `a double progression session at its prescribed reps holds`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    doubleProgressionExercise(plannedId = 700L, weight = 100.0, reps = 8)
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
+        assertEquals(SessionVerdict.HOLD, target.verdict)
+        assertEquals("Hold", verdictLabel(target))
+    }
+
+    @Test
+    fun `saving metrics after the summary rewrites only the survey`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+
+        val stored = testWorkout(date = day, isCompleted = true).copy(
+            durationMinutes = 57,
+            blockType = "INTENSIFICATION",
+            weekInBlock = 2,
+            sessionStartedAt = 1_000L
+        )
+        coEvery { loggingRepository.getWorkoutByDate(day) } returns stored
+
+        viewModel.finishWorkout(day, sleep = 4, stress = 2, fatigueRating = 9f)
+        settle()
+
+        coVerify(exactly = 1) {
+            loggingRepository.completeWorkoutAndProgressTargets(
+                workoutId = stored.id,
+                sleep = 4,
+                stress = 2,
+                fatigueRating = 9f,
+                bodyweightKg = null,
+                targetUpdates = emptyList(),
+                slotUpdates = emptyList(),
+                durationMinutes = 57L,
+                blockType = "INTENSIFICATION",
+                weekInBlock = 2,
+                sessionStartedAt = 1_000L
+            )
+        }
     }
 
     @Test

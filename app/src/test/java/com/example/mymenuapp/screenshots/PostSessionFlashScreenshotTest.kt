@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.ui.screens.training.log.NextSessionTargetUi
 import com.example.mymenuapp.ui.screens.training.log.PostSessionFlashScreen
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
@@ -146,6 +147,7 @@ class PostSessionFlashScreenshotTest {
                     onAdvanceWeek = {},
                     onExport = {},
                     onNavigateToBackup = {},
+                    onSaveMetrics = { _, _, _, _ -> },
                     onDone = {}
                 )
             }
@@ -238,13 +240,31 @@ class PostSessionFlashScreenshotTest {
     }
 
     private val nextTargets = listOf(
-        NextSessionTargetUi(exerciseName = "Bench Press", weight = 102.5, reps = 5, rpe = 7f),
+        NextSessionTargetUi(
+            exerciseName = "Bench Press",
+            weight = 102.5,
+            reps = 5,
+            rpe = 7f,
+            verdict = SessionVerdict.PROGRESS
+        ),
         NextSessionTargetUi(
             exerciseName = "Back Squat",
             weight = 120.0,
             reps = 5,
             rpe = 7f,
-            isRpeMissing = true
+            isRpeMissing = true,
+            verdict = SessionVerdict.HOLD
+        )
+    )
+
+    private val shortTargets = listOf(
+        NextSessionTargetUi(
+            exerciseName = "Triceps Pushdown",
+            weight = 27.5,
+            reps = 12,
+            rpe = 8f,
+            verdict = SessionVerdict.REGRESS,
+            failureStreak = 2
         )
     )
 
@@ -257,15 +277,27 @@ class PostSessionFlashScreenshotTest {
         capture("post-session-next-dark", dark = true, targets = nextTargets)
 
     @Test
-    fun `next session names every exercise and the number it will start at`() {
+    fun `next time regress light`() =
+        capture("post-session-next-regress-light", dark = false, targets = shortTargets)
+
+    @Test
+    fun `next time regress dark`() =
+        capture("post-session-next-regress-dark", dark = true, targets = shortTargets)
+
+    @Test
+    fun `next session names every exercise and the weight it will start at`() {
         render(dark = false, targets = nextTargets)
 
-        compose.onNodeWithText("Next session", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Next time", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("written to the program", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Bench Press", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("102.5 kg × 5 @ 7", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("102.5 kg", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Back Squat", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("120 kg × 5", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithText("120 kg × 5 @ 7", useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText("120 kg", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("102.5 kg × 5 @ 7", useUnmergedTree = true)
+            .assertCountEquals(0)
+        compose.onNodeWithText("Progress", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Hold", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
             .assertCountEquals(1)
         compose.onAllNodesWithText("No change — RPE missing", useUnmergedTree = true)
@@ -273,11 +305,33 @@ class PostSessionFlashScreenshotTest {
     }
 
     @Test
+    fun `a second short session names the streak and why the weight drops`() {
+        render(dark = false, targets = shortTargets)
+
+        compose.onNodeWithText("Reps short · 2nd", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(
+            "Short two sessions in a row, so the weight drops one step",
+            useUnmergedTree = true
+        ).assertExists()
+    }
+
+    @Test
+    fun `a first short session has no drop note because the weight holds`() {
+        render(dark = false, targets = shortTargets.map { it.copy(failureStreak = 1) })
+
+        compose.onNodeWithText("Reps short · 1st", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText(
+            "Short two sessions in a row, so the weight drops one step",
+            useUnmergedTree = true
+        ).assertCountEquals(0)
+    }
+
+    @Test
     fun `a target with RPE has no hold note`() {
         render(dark = false, targets = nextTargets.take(1))
 
-        compose.onNodeWithText("Next session", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("102.5 kg × 5 @ 7", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Next time", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("102.5 kg", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("Held — RPE missing on the working set", useUnmergedTree = true)
             .assertCountEquals(0)
     }

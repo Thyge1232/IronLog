@@ -21,14 +21,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -63,11 +60,8 @@ import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SelectedOutline
-import com.example.mymenuapp.ui.theme.SignalAmberOnTint
-import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import com.example.mymenuapp.ui.theme.signalPalette
 
 private val SESSION_RPE_WHOLE = listOf(6f, 7f, 8f, 9f, 10f)
 
@@ -76,7 +70,6 @@ private val SESSION_RPE_WHOLE = listOf(6f, 7f, 8f, 9f, 10f)
 fun PostWorkoutSurveyDialog(
     onDismiss: () -> Unit,
     onSubmit: (Int?, Int?, Float?, Double?) -> Unit,
-    incompleteSets: Int = 0
 ) {
     val haptic = LocalHapticFeedback.current
     var sleep by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -86,8 +79,8 @@ fun PostWorkoutSurveyDialog(
     var showCancelDialog by rememberSaveable { mutableStateOf(false) }
     if (showCancelDialog) {
         IronLogConfirmDialog(
-            title = "Discard survey?",
-            body = "Workout will remain active.",
+            title = "Discard metrics?",
+            body = "Workout is already saved.",
             confirmLabel = "Discard",
             onConfirm = { showCancelDialog = false; onDismiss() },
             onDismiss = { showCancelDialog = false },
@@ -143,38 +136,6 @@ fun PostWorkoutSurveyDialog(
                 .padding(bottom = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (incompleteSets > 0) {
-                Surface(
-                    color = signalPalette(SignalRole.WARNING).tint,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.padding(top = 8.dp)
-                ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Warning,
-                                contentDescription = null,
-                                tint = SignalAmberOnTint,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = if (incompleteSets == 1) "1 incomplete set"
-                                else "$incompleteSets incomplete sets",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight(650),
-                                color = SignalAmberOnTint
-                            )
-                        }
-                        Text(
-                            text = "Incomplete sets stay in the log but count as neither hard sets nor volume.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = SignalAmberOnTint,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
-                }
-            }
             SegmentedGridRow(
                 label = "Sleep quality",
                 options = listOf(1, 2, 3, 4, 5),

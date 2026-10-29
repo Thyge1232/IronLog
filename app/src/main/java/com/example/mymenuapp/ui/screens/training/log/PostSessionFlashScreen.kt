@@ -44,12 +44,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ArrowDown
+import com.composables.icons.lucide.ArrowUp
+import com.composables.icons.lucide.Equal
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
@@ -59,6 +69,7 @@ import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
+import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
 import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -83,6 +94,8 @@ import kotlin.math.roundToInt
 private const val COMPARISON_CAPTION = "vs same workout"
 private const val PARTIAL_SESSION_VOLUME_RATIO = 0.5f
 private const val RPE_DEVIATION_DEADBAND = 0.25f
+private const val SHORT_SESSIONS_NOTE =
+    "Short two sessions in a row, so the weight drops one step"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,10 +110,21 @@ fun PostSessionFlashScreen(
     onAdvanceWeek: () -> Unit,
     onExport: () -> Unit,
     onNavigateToBackup: () -> Unit,
+    onSaveMetrics: (Int?, Int?, Float?, Double?) -> Unit,
     onDone: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
+    var showMetrics by rememberSaveable { mutableStateOf(false) }
+    if (showMetrics) {
+        PostWorkoutSurveyDialog(
+            onDismiss = { showMetrics = false },
+            onSubmit = { sleep, stress, rpe, bodyweight ->
+                showMetrics = false
+                onSaveMetrics(sleep, stress, rpe, bodyweight)
+            }
+        )
+    }
 
     val effectiveDone = if (isToday) maxOf(weekSessionsDone, 1) else weekSessionsDone
     val isLastSessionInWeek = weekSessionsTotal == 0 || effectiveDone >= weekSessionsTotal
@@ -318,11 +342,10 @@ fun PostSessionFlashScreen(
                     }
                 }
             }
-                if (nextSessionTargets.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    NextSessionCard(targets = nextSessionTargets)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
+            if (nextSessionTargets.isNotEmpty()) {
+                NextSessionCard(targets = nextSessionTargets)
+            }
+            SessionMetricsRow(onClick = { showMetrics = true })
 
                 if (heroCardPresent) {
                     val hero = heroName
@@ -575,11 +598,28 @@ fun PostSessionFlashScreen(
 @Composable
 private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
     IndustrialSectionCard {
-        Text(
-            "Next session",
-            style = MaterialTheme.typography.labelSmall,
-            color = TextBlue
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Next time",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                "written to the program",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f)
+            )
+        }
         Spacer(modifier = Modifier.height(12.dp))
         targets.forEachIndexed { index, target ->
             Row(
@@ -587,30 +627,38 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                VerdictIcon(verdict = target.verdict)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = target.exerciseName,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight(650),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2
+                    )
+                    VerdictLine(target = target)
+                }
                 Text(
-                    text = target.exerciseName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = formatSetTarget(
-                        weight = target.weight,
-                        reps = target.reps,
-                        rpe = target.rpe.takeUnless { target.isRpeMissing }
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
+                    text = "${formatWeight(target.weight)} kg",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(800)),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1
+                )
+            }
+            if (target.verdict == SessionVerdict.REGRESS && target.failureStreak >= 2) {
+                Text(
+                    text = SHORT_SESSIONS_NOTE,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 24.dp, top = 2.dp)
                 )
             }
             if (target.isRpeMissing) {
                 Text(
                     text = "Held — RPE missing on the working set",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 24.dp)
                 )
             }
             if (index < targets.lastIndex) {
@@ -619,6 +667,131 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
         }
     }
 }
+
+@Composable
+private fun SessionMetricsRow(onClick: () -> Unit) {
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            onClick()
+        },
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = CardShape,
+        border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
+            null
+        } else {
+            BorderStroke(1.dp, CardHairline)
+        },
+        shadowElevation = CardShadowElevation,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                role = Role.Button
+                // The "›" is decoration; without a description TalkBack spells it out.
+                contentDescription = "Session metrics, optional"
+            }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = PrimaryActionHeight)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Session metrics",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+            Text(
+                text = "Sleep, stress, effort · optional ›",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun VerdictIcon(verdict: SessionVerdict) {
+    Icon(
+        imageVector = when (verdict) {
+            SessionVerdict.PROGRESS -> Lucide.ArrowUp
+            SessionVerdict.HOLD -> Lucide.Equal
+            SessionVerdict.REGRESS -> Lucide.ArrowDown
+        },
+        contentDescription = null,
+        tint = verdictIconColor(verdict),
+        modifier = Modifier.size(18.dp)
+    )
+}
+
+/** The board puts the warning triangle with the words, not at the head of the row. */
+@Composable
+private fun VerdictLine(target: NextSessionTargetUi) {
+    val color = verdictStatusColor(target.verdict)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        if (target.verdict == SessionVerdict.REGRESS) {
+            Icon(
+                imageVector = Lucide.TriangleAlert,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+        Text(
+            text = verdictLabel(target),
+            style = MaterialTheme.typography.bodySmall,
+            color = color
+        )
+    }
+}
+
+/** "Progress" / "Hold" / "Reps short · 2nd": the verdict the target was written from. */
+internal fun verdictLabel(target: NextSessionTargetUi): String = when (target.verdict) {
+    SessionVerdict.PROGRESS -> "Progress"
+    SessionVerdict.HOLD -> "Hold"
+    SessionVerdict.REGRESS -> "Reps short · ${failureStreakOrdinal(target.failureStreak)}"
+}
+
+internal fun failureStreakOrdinal(streak: Int): String {
+    val n = streak.coerceAtLeast(1)
+    val suffix = if (n % 100 in 11..13) {
+        "th"
+    } else {
+        when (n % 10) {
+            1 -> "st"
+            2 -> "nd"
+            3 -> "rd"
+            else -> "th"
+        }
+    }
+    return "$n$suffix"
+}
+
+@Composable
+private fun verdictStatusColor(verdict: SessionVerdict) =
+    if (verdict == SessionVerdict.REGRESS) {
+        signalPalette(SignalRole.WARNING).base
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+@Composable
+private fun verdictIconColor(verdict: SessionVerdict) =
+    if (verdict == SessionVerdict.PROGRESS) {
+        signalPalette(SignalRole.SUCCESS).base
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
 @Composable
 private fun KgDeltaChip(
