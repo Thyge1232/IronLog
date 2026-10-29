@@ -61,6 +61,8 @@ android {
             isReturnDefaultValues = true
             // Robolectric skal læse rigtige fonts (Inter/JetBrains Mono) til Roborazzi-goldens.
             isIncludeAndroidResources = true
+            // Suiten er vokset til ~1930 tests med Roborazzi; standard-heapen (512m) giver OutOfMemoryError.
+            all { it.maxHeapSize = "3g"; it.forkEvery = 250 }
         }
     }
 
