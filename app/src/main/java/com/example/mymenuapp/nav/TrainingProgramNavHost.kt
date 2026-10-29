@@ -58,6 +58,16 @@ fun TrainingProgramNavHost(
                         viewModel.addExercisesToWorkout(ids, date)
                     }
             }
+            // IL-133: navnet på en ny øvelse fra editoren; S02 giver skærmen en parameter og sender den videre.
+            var savedExerciseName by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(Unit) {
+                savedStateHandle.getStateFlow<String?>("saved_exercise_name", null)
+                    .collectLatest { name ->
+                        if (name == null) return@collectLatest
+                        savedExerciseName = name
+                        savedStateHandle.remove<String>("saved_exercise_name")
+                    }
+            }
             WorkoutCalendarScreen(
                 viewModel = viewModel,
                 onNavigateToBackup = { navController.navigate(Screen.Backup) },
@@ -78,10 +88,7 @@ fun TrainingProgramNavHost(
                 onCreateNewProgram = {
                     navController.navigate(Screen.ProgramOverview(programId = -1L))
                 },
-                onStartWorkout = { programId ->
-                    runCatching {
-                        navController.getBackStackEntry<Screen.WorkoutUnified>()
-                    }.getOrNull()?.savedStateHandle?.set("selected_program_id", programId)
+                onStartWorkout = { _ ->
                     navController.navigate(Screen.WorkoutUnified) {
                         popUpTo(navController.graph.findStartDestination().id) {
                             saveState = true

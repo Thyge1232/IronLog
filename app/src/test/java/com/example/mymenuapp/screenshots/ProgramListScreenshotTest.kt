@@ -299,7 +299,7 @@ class ProgramListScreenshotTest {
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)
     @Test
-    fun `inactive status pill does not clip at fontScale 2_0`() {
+    fun `inactive program shows no status pill and keeps one Activate button`() {
         render(
             dark = false,
             state = TrainingProgramListUiState(
@@ -308,7 +308,8 @@ class ProgramListScreenshotTest {
             )
         )
 
-        assertStatusPillIsNotClipped("Inactive")
+        compose.onAllNodesWithText("Inactive", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Activate", useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 2.0f)

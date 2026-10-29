@@ -8,10 +8,12 @@ import com.composables.icons.lucide.Settings
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,7 +59,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -123,20 +124,6 @@ internal fun programWeekLabel(summary: ProgramSummary): String {
 
 // Testhåndtag: FAB-testen måler kortets flade mod FAB'ens ramme.
 internal const val ProgramCardTestTagPrefix = "program-card-"
-
-/** "4 days · next Push A +3" — én linje i stedet for en chip pr. dag (B6-03). */
-private fun programDaySummary(daysCount: Int, days: List<String>): String {
-    if (daysCount <= 0) return ""
-    val count = if (daysCount == 1) "1 day" else "$daysCount days"
-    val first = days.firstOrNull() ?: return count
-    val rest = daysCount - 1
-    return buildString {
-        append(count)
-        append(" ·\u00A0next\u00A0")
-        append(first)
-        if (rest > 0) append(" +$rest")
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -459,6 +446,7 @@ private fun RenameProgramDialog(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProgramCard(
     summary: ProgramSummary,
@@ -474,24 +462,22 @@ private fun ProgramCard(
 ) {
     val haptic = LocalHapticFeedback.current
     val active = summary.program.isActive
-    val days = remember(summary.dayNames) {
-        summary.dayNames
-            ?.split(", ")
-            ?.map { it.trim() }
-            ?.filter { it.isNotEmpty() }
-            ?: emptyList()
-    }
     val meta = remember(summary) { programMeta(summary) }
     val week = remember(summary) { programWeekLabel(summary) }
     val recency = remember(summary.lastTrainedDate) { formatRecency(summary.lastTrainedDate) }
-    val daySummary = remember(summary.daysCount, days) { programDaySummary(summary.daysCount, days) }
 
     IndustrialSectionCard(
         modifier = modifier
             .padding(horizontal = ScreenPadding)
             .testTag("$ProgramCardTestTagPrefix${summary.program.id}")
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            modifier = Modifier.clickable {
+                haptic.perform(TouchRole.TICK)
+                onEdit()
+            },
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -513,34 +499,30 @@ private fun ProgramCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2
                     )
-                    Text(
-                        text = week,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (recency != null) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Text(
-                            text = recency,
+                            text = week,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        if (recency != null) {
+                            Text(
+                                text = recency,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.width(8.dp))
                 ProgramStatusPill(active = active)
-            }
-
-            if (daySummary.isNotEmpty()) {
-                Text(
-                    text = daySummary,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
 
             Row(
@@ -594,25 +576,6 @@ private fun ProgramCard(
                         header = summary.program.name,
                         offset = DpOffset(0.dp, 4.dp)
                     ) {
-                        if (!active) {
-                            DropdownMenuItem(
-                                modifier = Modifier.heightIn(min = 48.dp),
-                                text = { Text("Activate") },
-                                leadingIcon = {
-                                    Icon(
-                                        Lucide.Check,
-                                        null,
-                                        tint = MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                },
-                                onClick = {
-                                    haptic.perform(TouchRole.TICK)
-                                    onMenuDismiss()
-                                    onActivate()
-                                }
-                            )
-                        }
                         DropdownMenuItem(
                             modifier = Modifier.heightIn(min = 48.dp),
                             text = { Text("Edit program") },
@@ -704,25 +667,6 @@ private fun ProgramStatusPill(active: Boolean) {
                     text = "Active",
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
                     color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-            }
-        }
-    } else {
-        Surface(
-            color = Color.Transparent,
-            shape = RoundedCornerShape(percent = 50),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-        ) {
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 28.dp)
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "Inactive",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
