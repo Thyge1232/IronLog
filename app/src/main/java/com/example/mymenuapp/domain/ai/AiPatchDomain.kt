@@ -37,6 +37,7 @@ sealed interface ValidatedAiAction {
         override val id: String,
         val slotId: Long? = null,
         val dayId: Long? = null,
+        val dayName: String? = null,
         val exerciseId: Long,
         val exerciseName: String,
         val currentTargetWeight: Double?,

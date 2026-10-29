@@ -93,6 +93,7 @@ class AiPatchValidatorTest {
         assertEquals(8.0f, action.newTargetRpe!!, 0.01f)
         assertEquals(1001L, action.slotId)
         assertEquals(101L, action.dayId)
+        assertEquals("Day 1 - Upper", action.dayName)
     }
 
     @Test

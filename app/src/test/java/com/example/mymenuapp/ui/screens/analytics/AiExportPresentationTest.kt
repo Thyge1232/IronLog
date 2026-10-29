@@ -73,9 +73,26 @@ class AiExportPresentationTest {
 
     @Test
     fun `every action title is name and day`() {
+        val target = ValidatedAiAction.AdjustTarget(
+            id = "c", dayName = "Push A", exerciseId = 3, exerciseName = "Bench Press",
+            currentTargetWeight = null, newTargetWeight = null, currentTargetReps = null,
+            newTargetReps = null, currentTargetRpe = null, newTargetRpe = null, reason = null
+        )
         val sets = ValidatedAiAction.AdjustSets("a", 1, 2, "Push A", 3, "Bench Press", 3, 4, null)
         val swap = ValidatedAiAction.SwapExercise("b", 1, 2, "Push A", 3, "Bench Press", 4, "Incline Press", null)
+        assertEquals("Bench Press (Push A)", actionTitle(target))
         assertEquals("Bench Press (Push A)", actionTitle(sets))
         assertEquals("Bench Press (Push A)", actionTitle(swap))
+    }
+
+    @Test
+    fun `a target action without a resolved day shows the name alone`() {
+        val target = ValidatedAiAction.AdjustTarget(
+            id = "c", exerciseId = 3, exerciseName = "Bench Press",
+            currentTargetWeight = null, newTargetWeight = null, currentTargetReps = null,
+            newTargetReps = null, currentTargetRpe = null, newTargetRpe = null, reason = null
+        )
+
+        assertEquals("Bench Press", actionTitle(target))
     }
 }

@@ -45,6 +45,7 @@ class AiCoachStudioScreenshotTest {
         actions = listOf(
             ValidatedAiAction.AdjustTarget(
                 id = "action_0",
+                dayName = "Upper 1 - Strength",
                 exerciseId = 1L,
                 exerciseName = "Bench Press",
                 currentTargetWeight = 125.0,
