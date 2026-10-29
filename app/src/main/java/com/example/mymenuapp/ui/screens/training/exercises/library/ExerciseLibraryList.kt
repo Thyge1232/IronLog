@@ -198,72 +198,70 @@ fun ExerciseLibraryRow(
             }
         },
         trailing = {
-            run {
-                if (e1RmKg != null) {
-                    Spacer(Modifier.width(8.dp))
-                    E1RmBadge(e1RmKg)
-                }
-                Box {
-                    RowTrailingIconButton(
-                        onClick = { showRowMenu = true },
-                        icon = Icons.Default.MoreVert,
-                        contentDescription = "More options for ${meta.exercise.name}"
+            if (e1RmKg != null) {
+                Spacer(Modifier.width(8.dp))
+                E1RmBadge(e1RmKg)
+            }
+            Box {
+                RowTrailingIconButton(
+                    onClick = { showRowMenu = true },
+                    icon = Icons.Default.MoreVert,
+                    contentDescription = "More options for ${meta.exercise.name}"
+                )
+                IronLogOverflowMenu(
+                    expanded = showRowMenu,
+                    onDismissRequest = { showRowMenu = false },
+                    header = meta.exercise.name
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(if (isFavorite) "Remove favorite" else "Add favorite") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (isFavorite) Lucide.StarOff else Lucide.Star,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        onClick = {
+                            haptic.perform(if (isFavorite) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
+                            showRowMenu = false
+                            onToggleFavorite()
+                        }
                     )
-                    IronLogOverflowMenu(
-                        expanded = showRowMenu,
-                        onDismissRequest = { showRowMenu = false },
-                        header = meta.exercise.name
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(if (isFavorite) "Remove favorite" else "Add favorite") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = if (isFavorite) Lucide.StarOff else Lucide.Star,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            },
-                            onClick = {
-                                haptic.perform(if (isFavorite) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
-                                showRowMenu = false
-                                onToggleFavorite()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Edit exercise") },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Lucide.Pencil,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            },
-                            onClick = {
-                                showRowMenu = false
-                                onEdit()
-                            }
-                        )
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    "Delete exercise",
-                                    color = MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight(650)
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Lucide.Trash2,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            },
-                            onClick = {
-                                showRowMenu = false
-                                onDelete()
-                            }
-                        )
-                    }
+                    DropdownMenuItem(
+                        text = { Text("Edit exercise") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Lucide.Pencil,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        },
+                        onClick = {
+                            showRowMenu = false
+                            onEdit()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                "Delete exercise",
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight(650)
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Lucide.Trash2,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        onClick = {
+                            showRowMenu = false
+                            onDelete()
+                        }
+                    )
                 }
             }
         }

@@ -100,9 +100,6 @@ class ExerciseLibraryViewModel @Inject constructor(
     private val _activeBrandPickerGroup = MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
     val activeBrandPickerGroup: StateFlow<ExerciseListItem.VariantGroup?> = _activeBrandPickerGroup.asStateFlow()
 
-    private val _activeOptionsExercise = MutableStateFlow<ExerciseWithMeta?>(null)
-    val activeOptionsExercise: StateFlow<ExerciseWithMeta?> = _activeOptionsExercise.asStateFlow()
-
     private var observeExercisesJob: Job? = null
 
     /** Id'er før "Create exercise" i valgtilstand; nye id'er bagefter vælges automatisk. */
@@ -171,14 +168,6 @@ class ExerciseLibraryViewModel @Inject constructor(
 
     fun closeBrandPicker() {
         _activeBrandPickerGroup.value = null
-    }
-
-    fun openExerciseOptions(meta: ExerciseWithMeta) {
-        _activeOptionsExercise.value = meta
-    }
-
-    fun closeExerciseOptions() {
-        _activeOptionsExercise.value = null
     }
 
     fun startSelectionWithItem(id: Long) {
