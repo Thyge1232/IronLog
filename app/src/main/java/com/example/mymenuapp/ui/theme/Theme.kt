@@ -275,10 +275,7 @@ val IronLogSheetSubtitle: TextStyle
 val IronLogAutoSizeFloorTitle: TextUnit = 12.sp
 val IronLogAutoSizeFloorMeta: TextUnit = 11.sp
 
-/**
- * Autosize-gulv på [floorDp] uanset skriftskala: et sp-gulv vokser med fontScale og stopper aldrig krympningen.
- * Rå sp-beregning hører kun til her (AGENTS §5.1); loftet er [max], så gulvet aldrig overstiger starten.
- */
+/** Autosize-gulv på [floorDp] uanset fontScale (et sp-gulv vokser og stopper aldrig krympningen); loft [max]. */
 @Composable
 fun ironLogScaleIndependentFloor(floorDp: Float, max: TextUnit): TextUnit {
     val floor = (floorDp / LocalDensity.current.fontScale).sp
