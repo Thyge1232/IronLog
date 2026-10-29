@@ -62,7 +62,6 @@ import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -160,7 +159,7 @@ internal fun ExerciseSlotCard(
     ) {
         Row(
             modifier = Modifier.padding(start = 8.dp, top = 8.dp, end = 16.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.Top
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
@@ -181,26 +180,14 @@ internal fun ExerciseSlotCard(
                     .padding(start = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = slot.exerciseName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Box(
-                        modifier = Modifier.heightIn(min = SecondaryActionHeight),
-                        contentAlignment = Alignment.CenterEnd
-                    ) {
-                        ProgressionPresetTag(
-                            label = slot.progressionPreset.tagLabel(),
-                            onClick = { showStrategySheet = true }
-                        )
-                    }
-                }
+                Text(
+                    text = slot.exerciseName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Text(
                     text = buildAnnotatedString {
                         equipmentText(slot)?.let { equipment ->
@@ -218,6 +205,11 @@ internal fun ExerciseSlotCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            ProgressionPresetTag(
+                label = slot.progressionPreset.tagLabel(),
+                onClick = { showStrategySheet = true },
+                modifier = Modifier.padding(start = 8.dp)
+            )
         }
     }
 

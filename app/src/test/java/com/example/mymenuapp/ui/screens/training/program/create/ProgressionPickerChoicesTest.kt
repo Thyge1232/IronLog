@@ -42,17 +42,23 @@ class ProgressionPickerChoicesTest {
 
         compose.onAllNodes(isSelectable()).assertCountEquals(PICKER_PRESETS.size)
         compose.onAllNodesWithText("HIT Standard").assertCountEquals(0)
-        compose.onAllNodesWithText("Straight sets").assertCountEquals(0)
+        compose.onAllNodesWithText("Double progression").assertCountEquals(0)
+        compose.onNode(isSelectable() and hasText("Straight sets", substring = true)).assertExists()
     }
 
     @Test
-    fun `a stored HIT preset lights up Custom`() = assertCustomLit(ProgressionPreset.HIT_STANDARD)
+    fun `a stored HIT preset lights up Custom`() = assertLit(ProgressionPreset.HIT_STANDARD, "Custom…")
 
     @Test
-    fun `a stored Straight sets preset lights up Custom`() = assertCustomLit(ProgressionPreset.STRAIGHT_SETS)
+    fun `a stored Double progression preset lights up Custom`() =
+        assertLit(ProgressionPreset.DOUBLE_PROGRESSION, "Custom…")
 
-    private fun assertCustomLit(stored: ProgressionPreset) {
+    @Test
+    fun `a stored Straight sets preset lights up Straight sets`() =
+        assertLit(ProgressionPreset.STRAIGHT_SETS, "Straight sets")
+
+    private fun assertLit(stored: ProgressionPreset, label: String) {
         show(stored)
-        compose.onNode(isSelectable() and hasText("Custom…", substring = true)).assertIsSelected()
+        compose.onNode(isSelectable() and hasText(label, substring = true)).assertIsSelected()
     }
 }

@@ -14,13 +14,16 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitEditorHost
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.SimpleDateFormat
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
@@ -60,11 +63,16 @@ class ProgramBuilderViewModel @Inject constructor(
     private val targetRepository: MuscleGroupTargetRepository,
     private val userPrefsRepository: UserPreferencesRepository,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
+    private val timeSource: TimeSource,
 ) : ViewModel(), VolumeCockpitHost, VolumeCockpitEditorHost {
+
+    /** The screen's date comes from the injected clock, not `LocalDate.now()` (R6:LOGIC-018d). */
+    val today: LocalDate
+        get() = Instant.ofEpochMilli(timeSource.wallClockMs()).atZone(ZoneId.systemDefault()).toLocalDate()
 
     suspend fun getPreviousNotesForExercise(exerciseId: Long): List<Pair<String, String>> {
         return withContext(ioDispatcher) {
-            loggingRepository.getPreviousNotesForExercise(exerciseId, LocalDate.now())
+            loggingRepository.getPreviousNotesForExercise(exerciseId, today)
         }
     }
 
@@ -94,8 +102,8 @@ class ProgramBuilderViewModel @Inject constructor(
     suspend fun getNextSessionRpeForSlot(slotId: Long): Float? =
         lastSessionRowForSlot(slotId)?.nextSessionTargetRpe?.takeIf { it > 0f }
 
-    /** "Make active" (UX-017): lands the pending edits, then activates the saved program. */
-    fun activateProgram() {
+    /** "Make active" (UX-017): lands the pending edits, activates the saved program, then tells the screen. */
+    fun activateProgram(onActivated: (Long) -> Unit = {}) {
         refreshCanSave()
         if (!_uiState.value.canSave) return
         if (programDeletedDuringEdit) {
@@ -109,6 +117,7 @@ class ProgramBuilderViewModel @Inject constructor(
                 trainingProgramRepository.activateProgram(programId)
                 _uiState.update { it.copy(originalIsActive = true) }
                 _snackbarEvent.emit(BuilderSnackbar("Program activated"))
+                onActivated(programId)
             } catch (e: Exception) {
                 _snackbarEvent.emit(BuilderSnackbar("Could not activate the program. Check storage."))
             }

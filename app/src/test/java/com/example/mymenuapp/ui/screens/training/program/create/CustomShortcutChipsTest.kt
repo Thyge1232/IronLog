@@ -50,10 +50,14 @@ class CustomShortcutChipsTest {
         val applied = mutableListOf<ProgressionPreset>()
         show(ProgressionPreset.CUSTOM) { applied += it }
 
-        compose.onNodeWithText("HIT").performSemanticsAction(SemanticsActions.OnClick)
-        compose.onNodeWithText("Straight sets").performSemanticsAction(SemanticsActions.OnClick)
+        CUSTOM_SHORTCUT_PRESETS.forEach { preset ->
+            compose.onNodeWithText(preset.tagLabel()).performSemanticsAction(SemanticsActions.OnClick)
+        }
 
-        assertEquals(CUSTOM_SHORTCUT_PRESETS, applied)
+        assertEquals(
+            listOf(ProgressionPreset.HIT_STANDARD, ProgressionPreset.DOUBLE_PROGRESSION),
+            applied
+        )
     }
 
     @Test
@@ -61,5 +65,12 @@ class CustomShortcutChipsTest {
         show(ProgressionPreset.HIT_STANDARD)
 
         compose.onNodeWithText("HIT").assertIsSelected()
+    }
+
+    @Test
+    fun `a stored Double progression marks the Double progression chip`() {
+        show(ProgressionPreset.DOUBLE_PROGRESSION)
+
+        compose.onNodeWithText("Double progression").assertIsSelected()
     }
 }

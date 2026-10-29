@@ -18,6 +18,7 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.PlannedVolumeCalculator
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -25,6 +26,8 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -58,6 +61,12 @@ class ProgramBuilderViewModelTest {
     private val loggingRepository = mockk<LoggingRepository>(relaxed = true)
     private val targetRepository = mockk<MuscleGroupTargetRepository>()
     private val userPrefsRepository = mockk<UserPreferencesRepository>()
+    private var wallClockMs = LocalDate.of(2026, 10, 29)
+        .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    private val timeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long = wallClockMs
+    }
     private lateinit var viewModel: ProgramBuilderViewModel
 
     @Before
@@ -73,7 +82,7 @@ class ProgramBuilderViewModelTest {
         )
         viewModel = ProgramBuilderViewModel(
             json, programRepository, exerciseRepository, trainingProgramRepository,
-            loggingRepository, targetRepository, userPrefsRepository, testDispatcher
+            loggingRepository, targetRepository, userPrefsRepository, testDispatcher, timeSource
         )
     }
 
@@ -613,6 +622,19 @@ class ProgramBuilderViewModelTest {
         }
 
     @Test
+    fun `the notes history asks for the date the injected clock shows`() =
+        runTest(testDispatcher) {
+            wallClockMs = LocalDate.of(2026, 11, 2)
+                .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            coEvery { loggingRepository.getPreviousNotesForExercise(5L, any()) } returns emptyList()
+
+            viewModel.getPreviousNotesForExercise(5L)
+
+            assertEquals(LocalDate.of(2026, 11, 2), viewModel.today)
+            coVerify { loggingRepository.getPreviousNotesForExercise(5L, LocalDate.of(2026, 11, 2)) }
+        }
+
+    @Test
     fun `make active saves the program and then activates the saved id`() =
         runTest(testDispatcher) {
             loadTwoBenchSlots()
@@ -639,6 +661,66 @@ class ProgramBuilderViewModelTest {
             advanceUntilIdle()
 
             coVerify(exactly = 0) { trainingProgramRepository.activateProgram(any()) }
+        }
+
+    @Test
+    fun `make active tells the screen only after the activation succeeded`() =
+        runTest(testDispatcher) {
+            loadTwoBenchSlots()
+            coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+                val days: List<Pair<*, *>> = secondArg()
+                7L to days.map { 10L to emptyList<Long>() }
+            }
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+            val calls = mutableListOf<String>()
+            coEvery { trainingProgramRepository.activateProgram(7L) } coAnswers { calls += "activated" }
+
+            viewModel.activateProgram { calls += "screen:$it" }
+            advanceUntilIdle()
+
+            assertEquals(listOf("activated", "screen:7"), calls)
+        }
+
+    @Test
+    fun `make active keeps the builder open when the program was deleted`() =
+        runTest(testDispatcher) {
+            coEvery { programRepository.saveFullProgram(any(), any()) } returns null
+            viewModel.onProgramNameChange("PPL")
+            viewModel.addDay()
+            advanceUntilIdle()
+            val events = mutableListOf<BuilderSnackbar>()
+            backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
+            var leftTo: Long? = null
+
+            viewModel.activateProgram { leftTo = it }
+            advanceUntilIdle()
+
+            assertNull(leftTo)
+            assertTrue(events.any { it.message.contains("no longer exists") })
+            coVerify(exactly = 0) { trainingProgramRepository.activateProgram(any()) }
+        }
+
+    @Test
+    fun `a failed activation keeps the builder open and says so`() =
+        runTest(testDispatcher) {
+            loadTwoBenchSlots()
+            coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+                val days: List<Pair<*, *>> = secondArg()
+                7L to days.map { 10L to emptyList<Long>() }
+            }
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+            coEvery { trainingProgramRepository.activateProgram(7L) } throws IllegalStateException("db")
+            val events = mutableListOf<BuilderSnackbar>()
+            backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
+            var leftTo: Long? = null
+
+            viewModel.activateProgram { leftTo = it }
+            advanceUntilIdle()
+
+            assertNull(leftTo)
+            assertTrue(events.any { it.message.contains("Could not activate") })
         }
 
     // ── a failed save offers a retry that knows what to repeat ──────
@@ -1453,7 +1535,7 @@ class ProgramBuilderViewModelTest {
         every { targetRepository.getAllTargetsFlow() } returns flowOf(baselines)
         return ProgramBuilderViewModel(
             json, programRepository, exerciseRepository, trainingProgramRepository,
-            loggingRepository, targetRepository, userPrefsRepository, testDispatcher
+            loggingRepository, targetRepository, userPrefsRepository, testDispatcher, timeSource
         )
     }
 
@@ -1513,17 +1595,22 @@ class ProgramBuilderViewModelTest {
     }
 
     @Test
-    fun `the picker offers four presets and HIT and Straight sets light up Custom`() {
+    fun `the picker offers four presets and only HIT and Double progression light up Custom`() {
         assertEquals(
             listOf(
-                ProgressionPreset.BLOCK_DEFAULT, ProgressionPreset.DOUBLE_PROGRESSION,
+                ProgressionPreset.BLOCK_DEFAULT, ProgressionPreset.STRAIGHT_SETS,
                 ProgressionPreset.NONE, ProgressionPreset.CUSTOM
             ),
             PICKER_PRESETS
         )
-        assertEquals(ProgressionPreset.CUSTOM, ProgressionPreset.HIT_STANDARD.pickerChoice())
-        assertEquals(ProgressionPreset.CUSTOM, ProgressionPreset.STRAIGHT_SETS.pickerChoice())
+        assertEquals(
+            listOf(ProgressionPreset.HIT_STANDARD, ProgressionPreset.DOUBLE_PROGRESSION),
+            CUSTOM_SHORTCUT_PRESETS
+        )
+        assertEquals(ProgressionPreset.STRAIGHT_SETS, ProgressionPreset.STRAIGHT_SETS.pickerChoice())
         assertEquals(ProgressionPreset.NONE, ProgressionPreset.NONE.pickerChoice())
+        assertEquals(ProgressionPreset.CUSTOM, ProgressionPreset.HIT_STANDARD.pickerChoice())
+        assertEquals(ProgressionPreset.CUSTOM, ProgressionPreset.DOUBLE_PROGRESSION.pickerChoice())
         assertEquals(6, ProgressionPreset.entries.size) // stored names stay untouched (#94.3)
     }
 
