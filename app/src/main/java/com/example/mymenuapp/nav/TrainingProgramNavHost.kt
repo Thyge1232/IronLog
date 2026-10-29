@@ -59,7 +59,6 @@ fun TrainingProgramNavHost(
                     }
             }
             WorkoutCalendarScreen(
-                initialDate = LocalDate.now(),
                 viewModel = viewModel,
                 onNavigateToBackup = { navController.navigate(Screen.Backup) },
                 onCurrentDateChanged = { date ->
