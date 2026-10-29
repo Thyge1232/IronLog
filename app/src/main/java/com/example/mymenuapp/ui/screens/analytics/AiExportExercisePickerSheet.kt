@@ -37,6 +37,7 @@ import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
+import com.example.mymenuapp.ui.screens.training.exercises.library.brandDisplayName
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
@@ -162,7 +163,7 @@ internal fun AiExportExercisePickerSheet(
                                 selected = isSelected,
                                 onClick = { onToggle(ex.id, !isSelected) },
                                 role = Role.Checkbox,
-                                supportingText = listOfNotNull(ex.equipment?.let(::equipmentFullName), ex.brand, usage)
+                                supportingText = listOfNotNull(ex.equipment?.let(::equipmentFullName), brandDisplayName(ex.brand).takeIf { it.isNotBlank() }, usage)
                                     .joinToString(" · ").ifEmpty { null }
                             ) {
                                 Text(text = ex.name, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.decodeFromString
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -111,7 +112,8 @@ class AiExportViewModelTest {
         pinnedKeyLiftIds: Set<Long>? = null,
         workoutAggregates: List<WorkoutAggregate> = emptyList(),
         timeSource: TimeSource = this.timeSource,
-        engine: AiReportEngine = promptEngine
+        engine: AiReportEngine = promptEngine,
+        storedImportUndoJson: String? = null
     ) {
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
             UserPreferences(
@@ -130,6 +132,7 @@ class AiExportViewModelTest {
         // a mock Flow, and .first() on it throws inside viewModelScope.launch.
         every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(savedExerciseIds)
         every { userPrefsRepository.getPinnedKeyLiftIds() } returns flowOf(pinnedKeyLiftIds)
+        every { userPrefsRepository.aiImportUndoJson } returns flowOf(storedImportUndoJson)
         every { context.cacheDir } returns temporaryFolder.root
 
         viewModel = AiExportViewModel(
@@ -1087,6 +1090,49 @@ class AiExportViewModelTest {
         coVerify(exactly = 1) { workoutDao.restorePlannedExerciseTargets(any(), any(), any(), any()) }
         coVerify(exactly = 1) { programDao.restoreSlotTargets(any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 1) { workoutDao.restorePlannedExerciseTargets(11L, 90.0, 7.0f, 5) }
+    }
+
+    @Test
+    fun `applying an import stores its undo and shows the confirmation line`() {
+        stubAdjustTargetImport()
+
+        parseAndApplyAdjustTarget()
+
+        val stored = io.mockk.slot<String>()
+        coVerify { userPrefsRepository.saveAiImportUndoJson(capture(stored)) }
+        val undo = Json.decodeFromString<AiImportUndo>(stored.captured)
+        assertEquals(1, undo.appliedCount)
+        assertEquals(setOf(11L), undo.plannedExercises.keys)
+        assertEquals("Applied 1 AI adjustment", viewModel.uiState.value.importConfirmation)
+    }
+
+    @Test
+    fun `a stored undo is restored on entry and undoing it clears the stored copy`() {
+        stubAdjustTargetImport()
+        parseAndApplyAdjustTarget()
+        val stored = io.mockk.slot<String>()
+        coVerify { userPrefsRepository.saveAiImportUndoJson(capture(stored)) }
+
+        buildViewModel(storedImportUndoJson = stored.captured)
+        assertEquals("Applied 1 AI adjustment", viewModel.uiState.value.importConfirmation)
+        viewModel.undoLastImport()
+
+        coVerify { workoutDao.restorePlannedExerciseTargets(11L, 90.0, 7.0f, 5) }
+        coVerify { userPrefsRepository.clearAiImportUndo() }
+        assertNull(viewModel.uiState.value.importConfirmation)
+    }
+
+    @Test
+    fun `keeping an import drops the stored undo`() {
+        stubAdjustTargetImport()
+        parseAndApplyAdjustTarget()
+
+        viewModel.dismissImportConfirmation()
+        viewModel.undoLastImport()
+
+        coVerify { userPrefsRepository.clearAiImportUndo() }
+        coVerify(exactly = 0) { workoutDao.restorePlannedExerciseTargets(any(), any(), any(), any()) }
+        assertNull(viewModel.uiState.value.importConfirmation)
     }
 
     @Test

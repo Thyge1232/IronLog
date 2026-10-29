@@ -12,6 +12,7 @@ import com.example.mymenuapp.domain.ai.ValidatedAiPatch
 import com.example.mymenuapp.domain.ai.WeeklyVolumeData
 import com.example.mymenuapp.domain.ai.WorkoutWithExercisesAndSetsManual
 import java.time.LocalDate
+import kotlinx.serialization.Serializable
 
 sealed class ExportEvent {
     data class SharePrompt(val prompt: String) : ExportEvent()
@@ -22,7 +23,6 @@ sealed class ExportEvent {
 
     // ShowUndo carries one id; clearing the whole selection needs its own event.
     data class ShowUndoAll(val message: String, val exerciseIds: Set<Long>) : ExportEvent()
-    data class ShowImportUndo(val message: String) : ExportEvent()
 }
 
 data class AiExportUiState(
@@ -48,18 +48,23 @@ data class AiExportUiState(
     val parsedPatch: ValidatedAiPatch? = null,
     val selectedActionIds: Set<String> = emptySet(),
     val isAnalyzing: Boolean = false,
-    val isImporting: Boolean = false
+    val isImporting: Boolean = false,
+    /** Confirmation for the last applied AI import while its undo is still stored; null otherwise. */
+    val importConfirmation: String? = null
 )
 
+@Serializable
 internal data class AiImportUndo(
     val plannedExercises: Map<Long, PlannedExercise>,
     val slots: Map<Long, ExerciseSlot>,
     val nextTargets: Map<Long, PlannedExercise> = emptyMap(),
     val touchedSets: Map<Long, List<SetInput>> = emptyMap(),
-    val swaps: Map<Long, AiSwapUndo> = emptyMap()
+    val swaps: Map<Long, AiSwapUndo> = emptyMap(),
+    val appliedCount: Int = 0
 )
 
 /** A swap rebuilds both the row and its sets, so undo needs the pair, not just the targets. */
+@Serializable
 internal data class AiSwapUndo(
     val row: PlannedExercise,
     val sets: List<SetInput>

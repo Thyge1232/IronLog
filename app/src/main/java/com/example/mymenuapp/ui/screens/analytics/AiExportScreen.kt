@@ -146,16 +146,6 @@ fun AiExportScreen(
                         viewModel.restoreExercises(event.exerciseIds)
                     }
                 }
-                is ExportEvent.ShowImportUndo -> {
-                    val result = snackbarHostState.showSnackbar(
-                        message = event.message,
-                        actionLabel = "Undo",
-                        duration = SnackbarDuration.Long
-                    )
-                    if (result == SnackbarResult.ActionPerformed) {
-                        viewModel.undoLastImport()
-                    }
-                }
                 is ExportEvent.SharePrompt -> {
                     haptic.perform(TouchRole.COMMIT)
                     val send = Intent(Intent.ACTION_SEND).apply {
@@ -194,6 +184,8 @@ fun AiExportScreen(
         onParseClick = { viewModel.parseImportedText() },
         onToggleAction = { viewModel.toggleActionSelected(it) },
         onApplyActions = { viewModel.applySelectedActions() },
+        onUndoImport = { viewModel.undoLastImport() },
+        onDismissImportConfirmation = { viewModel.dismissImportConfirmation() },
         onCustomRangeClick = { showCustomRange = true },
         onDateRangeSelected = { start, end -> viewModel.setCustomDateRange(start, end) },
         onExerciseToggled = { id, enabled -> viewModel.onExerciseToggled(id, enabled) },
@@ -267,6 +259,8 @@ fun AiExportScreenContent(
     onParseClick: () -> Unit = {},
     onToggleAction: (String) -> Unit = {},
     onApplyActions: () -> Unit = {},
+    onUndoImport: () -> Unit = {},
+    onDismissImportConfirmation: () -> Unit = {},
     onCustomRangeClick: () -> Unit = {},
     onDateRangeSelected: (LocalDate, LocalDate) -> Unit = { _, _ -> },
     onExerciseToggled: (Long, Boolean) -> Unit = { _, _ -> },
@@ -366,7 +360,9 @@ fun AiExportScreenContent(
                         onImportTextChanged = onImportTextChanged,
                         onParseClick = onParseClick,
                         onToggleAction = onToggleAction,
-                        onApplyActions = onApplyActions
+                        onApplyActions = onApplyActions,
+                        onUndoImport = onUndoImport,
+                        onDismissImportConfirmation = onDismissImportConfirmation
                     )
                 }
             }
