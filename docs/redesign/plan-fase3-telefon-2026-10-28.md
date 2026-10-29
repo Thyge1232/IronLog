@@ -72,3 +72,8 @@ Kilder: `docs/redesign/fundregister-2026-10-28.md:63-66,108`, `docs/baseline.md:
 
 ## Næste handling
 Fase 3 har intet kodespor → ingen worktree og ingen subagent-brief. Næste skridt er trin 1 i hovedtræet: flet fase 2-grenene, kør `recordRoborazziDebug`, derefter det separate verify-kald. Derefter `adb devices`; trin 2 starter først, når den enhed er set.
+## Nye enhedsposter fra kodefasen (2026-10-29)
+
+- [UMÅLT] **FileProvider-deling**: Robolectric kan ikke opløse nogen rod (selv path="." fejler), så CSV-delingens content://-URI kan kun bekræftes på telefonen. Tjek: del CSV fra AI-skærmen, og at prompt-cachen ikke kan deles.
+- [UMÅLT] **8.-dags-afvisning**: snackbar-teksten og at dag 8 ikke oprettes, ses på enheden.
+- [UMÅLT] **samtykke-genkørsel**: blokeret eksport-handling køres præcis én gang efter accept.

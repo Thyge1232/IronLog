@@ -2,22 +2,22 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Orkestratoren = den ledende session (roller og modeller: `AGENTS.md` *Subagenter og modeller*); builders og reviewere = nye `opencode run`-sessioner (skill `skriv-brief` §Opencode); skills læses fra `.agents/skills/<navn>/SKILL.md`. Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-28 (5) (port 3 grøn; goldens ejer-godkendt; næste: flet k-programblock)
+## 0. Status ved sessionsskifte, 2026-10-29 (1) (port grøn; 44 tavler afventer din telefon-test)
 
-- **Stand & Worktrees:** `redesign` @ `9e660a84` (kode; docs-runden `2fdee88e`); `main` @ `258cda3a` urørt; `origin/redesign` 460 commits bagud (ikke pushet). Eneste agent-worktree: `E:/ironlog-k-programblock` (`b2920798`, bloknavn på programkort, afventer review/fletning).
-- **Testtal & Porte:** port 3 grøn: `tests=1879 suites=179 failures=0 errors=0 skipped=1`; `assembleDebug`, `verifyDesign` og `verifyRoborazziDebug` grønne; **37 goldens ejer-godkendt** (26 nye + 11 ændrede; telefon-test 2026-10-28), 0/286 røde. `baseline.md` §1/§3 opdateret i `90af320e` + denne runde.
-- **Udført i sessionen:** fem P1-spor lukket/flettet (`1550a708` migration-28, `9bd1b09b` week-null, `d63de150` restore, `d7757e51` block-history); port-fix `cc2x` `d114c649` + `timer-race` `a2422839`; fase 2-spor `k-rawsp` `194c14a5`, `p2-noworkout` `185b1a8b`, `k-restorename` `099b410c`, `k-survey` `e7c9a4fd`, `p2-cyclestrip` `3e29d82e`, `p2-hardset` `e7e2b96e`; reviewrapporter arkiveret (`80dec599`), fase 1-plan arkiveret (`d4ba965a`); telefon-build installeret 21:34; **punkt 1 lukket**: 37 goldens ejer-godkendt ("GO"), manifest `golden-manifest-2026-10-28-p1-fase2.json`.
+- **Stand & Worktrees:** `redesign` @ denne commit; `main` @ `258cda3a` urørt; alle `agents/*`-worktrees er ryddet. `origin/redesign` er ikke pushet.
+- **Testtal & Porte:** `tests=1934 suites=187 failures=0 errors=0 skipped=1`; `assembleDebug`, `verifyDesign` og `verifyRoborazziDebug` grønne; **0 / 287** røde goldens. 44 tavler (43 ændrede + 1 ny `volume-cockpit-empty-dark`) er optaget i nat — `[AUTO-BESLUTTET — kræver ejer-review]`, **ejeren tester dem på telefonen** (interview 2026-10-28). Manifest: `docs/redesign/golden-manifest-2026-10-29-fase3.json`.
+- **Udført i nat:** fase 2 lukket (34 spor; 17 grene flettet efter frisk review); fase 3-kode T1-T5, T6-T8, T10 lukket (`docs/redesign/plan-fase3-kode-2026-10-28.md` §4); 16 kandidater fra reviews afgjort (`fundregister-2026-10-28.md` §Domme 2026-10-29); `autoSyncTargets` parkeret efter ejerbeslutning; Firebase-beslutning taget (fjernes, spor ikke startet).
 - **Åbent / Næste handling i rækkefølge:**
-  1. Review + flet `agents/k-programblock` (`b2920798`); kør derefter `record` for `program-list-*`.
-  2. Fase 2: `docs/redesign/plan-fase2-2026-10-28.md` spor 1–12, 21–22, 24–33 med maks. parallelisme (#71); nye spor 35–38 står under "Poster uden for de 34 spor".
-  3. Efter ejer-test: flet `redesign` → `main` (kræver "Go").
-  4. Resten: `p2-ai-trend-window`, `p2-ai-privacy` m.fl. ikke startet; P3-bunken (26 sande) senere.
-- **Nye fælder:** `CycleStripTest`-swipe skal bruge `width / cycle.size` (én ugebredde), ikke `width`; `didOverflowWidth` er falsk positiv ved `softWrap=false` (mål `getLineRight-getLineLeft`); 28→29-rebuild skal kopiere 28-tabellens faktiske kolonner (`PRAGMA table_info`), ikke entityens; Gradle-kald må ikke overlappe mellem worktrees.
+  1. Ejer-test på telefonen: byg + installér, gennemgå de 44 tavler og de tre nye enhedsposter i `plan-fase3-telefon-2026-10-28.md`.
+  2. T9-rester: ~60 gamle kandidater mangler dom; tre test-huller (`ExerciseLibrarySemanticsTest` dækker ikke #38-wiring, `WorkoutRepositoryTest` dayId=7, `exMax` genimplementeret i CSV-stien).
+  3. P3-bunken: 14 stadig sande fund (planen §1).
+  4. `redesign` → `main` kræver dit "Go" (#75).
+- **Nye fælder:** `recordRoborazziDebug` kan være **UP-TO-DATE** og så matcher verify ikke — brug `--rerun-tasks` når en golden afviger uden kodeændring; `compose.mainClock.advanceTimeBy(1_000)` er ikke deterministisk ved tema-skift — brug `repeat(60) { advanceTimeByFrame() }` (målt på `DataStatesScreenshotTest`); to samtidige Gradle-kald giver "Failed to delete some children".
 
 ## Nye fælder (ældre)
 
 - **PowerShell `Set-Content` skriver BOM** → brug `[IO.File]::WriteAllText(path, text, UTF8Encoding($false))`.
 - `onAllNodes` er en medlemsfunktion i denne Compose-version; `import androidx.compose.ui.test.onAllNodes` giver `Unresolved reference`.
 - Front-matter i `DESIGN.md` kan kun mappe til `ColorScheme`-slots; egne tokens (`navigationBlue`) skal stå i prosa-tabellen, ellers fejler gaten.
-- `redesign` har `applicationId` `com.example.ironlog.redesign`; data via backup → "Restore from File". Spor fra `redesign`: `git worktree add C:/IronLog/ironlog-<slug> -b agents/<slug> redesign` + kopiér `local.properties`.
-- **Forgiftet Gradle build-cache giver `ClassNotFoundException` på telefonen** (2026-10-25): `.\gradlew.bat --no-build-cache clean assembleDebug` + `adb install --no-streaming -r -t`.
+- `redesign` har `applicationId` `com.example.ironlog.redesign`; data via backup → "Restore from File".
+- **Forgiftet Gradle build-cache giver `ClassNotFoundException` på telefonen**: `.\gradlew.bat --no-build-cache clean assembleDebug` + `adb install --no-streaming -r -t`.

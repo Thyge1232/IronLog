@@ -1,0 +1,234 @@
+{
+    "date":  "2026-10-29",
+    "decision":  "#28/#71 [AUTO-BESLUTTET — kræver ejer-review]; ejeren tester batchen paa telefonen (interview 2026-10-28)",
+    "base":  "0d05126b",
+    "cause":  "fase 3 T5/T7/T8/T10 + kandidat-lukning: 12 no-op 650 fjernet, mork tom-tilstand fik kant, saet-raekker fik activeCell-flade, programkort fik bloknavn, deload-badge neutral, progression viser increment, 8.-dags-afvisning",
+    "reviewed":  "43 aendrede + 1 ny; de 12 no-op-fjernelser er pixel-identiske (verificeret ved 0 diff i deres flader)",
+    "counts":  {
+                   "changed":  43,
+                   "new":  1,
+                   "unique":  44
+               },
+    "files":  [
+                  {
+                      "png":  "exercise-library-empty-dark.png",
+                      "change":  "changed",
+                      "class":  "ExerciseLibraryScreenshotTest"
+                  },
+                  {
+                      "png":  "exercise-library-load-failed-dark.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "exercise-library-no-match-dark.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "log-copy-history-empty-dark.png",
+                      "change":  "changed",
+                      "class":  "LogStatesScreenshotTest"
+                  },
+                  {
+                      "png":  "log-today-empty-dark.png",
+                      "change":  "changed",
+                      "class":  "LogStatesScreenshotTest"
+                  },
+                  {
+                      "png":  "numpad-fit-640-dark.png",
+                      "change":  "changed",
+                      "class":  "NumpadFitTest"
+                  },
+                  {
+                      "png":  "numpad-fit-640-light.png",
+                      "change":  "changed",
+                      "class":  "NumpadFitTest"
+                  },
+                  {
+                      "png":  "numpad-fit-873-dark.png",
+                      "change":  "changed",
+                      "class":  "NumpadFitTest"
+                  },
+                  {
+                      "png":  "numpad-fit-873-light.png",
+                      "change":  "changed",
+                      "class":  "NumpadFitTest"
+                  },
+                  {
+                      "png":  "program-list-delete-confirm-dark.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "program-list-delete-confirm-light.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "program-list-empty-dark.png",
+                      "change":  "changed",
+                      "class":  "ProgramListScreenshotTest"
+                  },
+                  {
+                      "png":  "program-list-populated-dark.png",
+                      "change":  "changed",
+                      "class":  "ProgramListScreenshotTest"
+                  },
+                  {
+                      "png":  "program-list-populated-large-font-dark.png",
+                      "change":  "changed",
+                      "class":  "ProgramListScreenshotTest"
+                  },
+                  {
+                      "png":  "program-list-populated-large-font-light.png",
+                      "change":  "changed",
+                      "class":  "ProgramListScreenshotTest"
+                  },
+                  {
+                      "png":  "program-list-populated-light.png",
+                      "change":  "changed",
+                      "class":  "ProgramListScreenshotTest"
+                  },
+                  {
+                      "png":  "program-list-row-menu-dark.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "program-list-row-menu-light.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "program-list-status-pills-large-font-dark.png",
+                      "change":  "changed",
+                      "class":  "ProgramListScreenshotTest"
+                  },
+                  {
+                      "png":  "program-list-status-pills-large-font-light.png",
+                      "change":  "changed",
+                      "class":  "ProgramListScreenshotTest"
+                  },
+                  {
+                      "png":  "program-list-switch-active-dark.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "program-list-switch-active-light.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "progress-screen-empty-dark.png",
+                      "change":  "changed",
+                      "class":  "ProgressScreenScreenshotTest"
+                  },
+                  {
+                      "png":  "progress-screen-load-failed-dark.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "progression-pair-360-dark.png",
+                      "change":  "changed",
+                      "class":  "ProgressionAndPeriodizationSheetScreenshotTest"
+                  },
+                  {
+                      "png":  "progression-pair-360-light.png",
+                      "change":  "changed",
+                      "class":  "ProgressionAndPeriodizationSheetScreenshotTest"
+                  },
+                  {
+                      "png":  "redesign-progression-sheet-dark.png",
+                      "change":  "changed",
+                      "class":  "ProgressionAndPeriodizationSheetScreenshotTest"
+                  },
+                  {
+                      "png":  "redesign-progression-sheet-light.png",
+                      "change":  "changed",
+                      "class":  "ProgressionAndPeriodizationSheetScreenshotTest"
+                  },
+                  {
+                      "png":  "shell-progress-empty-2x-dark.png",
+                      "change":  "changed",
+                      "class":  "ShellInsetScreenshotTest"
+                  },
+                  {
+                      "png":  "shell-progress-empty-inset80-dark.png",
+                      "change":  "changed",
+                      "class":  "ShellInsetScreenshotTest"
+                  },
+                  {
+                      "png":  "shell-progress-empty-large-font-dark.png",
+                      "change":  "changed",
+                      "class":  "ShellInsetScreenshotTest"
+                  },
+                  {
+                      "png":  "sl-empty-dark.png",
+                      "change":  "changed",
+                      "class":  "IronLogSheetScreenshotTest"
+                  },
+                  {
+                      "png":  "volume-cockpit-deload-dark.png",
+                      "change":  "changed",
+                      "class":  "VolumeCockpitStatesScreenshotTest"
+                  },
+                  {
+                      "png":  "volume-cockpit-deload-light.png",
+                      "change":  "changed",
+                      "class":  "VolumeCockpitStatesScreenshotTest"
+                  },
+                  {
+                      "png":  "volume-cockpit-load-error-dark.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "volume-cockpit-load-error-light.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "volume-cockpit-zero-volume-expanded-dark.png",
+                      "change":  "changed",
+                      "class":  "ukendt"
+                  },
+                  {
+                      "png":  "workout-calendar-empty-future-dark.png",
+                      "change":  "changed",
+                      "class":  "WorkoutCalendarScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-calendar-empty-past-dark.png",
+                      "change":  "changed",
+                      "class":  "WorkoutCalendarScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-session-editing-dark.png",
+                      "change":  "changed",
+                      "class":  "WorkoutSessionScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-session-editing-light.png",
+                      "change":  "changed",
+                      "class":  "WorkoutSessionScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-set-row-dark.png",
+                      "change":  "changed",
+                      "class":  "WorkoutSetRowScreenshotTest"
+                  },
+                  {
+                      "png":  "workout-set-row-light.png",
+                      "change":  "changed",
+                      "class":  "WorkoutSetRowScreenshotTest"
+                  },
+                  {
+                      "png":  "volume-cockpit-empty-dark.png",
+                      "change":  "new",
+                      "class":  "VolumeCockpitStatesScreenshotTest"
+                  }
+              ]
+}

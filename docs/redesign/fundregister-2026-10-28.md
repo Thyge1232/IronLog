@@ -116,3 +116,23 @@ Kilde: to læse-audits af tilstande pr. flade @ `61c59ee4` (41 manglende; P1 = s
 - [ÅBEN] data_extraction_rules.xml:7-9 er exclude-only → fremtidige filer i cloud-backup er default-allow.
 - [LUKKET 2026-10-29 — `900f29bf`; `disabled()` sættes kun ved `!enabled`, og testen kræver `SemanticsProperties.Disabled` (Compose 1.10.1)] IndustrialStepper.kt:177-183 deaktiveret knap mangler disabled()-semantik (TalkBack melder ikke "deaktiveret").
 - [ÅBEN] AiExportViewModel.kt:140-146 guardPrivacy gemmer ikke den blokerede handling; accept kræver stadig et ekstra klik.
+## Domme 2026-10-29 — denne rundes kandidater
+
+| Kandidat | Dom | Bevis |
+|---|---|---|
+| `Theme.kt` død `SelectionBlueOnTint` | LUKKET | `dc49e539` (`a8946409`) |
+| `VolumeCockpitPanels` no-op 650 (10 stk.) | LUKKET | `e796a59c`; 31 → 19 call-sites |
+| `IndustrialStepper` manglende `disabled()` | LUKKET | `900f29bf` |
+| `di/Domainmodule` tomt modul | LUKKET | `dc49e539` |
+| `PROJEKTKORT`/`DATAFLOW` peger på slettet Mock-kode | LUKKET | `57fbb836` (`a8946409`) |
+| `guardPrivacy` gemmer ikke blokkeret handling | LUKKET | `3593aac0` |
+| CSV `rpeAdherence` tæller opvarmning | LUKKET | `3593aac0`; samme `isLoggedSet` + `exMax` — tekst-test `[UMÅLT]` (SetInput bærer ikke `targetRpe`) |
+| Pas med kun opvarmning får tom TRAINING LOG | LUKKET | `3593aac0`; eksplicit "No working sets logged" |
+| 8. træningsdag bryder 14-dages antagelsen | LUKKET | `3593aac0`; afvises med snackbar |
+| `DESIGN.md:241` forældet linje | LUKKET | `3593aac0` |
+| 120-dages loft for rotationen | LUKKET som design | `c76e6e9c`; plan-opslaget har intet loft |
+| `WorkoutSessionLogic` default `now` | LUKKET som design | produktionen sender uret (`WorkoutSessionToggle.kt:89`) |
+| `ExerciseLibrarySemanticsTest` dækker ikke #38-wiring | ÅBEN | test sætter selv handleren; kræver nav-test eller testbar seam |
+| `WorkoutRepositoryTest` dayId=7 i alle fixtures | ÅBEN | dayId-filteret kan fjernes uden rød test |
+| `data_extraction_rules` exclude-only | ÅBEN som accepteret risiko | nye interne filer skal selv på exclude-listen |
+| `exMax`-aggregat genimplementeret i CSV-stien | ÅBEN | `AiExportViewModel.kt:270-277` mod `AiReportEngine.kt:763-770` |
