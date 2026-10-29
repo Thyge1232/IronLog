@@ -96,7 +96,6 @@ import java.util.Locale
 )
 @Composable
 fun WorkoutCalendarScreen(
-    initialDate: LocalDate,
     viewModel: WorkoutSessionViewModel,
     modifier: Modifier = Modifier,
     onNavigateToSwap: ((Long, LocalDate) -> Unit)? = null,
@@ -162,8 +161,11 @@ fun WorkoutCalendarScreen(
 
 
     val anchorDate = remember { today }
-    val initialPage = remember(initialDate) {
-        val daysDiff = ChronoUnit.DAYS.between(anchorDate, initialDate).toInt()
+    // Process death: the ViewModel restores the viewed day, so the pager must open there. A start
+    // date from the caller's clock would be written back over the restored day by the first settle.
+    val startDate = remember(viewModel) { viewModel.state.value.currentPageDate }
+    val initialPage = remember(startDate) {
+        val daysDiff = ChronoUnit.DAYS.between(anchorDate, startDate).toInt()
         (PAGER_CENTER + daysDiff).coerceIn(0, PAGER_PAGE_COUNT - 1)
     }
     val pagerState = rememberPagerState(initialPage = initialPage) { PAGER_PAGE_COUNT }
