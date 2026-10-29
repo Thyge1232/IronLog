@@ -8,13 +8,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.PressedStateAlpha
@@ -264,6 +267,14 @@ class IndustrialStepperTest {
         compose.onNodeWithContentDescription("Increase Step")
             .assertHasNoClickAction()
             .assertIsNotEnabled()
+    }
+
+    @Test
+    fun `stepperknappen beholder sit 48dp-trykareal`() {
+        showStepperCard()
+        compose.onNodeWithContentDescription("Increase Step")
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
     }
 }
 

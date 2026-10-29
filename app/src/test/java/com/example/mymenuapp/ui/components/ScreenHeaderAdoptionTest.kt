@@ -77,7 +77,8 @@ class ScreenHeaderAdoptionTest {
 
     @Test
     fun `root tabs use the root header with the shared Settings action`() {
-        screens.filter { it.title in setOf("Progress", "Exercises", "Program") }.forEach { screen ->
+        // Roots are the screens declared without a back, so a renamed title cannot drop one (#K3-11).
+        screens.filter { !it.hasBack }.forEach { screen ->
             val text = source(screen)
             val call = headerCall(text, screen.path)
                 ?: error("${screen.path} mangler IronLogRootHeader")
