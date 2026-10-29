@@ -89,14 +89,14 @@ class EditExerciseScreenshotTest {
     fun `edit exercise shows the brand default and the override`() {
         render(dark = false)
 
-        compose.onNodeWithText("Brand default 2.5 kg · Override 5 kg").assertExists()
+        compose.onNodeWithText("Machine default 2.5 kg · Override 5 kg").assertExists()
     }
 
     @Test
     fun `machine exercise shows the brand row`() {
         render(dark = false)
 
-        compose.onNodeWithText("Brand & increment (optional)").assertExists()
+        compose.onNodeWithText("Brand & weight step").assertExists()
     }
 
     @Test
@@ -106,7 +106,7 @@ class EditExerciseScreenshotTest {
             state = editState.copy(equipment = EquipmentType.BARBELL, brand = "Eleiko")
         )
 
-        compose.onAllNodesWithText("Brand & increment (optional)").assertCountEquals(0)
+        compose.onAllNodesWithText("Brand & weight step").assertCountEquals(0)
         compose.onAllNodesWithText("Eleiko").assertCountEquals(0)
         compose.onNodeWithText("Weight step").assertExists()
     }

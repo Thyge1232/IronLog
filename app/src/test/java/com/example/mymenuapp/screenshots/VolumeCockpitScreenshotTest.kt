@@ -132,7 +132,7 @@ class VolumeCockpitScreenshotTest {
 
         compose.onNodeWithText("Planned / target", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("vs target −4", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("vs week 1", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("vs week 1", substring = true, useUnmergedTree = true).assertExists()
     }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)

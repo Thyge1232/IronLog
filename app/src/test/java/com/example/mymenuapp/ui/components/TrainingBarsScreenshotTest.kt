@@ -9,12 +9,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -146,9 +148,9 @@ class TrainingBarsScreenshotTest {
         ).assertDoesNotExist()
     }
 
-    // B9-14/B1-P2-2: legenden forklarer ✓/×/ring; dagenes egen semantik er uændret.
+    // #92e: datostribens legende er fjernet; dagenes egen semantik er uændret.
     @Test
-    fun `date strip explains its status icons`() {
+    fun `date strip has no legend and keeps the day semantics`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -158,7 +160,7 @@ class TrainingBarsScreenshotTest {
         }
 
         listOf("Done", "Missed", "Planned").forEach { label ->
-            compose.onNodeWithText(label).assertExists()
+            compose.onNodeWithText(label).assertDoesNotExist()
         }
         compose.onNodeWithContentDescription("Fri 23, today").assertExists()
     }
@@ -180,10 +182,10 @@ class TrainingBarsScreenshotTest {
     fun `muscle bar 360dp light`() =
         capture("k1-musclebar-360dp-light", dark = false) { MuscleBarSample() }
 
-    // #65: 2×2-grid — alle fire celler på skærmen ved 360dp/1,3 uden vandret scroll.
+    // #92e: muskelbaren er én linje; ved 360dp/1,3 må den ikke løbe ud over skærmkanten.
     @Test
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
-    fun `muscle bar is a two by two grid at 360dp`() {
+    fun `muscle bar is one line within the screen at 360dp`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -192,23 +194,10 @@ class TrainingBarsScreenshotTest {
             }
         }
 
-        val chest = compose.onNodeWithText("Chest").getUnclippedBoundsInRoot()
-        val triceps = compose.onNodeWithText("Triceps").getUnclippedBoundsInRoot()
-        val back = compose.onNodeWithText("Back").getUnclippedBoundsInRoot()
-        val quads = compose.onNodeWithText("Quads").getUnclippedBoundsInRoot()
-
-        assertEquals("Chest og Triceps deler første række", chest.top.value, triceps.top.value, 0.5f)
-        assertEquals("Back og Quads deler anden række", back.top.value, quads.top.value, 0.5f)
-        assertTrue("Triceps står i højre kolonne", triceps.left.value > chest.left.value)
-        assertTrue("Back står under Chest", back.top.value > chest.top.value)
-
-        listOf("Chest", "Triceps", "Back", "Quads").forEach { muscle ->
-            compose.onNodeWithText(muscle).assertIsDisplayed()
-            val bounds = compose.onNodeWithText(muscle).getUnclippedBoundsInRoot()
-            assertTrue("$muscle må ikke klippes af skærmkanten", bounds.right.value <= 360f)
-        }
-        compose.onNodeWithText("2/8 sets").assertIsDisplayed()
-        compose.onNodeWithText("4/4 sets").assertIsDisplayed()
+        val line = compose.onNodeWithText("Chest 2/8 · Triceps 4/4 · Back 6/12 · Quads 10/10")
+        line.assertIsDisplayed()
+        assertTrue("Linjen må ikke klippes af skærmkanten", line.getUnclippedBoundsInRoot().right.value <= 360f)
+        compose.onAllNodesWithText("Chest", substring = true).assertCountEquals(1)
     }
 
     @Test

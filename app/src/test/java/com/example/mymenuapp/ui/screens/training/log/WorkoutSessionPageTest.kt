@@ -1826,13 +1826,17 @@ class WorkoutSessionPageTest {
         assertFalse(viewModel.uiMetaFlow.value.isSessionFinished)
     }
 
+    private fun barbellExercise(sets: List<SetInput>) = testExercise(sets = sets).let { ex ->
+        ex.copy(template = ex.template?.copy(equipment = com.example.mymenuapp.data.models.EquipmentType.BARBELL))
+    }
+
     @Test
     fun `ticking a set at 0 kg with no suggestion is refused with a message`() {
         observePages()
         pageLoader.givePage(
             testPage(
                 day,
-                exercises = listOf(testExercise(sets = listOf(testSet(id = 1000L, weight = 0.0))))
+                exercises = listOf(barbellExercise(sets = listOf(testSet(id = 1000L, weight = 0.0))))
             )
         )
         viewModel.preloadDates(setOf(day))
