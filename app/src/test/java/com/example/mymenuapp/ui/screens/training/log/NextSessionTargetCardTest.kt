@@ -1,0 +1,147 @@
+package com.example.mymenuapp.ui.screens.training.log
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.composables.icons.lucide.Lucide
+import com.example.mymenuapp.domain.AnalyticsCalculator
+import com.example.mymenuapp.domain.SessionVerdict
+import com.example.mymenuapp.ui.theme.IronLogTheme
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** R5:LOGIC-010/UX-013: the Next-time row shows the weight it came from and the direction it moved. */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi")
+class NextSessionTargetCardTest {
+
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val summary = AnalyticsCalculator.SessionSummary(
+        durationMinutes = 57,
+        totalTonnage = 7_243.0,
+        rpeCompliancePercent = 83,
+        prsBroken = 0,
+        topLiftName = null,
+        topLiftDelta = null,
+        totalCompletedSets = 18,
+        hasRpeData = true,
+        previousSessionTonnage = null,
+        previousSessionDurationMinutes = null,
+        durationDeltaMinutes = null,
+        avgSignedRpeDeviation = null,
+        liftDeltas = emptyList(),
+        volumeDeltaKg = null,
+        blockPRsBroken = 0,
+        topBlockLiftName = null,
+        topBlockLiftDelta = null,
+        blockLiftDeltas = emptyList()
+    )
+
+    private fun target(
+        oldWeight: Double? = null,
+        weight: Double = 102.5,
+        direction: WeightDirection = WeightDirection.SAME,
+        verdict: SessionVerdict = SessionVerdict.HOLD
+    ) = NextSessionTargetUi(
+        exerciseName = "Bench Press",
+        weight = weight,
+        reps = 5,
+        rpe = 7f,
+        verdict = verdict,
+        oldWeight = oldWeight,
+        direction = direction
+    )
+
+    @Test
+    fun `a moved weight shows where it came from`() {
+        assertEquals(
+            "100 →",
+            nextWeightStart(target(oldWeight = 100.0, direction = WeightDirection.UP))
+        )
+        assertEquals(
+            "102.5 kg × 5",
+            nextWeightLabel(target(oldWeight = 100.0, direction = WeightDirection.UP))
+        )
+        assertEquals(
+            "30 →",
+            nextWeightStart(target(oldWeight = 30.0, weight = 27.5, direction = WeightDirection.DOWN))
+        )
+        assertEquals(null, nextWeightStart(target()))
+        assertEquals(
+            null,
+            nextWeightStart(target(oldWeight = 100.0, weight = 100.0, direction = WeightDirection.SAME))
+        )
+    }
+
+    @Test
+    fun `the icon follows the weight, not the verdict`() {
+        assertEquals(
+            Lucide.ArrowUp,
+            nextWeightIcon(target(oldWeight = 100.0, direction = WeightDirection.UP, verdict = SessionVerdict.HOLD))
+        )
+        assertEquals(
+            Lucide.Equal,
+            nextWeightIcon(target(oldWeight = 100.0, direction = WeightDirection.SAME, verdict = SessionVerdict.PROGRESS))
+        )
+        assertEquals(
+            Lucide.ArrowDown,
+            nextWeightIcon(target(oldWeight = 100.0, direction = WeightDirection.DOWN, verdict = SessionVerdict.PROGRESS))
+        )
+        // Without a start weight the verdict still owns the arrow.
+        assertEquals(Lucide.ArrowUp, nextWeightIcon(target(verdict = SessionVerdict.PROGRESS)))
+    }
+
+    @Test
+    fun `a held weight is called out under the row`() {
+        compose.setContent {
+            IronLogTheme {
+                PostSessionFlashScreen(
+                    summary = summary,
+                    isToday = false,
+                    activePeriodization = null,
+                    nextSessionTargets = listOf(
+                        target(oldWeight = 100.0, weight = 100.0, direction = WeightDirection.SAME)
+                    ),
+                    onAdvanceWeek = {},
+                    onExport = {},
+                    onNavigateToBackup = {},
+                    onSaveMetrics = { _, _, _, _, onResult -> onResult(true) },
+                    onDone = {}
+                )
+            }
+        }
+
+        compose.onNodeWithText("100 kg × 5").assertExists()
+        compose.onNodeWithText("Weight held").assertExists()
+    }
+
+    @Test
+    fun `a changed weight is not called held`() {
+        compose.setContent {
+            IronLogTheme {
+                PostSessionFlashScreen(
+                    summary = summary,
+                    isToday = false,
+                    activePeriodization = null,
+                    nextSessionTargets = listOf(
+                        target(oldWeight = 100.0, direction = WeightDirection.UP)
+                    ),
+                    onAdvanceWeek = {},
+                    onExport = {},
+                    onNavigateToBackup = {},
+                    onSaveMetrics = { _, _, _, _, onResult -> onResult(true) },
+                    onDone = {}
+                )
+            }
+        }
+
+        compose.onNodeWithText("100 →").assertExists()
+        compose.onNodeWithText("102.5 kg × 5").assertExists()
+        compose.onNodeWithText("Weight held").assertDoesNotExist()
+    }
+}

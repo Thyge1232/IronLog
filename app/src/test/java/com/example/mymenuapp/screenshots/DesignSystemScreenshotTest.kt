@@ -198,6 +198,29 @@ private fun NumpadSample() = CustomNumpad(
     )
 )
 
+/** The numpad with the 2x echo warning (A2): same pad, one extra line. */
+@Composable
+private fun NumpadWarningSample() = CustomNumpad(
+    config = NumpadConfig(
+        echoLabel = "KG",
+        echoValue = "250",
+        echoContext = "Bench Press · Set 2",
+        echoWarning = "Over 2× your best — check",
+        contextStepAdd = "+2.5",
+        contextStepSub = "-2.5",
+        decimalSeparatorEnabled = true,
+        onKeyPress = {},
+        onBackspace = {},
+        onContextAdd = {},
+        onContextSub = {},
+        showNextButton = true,
+        showDoneButton = true,
+        onNext = {},
+        onDone = {},
+        onCancel = {}
+    )
+)
+
 @RunWith(AndroidJUnit4::class)
 // NATIVE is required, not optional: Robolectric's default LEGACY graphics mode draws nothing at
 // all, so every golden would be a blank rectangle that agrees with itself forever.
@@ -230,6 +253,12 @@ class DesignSystemScreenshotTest {
 
     @Test
     fun numpad_dark() = capture("numpad-dark", dark = true) { NumpadSample() }
+
+    @Test
+    fun numpad_warning_light() = capture("numpad-warning-light", dark = false) { NumpadWarningSample() }
+
+    @Test
+    fun numpad_warning_dark() = capture("numpad-warning-dark", dark = true) { NumpadWarningSample() }
 
     // ── The press highlight ──────────────────────────────────────
     // Resting and held per theme: the only thing worth proving is that the press draws.

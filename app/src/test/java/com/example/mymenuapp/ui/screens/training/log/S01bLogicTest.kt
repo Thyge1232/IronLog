@@ -51,6 +51,21 @@ class S01bLogicTest {
     }
 
     @Test
+    fun `the numpad warns only for a typed weight over twice the best`() {
+        val weight = ActiveInputTarget(
+            exerciseId = 1L,
+            setId = 2L,
+            type = AdjustType.WEIGHT,
+            currentValue = "250",
+            weightEcho = true
+        )
+
+        assertEquals(WEIGHT_ECHO_WARNING, weightEchoWarning(weight))
+        assertNull(weightEchoWarning(weight.copy(weightEcho = false)))
+        assertNull(weightEchoWarning(weight.copy(type = AdjustType.REPS)))
+    }
+
+    @Test
     fun `weight direction compares with the start weight`() {
         assertEquals(WeightDirection.UP, weightDirection(100.0, 102.5))
         assertEquals(WeightDirection.DOWN, weightDirection(100.0, 97.5))

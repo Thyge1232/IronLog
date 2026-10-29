@@ -50,7 +50,8 @@ class PostSessionMetricsTest {
     )
 
     private fun show(
-        onSaveMetrics: (Int?, Int?, Float?, Double?) -> Unit = { _, _, _, _ -> }
+        onSaveMetrics: (Int?, Int?, Float?, Double?, (Boolean) -> Unit) -> Unit =
+            { _, _, _, _, onResult -> onResult(true) }
     ) {
         compose.setContent {
             IronLogTheme {
@@ -83,14 +84,43 @@ class PostSessionMetricsTest {
     @Test
     fun `saving the sheet reports the answers once and closes it`() {
         var saved: List<Any?>? = null
-        show(onSaveMetrics = { sleep, stress, rpe, bodyweight ->
+        show(onSaveMetrics = { sleep, stress, rpe, bodyweight, onResult ->
             saved = listOf(sleep, stress, rpe, bodyweight)
+            onResult(true)
         })
 
         compose.onNodeWithText("Session metrics").performClick()
         compose.onNodeWithText("Save").performClick()
 
         assertEquals(listOf(null, null, null, null), saved)
+        compose.onNodeWithText("Sleep quality").assertDoesNotExist()
+    }
+
+    /** IL-132: a failed save must not throw the typed answers away. */
+    @Test
+    fun `a failed save keeps the sheet open with the answers`() {
+        show(onSaveMetrics = { _, _, _, _, onResult -> onResult(false) })
+
+        compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("10").performClick()
+        compose.onNodeWithText("Save").performClick()
+
+        compose.onNodeWithText("Sleep quality").assertExists()
+        compose.onNodeWithText("10").assertIsSelected()
+        compose.onNodeWithText("Couldn't save. Your answers are kept — try again.").assertExists()
+    }
+
+    @Test
+    fun `the sheet waits for the store before it closes`() {
+        var finish: ((Boolean) -> Unit)? = null
+        show(onSaveMetrics = { _, _, _, _, onResult -> finish = onResult })
+
+        compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("Save").performClick()
+
+        compose.onNodeWithText("Sleep quality").assertExists()
+        compose.runOnIdle { requireNotNull(finish).invoke(true) }
+        compose.waitForIdle()
         compose.onNodeWithText("Sleep quality").assertDoesNotExist()
     }
 
@@ -124,7 +154,7 @@ class PostSessionMetricsTest {
 
         compose.onAllNodesWithText("1 incomplete set").assertCountEquals(0)
         compose.onAllNodesWithText(
-            "Incomplete sets stay in the log but count as neither hard sets nor volume."
+            "Unfinished sets stay in the log but don't count toward this workout's totals."
         ).assertCountEquals(0)
     }
 

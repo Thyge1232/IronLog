@@ -34,7 +34,7 @@ class PostWorkoutSurveySheetTest {
     private fun show() {
         compose.setContent {
             IronLogTheme {
-                PostWorkoutSurveyDialog(onDismiss = {}, onSubmit = { _, _, _, _ -> })
+                PostWorkoutSurveyDialog(onDismiss = {}, onSubmit = { _, _, _, _, onResult -> onResult(true) })
             }
         }
     }
@@ -55,7 +55,7 @@ class PostWorkoutSurveySheetTest {
 
         compose.onAllNodesWithText("1 incomplete set").assertCountEquals(0)
         compose.onAllNodesWithText(
-            "Incomplete sets stay in the log but count as neither hard sets nor volume."
+            "Unfinished sets stay in the log but don't count toward this workout's totals."
         ).assertCountEquals(0)
     }
 
@@ -83,7 +83,7 @@ class PostWorkoutSurveySheetTest {
         var dismissed = 0
         compose.setContent {
             IronLogTheme {
-                PostWorkoutSurveyDialog(onDismiss = { dismissed++ }, onSubmit = { _, _, _, _ -> })
+                PostWorkoutSurveyDialog(onDismiss = { dismissed++ }, onSubmit = { _, _, _, _, onResult -> onResult(true) })
             }
         }
 
@@ -98,7 +98,7 @@ class PostWorkoutSurveySheetTest {
         var dismissed = 0
         compose.setContent {
             IronLogTheme {
-                PostWorkoutSurveyDialog(onDismiss = { dismissed++ }, onSubmit = { _, _, _, _ -> })
+                PostWorkoutSurveyDialog(onDismiss = { dismissed++ }, onSubmit = { _, _, _, _, onResult -> onResult(true) })
             }
         }
 
@@ -116,7 +116,7 @@ class PostWorkoutSurveySheetTest {
             IronLogTheme {
                 PostWorkoutSurveyDialog(
                     onDismiss = {},
-                    onSubmit = { _, _, _, _ -> },
+                    onSubmit = { _, _, _, _, onResult -> onResult(true) },
                     initial = SurveyAnswers(rpe = 10f)
                 )
             }
@@ -125,6 +125,26 @@ class PostWorkoutSurveySheetTest {
         compose.onNodeWithText("10").assertIsSelected()
         compose.onNodeWithText("10").performClick()
         compose.onNodeWithText("10").assertIsNotSelected()
+    }
+
+    /** IL-132: arket lukker kun ved bekræftet gem; en fejl beholder svarene. */
+    @Test
+    fun `a failed save shows the error and keeps the answers`() {
+        compose.setContent {
+            IronLogTheme {
+                PostWorkoutSurveyDialog(
+                    onDismiss = {},
+                    onSubmit = { _, _, _, _, onResult -> onResult(false) }
+                )
+            }
+        }
+
+        compose.onNodeWithText("10").performClick()
+        compose.onNodeWithText("Save").performClick()
+
+        compose.onNodeWithText("Couldn't save. Your answers are kept — try again.").assertExists()
+        compose.onNodeWithText("10").assertIsSelected()
+        compose.onNodeWithText("Bodyweight (kg)").assertExists()
     }
 
     /** B5-06/#70: den valgte flise rammes af SelectedOutline, ikke af containerfylden (`secondaryContainer`, #51). */

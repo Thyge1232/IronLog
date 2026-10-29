@@ -79,7 +79,9 @@ fun TrainingProgramNavHost(
                 },
                 onCurrentDateChanged = { date ->
                     savedStateHandle["selected_exercises_date"] = date.toEpochDay()
-                }
+                },
+                savedExerciseName = savedExerciseName,
+                onConsumeSavedExercise = { savedExerciseName = null }
             )
         }
         composable<Screen.ProgramList> {
