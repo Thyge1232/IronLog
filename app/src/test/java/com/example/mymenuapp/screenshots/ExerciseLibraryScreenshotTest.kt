@@ -86,6 +86,8 @@ class ExerciseLibraryScreenshotTest {
             )
         ),
         favoriteIds = setOf(1L, 7L),
+        // L49: to rækker med e1RM, resten uden badge; 8-dp-afstanden og titel-ellipsen ses i goldens.
+        e1RmByExerciseId = mapOf(1L to 120.0, 6L to 115.2),
         totalExerciseCountByMuscle = mapOf(
             MuscleGroup.CHEST to 3,
             MuscleGroup.BACK to 3,

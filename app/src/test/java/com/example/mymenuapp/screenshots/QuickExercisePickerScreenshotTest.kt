@@ -80,6 +80,7 @@ class QuickExercisePickerScreenshotTest {
                     onSearchChange = {},
                     onToggle = {},
                     onConfirm = {},
+                    onCreateExercise = {},
                     onDismiss = {},
                     today = LocalDate.of(2026, 10, 23),
                     isSwapMode = isSwapMode,

@@ -87,6 +87,36 @@ class ExerciseLibrarySemanticsTest {
         compose.onNodeWithContentDescription("More options for Barbell Bench Press").assertIsDisplayed()
     }
 
+    @Test
+    fun `the library row shows the e1RM badge when the exercise has a logged set`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                ),
+                e1RmByExerciseId = mapOf(1L to 120.0)
+            )
+        )
+
+        compose.onNode(hasText("120.0", substring = true) and hasText("e1RM", substring = true))
+            .assertExists()
+    }
+
+    @Test
+    fun `a row without an e1RM shows no badge`() {
+        renderLibrary(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(
+                    MuscleGroup.CHEST to listOf(ExerciseListItem.Single(meta(1L, "Bench Press")))
+                )
+            )
+        )
+
+        compose.onAllNodes(hasText("e1RM", substring = true)).assertCountEquals(0)
+    }
+
     private fun renderLibrary(
         state: ExerciseLibraryUiState,
         isBatchAddMode: Boolean = false,

@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +24,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,12 +60,14 @@ import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.lastPerformanceLabel
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.exercises.library.brandDisplayName
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -88,6 +92,7 @@ fun QuickExercisePickerSheet(
     onSearchChange: (String) -> Unit,
     onToggle: (Long) -> Unit,
     onConfirm: () -> Unit,
+    onCreateExercise: () -> Unit,
     onDismiss: () -> Unit,
     today: LocalDate,
     modifier: Modifier = Modifier,
@@ -145,26 +150,47 @@ fun QuickExercisePickerSheet(
             }
         },
         footer = {
-            IronLogPrimaryButton(
-                onClick = {
-                    haptic.perform(TouchRole.COMMIT)
-                    onConfirm()
-                },
-                enabled = selectedIds.isNotEmpty(),
-                height = PrimaryActionHeight,
-                shape = PillShape,
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = when {
-                        isSwapMode -> "Swap exercise"
-                        selectedIds.isEmpty() -> "Select exercises"
-                        else -> "Add ${selectedIds.size} ${
-                            if (selectedIds.size == 1) "exercise" else "exercises"
-                        }"
+                IronLogPrimaryButton(
+                    onClick = {
+                        haptic.perform(TouchRole.COMMIT)
+                        onConfirm()
                     },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
+                    enabled = selectedIds.isNotEmpty(),
+                    height = PrimaryActionHeight,
+                    shape = PillShape,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = when {
+                            isSwapMode -> "Swap exercise"
+                            selectedIds.isEmpty() -> "Select exercises"
+                            else -> "Add ${selectedIds.size} ${
+                                if (selectedIds.size == 1) "exercise" else "exercises"
+                            }"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                // Tavlen (C1-Picker) lægger "Create new exercise" under den primære handling i footeren.
+                IronLogTertiaryButton(
+                    text = "Create new exercise",
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        onCreateExercise()
+                    },
+                    height = SecondaryActionHeight,
+                    shape = PillShape,
+                    border = BorderStroke(0.dp, Color.Transparent),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }

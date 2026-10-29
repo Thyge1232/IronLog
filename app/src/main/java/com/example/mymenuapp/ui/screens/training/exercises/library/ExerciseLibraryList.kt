@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.displayName
+import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.GroupedCardItem
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.RowCountBadge
@@ -95,6 +96,7 @@ internal fun LazyListScope.exerciseLibraryGroups(
                         val meta = item.meta
                         ExerciseLibraryRow(
                             meta = meta,
+                            e1RmKg = uiState.e1RmByExerciseId[meta.exercise.id],
                             selectionMode = selectionMode,
                             isSelected = selectedIds.contains(meta.exercise.id),
                             isFavorite = uiState.favoriteIds.contains(meta.exercise.id),
@@ -147,7 +149,9 @@ fun ExerciseLibraryRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSingleSelect: Boolean = false,
-    variantOf: String? = null
+    variantOf: String? = null,
+    /** Tavlen viser e1RM til højre på rækken; null = ingen badge (aldrig løftet). */
+    e1RmKg: Double? = null
 ) {
     val haptic = LocalHapticFeedback.current
     var showRowMenu by remember { mutableStateOf(false) }
@@ -192,6 +196,10 @@ fun ExerciseLibraryRow(
         },
         trailing = {
             if (!selectionMode) {
+                if (e1RmKg != null) {
+                    Spacer(Modifier.width(8.dp))
+                    E1RmBadge(e1RmKg)
+                }
                 Box {
                     RowTrailingIconButton(
                         onClick = { showRowMenu = true },
@@ -276,6 +284,28 @@ fun ExerciseLibraryRow(
             )
         }
         if (metaLabel != null) RowSubtitle(metaLabel)
+    }
+}
+
+/** Tallet før enheden, som tavlen: 16/800 på `titleMedium`, enheden i `labelSmall` 12/500 og dæmpet. */
+@Composable
+private fun E1RmBadge(kg: Double) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = formatComputedKg(kg),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight(800),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = "e1RM",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
     }
 }
 
