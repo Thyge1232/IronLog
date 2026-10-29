@@ -14,7 +14,7 @@ Du er et uafhængigt panel af senior Android-ingeniører (Kotlin, Coroutines/Flo
 
 ## 2. Kilder
 
-Repo-rod `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`). Kun:
+Repo-rod `E:/ironlog-redesign/` (gren `redesign`). Kun:
 1. **Produktionskode:** `app/src/main/java/com/example/mymenuapp/` — `data/` (Room: DAO, entities, migrationer, repositories, backup), `domain/` (beregninger, progression, PR, volumen, AI-rapport), `ui/screens/**` (ViewModels, state, caches), `nav/`, `services/` (`WorkoutTimerService`), `di/` (Hilt-moduler, dispatchers, `TimeSource`).
 2. **Tests:** `app/src/test/` (1684 tests i 168 suiter pr. 2026-10-28; 258 Roborazzi-goldens i `app/src/test/screenshots/`) — som evidens for hvad der er beskyttet, og hvad der ikke er. Et golden beviser kun, at en tilstand ser ud som sidst; det tester ikke logikken bag.
 3. **Skema:** `app/schemas/` (Room-JSON pr. version) og `app/build.gradle.kts`.
