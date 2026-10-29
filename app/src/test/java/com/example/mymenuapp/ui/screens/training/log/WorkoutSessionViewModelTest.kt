@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import android.content.Context
+import androidx.lifecycle.SavedStateHandle
 import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.data.models.EquipmentType
@@ -84,6 +85,9 @@ class WorkoutSessionViewModelTest {
 
     private val clock = AdjustableTimeSource(wallClockAt("2026-10-28T12:00:00"))
 
+    /** Survives a rebuilt ViewModel in the same test, the way the real handle survives process death. */
+    private val savedStateHandle = SavedStateHandle()
+
     private lateinit var viewModel: WorkoutSessionViewModel
 
     /** Field-held so the finish test can put a page in the cache; see `WorkoutSessionPageTest`. */
@@ -134,7 +138,7 @@ class WorkoutSessionViewModelTest {
         workoutRepository, pageLoader, timerManager,
         Json { ignoreUnknownKeys = true }, context,
         testDispatcher, testDispatcher, testDispatcher,
-        clock
+        clock, savedStateHandle
     )
 
     private fun activateWeightInput(initialValue: String = "100") {
@@ -1537,5 +1541,28 @@ class WorkoutSessionViewModelTest {
 
         assertTrue(viewModel.state.value.recentSessionSummaries.isEmpty())
         assertTrue(viewModel.state.value.recentCompletedSessions.isEmpty())
+    }
+
+    // ── process death (R1-STATE-06) ─────────────────────────────────
+
+    @Test
+    fun `the viewed date survives process death through SavedStateHandle`() {
+        val viewedDay = LocalDate.of(2026, 10, 20)
+
+        viewModel.setCurrentPageDate(viewedDay)
+        settle()
+
+        // Same handle, new ViewModel: what Android hands back after the process was killed.
+        val recreated = buildViewModel()
+        settle()
+
+        assertEquals(viewedDay, recreated.state.value.currentPageDate)
+    }
+
+    @Test
+    fun `a first launch with no saved date opens on the injected clock's today`() {
+        settle()
+
+        assertEquals(LocalDate.of(2026, 10, 28), viewModel.state.value.currentPageDate)
     }
 }
