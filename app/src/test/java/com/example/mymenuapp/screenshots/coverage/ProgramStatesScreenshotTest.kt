@@ -23,6 +23,7 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.screens.training.program.create.BlockSyncSummary
 import com.example.mymenuapp.ui.screens.training.program.create.CustomProgressionBottomSheet
 import com.example.mymenuapp.ui.screens.training.program.create.ExerciseSlotDraft
 import com.example.mymenuapp.ui.screens.training.program.create.ProgramPeriodizationSheet
@@ -156,11 +157,14 @@ class ProgramStatesScreenshotTest {
         )
     )
 
-    private fun periodizationSheet(): @Composable () -> Unit = {
+    private fun periodizationSheet(
+        followsBlock: BlockSyncSummary? = null
+    ): @Composable () -> Unit = {
         ProgramPeriodizationSheet(
             current = periodization,
             onDismiss = {},
-            onSave = { _, _, _ -> }
+            onSave = { _, _, _ -> },
+            followsBlock = followsBlock
         )
     }
 
@@ -212,6 +216,19 @@ class ProgramStatesScreenshotTest {
                 .performSemanticsAction(SemanticsActions.OnClick)
         },
         content = periodizationSheet()
+    )
+
+    @Test
+    fun `program builder periodization follows block`() = captureBoth(
+        name = "program-builder-periodization-follows-block",
+        content = periodizationSheet(
+            followsBlock = BlockSyncSummary(
+                syncedCount = 2,
+                totalCount = 4,
+                dayName = "Push A",
+                syncedExerciseNames = listOf("Bench Press", "Overhead Press")
+            )
+        )
     )
 
     @Test

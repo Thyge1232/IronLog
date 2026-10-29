@@ -208,6 +208,12 @@ class AiCoachStudioScreenshotTest {
     }
 
     @Test
+    fun `ai coach studio import tab empty light`() {
+        val state = AiExportUiState(today = today)
+        capture("ai-coach-studio-import-empty-light", dark = false, state = state, initialTab = 1)
+    }
+
+    @Test
     fun `ai coach studio export tab dark`() {
         capture("ai-coach-studio-export-dark", dark = true, state = exportState, initialTab = 0)
     }
