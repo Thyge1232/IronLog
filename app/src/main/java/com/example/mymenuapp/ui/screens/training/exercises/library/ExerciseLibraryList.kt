@@ -287,7 +287,7 @@ fun ExerciseLibraryRow(
     }
 }
 
-/** Tallet før enheden, som tavlen: 16/800 på `titleMedium`, enheden i `labelSmall` og dæmpet. */
+/** Tallet før enheden, som tavlen: 16/800 på `titleMedium`, enheden i `labelSmall` 12/500 og dæmpet. */
 @Composable
 private fun E1RmBadge(kg: Double) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -298,10 +298,11 @@ private fun E1RmBadge(kg: Double) {
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1
         )
-        Spacer(Modifier.width(2.dp))
+        Spacer(Modifier.width(4.dp))
         Text(
             text = "e1RM",
             style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1
         )
