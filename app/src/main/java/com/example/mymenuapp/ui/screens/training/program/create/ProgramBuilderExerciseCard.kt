@@ -50,6 +50,7 @@ import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.ProgressionPresetTag
+import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatRpeText
@@ -554,10 +555,10 @@ private fun logTopSetLine(slot: ExerciseSlotDraft, topWeight: Double): String = 
 private fun logBackoffLine(backoff: ProgressionEngine.BackoffMetrics, count: Int): String =
     "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${formatWeight(backoff.weight)} kg"
 
-/** Procentresultatet før trinnet: 85% af 102.5 = 87.1, rundet ned med samme funktion som loggens vægt. */
+/** Procentresultatet før trinnet: 85% af 102.5 = 87.1, rundet ned til visnings-trinnet på 0,1 kg. */
 internal fun backoffPercentLine(topWeight: Double, percentage: Float): String =
     "${formatPercent(percentage * 100)} → " +
-        "${formatWeight(ProgressionEngine.floorToIncrement(topWeight * percentage, 0.1f))}, rounded down"
+        "${formatComputedKg(ProgressionEngine.floorToIncrement(topWeight * percentage, 0.1f))}, rounded down"
 
 internal fun prescriptionText(slot: ExerciseSlotDraft, backoffCount: Int?): String {
     val sets = if (backoffCount != null) backoffSetsText(slot.reps, backoffCount)

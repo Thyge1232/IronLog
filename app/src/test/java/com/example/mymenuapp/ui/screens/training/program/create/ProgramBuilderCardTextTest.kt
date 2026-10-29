@@ -109,6 +109,11 @@ class ProgramBuilderCardTextTest {
             "85% → 87.1, rounded down",
             backoffPercentLine(topWeight = 102.5, percentage = 0.85f)
         )
+        // Beregnet kg vises med én decimal (regel 29), også når trinnet rammer et helt tal.
+        assertEquals(
+            "80% → 82.0, rounded down",
+            backoffPercentLine(topWeight = 102.5, percentage = 0.8f)
+        )
     }
 
     @Test

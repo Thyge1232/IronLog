@@ -102,10 +102,12 @@ class ProgramBuilderSheetPreviewTest {
             compose.onAllNodesWithText("Manual", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         )
+        // Uden back-offs er der ingen flade at fylde: ingen tom "Back-offs"-linje (tavlen viser den kun med strategi).
+        compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Back-offs", useUnmergedTree = true).assertCountEquals(0)
     }
 
-    @Test
-    fun `custom progression subtitle names the day and preview explains the back-off weight`() {
+    private fun showCustomSheet(dayName: String?) {
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
@@ -113,7 +115,7 @@ class ProgramBuilderSheetPreviewTest {
                         jsonParser = json,
                         initialJson = bench.progressionStrategyJson,
                         slot = bench,
-                        dayName = "Push A",
+                        dayName = dayName,
                         onDismiss = {},
                         onSave = { _, _, _, _ -> }
                     )
@@ -121,10 +123,23 @@ class ProgramBuilderSheetPreviewTest {
             }
         }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun `custom progression subtitle names the day and preview explains the back-off weight`() {
+        showCustomSheet(dayName = "Push A")
 
         compose.onNodeWithText("Bench Press · Push A · independent of the block", useUnmergedTree = true)
             .assertExists()
         compose.onNodeWithText("2 × 6 @7 · 85 kg", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("85% → 87.1, rounded down", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `custom progression subtitle without a day keeps a single separator`() {
+        showCustomSheet(dayName = null)
+
+        compose.onNodeWithText("Bench Press · independent of the block", useUnmergedTree = true)
+            .assertExists()
     }
 }
