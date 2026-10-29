@@ -73,6 +73,7 @@ import com.composables.icons.lucide.Trash2
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 import java.util.Locale
 
 private val CardPadding = 16.dp
@@ -98,11 +99,13 @@ fun ExerciseGridCard(
     isReadOnly: Boolean = false,
     setsEditable: Boolean = false,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() },
+    today: LocalDate = LocalDate.now(),
     modifier: Modifier = Modifier
 ) {
     var isDeleteMode by remember { mutableStateOf(false) }
     var showDeleteExerciseDialog by rememberSaveable { mutableStateOf(false) }
     var showRowMenu by remember { mutableStateOf(false) }
+    var showSwapDialog by rememberSaveable { mutableStateOf(false) }
     var showNotesDialog by rememberSaveable { mutableStateOf(false) }
     val currentOnLogSet by rememberUpdatedState(onLogSet)
     val currentOnUpdateSet by rememberUpdatedState(onUpdateSet)
@@ -192,6 +195,17 @@ fun ExerciseGridCard(
             icon = Lucide.Trash2
         )
     }
+    if (showSwapDialog) {
+        IronLogConfirmDialog(
+            title = "Swap exercise?",
+            body = "Logged sets stay on $exerciseName. The new exercise gets its own sets. You can undo it.",
+            confirmLabel = "Swap",
+            onConfirm = { showSwapDialog = false; onSwap() },
+            onDismiss = { showSwapDialog = false },
+            destructive = false,
+            icon = Lucide.ArrowLeftRight
+        )
+    }
     if (showNotesDialog) {
         ExerciseNotesSheet(
             exerciseName = exerciseName,
@@ -202,7 +216,8 @@ fun ExerciseGridCard(
                 onSaveNotes(newNotes)
                 showNotesDialog = false
             },
-            onFetchHistoryNotes = onFetchHistoryNotes
+            onFetchHistoryNotes = onFetchHistoryNotes,
+            today = today
         )
     }
 
@@ -391,7 +406,10 @@ fun ExerciseGridCard(
                                             modifier = Modifier.size(18.dp)
                                         )
                                     },
-                                    onClick = { showRowMenu = false; onSwap() }
+                                    onClick = {
+                                        showRowMenu = false
+                                        if (item.sets.any { it.isCompleted }) showSwapDialog = true else onSwap()
+                                    }
                                 )
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 DropdownMenuItem(
