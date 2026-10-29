@@ -871,7 +871,7 @@ class AiExportViewModelTest {
         assertTrue(patch.actions.isEmpty())
         assertEquals(1, patch.unresolvableErrors.size)
         assertTrue(patch.unresolvableErrors.single().contains("day"))
-        assertTrue(emitted.filterIsInstance<ExportEvent.ShowInfo>().single().message.contains("day"))
+        assertTrue(emitted.filterIsInstance<ExportEvent.ShowInfo>().isEmpty())
 
         viewModel.applySelectedActions()
 
@@ -1198,7 +1198,8 @@ class AiExportViewModelTest {
         val patch = viewModel.uiState.value.parsedPatch!!
         assertEquals(1, patch.actions.size)
         assertEquals(2, patch.unresolvableErrors.size)
-        assertEquals(2, emitted.filterIsInstance<ExportEvent.ShowInfo>().size)
+        // S08B: uløselige handlinger vises som grå kort, ikke som snackbar.
+        assertTrue(emitted.filterIsInstance<ExportEvent.ShowInfo>().isEmpty())
 
         viewModel.applySelectedActions()
 
@@ -1234,7 +1235,7 @@ class AiExportViewModelTest {
         val patch = viewModel.uiState.value.parsedPatch!!
         assertTrue(patch.actions.isEmpty())
         assertEquals(1, patch.unresolvableErrors.size)
-        assertEquals(1, emitted.filterIsInstance<ExportEvent.ShowInfo>().size)
+        assertTrue(emitted.filterIsInstance<ExportEvent.ShowInfo>().isEmpty())
 
         viewModel.applySelectedActions()
 

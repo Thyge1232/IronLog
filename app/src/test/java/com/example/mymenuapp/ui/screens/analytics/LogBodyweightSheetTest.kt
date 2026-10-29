@@ -55,10 +55,16 @@ class LogBodyweightSheetTest {
     }
 
     @Test
-    fun `sheet does not prefill the last weigh-in as today's weight`() {
+    fun `sheet starts at the last weigh-in when today has none`() {
         showSheet()
+        compose.onNodeWithText("82.4").assertIsDisplayed()
+        compose.onNodeWithText("80.0").assertDoesNotExist()
+    }
+
+    @Test
+    fun `sheet starts at the neutral 80 when there is no weigh-in at all`() {
+        showSheet(latestKg = null)
         compose.onNodeWithText("80.0").assertIsDisplayed()
-        compose.onNodeWithText("82.4").assertDoesNotExist()
     }
 
     @Test
@@ -113,13 +119,13 @@ class LogBodyweightSheetTest {
     }
 
     @Test
-    fun `save stores the stepped weight, not the last weigh-in`() {
+    fun `save stores the stepped weight from the last weigh-in start`() {
         var saved: Double? = null
         showSheet { saved = it }
 
         compose.onNodeWithContentDescription("Increase bodyweight by 1.0 kg").performClick()
         compose.onNodeWithText("Save").performClick()
 
-        assertEquals(81.0, saved ?: 0.0, 0.0001)
+        assertEquals(83.4, saved ?: 0.0, 0.0001)
     }
 }

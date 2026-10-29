@@ -31,7 +31,8 @@ class ShapeTokenUsageTest {
         val flash = source("$main/ui/screens/training/log/PostSessionFlashScreen.kt")
         val calendar = source("$main/ui/screens/training/log/WorkoutCalendarComponents.kt")
         assertTrue("StatTile mangler CardShape", flash.contains("shape = CardShape,"))
-        assertTrue("RotationVolumeBar mangler CardShape", calendar.contains("shape = CardShape,"))
+        val volumeBar = calendar.substringAfter("fun RotationVolumeBar").substringBefore("internal fun rotationVolumeLine")
+        assertFalse("RotationVolumeBar er én tekstlinje (#92e) og har intet kort", volumeBar.contains("CardShape"))
         listOf(flash, calendar).forEach { file ->
             assertFalse(
                 "Løs kortradius fundet",

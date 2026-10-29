@@ -8,8 +8,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -17,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -371,7 +376,7 @@ class ExerciseLibrarySemanticsTest {
     }
 
     @Test
-    fun `edit exercise screen target muscle chips carry primary secondary and not selected stateDescription`() {
+    fun `edit exercise screen target muscle chips sit in a primary and a secondary row with selected state`() {
         val editState = EditExerciseUiState(
             isLoading = false,
             name = "Incline Smith Press",
@@ -399,28 +404,15 @@ class ExerciseLibrarySemanticsTest {
             }
         }
 
-        // Primary muscle chip: Chest
-        compose.onNode(
-            hasText("Chest", substring = true) and
-                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Primary muscle")
-        ).assertExists()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Secondary muscles"))
 
-        // Secondary muscle chip: Shoulders
-        compose.onNode(
-            hasText("Shoulders", substring = true) and
-                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Secondary muscle")
-        ).assertExists()
-
-        // Secondary muscle chip: Triceps
-        compose.onNode(
-            hasText("Triceps", substring = true) and
-                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Secondary muscle")
-        ).assertExists()
-
-        // Not selected muscle chip: Biceps
-        compose.onNode(
-            hasText("Biceps", substring = true) and
-                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not selected")
-        ).assertExists()
+        // S14: to rækker (Primary, Secondary) med hvert sit sæt chips; Primary står før Secondary i træet.
+        compose.onAllNodes(hasText("Chest"))[0].assertIsSelected()
+        compose.onAllNodes(hasText("Chest"))[1].assertIsNotSelected()
+        compose.onAllNodes(hasText("Shoulders"))[0].assertIsNotSelected()
+        compose.onAllNodes(hasText("Shoulders"))[1].assertIsSelected()
+        compose.onAllNodes(hasText("Triceps"))[0].assertIsNotSelected()
+        compose.onAllNodes(hasText("Triceps"))[1].assertIsSelected()
+        compose.onAllNodes(hasText("Biceps") and isNotSelected()).assertCountEquals(2)
     }
 }
