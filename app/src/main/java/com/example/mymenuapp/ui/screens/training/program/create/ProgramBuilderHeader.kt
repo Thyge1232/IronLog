@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,7 @@ internal fun ProgramBuilderHeader(
     uiState: ProgramBuilderUiState,
     canUndo: Boolean,
     onBack: () -> Unit,
+    onActivate: () -> Unit,
     onUndo: () -> Unit,
     onNameChange: (String) -> Unit,
     onNameEditEnd: () -> Unit,
@@ -108,6 +110,11 @@ internal fun ProgramBuilderHeader(
                         .padding(end = 4.dp)
                         .semantics { liveRegion = LiveRegionMode.Polite }
                 )
+            }
+            if (uiState.isEditMode && !uiState.originalIsActive) {
+                TextButton(onClick = onActivate, modifier = Modifier.heightIn(min = SecondaryActionHeight)) {
+                    Text("Make active", style = MaterialTheme.typography.labelLarge)
+                }
             }
             if (canUndo) {
                 IconButton(onClick = onUndo, modifier = Modifier.size(SecondaryActionHeight)) {
@@ -195,7 +202,7 @@ private fun ProgramNameField(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
                     if (name.isEmpty()) {
                         Text(
-                            text = "Program Name",
+                            text = UNTITLED_PROGRAM_NAME,
                             style = textStyle,
                             color = programNamePlaceholderColor()
                         )

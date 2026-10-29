@@ -67,6 +67,7 @@ import com.example.mymenuapp.ui.theme.SheetSectionShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.serialization.json.Json
+import java.time.LocalDate
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +88,7 @@ internal fun ExerciseSlotCard(
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>,
     onFetchNextSessionReps: suspend (Long) -> Int? = { null },
     onFetchNextSessionRpe: suspend (Long) -> Float? = { null },
+    today: LocalDate = LocalDate.now(),
     isActive: Boolean = false,
     index: Int = 0,
     count: Int = 1,
@@ -313,7 +315,8 @@ internal fun ExerciseSlotCard(
                 onSaveNotes(notes)
                 showNotesSheet = false
             },
-            onFetchHistoryNotes = onFetchHistoryNotes
+            onFetchHistoryNotes = onFetchHistoryNotes,
+            today = today
         )
     }
     if (showDeleteConfirm) {
