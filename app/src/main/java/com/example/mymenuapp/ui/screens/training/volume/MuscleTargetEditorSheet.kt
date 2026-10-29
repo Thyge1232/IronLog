@@ -256,9 +256,9 @@ fun MuscleTargetEditorSheet(
                             )
                             Text(
                                 text = if (activeBlock != null) {
-                                    "Baseline $baseline · this\u00A0block\u00A0$effective"
+                                    "$baseline\u00A0sets/week · target $effective per rotation"
                                 } else {
-                                    "Baseline $baseline\u00A0sets/week"
+                                    "$baseline\u00A0sets/week"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
