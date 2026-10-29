@@ -329,6 +329,9 @@ val SheetScrim: Color
     @Composable get() = MaterialTheme.colorScheme.scrim.copy(alpha = if (isDark) 0.60f else 0.40f)
 
 val PrimaryActionHeight = 56.dp
+
+/** Gulvet for fanelabels i nav-baren, så autoSize kan krympe ved stor skrift. */
+val NavLabelMinFontSize = 8.sp
 val SecondaryActionHeight = 48.dp
 val SetRowHeight = 56.dp
 val CollapsedExerciseCardHeight = 64.dp
