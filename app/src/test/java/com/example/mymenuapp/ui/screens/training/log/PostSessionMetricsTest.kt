@@ -207,7 +207,7 @@ class PostSessionMetricsTest {
         compose.onNodeWithText("Save").performClick()
         assertEquals(1, submitted)
 
-        tester.emulateSaveAndRestore()
+        tester.emulateSavedInstanceStateRestore()
         compose.runOnIdle { saveState = SurveySaveState.FAILED }
         compose.waitForIdle()
 

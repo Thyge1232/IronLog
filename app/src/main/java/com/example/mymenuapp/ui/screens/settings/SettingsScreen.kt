@@ -50,6 +50,8 @@ import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.ui.components.IronLogRootHeader
 import com.example.mymenuapp.ui.components.IronLogSettingRow
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.components.RestTimePresets
+import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.screens.backup.backupAgeLabel
 import com.example.mymenuapp.ui.screens.backup.backupDateLabel
 import com.example.mymenuapp.ui.screens.backup.backupStatusLabel
@@ -60,7 +62,6 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -398,7 +399,7 @@ private fun RestValuePicker(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = formatRest(currentSeconds),
+                    text = formatRestTime(currentSeconds),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight(650),
                     color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -415,7 +416,7 @@ private fun RestValuePicker(
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = formatRest(option),
+                            text = formatRestTime(option),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     },
@@ -446,7 +447,5 @@ private val ThemeMode.label: String
         ThemeMode.DARK -> "Dark"
     }
 
-private fun formatRest(seconds: Int): String =
-    String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
-
-private val REST_OPTIONS = listOf(60, 90, 120, 180, 240, 300)
+// Standardhviletiden tilbyder også 5:00, så en gemt 300 s stadig kan vælges.
+private val REST_OPTIONS = RestTimePresets + 300
