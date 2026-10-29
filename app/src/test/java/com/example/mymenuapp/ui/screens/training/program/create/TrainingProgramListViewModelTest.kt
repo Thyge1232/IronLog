@@ -157,6 +157,21 @@ class TrainingProgramListViewModelTest {
         }
 
     @Test
+    fun `activating when no program is active skips the confirm dialog`() =
+        runTest(testDispatcher) {
+            every { repository.getAllProgramsDaySummary() } returns flowOf(
+                listOf(summary(1L, "Full Body 3x"), summary(2L, "Upper/Lower Bench"))
+            )
+            val vm = TrainingProgramListViewModel(repository)
+
+            vm.onEvent(TrainingProgramListEvent.OnActivateProgram(1L))
+
+            assertNull(vm.uiState.value.showActivateConfirmForId)
+            assertTrue(vm.uiState.value.programs.first { it.program.id == 1L }.program.isActive)
+            coVerify(exactly = 1) { repository.activateProgram(1L) }
+        }
+
+    @Test
     fun `deleting the active program shows an error and writes nothing`() =
         runTest(testDispatcher) {
             viewModel.onEvent(TrainingProgramListEvent.OnRequestDeleteProgram(2L))

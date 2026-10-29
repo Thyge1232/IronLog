@@ -61,37 +61,44 @@ class TrainingProgramListViewModel @Inject constructor(
         }
     }
 
+    private fun activate(programId: Long) {
+        val previousPrograms = _uiState.value.programs  // Snapshot til rollback
+        _uiState.update { state ->
+            state.copy(
+                showActivateConfirmForId = null,
+                programs = state.programs.map { summary ->
+                    val shouldBeActive = summary.program.id == programId
+                    if (summary.program.isActive == shouldBeActive) {
+                        summary
+                    } else {
+                        summary.copy(program = summary.program.copy(isActive = shouldBeActive))
+                    }
+                }
+            )
+        }
+        viewModelScope.launch {
+            try {
+                repository.activateProgram(programId)
+            } catch (e: Exception) {
+                _uiState.update { it.copy(programs = previousPrograms) }
+                _effect.send(TrainingProgramListEffect.ShowError(
+                    "Failed to activate program. Check storage."
+                ))
+            }
+        }
+    }
+
     fun onEvent(event: TrainingProgramListEvent) {
         when (event) {
             is TrainingProgramListEvent.OnActivateProgram -> {
-                _uiState.update { it.copy(showActivateConfirmForId = event.programId) }
-            }
-            is TrainingProgramListEvent.OnConfirmActivateProgram -> {
-                val previousPrograms = _uiState.value.programs  // ← Snapshot til rollback
-                _uiState.update { state ->
-                    state.copy(
-                        showActivateConfirmForId = null,
-                        programs = state.programs.map { summary ->
-                            val shouldBeActive = summary.program.id == event.programId
-                            if (summary.program.isActive == shouldBeActive) {
-                                summary
-                            } else {
-                                summary.copy(program = summary.program.copy(isActive = shouldBeActive))
-                            }
-                        }
-                    )
-                }
-                viewModelScope.launch {
-                    try {
-                        repository.activateProgram(event.programId)
-                    } catch (e: Exception) {
-                        _uiState.update { it.copy(programs = previousPrograms) }
-                        _effect.send(TrainingProgramListEffect.ShowError(
-                            "Failed to activate program. Check storage."
-                        ))
-                    }
+                // Intet at skifte væk fra: ingen bekræftelse (R6:LOGIC-003b).
+                if (_uiState.value.programs.none { it.program.isActive }) {
+                    activate(event.programId)
+                } else {
+                    _uiState.update { it.copy(showActivateConfirmForId = event.programId) }
                 }
             }
+            is TrainingProgramListEvent.OnConfirmActivateProgram -> activate(event.programId)
             is TrainingProgramListEvent.OnDismissActivateDialog -> {
                 _uiState.update { it.copy(showActivateConfirmForId = null) }
             }
