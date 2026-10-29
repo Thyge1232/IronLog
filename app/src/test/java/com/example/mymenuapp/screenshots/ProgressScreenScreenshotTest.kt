@@ -1,10 +1,12 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -318,6 +320,18 @@ class ProgressScreenScreenshotTest {
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
         compose.onNodeWithText("±0 kg").assertExists()
+    }
+
+    @Test
+    fun `progress records card carries the tavle's caption and one badge per row`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("New records"))
+
+        compose.onNodeWithText("other exercises · best set").assertExists()
+        compose.onNodeWithText("best set · last 12 weeks").assertDoesNotExist()
+        compose.onAllNodesWithContentDescription("Personal record").assertCountEquals(3)
     }
 
     @Test
