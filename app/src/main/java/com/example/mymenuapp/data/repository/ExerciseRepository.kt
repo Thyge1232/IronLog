@@ -30,8 +30,11 @@ class ExerciseRepository @Inject constructor(
         exerciseDao.insertExercises(exercises)
 
 
+    /** Gem fra editoren: felter formularen ikke redigerer (noter, slettemaerke) kopieres fra den gemte raekke. */
     suspend fun insertOrUpdateExercise(exercise: Exercise): Long {
-        return exerciseDao.insertExercise(exercise)
+        val stored = if (exercise.id != 0L) exerciseDao.getExerciseById(exercise.id) else null
+        val merged = stored?.let { exercise.copy(notes = it.notes, isDeleted = it.isDeleted) } ?: exercise
+        return exerciseDao.insertExercise(merged)
     }
 
     /** Antal programmer øvelsen indgår i; til slette-dialogen. */
