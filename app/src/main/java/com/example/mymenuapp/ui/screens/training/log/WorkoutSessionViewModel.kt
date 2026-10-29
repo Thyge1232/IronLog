@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
@@ -105,6 +106,8 @@ class WorkoutSessionViewModel @Inject constructor(
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
     @Named("main_dispatcher") private val mainDispatcher: CoroutineDispatcher,
     private val timeSource: TimeSource,
+    // Defaulted only so directly constructed tests keep compiling; Hilt injects the real handle.
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     companion object {
@@ -112,6 +115,9 @@ class WorkoutSessionViewModel @Inject constructor(
 
         /** Enough history behind the viewed day to find its rotation boundary. */
         private const val ROTATION_LOOKBACK_DAYS = 90L
+
+        /** Epoch day of the viewed page, so process death does not send the log back to today. */
+        private const val KEY_PAGE_DATE = "ws_page_date"
     }
 
     /** Rotation containing the viewed day; scales targets and labels the volume strip. */
@@ -148,7 +154,11 @@ class WorkoutSessionViewModel @Inject constructor(
     val setDeletedEvent: Flow<SetUndoPayload> = _setDeletedEvent.receiveAsFlow()
 
     private val _state = MutableStateFlow(
-        WorkoutSessionState(isLoading = true, currentPageDate = today())
+        WorkoutSessionState(
+            isLoading = true,
+            currentPageDate = savedStateHandle.get<Long>(KEY_PAGE_DATE)
+                ?.let(LocalDate::ofEpochDay) ?: today()
+        )
     )
     private val loadGenerations = ConcurrentHashMap<LocalDate, AtomicLong>()
     private val toggleDbChannel = Channel<suspend () -> Unit>(capacity = Channel.UNLIMITED)
@@ -772,6 +782,7 @@ class WorkoutSessionViewModel @Inject constructor(
     fun setCurrentPageDate(date: LocalDate) {
         val oldWeek = _state.value.currentPageDate.with(DayOfWeek.MONDAY)
         val newWeek = date.with(DayOfWeek.MONDAY)
+        savedStateHandle[KEY_PAGE_DATE] = date.toEpochDay()
         _state.update { it.copy(currentPageDate = date, isEditingCompletedSession = false) }
         // The outgoing page's target does not describe this one. Clearing it first also means
         // a page that is not cached yet leaves the marker off rather than pointing at
