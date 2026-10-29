@@ -81,7 +81,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S02 b1 | R5:LOGIC-030, R6:LOGIC-006b | slet Todays ekstra timer-collector (#93.1) | 2 | `WorkoutCalendarScreen.kt:131-135` (bliver: `IronLogScaffold.kt:187-191`) | [LUKKET 2026-10-29 — bølge 1: kalenderens collector er eneste 10 s-tick (scaffold har kun ALERT), ingen dublet] |
 | S02 b2 (efter S01A) | R5:LOGIC-001 (del) | "All sets logged · Finish workout" udløses fra skærmen, ingen auto-finish | 1 | `WorkoutCalendarScreen.kt:435-444` | [LUKKET 2026-10-29 — bølge 2] |
 | S02 b2 (efter S03) | R5:UX-011 (del) | numpad-konfig: RPE "Next" → "Log set", "Done" → "Close" | 2 | `WorkoutCalendarScreen.kt:788-812` | [LUKKET 2026-10-29 — bølge 2] |
-| S02 b3 (efter S01B) | R5:LOGIC-012 (del) | dialogtekst uden "hard sets"-jargon | 2 | `WorkoutCalendarScreen.kt:473` | [ÅBEN] bølge 3 |
+| S02 b3 (efter S01B) | R5:LOGIC-012 (del) | dialogtekst uden "hard sets"-jargon | 2 | `WorkoutCalendarScreen.kt:473` | [LUKKET 2026-10-29 — bølge 3 (w3-a): hverdagstekst uden "hard sets"] |
 | S02 b3 (efter S01B) | R5:UX-012-a (del) | commit aktivt input ved sideskift | 2 | `WorkoutCalendarScreen.kt:251` | [LUKKET 2026-10-29 — bølge 2: `WorkoutCalendarScreen.kt:874` commitActiveInput] |
 | S03 b1 | R5:UI-001, R6:UI-001a, R6:UI-001b, R6:TEST-001e | wrap/autoSize fra fontScale > 1,0; prik i egen 8 dp-kolonne; assertion på "%" i 1,3×-golden (#93.4) | 1 | `WorkoutSetRowComponents.kt:76,~190-235` (`:193`), test `WorkoutSetRowScreenshotTest.kt:159-167` | [LUKKET 2026-10-29 — bølge 1] |
 | S03 b1 | R5:UX-026 (del) | spring slettedialog over ved 0 loggede sæt | 1 | `ExerciseGridCard.kt:104,185-193` | [LUKKET 2026-10-29 — bølge 1] |
@@ -108,8 +108,8 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S04A b1 | R5:TEST-001 | slet død `noSetsRecorded`-gren + golden `post-session-report-no-sets*` | 3 | `PostSessionFlashScreen.kt:241` (`WorkoutSessionFinish.kt:194-201,454`) | [LUKKET 2026-10-29 — bølge 1] |
 | S04B b2 (efter S01A) | R5:LOGIC-005 (del) | "Now <block> week N · Undo" efter skift + fejl som snackbar | 1 | `PostSessionFlashScreen.kt:131,503` | [LUKKET 2026-10-29 — bølge 2] |
 | S04B b2 (efter S06) | R5:LOGIC-013 (del) | brug fælles PR-funktion | 2 | `AnalyticsCalculator.kt` | [LUKKET 2026-10-29 — bølge 2] |
-| S04B b3 (efter S01B) | R5:LOGIC-010 | ikon følger vægtændring, ellers "=" + "weight held" | 2 | `PostSessionFlashScreen.kt:728-757,659` | [ÅBEN] bølge 3 |
-| S04B b3 (efter S01B) | R5:UX-013 | "100 → 102.5 kg"; editor udskydes | 2 | `PostSessionFlashScreen.kt:~632-640,604` | [ÅBEN] bølge 3 |
+| S04B b3 (efter S01B) | R5:LOGIC-010 | ikon følger vægtændring, ellers "=" + "weight held" | 2 | `PostSessionFlashScreen.kt:728-757,659` | [LUKKET 2026-10-29 — bølge 3 (w3-a): retningsikon fra `direction`] |
+| S04B b3 (efter S01B) | R5:UX-013 | "100 → 102.5 kg"; editor udskydes | 2 | `PostSessionFlashScreen.kt:~632-640,604` | [LUKKET 2026-10-29 — bølge 3 (w3-a): "100 → 102.5 kg × 5"] |
 | S05 b1 | R5:UX-008, R5:A11Y-001, R6:UX-001a, R6:A11Y-001 | FinishWorkoutBar skjult før første sæt og mens numpad er åben (#92e) | 1 | `N/IronLogScaffold.kt:195,321-345,461`, `N/ScaffoldBars.kt:~60-80` | [LUKKET 2026-10-29 — bølge 1] |
 | S05 b1 | R6:LOGIC-007a | `onTaskRemoved` kalder ikke `stopTimer()` | 1 | `WorkoutTimerService.kt:261-265` | [LUKKET 2026-10-29 — bølge 1] |
 | S05 b1 | R6:LOGIC-007b | AUDIOFOCUS_LOSS stopper kun lyden | 1 | `WorkoutTimerService.kt:174-177` | [LUKKET 2026-10-29 — bølge 1] |
@@ -275,10 +275,10 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 
 | Spor | ID | hvad bygges | fase | filer | status |
 |---|---|---|---|---|---|
-| S04A b1 | IL-132 | metrics-arket lukker først ved gemt; svar bevares ved fejl | 1 | `PostSessionFlashScreen.kt:122-126` | [ÅBEN] bølge 3 (S04B b3): arket lukker ikke kun ved succes |
+| S04A b1 | IL-132 | metrics-arket lukker først ved gemt; svar bevares ved fejl | 1 | `PostSessionFlashScreen.kt:122-126` | [LUKKET 2026-10-29 — bølge 3 (w3-a): lukker kun ved onResult(true), ingen lukkevej under gem] |
 | S04A b1 | IL-139 | verdict `maxLines=1`/`softWrap=false`; navnet beholder bredden | 2 | `PostSessionFlashScreen.kt:635-643,757-761` | [LUKKET 2026-10-29 — bølge 1] |
-| S11 b1 | IL-133 (del) | kalender-entry læser `saved_exercise_name` | 1 | `TrainingProgramNavHost.kt:64-66,213-216` | [ÅBEN] bølge 3 (S11 b2): kalenderen får ikke `savedExerciseName` |
-| S02 b2 (efter S11) | IL-133 | ny øvelse fra vælgeren bliver valgt | 1 | `WorkoutCalendarScreen.kt:321-326` | [ÅBEN] bølge 3 (S11 b2): kalenderen får ikke `savedExerciseName` |
+| S11 b1 | IL-133 (del) | kalender-entry læser `saved_exercise_name` | 1 | `TrainingProgramNavHost.kt:64-66,213-216` | [LUKKET 2026-10-29 — bølge 3 (w3-a)] |
+| S02 b2 (efter S11) | IL-133 | ny øvelse fra vælgeren bliver valgt | 1 | `WorkoutCalendarScreen.kt:321-326` | [LUKKET 2026-10-29 — bølge 3 (w3-a): navnet overlever rotation, vælges én gang] |
 | S06 b1 | IL-136 | chunk `IN(:exerciseIds)` i ≤ 900 | 1 | `AnalyticsDao.kt:459,468`, `AnalyticsRepository.kt:452-456` | [LUKKET 2026-10-29 — bølge 1] |
 | S10A b1 | IL-138 | SlotEdit "Top set" viser `nextSessionTargetRpe ?: slot.rpe` | 1 | `ProgramBuilderExerciseCard.kt:486-490,560-565` | [LUKKET 2026-10-29 — bølge 1] |
 | S10A b1 | IL-140 | "85% → 85" uden ".0" | 3 | `ProgramBuilderExerciseCard.kt:574-575` | [LUKKET 2026-10-29 — bølge 1] |
