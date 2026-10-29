@@ -64,8 +64,6 @@ internal fun AiExportExercisePickerSheet(
             .distinct()
             .size
     }
-    val summary = if (selectedCount > 0) "$selectedCount selected · ${uiState.availableExercises.size} available"
-    else "${uiState.availableExercises.size} available"
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -73,7 +71,7 @@ internal fun AiExportExercisePickerSheet(
             IronLogSheetHeader(
                 onClose = onDismiss,
                 icon = Lucide.ListFilter,
-                subtitle = summary,
+                subtitle = "Shown in the Strength Trend section",
                 closeContentDescription = "Close exercise filter"
             ) {
                 Text(
@@ -84,7 +82,7 @@ internal fun AiExportExercisePickerSheet(
         },
         footer = {
             IronLogSheetFooter(
-                primaryText = if (selectedCount > 0) "Done · $selectedCount selected" else "Done",
+                primaryText = if (selectedCount > 0) "Done · $selectedCount" else "Done",
                 onPrimaryClick = onDismiss
             )
         }

@@ -57,9 +57,9 @@ class VolumeCockpitFitScreenshotTest {
         override val programInputs: Flow<ProgramVolumeInputs> = flow
     }
 
-    /** Worst-case: baseline 10 × ACC uge 3 (1.40) × 8-dages rotation (1.14) → target 16.
-     *  CHEST 12 planlagt → "Under −25 %"; QUADS 16 → "OK"; BACK 21 → "Over +31 %".
-     *  Hver dag skal have en slot: tomme dage tæller ikke som træningsdage (R3:LOGIC-010c). */
+    /** Worst-case: baseline 10 × ACC uge 3 (1.40) × 8-dages rotation (1.14) → target 16;
+     *  band 12..20: CHEST 12 → "In band · −4 sets", QUADS 16 → "In band · On target", BACK 21 → "Above band · +5 sets";
+     *  hver dag skal have en slot: tomme dage tæller ikke som træningsdage (R3:LOGIC-010c). */
     private fun inputs() = ProgramVolumeInputs(
         days = (0..4).map { DayInput(it.toLong(), "Dag $it", it, false) },
         slots = listOf(
