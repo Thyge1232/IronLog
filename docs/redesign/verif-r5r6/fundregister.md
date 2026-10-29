@@ -313,6 +313,6 @@ Lukket uden byg fra H6: IL-129, FR-58a/b, FR-79a/c, FR-86a/b/c, FR-91a/b/c (rett
 | W4-G2 | K3-09 | stepperens egen `shapes.medium`/tryktone (DS-007-rest) | 3 | `IndustrialStepper.kt:169,243` | [LUKKET 2026-10-29 — bølge 4 (w4-g2)] |
 | W4-G2 | K3-10 | `today = LocalDate.now()`-default i programbyggeren | 3 | `ProgramBuilderExerciseCard.kt:91`, `ProgramBuilderScreen.kt:265` | [LUKKET 2026-10-29 — bølge 4 (w4-g2)] |
 | W4-G2 | K3-11 | `ScreenHeaderAdoptionTest` filtrerer på titeltekst | 3 | `ScreenHeaderAdoptionTest.kt:80` | [LUKKET 2026-10-29 — bølge 4 (w4-g2)] |
-| W5 | K4-01 | Progress-grafens 6M/1Y bruger `minusWeeks(26/52)`, eksporten `minusMonths(6)`/`minusYears(1)` — ét periodebegreb | 3 | `A/AnalyticsViewModel.kt:162,458` | [ÅBEN] bølge 5 |
-| W5 | K4-02 | `formatRecency` bruger `LocalDate.now()` → `TimeSource` | 3 | `P/TrainingProgramListScreen.kt:100` (+ VM) | [ÅBEN] bølge 5 |
-| W5 | K4-03 | Settings' hviletidsliste bruger fælles `RestTimePresets` og `formatRestTime` | 3 | `settings/SettingsScreen.kt:452` | [ÅBEN] bølge 5 |
+| W5 | K4-01 | Progress-grafens 6M/1Y bruger `minusWeeks(26/52)`, eksporten `minusMonths(6)`/`minusYears(1)` — ét periodebegreb | 3 | `A/AnalyticsViewModel.kt:162,458` | [LUKKET 2026-10-29 — bølge 5 (w5), #98] |
+| W5 | K4-02 | `formatRecency` bruger `LocalDate.now()` → `TimeSource` | 3 | `P/TrainingProgramListScreen.kt:100` (+ VM) | [LUKKET 2026-10-29 — bølge 5 (w5), #98] |
+| W5 | K4-03 | Settings' hviletidsliste bruger fælles `RestTimePresets` og `formatRestTime` | 3 | `settings/SettingsScreen.kt:452` | [LUKKET 2026-10-29 — Orkestratoren: Settings på `RestTimePresets` + 300 s] |

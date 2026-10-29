@@ -1,0 +1,32 @@
+{
+ "runde": "R5+R6 bølge 4-5 + fix3",
+ "dato": "2026-10-29",
+ "beslutning": "[AUTO-BESLUTTET — kræver ejer-review] #28/#71/#92",
+ "ændrede": [
+  "log-editing-topbar-menu-dark.png",
+  "log-editing-topbar-menu-light.png",
+  "nav-topbar-dark.png",
+  "nav-topbar-light.png",
+  "post-session-survey-save-failed-dark.png",
+  "post-session-survey-save-failed-light.png",
+  "program-builder-custom-progression-2x-dark.png",
+  "program-builder-custom-progression-2x-light.png",
+  "program-builder-custom-progression-dark.png",
+  "program-builder-custom-progression-light.png",
+  "program-builder-periodization-edit-dark.png",
+  "program-builder-periodization-edit-light.png",
+  "progression-pair-360-dark.png",
+  "progression-pair-360-light.png",
+  "stepper-press-dark.png",
+  "stepper-press-light.png",
+  "stepper-rest-dark.png",
+  "stepper-rest-light.png",
+  "volume-supplier-set-editor-dark.png",
+  "volume-supplier-set-editor-light.png"
+ ],
+ "nye": [
+  "numpad-fit-640-warning-dark.png",
+  "numpad-fit-640-warning-light.png"
+ ],
+ "slettede": []
+}
