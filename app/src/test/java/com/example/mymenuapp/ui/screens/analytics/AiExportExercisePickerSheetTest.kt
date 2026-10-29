@@ -94,7 +94,7 @@ class AiExportExercisePickerSheetTest {
 
         assertEquals(0, cleared)
         compose.onNodeWithText("Clear all selected exercises?").assertDoesNotExist()
-        compose.onNodeWithText("Done · 1 selected").assertIsDisplayed()
+        compose.onNodeWithText("Done · 1").assertIsDisplayed()
         compose.onNodeWithText("Search exercises").assertIsDisplayed()
     }
 

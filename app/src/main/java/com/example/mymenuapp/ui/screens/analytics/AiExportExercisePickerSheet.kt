@@ -82,7 +82,7 @@ internal fun AiExportExercisePickerSheet(
         },
         footer = {
             IronLogSheetFooter(
-                primaryText = if (selectedCount > 0) "Done · $selectedCount selected" else "Done",
+                primaryText = if (selectedCount > 0) "Done · $selectedCount" else "Done",
                 onPrimaryClick = onDismiss
             )
         }
