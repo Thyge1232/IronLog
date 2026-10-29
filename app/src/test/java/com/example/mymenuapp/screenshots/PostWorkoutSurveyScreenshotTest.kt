@@ -118,12 +118,12 @@ class PostWorkoutSurveyScreenshotTest {
     }
 
     @Test
-    fun `max effort is a text note on the selected value`() {
+    fun `rpe ten is selected without a separate max effort note`() {
         show(dark = false)
         markSleepFiveAndRpeTen()
 
         compose.onNodeWithText("10").assertIsSelected()
-        compose.onNodeWithText("Max effort").assertExists()
+        compose.onAllNodesWithText("Max effort").assertCountEquals(0)
     }
 
     private fun markSleepFiveAndRpeTen() {

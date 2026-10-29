@@ -4,6 +4,7 @@ import com.example.mymenuapp.ui.theme.TextBlue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -25,25 +26,28 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
 import com.example.mymenuapp.ui.theme.perform
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -68,9 +72,11 @@ import com.example.mymenuapp.ui.components.SetStatus
 import com.example.mymenuapp.ui.components.SetStatusShape
 import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.components.formatWeightInput
 import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
 import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -80,7 +86,6 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -94,7 +99,6 @@ import kotlin.math.roundToInt
 
 private const val COMPARISON_CAPTION = "vs same workout"
 private const val PARTIAL_SESSION_VOLUME_RATIO = 0.5f
-private const val RPE_DEVIATION_DEADBAND = 0.25f
 private const val SHORT_SESSIONS_NOTE =
     "Short two sessions in a row, so the weight drops one step"
 
@@ -117,10 +121,19 @@ fun PostSessionFlashScreen(
     val haptic = LocalHapticFeedback.current
     var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
     var showMetrics by rememberSaveable { mutableStateOf(false) }
+    var showOverflow by remember { mutableStateOf(false) }
+    // Svarene huskes her, så arket åbner forudfyldt og intet går tabt, hvis gemningen fejler.
+    var savedAnswers by rememberSaveable(stateSaver = SurveyAnswersSaver) {
+        mutableStateOf(SurveyAnswers())
+    }
     if (showMetrics) {
         PostWorkoutSurveyDialog(
+            initial = savedAnswers,
             onDismiss = { showMetrics = false },
             onSubmit = { sleep, stress, rpe, bodyweight ->
+                savedAnswers = SurveyAnswers(
+                    sleep, stress, rpe, bodyweight?.let(::formatWeightInput).orEmpty()
+                )
                 showMetrics = false
                 onSaveMetrics(sleep, stress, rpe, bodyweight)
             }
@@ -143,6 +156,27 @@ fun PostSessionFlashScreen(
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ScreenPadding),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                IconButton(onClick = { showOverflow = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "More actions")
+                }
+                DropdownMenu(expanded = showOverflow, onDismissRequest = { showOverflow = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Export CSV") },
+                        onClick = {
+                            showOverflow = false
+                            onExport()
+                        }
+                    )
+                }
+            }
+        },
         bottomBar = {
             Surface(
                 color = MaterialTheme.colorScheme.background,
@@ -160,20 +194,6 @@ fun PostSessionFlashScreen(
                         onBackup = onNavigateToBackup,
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
-                    TextButton(
-                        onClick = onExport,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = SecondaryActionHeight),
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = TextBlue
-                        )
-                    ) {
-                        Text(
-                            "Export CSV",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    }
                     IronLogPrimaryButton(
                         text = "Done",
                         onClick = onDone,
@@ -227,7 +247,7 @@ fun PostSessionFlashScreen(
         val rpeDeviation = summary.avgSignedRpeDeviation
         val rpeStatus = when {
             !summary.hasRpeData || rpeDeviation == null -> null
-            abs(rpeDeviation) < RPE_DEVIATION_DEADBAND -> "on plan"
+            abs(rpeDeviation) < AnalyticsCalculator.RPE_ON_PLAN_BAND -> "on plan"
             rpeDeviation > 0f -> "over"
             else -> "under"
         }
@@ -236,9 +256,11 @@ fun PostSessionFlashScreen(
             abs(rpeDeviation) < 0.001f -> "±0.0"
             else -> formatSignedRpeDev(rpeDeviation)
         }
-        val rpeFootnote = if (summary.hasRpeData) null else "no RPE logged"
-        // §3-B45e: en session uden sæt har ingen volumendata; "0" ville læses som en måling.
-        val noSetsRecorded = summary.totalCompletedSets == 0
+        val rpeFootnote = if (summary.hasRpeData) {
+            "${formatPercent(summary.rpeCompliancePercent)} of sets on plan"
+        } else {
+            "no RPE logged"
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -247,7 +269,7 @@ fun PostSessionFlashScreen(
                 .padding(
                     start = ScreenPadding,
                     end = ScreenPadding,
-                    top = 16.dp,
+                    top = 4.dp,
                     bottom = 24.dp
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -277,6 +299,10 @@ fun PostSessionFlashScreen(
             Spacer(modifier = Modifier.height(12.dp))
             Column(
                 modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
@@ -292,9 +318,9 @@ fun PostSessionFlashScreen(
                     )
                     StatTile(
                         label = "Volume",
-                        value = if (noSetsRecorded) "—" else formatTonnage(summary.totalTonnage),
-                        unit = if (noSetsRecorded) null else "kg",
-                        footnote = if (noSetsRecorded) null else volumeFootnote,
+                        value = formatTonnage(summary.totalTonnage),
+                        unit = "kg",
+                        footnote = volumeFootnote,
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
@@ -311,12 +337,7 @@ fun PostSessionFlashScreen(
                     )
                     StatTile(
                         label = "Sets",
-                        value = if (noSetsRecorded) "—" else summary.totalCompletedSets.toString(),
-                        footnote = when {
-                            noSetsRecorded -> null
-                            summary.hasRpeData -> "${formatPercent(summary.rpeCompliancePercent)} of sets on plan"
-                            else -> null
-                        },
+                        value = summary.totalCompletedSets.toString(),
                         modifier = Modifier.weight(1f).fillMaxHeight()
                     )
                 }
@@ -346,21 +367,13 @@ fun PostSessionFlashScreen(
             if (nextSessionTargets.isNotEmpty()) {
                 NextSessionCard(targets = nextSessionTargets)
             }
-            SessionMetricsRow(onClick = { showMetrics = true })
 
                 if (heroCardPresent) {
                     val hero = heroName
                     val delta = heroDelta
                     IndustrialSectionCard {
-                        val blockName = activePeriodization?.blockType?.displayName
-                        val primaryTitle = if (isNonTestingPhase && blockName != null && summary.topBlockLiftName != null) {
-                            "e1RM vs $blockName Best"
-                        } else {
-                            "e1RM vs All-Time Best"
-                        }
-
                         Text(
-                            primaryTitle,
+                            "Records",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight(650),
                             color = MaterialTheme.colorScheme.onSurface
@@ -371,21 +384,12 @@ fun PostSessionFlashScreen(
                         }
                         val blockBestIsAllTimeBest = allTimeForHero != null &&
                                 formatSignedKg(delta) == formatSignedKg(allTimeForHero.deltaKg)
-                        if (isNonTestingPhase && !blockBestIsAllTimeBest) {
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "Block best, not all-time.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
                         Spacer(modifier = Modifier.height(16.dp))
 
                         val selectionReason = when {
                             delta > 0.0 && isNonTestingPhase -> "New block PR"
                             delta > 0.0 -> "Top gain"
-                            else -> "Top lift"
+                            else -> "Closest to best"
                         }
 
                         val deltaText = formatSignedKg(delta)
@@ -413,30 +417,22 @@ fun PostSessionFlashScreen(
                             )
                         }
 
-                        if (isNonTestingPhase && allTimeForHero != null) {
+                        if (isNonTestingPhase && allTimeForHero != null && !blockBestIsAllTimeBest) {
                             Spacer(modifier = Modifier.height(12.dp))
                             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(modifier = Modifier.height(8.dp))
-                            if (blockBestIsAllTimeBest) {
-                                Text(
-                                    text = "Block best is also the all-time best.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            } else {
-                                Text(
-                                    text = "All-time — same lift",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "vs all-time best ${formatSignedKg(allTimeForHero.deltaKg)}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2
-                                )
-                            }
+                            Text(
+                                text = "All-time — same lift",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "vs all-time best ${formatSignedKg(allTimeForHero.deltaKg)}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
+                            )
                         }
 
                         val otherBlockPRs = remember(summary, hero) {
@@ -495,7 +491,7 @@ fun PostSessionFlashScreen(
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(16.dp))
+                SessionMetricsRow(answers = savedAnswers, onClick = { showMetrics = true })
                 when {
                     isToday && activePeriodization != null -> IndustrialSectionCard {
                         Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue)
@@ -521,8 +517,6 @@ fun PostSessionFlashScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
-                            ReportStatusChip(icon = Icons.AutoMirrored.Filled.ArrowForward, text = "Advances program")
                         } else {
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
@@ -536,8 +530,7 @@ fun PostSessionFlashScreen(
                                     Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "session $effectiveDone of $weekSessionsTotal",
-
+                                        text = "Session $effectiveDone of $weekSessionsTotal this week",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1
@@ -589,9 +582,7 @@ fun PostSessionFlashScreen(
                         )
                     }
                 }
-                if (heroCardPresent) {
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
+            }
             }
         }
     }
@@ -629,13 +620,13 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 VerdictIcon(verdict = target.verdict)
-                // Name shrinks first, so the verdict and the weight stay whole.
+                // The name wraps to two lines before it gives up width; the verdict and weight stay whole.
                 Text(
                     text = target.exerciseName,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight(650),
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
@@ -643,7 +634,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                 // The board keeps a fixed 64px weight column, so the numbers line up whatever
                 // the verdict says.
                 Text(
-                    text = "${formatWeight(target.weight)} kg",
+                    text = "${formatWeight(target.weight)} kg × ${target.reps}",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(800)),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -676,7 +667,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
 }
 
 @Composable
-private fun SessionMetricsRow(onClick: () -> Unit) {
+private fun SessionMetricsRow(answers: SurveyAnswers, onClick: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     Surface(
         onClick = {
@@ -714,7 +705,7 @@ private fun SessionMetricsRow(onClick: () -> Unit) {
                 maxLines = 1
             )
             Text(
-                text = "Sleep, stress, effort · optional ›",
+                text = (surveySummary(answers) ?: "Sleep, stress, effort, bodyweight · optional") + " ›",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
@@ -757,7 +748,9 @@ private fun VerdictLine(target: NextSessionTargetUi) {
         Text(
             text = verdictLabel(target),
             style = MaterialTheme.typography.bodySmall,
-            color = color
+            color = color,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
@@ -826,6 +819,19 @@ private fun KgDeltaChip(
         )
     }
 }
+
+/** Det gemte svar som én linje ("Sleep 4 · Stress 2 · RPE 8 · 82.5 kg"); null, når intet er besvaret. */
+internal fun surveySummary(a: SurveyAnswers): String? = listOfNotNull(
+    a.sleep?.let { "Sleep $it" },
+    a.stress?.let { "Stress $it" },
+    a.rpe?.let { "RPE ${formatRpe(it)}" },
+    a.bodyweight.takeIf { it.isNotBlank() }?.let { "$it kg" }
+).takeIf { it.isNotEmpty() }?.joinToString(" · ")
+
+internal val SurveyAnswersSaver = listSaver<SurveyAnswers, Any?>(
+    save = { listOf(it.sleep, it.stress, it.rpe, it.bodyweight) },
+    restore = { SurveyAnswers(it[0] as Int?, it[1] as Int?, it[2] as Float?, it[3] as String) }
+)
 
 private fun formatTonnage(v: Double): String = formatCount(v.roundToInt())
 
@@ -900,14 +906,3 @@ private fun StatTile(
         }
     }
 }
-
-@Composable
-private fun ReportStatusChip(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-    }
-}
-
-

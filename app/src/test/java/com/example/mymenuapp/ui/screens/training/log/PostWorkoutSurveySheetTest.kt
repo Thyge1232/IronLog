@@ -5,6 +5,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -56,14 +59,15 @@ class PostWorkoutSurveySheetTest {
         ).assertCountEquals(0)
     }
 
-    /** B5-07: noten må ikke skubbe Bodyweight-feltet, hverken når den kommer eller forsvinder. */
+    /** UX-028-b: "Maximal" er den eneste mærkning af 10; den valgte flise skubber intet. */
     @Test
-    fun `the max effort note does not move the row below`() {
+    fun `selecting ten adds no note and does not move the row below`() {
         show()
         val before = compose.onNodeWithText("Bodyweight (kg)").getUnclippedBoundsInRoot()
 
         compose.onNodeWithText("10").performClick()
-        compose.onNodeWithText("Max effort").assertExists()
+        compose.onAllNodesWithText("Max effort").assertCountEquals(0)
+        compose.onNodeWithText("Maximal").assertExists()
         val selected = compose.onNodeWithText("Bodyweight (kg)").getUnclippedBoundsInRoot()
 
         compose.onNodeWithText("10").performClick()
@@ -71,6 +75,56 @@ class PostWorkoutSurveySheetTest {
 
         assertEquals(before.top.value, selected.top.value, 0.5f)
         assertEquals(before.top.value, deselected.top.value, 0.5f)
+    }
+
+    /** UX-003a: et urørt ark lukker direkte; kun ændrede svar spørger om kassering. */
+    @Test
+    fun `closing an untouched sheet dismisses without asking`() {
+        var dismissed = 0
+        compose.setContent {
+            IronLogTheme {
+                PostWorkoutSurveyDialog(onDismiss = { dismissed++ }, onSubmit = { _, _, _, _ -> })
+            }
+        }
+
+        compose.onNodeWithContentDescription("Close session metrics").performClick()
+
+        assertEquals(1, dismissed)
+        compose.onAllNodesWithText("Discard metrics?").assertCountEquals(0)
+    }
+
+    @Test
+    fun `closing a changed sheet asks before discarding`() {
+        var dismissed = 0
+        compose.setContent {
+            IronLogTheme {
+                PostWorkoutSurveyDialog(onDismiss = { dismissed++ }, onSubmit = { _, _, _, _ -> })
+            }
+        }
+
+        compose.onNodeWithText("10").performClick()
+        compose.onNodeWithContentDescription("Close session metrics").performClick()
+
+        assertEquals(0, dismissed)
+        compose.onNodeWithText("Discard metrics?").assertExists()
+    }
+
+    /** UX-028-a: gemte svar vises forudfyldt, og de kan fjernes igen. */
+    @Test
+    fun `a prefilled sheet shows the saved answer and can clear it`() {
+        compose.setContent {
+            IronLogTheme {
+                PostWorkoutSurveyDialog(
+                    onDismiss = {},
+                    onSubmit = { _, _, _, _ -> },
+                    initial = SurveyAnswers(rpe = 10f)
+                )
+            }
+        }
+
+        compose.onNodeWithText("10").assertIsSelected()
+        compose.onNodeWithText("10").performClick()
+        compose.onNodeWithText("10").assertIsNotSelected()
     }
 
     /** B5-06/#70: den valgte flise rammes af SelectedOutline, ikke af containerfylden (`secondaryContainer`, #51). */
