@@ -159,13 +159,14 @@ internal fun industrialStepperIconTint(enabled: Boolean): Color =
 /** [label] is required: the icon is the only content of a clickable surface, so without it
  *  TalkBack announces "button" alone; `contentDescription = null` on the Icon (P24). */
 @Composable
-private fun IndustrialStepperButton(
+internal fun IndustrialStepperButton(
     icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     repeatable: Boolean = false,
-    label: String
+    label: String,
+    shape: Shape = MaterialTheme.shapes.medium
 ) {
     // size(48.dp), not height(48.dp): the icon shrinks here, not the target the thumb must hit.
     val containerColor = industrialStepperButtonContainer(enabled)
@@ -178,10 +179,11 @@ private fun IndustrialStepperButton(
         RepeatablePressBox(
             onStep = step,
             enabled = enabled,
+            pressedShape = shape,
             modifier = modifier
                 .size(48.dp)
-                .background(containerColor, MaterialTheme.shapes.medium)
-                .then(if (border != null) Modifier.border(border, MaterialTheme.shapes.medium) else Modifier)
+                .background(containerColor, shape)
+                .then(if (border != null) Modifier.border(border, shape) else Modifier)
                 .semantics {
                     role = Role.Button
                     contentDescription = label
@@ -206,7 +208,7 @@ private fun IndustrialStepperButton(
                 step()
             },
             enabled = enabled,
-            shape = MaterialTheme.shapes.medium,
+            shape = shape,
             color = containerColor,
             border = border,
             modifier = modifier

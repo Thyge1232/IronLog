@@ -1,19 +1,14 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,8 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -33,7 +26,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,12 +34,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,7 +51,7 @@ import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.RepeatablePressBox
+import com.example.mymenuapp.ui.components.IndustrialStepperButton
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
@@ -280,17 +269,17 @@ fun MuscleTargetEditorSheet(
                         Spacer(Modifier.width(8.dp))
                         val decreaseEnabled = baseline > 2
                         val increaseEnabled = baseline < 36
-                        StepButton(
-                            shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp),
-                            description = "Decrease ${muscle.displayName()}",
-                            enabled = decreaseEnabled,
-                            onStep = {
+                        IndustrialStepperButton(
+                            icon = Icons.Default.Remove,
+                            onClick = {
                                 targetsState[muscle] =
                                     ((targetsState[muscle] ?: baseline) - 1).coerceAtLeast(2)
-                            }
-                        ) {
-                            Icon(Icons.Default.Remove, null, modifier = Modifier.size(24.dp))
-                        }
+                            },
+                            enabled = decreaseEnabled,
+                            repeatable = true,
+                            label = "Decrease ${muscle.displayName()}",
+                            shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                        )
                         Text(
                             baseline.toString(),
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
@@ -300,17 +289,17 @@ fun MuscleTargetEditorSheet(
                             // Tavlens 32dp er et minimum; bredden vokser med "20" ved stor skrift.
                             modifier = Modifier.widthIn(min = 32.dp)
                         )
-                        StepButton(
-                            shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp),
-                            description = "Increase ${muscle.displayName()}",
-                            enabled = increaseEnabled,
-                            onStep = {
+                        IndustrialStepperButton(
+                            icon = Icons.Default.Add,
+                            onClick = {
                                 targetsState[muscle] =
                                     ((targetsState[muscle] ?: baseline) + 1).coerceAtMost(36)
-                            }
-                        ) {
-                            Icon(Icons.Default.Add, null, modifier = Modifier.size(24.dp))
-                        }
+                            },
+                            enabled = increaseEnabled,
+                            repeatable = true,
+                            label = "Increase ${muscle.displayName()}",
+                            shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
+                        )
                     }
                 }
             }
@@ -344,44 +333,5 @@ private fun TargetRowTile(
         color = MaterialTheme.colorScheme.surfaceContainerHighest
     ) {
         content()
-    }
-}
-
-@Composable
-private fun StepButton(
-    shape: Shape,
-    description: String,
-    enabled: Boolean,
-    onStep: () -> Unit,
-    content: @Composable () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.secondaryContainer)
-            .border(1.dp, MaterialTheme.colorScheme.outline, shape)
-    ) {
-        RepeatablePressBox(
-            onStep = onStep,
-            enabled = enabled,
-            pressedShape = shape,
-            modifier = Modifier
-                .fillMaxSize()
-                .semantics {
-                    role = Role.Button
-                    contentDescription = description
-                }
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                CompositionLocalProvider(
-                    LocalContentColor provides
-                        if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
-                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                ) {
-                    content()
-                }
-            }
-        }
     }
 }
