@@ -477,6 +477,8 @@ fun WorkoutCalendarScreen(
                 lastBackupAt = uiMeta.lastBackupAt,
                 nextSessionTargets = uiMeta.nextSessionTargets,
                 onAdvanceWeek = { viewModel.advanceToNextWeek() },
+                weekAdvancedEvents = viewModel.weekAdvancedEvent,
+                onUndoAdvanceWeek = viewModel::undoAdvanceWeek,
                 onExport = { viewModel.exportSessionData() },
                 onNavigateToBackup = onNavigateToBackup,
                 onSaveMetrics = { sleep, stress, rpe, bodyweight ->

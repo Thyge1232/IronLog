@@ -411,6 +411,24 @@ class AnalyticsCalculatorTest {
     }
 
     @Test
+    fun `a block best matched or beaten by float noise is no block PR`() {
+        val exercise = testExerciseWithSets(
+            exerciseId = 42L,
+            isPrInSession = false,
+            sets = listOf(testSet(reps = 5, weight = 100.0, estimated1RM = 100.0 + 1e-12))
+        )
+
+        val summary = AnalyticsCalculator.calculateSessionSummary(
+            exercises = listOf(exercise),
+            startTimeMillis = 0L,
+            nowMillis = System.currentTimeMillis(),
+            blockPRs = mapOf(42L to 100.0)
+        )
+
+        assertEquals(0, summary.blockPRsBroken)
+    }
+
+    @Test
     fun `volume delta is null with no previous session tonnage`() {
         val summary = AnalyticsCalculator.calculateSessionSummary(
             exercises = emptyList(),

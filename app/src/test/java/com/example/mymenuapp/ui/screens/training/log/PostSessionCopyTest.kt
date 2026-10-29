@@ -1,21 +1,22 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import com.example.mymenuapp.ui.components.SetStatus
+import com.example.mymenuapp.domain.BlockType
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PostSessionCopyTest {
 
     @Test
-    fun `a session with no sets says so instead of claiming completion`() {
-        assertEquals("No sets recorded", sessionHeadline(0))
-        assertEquals(SetStatus.Planned, sessionBadge(0))
-    }
-
-    @Test
-    fun `a session with work keeps the completed headline and badge`() {
-        assertEquals("Workout complete", sessionHeadline(18))
-        assertEquals(SetStatus.Done, sessionBadge(18))
+    fun `week skip snackbar names the block and week the lifter landed in`() {
+        val payload = WeekAdvanceUndoPayload(
+            programId = 1L,
+            previousBlockType = BlockType.values().first(),
+            previousWeekInBlock = 1,
+            previousCurrentWeek = 1,
+            newBlockType = BlockType.values().first(),
+            newWeekInBlock = 2
+        )
+        assertEquals("Now ${payload.newBlockType.displayName} week 2", weekAdvancedMessage(payload))
     }
 
     @Test

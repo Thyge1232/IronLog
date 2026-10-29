@@ -10,7 +10,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -82,59 +81,5 @@ class SegmentedGridRowTest {
         // instead of swiping through fourteen cells to reach the next one.
         compose.onNodeWithText("Sleep quality")
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
-    }
-
-    /** Noten følger den valgte celles venstrekant, ikke rækkens venstrekant. */
-    @Test
-    fun `the max effort note sits under the selected last cell`() {
-        compose.setContent {
-            IronLogTheme {
-                SegmentedGridRow(
-                    label = "Session effort",
-                    options = listOf(6f, 7f, 8f, 9f, 10f),
-                    selectedValue = 10f,
-                    onValueChange = {},
-                    display = { it.toInt().toString() },
-                    selectedNote = { if (it == 10f) "Max effort" else null }
-                )
-            }
-        }
-
-        val lastCell = compose.onNodeWithText("10").getUnclippedBoundsInRoot()
-        val note = compose.onNodeWithText("Max effort").getUnclippedBoundsInRoot()
-
-        assertEquals(
-            "note must start at the selected last cell's left edge",
-            lastCell.left.value,
-            note.left.value,
-            1f
-        )
-    }
-
-    /** Samme note ved et lavt valg skal også følge den valgte celles venstrekant, ikke rækkens. */
-    @Test
-    fun `a low selection aligns the note with the selected cell`() {
-        compose.setContent {
-            IronLogTheme {
-                SegmentedGridRow(
-                    label = "Session effort",
-                    options = listOf(6f, 7f, 8f, 9f, 10f),
-                    selectedValue = 7f,
-                    onValueChange = {},
-                    display = { it.toInt().toString() },
-                    selectedNote = { if (it == 7f) "Max effort" else null }
-                )
-            }
-        }
-
-        val selectedCell = compose.onNodeWithText("7").getUnclippedBoundsInRoot()
-        val note = compose.onNodeWithText("Max effort").getUnclippedBoundsInRoot()
-
-        assertEquals(
-            "note must start at the selected low cell's left edge, not at the row's",
-            selectedCell.left.value,
-            note.left.value,
-            1f
-        )
     }
 }

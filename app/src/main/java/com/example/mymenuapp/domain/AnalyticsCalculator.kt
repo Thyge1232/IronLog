@@ -120,7 +120,7 @@ object AnalyticsCalculator {
                 val delta = sessionMaxE1RM - item.historicalBest1RM
                 val name = item.template?.name
                 if (anyComparableName == null) anyComparableName = name
-                if (delta > 0.0 && delta > bestPositiveDelta) {
+                if (PrCalculator.isNewPr(sessionMaxE1RM, item.historicalBest1RM) && delta > bestPositiveDelta) {
                     bestPositiveDelta = delta; bestPositiveName = name
                 }
                 if (delta < 0.0 && delta < worstNegativeDelta) {
@@ -134,8 +134,9 @@ object AnalyticsCalculator {
                 anyBlockComparable = true
                 val delta = sessionMaxE1RM - blockBest
                 val name = item.template?.name ?: "Exercise"
-                if (delta > 0.0) blockPrCount++
-                if (delta > 0.0 && delta > bestBlockDelta) {
+                val isBlockPr = PrCalculator.isNewPr(sessionMaxE1RM, blockBest)
+                if (isBlockPr) blockPrCount++
+                if (isBlockPr && delta > bestBlockDelta) {
                     bestBlockDelta = delta; bestBlockName = name
                 }
                 if (delta < 0.0 && delta < worstBlockDelta) {
