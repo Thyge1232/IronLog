@@ -72,7 +72,7 @@ fun DateStrip(
                 val isToday = date == today
                 val dayLabel = dayLabels[date]
                 val isPartial = date.isBefore(today) && dayLabel != null && !dayLabel.isCompleted &&
-                    date in partialDates
+                    (dayLabel.hasLoggedSets || date in partialDates)
                 val isMissed = date.isBefore(today) && dayLabel != null && !dayLabel.isCompleted &&
                     !isPartial
                 val dayStates = buildList {

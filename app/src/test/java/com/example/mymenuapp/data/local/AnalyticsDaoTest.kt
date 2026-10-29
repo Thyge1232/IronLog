@@ -173,6 +173,28 @@ class AnalyticsDaoTest {
     }
 
     @Test
+    fun `day label flags an unfinished day with a logged set as partial data`() = runTest {
+        val exerciseId = benchPress()
+        val loggedDay = LocalDate.of(2026, 3, 6)
+        session(exerciseId, loggedDay, isCompleted = false, weight = 50.0)
+        val untouchedDay = LocalDate.of(2026, 3, 7)
+        val workoutId = db.workoutDao().insertWorkout(
+            PlannedWorkout(scheduledDate = untouchedDay, programId = 1L, dayId = 1L, dayType = "PUSH", isCompleted = false)
+        )
+        val plannedId = db.workoutDao().insertExercise(
+            PlannedExercise(exerciseId = exerciseId, workoutId = workoutId, order = 0, targetSets = 1, targetReps = 5)
+        )
+        db.workoutDao().insertSetRaw(
+            SetInput(plannedExerciseId = plannedId, setNumber = 1, reps = 5, weight = 50.0, isCompleted = false, volume = 0.0, estimated1RM = 0.0)
+        )
+
+        val byDate = db.workoutDao().getDayTypesInRange(start, end).associateBy { it.scheduledDate }
+
+        assertEquals(true, byDate.getValue(loggedDay).hasLoggedSets)
+        assertEquals(false, byDate.getValue(untouchedDay).hasLoggedSets)
+    }
+
+    @Test
     fun `an empty rest row from a weigh-in is not a day label but a trained rest day is`() = runTest {
         val exerciseId = benchPress()
         val weighInDay = LocalDate.of(2026, 3, 5)

@@ -205,7 +205,7 @@ internal class WorkoutSessionPages(
     ): WorkoutSessionState {
         val dayType = workout?.dayType ?: return this
         val labels = dayLabels as PersistentMap<LocalDate, DayLabel>
-        val updated = labels.put(date, DayLabel(dayType, workout.isCompleted))
+        val updated = labels.put(date, DayLabel(dayType, workout.isCompleted, labels[date]?.hasLoggedSets == true))
         return if (updated == labels) this else copy(dayLabels = updated)
     }
 

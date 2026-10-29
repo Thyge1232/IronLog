@@ -85,7 +85,7 @@ class AnalyticsRepository @Inject constructor(
         // scheduledDate is not unique; sorting puts completed rows last so they win the date.
         workoutDao.getDayTypesInRange(start, end)
             .sortedBy { it.isCompleted }
-            .associate { it.scheduledDate to DayLabel(it.dayType, it.isCompleted) }
+            .associate { it.scheduledDate to DayLabel(it.dayType, it.isCompleted, it.hasLoggedSets) }
     }
 
     suspend fun getCompletedWorkoutsAggregated(
