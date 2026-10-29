@@ -1,10 +1,10 @@
 package com.example.mymenuapp.nav
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalDensity
@@ -41,12 +39,11 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.theme.ActionShape
-import com.example.mymenuapp.ui.theme.ControlBorderStroke
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -195,7 +192,6 @@ private fun RestTimerActions(
     arrangement: Arrangement.Horizontal = Arrangement.spacedBy(4.dp)
 ) {
     val haptic = LocalHapticFeedback.current
-    val scheme = MaterialTheme.colorScheme
     val presets = remember { listOf(60, 90, 120, 180, 240) }
     var presetMenuOpen by remember { mutableStateOf(false) }
 
@@ -203,10 +199,7 @@ private fun RestTimerActions(
         Box {
             RestTimerActionButton(
                 text = "$selectedText ▾",
-                container = scheme.primaryContainer,
-                content = TextBlue,
                 shape = timerActionShape(roundStart = true, roundEnd = false),
-                border = ControlBorderStroke,
                 horizontalPadding = 12.dp,
                 contentLabel = "Change rest interval, $selectedText",
                 onClick = { presetMenuOpen = true }
@@ -246,20 +239,14 @@ private fun RestTimerActions(
         }
         RestTimerActionButton(
             text = "+30",
-            container = scheme.primaryContainer,
-            content = TextBlue,
             shape = timerActionShape(roundStart = false, roundEnd = false),
-            border = ControlBorderStroke,
             horizontalPadding = 12.dp,
             contentLabel = "Add 30 seconds",
             onClick = { haptic.perform(TouchRole.TICK); onAdd30() }
         )
         RestTimerActionButton(
             text = "Skip",
-            container = scheme.primaryContainer,
-            content = TextBlue,
             shape = timerActionShape(roundStart = false, roundEnd = true),
-            border = ControlBorderStroke,
             horizontalPadding = 16.dp,
             contentLabel = "Skip rest",
             onClick = { haptic.perform(TouchRole.TICK); onSkip() }
@@ -273,42 +260,19 @@ private fun timerText(seconds: Int): String =
 @Composable
 private fun RestTimerActionButton(
     text: String,
-    container: Color,
-    content: Color,
     shape: Shape,
     horizontalPadding: Dp,
-    border: BorderStroke? = null,
     contentLabel: String? = null,
     onClick: () -> Unit
 ) {
-    Surface(
+    IronLogSecondaryButton(
+        text = text,
         onClick = onClick,
         shape = shape,
-        color = container,
-        contentColor = content,
-        border = border,
-        modifier = Modifier
-            .heightIn(min = PrimaryActionHeight)
-            .semantics { contentLabel?.let { this.contentDescription = it } }
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = horizontalPadding)
-        ) {
-            // Én linje: knapteksten må ikke ombrydes eller klippes ved fontScale 2,0 (#86c).
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight(650),
-                maxLines = 1,
-                softWrap = false,
-                autoSize = TextAutoSize.StepBased(
-                    minFontSize = MaterialTheme.typography.labelMedium.fontSize,
-                    maxFontSize = MaterialTheme.typography.labelLarge.fontSize
-                )
-            )
-        }
-    }
+        height = PrimaryActionHeight,
+        contentPadding = PaddingValues(horizontal = horizontalPadding),
+        modifier = Modifier.semantics { contentLabel?.let { this.contentDescription = it } }
+    )
 }
 
 internal fun timerActionShape(roundStart: Boolean, roundEnd: Boolean): Shape {

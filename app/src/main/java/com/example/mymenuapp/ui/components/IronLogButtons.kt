@@ -139,7 +139,7 @@ internal fun IronLogTertiaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     height: Dp = SecondaryActionHeight,
-    shape: Shape = MaterialTheme.shapes.medium,
+    shape: Shape = PillShape,
     border: BorderStroke? = null,
     colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
@@ -165,7 +165,7 @@ internal fun IronLogTertiaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     height: Dp = SecondaryActionHeight,
-    shape: Shape = MaterialTheme.shapes.medium,
+    shape: Shape = PillShape,
     border: BorderStroke? = null,
     colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding
@@ -255,14 +255,18 @@ internal fun IronLogSecondaryButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     // primaryContainer, not surfaceContainerHigh: the neutral fill was 1.02:1 on light background (invisible).
-    contentColor: Color = TextBlue
+    contentColor: Color = TextBlue,
+    height: Dp = SecondaryActionHeight,
+    shape: Shape = PillShape,
+    contentPadding: PaddingValues = ButtonDefaults.ContentPadding
 ) {
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(SecondaryActionHeight),
-        shape = PillShape,
-        colors = ironLogSecondaryButtonColors(contentColor)
+        modifier = modifier.height(height),
+        shape = shape,
+        colors = ironLogSecondaryButtonColors(contentColor),
+        contentPadding = contentPadding
     ) {
         if (icon != null) {
             Icon(
@@ -273,9 +277,17 @@ internal fun IronLogSecondaryButton(
             Spacer(Modifier.width(8.dp))
         }
         // labelLarge, not labelMedium: 12sp mono made action labels read as data tags.
+        // One line, shrink not wrap: the timer cluster also routes through here (#86c).
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Visible,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = buttonLabelMinFontSize(),
+                maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+            )
         )
     }
 }

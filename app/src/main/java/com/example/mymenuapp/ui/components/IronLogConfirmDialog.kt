@@ -2,12 +2,10 @@ package com.example.mymenuapp.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,7 +28,8 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
-/** Delt bekræftelsesdialog; [emphasiseDismiss] bevarer den bevidste afvigelse fra EditExerciseScreen. */
+/** Delt bekræftelsesdialog; [emphasiseDismiss] har ingen visuel effekt efter DS-007 (én sekundær stil). */
+@Suppress("UNUSED_PARAMETER") // Kaldet i EditExerciseScreen sender flaget, indtil det fjernes.
 @Composable
 internal fun IronLogConfirmDialog(
     title: String,
@@ -77,26 +76,13 @@ internal fun IronLogConfirmDialog(
             )
         },
         dismissButton = {
-            if (emphasiseDismiss) {
-                FilledTonalButton(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onDismiss()
-                    },
-                    shape = PillShape,
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) { Text(dismissLabel) }
-            } else {
-                FilledTonalButton(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onDismiss()
-                    },
-                    shape = PillShape,
-                    colors = ironLogSecondaryButtonColors(),
-                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
-                ) { Text(dismissLabel) }
-            }
+            IronLogSecondaryButton(
+                text = dismissLabel,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onDismiss()
+                }
+            )
         }
     )
 }
