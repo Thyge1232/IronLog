@@ -294,6 +294,12 @@ internal fun ExerciseSlotCard(
             initialJson = slot.progressionStrategyJson,
             slot = slot,
             dayName = dayName,
+            currentPreset = slot.progressionPreset,
+            onApplyShortcut = { preset ->
+                showCustomConfig = false
+                reopenEditSheet()
+                onUpdatePreset(preset)
+            },
             onDismiss = {
                 showCustomConfig = false
                 reopenEditSheet()

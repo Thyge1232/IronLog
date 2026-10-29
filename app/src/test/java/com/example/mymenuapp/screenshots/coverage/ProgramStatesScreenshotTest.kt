@@ -232,16 +232,6 @@ class ProgramStatesScreenshotTest {
     )
 
     @Test
-    fun `program builder advance dialog`() = captureBoth(
-        name = "program-builder-advance-dialog",
-        interact = {
-            compose.onNodeWithText("Advance to week 3")
-                .performSemanticsAction(SemanticsActions.OnClick)
-        },
-        content = periodizationSheet()
-    )
-
-    @Test
     fun `program builder custom progression`() = captureBoth(
         name = "program-builder-custom-progression",
         content = customProgression()

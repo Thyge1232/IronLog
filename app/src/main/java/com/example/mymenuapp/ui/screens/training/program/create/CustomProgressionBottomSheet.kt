@@ -44,6 +44,7 @@ import com.example.mymenuapp.ui.components.FlowChipGroup
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
@@ -94,7 +95,9 @@ fun CustomProgressionBottomSheet(
     slot: ExerciseSlotDraft,
     onDismiss: () -> Unit,
     onSave: (newJson: String, newRpe: String, newReps: String, newIncrement: Float) -> Unit,
-    dayName: String? = null
+    dayName: String? = null,
+    currentPreset: ProgressionPreset = ProgressionPreset.CUSTOM,
+    onApplyShortcut: (ProgressionPreset) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
 
@@ -228,6 +231,21 @@ fun CustomProgressionBottomSheet(
                 .padding(top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SheetGroupLabel("SHORTCUTS")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CUSTOM_SHORTCUT_PRESETS.forEach { preset ->
+                        IronLogFilterChip(
+                            selected = currentPreset == preset,
+                            onClick = {
+                                haptic.perform(TouchRole.TICK)
+                                onApplyShortcut(preset)
+                            },
+                            label = { Text(preset.tagLabel()) }
+                        )
+                    }
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SheetGroupLabel("TARGET RPE (TOP SET)")
                 FlowChipGroup(
