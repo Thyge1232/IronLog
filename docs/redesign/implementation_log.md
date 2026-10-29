@@ -123,21 +123,21 @@ Fravalg: `CompactIndustrialTopBar` (fælles skal, afvist); Cockpit som egen skæ
 ## Runde 2026-10-28 — review-kode (review-kode-1/2)
 
 - [LUKKET 2026-10-28 — port 3 grøn: `1879 tests / 179 suites / 0 fejl / 1 skipped`, `verifyDesign` + `verifyRoborazziDebug` grønne; 11 goldens optaget (`[AUTO-BESLUTTET]` #28/#71)] 93 påstande verificeret i `docs/redesign/review-kode-verifikation-2026-10-28.md`; 26 spor bygget/flettet; fase 1-plan arkiveret i `docs/arkiv/2026-10-28/review-kode-phase1-2026-10-28.md`.
-- [ÅBEN] KANDIDAT 2026-10-29: Ark-footer i den delte bund-ark-komponent mangler `footerTopEdge()`; knap 48dp er korrekt efter #87c (`IronLogBottomSheet.kt:110`, `IronLogButtons.kt:213`) — review t9.
+- [LUKKET 2026-10-29 — R5+R6 bølge 1 S15A] KANDIDAT 2026-10-29: Ark-footer i den delte bund-ark-komponent mangler `footerTopEdge()`; knap 48dp er korrekt efter #87c (`IronLogBottomSheet.kt:110`, `IronLogButtons.kt:213`) — review t9.
 - [ÅBEN] KANDIDAT 2026-10-29: Pickerens 36dp `ListFilter`-ikon beholdes (#87d); tavlen skal have ikonet (`AiExportExercisePickerSheet.kt:73`) — tavlerettelse.
 - [ÅBEN] KANDIDAT 2026-10-29: Tavlerettelser samlet: L49 Backup-statistik droppet (#85), Rest days droppet (#85), ark-knap 48dp (#87c), picker-ikon (#87d), SlotEdit-panel 16dp radius (`DESIGN.md:264`), "85%" uden mellemrum (`Formatters.kt:30-31`) — skill `canvas`.
-- [ÅBEN] KANDIDAT 2026-10-29: `volume-cockpit-zero-volume-expanded-dark` afviger med tryk-effektens timing (maks 8/255 i én række, målt 2026-10-29) — testen er ikke deterministisk (`DataStatesScreenshotTest`).
+- [LUKKET 2026-10-29 — rettet i kode før runden (verif-H6 IL-129)] KANDIDAT 2026-10-29: `volume-cockpit-zero-volume-expanded-dark` afviger med tryk-effektens timing (maks 8/255 i én række, målt 2026-10-29) — testen er ikke deterministisk (`DataStatesScreenshotTest`).
 - [ÅBEN] KANDIDAT 2026-10-29: Notifikationens intent-extras (Go-linjen) er utestede i JUnit; kg verificeres på telefonen (`WorkoutSessionViewModel.kt:362-387`) — telefon-plan.
-- [ÅBEN] KANDIDAT 2026-10-29: Pre-restore-kopien bruger samme `buildPayload()` og udelader også forældreløse rækker (`BackupRepository.kt:186`); de 3 sæt fra 2024-07-30 findes efter restore intet sted — accepteret (#88).
+- [LUKKET 2026-10-29 — accepteret #88 (verif-H6)] KANDIDAT 2026-10-29: Pre-restore-kopien bruger samme `buildPayload()` og udelader også forældreløse rækker (`BackupRepository.kt:186`); de 3 sæt fra 2024-07-30 findes efter restore intet sted — accepteret (#88).
 - [ÅBEN] KANDIDAT 2026-10-29: Metrics-arket lukkes før gemningen; fejler den, er svarene tabt (kun snackbar) (`PostSessionFlashScreen.kt:126`).
 - [ÅBEN] KANDIDAT 2026-10-29: "Create new exercise" i vælgeren åbner `EditExercise(-1L)` men vender ikke tilbage med øvelsen valgt (`WorkoutCalendarScreen.kt:321-326`, `TrainingProgramNavHost.kt:64-66`) — t9-badge.
 - [ÅBEN] KANDIDAT 2026-10-29: "Updated by workout · was N" i SlotEdit kræver ny kolonne (`exercise_slots` gemmer kun aktuel vægt, `ProgramDomain.kt:70`) — migrationsvinduet (L60).
-- [ÅBEN] KANDIDAT 2026-10-29: Biblioteksmærket viser e1RM med 1 decimal (`Formatters.kt:25`), Progress og tavlen hele tal (`ProgressScreen.kt:874`, `C1-Library.dc.html:23`) — samme værdi, forskellig visning (`ExerciseLibraryList.kt:295`).
-- [ÅBEN] KANDIDAT 2026-10-29: `AnalyticsDao.kt:459` binder alle øvelses-id'er i `IN(...)`; > 999 id'er giver `SQLiteException` på API 28-30 (seed 122).
+- [LUKKET 2026-10-29 — bølge 1 S13A, hele tal] KANDIDAT 2026-10-29: Biblioteksmærket viser e1RM med 1 decimal (`Formatters.kt:25`), Progress og tavlen hele tal (`ProgressScreen.kt:874`, `C1-Library.dc.html:23`) — samme værdi, forskellig visning (`ExerciseLibraryList.kt:295`).
+- [LUKKET 2026-10-29 — bølge 1 S06, IN-chunking 900] KANDIDAT 2026-10-29: `AnalyticsDao.kt:459` binder alle øvelses-id'er i `IN(...)`; > 999 id'er giver `SQLiteException` på API 28-30 (seed 122).
 - [LUKKET 2026-10-29 — catch i flatMapLatest, Orkestratoren] KANDIDAT 2026-10-29: `AnalyticsViewModel.kt:334` kalder analytics i `collect` uden fejlfang (samme mønster som rettet i biblioteket).
 - [ÅBEN] KANDIDAT 2026-10-29: SlotEdit "Top set" viser slottets RPE, mens loggen starter på `nextSessionTargetRpe` (`LoggingRepository.kt:421-425`) — #90 K1 dækkede kun reps.
-- [ÅBEN] KANDIDAT 2026-10-29: Next time-status har ingen `maxLines`; ved 360dp + fontScale 2,0 ombryder den, og navnet får 0 bredde (`PostSessionFlashScreen.kt:752`).
-- [ÅBEN] KANDIDAT 2026-10-29: SlotEdit-detaljelinjen "85% → 85.0, rounded down" beholder et nul, som værdien ikke har (`ProgramBuilderExerciseCard.kt:574`).
-- [ÅBEN] KANDIDAT 2026-10-29: `NumpadFitTest` 1,3-fixturen og `assertNumpadClearsThirdSet` bruger stadig faste bjælkehøjder (`NumpadFitTest.kt:80-82`).
-- [ÅBEN] KANDIDAT 2026-10-29: `FontWeight.SemiBold` uden for 500/650/800 på Progress (`ProgressScreen.kt:537,641`); pixel-identisk med 650.
-- [ÅBEN] KANDIDAT 2026-10-29: Backup round-trip dækker kun sæt→planned exercise; de tre andre FK-filtre kun i `BackupDaoTest` (`BackupRoundTripTest.kt:92-133`).
+- [LUKKET 2026-10-29 — bølge 1 S04A, verdict maxLines=1] KANDIDAT 2026-10-29: Next time-status har ingen `maxLines`; ved 360dp + fontScale 2,0 ombryder den, og navnet får 0 bredde (`PostSessionFlashScreen.kt:752`).
+- [LUKKET 2026-10-29 — bølge 1 S10A] KANDIDAT 2026-10-29: SlotEdit-detaljelinjen "85% → 85.0, rounded down" beholder et nul, som værdien ikke har (`ProgramBuilderExerciseCard.kt:574`).
+- [LUKKET 2026-10-29 — bølge 1 S17, målte bjælker] KANDIDAT 2026-10-29: `NumpadFitTest` 1,3-fixturen og `assertNumpadClearsThirdSet` bruger stadig faste bjælkehøjder (`NumpadFitTest.kt:80-82`).
+- [LUKKET 2026-10-29 — bølge 1 S07, FontWeight(650)] KANDIDAT 2026-10-29: `FontWeight.SemiBold` uden for 500/650/800 på Progress (`ProgressScreen.kt:537,641`); pixel-identisk med 650.
+- [LUKKET 2026-10-29 — bølge 1 S17] KANDIDAT 2026-10-29: Backup round-trip dækker kun sæt→planned exercise; de tre andre FK-filtre kun i `BackupDaoTest` (`BackupRoundTripTest.kt:92-133`).
