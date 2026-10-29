@@ -12,6 +12,7 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.ui.components.displayName
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -123,8 +124,15 @@ class ExerciseLibraryViewModel @Inject constructor(
                     _hasInitialLoadCompleted.value = true
                 }
                 .collect { exercises ->
-                    val rawSets = if (exercises.isEmpty()) emptyList()
-                        else analyticsRepository.getRawPrSetsForExercises(exercises.map { it.exercise.id })
+                    // e1RM-mærket er tillæg: fejler opslaget, vises biblioteket uden mærker i stedet for at crashe.
+                    val rawSets = if (exercises.isEmpty()) emptyList() else try {
+                        analyticsRepository.getRawPrSetsForExercises(exercises.map { it.exercise.id })
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e("ExerciseLibrary", "Failed to load e1RM badges", e)
+                        emptyList()
+                    }
                     // Bedste e1RM over alle pålidelige sæt (all-time); samme RPE-regel som Progress' key lifts.
                     val e1RmByExerciseId = rawSets
                         .filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
