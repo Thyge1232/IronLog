@@ -8,11 +8,11 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-10-29 (R5+R6 bølge 0: VM-deling) | **2021** | 199 | `testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount` | Orkestratoren @ `faa960bc`; ren flyt af de to ViewModels; `failures=0 errors=0 skipped=1`; 0 / 295 røde goldens |
 | 2026-10-29 (p4+p5, 13 grene) | **2021** | 199 | `testDebugUnitTest assembleDebug verifyDesign printTestCount` → `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0` efter 2 testrettelser (BackupRoundTrip-sortering, volume-cockpit-ripple); 61 goldens (51 ændrede + 10 nye), manifest `docs/redesign/golden-manifest-2026-10-29-p4p5.json` |
 | 2026-10-29 (OOM-fix) | **1943** | 189 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` | Orkestratoren efter `AiExportViewModelTest`-rettelsen (rigtig `FileProvider` på relaxed `Context`-mock = uendelig XML-løkke, ~800k mockk-kald → OOM); `failures=0 errors=0 skipped=1`; 0 ændrede goldens; `forkEvery=250` uændret |
 | 2026-10-29 (fase 3 + kandidater) | **1934** | 187 | `./gradlew recordRoborazziDebug --rerun-tasks` -> `testDebugUnitTest assembleDebug verifyDesign printTestCount` | Orkestratoren efter 17 fase 3-flet/kandidat-lukninger; `failures=0 errors=0 skipped=1`; 44 goldens (43 aendrede + 1 ny), manifest `docs/redesign/golden-manifest-2026-10-29-fase3.json` |
 | 2026-10-28 (P1 + fase 2-start) | **1879** | 179 | `./gradlew --no-build-cache clean` → `recordRoborazziDebug` → `testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount --continue` | Orkestratoren @ `4b183527` + 11 goldens (5 P1-spor, `cc2x`, 7 fase 2-spor; `failures=0 errors=0 skipped=1`; `verifyDesign` grøn; 1 `design-rules:allow GRID-4dp`) |
-| 2026-10-28 (fase 2b dækning) | **1684** | 168 | `./gradlew testDebugUnitTest assembleDebug verifyDesign printTestCount --continue` → `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren efter g-log, g-program, g-data (+41 tests, 3 suiter; `failures=0 errors=0 skipped=0`; `verifyDesign` grøn; 1 kodefejl rettet: kopi-arkets tomme visning) |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
