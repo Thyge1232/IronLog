@@ -123,3 +123,12 @@ Fravalg: `CompactIndustrialTopBar` (fælles skal, afvist); Cockpit som egen skæ
 ## Runde 2026-10-28 — review-kode (review-kode-1/2)
 
 - [LUKKET 2026-10-28 — port 3 grøn: `1879 tests / 179 suites / 0 fejl / 1 skipped`, `verifyDesign` + `verifyRoborazziDebug` grønne; 11 goldens optaget (`[AUTO-BESLUTTET]` #28/#71)] 93 påstande verificeret i `docs/redesign/review-kode-verifikation-2026-10-28.md`; 26 spor bygget/flettet; fase 1-plan arkiveret i `docs/arkiv/2026-10-28/review-kode-phase1-2026-10-28.md`.
+- [ÅBEN] KANDIDAT 2026-10-29: Ark-footer i den delte bund-ark-komponent mangler `footerTopEdge()`; knap 48dp er korrekt efter #87c (`IronLogBottomSheet.kt:110`, `IronLogButtons.kt:213`) — review t9.
+- [ÅBEN] KANDIDAT 2026-10-29: Pickerens 36dp `ListFilter`-ikon beholdes (#87d); tavlen skal have ikonet (`AiExportExercisePickerSheet.kt:73`) — tavlerettelse.
+- [ÅBEN] KANDIDAT 2026-10-29: Tavlerettelser samlet: L49 Backup-statistik droppet (#85), Rest days droppet (#85), ark-knap 48dp (#87c), picker-ikon (#87d), SlotEdit-panel 16dp radius (`DESIGN.md:264`), "85%" uden mellemrum (`Formatters.kt:30-31`) — skill `canvas`.
+- [ÅBEN] KANDIDAT 2026-10-29: `volume-cockpit-zero-volume-expanded-dark` afviger med tryk-effektens timing (maks 8/255 i én række, målt 2026-10-29) — testen er ikke deterministisk (`DataStatesScreenshotTest`).
+- [ÅBEN] KANDIDAT 2026-10-29: Notifikationens intent-extras (Go-linjen) er utestede i JUnit; kg verificeres på telefonen (`WorkoutSessionViewModel.kt:362-387`) — telefon-plan.
+- [ÅBEN] KANDIDAT 2026-10-29: Pre-restore-kopien bruger samme `buildPayload()` og udelader også forældreløse rækker (`BackupRepository.kt:186`); de 3 sæt fra 2024-07-30 findes efter restore intet sted — accepteret (#88).
+- [ÅBEN] KANDIDAT 2026-10-29: Metrics-arket lukkes før gemningen; fejler den, er svarene tabt (kun snackbar) (`PostSessionFlashScreen.kt:126`).
+- [ÅBEN] KANDIDAT 2026-10-29: "Create new exercise" i vælgeren åbner `EditExercise(-1L)` men vender ikke tilbage med øvelsen valgt (`WorkoutCalendarScreen.kt:321-326`, `TrainingProgramNavHost.kt:64-66`) — t9-badge.
+- [ÅBEN] KANDIDAT 2026-10-29: "Updated by workout · was N" i SlotEdit kræver ny kolonne (`exercise_slots` gemmer kun aktuel vægt, `ProgramDomain.kt:70`) — migrationsvinduet (L60).

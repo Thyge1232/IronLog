@@ -66,12 +66,12 @@ Kilde: to læse-audits af tilstande pr. flade @ `61c59ee4` (41 manglende; P1 = s
 
 **Fravalg:** R3:LOGIC-001a, R3:UX-002b og 25 andre falske præmisser; R4:A11Y-003/R3:A11Y-001c (ikon og kant består); #14/#31/#20/#66/#44 holder (#76); post-fletningsdata (#36).
 
-- [ÅBEN] Næste: fase 1 kører (14 grene fra `5fd66331`); derefter 14 worktrees til fase 1 med briefs efter `SKABELONER.md` §1.
+- [LUKKET 2026-10-29 — fase 1 lukket 2026-10-28 (14 grene flettet)] Næste: fase 1 kører (14 grene fra `5fd66331`); derefter 14 worktrees til fase 1 med briefs efter `SKABELONER.md` §1.
 
 ## Kandidater fra reviewere (bygges ikke uden ejerbeslutning)
 
 - [LUKKET 2026-10-28 — `5f6169b6`; dialog viser filnavn + eksporttid] KANDIDAT (rv a-backup): restore-dialogen navngiver ikke fil/eksporttid (`BackupScreen.kt:322`).
-- [ÅBEN] KANDIDAT (rv o-tooling): GRID scanner kun `src/main/java`, ikke screenshot-tests (`gradle/design-rules.gradle.kts:145`); `designRulesRatchetSelfTest` er ikke koblet på `verifyDesign` (`:101`, `app/build.gradle.kts:138`).
+- [LUKKET 2026-10-29 — 885f1917 (T1); design-rules.gradle.kts:149 scanner screenshots/, selftest i verifyDesign app/build.gradle.kts:144] KANDIDAT (rv o-tooling): GRID scanner kun `src/main/java`, ikke screenshot-tests (`gradle/design-rules.gradle.kts:145`); `designRulesRatchetSelfTest` er ikke koblet på `verifyDesign` (`:101`, `app/build.gradle.kts:138`).
 - [LUKKET 2026-10-28 — `378eb410`; seam væk, MutableSet-frygt afvist (ConcurrentHashMap-keySet)] KANDIDAT (rv r1c): `computeToggleMutation` er kun et test-seam i VM'en (`WorkoutSessionViewModel.kt:1386`); `pendingBackoffDeletes` typet `MutableSet` over en `ConcurrentHashMap`-instans (`WorkoutSessionSets.kt:37`).
 - [LUKKET 2026-10-28 — `378eb410`; `tplSnapshot` bruges i `WorkoutPageLoader.kt:192`] KANDIDAT (rv t-logic): Next på RPE for et allerede logget topsæt genskaber ventende back-offs og kan vise survey igen; utestet (`WorkoutSessionViewModel.kt:801-805`, `WorkoutSessionLogic.kt:149-155`). `fallbackStrategy`'s `tplSnapshot` ubrugt (`WorkoutPageLoader.kt:239-244`).
 - [FLYTTET 2026-10-28 — strukturvindue, kræver migration] OPFØLGNING (BLOCKED i fase 1): R4:LOGIC-019 `autoSyncTargets` uden virkning (`ProgramDomain.kt:24`, `ProgramDao.kt:339`).
@@ -87,7 +87,7 @@ Kilde: to læse-audits af tilstande pr. flade @ `61c59ee4` (41 manglende; P1 = s
 - [DELVIST LUKKET 2026-10-28 — blockSegments død; over-mål-farve + lookback åbne] KANDIDAT (rv volume): over-mål-delen af volumenbaren har samme farve som båndet og forsvinder (`LedgerRowView.kt:144,149,193`); `blockSegments` uden produktionskalder (`CyclePlan.kt:40`); 90-dages lookback kan være for kort ved 14-dages rotation (`VolumeCockpitViewModel.kt:217,257-260`).
 - [LUKKET 2026-10-28 — `aa9504fc`/`598d2997`; numpad-echo optaget] KANDIDAT (rv fix-comp, `f07f76e1`): rå `11.sp` uden for `ui/theme/` (`IronLogButtons.kt:111,175`, AGENTS §5.1); `autoSize` på numpad-echo kan ændre `numpad-fit-*` og `shell-today-2x-*` ved fontScale 1,3/2,0 — se dem ved golden-gennemgangen.
 - [DELVIST LUKKET 2026-10-28 — survey 600 `8fc8f1b0`; 32 no-op 650 + DESIGN tilbage] KANDIDAT (rv s-weights): spørgeskemaets ikke-valgte svar bruger `SemiBold` 600, uden for fontens 500/650/800, så valgt/ikke-valgt nu kun adskilles med 50 i vægt (`PostWorkoutSurveySheet.kt:408`; 600 valgt i `839651b2`); 13 `copy(fontWeight = FontWeight(650))` oven på styles, der allerede er 650 (fx `VolumeCockpitScreen.kt:365,525,580,594`); `DESIGN.md:241,247` peger på forældede linjer (`CustomNumpad.kt` bruger ikke `IronLogCellValue`).
-- [ÅBEN] KANDIDAT (rv s-type): kort-headere på PostSessionFlash bruger `labelSmall` (overline), mens `DESIGN.md:243` giver `labelMedium` til sektionslabels (`PostSessionFlashScreen.kt:479,531,553,584`); `FontWeight(650)` er no-op på 650-styles (`:381,533,555,586`, `IronLogButtons.kt:255`, `WorkoutSetRowComponents.kt:373`).
+- [LUKKET 2026-10-29 — fravalgt i plan-fase3-kode §3: DESIGN.md:243 tillader labelSmall] KANDIDAT (rv s-type): kort-headere på PostSessionFlash bruger `labelSmall` (overline), mens `DESIGN.md:243` giver `labelMedium` til sektionslabels (`PostSessionFlashScreen.kt:479,531,553,584`); `FontWeight(650)` er no-op på 650-styles (`:381,533,555,586`, `IronLogButtons.kt:255`, `WorkoutSetRowComponents.kt:373`).
 - [ÅBEN] KANDIDAT (rv s-selection): `RowEmphasis.Selected`/`Dragging` har 0 kaldesteder og ingen kant (`IronLogRows.kt:62,128-130`); `SelectionBlueOnTint` bruges på en ikke-valgt chip, navnet lyver (`VolumeCockpitPanels.kt:273`); `DESIGN.md:203` "Fane og aktiv række er ikke wired endnu" er forældet efter bundnav-indikatoren (`IronLogScaffold.kt:563`).
 - [LUKKET 2026-10-28 — fade findes (`ProgramBuilderDayTabs.kt:127-131`)] KANDIDAT (golden-gennemgang 2026-10-28): i builderens dagfaner skæres næste fane hårdt af under "Add day" uden fade eller ellipse ("Uppe", `program-builder-edit-sheet-*`, `program-builder-day-tabs-large-font-*`; `ProgramBuilderDayTabs.kt:440`). Ikke en klar fejl — rullerækken virker; afgøres ved telefon-testen.
 
@@ -110,12 +110,12 @@ Kilde: to læse-audits af tilstande pr. flade @ `61c59ee4` (41 manglende; P1 = s
 ## Nye kandidater 2026-10-28 (denne runde — skal verificeres og løses i fase 3-kode)
 
 - [LUKKET 2026-10-29 — `dc49e539`; 0 kald i `app/src` (eneste træf er kilde-vagtens streng, `VolumeCockpitPhaseBadgeTest.kt:89`)] Theme.kt:405 SelectionBlueOnTint har 0 kald efter #34 (død token).
-- [ÅBEN] VolumeCockpitPanels.kt:235 labelSmall.copy(fontWeight = FontWeight(650)) = no-op 650 (10 stk. i VolumeCockpitScreen.kt).
-- [ÅBEN] ExerciseLibrarySemanticsTest.kt:158 sætter selv onEditExerciseClick → #38's faktiske nav-wiring er ikke dækket.
+- [LUKKET 2026-10-29 — e2f9140f (T5); 0 labelSmall.copy(FontWeight(650)) tilbage; resterende 650 er på bodyLarge/titleMedium] VolumeCockpitPanels.kt:235 labelSmall.copy(fontWeight = FontWeight(650)) = no-op 650 (10 stk. i VolumeCockpitScreen.kt).
+- [LUKKET 2026-10-29 — 70741e8a; testen bruger den delte exerciseEditorHandler (ExerciseLibrarySemanticsTest.kt:161)] ExerciseLibrarySemanticsTest.kt:158 sætter selv onEditExerciseClick → #38's faktiske nav-wiring er ikke dækket.
 - [ÅBEN] WorkoutRepositoryTest.kt:33 alle fixtures har dayId = 7 → dayId-filteret i WorkoutDao.kt:76 kan fjernes uden rød test.
 - [ÅBEN] data_extraction_rules.xml:7-9 er exclude-only → fremtidige filer i cloud-backup er default-allow.
 - [LUKKET 2026-10-29 — `900f29bf`; `disabled()` sættes kun ved `!enabled`, og testen kræver `SemanticsProperties.Disabled` (Compose 1.10.1)] IndustrialStepper.kt:177-183 deaktiveret knap mangler disabled()-semantik (TalkBack melder ikke "deaktiveret").
-- [ÅBEN] AiExportViewModel.kt:140-146 guardPrivacy gemmer ikke den blokerede handling; accept kræver stadig et ekstra klik.
+- [LUKKET 2026-10-29 — 0d05126b; pendingPrivacyAction gemmes (AiExportViewModel.kt:145)] AiExportViewModel.kt:140-146 guardPrivacy gemmer ikke den blokerede handling; accept kræver stadig et ekstra klik.
 ## Domme 2026-10-29 — denne rundes kandidater
 
 | Kandidat | Dom | Bevis |
