@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,7 +55,9 @@ class DateStripFontScaleTest {
         }
 
         val label = compose.onNodeWithText("Today", useUnmergedTree = true)
-        assertEquals("Today skal stå på én linje", 1, label.textLayout().lineCount)
+        val layout = label.textLayout()
+        assertEquals("Today skal stå på én linje", 1, layout.lineCount)
+        assertFalse("Today må ikke klippes i bredden", layout.didOverflowWidth)
 
         val todayNumber = compose.onNodeWithText("29", useUnmergedTree = true).getUnclippedBoundsInRoot()
         val neighbourNumber = compose.onNodeWithText("28", useUnmergedTree = true).getUnclippedBoundsInRoot()
