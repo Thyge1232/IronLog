@@ -15,6 +15,7 @@ import com.composables.icons.lucide.ClipboardX
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.screens.training.log.PostWorkoutSurveyDialog
+import com.example.mymenuapp.ui.screens.training.log.SurveySaveState
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage

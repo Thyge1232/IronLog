@@ -272,7 +272,7 @@ internal class WorkoutSessionWorkout(
                     weekInBlock = newWeekInBlock,
                     currentWeek = newMacroWeek
                 )
-                weekAdvancedEvent.trySend(
+                weekAdvancedEvent.tryEmit(
                     WeekAdvanceUndoPayload(
                         programId = program.id,
                         previousBlockType = current.blockType,
