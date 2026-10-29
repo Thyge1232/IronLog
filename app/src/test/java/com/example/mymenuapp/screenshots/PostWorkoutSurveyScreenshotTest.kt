@@ -15,6 +15,7 @@ import com.composables.icons.lucide.ClipboardX
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.screens.training.log.PostWorkoutSurveyDialog
+import com.example.mymenuapp.ui.screens.training.log.SurveySaveState
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -38,7 +39,7 @@ class PostWorkoutSurveyScreenshotTest {
             IronLogTheme(darkTheme = dark) {
                 PostWorkoutSurveyDialog(
                     onDismiss = {},
-                    onSubmit = { _, _, _, _, onResult -> onResult(true) }
+                    onSubmit = { _, _, _, _ -> }
                 )
             }
         }
@@ -113,7 +114,8 @@ class PostWorkoutSurveyScreenshotTest {
             IronLogTheme(darkTheme = dark) {
                 PostWorkoutSurveyDialog(
                     onDismiss = {},
-                    onSubmit = { _, _, _, _, onResult -> onResult(false) }
+                    onSubmit = { _, _, _, _ -> },
+                    saveState = SurveySaveState.FAILED
                 )
             }
         }

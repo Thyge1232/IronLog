@@ -126,8 +126,10 @@ fun PostSessionFlashScreen(
     onUndoAdvanceWeek: (WeekAdvanceUndoPayload) -> Unit = {},
     onExport: () -> Unit,
     onNavigateToBackup: () -> Unit,
-    onSaveMetrics: (Int?, Int?, Float?, Double?, (Boolean) -> Unit) -> Unit,
-    onDone: () -> Unit
+    onSaveMetrics: (Int?, Int?, Float?, Double?) -> Unit,
+    onDone: () -> Unit,
+    surveySaveState: SurveySaveState = SurveySaveState.IDLE,
+    onSurveySaveHandled: () -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -148,21 +150,31 @@ fun PostSessionFlashScreen(
     var savedAnswers by rememberSaveable(stateSaver = SurveyAnswersSaver) {
         mutableStateOf(SurveyAnswers())
     }
+    // Det ventende svar overlever rotation; resultatet ejes af ViewModel'en (K3-02).
+    var pendingAnswers by rememberSaveable(stateSaver = SurveyAnswersSaver) {
+        mutableStateOf(SurveyAnswers())
+    }
+    LaunchedEffect(surveySaveState) {
+        if (surveySaveState == SurveySaveState.SAVED) {
+            savedAnswers = pendingAnswers
+            showMetrics = false
+            onSurveySaveHandled()
+        }
+    }
     if (showMetrics) {
         PostWorkoutSurveyDialog(
             initial = savedAnswers,
-            onDismiss = { showMetrics = false },
-            onSubmit = { sleep, stress, rpe, bodyweight, onResult ->
+            saveState = surveySaveState,
+            onDismiss = {
+                showMetrics = false
+                onSurveySaveHandled()
+            },
+            onSubmit = { sleep, stress, rpe, bodyweight ->
                 // IL-132: the sheet stays open until the store confirms; a failed save keeps the answers.
-                onSaveMetrics(sleep, stress, rpe, bodyweight) { saved ->
-                    if (saved) {
-                        savedAnswers = SurveyAnswers(
-                            sleep, stress, rpe, bodyweight?.let(::formatWeightInput).orEmpty()
-                        )
-                        showMetrics = false
-                    }
-                    onResult(saved)
-                }
+                pendingAnswers = SurveyAnswers(
+                    sleep, stress, rpe, bodyweight?.let(::formatWeightInput).orEmpty()
+                )
+                onSaveMetrics(sleep, stress, rpe, bodyweight)
             }
         )
     }
@@ -519,7 +531,10 @@ fun PostSessionFlashScreen(
                         )
                     }
                 }
-                SessionMetricsRow(answers = savedAnswers, onClick = { showMetrics = true })
+                SessionMetricsRow(answers = savedAnswers, onClick = {
+                    onSurveySaveHandled()
+                    showMetrics = true
+                })
                 when {
                     isToday && activePeriodization != null -> IndustrialSectionCard {
                         Text("Periodization", style = MaterialTheme.typography.labelSmall, color = TextBlue)
@@ -681,7 +696,8 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     )
                 }
             }
-            if (weightWasHeld(target)) {
+            // K3-03: a held weight that is held only because the RPE is missing says so once.
+            if (weightWasHeld(target) && !target.isRpeMissing) {
                 Text(
                     text = "Weight held",
                     style = MaterialTheme.typography.bodySmall,

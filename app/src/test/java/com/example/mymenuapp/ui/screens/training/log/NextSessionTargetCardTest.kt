@@ -49,12 +49,14 @@ class NextSessionTargetCardTest {
         oldWeight: Double? = null,
         weight: Double = 102.5,
         direction: WeightDirection = WeightDirection.SAME,
-        verdict: SessionVerdict = SessionVerdict.HOLD
+        verdict: SessionVerdict = SessionVerdict.HOLD,
+        isRpeMissing: Boolean = false
     ) = NextSessionTargetUi(
         exerciseName = "Bench Press",
         weight = weight,
         reps = 5,
         rpe = 7f,
+        isRpeMissing = isRpeMissing,
         verdict = verdict,
         oldWeight = oldWeight,
         direction = direction
@@ -113,7 +115,7 @@ class NextSessionTargetCardTest {
                     onAdvanceWeek = {},
                     onExport = {},
                     onNavigateToBackup = {},
-                    onSaveMetrics = { _, _, _, _, onResult -> onResult(true) },
+                    onSaveMetrics = { _, _, _, _ -> },
                     onDone = {}
                 )
             }
@@ -121,6 +123,36 @@ class NextSessionTargetCardTest {
 
         compose.onNodeWithText("100 kg × 5").assertExists()
         compose.onNodeWithText("Weight held").assertExists()
+    }
+
+    /** K3-03: a hold caused by missing RPE is named once, not as both a hold and a missing RPE. */
+    @Test
+    fun `a hold with missing RPE does not also say the weight was held`() {
+        compose.setContent {
+            IronLogTheme {
+                PostSessionFlashScreen(
+                    summary = summary,
+                    isToday = false,
+                    activePeriodization = null,
+                    nextSessionTargets = listOf(
+                        target(
+                            oldWeight = 100.0,
+                            weight = 100.0,
+                            direction = WeightDirection.SAME,
+                            isRpeMissing = true
+                        )
+                    ),
+                    onAdvanceWeek = {},
+                    onExport = {},
+                    onNavigateToBackup = {},
+                    onSaveMetrics = { _, _, _, _ -> },
+                    onDone = {}
+                )
+            }
+        }
+
+        compose.onNodeWithText("Held — RPE missing on the working set").assertExists()
+        compose.onNodeWithText("Weight held").assertDoesNotExist()
     }
 
     @Test
@@ -137,7 +169,7 @@ class NextSessionTargetCardTest {
                     onAdvanceWeek = {},
                     onExport = {},
                     onNavigateToBackup = {},
-                    onSaveMetrics = { _, _, _, _, onResult -> onResult(true) },
+                    onSaveMetrics = { _, _, _, _ -> },
                     onDone = {}
                 )
             }

@@ -27,6 +27,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.SetInput
@@ -275,6 +277,8 @@ class ShellBarsScreenshotTest {
         val more = compose.onNodeWithContentDescription("More options").getUnclippedBoundsInRoot()
         val settings = compose.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
         assertTrue("Settings skal sidde yderst til højre", settings.left >= more.right)
+        assertEquals("K3-07: More options har samme ikonstørrelse som Settings", 22f, more.width.value, 0.5f)
+        assertEquals(22f, more.height.value, 0.5f)
     }
 
     @Test

@@ -40,6 +40,8 @@ import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
+import com.example.mymenuapp.ui.components.RestTimePresets
+import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -47,7 +49,6 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import java.util.Locale
 
 @Composable
 internal fun FinishWorkoutBar(
@@ -94,8 +95,8 @@ internal fun RestTimerBar(
     applyNavigationPadding: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
-    val timeText = timerText(secondsRemaining)
-    val selectedText = timerText(selectedDuration)
+    val timeText = formatRestTime(secondsRemaining)
+    val selectedText = formatRestTime(selectedDuration)
     val elapsed = if (selectedDuration > 0) {
         ((selectedDuration - secondsRemaining).toFloat() / selectedDuration).coerceIn(0f, 1f)
     } else 0f
@@ -192,7 +193,6 @@ private fun RestTimerActions(
     arrangement: Arrangement.Horizontal = Arrangement.spacedBy(4.dp)
 ) {
     val haptic = LocalHapticFeedback.current
-    val presets = remember { listOf(60, 90, 120, 180, 240) }
     var presetMenuOpen by remember { mutableStateOf(false) }
 
     Row(modifier = modifier, horizontalArrangement = arrangement) {
@@ -208,11 +208,11 @@ private fun RestTimerActions(
                 expanded = presetMenuOpen,
                 onDismissRequest = { presetMenuOpen = false }
             ) {
-                presets.forEach { preset ->
+                RestTimePresets.forEach { preset ->
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = timerText(preset),
+                                text = formatRestTime(preset),
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (selectedDuration == preset) FontWeight(650)
                                 else FontWeight.Normal
@@ -253,9 +253,6 @@ private fun RestTimerActions(
         )
     }
 }
-
-private fun timerText(seconds: Int): String =
-    String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
 
 @Composable
 private fun RestTimerActionButton(

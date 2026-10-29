@@ -49,6 +49,7 @@ internal class WorkoutSessionFinish(
     private val jsonParser: Json,
     private val toggle: WorkoutSessionToggle,
     private val timeSource: TimeSource,
+    private val surveySaveState: MutableStateFlow<SurveySaveState>,
 ) {
 
     private val caches: PageSupportCaches get() = pageLoader.caches
@@ -113,22 +114,25 @@ internal class WorkoutSessionFinish(
         sleep: Int?,
         stress: Int?,
         fatigueRating: Float?,
-        bodyweightKg: Double? = null,
-        onResult: (Boolean) -> Unit = {}
+        bodyweightKg: Double? = null
     ) {
         scope.launch {
             try {
                 toggle.drainToggleDbChannel()
                 val page = state.value.pageCache[date] ?: run {
                     Log.w(TAG, "finishWorkout: no page for $date")
-                    onResult(false)
+                    markSurveyFailedIfOpen()
                     return@launch
                 }
-                val workout = page.workout ?: run { onResult(false); return@launch }
+                val workout = page.workout ?: run {
+                    markSurveyFailedIfOpen()
+                    return@launch
+                }
                 // The session is already saved: the post-session metrics sheet may only rewrite
                 // the survey columns. A second full finish would count the same failure twice.
                 if (workout.isCompleted && state.value.sessionSummary != null) {
-                    onResult(
+                    surveySaveState.value = SurveySaveState.SAVING
+                    surveySaveState.value = if (
                         saveSurveyOnly(
                             date = date,
                             sleep = sleep,
@@ -136,7 +140,11 @@ internal class WorkoutSessionFinish(
                             fatigueRating = fatigueRating,
                             bodyweightKg = bodyweightKg
                         )
-                    )
+                    ) {
+                        SurveySaveState.SAVED
+                    } else {
+                        SurveySaveState.FAILED
+                    }
                     return@launch
                 }
                 val sessionStartTime = state.value.sessionStartTime
@@ -202,7 +210,6 @@ internal class WorkoutSessionFinish(
                             errorMessage = "No sets logged — nothing to finish"
                         )
                     }
-                    onResult(false)
                     return@launch
                 }
 
@@ -469,7 +476,6 @@ internal class WorkoutSessionFinish(
                         nextSessionTargets = nextSessionTargets.toImmutableList()
                     )
                 }
-                onResult(true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -477,9 +483,13 @@ internal class WorkoutSessionFinish(
                 state.update {
                     it.copy(errorMessage = "Failed to save workout: ${e.localizedMessage}")
                 }
-                onResult(false)
             }
         }
+    }
+
+    /** A survey save whose page vanished must still leave the sheet retryable, not spinning. */
+    private fun markSurveyFailedIfOpen() {
+        if (state.value.sessionSummary != null) surveySaveState.value = SurveySaveState.FAILED
     }
 
     /** Writes only the survey columns of a finished session; its saved snapshot is passed back unchanged. */
@@ -525,6 +535,9 @@ internal class WorkoutSessionFinish(
         }
     }
 }
+
+/** Where a survey save is: owned here so a rotation mid-save cannot leave the sheet disabled. */
+enum class SurveySaveState { IDLE, SAVING, SAVED, FAILED }
 
 /** `rpe` stays nullable: substituting the target made an unmeasured set look like it hit target. */
 private fun SetInput.toLoggedSetData(): LoggedSetData = LoggedSetData(

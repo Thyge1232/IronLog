@@ -136,6 +136,8 @@ fun WorkoutCalendarScreen(
     val hiddenMuscleGroups by viewModel.hiddenMuscleGroups.collectAsStateWithLifecycle()
     val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
     val rotationDays by viewModel.rotationLengthDays.collectAsStateWithLifecycle()
+    val exerciseRestSeconds by viewModel.exerciseRestSeconds.collectAsStateWithLifecycle()
+    val surveySaveState by viewModel.surveySaveState.collectAsStateWithLifecycle()
     val timerState by viewModel.timerManager.timerState.collectAsStateWithLifecycle()
     LaunchedEffect(timerState.secondsRemaining, timerState.isRunning) {
         if (timerState.isRunning && timerState.secondsRemaining == 10) {
@@ -516,16 +518,17 @@ fun WorkoutCalendarScreen(
                 onUndoAdvanceWeek = viewModel::undoAdvanceWeek,
                 onExport = { viewModel.exportSessionData() },
                 onNavigateToBackup = onNavigateToBackup,
-                onSaveMetrics = { sleep, stress, rpe, bodyweight, onResult ->
+                onSaveMetrics = { sleep, stress, rpe, bodyweight ->
                     viewModel.finishWorkout(
                         date = sessionDate,
                         sleep = sleep,
                         stress = stress,
                         fatigueRating = rpe,
-                        bodyweightKg = bodyweight,
-                        onResult = onResult
+                        bodyweightKg = bodyweight
                     )
                 },
+                surveySaveState = surveySaveState,
+                onSurveySaveHandled = viewModel::consumeSurveySaveResult,
                 onDone = { viewModel.dismissSessionSummary() })
         } else {
             if (uiMeta.showSurvey && !pageIsCompleted && incompleteSets > 0) {
@@ -557,6 +560,7 @@ fun WorkoutCalendarScreen(
                     dayLabels = dayLabels,
                     pageCache = pageCache,
                     rotationDays = rotationDays,
+                    exerciseRestSeconds = exerciseRestSeconds,
                     activeInputFlow = viewModel.activeInput,
                     activeFocusTarget = activeFocusTarget,
                     expandedStates = expandedStates,
@@ -679,6 +683,7 @@ fun WorkoutCalendarContent(
     dayLabels: Map<LocalDate, DayLabel>,
     pageCache: Map<LocalDate, WorkoutPageState>,
     rotationDays: Int,
+    exerciseRestSeconds: Map<Long, Int> = emptyMap(),
     activeInputFlow: StateFlow<ActiveInputTarget?>,
     activeFocusTarget: FocusTarget?,
     expandedStates: SnapshotStateMap<String, Boolean>,
@@ -841,7 +846,8 @@ fun WorkoutCalendarContent(
                         expandedStates = expandedStates,
                         onGoToToday = onGoToToday,
                         onFetchHistoryNotes = { exId -> onFetchHistoryNotes(exId, pageDate) },
-                        onSetExerciseRestSeconds = onSetExerciseRestSeconds
+                        onSetExerciseRestSeconds = onSetExerciseRestSeconds,
+                        exerciseRestSeconds = exerciseRestSeconds
                     )
                 }
             }
