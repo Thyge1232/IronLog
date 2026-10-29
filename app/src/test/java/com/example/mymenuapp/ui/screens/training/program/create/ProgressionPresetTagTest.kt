@@ -125,7 +125,8 @@ class ProgressionPresetTagTest {
                             onSaveCustom = { _, _, _, _ -> },
                             onRemove = {},
                             onSaveNotes = {},
-                            onFetchHistoryNotes = { emptyList() }
+                            onFetchHistoryNotes = { emptyList() },
+                            today = LocalDate.of(2026, 10, 28)
                         )
                         ExerciseGridCard(
                             item = workoutCard,
@@ -181,7 +182,8 @@ class ProgressionPresetTagTest {
                         onSaveCustom = { _, _, _, _ -> },
                         onRemove = {},
                         onSaveNotes = {},
-                        onFetchHistoryNotes = { emptyList() }
+                        onFetchHistoryNotes = { emptyList() },
+                        today = LocalDate.of(2026, 10, 28)
                     )
                 }
             }

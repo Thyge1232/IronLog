@@ -87,7 +87,7 @@ internal fun ExerciseSlotCard(
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>,
     onFetchNextSessionReps: suspend (Long) -> Int? = { null },
     onFetchNextSessionRpe: suspend (Long) -> Float? = { null },
-    today: LocalDate = LocalDate.now(),
+    today: LocalDate,
     isActive: Boolean = false,
     index: Int = 0,
     count: Int = 1,

@@ -263,7 +263,7 @@ fun ProgramBuilderContent(
     snackbarHostState: SnackbarHostState,
     actions: ProgramBuilderActions,
     pendingRpeCustom: PendingRpeCustom? = null,
-    today: LocalDate = LocalDate.now(),
+    today: LocalDate,
     modifier: Modifier = Modifier
 ) {
     val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
