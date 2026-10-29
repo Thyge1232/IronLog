@@ -272,7 +272,7 @@ class DataStatesScreenshotTest {
                 ProgressContent(
                     uiState = state,
                     onSelectPeriod = {},
-                    onNavigateToAiExport = { _, _ -> }
+                    onNavigateToAiExport = { _, _, _ -> }
                 )
             }
         }

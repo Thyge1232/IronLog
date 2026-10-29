@@ -33,7 +33,9 @@ sealed class Screen {
     @Serializable
     data class AiExport(
         val programId: Long,
-        val weeks: Int = 0,
+        // ISO dates from the Progress chip; the export opens on exactly this span (R5:LOGIC-017).
+        val fromDate: String? = null,
+        val toDate: String? = null,
         val keyLiftIds: List<Long> = emptyList()
     ) : Screen()
 

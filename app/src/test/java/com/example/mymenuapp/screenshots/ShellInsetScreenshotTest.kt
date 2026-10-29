@@ -230,7 +230,7 @@ class ShellInsetScreenshotTest {
         ProgressContent(
             uiState = progressState,
             onSelectPeriod = {},
-            onNavigateToAiExport = { _, _ -> }
+            onNavigateToAiExport = { _, _, _ -> }
         )
     }
 
@@ -247,7 +247,7 @@ class ShellInsetScreenshotTest {
         ProgressContent(
             uiState = emptyProgressState,
             onSelectPeriod = {},
-            onNavigateToAiExport = { _, _ -> },
+            onNavigateToAiExport = { _, _, _ -> },
             onOpenBodyweightSheet = {}
         )
     }

@@ -460,19 +460,17 @@ class AiExportViewModel @Inject constructor(
         return end.minusWeeks(4) to end
     }
 
-    // 26 and 52 weeks are the 6M and 1Y chips; the same period must reopen as the same dates.
-    internal fun routeStart(today: LocalDate, weeks: Int): LocalDate = when (weeks) {
-        26 -> today.minusMonths(6)
-        52 -> today.minusYears(1)
-        else -> today.minusWeeks(weeks.toLong())
+    // The Progress chip sends both ends, so 6M reopens as six calendar months, not 26 weeks.
+    private fun initialDateRange(): Pair<LocalDate, LocalDate> {
+        val from = routeDate("fromDate")
+        val to = routeDate("toDate")
+        if (from == null || to == null || from.isAfter(to)) return getDefaultDateRange()
+        return from to to
     }
 
-    private fun initialDateRange(): Pair<LocalDate, LocalDate> {
-        val routeWeeks = savedStateHandle.get<Int>("weeks") ?: 0
-        if (routeWeeks <= 0) return getDefaultDateRange()
-        val today = today()
-        return routeStart(today, routeWeeks) to today
-    }
+    /** Null when the route carried no date or one that does not parse. */
+    private fun routeDate(key: String): LocalDate? =
+        savedStateHandle.get<String>(key)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
     fun setCustomDateRange(start: LocalDate, end: LocalDate) {
         updateConfig { it.copy(dateRange = start to end) }
