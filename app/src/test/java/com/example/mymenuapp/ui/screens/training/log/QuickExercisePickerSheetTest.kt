@@ -174,6 +174,7 @@ class QuickExercisePickerSheetTest {
 
         compose.onNodeWithText("Bench Press is the only exercise in this group").assertExists()
         compose.onNodeWithText("No exercises in this group").assertDoesNotExist()
+        compose.onNodeWithText("Show all muscles").assertExists()
     }
 
     /** No brand, no substitute: the word carries the only equipment information left. */

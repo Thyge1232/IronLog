@@ -79,8 +79,8 @@ internal val CheckColumnWidth = 56.dp
 internal val SetActionPillMinWidth = 144.dp
 private val NextSetMarkerSize = 6.dp
 
-/** Fra 1,5× ombrydes rollen i de 72dp, og markøren flytter op over teksten. */
-private const val SetLabelWrapFontScale = 1.5f
+/** Over 1,0× ombrydes rollen i de 72dp; markøren har egen 8dp-kolonne til venstre for teksten. */
+private const val SetLabelWrapFontScale = 1.0f
 
 /** Markøren er en prik uden synlig tekst; denne label er dens eneste semantik (læses også af tests). */
 internal const val NextSetMarkerDescription = "Next set"
@@ -95,9 +95,18 @@ internal fun setRowStatus(isCompleted: Boolean, isActive: Boolean = false): SetS
     else -> SetStatus.Planned
 }
 
-/** Sæt-cellen skal kunne læses uden at se rækken: nummer, vægt og reps (#R3:A11Y-002a). */
-internal fun setCellValueLabel(setNumber: Int, weightText: String, repsText: String): String =
-    "Set $setNumber, $weightText kg, $repsText reps"
+/** Log-knappen læses uden at se rækken: handling, sætnummer, vægt, reps og RPE (R5:A11Y-002). */
+internal fun setLogButtonLabel(
+    isCompleted: Boolean,
+    setNumber: Int,
+    weightText: String,
+    repsText: String,
+    rpeText: String?
+): String {
+    val verb = if (isCompleted) "Unlog set" else "Log set"
+    val rpe = if (rpeText != null) ", RPE $rpeText" else ""
+    return "$verb $setNumber, $weightText kg, $repsText reps$rpe"
+}
 
 /** Blå er forbeholdt ringen og prikken; sætnummeret er neutralt i både aktiv og planlagt række. */
 @Composable
@@ -185,12 +194,12 @@ fun UnifiedSetRow(
     } else {
         repsText
     }
-    val cellValueLabel = remember(set.setNumber, liveWeightText, liveRepsText) {
-        setCellValueLabel(set.setNumber, liveWeightText, liveRepsText)
+    val logButtonLabel = remember(isCompleted, set.setNumber, liveWeightText, liveRepsText, set.rpe) {
+        setLogButtonLabel(isCompleted, set.setNumber, liveWeightText, liveRepsText, set.rpe?.let { formatRpe(it) })
     }
     val interactionSource = remember { MutableInteractionSource() }
     val labelColor = setRowLabelColor(isHighlighted = isEditing || showNextSetMarker)
-    val wrapSetLabel = LocalDensity.current.fontScale >= SetLabelWrapFontScale
+    val wrapSetLabel = LocalDensity.current.fontScale > SetLabelWrapFontScale
 
     Row(
         modifier = Modifier
@@ -202,15 +211,14 @@ fun UnifiedSetRow(
             contentAlignment = Alignment.Center,
             modifier = Modifier.width(SetLabelColumnWidth)
         ) {
-            if (showNextSetMarker && !(wrapSetLabel && setRole != null)) {
+            if (showNextSetMarker) {
                 NextSetMarkerDot(Modifier.align(Alignment.CenterStart))
             }
             if (setRole != null) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    if (showNextSetMarker && wrapSetLabel) {
-                        // design-rules:allow GRID-4dp — 2dp holder prik og label i samme 56dp-række.
-                        NextSetMarkerDot(Modifier.padding(bottom = 2.dp))
-                    }
+                Column(
+                    modifier = Modifier.padding(start = SetGridGap),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
                         text = setRole.title,
                         textAlign = TextAlign.Center,
@@ -334,8 +342,7 @@ fun UnifiedSetRow(
                     role = Role.Button
                     contentDescription = when {
                         isDeleteMode -> "Delete set ${set.setNumber}"
-                        isCompleted -> "Unlog set"
-                        else -> "Log set"
+                        else -> logButtonLabel
                     }
                     if (!isDeleteMode) {
                         stateDescription = if (isCompleted) "Logged" else "Not logged"
@@ -352,9 +359,7 @@ fun UnifiedSetRow(
             } else {
                 SetStatusShape(
                     status = status,
-                    modifier = Modifier
-                        .size(CheckColumnWidth)
-                        .semantics { contentDescription = cellValueLabel }
+                    modifier = Modifier.size(CheckColumnWidth)
                 )
             }
         }

@@ -469,11 +469,11 @@ class SetRowAndStatusTest {
     }
 
     @Test
-    fun `saet-cellens label siger nummer vaegt reps og status`() {
+    fun `log-knappens label siger nummer vaegt reps RPE og status`() {
         renderRow(plannedSet(number = 2, weight = 100.0, reps = 5))
 
-        compose.onAllNodesWithContentDescription("Set 2, 100 kg, 5 reps").assertCountEquals(1)
-        compose.onNodeWithContentDescription("Log set")
+        compose.onAllNodesWithContentDescription("Log set 2, 100 kg, 5 reps, RPE 8").assertCountEquals(1)
+        compose.onNodeWithContentDescription("Log set 2, 100 kg, 5 reps, RPE 8")
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not logged"))
     }
 

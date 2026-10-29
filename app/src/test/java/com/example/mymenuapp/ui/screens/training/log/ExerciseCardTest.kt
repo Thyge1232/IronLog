@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -116,6 +117,7 @@ class ExerciseCardTest {
         card: ExerciseWithSets,
         expanded: Boolean,
         onDeleteSet: (Long) -> Unit = {},
+        onDeleteExercise: () -> Unit = {},
         isReadOnly: Boolean = false,
         setsEditable: Boolean = false
     ) {
@@ -135,7 +137,7 @@ class ExerciseCardTest {
                             onSwap = {},
                             onAddSet = {},
                             onDeleteSet = onDeleteSet,
-                            onDeleteExercise = {},
+                            onDeleteExercise = onDeleteExercise,
                             onSaveNotes = {},
                             isReadOnly = isReadOnly,
                             setsEditable = setsEditable
@@ -349,5 +351,34 @@ class ExerciseCardTest {
         compose.onNodeWithText("Add set").assertDoesNotExist()
         compose.onNodeWithText("Done").assertIsDisplayed().performClick()
         compose.onNodeWithText("Done").assertDoesNotExist()
+    }
+
+    private fun deleteFromMenu(card: ExerciseWithSets, onDelete: () -> Unit) {
+        show(card, expanded = true, onDeleteExercise = onDelete)
+        compose.onNodeWithContentDescription("More options for Bench Press").performClick()
+        compose.onNodeWithText("Delete exercise").performClick()
+    }
+
+    @Test
+    fun `sletning uden loggede saet springer bekraeftelsen over`() {
+        var deleted = 0
+        deleteFromMenu(item("Bench Press", EquipmentType.BARBELL, null)) { deleted++ }
+
+        compose.runOnIdle { assertEquals(1, deleted) }
+        compose.onNodeWithText("Delete exercise?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `sletning med loggede saet spoerger og siger at historikken bevares`() {
+        var deleted = 0
+        val logged = item(
+            "Bench Press", EquipmentType.BARBELL, null,
+            sets = persistentListOf(completedSet(1001L, 1, 100.0, 8))
+        )
+        deleteFromMenu(logged) { deleted++ }
+
+        compose.runOnIdle { assertEquals(0, deleted) }
+        compose.onNodeWithText("Delete exercise?").assertIsDisplayed()
+        compose.onNodeWithText("The exercise leaves this workout. Your logged history is kept.").assertIsDisplayed()
     }
 }
