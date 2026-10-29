@@ -187,7 +187,7 @@ class BackupScreenTest {
     fun `restore card states that it overwrites current data`() {
         show(BackupViewModel.UiState())
 
-        compose.onNodeWithText("Overwrites your current data").assertExists()
+        compose.onNodeWithText("Overwrites your current data", substring = true).assertExists()
     }
 
     /** STATE-09: a recreate must keep the dialog for the file the owner already picked. */

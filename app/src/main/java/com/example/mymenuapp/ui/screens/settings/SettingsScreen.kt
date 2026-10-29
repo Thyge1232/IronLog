@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,8 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -106,7 +105,8 @@ fun SettingsScreen(
                             Text(
                                 text = "Theme",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             ThemeModeSelector(
                                 current = state.themeMode,
@@ -148,14 +148,20 @@ fun SettingsScreen(
                             titleStyle = MaterialTheme.typography.titleMedium,
                             subtitleStyle = MaterialTheme.typography.bodyMedium,
                             minHeight = 64.dp,
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                            modifier = Modifier
+                                .toggleable(
+                                    value = state.isTimerBeepEnabled,
+                                    role = Role.Switch,
+                                    onValueChange = {
+                                        haptic.perform(TouchRole.TICK)
+                                        viewModel.setTimerBeepEnabled(it)
+                                    }
+                                )
+                                .padding(horizontal = 16.dp)
                         ) {
                             Switch(
                                 checked = state.isTimerBeepEnabled,
-                                onCheckedChange = {
-                                    haptic.perform(TouchRole.TICK)
-                                    viewModel.setTimerBeepEnabled(it)
-                                },
+                                onCheckedChange = null,
                                 thumbContent = if (state.isTimerBeepEnabled) {
                                     {
                                         Icon(
@@ -165,10 +171,7 @@ fun SettingsScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
-                                } else null,
-                                modifier = Modifier.semantics {
-                                    contentDescription = "Beep when rest ends"
-                                }
+                                } else null
                             )
                         }
                         IronLogSettingRow(
@@ -176,14 +179,20 @@ fun SettingsScreen(
                             titleStyle = MaterialTheme.typography.titleMedium,
                             subtitleStyle = MaterialTheme.typography.bodyMedium,
                             minHeight = 64.dp,
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                            modifier = Modifier
+                                .toggleable(
+                                    value = state.isTimerSoundEnabled,
+                                    role = Role.Switch,
+                                    onValueChange = {
+                                        haptic.perform(TouchRole.TICK)
+                                        viewModel.setTimerSoundEnabled(it)
+                                    }
+                                )
+                                .padding(horizontal = 16.dp)
                         ) {
                             Switch(
                                 checked = state.isTimerSoundEnabled,
-                                onCheckedChange = {
-                                    haptic.perform(TouchRole.TICK)
-                                    viewModel.setTimerSoundEnabled(it)
-                                },
+                                onCheckedChange = null,
                                 thumbContent = if (state.isTimerSoundEnabled) {
                                     {
                                         Icon(
@@ -193,10 +202,7 @@ fun SettingsScreen(
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
-                                } else null,
-                                modifier = Modifier.semantics {
-                                    contentDescription = "Duck music when rest ends"
-                                }
+                                } else null
                             )
                         }
                     }
@@ -233,7 +239,7 @@ fun SettingsScreen(
                     SettingsCard {
                         IronLogSettingRow(
                             label = "AI Coach Studio",
-                            subtitle = "Build a report prompt from your data",
+                            subtitle = "Builds a prompt from your training data to paste into an AI chat",
                             titleStyle = MaterialTheme.typography.titleMedium,
                             subtitleStyle = MaterialTheme.typography.bodyMedium,
                             minHeight = 64.dp,

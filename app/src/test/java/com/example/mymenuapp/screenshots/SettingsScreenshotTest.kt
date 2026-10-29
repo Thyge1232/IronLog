@@ -3,10 +3,15 @@ package com.example.mymenuapp.screenshots
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -73,6 +78,16 @@ class SettingsScreenshotTest {
     fun `settings light`() = capture("settings-light", dark = false) {
         compose.onNodeWithText("Light").assertIsSelected()
         compose.onNodeWithText("Dark").assertIsNotSelected()
+    }
+
+    @Test
+    fun `the rest-timer switches are toggled by their whole row`() {
+        setContent(dark = false)
+
+        compose.onAllNodes(isToggleable()).assertCountEquals(2)
+        compose.onAllNodes(isToggleable())[0].assertIsOn()
+        compose.onAllNodes(isToggleable())[1].assertIsOff()
+        compose.onNodeWithText("Beep when rest ends").assertExists()
     }
 
     @Test
