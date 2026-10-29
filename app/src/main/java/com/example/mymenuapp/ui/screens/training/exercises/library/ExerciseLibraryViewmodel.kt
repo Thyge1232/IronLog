@@ -47,6 +47,9 @@ sealed interface ExerciseListItem {
     }
 }
 
+/** En slettning på vej (dialog åben) eller netop udført (Undo-snackbar). */
+data class LibraryDeleteRequest(val id: Long, val name: String, val programCount: Int)
+
 data class ExerciseLibraryUiState(
     val groupedExercises: Map<MuscleGroup, List<ExerciseListItem>> = emptyMap(),
     val searchQuery: String = "",
@@ -93,8 +96,15 @@ class ExerciseLibraryViewModel @Inject constructor(
     private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
     val selectedIds: StateFlow<Set<Long>> = _selectedIds.asStateFlow()
 
-    private val _deleteConfirmId = MutableStateFlow<Long?>(null)
-    val deleteConfirmId: StateFlow<Long?> = _deleteConfirmId.asStateFlow()
+    private val _deleteRequest = MutableStateFlow<LibraryDeleteRequest?>(null)
+    val deleteRequest: StateFlow<LibraryDeleteRequest?> = _deleteRequest.asStateFlow()
+
+    private val _deletedExercise = MutableStateFlow<LibraryDeleteRequest?>(null)
+    /** Sidst slettede øvelse; skærmen viser Undo-snackbar, indtil [consumeDeleted] kaldes. */
+    val deletedExercise: StateFlow<LibraryDeleteRequest?> = _deletedExercise.asStateFlow()
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
     private val _hasInitialLoadCompleted = MutableStateFlow(false)
     private val _activeBrandPickerGroup = MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
@@ -190,27 +200,79 @@ class ExerciseLibraryViewModel @Inject constructor(
         }
     }
 
+    /** Kaldes når skærmen igen er synlig: en oprettelse, der ikke gav en øvelse, skal ikke vælge den næste. */
+    fun cancelPendingCreate() {
+        idsBeforeCreate = null
+    }
+
     fun toggleExerciseSelection(id: Long) {
         _selectedIds.update { current ->
             if (id in current) current - id else current + id
         }
     }
 
+    /** Henter programantallet først, så dialogen viser det fra første billede (som editoren). */
     fun requestDelete(exerciseId: Long) {
-        _deleteConfirmId.value = exerciseId
+        viewModelScope.launch {
+            val count = try {
+                exerciseRepository.getExerciseUsageCount(exerciseId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ExerciseLibrary", "Failed to check programs", e)
+                _errorMessage.value = "Failed to check programs: ${e.message}"
+                return@launch
+            }
+            val name = _libraryData.value.exercises
+                .firstOrNull { it.exercise.id == exerciseId }?.exercise?.name.orEmpty()
+            _deleteRequest.value = LibraryDeleteRequest(exerciseId, name, count)
+        }
     }
 
     fun confirmDelete() {
-        val id = _deleteConfirmId.value ?: return
-        _deleteConfirmId.value = null
+        val request = _deleteRequest.value ?: return
+        _deleteRequest.value = null
         viewModelScope.launch {
-            exerciseRepository.softDeleteExercise(id)
+            try {
+                exerciseRepository.softDeleteExercise(request.id)
+                _deletedExercise.value = request
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ExerciseLibrary", "Failed to delete exercise", e)
+                _errorMessage.value = "Failed to delete: ${e.message}"
+            }
             loadExercises()
         }
     }
 
     fun cancelDelete() {
-        _deleteConfirmId.value = null
+        _deleteRequest.value = null
+    }
+
+    /** Fortryder den sidste sletning; rækken, historikken og programpladserne er bevaret. */
+    fun undoDelete() {
+        val request = _deletedExercise.value ?: return
+        _deletedExercise.value = null
+        viewModelScope.launch {
+            try {
+                exerciseRepository.restoreExercise(request.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("ExerciseLibrary", "Failed to restore exercise", e)
+                _errorMessage.value = "Failed to undo: ${e.message}"
+            }
+            loadExercises()
+        }
+    }
+
+    fun consumeDeleted() {
+        _deletedExercise.value = null
+    }
+
+    fun consumeError() {
+        _errorMessage.value = null
     }
 
     fun onSearchQueryChanged(query: String) {

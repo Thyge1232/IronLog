@@ -229,7 +229,9 @@ class ExerciseLibrarySemanticsTest {
         every { viewModel.selectionMode } returns MutableStateFlow(false)
         every { viewModel.searchQuery } returns MutableStateFlow("")
         every { viewModel.activeBrandPickerGroup } returns MutableStateFlow(brandPickerGroup)
-        every { viewModel.deleteConfirmId } returns MutableStateFlow<Long?>(null)
+        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
 
         compose.setContent {
             IronLogTheme {
@@ -251,6 +253,52 @@ class ExerciseLibrarySemanticsTest {
     }
 
     @Test
+    fun `a partly selected brand group exposes its count as state description`() {
+        val group = ExerciseListItem.VariantGroup(
+            groupKey = "Chest Press|MACHINE",
+            name = "Chest Press",
+            equipment = EquipmentType.MACHINE,
+            variants = listOf(
+                meta(id = 5L, name = "Chest Press", equipment = EquipmentType.MACHINE, brand = "CYBEX"),
+                meta(id = 6L, name = "Chest Press", equipment = EquipmentType.MACHINE, brand = "TECHNOGYM")
+            )
+        )
+        val viewModel = mockk<ExerciseLibraryViewModel>(relaxed = true)
+        every { viewModel.uiState } returns MutableStateFlow(
+            ExerciseLibraryUiState(
+                isLoading = false,
+                groupedExercises = linkedMapOf(MuscleGroup.CHEST to listOf(group))
+            )
+        )
+        every { viewModel.selectedIds } returns MutableStateFlow(setOf(5L))
+        every { viewModel.selectionMode } returns MutableStateFlow(true)
+        every { viewModel.searchQuery } returns MutableStateFlow("")
+        every { viewModel.activeBrandPickerGroup } returns MutableStateFlow<ExerciseListItem.VariantGroup?>(null)
+        every { viewModel.deleteRequest } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.deletedExercise } returns MutableStateFlow<LibraryDeleteRequest?>(null)
+        every { viewModel.errorMessage } returns MutableStateFlow<String?>(null)
+
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ExerciseLibraryScreen(
+                        onBack = {},
+                        onExerciseClick = {},
+                        onBatchAdd = {},
+                        onAddExerciseClick = {},
+                        onEditExerciseClick = {},
+                        viewModel = viewModel
+                    )
+                }
+            }
+        }
+
+        compose.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "1 of 2 selected")
+        ).assertExists()
+    }
+
+    @Test
     fun `returning from a save shows a saved snackbar`() {
         renderLibrary(
             ExerciseLibraryUiState(
@@ -264,6 +312,20 @@ class ExerciseLibrarySemanticsTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("Incline Smith Press saved").assertExists()
+    }
+
+    @Test
+    fun `resume keeps the pending create mark when a saved result came back`() {
+        val viewModel = renderLibrary(ExerciseLibraryUiState(isLoading = false), savedExerciseName = "Leg Press")
+        compose.waitForIdle()
+        verify(exactly = 0) { viewModel.cancelPendingCreate() }
+    }
+
+    @Test
+    fun `resume clears the pending create mark when no saved result came back`() {
+        val viewModel = renderLibrary(ExerciseLibraryUiState(isLoading = false))
+        compose.waitForIdle()
+        verify(atLeast = 1) { viewModel.cancelPendingCreate() }
     }
 
     @Test

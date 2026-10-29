@@ -125,31 +125,62 @@ class ExerciseLibraryViewModelTest {
     // bibliotekets swap-mode kunne nå — og den mode kunne aldrig blive sand.
 
     @Test
-    fun `requesting delete sets the confirm id, cancel clears it without touching the repository`() {
+    fun `requesting delete loads the program count and name, cancel clears it without touching the repository`() {
+        setUp(listOf(meta(9L, "Squat")))
+        coEvery { exerciseRepository.getExerciseUsageCount(9L) } returns 3
+
         viewModel.requestDelete(9L)
-        assertEquals(9L, viewModel.deleteConfirmId.value)
+        assertEquals(LibraryDeleteRequest(9L, "Squat", 3), viewModel.deleteRequest.value)
 
         viewModel.cancelDelete()
 
-        assertNull(viewModel.deleteConfirmId.value)
+        assertNull(viewModel.deleteRequest.value)
         coVerify(exactly = 0) { exerciseRepository.softDeleteExercise(any()) }
     }
 
     @Test
-    fun `confirming delete calls the repository and clears the confirm id`() {
+    fun `confirming delete soft-deletes, clears the request and offers undo`() {
+        setUp(listOf(meta(9L, "Squat")))
+        coEvery { exerciseRepository.getExerciseUsageCount(9L) } returns 0
         viewModel.requestDelete(9L)
 
         viewModel.confirmDelete()
 
-        assertNull(viewModel.deleteConfirmId.value)
+        assertNull(viewModel.deleteRequest.value)
+        assertEquals(LibraryDeleteRequest(9L, "Squat", 0), viewModel.deletedExercise.value)
         coVerify { exerciseRepository.softDeleteExercise(9L) }
     }
 
     @Test
-    fun `confirming delete with no pending id does nothing`() {
+    fun `undo restores the deleted exercise and clears the undo offer`() {
+        setUp(listOf(meta(9L, "Squat")))
+        coEvery { exerciseRepository.getExerciseUsageCount(9L) } returns 1
+        coEvery { exerciseRepository.restoreExercise(9L) } just Runs
+        viewModel.requestDelete(9L)
+        viewModel.confirmDelete()
+
+        viewModel.undoDelete()
+
+        coVerify { exerciseRepository.restoreExercise(9L) }
+        assertNull(viewModel.deletedExercise.value)
+    }
+
+    @Test
+    fun `a failing program count opens no dialog and reports an error`() {
+        coEvery { exerciseRepository.getExerciseUsageCount(9L) } throws IllegalStateException("db")
+
+        viewModel.requestDelete(9L)
+
+        assertNull(viewModel.deleteRequest.value)
+        assertEquals("Failed to check programs: db", viewModel.errorMessage.value)
+    }
+
+    @Test
+    fun `confirming delete with no pending request does nothing`() {
         viewModel.confirmDelete()
 
         coVerify(exactly = 0) { exerciseRepository.softDeleteExercise(any()) }
+        assertNull(viewModel.deletedExercise.value)
     }
 
     @Test
@@ -384,6 +415,41 @@ class ExerciseLibraryViewModelTest {
             advanceUntilIdle()
 
             assertEquals(setOf(1L, 2L), viewModel.selectedIds.value)
+        }
+
+    @Test
+    fun `a cancelled create does not select the next exercise that appears`() =
+        runTest(testDispatcher) {
+            val flow = MutableStateFlow(listOf(meta(1L, "Squat", muscle = MuscleGroup.QUADS)))
+            setUp(emptyList(), exercisesFlow = flow)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+            viewModel.toggleSelectionMode(true)
+
+            viewModel.prepareCreateWhileSelecting()
+            viewModel.cancelPendingCreate()
+            flow.value = flow.value + meta(2L, "Leg Press", muscle = MuscleGroup.QUADS)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.selectedIds.value.isEmpty())
+        }
+
+    @Test
+    fun `a saved create selects the exercise even when its id arrives after resume`() =
+        runTest(testDispatcher) {
+            val flow = MutableStateFlow(listOf(meta(1L, "Squat", muscle = MuscleGroup.QUADS)))
+            setUp(emptyList(), exercisesFlow = flow)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+            viewModel.toggleSelectionMode(true)
+
+            // Skærmen kalder ikke cancelPendingCreate, når editoren sendte saved_exercise_name tilbage.
+            viewModel.prepareCreateWhileSelecting()
+            advanceUntilIdle()
+            flow.value = flow.value + meta(2L, "Leg Press", muscle = MuscleGroup.QUADS)
+            advanceUntilIdle()
+
+            assertEquals(setOf(2L), viewModel.selectedIds.value)
         }
 
     @Test

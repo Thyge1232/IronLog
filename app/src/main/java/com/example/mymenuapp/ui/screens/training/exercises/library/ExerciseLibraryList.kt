@@ -39,6 +39,8 @@ import com.example.mymenuapp.ui.components.IronLogGroupHeader
 import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.padding
 import kotlin.math.roundToInt
 import com.composables.icons.lucide.ChevronRight
@@ -374,7 +376,14 @@ private fun FlatVariantGroupRow(
             onClick = onClick,
             supportingText = subtitle,
             role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .semantics {
+                    // Delvist valg læses højt; selected alene siger kun "ikke valgt".
+                    if (selectedCount in 1 until group.variants.size) {
+                        stateDescription = "$selectedCount of ${group.variants.size} selected"
+                    }
+                }
         ) { SelectableRowTitle(group.name, isFavorite) }
         return
     }
