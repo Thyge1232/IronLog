@@ -210,8 +210,7 @@ fun QuickExercisePickerSheet(
                     IronLogFilterChip(
                         selected = pagerState.currentPage == 0,
                         onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
-                        label = { Text("All") },
-                        minHeight = 40.dp
+                        label = { Text("All") }
                     )
                     tabs.forEachIndexed { index, muscleGroup ->
                         val isSelected = pagerState.currentPage == index + 1
@@ -224,8 +223,7 @@ fun QuickExercisePickerSheet(
                                     pagerState.animateScrollToPage(index + 1)
                                 }
                             },
-                            label = { Text(label) },
-                            minHeight = 40.dp
+                            label = { Text(label) }
                         )
                     }
                 }
@@ -269,8 +267,7 @@ fun QuickExercisePickerSheet(
                         IronLogFilterChip(
                             selected = selectedEquipment == null,
                             onClick = { selectedEquipment = null },
-                            label = { Text("All") },
-                            minHeight = 40.dp
+                            label = { Text("All") }
                         )
                         availableEquipment.forEach { equip ->
                             IronLogFilterChip(
@@ -279,8 +276,7 @@ fun QuickExercisePickerSheet(
                                     selectedEquipment =
                                         if (selectedEquipment == equip) null else equip
                                 },
-                                label = { Text(equip.displayLabel()) },
-                                minHeight = 40.dp
+                                label = { Text(equip.displayLabel()) }
                             )
                         }
                     }
