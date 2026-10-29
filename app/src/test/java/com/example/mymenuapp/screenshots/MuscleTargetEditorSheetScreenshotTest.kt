@@ -86,4 +86,20 @@ class MuscleTargetEditorSheetScreenshotTest {
 
         captureScreenRoboImage("src/test/screenshots/muscle-target-20-large-font-dark.png")
     }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `muscle target title and subtitle at 1_3 font light`() {
+        show(dark = false, chestBaseline = 20)
+
+        captureScreenRoboImage("src/test/screenshots/muscle-target-title-subtitle-1-3-light.png")
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `muscle target title and subtitle at 1_3 font dark`() {
+        show(dark = true, chestBaseline = 20)
+
+        captureScreenRoboImage("src/test/screenshots/muscle-target-title-subtitle-1-3-dark.png")
+    }
 }

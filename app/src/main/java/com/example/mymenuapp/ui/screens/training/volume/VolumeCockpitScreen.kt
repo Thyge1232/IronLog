@@ -350,7 +350,7 @@ private fun CycleBlockCard(
                 modifier = Modifier.weight(1f)
             )
             StatColumn(
-                label = "Block ×",
+                label = "Volume ×",
                 value = formatMultiplier(s.week.multiplier),
                 modifier = Modifier.weight(1f)
             )
@@ -585,20 +585,6 @@ private fun InBandLine(s: VolumeCockpitViewModel.CockpitState) {
                 text = inBandSummary(s.inBandCount),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else if (s.hasTargets) {
-            val warnPalette = signalPalette(SignalRole.WARNING)
-            Icon(
-                imageVector = Icons.Default.Warning,
-                contentDescription = null,
-                tint = warnPalette.onTint,
-                modifier = Modifier.size(16.dp)
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = inBandSummary(0),
-                style = MaterialTheme.typography.labelSmall,
-                color = warnPalette.onTint
             )
         } else {
             Text(

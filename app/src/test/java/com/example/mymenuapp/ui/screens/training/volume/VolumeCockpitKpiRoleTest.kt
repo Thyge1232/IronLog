@@ -32,8 +32,8 @@ class VolumeCockpitKpiRoleTest {
 
     @Test
     fun `the week line uses the week-to-week delta`() {
-        assertEquals("same as week 1", weekOneDeltaLabel(0))
-        assertEquals("+5 sets vs week 1", weekOneDeltaLabel(5))
-        assertEquals("−3 sets vs week 1", weekOneDeltaLabel(-3))
+        assertEquals("same as week 1", weekOneDeltaLabel(0))
+        assertEquals("+5 sets vs week 1", weekOneDeltaLabel(5))
+        assertEquals("−3 sets vs week 1", weekOneDeltaLabel(-3))
     }
 }

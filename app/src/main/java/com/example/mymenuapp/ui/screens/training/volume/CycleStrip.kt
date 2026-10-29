@@ -210,7 +210,7 @@ fun CycleStrip(
                 border = BorderStroke(1.dp, CardHairline)
             ) {
                 Text(
-                    text = cycleStatusLabel(selectedWeek, selectedIndex + 1, cycle.size, compact = compactLabel),
+                    text = cycleStatusLabel(selectedWeek, compact = compactLabel),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
@@ -243,11 +243,9 @@ private fun indexForX(x: Float, width: Int, n: Int): Int =
 
 internal const val LARGE_CYCLE_LABEL_SCALE = 1.3f
 
-/** Ét ugeformat i hele cockpittet: blok, uge i blok og cyklusnummer. */
+/** Ét ugeformat i hele cockpittet: blok og uge i blok. */
 internal fun cycleStatusLabel(
     week: CycleWeek,
-    cycleNumber: Int,
-    cycleLength: Int,
     compact: Boolean
 ): String {
     val block = if (compact) week.block.stripCode else week.block.displayName
@@ -256,8 +254,7 @@ internal fun cycleStatusLabel(
     } else {
         "Week ${week.weekInBlock}/${week.block.maxWeeks}"
     }
-    val cycleTag = if (compact) "C$cycleNumber/$cycleLength" else "Cycle $cycleNumber/$cycleLength"
-    return "$block · $weekTag · $cycleTag"
+    return "$block · $weekTag"
 }
 
 internal fun cycleWeekDescription(week: CycleWeek, cycleNumber: Int, cycleLength: Int): String =

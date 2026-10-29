@@ -51,7 +51,6 @@ import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -267,48 +266,14 @@ internal fun KpiDashboard(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    text = "Block Status",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = week.block.displayName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "Week\u00A0${week.weekInBlock}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-                Text(
-                    text = "RPE\u00A0${formatRpe(week.baseRpe)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-                if (week.block == BlockType.PEAK || week.block == BlockType.DELOAD) {
-                    Spacer(Modifier.height(8.dp))
-                    BlockPhaseBadge(label = if (week.block == BlockType.PEAK) "Taper" else "Deload")
-                }
-            }
-        }
-
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
                     text = "Planned / target",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (week.block == BlockType.PEAK || week.block == BlockType.DELOAD) {
+                    Spacer(Modifier.height(4.dp))
+                    BlockPhaseBadge(label = if (week.block == BlockType.PEAK) "Taper" else "Deload")
+                }
                 Spacer(Modifier.height(4.dp))
                 if (hasTargets && totalTargets > 0) {
                     Row(
@@ -404,7 +369,7 @@ internal fun kpiTargetDeltaLabel(diff: Int): String = when {
 
 /** Uge-til-uge-deltaet fra `DeltaLine.setDelta`; week 1-tallet alene var hypotetisk. */
 internal fun weekOneDeltaLabel(setDelta: Int): String = when {
-    setDelta == 0 -> "same as week 1"
-    setDelta > 0 -> "+$setDelta sets vs week 1"
-    else -> "−${-setDelta} sets vs week 1"
+    setDelta == 0 -> "same as week 1"
+    setDelta > 0 -> "+$setDelta sets vs week 1"
+    else -> "−${-setDelta} sets vs week 1"
 }
