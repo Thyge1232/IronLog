@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.analytics
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -94,7 +95,8 @@ internal fun KeyLiftPickerSheet(
                     state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f)
+                        .weight(1f, fill = false)
+                        .heightIn(max = 480.dp)
                         .scrollAwareFadeEdgesVertical(
                             color = SheetContainer,
                             canScrollUp = listState.canScrollBackward,

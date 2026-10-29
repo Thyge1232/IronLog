@@ -706,4 +706,74 @@ class AnalyticsViewModelTest {
 
         assertEquals(2, vm.uiState.value.hardSets)
     }
+
+    @Test
+    fun `picker offers the whole library with logged lifts first and flags history`() {
+        coEvery { analyticsRepository.getAllUsedExerciseIds() } returns listOf(2L)
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            com.example.mymenuapp.data.models.Exercise(id = 2L, name = "Squat")
+        )
+        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns listOf(
+            com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta(
+                com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Arnold Press"), null, null
+            ),
+            com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta(
+                com.example.mymenuapp.data.models.Exercise(id = 2L, name = "Squat"), null, null
+            ),
+            com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta(
+                com.example.mymenuapp.data.models.Exercise(id = 3L, name = "Gone", isDeleted = true), null, null
+            )
+        )
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+        dispatcher.scheduler.advanceTimeBy(301)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(listOf("Squat", "Arnold Press"), vm.uiState.value.availableExercises.map { it.name })
+        assertTrue(vm.uiState.value.availableExercises.first().hasHistory)
+        assertTrue(vm.uiState.value.hasHistory)
+    }
+
+    @Test
+    fun `an empty library reports no history`() {
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(vm.uiState.value.hasHistory)
+    }
+
+    @Test
+    fun `opening an exercise fills the sheet from its history and closing clears it`() {
+        coEvery { analyticsRepository.getRawPrSetsForExercises(listOf(1L)) } returns listOf(
+            RawPrSet(1L, "Bench Press", 100.0, 5, 8f, today.minusDays(2))
+        )
+
+        val vm = createVm()
+        vm.openExerciseDetail(1L, "Bench Press")
+        dispatcher.scheduler.runCurrent()
+
+        val detail = vm.uiState.value.exerciseDetail!!
+        assertFalse(detail.isLoading)
+        assertEquals(today.minusDays(2), detail.lastDate)
+        assertEquals(1, detail.e1rmSeries.size)
+
+        vm.dismissExerciseDetail()
+        assertNull(vm.uiState.value.exerciseDetail)
+    }
+
+    @Test
+    fun `saving a weigh-in leaves a confirmation that can be consumed`() {
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+        vm.openBodyweightSheet()
+        dispatcher.scheduler.runCurrent()
+
+        vm.logBodyweight(81.0)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals("Logged 81.0 kg", vm.uiState.value.bodyweightConfirmation)
+        vm.consumeBodyweightConfirmation()
+        assertNull(vm.uiState.value.bodyweightConfirmation)
+    }
 }

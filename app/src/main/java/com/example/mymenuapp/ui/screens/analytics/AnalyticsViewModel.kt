@@ -102,6 +102,12 @@ data class AnalyticsUiState(
     val isKeyLiftPickerVisible: Boolean = false,
     val pinnedKeyLiftIds: Set<Long> = emptySet(),
     val bodyweightSheet: BodyweightSheetState? = null,
+    /** Any logged set at all, in any period: separates "no history" from "nothing in this period". */
+    val hasHistory: Boolean = false,
+    /** Bundark for én øvelse (#92f); null når det er lukket. */
+    val exerciseDetail: ExerciseDetailState? = null,
+    /** One-shot text for a snackbar after a weigh-in is saved; the screen clears it once shown. */
+    val bodyweightConfirmation: String? = null,
     // PR-07. Whole result, not extracted counts: a count beside its series is rule 12's trap.
     val relativeStrength: RelativeStrengthTrend = RelativeStrengthTrend()
 )
@@ -121,11 +127,12 @@ data class ExerciseOption(
     val name: String,
     val sessionCount: Int = 0,
     val equipment: String? = null,
-    val brand: String? = null
+    val brand: String? = null,
+    /** Logged at least once, ever; sorts logged lifts above untouched library entries. */
+    val hasHistory: Boolean = false
 )
 
 sealed class AnalyticsEvent {
-    data class SelectExercise(val exerciseId: Long) : AnalyticsEvent()
     data class SelectPeriod(val period: ChartPeriod) : AnalyticsEvent()
 }
 
@@ -367,16 +374,21 @@ class AnalyticsViewModel @Inject constructor(
     private fun loadAvailableExercises() {
         viewModelScope.launch {
             try {
-                val usedIds = analyticsRepository.getAllUsedExerciseIds()
-                val exercises = if (usedIds.isEmpty()) emptyList()
-                else exerciseRepository.getExercisesByIds(usedIds.toSet())
+                val usedIds = analyticsRepository.getAllUsedExerciseIds().toSet()
+                val used = if (usedIds.isEmpty()) emptyList()
+                else exerciseRepository.getExercisesByIds(usedIds)
+                // The picker offers the whole library; logged lifts sort first (UX-005b).
+                val library = exerciseRepository.getAllExercisesWithPerformance()
+                    .map { it.exercise }
+                    .filter { !it.isDeleted }
 
-                _allExercises.value = exercises.map { ex ->
+                _allExercises.value = (used + library).distinctBy { it.id }.map { ex ->
                     ExerciseOption(
-                        id = ex.id, name = ex.name, equipment = ex.equipment?.name, brand = ex.brand
+                        id = ex.id, name = ex.name, equipment = ex.equipment?.name, brand = ex.brand,
+                        hasHistory = ex.id in usedIds
                     )
                 }.sortedBy { it.name }
-                _uiState.update { it.copy(loadFailed = false) }
+                _uiState.update { it.copy(loadFailed = false, hasHistory = usedIds.isNotEmpty()) }
                 clearLoadingWhenStatsEmitted()
             } catch (e: Exception) {
                 Log.e("Analytics", "Failed to load exercises", e)
@@ -456,7 +468,8 @@ class AnalyticsViewModel @Inject constructor(
                 // so the tail of untrained exercises is alphabetical rather than in whatever
                 // order the library query returned.
                 val enriched = all.map { it.copy(sessionCount = freqMap[it.id] ?: 0) }
-                    .sortedWith(compareByDescending<ExerciseOption> { it.sessionCount }.thenBy { it.name })
+                    .sortedWith(compareByDescending<ExerciseOption> { it.sessionCount }
+                        .thenByDescending { it.hasHistory }.thenBy { it.name })
 
                 val current = _selectedExercise.value
                 val newSelection = current?.takeIf { id -> enriched.any { it.id == id } }
@@ -471,9 +484,6 @@ class AnalyticsViewModel @Inject constructor(
 
     fun onEvent(event: AnalyticsEvent) {
         when (event) {
-            is AnalyticsEvent.SelectExercise -> {
-                _selectedExercise.value = event.exerciseId
-            }
             is AnalyticsEvent.SelectPeriod -> {
                 if (event.period == _selectedPeriod.value) return
                 _uiState.update { it.copy(selectedPeriod = event.period, isLoading = true) }
@@ -550,8 +560,48 @@ class AnalyticsViewModel @Inject constructor(
         if (sheet.isResolving || sheet.date.isAfter(today())) return
         viewModelScope.launch(ioDispatcher) {
             analyticsRepository.logBodyweight(sheet.date, weightKg)
-            _uiState.update { it.copy(bodyweightSheet = null) }
+            _uiState.update {
+                it.copy(
+                    bodyweightSheet = null,
+                    bodyweightConfirmation = bodyweightConfirmationText(sheet.date, it.today, weightKg)
+                )
+            }
         }
+    }
+
+    fun consumeBodyweightConfirmation() {
+        _uiState.update { it.copy(bodyweightConfirmation = null) }
+    }
+
+    /** Opens the per-exercise sheet at once with the name, then fills it from the full set history. */
+    fun openExerciseDetail(exerciseId: Long, exerciseName: String) {
+        _uiState.update { it.copy(exerciseDetail = ExerciseDetailState(exerciseId, exerciseName)) }
+        viewModelScope.launch(ioDispatcher) {
+            val detail = try {
+                val sets = analyticsRepository.getRawPrSetsForExercises(listOf(exerciseId))
+                val program = trainingProgramRepository.getActiveProgramFlow().first()
+                val slot = program?.let {
+                    trainingProgramRepository.getDaysWithSlotsForProgram(it.id).first()
+                        .flatMap { day -> day.slots }
+                        .firstOrNull { s -> s.exerciseId == exerciseId }
+                }
+                buildExerciseDetail(
+                    exerciseId, exerciseName, sets, windowStart(_selectedPeriod.value), slot
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Analytics", "Failed to load exercise detail", e)
+                ExerciseDetailState(exerciseId, exerciseName, isLoading = false)
+            }
+            _uiState.update { s ->
+                if (s.exerciseDetail?.exerciseId == exerciseId) s.copy(exerciseDetail = detail) else s
+            }
+        }
+    }
+
+    fun dismissExerciseDetail() {
+        _uiState.update { it.copy(exerciseDetail = null) }
     }
 
     private fun clearLoadingWhenStatsEmitted() {

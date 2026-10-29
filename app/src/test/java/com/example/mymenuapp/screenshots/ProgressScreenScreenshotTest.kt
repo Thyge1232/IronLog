@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,6 +24,10 @@ import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsUiState
 import com.example.mymenuapp.ui.screens.analytics.BodyweightSheetState
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
+import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSet
+import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSheet
+import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailState
+import com.example.mymenuapp.ui.screens.analytics.ExerciseNextTarget
 import com.example.mymenuapp.ui.screens.analytics.ExerciseOption
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftE1rmTrend
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftPickerSheet
@@ -577,5 +582,89 @@ class ProgressScreenScreenshotTest {
             .performClick()
 
         assertTrue("the visible Edit button must open the key-lift picker", pickerRequested)
+    }
+
+    private val detail = ExerciseDetailState(
+        exerciseId = 1L,
+        exerciseName = "Bench Press",
+        isLoading = false,
+        lastDate = today.minusDays(4),
+        lastSets = listOf(
+            ExerciseDetailSet(100.0, 8, 8f),
+            ExerciseDetailSet(100.0, 7, 9f)
+        ),
+        e1rmSeries = listOf(121f, 122f, 124f, 125f),
+        nextTarget = ExerciseNextTarget(102.5, 6, 8f)
+    )
+
+    @Test
+    fun `exercise detail sheet light`() =
+        captureSheet("progress-exercise-detail-light", dark = false) {
+            ExerciseDetailSheet(detail = detail, weeks = 12, onDismiss = {})
+        }
+
+    @Test
+    fun `exercise detail sheet dark`() =
+        captureSheet("progress-exercise-detail-dark", dark = true) {
+            ExerciseDetailSheet(detail = detail, weeks = 12, onDismiss = {})
+        }
+
+    @Test
+    fun `exercise detail sheet empty states say what is missing`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ExerciseDetailSheet(
+                    detail = ExerciseDetailState(1L, "Bench Press", isLoading = false),
+                    weeks = 12,
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.onNodeWithText("No sets logged yet").assertExists()
+        compose.onNodeWithText("No e1RM in this period").assertExists()
+        compose.onNodeWithText("Not in your active program").assertExists()
+    }
+
+    @Test
+    fun `tapping a key lift or a record row opens its detail sheet`() {
+        val opened = mutableListOf<Pair<Long, String>>()
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = uiState,
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _ -> },
+                    onOpenExerciseDetail = { id, name -> opened += id to name }
+                )
+            }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
+        compose.onNodeWithText("Deadlift").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Barbell Row"))
+        compose.onNodeWithText("Barbell Row").performClick()
+
+        assertEquals(listOf(3L to "Deadlift", 4L to "Barbell Row"), opened)
+    }
+
+    @Test
+    fun `history without sets in the period says so instead of no progress yet`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(emptyState.copy(hasHistory = true)) }
+        }
+        compose.onNodeWithText("Nothing in this period").assertExists()
+        compose.onNodeWithText("No progress yet").assertDoesNotExist()
+    }
+
+    @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.5f)
+    @Test
+    fun `kpi tiles stack at fontScale 1_5`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) { Content(uiState) }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Hard sets"))
+        val sessions = compose.onNodeWithText("Sessions").fetchSemanticsNode().boundsInRoot
+        val hard = compose.onNodeWithText("Hard sets").fetchSemanticsNode().boundsInRoot
+        assertTrue("tiles must sit above each other, not side by side", hard.top >= sessions.bottom)
+        compose.onNodeWithText("RPE ≥ 7 or unrated", substring = true).assertExists()
     }
 }

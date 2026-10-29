@@ -51,7 +51,7 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-/** Neutral startvægt, når datoen ikke har en vejning; stepperne justerer derfra. */
+/** Startvægt, når hverken datoen eller historikken har en vejning; stepperne justerer derfra. */
 private const val DEFAULT_BODYWEIGHT_KG = 80.0
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,8 +69,8 @@ fun LogBodyweightSheet(
 ) {
     val haptic = LocalHapticFeedback.current
     // A logged value is shown, not replaced by the neutral start; stepping away resets it.
-    var weightKg by rememberSaveable(date, existingKg) {
-        mutableDoubleStateOf(existingKg ?: DEFAULT_BODYWEIGHT_KG)
+    var weightKg by rememberSaveable(date, existingKg, latestKg) {
+        mutableDoubleStateOf(existingKg ?: latestKg ?: DEFAULT_BODYWEIGHT_KG)
     }
     val replacesExisting = existingKg != null && abs(weightKg - existingKg) > 0.049
     val latestSummary = when {
@@ -162,7 +162,9 @@ fun LogBodyweightSheet(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = "Next Day",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                            alpha = if (date.isBefore(today)) 1f else 0.38f
+                        ),
                         modifier = Modifier.size(20.dp)
                     )
                 }

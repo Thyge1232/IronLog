@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -282,6 +283,13 @@ val IronLogRowStatusStyle: TextStyle
 
 val IronLogRowSubtitleStyle: TextStyle
     @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium)
+
+/** Autosize-gulv på [floorDp] uanset fontScale (et sp-gulv vokser og stopper aldrig krympningen); loft [max]. */
+@Composable
+fun ironLogScaleIndependentFloor(floorDp: Float, max: TextUnit): TextUnit {
+    val floor = (floorDp / LocalDensity.current.fontScale).sp
+    return if (floor.value > max.value) max else floor
+}
 
 // Tre funktionelle radietrin: gruppe 16, handling 12, input 8 (DESIGN.md §Spacing & radius).
 val GroupShape = RoundedCornerShape(16.dp)
