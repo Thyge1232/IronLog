@@ -134,4 +134,4 @@ Fravalg: `CompactIndustrialTopBar` (fælles skal, afvist); Cockpit som egen skæ
 - [ÅBEN] KANDIDAT 2026-10-29: "Updated by workout · was N" i SlotEdit kræver ny kolonne (`exercise_slots` gemmer kun aktuel vægt, `ProgramDomain.kt:70`) — migrationsvinduet (L60).
 - [ÅBEN] KANDIDAT 2026-10-29: Biblioteksmærket viser e1RM med 1 decimal (`Formatters.kt:25`), Progress og tavlen hele tal (`ProgressScreen.kt:874`, `C1-Library.dc.html:23`) — samme værdi, forskellig visning (`ExerciseLibraryList.kt:295`).
 - [ÅBEN] KANDIDAT 2026-10-29: `AnalyticsDao.kt:459` binder alle øvelses-id'er i `IN(...)`; > 999 id'er giver `SQLiteException` på API 28-30 (seed 122).
-- [ÅBEN] KANDIDAT 2026-10-29: `AnalyticsViewModel.kt:334` kalder analytics i `collect` uden fejlfang (samme mønster som rettet i biblioteket).
+- [LUKKET 2026-10-29 — catch i flatMapLatest, Orkestratoren] KANDIDAT 2026-10-29: `AnalyticsViewModel.kt:334` kalder analytics i `collect` uden fejlfang (samme mønster som rettet i biblioteket).
