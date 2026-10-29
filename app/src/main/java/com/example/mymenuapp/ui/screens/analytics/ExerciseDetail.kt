@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.domain.OneRMCalculator
@@ -58,4 +59,17 @@ internal fun buildExerciseDetail(
 internal fun bodyweightConfirmationText(date: LocalDate, today: LocalDate, weightKg: Double): String {
     val weight = formatComputedKg(weightKg)
     return if (date == today) "Logged $weight kg" else "Logged $weight kg for ${date.dayOfMonth}/${date.monthValue}"
+}
+
+/** The slot for [exerciseId] on the first day, counting from the next day in the rotation and
+ *  wrapping round, that trains it; null when no non-rest day does. */
+internal fun nextRotationSlot(
+    days: List<ProgramDao.WorkoutDayWithSlots>,
+    nextDayId: Long?,
+    exerciseId: Long
+): ExerciseSlot? {
+    val ordered = days.filterNot { it.day.isRestDay }.sortedBy { it.day.orderIndex }
+    val start = ordered.indexOfFirst { it.day.id == nextDayId }.coerceAtLeast(0)
+    return (ordered.drop(start) + ordered.take(start))
+        .firstNotNullOfOrNull { d -> d.slots.firstOrNull { it.exerciseId == exerciseId } }
 }

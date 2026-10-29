@@ -70,13 +70,13 @@ import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.components.EmptyStateCompact
-import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogScreenHeader
 import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import com.example.mymenuapp.ui.components.PeriodChips
 import com.example.mymenuapp.ui.components.ProgressSkeleton
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatRpe
@@ -186,8 +186,10 @@ internal fun ProgressContent(
                     .padding(innerPadding)
             ) {
                 PeriodChips(
+                    items = ChartPeriod.entries,
                     selected = uiState.selectedPeriod,
                     onSelect = onSelectPeriod,
+                    label = { it.label },
                     modifier = Modifier.padding(horizontal = ScreenPadding)
                 )
                 if (uiState.loadFailed) {
@@ -244,8 +246,10 @@ internal fun ProgressContent(
             ) {
                 item {
                     PeriodChips(
+                        items = ChartPeriod.entries,
                         selected = uiState.selectedPeriod,
-                        onSelect = onSelectPeriod
+                        onSelect = onSelectPeriod,
+                        label = { it.label }
                     )
                 }
                 if (uiState.isLoading) {
@@ -295,7 +299,7 @@ internal fun ProgressContent(
                 }
                 item {
                     CoachCta(
-                        weeks = uiState.selectedPeriod.weeks,
+                        period = uiState.selectedPeriod,
                         exerciseIds = uiState.keyLifts.map { it.exerciseId },
                         onNavigateToAiExport = onNavigateToAiExport
                     )
@@ -352,30 +356,6 @@ private fun ProgressSettingsMenu(onOpenSettings: () -> Unit) {
                     showMenu = false
                     onOpenSettings()
                 }
-            )
-        }
-    }
-}
-
-@Composable
-private fun PeriodChips(
-    selected: ChartPeriod,
-    onSelect: (ChartPeriod) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        ChartPeriod.entries.forEach { period ->
-            IronLogFilterChip(
-                selected = period == selected,
-                onClick = { onSelect(period) },
-                minHeight = SecondaryActionHeight,
-                // Fluebenet tager 26dp og klippede "12W" ved fontScale 1,3; valget bæres af flade, kant og fed skrift.
-                showSelectedCheck = false,
-                modifier = Modifier.weight(1f),
-                label = { Text(text = period.label, maxLines = 1) }
             )
         }
     }
@@ -889,14 +869,22 @@ private fun KpiTile(
     }
 }
 
+/** The button names the chip the lifter picked, so "6M" never reads as "26 weeks". */
+internal fun coachCtaLabel(period: ChartPeriod): String = when (period) {
+    ChartPeriod.LAST_4_WEEKS -> "Ask the coach about the last 4 weeks"
+    ChartPeriod.LAST_12_WEEKS -> "Ask the coach about the last 12 weeks"
+    ChartPeriod.LAST_6_MONTHS -> "Ask the coach about the last 6 months"
+    ChartPeriod.LAST_YEAR -> "Ask the coach about the last year"
+}
+
 @Composable
 private fun CoachCta(
-    weeks: Int,
+    period: ChartPeriod,
     exerciseIds: List<Long>,
     onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit
 ) {
     IronLogPrimaryButton(
-        onClick = { onNavigateToAiExport(weeks, exerciseIds) },
+        onClick = { onNavigateToAiExport(period.weeks, exerciseIds) },
         modifier = Modifier.fillMaxWidth(),
         height = SecondaryActionHeight,
         shape = PillShape,
@@ -906,7 +894,7 @@ private fun CoachCta(
         )
     ) {
         Text(
-            text = "Ask the coach about these $weeks weeks",
+            text = coachCtaLabel(period),
             style = MaterialTheme.typography.labelLarge,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis

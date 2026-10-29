@@ -7,6 +7,7 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
@@ -50,6 +51,7 @@ class AnalyticsViewModelTest {
 
     private val analyticsRepository = mockk<AnalyticsRepository>(relaxed = true)
     private val workoutRepository = mockk<WorkoutRepository>(relaxed = true)
+    private val loggingRepository = mockk<LoggingRepository>(relaxed = true)
     private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
     private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
     private val userPreferencesRepository = mockk<UserPreferencesRepository>(relaxed = true)
@@ -82,6 +84,7 @@ class AnalyticsViewModelTest {
     private fun createVm() = AnalyticsViewModel(
         analyticsRepository = analyticsRepository,
         workoutRepository = workoutRepository,
+        loggingRepository = loggingRepository,
         exerciseRepository = exerciseRepository,
         trainingProgramRepository = trainingProgramRepository,
         userPreferencesRepository = userPreferencesRepository,

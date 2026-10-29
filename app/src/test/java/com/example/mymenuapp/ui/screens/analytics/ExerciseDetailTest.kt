@@ -1,7 +1,9 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -77,5 +79,34 @@ class ExerciseDetailTest {
     fun `weigh-in confirmation names the day only when it is not today`() {
         assertEquals("Logged 81.0 kg", bodyweightConfirmationText(today, today, 81.0))
         assertEquals("Logged 81.0 kg for 19/10", bodyweightConfirmationText(today.minusDays(1), today, 81.0))
+    }
+
+    private fun day(id: Long, order: Int, vararg weights: Pair<Long, Double>, rest: Boolean = false) =
+        ProgramDao.WorkoutDayWithSlots(
+            WorkoutDayTemplate(id = id, programId = 1L, name = "D$id", orderIndex = order, isRestDay = rest),
+            weights.mapIndexed { i, (ex, w) ->
+                ExerciseSlot(workoutDayId = id, exerciseId = ex, orderIndex = i, targetWeight = w)
+            }
+        )
+
+    @Test
+    fun `next slot is on the next day in the rotation, not the first day that has the lift`() {
+        val days = listOf(day(1, 0, 1L to 100.0), day(2, 1, 2L to 50.0), day(3, 2, 1L to 90.0))
+        assertEquals(90.0, nextRotationSlot(days, nextDayId = 3L, exerciseId = 1L)!!.targetWeight)
+        assertEquals(100.0, nextRotationSlot(days, nextDayId = 1L, exerciseId = 1L)!!.targetWeight)
+    }
+
+    @Test
+    fun `next slot wraps round the rotation and skips rest days`() {
+        val days = listOf(day(1, 0, 1L to 100.0), day(2, 1, 2L to 50.0), day(3, 2, 1L to 90.0, rest = true))
+        assertEquals(100.0, nextRotationSlot(days, nextDayId = 2L, exerciseId = 1L)!!.targetWeight)
+        assertNull(nextRotationSlot(days, nextDayId = 1L, exerciseId = 9L))
+        assertEquals(100.0, nextRotationSlot(days, nextDayId = null, exerciseId = 1L)!!.targetWeight)
+    }
+
+    @Test
+    fun `coach button names the chosen period`() {
+        assertEquals("Ask the coach about the last 6 months", coachCtaLabel(ChartPeriod.LAST_6_MONTHS))
+        assertEquals("Ask the coach about the last year", coachCtaLabel(ChartPeriod.LAST_YEAR))
     }
 }
