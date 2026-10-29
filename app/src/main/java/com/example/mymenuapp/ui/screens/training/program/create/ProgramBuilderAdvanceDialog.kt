@@ -61,9 +61,15 @@ private fun advanceBody(current: ProgramPeriodization): String {
     } else {
         "week ${current.nextWeekInBlock}"
     }
+    val verb = when {
+        next.volumeMultiplier > current.weekConfig.volumeMultiplier -> "rise"
+        next.volumeMultiplier < current.weekConfig.volumeMultiplier -> "drop"
+        else -> "stay"
+    }
     return "${current.blockType.displayName} week ${current.weekInBlock} → $nextWeek. Only exercises on the " +
-        "block scheme change: volume ×${formatMultiplier(current.weekConfig.volumeMultiplier)} → " +
-        "×${formatMultiplier(next.volumeMultiplier)}, top-set RPE ${formatRpe(current.weekConfig.baseRpe)} → " +
+        "block scheme change. Targets $verb ×${formatMultiplier(current.weekConfig.volumeMultiplier)} → " +
+        "×${formatMultiplier(next.volumeMultiplier)}. Your sets don't change. " +
+        "Top-set RPE ${formatRpe(current.weekConfig.baseRpe)} → " +
         "${formatRpe(next.baseRpe)}, $backoffs. HIT, straight sets, manual, custom and double " +
         "progression keep their own scheme."
 }

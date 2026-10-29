@@ -289,7 +289,7 @@ private fun BlockDefaultCard(
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
                 )
                 Text(
-                    text = "RPE and back-offs change with the week. Weight goes up when the top set hits reps and RPE.",
+                    text = "RPE and back-offs change with the week. Weight goes up when the top set hits reps and RPE. With 1 set you get only the top set, no back-offs.",
                     style = IronLogSheetSubtitle,
                     color = colors.onSurfaceVariant
                 )
@@ -644,7 +644,7 @@ fun ProgramPeriodizationSheet(
                     }
                 }
                 Text(
-                    "Progression is set per exercise, in its row menu.",
+                    "Progression is set per exercise, on its Progression row.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp)
