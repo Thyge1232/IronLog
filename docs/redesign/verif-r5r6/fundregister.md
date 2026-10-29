@@ -287,7 +287,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S15A b1 | IL-126 | `.footerTopEdge()` på ark-footeren | 3 | `IronLogBottomSheet.kt:109-118` | [LUKKET 2026-10-29 — bølge 1] |
 | S17 b1 | IL-141, IL-143, FR-59a, FR-59b, FR-79b, FR-115 | kun test: målte bjælker i `NumpadFitTest`; 3 FK-filtre i round-trip; `log-notes-discard`-golden; `followsBlock` i periodiseringsfixture; animator-skala 0; dayId-fixture | 3 | `NumpadFitTest.kt:80-82`, `BackupRoundTripTest.kt`, `LogStatesScreenshotTest.kt`, `ProgramStatesScreenshotTest.kt:159-164`, ny SetStatusShape-test, `WorkoutRepositoryTest.kt:33` | [LUKKET 2026-10-29 — bølge 1] |
 | S19 (vindue efter bølge 1) | IL-60, IL-134 | "Updated by workout · was N": nullable kolonne på `exercise_slots`, migration 41→42 | 2 | `ProgramDomain.kt:70`, entity, migration, `ProgramBuilderExerciseCard.kt` | [LUKKET 2026-10-29 — vindue S19, migration 41→42] |
-| S18 (orkestrator, `canvas`) | IL-127, IL-128 | tavlerettelser | 3 | canvas | [ÅBEN] S18 (canvas) |
+| S18 (orkestrator, `canvas`) | IL-127, IL-128 | tavlerettelser | 3 | canvas | [LUKKET 2026-10-29 — repo-kopien rettet (w4-canvas, 22 filer, renderet); live-canvas ikke tilgængelig fra kontoen] |
 
 Lukket uden byg fra H6: IL-129, FR-58a/b, FR-79a/c, FR-86a/b/c, FR-91a/b/c (rettet i kode); IL-131 (#88); FR-116 (#94.4); IL-130, FR-108 (telefon, #92d — telefon-planen).
 
