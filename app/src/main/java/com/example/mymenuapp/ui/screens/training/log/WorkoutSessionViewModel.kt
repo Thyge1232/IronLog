@@ -24,6 +24,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
@@ -358,9 +359,30 @@ class WorkoutSessionViewModel @Inject constructor(
         // The bar's preset also sets the persisted default (AC3/AC4), shared with the settings screen.
         viewModelScope.launch { userPrefsRepository.setRestTimerSeconds(seconds) }
         timerManager.startTimer(seconds)
+        val focus = _activeFocusTarget.value
+        val nextSet = focus?.let { target ->
+            _state.value.pageCache[_state.value.currentPageDate]
+                ?.exercises
+                ?.firstOrNull { it.exercise.id == target.exerciseId }
+                ?.let { exercise ->
+                    exercise.sets.firstOrNull { it.setNumber == target.setNumber && !it.isCompleted }
+                        ?.let { exercise to it }
+                }
+        }
         val intent = Intent(context, WorkoutTimerService::class.java).apply {
             action = "ACTION_START"
             putExtra("SECONDS", seconds)
+            nextSet?.let { (exercise, set) ->
+                exercise.template?.name?.let { putExtra(WorkoutTimerService.EXTRA_EXERCISE, it) }
+                putExtra(WorkoutTimerService.EXTRA_SET_NUMBER, set.setNumber)
+                putExtra(
+                    WorkoutTimerService.EXTRA_IS_BACKOFF,
+                    ProgressionEngine.producesBackoffs(exercise.progressionStrategy)
+                )
+                putExtra(WorkoutTimerService.EXTRA_WEIGHT_KG, set.weight)
+                putExtra(WorkoutTimerService.EXTRA_REPS, set.reps)
+                set.rpe?.let { putExtra(WorkoutTimerService.EXTRA_RPE, it) }
+            }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
         else context.startService(intent)
