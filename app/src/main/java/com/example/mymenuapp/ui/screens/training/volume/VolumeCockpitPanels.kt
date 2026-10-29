@@ -43,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.Supplier
@@ -52,6 +51,7 @@ import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.theme.DialogShape
+import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorValue
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetContainer
@@ -290,7 +290,7 @@ internal fun KpiDashboard(
                             softWrap = false,
                             overflow = TextOverflow.Visible,
                             autoSize = TextAutoSize.StepBased(
-                                minFontSize = 14.sp,
+                                minFontSize = IronLogAutoSizeFloorValue,
                                 maxFontSize = IronLogHeroValue.fontSize
                             ),
                             modifier = Modifier.weight(1f, fill = false)
