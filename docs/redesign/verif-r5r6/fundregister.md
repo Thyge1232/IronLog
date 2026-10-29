@@ -302,16 +302,17 @@ Lukket uden byg fra H6: IL-129, FR-58a/b, FR-79a/c, FR-86a/b/c, FR-91a/b/c (rett
 
 | Spor | ID | hvad bygges | fase | filer | status |
 |---|---|---|---|---|---|
-| W4-G1 | K3-01 | "fortryd ugeskift"-event kan leveres igen ved næste åbning | 1 | VM-gruppe Today (`weekAdvancedEvent`) | [ÅBEN] bølge 4 |
-| W4-G1 | K3-02 | rotation midt i survey-gem: resultatet ejes af VM'en, ikke kompositionen | 1 | `PostSessionFlashScreen.kt:157-164`, VM-gruppe Today | [ÅBEN] bølge 4 |
-| W4-G1 | K3-03 | HOLD med uændret vægt viser både "Weight held" og "Held — RPE missing" | 2 | `PostSessionFlashScreen.kt:684,700` | [ÅBEN] bølge 4 |
-| W4-G1 | K3-04 | numpad-advarslen gør pad'en højere end reservationen | 2 | `WorkoutSessionScreen.kt:158`, `WorkoutCalendarScreen.kt:159-180` | [ÅBEN] bølge 4 |
-| W4-G1 | K3-05 | `completedSummary` bruger gammelt format "100×5 @8" | 3 | `WorkoutPageBuilders.kt:23` | [ÅBEN] bølge 4 |
-| W4-G1 | K3-06 | hviletid: én preset-liste og ét tidsformat for kort og timerbar; menuen viser nuværende valg | 3 | `ExerciseGridCard.kt:84`, `ScaffoldBars.kt:199`, VM-gruppe Today | [ÅBEN] bølge 4 |
-| W4-G1 | K3-07 | More options-ikon 20 dp mod Settings 22 dp i Today-baren | 3 | `IronLogScaffold.kt:465` | [ÅBEN] bølge 4 |
+| W4-G1 | K3-01 | "fortryd ugeskift"-event kan leveres igen ved næste åbning | 1 | VM-gruppe Today (`weekAdvancedEvent`) | [LUKKET 2026-10-29 — bølge 4 (w4-g1)] |
+| W4-G1 | K3-02 | rotation midt i survey-gem: resultatet ejes af VM'en, ikke kompositionen | 1 | `PostSessionFlashScreen.kt:157-164`, VM-gruppe Today | [LUKKET 2026-10-29 — bølge 4 (w4-g1)] |
+| W4-G1 | K3-03 | HOLD med uændret vægt viser både "Weight held" og "Held — RPE missing" | 2 | `PostSessionFlashScreen.kt:684,700` | [LUKKET 2026-10-29 — bølge 4 (w4-g1)] |
+| W4-G1 | K3-04 | numpad-advarslen gør pad'en højere end reservationen | 2 | `WorkoutSessionScreen.kt:158`, `WorkoutCalendarScreen.kt:159-180` | [LUKKET 2026-10-29 — bølge 4 (w4-g1)] |
+| W4-G1 | K3-05 | `completedSummary` bruger gammelt format "100×5 @8" | 3 | `WorkoutPageBuilders.kt:23` | [LUKKET 2026-10-29 — bølge 4 (w4-g1)] |
+| W4-G1 | K3-06 | hviletid: én preset-liste og ét tidsformat for kort og timerbar; menuen viser nuværende valg | 3 | `ExerciseGridCard.kt:84`, `ScaffoldBars.kt:199`, VM-gruppe Today | [LUKKET 2026-10-29 — bølge 4 (w4-g1)] |
+| W4-G1 | K3-07 | More options-ikon 20 dp mod Settings 22 dp i Today-baren | 3 | `IronLogScaffold.kt:465` | [LUKKET 2026-10-29 — bølge 4 (w4-g1)] |
 | W4-G2 | K3-08 | `emphasiseDismiss` er død efter DS-007 → fjern flag, kommentar og parameter | 3 | `EditExerciseScreen.kt:141-152`, `IronLogConfirmDialog.kt:43` | [LUKKET 2026-10-29 — bølge 4 (w4-g2)] |
 | W4-G2 | K3-09 | stepperens egen `shapes.medium`/tryktone (DS-007-rest) | 3 | `IndustrialStepper.kt:169,243` | [LUKKET 2026-10-29 — bølge 4 (w4-g2)] |
 | W4-G2 | K3-10 | `today = LocalDate.now()`-default i programbyggeren | 3 | `ProgramBuilderExerciseCard.kt:91`, `ProgramBuilderScreen.kt:265` | [LUKKET 2026-10-29 — bølge 4 (w4-g2)] |
 | W4-G2 | K3-11 | `ScreenHeaderAdoptionTest` filtrerer på titeltekst | 3 | `ScreenHeaderAdoptionTest.kt:80` | [LUKKET 2026-10-29 — bølge 4 (w4-g2)] |
 | W5 | K4-01 | Progress-grafens 6M/1Y bruger `minusWeeks(26/52)`, eksporten `minusMonths(6)`/`minusYears(1)` — ét periodebegreb | 3 | `A/AnalyticsViewModel.kt:162,458` | [ÅBEN] bølge 5 |
 | W5 | K4-02 | `formatRecency` bruger `LocalDate.now()` → `TimeSource` | 3 | `P/TrainingProgramListScreen.kt:100` (+ VM) | [ÅBEN] bølge 5 |
+| W5 | K4-03 | Settings' hviletidsliste bruger fælles `RestTimePresets` og `formatRestTime` | 3 | `settings/SettingsScreen.kt:452` | [ÅBEN] bølge 5 |
