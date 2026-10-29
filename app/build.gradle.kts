@@ -102,7 +102,6 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.haze.materials)
     implementation(libs.icons.lucide)
-    implementation(libs.firebase.ai)
 
     val roomVersion = "2.7.2"
     implementation("androidx.room:room-runtime:$roomVersion")
