@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.CardDefaultBorder
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 
@@ -32,7 +33,7 @@ internal fun IndustrialSectionCard(
     titleStyle: TextStyle = MaterialTheme.typography.titleMedium,
     modifier: Modifier = Modifier,
     containerColor: Color = industrialSectionCardColor(),
-    border: BorderStroke? = null,
+    border: BorderStroke? = CardDefaultBorder,
     onHeaderClick: (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit

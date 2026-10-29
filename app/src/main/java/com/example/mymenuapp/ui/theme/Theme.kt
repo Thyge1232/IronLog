@@ -273,6 +273,15 @@ val IronLogSheetSubtitle: TextStyle
 // TextAutoSize-gulve: faste sp-værdier, der skalerer med fontScale som al anden tekst — rå sp til autoSize hører kun til her.
 val IronLogAutoSizeFloorTitle: TextUnit = 12.sp
 val IronLogAutoSizeFloorMeta: TextUnit = 11.sp
+val IronLogAutoSizeFloorCaption: TextUnit = 10.sp
+val IronLogAutoSizeFloorValue: TextUnit = 14.sp
+
+// 12sp-stilarter til rækkers status og undertekst.
+val IronLogRowStatusStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Normal)
+
+val IronLogRowSubtitleStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium)
 
 // Tre funktionelle radietrin: gruppe 16, handling 12, input 8 (DESIGN.md §Spacing & radius).
 val GroupShape = RoundedCornerShape(16.dp)
@@ -367,6 +376,10 @@ val WarningIndicator: Color
     @Composable get() = warning
 
 
+/** Lyst tema: 1dp hairline sammen med skyggen; mørkt: ingen kant. Standard for IndustrialSectionCard. */
+val CardDefaultBorder: BorderStroke?
+    @Composable get() = if (isDark) null else BorderStroke(1.dp, CardHairline)
+
 /** Kortskygge: kun lyst tema. Se DESIGN.md Elevation. */
 val CardShadowElevation: Dp
     @Composable get() = if (isDark) 0.dp else 2.dp
@@ -409,10 +422,6 @@ fun blockAccent(block: BlockType): Color = when (block) {
     BlockType.PEAK -> MaterialTheme.colorScheme.errorContainer
     BlockType.DELOAD -> MaterialTheme.colorScheme.tertiaryContainer
 }
-
-@Composable
-fun blockAccentContent(): Color = MaterialTheme.colorScheme.onSurface
-
 
 // ═════════════════════════════════════════════════════════════════
 // SEMANTIC ROLES
