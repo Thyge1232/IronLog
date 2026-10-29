@@ -58,7 +58,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,6 +82,7 @@ import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
+import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShape
 import com.example.mymenuapp.ui.theme.CardShadowElevation
@@ -727,8 +727,7 @@ private fun RecordBadge() {
         ) {
             // Badgen er fast 28 dp; "PR" krymper i stedet for at skubbe kanten ud ved stor skrift.
             val maxBadgeSize = MaterialTheme.typography.bodySmall.fontSize
-            val minBadgeSize = (8f / LocalDensity.current.fontScale).sp
-                .let { if (it.value > maxBadgeSize.value) maxBadgeSize else it }
+            val minBadgeSize = ironLogScaleIndependentFloor(8f, maxBadgeSize)
             Text(
                 text = "PR",
                 style = MaterialTheme.typography.bodySmall,
@@ -846,8 +845,7 @@ private fun KpiTile(
             // Eén linje, der krymper i stedet for at klippe: "Bodyweight" blev "Bodywe…" ved 1,3x.
             val maxLabelSize = MaterialTheme.typography.labelMedium.fontSize
             // 10 dp uanset skrifttypeskala: et sp-gulv vokser med skalaen og stoppede aldrig krympningen.
-            val floorSize = (10f / LocalDensity.current.fontScale).sp
-                .let { if (it.value > maxLabelSize.value) maxLabelSize else it }
+            val floorSize = ironLogScaleIndependentFloor(10f, maxLabelSize)
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
