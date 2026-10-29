@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
+import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.data.repository.WorkoutRepository
@@ -145,6 +146,7 @@ private data class SelectionInfo(
 class AnalyticsViewModel @Inject constructor(
     private val analyticsRepository: AnalyticsRepository,
     private val workoutRepository: WorkoutRepository,
+    private val loggingRepository: LoggingRepository,
     private val exerciseRepository: ExerciseRepository,
     private val trainingProgramRepository: TrainingProgramRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
@@ -332,7 +334,7 @@ class AnalyticsViewModel @Inject constructor(
                         topSet = topSet,
                         trend = KeyLiftE1rmTrend(daily),
                         isPr = bestBeforeWindow[id]?.let { before ->
-                            (bestInWindow[id] ?: 0.0) > before
+                            PrCalculator.isNewPr(bestInWindow[id] ?: 0.0, before)
                         } ?: false
                     )
                 }
@@ -581,9 +583,8 @@ class AnalyticsViewModel @Inject constructor(
                 val sets = analyticsRepository.getRawPrSetsForExercises(listOf(exerciseId))
                 val program = trainingProgramRepository.getActiveProgramFlow().first()
                 val slot = program?.let {
-                    trainingProgramRepository.getDaysWithSlotsForProgram(it.id).first()
-                        .flatMap { day -> day.slots }
-                        .firstOrNull { s -> s.exerciseId == exerciseId }
+                    val days = trainingProgramRepository.getDaysWithSlotsForProgram(it.id).first()
+                    nextRotationSlot(days, loggingRepository.getNextScheduledDayId(), exerciseId)
                 }
                 buildExerciseDetail(
                     exerciseId, exerciseName, sets, windowStart(_selectedPeriod.value), slot
