@@ -64,7 +64,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S01A b1 | R5:LOGIC-005, NY-H3-01 | `advanceToNextWeek`: fejl som UI-event (ikke kun `Log.e`) + undo-handling | 1 | `WorkoutSessionViewModel.kt:944-946,735-763` | [LUKKET 2026-10-29 — bølge 1] |
 | S01B b2 (efter S01A, S06) | R6:LOGIC-002 (del) | send dagens åbne pas' sæt til RotationVolumeBar | 1 | `WorkoutSessionViewModel.kt:616` | [LUKKET 2026-10-29 — bølge 2] |
 | S01B b2 | R5:LOGIC-009 (del) | slots med soft-slettet øvelse håndteres i slot-stien | 1 | `LoggingRepository.kt:324,399-403` | [LUKKET 2026-10-29 — bølge 2] |
-| S01B b2 | R5:LOGIC-003c | fjern opdigtet "Plan: 8 reps @8" for scratch-øvelser | 2 | `WorkoutSessionViewModel.kt:1105-1113,1436-1447` | [ÅBEN] bølge 3: addExercisesToWorkout skriver stadig 8@8 |
+| S01B b2 | R5:LOGIC-003c | fjern opdigtet "Plan: 8 reps @8" for scratch-øvelser | 2 | `WorkoutSessionViewModel.kt:1105-1113,1436-1447` | [LUKKET 2026-10-29 — bølge 3 (w3-d): scratch-tilføjelse skriver ingen strategi] |
 | S01B b2 | R5:LOGIC-012 | PROGRESS kræver ≥ targetSets fuldførte, ellers HOLD | 2 | `ProgressionEngine.kt:175-183,211-221`, `WorkoutSessionFinish.kt` | [LUKKET 2026-10-29 — bølge 2] |
 | S01B b2 | R5:LOGIC-021 | RPE 1-10 trin 0,5 ("65" → 6,5 el. afvis); vægt-echo > 500 kg/2× max | 2 | `WorkoutSessionInput.kt:13-14,57,108` | [LUKKET 2026-10-29 — bølge 2] |
 | S01B b2 | R5:UX-012-a | gem activeInput i SavedStateHandle / commit ved sideskift | 2 | `WorkoutSessionViewModel.kt:400`, `WorkoutSessionInput.kt:181` | [LUKKET 2026-10-29 — bølge 2: commit ved sideskift] |
@@ -90,7 +90,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S03 b1 | R6:LOGIC-010a | flyt `lastLine` ud af `targetRx?.let` | 3 | `ExerciseGridCard.kt:276,307` | [LUKKET 2026-10-29 — bølge 1] |
 | S03 b1 | R6:UI-009a | vægt på `presetLabel` i stedet for `targetRx` | 3 | `ExerciseGridCard.kt:~312-330` | [LUKKET 2026-10-29 — bølge 1] |
 | S03 b1 | R6:UI-010a | neutral chip for "Done" i sletetilstand | 3 | `ExerciseGridCard.kt:~524-526` | [LUKKET 2026-10-29 — bølge 1] |
-| S03 b1 | R5:DS-008 | én formatter for mål/plan-tekster | 3 | `WorkoutPageBuilders.kt:49,77-88`, `ExerciseGridCard.kt:268-275` | [ÅBEN] bølge 3 (S21) |
+| S03 b1 | R5:DS-008 | én formatter for mål/plan-tekster | 3 | `WorkoutPageBuilders.kt:49,77-88`, `ExerciseGridCard.kt:268-275` | [LUKKET 2026-10-29 — bølge 3 (w3-d): `formatSetTarget` eneste formatter, også AI-eksport] |
 | S03 b1 | NY-H2-03 (del) | "Delete exercise?" siger at historik bevares (soft delete) | 3 | `ExerciseGridCard.kt:185` | [LUKKET 2026-10-29 — bølge 1] |
 | S03 b1 | R5:A11Y-002, R6:A11Y-005c | log-knap-label med sætnummer/vægt/RPE; fjern barnets cd (behold stateDescription) | 3 | `WorkoutSetRowComponents.kt:~333-358,485-492,99-100` | [LUKKET 2026-10-29 — bølge 1] |
 | S03 b1 | R5:UX-015 | "Show all muscles", formatér muskelnavn, knaptekst | 3 | `QuickExercisePickerSheet.kt:~266-269,~344-352,168-170` | [LUKKET 2026-10-29 — bølge 1] |
@@ -129,7 +129,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S06 b1 | R5:LOGIC-022 | udelad tomme REST-rækker i `getDayTypesInRange` + sideindlæsning | 2 | `AnalyticsRepository.kt:240-250`, `WorkoutDao.kt:228-236` | [LUKKET 2026-10-29 — bølge 1] |
 | S06 b1 | R5:LOGIC-023 | `seeded`-flag; seed ikke igen efter sletning | 2 | `DataSeeder.kt:15-22`, `MyMenuApp.kt:20`, `UserPreferencesRepository.kt` | [LUKKET 2026-10-29 — bølge 1] |
 | S06 b1 | R5:LOGIC-007 (del) | nulstil `nextSessionTargetReps` når slot-reps ændres | 2 | `ProgramRepository.kt`/`WorkoutDao.kt` (`LoggingRepository.kt:416-419` læser) | [LUKKET 2026-10-29 — bølge 1] |
-| S06 b1 | R6:LOGIC-018d, NY-H1-01 | injicér today/`TimeSource` i stedet for `LocalDate.now()` | 3 | `AnalyticsRepository.kt:198,237,356`, `ExerciseNotesSheet.kt:249` | [ÅBEN] bølge 3: `ExerciseNotesSheet.kt:72` default `LocalDate.now()` |
+| S06 b1 | R6:LOGIC-018d, NY-H1-01 | injicér today/`TimeSource` i stedet for `LocalDate.now()` | 3 | `AnalyticsRepository.kt:198,237,356`, `ExerciseNotesSheet.kt:249` | [LUKKET 2026-10-29 — bølge 3 (w3-d): `ExerciseNotesSheet` uden default; alle kaldere sender today] |
 | S06 b1 | R5:UX-027 (del) | prefs-nøgle for hviletid pr. øvelse | 3 | `UserPreferencesRepository.kt` | [LUKKET 2026-10-29 — bølge 1] |
 | S07 b1 | R5:UX-006 | progress-rækker åbner nyt bundark pr. øvelse (seneste pas, e1RM-kurve, næste mål) (#92f) | 1 | `A/ProgressScreen.kt:200,433,735`, `A/AnalyticsViewModel.kt:111-112`, nyt ark | [LUKKET 2026-10-29 — bølge 1] |
 | S07 b1 | R6:UX-005b | key-lift-vælger viser alle biblioteksøvelser, loggede øverst | 2 | `A/AnalyticsViewModel.kt:370-372`, `A/KeyLiftPickerSheet.kt:85` | [LUKKET 2026-10-29 — bølge 1] |
