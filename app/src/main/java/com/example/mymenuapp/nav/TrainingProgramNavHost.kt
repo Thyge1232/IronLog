@@ -140,9 +140,14 @@ fun TrainingProgramNavHost(
 
         composable<Screen.Analytics> {
             ProgressScreen(
-                onNavigateToAiExport = { weeks, exerciseIds ->
+                onNavigateToAiExport = { fromDate, toDate, exerciseIds ->
                     navController.navigate(
-                        Screen.AiExport(programId = -1L, weeks = weeks, keyLiftIds = exerciseIds)
+                        Screen.AiExport(
+                            programId = -1L,
+                            fromDate = fromDate.toString(),
+                            toDate = toDate.toString(),
+                            keyLiftIds = exerciseIds
+                        )
                     )
                 },
                 onOpenSettings = { navController.navigate(Screen.Settings) },

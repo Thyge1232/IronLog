@@ -632,19 +632,39 @@ class AiExportViewModelTest {
     // ── route arv fra Progress ─────────────────────────────────────
 
     @Test
-    fun `a route with weeks opens the export on that period, not the default four weeks`() {
-        buildViewModel(savedState = SavedStateHandle(mapOf("weeks" to 12)))
+    fun `a route with dates opens the export on exactly that span`() {
+        buildViewModel(
+            savedState = SavedStateHandle(
+                mapOf("fromDate" to "2026-02-27", "toDate" to "2026-03-02")
+            )
+        )
 
-        assertEquals(today.minusWeeks(12) to today, viewModel.uiState.value.config.dateRange)
+        assertEquals(LocalDate.of(2026, 2, 27) to today, viewModel.uiState.value.config.dateRange)
     }
 
     @Test
-    fun `a route with 26 weeks opens on the 6M chip dates and 52 weeks on the 1Y dates`() {
-        buildViewModel(savedState = SavedStateHandle(mapOf("weeks" to 26)))
-        assertEquals(today.minusMonths(6) to today, viewModel.uiState.value.config.dateRange)
+    fun `a route whose span runs backwards falls back to the default four weeks`() {
+        buildViewModel(
+            savedState = SavedStateHandle(
+                mapOf("fromDate" to "2026-03-02", "toDate" to "2026-02-27")
+            )
+        )
 
-        buildViewModel(savedState = SavedStateHandle(mapOf("weeks" to 52)))
-        assertEquals(today.minusYears(1) to today, viewModel.uiState.value.config.dateRange)
+        assertEquals(today.minusWeeks(4) to today, viewModel.uiState.value.config.dateRange)
+    }
+
+    @Test
+    fun `a route without dates falls back to the default four weeks`() {
+        assertEquals(today.minusWeeks(4) to today, viewModel.uiState.value.config.dateRange)
+    }
+
+    @Test
+    fun `a route with an unreadable date falls back to the default four weeks`() {
+        buildViewModel(
+            savedState = SavedStateHandle(mapOf("fromDate" to "not-a-date", "toDate" to "2026-03-02"))
+        )
+
+        assertEquals(today.minusWeeks(4) to today, viewModel.uiState.value.config.dateRange)
     }
 
     @Test

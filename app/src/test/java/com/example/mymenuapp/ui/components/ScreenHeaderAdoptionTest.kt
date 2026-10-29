@@ -11,13 +11,16 @@ class ScreenHeaderAdoptionTest {
     private data class Screen(
         val path: String,
         val title: String,
-        val hasBack: Boolean
+        val hasBack: Boolean,
+        // Own flag: a root tab can own a conditional back (Exercises in batch-add), so hasBack
+        // must not decide root-ness; a renamed title must not either (#K3-11).
+        val isRoot: Boolean = false
     )
 
     private val screens = listOf(
-        Screen(".../analytics/ProgressScreen.kt", "Progress", hasBack = false),
-        Screen(".../training/exercises/library/ExerciseLibraryScreen.kt", "Exercises", hasBack = true),
-        Screen(".../training/program/create/TrainingProgramListScreen.kt", "Program", hasBack = false),
+        Screen(".../analytics/ProgressScreen.kt", "Progress", hasBack = false, isRoot = true),
+        Screen(".../training/exercises/library/ExerciseLibraryScreen.kt", "Exercises", hasBack = true, isRoot = true),
+        Screen(".../training/program/create/TrainingProgramListScreen.kt", "Program", hasBack = false, isRoot = true),
         Screen(".../training/volume/VolumeCockpitScreen.kt", "Volume cockpit", hasBack = true),
         Screen(".../settings/SettingsScreen.kt", "Settings", hasBack = true)
     )
@@ -77,7 +80,8 @@ class ScreenHeaderAdoptionTest {
 
     @Test
     fun `root tabs use the root header with the shared Settings action`() {
-        screens.filter { it.title in setOf("Progress", "Exercises", "Program") }.forEach { screen ->
+        // Roots are the screens flagged as roots, so a renamed title cannot drop one (#K3-11).
+        screens.filter { it.isRoot }.forEach { screen ->
             val text = source(screen)
             val call = headerCall(text, screen.path)
                 ?: error("${screen.path} mangler IronLogRootHeader")

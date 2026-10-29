@@ -131,7 +131,8 @@ class ProgressionPresetTagScreenshotTest {
                     onSaveCustom = { _, _, _, _ -> },
                     onRemove = {},
                     onSaveNotes = {},
-                    onFetchHistoryNotes = { emptyList() }
+                    onFetchHistoryNotes = { emptyList() },
+                    today = LocalDate.of(2026, 10, 28)
                 )
                 Spacer(Modifier.height(8.dp))
                 CardCaption("Workout library card")

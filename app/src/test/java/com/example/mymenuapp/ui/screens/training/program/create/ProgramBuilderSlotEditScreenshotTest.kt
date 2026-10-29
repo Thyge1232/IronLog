@@ -16,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 // Arket i eget vindue, som SheetCoverageScreenshotTest. Reps 8 kommer fra næste-pas-kilden,
 // mens kortets egen linje stadig viser slottets 6.
@@ -61,6 +62,7 @@ class ProgramBuilderSlotEditScreenshotTest {
                         onRemove = {},
                         onSaveNotes = {},
                         onFetchHistoryNotes = { emptyList() },
+                        today = LocalDate.of(2026, 10, 29),
                         onFetchNextSessionReps = { 8 }
                     )
                 }

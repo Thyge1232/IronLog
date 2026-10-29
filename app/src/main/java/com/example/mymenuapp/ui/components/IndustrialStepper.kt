@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardHairline
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PressedStateAlpha
 import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -166,7 +167,7 @@ internal fun IndustrialStepperButton(
     enabled: Boolean = true,
     repeatable: Boolean = false,
     label: String,
-    shape: Shape = MaterialTheme.shapes.medium
+    shape: Shape = PillShape
 ) {
     // size(48.dp), not height(48.dp): the icon shrinks here, not the target the thumb must hit.
     val containerColor = industrialStepperButtonContainer(enabled)
@@ -232,7 +233,7 @@ internal fun RepeatablePressBox(
     initialDelayMs: Long = 400L,
     repeatDelayMs: Long = 90L,
     contentAlignment: Alignment = Alignment.Center,
-    /** Press-highlight shape; `CircleShape` when the container is a pill. */
+    /** Press-highlight shape: the caller's button shape, `PillShape` when unset. */
     pressedShape: Shape? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -240,7 +241,7 @@ internal fun RepeatablePressBox(
     var repeated by remember { mutableStateOf(false) }
     val currentOnStep by rememberUpdatedState(onStep)
     val haptic = LocalHapticFeedback.current
-    val shape = pressedShape ?: MaterialTheme.shapes.medium
+    val shape = pressedShape ?: PillShape
 
     Box(
         modifier = modifier

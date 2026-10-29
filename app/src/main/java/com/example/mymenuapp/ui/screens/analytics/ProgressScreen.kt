@@ -84,6 +84,7 @@ import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.PI
@@ -92,7 +93,8 @@ import kotlin.math.sin
 
 @Composable
 fun ProgressScreen(
-    onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit = { _, _ -> },
+    onNavigateToAiExport: (fromDate: LocalDate, toDate: LocalDate, exerciseIds: List<Long>) -> Unit =
+        { _, _, _ -> },
     onOpenSettings: () -> Unit = {},
     onNavigateToLog: () -> Unit = {},
     viewModel: AnalyticsViewModel = hiltViewModel()
@@ -127,7 +129,7 @@ fun ProgressScreen(
 internal fun ProgressContent(
     uiState: AnalyticsUiState,
     onSelectPeriod: (ChartPeriod) -> Unit,
-    onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit,
+    onNavigateToAiExport: (fromDate: LocalDate, toDate: LocalDate, exerciseIds: List<Long>) -> Unit,
     onOpenSettings: () -> Unit = {},
     onNavigateToLog: () -> Unit = {},
     onKeyLiftPickerVisibilityChange: (Boolean) -> Unit = {},
@@ -293,6 +295,7 @@ internal fun ProgressContent(
                 item {
                     CoachCta(
                         period = uiState.selectedPeriod,
+                        today = uiState.today,
                         exerciseIds = uiState.keyLifts.map { it.exerciseId },
                         onNavigateToAiExport = onNavigateToAiExport
                     )
@@ -845,14 +848,28 @@ internal fun coachCtaLabel(period: ChartPeriod): String = when (period) {
     ChartPeriod.LAST_YEAR -> "Ask the coach about the last year"
 }
 
+/** The chip's calendar span; 6M and 1Y are months, not 26/52 weeks (R5:LOGIC-017). */
+internal fun chartPeriodRange(period: ChartPeriod, today: LocalDate): Pair<LocalDate, LocalDate> {
+    val from = when (period) {
+        ChartPeriod.LAST_6_MONTHS -> today.minusMonths(6)
+        ChartPeriod.LAST_YEAR -> today.minusYears(1)
+        else -> today.minusWeeks(period.weeks.toLong())
+    }
+    return from to today
+}
+
 @Composable
 private fun CoachCta(
     period: ChartPeriod,
+    today: LocalDate,
     exerciseIds: List<Long>,
-    onNavigateToAiExport: (weeks: Int, exerciseIds: List<Long>) -> Unit
+    onNavigateToAiExport: (fromDate: LocalDate, toDate: LocalDate, exerciseIds: List<Long>) -> Unit
 ) {
     IronLogPrimaryButton(
-        onClick = { onNavigateToAiExport(period.weeks, exerciseIds) },
+        onClick = {
+            val (fromDate, toDate) = chartPeriodRange(period, today)
+            onNavigateToAiExport(fromDate, toDate, exerciseIds)
+        },
         modifier = Modifier.fillMaxWidth(),
         height = SecondaryActionHeight,
         shape = PillShape,

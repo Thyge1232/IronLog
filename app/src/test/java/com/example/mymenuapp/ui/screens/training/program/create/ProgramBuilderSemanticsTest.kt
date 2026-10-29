@@ -30,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", application = Application::class)
@@ -37,6 +38,8 @@ class ProgramBuilderSemanticsTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    private val testToday = LocalDate.of(2026, 10, 29)
 
     private val testState = ProgramBuilderUiState(
         programName = "A1 Test Program",
@@ -102,6 +105,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions()
                 )
             }
@@ -126,6 +130,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions(
                         onToggleDayExpanded = { dayId -> toggledDay = dayId }
                     )
@@ -148,6 +153,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions()
                 )
             }
@@ -168,6 +174,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions()
                 )
             }
@@ -190,6 +197,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions(
                         onReorderExercise = { fromId, toId ->
                             reorderedExercise = Pair(fromId, toId)
@@ -249,6 +257,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions(
                         onReorderDay = { fromId, toId ->
                             reorderedDay = Pair(fromId, toId)
@@ -291,6 +300,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions()
                 )
             }
@@ -312,6 +322,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions()
                 )
             }
@@ -332,6 +343,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions()
                 )
             }
@@ -351,6 +363,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions(onActivateProgram = { activated++ })
                 )
             }
@@ -370,6 +383,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions()
                 )
             }
@@ -388,6 +402,7 @@ class ProgramBuilderSemanticsTest {
                     deleteConfirmDayId = null,
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
+                    today = testToday,
                     actions = ProgramBuilderActions(),
                     pendingRpeCustom = PendingRpeCustom(1L, 101L, opensInput = true)
                 )

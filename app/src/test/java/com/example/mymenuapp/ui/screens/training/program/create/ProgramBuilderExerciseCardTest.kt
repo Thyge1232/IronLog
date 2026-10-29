@@ -24,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 /** EJ-2026-10-29a: håndtag, titel/undertitel og preset-chip deler én lodret akse med lige luft. */
 @RunWith(AndroidJUnit4::class)
@@ -66,7 +67,8 @@ class ProgramBuilderExerciseCardTest {
                             onSaveCustom = { _, _, _, _ -> },
                             onRemove = {},
                             onSaveNotes = {},
-                            onFetchHistoryNotes = { emptyList() }
+                            onFetchHistoryNotes = { emptyList() },
+                            today = LocalDate.of(2026, 10, 29)
                         )
                     }
                 }

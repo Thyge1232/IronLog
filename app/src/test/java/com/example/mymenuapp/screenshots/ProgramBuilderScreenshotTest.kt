@@ -54,6 +54,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 // Goldens stay date-free: the fixture's "Saved 07:24" is a fixed string, never the clock.
 private const val VolumeCardStackTag = "program-builder-volume-card-stack"
@@ -66,6 +67,8 @@ class ProgramBuilderScreenshotTest {
 
     @get:Rule
     val compose = createComposeRule()
+
+    private val today = LocalDate.of(2026, 10, 29)
 
     private val populatedState = ProgramBuilderUiState(
         programName = "Upper/Lower Strength",
@@ -164,6 +167,7 @@ class ProgramBuilderScreenshotTest {
                         deleteConfirmDayId = null,
                         jsonParser = Json { ignoreUnknownKeys = true },
                         snackbarHostState = SnackbarHostState(),
+                        today = today,
                         actions = ProgramBuilderActions()
                     )
                 }
@@ -214,6 +218,7 @@ class ProgramBuilderScreenshotTest {
                         deleteConfirmDayId = null,
                         jsonParser = Json { ignoreUnknownKeys = true },
                         snackbarHostState = SnackbarHostState(),
+                        today = today,
                         actions = ProgramBuilderActions()
                     )
                 }

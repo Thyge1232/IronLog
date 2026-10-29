@@ -28,8 +28,7 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
-/** Delt bekræftelsesdialog; [emphasiseDismiss] har ingen visuel effekt efter DS-007 (én sekundær stil). */
-@Suppress("UNUSED_PARAMETER") // Kaldet i EditExerciseScreen sender flaget, indtil det fjernes.
+/** Delt bekræftelsesdialog; dismiss er altid den sekundære stil (DS-007). */
 @Composable
 internal fun IronLogConfirmDialog(
     title: String,
@@ -40,7 +39,6 @@ internal fun IronLogConfirmDialog(
     onDismissRequest: () -> Unit = onDismiss,
     dismissLabel: String = "Cancel",
     destructive: Boolean = true,
-    emphasiseDismiss: Boolean = false,
     icon: ImageVector? = null
 ) {
     val haptic = LocalHapticFeedback.current

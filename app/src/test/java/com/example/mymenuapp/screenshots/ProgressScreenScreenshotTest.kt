@@ -165,7 +165,7 @@ class ProgressScreenScreenshotTest {
         ProgressContent(
             uiState = state,
             onSelectPeriod = {},
-            onNavigateToAiExport = { _, _ -> },
+            onNavigateToAiExport = { _, _, _ -> },
             onOpenSettings = {}
         )
     }
@@ -255,7 +255,7 @@ class ProgressScreenScreenshotTest {
                 ProgressContent(
                     uiState = emptyState.copy(loadFailed = true),
                     onSelectPeriod = {},
-                    onNavigateToAiExport = { _, _ -> },
+                    onNavigateToAiExport = { _, _, _ -> },
                     onRetry = { retried = true }
                 )
             }
@@ -296,7 +296,7 @@ class ProgressScreenScreenshotTest {
                 ProgressContent(
                     uiState = emptyState,
                     onSelectPeriod = {},
-                    onNavigateToAiExport = { _, _ -> },
+                    onNavigateToAiExport = { _, _, _ -> },
                     onOpenBodyweightSheet = { requested = true }
                 )
             }
@@ -504,7 +504,7 @@ class ProgressScreenScreenshotTest {
                 ProgressContent(
                     uiState = noWeighIns,
                     onSelectPeriod = {},
-                    onNavigateToAiExport = { _, _ -> },
+                    onNavigateToAiExport = { _, _, _ -> },
                     onOpenBodyweightSheet = { requested = true }
                 )
             }
@@ -549,7 +549,7 @@ class ProgressScreenScreenshotTest {
                 ProgressContent(
                     uiState = uiState,
                     onSelectPeriod = {},
-                    onNavigateToAiExport = { _, _ -> },
+                    onNavigateToAiExport = { _, _, _ -> },
                     onOpenBodyweightSheet = { requested = true }
                 )
             }
@@ -580,7 +580,7 @@ class ProgressScreenScreenshotTest {
                 ProgressContent(
                     uiState = uiState,
                     onSelectPeriod = {},
-                    onNavigateToAiExport = { _, _ -> },
+                    onNavigateToAiExport = { _, _, _ -> },
                     onKeyLiftPickerVisibilityChange = { pickerRequested = it }
                 )
             }
@@ -643,7 +643,7 @@ class ProgressScreenScreenshotTest {
                 ProgressContent(
                     uiState = uiState,
                     onSelectPeriod = {},
-                    onNavigateToAiExport = { _, _ -> },
+                    onNavigateToAiExport = { _, _, _ -> },
                     onOpenExerciseDetail = { id, name -> opened += id to name }
                 )
             }
