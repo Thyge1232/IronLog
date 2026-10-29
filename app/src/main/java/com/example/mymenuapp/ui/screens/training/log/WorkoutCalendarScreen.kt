@@ -105,7 +105,9 @@ fun WorkoutCalendarScreen(
     /** Pickerens "Create new exercise" går til øvelseseditoren med id -1, som biblioteket gør. */
     onCreateExercise: () -> Unit = {},
     /** Mirrors the settled page date into the caller's saved state for library returns. */
-    onCurrentDateChanged: (LocalDate) -> Unit = {}
+    onCurrentDateChanged: (LocalDate) -> Unit = {},
+    /** Tom-tilstanden uden program peger her hen: programbyggeren med nyt program. */
+    onCreateProgram: () -> Unit = {}
 ) {
     val pageCache by viewModel.pageCacheFlow.collectAsStateWithLifecycle()
     val uiMeta by viewModel.uiMetaFlow.collectAsStateWithLifecycle()
@@ -128,11 +130,6 @@ fun WorkoutCalendarScreen(
     val muscleVolumes by viewModel.muscleVolumes.collectAsStateWithLifecycle()
     val rotationDays by viewModel.rotationLengthDays.collectAsStateWithLifecycle()
     val timerState by viewModel.timerManager.timerState.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) {
-        viewModel.timerManager.onTimerFinished.collect {
-            haptic.perform(TouchRole.ALERT)
-        }
-    }
     LaunchedEffect(timerState.secondsRemaining, timerState.isRunning) {
         if (timerState.isRunning && timerState.secondsRemaining == 10) {
             haptic.perform(TouchRole.TICK)
@@ -186,10 +183,11 @@ fun WorkoutCalendarScreen(
         }
     }
 
+    var deletedExerciseName by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(uiMeta.showUndoSnackbar) {
         if (uiMeta.showUndoSnackbar) {
             val result = snackbarHostState.showSnackbar(
-                message = "Exercise deleted",
+                message = exerciseDeletedMessage(deletedExerciseName),
                 actionLabel = "Undo",
                 duration = SnackbarDuration.Short
             )
@@ -263,6 +261,14 @@ fun WorkoutCalendarScreen(
             scope.launch { pagerState.animateScrollToPage(target) }
         }
     }
+
+    val nextDayId = uiMeta.nextDayTemplateId
+    val hasProgram = nextDayId != null || uiMeta.activeProgramPeriodization != null
+    LaunchedEffect(nextDayId) { if (nextDayId != null) viewModel.loadAllTemplateDays() }
+    val nextUpDay = remember(nextDayId, uiMeta.availableTemplatesByProgram) {
+        uiMeta.availableTemplatesByProgram.values.flatten().firstOrNull { it.id == nextDayId }
+    }
+    var discardPartialDate by rememberSaveable { mutableStateOf<Long?>(null) }
 
     var showCopyDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTemplatePicker by rememberSaveable { mutableStateOf(false) }
@@ -390,6 +396,22 @@ fun WorkoutCalendarScreen(
             onToggleVisibility = { muscle -> viewModel.toggleMuscleVisibility(muscle) }
         )
     }
+    discardPartialDate?.let { epochDay ->
+        val discardDate = LocalDate.ofEpochDay(epochDay)
+        IronLogConfirmDialog(
+            title = "Discard this workout?",
+            body = "This deletes the exercises and logged sets for " +
+                discardDate.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)) + ".",
+            confirmLabel = "Discard",
+            onConfirm = {
+                discardPartialDate = null
+                viewModel.deleteWorkout(discardDate)
+            },
+            onDismiss = { discardPartialDate = null },
+            dismissLabel = "Keep",
+            icon = Lucide.CalendarX2
+        )
+    }
     if (uiMeta.showTemplateOverwriteDialog) {
         IronLogConfirmDialog(
             title = "Replace workout?",
@@ -503,6 +525,16 @@ fun WorkoutCalendarScreen(
                     uiCurrentPageDate = uiMeta.currentPageDate,
                     muscleVolumes = muscleVolumes,
                     hideDateChrome = anyExpandedOnSettled,
+                    hasProgram = hasProgram,
+                    nextUpDayName = nextUpDay?.name,
+                    onStartNextUp = { pageDate ->
+                        nextDayId?.let { viewModel.requestCreateWorkoutFromTemplate(it, pageDate) }
+                    },
+                    onCreateProgram = onCreateProgram,
+                    onFinishPartial = { date ->
+                        viewModel.finishWorkout(date = date, sleep = null, stress = null, fatigueRating = null)
+                    },
+                    onDiscardPartial = { date -> discardPartialDate = date.toEpochDay() },
                     onDateSelected = { selectedDate ->
                         val targetPage =
                             PAGER_CENTER + ChronoUnit.DAYS.between(anchorDate, selectedDate).toInt()
@@ -561,7 +593,11 @@ fun WorkoutCalendarScreen(
                     },
                     onAddSet = { id, pageDate -> viewModel.addSet(id, pageDate) },
                     onDeleteSet = { setId, pageDate -> viewModel.deleteSetWithUndo(setId, pageDate) },
-                    onDeleteExercise = { id, pageDate -> viewModel.deleteExercise(id, pageDate) },
+                    onDeleteExercise = { id, pageDate ->
+                        deletedExerciseName = pageCache[pageDate]?.exercises
+                            ?.firstOrNull { it.exercise.id == id }?.template?.name
+                        viewModel.deleteExercise(id, pageDate)
+                    },
                     onSaveNotes = { exId, notes, pageDate ->
                         viewModel.updateExerciseNotes(exId, notes, pageDate)
                     },
@@ -628,8 +664,15 @@ fun WorkoutCalendarContent(
     onFetchHistoryNotes: suspend (Long, LocalDate) -> List<Pair<String, String>>,
     muscleVolumes: ImmutableList<MuscleVolume> = persistentListOf(),
     hideDateChrome: Boolean = false,
+    hasProgram: Boolean = true,
+    nextUpDayName: String? = null,
+    onStartNextUp: (LocalDate) -> Unit = {},
+    onCreateProgram: () -> Unit = {},
+    onFinishPartial: (LocalDate) -> Unit = {},
+    onDiscardPartial: (LocalDate) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
+    val partialDates = remember(pageCache, today) { partialDates(pageCache, today) }
     Column(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(visible = !hideDateChrome) {
             DateStrip(
@@ -638,7 +681,15 @@ fun WorkoutCalendarContent(
                 dayLabels = dayLabels,
                 onDateSelected = onDateSelected,
                 onSelectedDateTapped = onSelectedDateTapped,
+                partialDates = partialDates,
                 modifier = Modifier.fillMaxWidth()
+            )
+        }
+        AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) in partialDates) {
+            val settled = pageToDate(pagerState.settledPage)
+            PartialDayBanner(
+                onFinish = { onFinishPartial(settled) },
+                onDiscard = { onDiscardPartial(settled) }
             )
         }
         AnimatedVisibility(visible = !hideDateChrome && pageToDate(pagerState.settledPage) == today) {
@@ -705,7 +756,11 @@ fun WorkoutCalendarContent(
                         onStart = { onBuildScratch(pageDate) },
                         onImportFromProgram = { onImportFromProgram(pageDate) },
                         onCopyFromHistory = { onCopyFromHistory(pageDate) },
-                        onGoToToday = onGoToToday
+                        onGoToToday = onGoToToday,
+                        hasProgram = hasProgram,
+                        nextUpDayName = nextUpDayName,
+                        onStartNextUp = { onStartNextUp(pageDate) },
+                        onCreateProgram = onCreateProgram
                     )
 
                     "FUTURE_EMPTY" -> NoWorkoutContent(
@@ -717,7 +772,11 @@ fun WorkoutCalendarContent(
                         onStart = { onBuildScratch(pageDate) },
                         onImportFromProgram = { onImportFromProgram(pageDate) },
                         onCopyFromHistory = { onCopyFromHistory(pageDate) },
-                        onGoToToday = onGoToToday
+                        onGoToToday = onGoToToday,
+                        hasProgram = hasProgram,
+                        nextUpDayName = nextUpDayName,
+                        onStartNextUp = { onStartNextUp(pageDate) },
+                        onCreateProgram = onCreateProgram
                     )
 
                     "ACTIVE" -> WorkoutSessionScreen(
@@ -903,6 +962,17 @@ internal fun pickerWrite(swapping: Boolean, addingToWorkout: Boolean): PickerWri
     addingToWorkout -> PickerWrite.ADD_TO_WORKOUT
     else -> PickerWrite.NEW_SESSION
 }
+
+/** Navngiver øvelsen i fortryd-snackbaren; uden navn står den neutrale tekst. */
+internal fun exerciseDeletedMessage(name: String?): String =
+    name?.takeIf { it.isNotBlank() }?.let { "$it deleted" } ?: "Exercise deleted"
+
+/** Forløbne dage med mindst ét logget sæt og et pas, der aldrig blev afsluttet. */
+internal fun partialDates(pageCache: Map<LocalDate, WorkoutPageState>, today: LocalDate): Set<LocalDate> =
+    pageCache.filter { (date, page) ->
+        date.isBefore(today) && page.workout?.isCompleted == false &&
+            page.exercises.any { ex -> ex.sets.any { it.isCompleted } }
+    }.keys
 
 /** §3-B2f: one set is not identifiable without its exercise and set number. */
 internal fun setDeletedMessage(payload: SetUndoPayload, exercises: List<ExerciseWithSets>): String {

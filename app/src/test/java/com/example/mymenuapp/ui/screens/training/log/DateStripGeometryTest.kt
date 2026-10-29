@@ -2,12 +2,16 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.DayLabel
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Rule
 import org.junit.Test
@@ -57,9 +61,36 @@ class DateStripGeometryTest {
     }
 
     @Test
-    fun `the strip names the month the week belongs to`() {
+    fun `the strip carries no month line and no legend`() {
         show()
 
-        compose.onNodeWithText("October 2026").assertExists()
+        compose.onNodeWithText("October 2026").assertDoesNotExist()
+        compose.onNodeWithText("Done").assertDoesNotExist()
+        compose.onNodeWithText("Missed").assertDoesNotExist()
+        compose.onNodeWithText("Planned").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a past unfinished day with logged sets reads partial, not missed`() {
+        val pastDay = monday
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    DateStrip(
+                        today = today,
+                        selectedDate = today,
+                        dayLabels = mapOf(pastDay to DayLabel("Push", isCompleted = false)),
+                        onDateSelected = {},
+                        partialDates = setOf(pastDay)
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithContentDescription("Mon 26").assertExists()
+        compose.onNode(
+            hasContentDescription("Mon 26") and
+                SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "partial")
+        ).assertExists()
     }
 }

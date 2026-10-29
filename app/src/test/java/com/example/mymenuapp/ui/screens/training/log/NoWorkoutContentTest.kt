@@ -27,21 +27,30 @@ class NoWorkoutContentTest {
     private fun show(
         isFuture: Boolean,
         plannedDayType: String? = null,
-        onStart: () -> Unit = {}
+        onStart: () -> Unit = {},
+        isToday: Boolean = false,
+        hasProgram: Boolean = true,
+        nextUpDayName: String? = null,
+        onStartNextUp: () -> Unit = {},
+        onCreateProgram: () -> Unit = {}
     ) {
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     NoWorkoutContent(
                         date = date,
-                        isToday = false,
+                        isToday = isToday,
                         isFuture = isFuture,
                         plannedDayType = plannedDayType,
                         rotationDays = 8,
                         onStart = onStart,
                         onImportFromProgram = {},
                         onCopyFromHistory = {},
-                        onGoToToday = {}
+                        onGoToToday = {},
+                        hasProgram = hasProgram,
+                        nextUpDayName = nextUpDayName,
+                        onStartNextUp = onStartNextUp,
+                        onCreateProgram = onCreateProgram
                     )
                 }
             }
@@ -63,5 +72,31 @@ class NoWorkoutContentTest {
         show(isFuture = true)
 
         compose.onNodeWithText("Add a workout").assertIsDisplayed()
+    }
+
+    @Test
+    fun `without a program the empty day says so and hides the template source`() {
+        var created = false
+        show(isFuture = false, isToday = true, hasProgram = false, onCreateProgram = { created = true })
+
+        compose.onNodeWithText("No workout yet").assertIsDisplayed()
+        compose.onNodeWithText("Import template").assertDoesNotExist()
+        compose.onNodeWithText("Create a program").assertIsDisplayed().performClick()
+        assertTrue("the CTA goes to the program builder", created)
+    }
+
+    @Test
+    fun `with a program an empty today names the next day and starts it`() {
+        var started = false
+        show(
+            isFuture = false,
+            isToday = true,
+            nextUpDayName = "Pull A",
+            onStartNextUp = { started = true }
+        )
+
+        compose.onNodeWithText("Next up: Pull A").assertIsDisplayed()
+        compose.onNodeWithText("Start Pull A").assertIsDisplayed().performClick()
+        assertTrue("the primary action starts the next day", started)
     }
 }

@@ -18,7 +18,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,7 +41,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val DATE_STRIP_DAY_FORMATTER = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
-private val DATE_STRIP_MONTH_FORMATTER = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH)
 
 // 8dp gutter: syv celler i (360−16)/7 = 49,1dp holder DESIGN.md's 48dp-krav (R4:A11Y-004).
 private val DateStripGutter = 8.dp
@@ -55,6 +53,8 @@ fun DateStrip(
     onDateSelected: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
     onSelectedDateTapped: (() -> Unit)? = null,
+    /** Forløbne dage med loggede sæt men uden afsluttet pas; tegnes som "partial" i stedet for X. */
+    partialDates: Set<LocalDate> = emptySet(),
 ) {
     val weekStart = selectedDate.with(DayOfWeek.MONDAY)
     val weekDates = (0..6).map { weekStart.plusDays(it.toLong()) }
@@ -66,23 +66,19 @@ fun DateStrip(
             .fillMaxWidth()
             .padding(start = DateStripGutter, end = DateStripGutter, bottom = 8.dp)
     ) {
-        // Måned over ugen: en fjern dato kunne ellers ikke aflæses af skærmen (R4:UX-006).
-        Text(
-            text = remember(selectedDate) { selectedDate.format(DATE_STRIP_MONTH_FORMATTER) },
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight(650),
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-        )
         Row(modifier = Modifier.fillMaxWidth()) {
             weekDates.forEach { date ->
                 val isSelected = date == selectedDate
                 val isToday = date == today
                 val dayLabel = dayLabels[date]
-                val isMissed = date.isBefore(today) && dayLabel != null && !dayLabel.isCompleted
+                val isPartial = date.isBefore(today) && dayLabel != null && !dayLabel.isCompleted &&
+                    date in partialDates
+                val isMissed = date.isBefore(today) && dayLabel != null && !dayLabel.isCompleted &&
+                    !isPartial
                 val dayStates = buildList {
                     if (isSelected) add("selected")
                     if (dayLabel?.isCompleted == true) add("workout completed")
+                    if (isPartial) add("partial")
                     if (isMissed) add("missed")
                 }
                 val weekday = date.format(DATE_STRIP_DAY_FORMATTER)
@@ -155,6 +151,18 @@ fun DateStrip(
                                     tint = scheme.tertiary,
                                     modifier = Modifier.size(14.dp)
                                 )
+                                isPartial -> Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .border(2.dp, scheme.tertiary, CircleShape)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(4.dp)
+                                            .background(scheme.tertiary, CircleShape)
+                                    )
+                                }
                                 isMissed -> Icon(
                                     imageVector = Lucide.X,
                                     contentDescription = null,
@@ -172,51 +180,5 @@ fun DateStrip(
                 }
             }
         }
-
-        // B9-14/B1-P2-2: én legende under ugen; dagens tilstand annonceres fortsat via stateDescription.
-        Row(
-            modifier = Modifier.padding(top = 4.dp, start = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            DateStripLegendItem(label = "Done") {
-                Icon(
-                    imageVector = Lucide.Check,
-                    contentDescription = null,
-                    tint = scheme.tertiary,
-                    modifier = Modifier.size(12.dp)
-                )
-            }
-            DateStripLegendItem(label = "Missed") {
-                Icon(
-                    imageVector = Lucide.X,
-                    contentDescription = null,
-                    tint = scheme.onSurfaceVariant,
-                    modifier = Modifier.size(12.dp)
-                )
-            }
-            DateStripLegendItem(label = "Planned") {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .border(1.5.dp, scheme.outline, CircleShape)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DateStripLegendItem(label: String, symbol: @Composable () -> Unit) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.size(12.dp), contentAlignment = Alignment.Center) { symbol() }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
