@@ -1,6 +1,8 @@
 package com.example.mymenuapp.screenshots
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -121,6 +123,17 @@ class QuickExercisePickerScreenshotTest {
             replacing = replaced.exercise,
             rows = persistentListOf(replaced)
         )
+    }
+
+    // K3: den valgte rækkes flade er secondaryContainer (DESIGN.md §Grundregler 8); valgt-tilstanden
+    // hænger på selectable-rækken, ikke kun på farven i goldens.
+    @Test
+    fun `selected rows carry the selection surface`() {
+        show(dark = false)
+
+        compose.onNodeWithText("Bench Press").assertIsSelected()
+        compose.onNodeWithText("Incline DB Press").assertIsSelected()
+        compose.onNodeWithText("Cable Fly").assertIsNotSelected()
     }
 
     @Test

@@ -15,7 +15,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.composables.icons.lucide.ArrowLeftRight
@@ -78,6 +82,16 @@ class IronLogSheetScreenshotTest {
 
     @Test
     fun `skeleton dark`() = capture("sl-skeleton-dark", dark = true) { SkeletonSample() }
+
+    // K3: den valgte rækkes flade er secondaryContainer + 1dp SelectedOutline (DESIGN.md §Grundregler 8).
+    @Test
+    fun `selected row carries the selection surface`() {
+        compose.setContent { IronLogTheme(darkTheme = false) { SheetSample() } }
+        compose.waitForIdle()
+
+        compose.onNode(hasText("Bench Press") and hasText("Chest · Barbell")).assertIsSelected()
+        compose.onNodeWithText("Incline Bench Press").assertIsNotSelected()
+    }
 
     @Composable
     private fun ChipsSample() {

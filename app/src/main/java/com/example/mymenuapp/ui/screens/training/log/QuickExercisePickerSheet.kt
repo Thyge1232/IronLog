@@ -445,12 +445,13 @@ private fun ExercisePickerRow(
 
 @Composable
 private fun SelectionMark(selected: Boolean) {
+    // 12dp-firkant (MaterialTheme.shapes.medium = ActionShape): DESIGN.md:266/290, owner_decisions #24.
     Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
         if (selected) {
             Box(
                 modifier = Modifier
                     .size(28.dp)
-                    .clip(MaterialTheme.shapes.small)
+                    .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center
             ) {
@@ -465,7 +466,7 @@ private fun SelectionMark(selected: Boolean) {
             Box(
                 modifier = Modifier
                     .size(26.dp)
-                    .border(2.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.small)
+                    .border(2.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
             )
         }
     }

@@ -163,7 +163,8 @@ internal fun IronLogSheetSection(
     }
 }
 
-/** Ét udvalgsidiom til single- og multiselect; [role] sætter RadioButton eller Checkbox. */
+/** Ét udvalgsidiom til single- og multiselect; [role] sætter RadioButton eller Checkbox.
+ *  Valgt flade = `secondaryContainer` + 1dp `SelectedOutline` (DESIGN.md §Grundregler 8). */
 @Composable
 internal fun IronLogSelectableRow(
     selected: Boolean,
