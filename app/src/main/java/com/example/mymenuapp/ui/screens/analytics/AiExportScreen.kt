@@ -464,6 +464,7 @@ private fun StudioTabSelector(
                         role = Role.Tab,
                         onClick = { onSelect(index) }
                     )
+                    // design-rules:allow GRID-4dp — 6dp lodret er tavlens tab-pille (R6:UI-008b).
                     .padding(vertical = 6.dp, horizontal = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically

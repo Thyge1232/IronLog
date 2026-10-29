@@ -237,6 +237,10 @@ class AiExportViewModel @Inject constructor(
                     cachedSplitProgramId = programId
                     cachedSplitDescription = description
                 }
+                // Only the first load: a list the user clears later stays empty (#86a).
+                val trendIds = if (prefillFromKeyLifts && data.savedIds.isEmpty()) {
+                    userPrefsRepository.getPinnedKeyLiftIds().first().orEmpty()
+                } else data.savedIds
                 _uiState.update { it.copy(
                     workouts = data.workouts,
                     availableExercises = data.availableExercises,
@@ -245,7 +249,7 @@ class AiExportViewModel @Inject constructor(
                     muscleTargets = data.effectiveTargets,
                     baselineTargets = data.baselineTargets,
                     orphanExerciseNames = data.orphanNames,
-                    config = it.config.copy(strengthTrendExerciseIds = data.savedIds, dateRange = range),
+                    config = it.config.copy(strengthTrendExerciseIds = trendIds, dateRange = range),
                     isLoading = false
                 )}
                 if (isUserInitiated && data.droppedTrendCount > 0) {
