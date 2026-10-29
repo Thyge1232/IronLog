@@ -2,6 +2,9 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.test.assertCountEquals
@@ -34,7 +37,7 @@ class PostWorkoutSurveySheetTest {
     private fun show() {
         compose.setContent {
             IronLogTheme {
-                PostWorkoutSurveyDialog(onDismiss = {}, onSubmit = { _, _, _, _, onResult -> onResult(true) })
+                PostWorkoutSurveyDialog(onDismiss = {}, onSubmit = { _, _, _, _ -> })
             }
         }
     }
@@ -83,7 +86,7 @@ class PostWorkoutSurveySheetTest {
         var dismissed = 0
         compose.setContent {
             IronLogTheme {
-                PostWorkoutSurveyDialog(onDismiss = { dismissed++ }, onSubmit = { _, _, _, _, onResult -> onResult(true) })
+                PostWorkoutSurveyDialog(onDismiss = { dismissed++ }, onSubmit = { _, _, _, _ -> })
             }
         }
 
@@ -98,7 +101,7 @@ class PostWorkoutSurveySheetTest {
         var dismissed = 0
         compose.setContent {
             IronLogTheme {
-                PostWorkoutSurveyDialog(onDismiss = { dismissed++ }, onSubmit = { _, _, _, _, onResult -> onResult(true) })
+                PostWorkoutSurveyDialog(onDismiss = { dismissed++ }, onSubmit = { _, _, _, _ -> })
             }
         }
 
@@ -116,7 +119,7 @@ class PostWorkoutSurveySheetTest {
             IronLogTheme {
                 PostWorkoutSurveyDialog(
                     onDismiss = {},
-                    onSubmit = { _, _, _, _, onResult -> onResult(true) },
+                    onSubmit = { _, _, _, _ -> },
                     initial = SurveyAnswers(rpe = 10f)
                 )
             }
@@ -130,11 +133,13 @@ class PostWorkoutSurveySheetTest {
     /** IL-132: arket lukker kun ved bekræftet gem; en fejl beholder svarene. */
     @Test
     fun `a failed save shows the error and keeps the answers`() {
+        var saveState by mutableStateOf(SurveySaveState.IDLE)
         compose.setContent {
             IronLogTheme {
                 PostWorkoutSurveyDialog(
                     onDismiss = {},
-                    onSubmit = { _, _, _, _, onResult -> onResult(false) }
+                    onSubmit = { _, _, _, _ -> saveState = SurveySaveState.FAILED },
+                    saveState = saveState
                 )
             }
         }

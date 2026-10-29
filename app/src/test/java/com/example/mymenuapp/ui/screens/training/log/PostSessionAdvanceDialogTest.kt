@@ -67,7 +67,7 @@ class PostSessionAdvanceDialogTest {
                     onAdvanceWeek = { advances++ },
                     onExport = {},
                     onNavigateToBackup = {},
-                    onSaveMetrics = { _, _, _, _, onResult -> onResult(true) },
+                    onSaveMetrics = { _, _, _, _ -> },
                     onDone = {}
                 )
             }

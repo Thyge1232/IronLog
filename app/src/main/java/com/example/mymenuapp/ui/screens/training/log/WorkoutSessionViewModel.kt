@@ -35,6 +35,7 @@ import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -128,8 +129,23 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _setDeletedEvent = Channel<SetUndoPayload>(Channel.BUFFERED)
     val setDeletedEvent: Flow<SetUndoPayload> = _setDeletedEvent.receiveAsFlow()
 
-    private val _weekAdvancedEvent = Channel<WeekAdvanceUndoPayload>(Channel.BUFFERED)
-    val weekAdvancedEvent: Flow<WeekAdvanceUndoPayload> = _weekAdvancedEvent.receiveAsFlow()
+    private val _weekAdvancedEvent = MutableSharedFlow<WeekAdvanceUndoPayload>(
+        // Replay 0: an advance left behind when the report closed must not offer Undo on the next
+        // opening; the extra slot only covers the screen being busy showing a snackbar.
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST
+    )
+    val weekAdvancedEvent: Flow<WeekAdvanceUndoPayload> = _weekAdvancedEvent.asSharedFlow()
+
+    /** K3-02: the survey save belongs to the ViewModel, so a rotation mid-save cannot strand `isSaving`. */
+    private val _surveySaveState = MutableStateFlow(SurveySaveState.IDLE)
+    val surveySaveState: StateFlow<SurveySaveState> = _surveySaveState.asStateFlow()
+
+    fun consumeSurveySaveResult() {
+        if (_surveySaveState.value != SurveySaveState.SAVING) {
+            _surveySaveState.value = SurveySaveState.IDLE
+        }
+    }
 
     private val _swapUndoEvent = Channel<SwapUndoPayload>(Channel.BUFFERED)
     val swapUndoEvent: Flow<SwapUndoPayload> = _swapUndoEvent.receiveAsFlow()
@@ -149,6 +165,10 @@ class WorkoutSessionViewModel @Inject constructor(
     val hiddenMuscleGroups: StateFlow<Set<MuscleGroup>> = _hiddenMuscleGroups.asStateFlow()
     private val _reactiveToday = MutableStateFlow(today())
     val reactiveToday: StateFlow<LocalDate> = _reactiveToday.asStateFlow()
+
+    /** K3-06: the rest length chosen per exercise, read from prefs so the card's menu can mark it. */
+    private val _exerciseRestSeconds = MutableStateFlow<Map<Long, Int>>(emptyMap())
+    val exerciseRestSeconds: StateFlow<Map<Long, Int>> = _exerciseRestSeconds.asStateFlow()
 
     /** The app's calendar day on the injected clock; the rest of the screen reads dates through it. */
     private fun today(): LocalDate =
@@ -251,7 +271,28 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     fun setExerciseRestSeconds(exerciseTemplateId: Long, seconds: Int) {
+        _exerciseRestSeconds.update { it + (exerciseTemplateId to seconds) }
         viewModelScope.launch { userPrefsRepository.setExerciseRestSeconds(exerciseTemplateId, seconds) }
+    }
+
+    /** Reads each visible exercise's own rest length; unset ones stay absent and fall back globally. */
+    private fun observeExerciseRestSeconds() {
+        viewModelScope.launch {
+            _state
+                .map { s ->
+                    s.pageCache.values
+                        .flatMap { it.exercises }
+                        .map { it.exercise.exerciseId }
+                        .distinct()
+                }
+                .distinctUntilChanged()
+                .collect { ids ->
+                    val values = ids.mapNotNull { id ->
+                        userPrefsRepository.getExerciseRestSeconds(id).first()?.let { id to it }
+                    }.toMap()
+                    _exerciseRestSeconds.update { it + values }
+                }
+        }
     }
 
     fun startRestTimer(seconds: Int) {
@@ -352,7 +393,7 @@ class WorkoutSessionViewModel @Inject constructor(
         loggingRepository = loggingRepository, userPrefsRepository = userPrefsRepository,
         workoutRepository = workoutRepository, programRepository = programRepository,
         trainingProgramRepository = trainingProgramRepository, jsonParser = jsonParser,
-        toggle = toggle, timeSource = timeSource,
+        toggle = toggle, timeSource = timeSource, surveySaveState = _surveySaveState,
     )
 
     private val observers = WorkoutSessionObservers(
@@ -371,6 +412,7 @@ class WorkoutSessionViewModel @Inject constructor(
     init {
 
         observeFocusSeed()
+        observeExerciseRestSeconds()
         observers.start()
     }
 
@@ -383,7 +425,6 @@ class WorkoutSessionViewModel @Inject constructor(
         _dbSyncError.close()
         _setDeletedEvent.close()
         _swapUndoEvent.close()
-        _weekAdvancedEvent.close()
     }
 
     fun toggleMuscleVisibility(muscle: MuscleGroup) {
@@ -603,9 +644,8 @@ class WorkoutSessionViewModel @Inject constructor(
         sleep: Int?,
         stress: Int?,
         fatigueRating: Float?,
-        bodyweightKg: Double? = null,
-        onResult: (Boolean) -> Unit = {}
-    ) = finish.finishWorkout(date, sleep, stress, fatigueRating, bodyweightKg, onResult)
+        bodyweightKg: Double? = null
+    ) = finish.finishWorkout(date, sleep, stress, fatigueRating, bodyweightKg)
 
     suspend fun getPreviousNotesForExercise(templateExerciseId: Long, date: LocalDate): List<Pair<String, String>> =
         workout.getPreviousNotesForExercise(templateExerciseId, date)

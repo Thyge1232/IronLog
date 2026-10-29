@@ -92,6 +92,7 @@ fun WorkoutSessionScreen(
     onDeleteExercise: (Long) -> Unit,
     onSaveNotes: (Long, String?) -> Unit,
     onSetExerciseRestSeconds: (Long, Int) -> Unit,
+    exerciseRestSeconds: Map<Long, Int> = emptyMap(),
     onReorder: (List<ExerciseWithSets>) -> Unit,
     onAddExercise: () -> Unit,
     setsEditable: Boolean = false,
@@ -157,7 +158,13 @@ fun WorkoutSessionScreen(
     // LX6: NumpadHeight is derived where the pad is built; this is only the clearance.
     val numpadClearance = 16.dp
     // LX25: the pad's echo strip adds exactly NumpadEchoHeight to the room the list reserves.
-    val numpadReserve = NumpadHeight + NumpadEchoHeight + numpadClearance
+    // K3-04: the weight warning adds up to two lines above the keys, so it must be reserved too.
+    val warningReserve = if (activeInput?.let(::weightEchoWarning) != null) {
+        with(LocalDensity.current) {
+            MaterialTheme.typography.bodySmall.lineHeight.toDp() * 2
+        } + 8.dp
+    } else 0.dp
+    val numpadReserve = NumpadHeight + NumpadEchoHeight + numpadClearance + warningReserve
     val screenBackground = MaterialTheme.colorScheme.background
 
     val density = LocalDensity.current
@@ -308,6 +315,7 @@ fun WorkoutSessionScreen(
                                 onSetRestSeconds = { seconds ->
                                     onSetExerciseRestSeconds(currentItem.exercise.exerciseId, seconds)
                                 },
+                                currentRestSeconds = exerciseRestSeconds[currentItem.exercise.exerciseId],
                                 today = today,
                                 dragHandleModifier = if (isReadOnly) null else Modifier.longPressDraggableHandle(),
                                 isDragging = isDragging,

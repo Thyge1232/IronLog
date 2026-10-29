@@ -49,6 +49,7 @@ import com.example.mymenuapp.ui.screens.training.log.AdjustType
 import com.example.mymenuapp.ui.screens.training.log.ExerciseWithSets
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutSessionScreen
+import com.example.mymenuapp.ui.screens.training.log.WEIGHT_ECHO_WARNING
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -149,8 +150,11 @@ class NumpadFitTest {
 
     private fun renderAndOpenNumpad(dark: Boolean) = render(dark = dark, openNumpad = true)
 
-    private fun render(dark: Boolean, openNumpad: Boolean) {
+    private fun render(dark: Boolean, openNumpad: Boolean, warning: Boolean = false) {
         val activeInput = MutableStateFlow<ActiveInputTarget?>(null)
+        // #92e: the finish bar is hidden while the numpad is open, so the warning fixture measures
+        // the room the real screen has; the older fixtures keep it to stay conservative.
+        val finishBar = if (warning) 0.dp else finishBarHeight
         compose.setContent {
             val input by activeInput.collectAsState()
             val expandedStates = remember {
@@ -166,7 +170,7 @@ class NumpadFitTest {
                             .fillMaxSize()
                             .padding(
                                 top = topBarHeight,
-                                bottom = timerBarHeight + finishBarHeight + navInset
+                                bottom = timerBarHeight + finishBar + navInset
                             )
                     ) {
                         WorkoutSessionScreen(
@@ -176,7 +180,13 @@ class NumpadFitTest {
                             isToday = true,
                             today = fixedDate,
                             onCellTap = { exerciseId, setId, type, value ->
-                                activeInput.value = ActiveInputTarget(exerciseId, setId, type, value)
+                                activeInput.value = ActiveInputTarget(
+                                    exerciseId = exerciseId,
+                                    setId = setId,
+                                    type = type,
+                                    currentValue = value,
+                                    weightEcho = warning
+                                )
                             },
                             onEmptyAction = {},
                             onLogSet = { _, _ -> },
@@ -202,6 +212,7 @@ class NumpadFitTest {
                                     echoLabel = "KG",
                                     echoValue = active.currentValue,
                                     echoContext = "Squat · Set 3",
+                                    echoWarning = if (warning) WEIGHT_ECHO_WARNING else null,
                                     onKeyPress = {},
                                     onBackspace = {},
                                     onContextAdd = {},
@@ -366,7 +377,7 @@ class NumpadFitTest {
         )
     }
 
-    private fun assertNumpadClearsThirdSet() {
+    private fun assertNumpadClearsThirdSet(finishBarVisible: Boolean = true) {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val numpad = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot()
         val thirdWeightCell = compose
@@ -375,7 +386,8 @@ class NumpadFitTest {
         val cellInset = (SetRowHeight - (thirdWeightCell.bottom - thirdWeightCell.top)) / 2
         val rowTop = thirdWeightCell.top - cellInset
         val rowBottom = thirdWeightCell.bottom + cellInset
-        val contentBottom = root.bottom - timerBarHeight - finishBarHeight - navigationBarInsetDp
+        val finishBar = if (finishBarVisible) finishBarHeight else 0.dp
+        val contentBottom = root.bottom - timerBarHeight - finishBar - navigationBarInsetDp
         val contentTop = topBarHeight
         // Numpad'en dækker indholdsarealet; rækken skal ligge i båndet mellem topbaren og pad'ens overkant.
         val freeBand = numpad.top - contentTop
@@ -450,6 +462,23 @@ class NumpadFitTest {
         renderAndOpenNumpad(dark = true)
         compose.onRoot().captureRoboImage("src/test/screenshots/numpad-fit-640-dark.png")
         assertNumpadClearsThirdSet()
+    }
+
+    /** K3-04: the weight warning makes the pad taller; the list must reserve its line too. */
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `weight warning does not push the third set under the numpad at w360 light`() {
+        render(dark = false, openNumpad = true, warning = true)
+        compose.onRoot().captureRoboImage("src/test/screenshots/numpad-fit-640-warning-light.png")
+        assertNumpadClearsThirdSet(finishBarVisible = false)
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `weight warning does not push the third set under the numpad at w360 dark`() {
+        render(dark = true, openNumpad = true, warning = true)
+        compose.onRoot().captureRoboImage("src/test/screenshots/numpad-fit-640-warning-dark.png")
+        assertNumpadClearsThirdSet(finishBarVisible = false)
     }
 
     @Test

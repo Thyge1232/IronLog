@@ -38,7 +38,7 @@ class PostWorkoutSurveyScreenshotTest {
             IronLogTheme(darkTheme = dark) {
                 PostWorkoutSurveyDialog(
                     onDismiss = {},
-                    onSubmit = { _, _, _, _, onResult -> onResult(true) }
+                    onSubmit = { _, _, _, _ -> }
                 )
             }
         }
@@ -113,7 +113,8 @@ class PostWorkoutSurveyScreenshotTest {
             IronLogTheme(darkTheme = dark) {
                 PostWorkoutSurveyDialog(
                     onDismiss = {},
-                    onSubmit = { _, _, _, _, onResult -> onResult(false) }
+                    onSubmit = { _, _, _, _ -> },
+                    saveState = SurveySaveState.FAILED
                 )
             }
         }

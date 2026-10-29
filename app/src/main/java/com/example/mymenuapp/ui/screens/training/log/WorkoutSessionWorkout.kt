@@ -15,6 +15,7 @@ import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -35,7 +36,7 @@ internal class WorkoutSessionWorkout(
     private val programRepository: ProgramRepository,
     private val notesSaved: Channel<String>,
     private val dbSyncError: Channel<String>,
-    private val weekAdvancedEvent: Channel<WeekAdvanceUndoPayload>,
+    private val weekAdvancedEvent: MutableSharedFlow<WeekAdvanceUndoPayload>,
     private val pages: WorkoutSessionPages,
 ) {
     private fun getVolumeMultiplier(): Float =

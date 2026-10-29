@@ -275,6 +275,8 @@ class ShellBarsScreenshotTest {
         val more = compose.onNodeWithContentDescription("More options").getUnclippedBoundsInRoot()
         val settings = compose.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
         assertTrue("Settings skal sidde yderst til højre", settings.left >= more.right)
+        assertEquals("K3-07: More options har samme ikonstørrelse som Settings", 22f, more.width.value, 0.5f)
+        assertEquals(22f, more.height.value, 0.5f)
     }
 
     @Test

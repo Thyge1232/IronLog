@@ -366,7 +366,7 @@ class DefaultWorkoutPageLoaderTest {
 
             val loaded = loader.load(day, null)
 
-            assertEquals("✓ 100×5 @8", loaded.exercises.single().targetDisplay)
+            assertEquals("✓ 100 kg × 5 @ 8", loaded.exercises.single().targetDisplay)
         }
 
     @Test
@@ -383,7 +383,7 @@ class DefaultWorkoutPageLoaderTest {
 
         val loaded = loader.load(day, null)
 
-        assertEquals("✓ 3 × 100×5 @8", loaded.exercises.single().targetDisplay)
+        assertEquals("✓ 3 × 100 kg × 5 @ 8", loaded.exercises.single().targetDisplay)
     }
 
     @Test
@@ -400,13 +400,13 @@ class DefaultWorkoutPageLoaderTest {
 
         val loaded = loader.load(day, null)
 
-        assertEquals("✓ Top 100×5 @8", loaded.exercises.single().targetDisplay)
+        assertEquals("✓ Top 100 kg × 5 @ 8", loaded.exercises.single().targetDisplay)
     }
 
     @Test
     fun `auto-generated sets are left out of the finished summary's count`() =
         runTest(testDispatcher) {
-            // "✓ 4 × 100×5" for one top set plus three back-offs would claim work at a weight
+            // "✓ 4 × 100 kg × 5" for one top set plus three back-offs would claim work at a weight
             // that was never lifted four times.
             givenWorkout(
                 completed = true,
@@ -424,7 +424,7 @@ class DefaultWorkoutPageLoaderTest {
 
             val loaded = loader.load(day, null)
 
-            assertEquals("✓ 100×5 @8", loaded.exercises.single().targetDisplay)
+            assertEquals("✓ 100 kg × 5 @ 8", loaded.exercises.single().targetDisplay)
         }
 
     @Test

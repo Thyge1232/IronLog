@@ -1,11 +1,16 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -50,8 +55,9 @@ class PostSessionMetricsTest {
     )
 
     private fun show(
-        onSaveMetrics: (Int?, Int?, Float?, Double?, (Boolean) -> Unit) -> Unit =
-            { _, _, _, _, onResult -> onResult(true) }
+        saveState: () -> SurveySaveState = { SurveySaveState.IDLE },
+        onSurveySaveHandled: () -> Unit = {},
+        onSaveMetrics: (Int?, Int?, Float?, Double?) -> Unit = { _, _, _, _ -> }
     ) {
         compose.setContent {
             IronLogTheme {
@@ -63,6 +69,8 @@ class PostSessionMetricsTest {
                     onExport = {},
                     onNavigateToBackup = {},
                     onSaveMetrics = onSaveMetrics,
+                    surveySaveState = saveState(),
+                    onSurveySaveHandled = onSurveySaveHandled,
                     onDone = {}
                 )
             }
@@ -84,13 +92,29 @@ class PostSessionMetricsTest {
     @Test
     fun `saving the sheet reports the answers once and closes it`() {
         var saved: List<Any?>? = null
-        show(onSaveMetrics = { sleep, stress, rpe, bodyweight, onResult ->
-            saved = listOf(sleep, stress, rpe, bodyweight)
-            onResult(true)
-        })
+        var saveState by mutableStateOf(SurveySaveState.IDLE)
+        compose.setContent {
+            IronLogTheme {
+                PostSessionFlashScreen(
+                    summary = summary,
+                    isToday = false,
+                    activePeriodization = null,
+                    onAdvanceWeek = {},
+                    onExport = {},
+                    onNavigateToBackup = {},
+                    onSaveMetrics = { sleep, stress, rpe, bodyweight ->
+                        saved = listOf(sleep, stress, rpe, bodyweight)
+                        saveState = SurveySaveState.SAVED
+                    },
+                    surveySaveState = saveState,
+                    onDone = {}
+                )
+            }
+        }
 
         compose.onNodeWithText("Session metrics").performClick()
         compose.onNodeWithText("Save").performClick()
+        compose.waitForIdle()
 
         assertEquals(listOf(null, null, null, null), saved)
         compose.onNodeWithText("Sleep quality").assertDoesNotExist()
@@ -99,7 +123,11 @@ class PostSessionMetricsTest {
     /** IL-132: a failed save must not throw the typed answers away. */
     @Test
     fun `a failed save keeps the sheet open with the answers`() {
-        show(onSaveMetrics = { _, _, _, _, onResult -> onResult(false) })
+        var saveState by mutableStateOf(SurveySaveState.IDLE)
+        show(
+            saveState = { saveState },
+            onSaveMetrics = { _, _, _, _ -> saveState = SurveySaveState.FAILED }
+        )
 
         compose.onNodeWithText("Session metrics").performClick()
         compose.onNodeWithText("10").performClick()
@@ -112,22 +140,28 @@ class PostSessionMetricsTest {
 
     @Test
     fun `the sheet waits for the store before it closes`() {
-        var finish: ((Boolean) -> Unit)? = null
-        show(onSaveMetrics = { _, _, _, _, onResult -> finish = onResult })
+        var saveState by mutableStateOf(SurveySaveState.IDLE)
+        show(
+            saveState = { saveState },
+            onSaveMetrics = { _, _, _, _ -> saveState = SurveySaveState.SAVING }
+        )
 
         compose.onNodeWithText("Session metrics").performClick()
         compose.onNodeWithText("Save").performClick()
 
         compose.onNodeWithText("Sleep quality").assertExists()
-        compose.runOnIdle { requireNotNull(finish).invoke(true) }
+        compose.runOnIdle { saveState = SurveySaveState.SAVED }
         compose.waitForIdle()
         compose.onNodeWithText("Sleep quality").assertDoesNotExist()
     }
 
     @Test
     fun `no close path leaves the sheet while the save is in flight`() {
-        var finish: ((Boolean) -> Unit)? = null
-        show(onSaveMetrics = { _, _, _, _, onResult -> finish = onResult })
+        var saveState by mutableStateOf(SurveySaveState.IDLE)
+        show(
+            saveState = { saveState },
+            onSaveMetrics = { _, _, _, _ -> saveState = SurveySaveState.SAVING }
+        )
 
         compose.onNodeWithText("Session metrics").performClick()
         compose.onNodeWithText("10").performClick()
@@ -137,15 +171,59 @@ class PostSessionMetricsTest {
         compose.onNodeWithText("Sleep quality").assertExists()
         compose.onNodeWithText("Discard metrics?").assertDoesNotExist()
 
-        compose.runOnIdle { requireNotNull(finish).invoke(false) }
+        compose.runOnIdle { saveState = SurveySaveState.FAILED }
         compose.waitForIdle()
+        compose.onNodeWithText("10").assertIsSelected()
+        compose.onNodeWithText("Couldn't save. Your answers are kept — try again.").assertExists()
+    }
+
+    /** K3-02: a rotation mid-save must not restore a disabled Save forever. */
+    @Test
+    fun `a rotation mid-save still lets the failed retry through`() {
+        var saveState by mutableStateOf(SurveySaveState.IDLE)
+        var submitted = 0
+        val tester = StateRestorationTester(compose)
+        tester.setContent {
+            IronLogTheme {
+                PostSessionFlashScreen(
+                    summary = summary,
+                    isToday = false,
+                    activePeriodization = null,
+                    onAdvanceWeek = {},
+                    onExport = {},
+                    onNavigateToBackup = {},
+                    onSaveMetrics = { _, _, _, _ ->
+                        submitted++
+                        saveState = SurveySaveState.SAVING
+                    },
+                    surveySaveState = saveState,
+                    onDone = {}
+                )
+            }
+        }
+
+        compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("10").performClick()
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(1, submitted)
+
+        tester.emulateSaveAndRestore()
+        compose.runOnIdle { saveState = SurveySaveState.FAILED }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Save").assertIsEnabled()
         compose.onNodeWithText("10").assertIsSelected()
         compose.onNodeWithText("Couldn't save. Your answers are kept — try again.").assertExists()
     }
 
     @Test
     fun `saved answers show on the row and prefill the sheet when it reopens`() {
-        show()
+        var saveState by mutableStateOf(SurveySaveState.IDLE)
+        show(
+            saveState = { saveState },
+            onSurveySaveHandled = { saveState = SurveySaveState.IDLE },
+            onSaveMetrics = { _, _, _, _ -> saveState = SurveySaveState.SAVED }
+        )
 
         compose.onNodeWithText("Session metrics").performClick()
         compose.onNodeWithText("10").performClick()

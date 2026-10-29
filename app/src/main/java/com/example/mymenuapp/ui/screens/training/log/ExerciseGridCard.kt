@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -53,10 +54,12 @@ import com.example.mymenuapp.domain.PlateCalculator
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
+import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.RowChevron
 import com.example.mymenuapp.ui.components.RowInstruction
 import com.example.mymenuapp.ui.components.RowMeta
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.screens.training.program.create.tagLabel
 import com.example.mymenuapp.ui.theme.CardShadowElevation
@@ -80,9 +83,6 @@ import java.util.Locale
 private val CardPadding = 16.dp
 private val CardEndPadding = 8.dp
 
-/** The same five presets as the rest timer bar. */
-private val RestTimePresets = listOf(60, 90, 120, 180, 240)
-
 @Composable
 fun ExerciseGridCard(
     item: ExerciseWithSets,
@@ -101,6 +101,7 @@ fun ExerciseGridCard(
     onSaveNotes: (String?) -> Unit,
     today: LocalDate,
     onSetRestSeconds: (Int) -> Unit = {},
+    currentRestSeconds: Int? = null,
     dragHandleModifier: Modifier? = null,
     isReadOnly: Boolean = false,
     setsEditable: Boolean = false,
@@ -474,11 +475,33 @@ fun ExerciseGridCard(
                         IronLogOverflowMenu(
                             expanded = showRestMenu,
                             onDismissRequest = { showRestMenu = false },
-                            header = "Rest time"
+                            header = currentRestSeconds
+                                ?.let { "Rest time · ${formatRestTime(it)}" }
+                                ?: "Rest time"
                         ) {
                             RestTimePresets.forEach { seconds ->
+                                val isCurrent = currentRestSeconds == seconds
                                 DropdownMenuItem(
-                                    text = { Text("$seconds s") },
+                                    text = {
+                                        Text(
+                                            text = formatRestTime(seconds),
+                                            modifier = if (isCurrent) {
+                                                Modifier.semantics { selected = true }
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                    },
+                                    trailingIcon = if (isCurrent) {
+                                        {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    } else null,
                                     onClick = {
                                         showRestMenu = false
                                         onSetRestSeconds(seconds)

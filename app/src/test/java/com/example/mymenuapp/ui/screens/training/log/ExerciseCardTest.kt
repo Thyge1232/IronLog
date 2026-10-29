@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -120,6 +121,7 @@ class ExerciseCardTest {
         onDeleteExercise: () -> Unit = {},
         onSwap: () -> Unit = {},
         onSetRestSeconds: (Int) -> Unit = {},
+        currentRestSeconds: Int? = null,
         isReadOnly: Boolean = false,
         setsEditable: Boolean = false
     ) {
@@ -142,6 +144,7 @@ class ExerciseCardTest {
                             onDeleteExercise = onDeleteExercise,
                             onSaveNotes = {},
                             onSetRestSeconds = onSetRestSeconds,
+                            currentRestSeconds = currentRestSeconds,
                             today = LocalDate.of(2026, 10, 28),
                             isReadOnly = isReadOnly,
                             setsEditable = setsEditable
@@ -385,17 +388,27 @@ class ExerciseCardTest {
         compose.runOnIdle { assertEquals(1, swapped) }
     }
 
+    /** K3-06: one time format, and the menu names the exercise's current rest length. */
     @Test
-    fun `rest time i overflow gemmer det valgte antal sekunder`() {
+    fun `rest time menu marks the exercise's current choice in the shared format`() {
         var chosen = -1
-        show(item("Squat", EquipmentType.BARBELL, null), expanded = true, onSetRestSeconds = { chosen = it })
+        show(
+            item("Squat", EquipmentType.BARBELL, null),
+            expanded = true,
+            onSetRestSeconds = { chosen = it },
+            currentRestSeconds = 120
+        )
 
         compose.onNodeWithContentDescription("More options for Squat").performClick()
         compose.onNodeWithText("Rest time").performClick()
-        compose.onNodeWithText("120 s").performClick()
 
-        compose.runOnIdle { assertEquals(120, chosen) }
-        compose.onNodeWithText("Rest time").assertDoesNotExist()
+        compose.onNodeWithText("Rest time · 2:00").assertExists()
+        compose.onNodeWithText("2:00").assertIsSelected()
+        compose.onNodeWithText("4:00").assertExists()
+        compose.onNodeWithText("1:30").performClick()
+
+        compose.runOnIdle { assertEquals(90, chosen) }
+        compose.onNodeWithText("Rest time · 2:00").assertDoesNotExist()
     }
 
     private fun deleteFromMenu(card: ExerciseWithSets, onDelete: () -> Unit) {

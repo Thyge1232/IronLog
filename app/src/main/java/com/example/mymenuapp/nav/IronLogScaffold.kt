@@ -462,7 +462,7 @@ internal fun WorkoutLogTopBar(
                         Icons.Default.MoreVert,
                         contentDescription = "More options",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
                 IronLogOverflowMenu(

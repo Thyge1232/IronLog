@@ -193,6 +193,28 @@ class WorkoutSessionPageTest {
         assertTrue(viewModel.pageCacheFlow.value.keys.containsAll(dates))
     }
 
+    /** K3-06: the card's menu reads the exercise's own rest length through the ViewModel. */
+    @Test
+    fun `an exercise's saved rest time reaches the card state`() {
+        every { userPrefsRepository.getExerciseRestSeconds(10L) } returns flowOf(150)
+        observePages()
+        pageLoader.givePage(testPage(day))
+
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        assertEquals(150, viewModel.exerciseRestSeconds.value[10L])
+    }
+
+    @Test
+    fun `choosing a rest time updates the card state and the preference`() {
+        viewModel.setExerciseRestSeconds(10L, 120)
+        settle()
+
+        assertEquals(120, viewModel.exerciseRestSeconds.value[10L])
+        coVerify { userPrefsRepository.setExerciseRestSeconds(10L, 120) }
+    }
+
     @Test
     fun `a rest day is cached as an empty page rather than left absent`() {
             observePages()
@@ -1290,7 +1312,7 @@ class WorkoutSessionPageTest {
         )
         assertTrue(
             "it should name the set that was actually lifted, got \"$display\"",
-            display.contains("100×5")
+            display.contains("100 kg × 5")
         )
     }
 
@@ -1541,6 +1563,40 @@ class WorkoutSessionPageTest {
                 sessionStartedAt = 1_000L
             )
         }
+    }
+
+    /** K3-02: the result belongs to the ViewModel, so the screen can disappear mid-save. */
+    @Test
+    fun `a saved survey reports success from the view model`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+        coEvery { loggingRepository.getWorkoutByDate(day) } returns
+            testWorkout(date = day, isCompleted = true)
+
+        viewModel.finishWorkout(day, sleep = 4, stress = 2, fatigueRating = 9f)
+        settle()
+
+        assertEquals(SurveySaveState.SAVED, viewModel.surveySaveState.value)
+    }
+
+    @Test
+    fun `a refused survey save reports failure from the view model`() {
+        observePages()
+        givenLoggedSession()
+        viewModel.preloadDates(setOf(day))
+        settle()
+        viewModel.finishWorkout(day, 7, 3, 6f)
+        settle()
+        coEvery { loggingRepository.getWorkoutByDate(day) } returns null
+
+        viewModel.finishWorkout(day, sleep = 4, stress = 2, fatigueRating = 9f)
+        settle()
+
+        assertEquals(SurveySaveState.FAILED, viewModel.surveySaveState.value)
     }
 
     @Test
@@ -1840,6 +1896,21 @@ class WorkoutSessionPageTest {
         coVerify {
             programRepository.advanceProgramToWeek(any(), BlockType.INTENSIFICATION, 3, 5)
         }
+    }
+
+    /** K3-01: the undo offer belongs to the report that saw the advance, not the next opening. */
+    @Test
+    fun `a week advance made while the report was closed is not offered later`() {
+        givenActiveProgram(block = BlockType.ACCUMULATION, weekInBlock = 2, currentWeek = 5)
+
+        viewModel.advanceToNextWeek()
+        settle()
+
+        val events = mutableListOf<WeekAdvanceUndoPayload>()
+        collectors.launch { viewModel.weekAdvancedEvent.collect { events.add(it) } }
+        settle()
+
+        assertTrue("a stale week advance must not reach the next opening", events.isEmpty())
     }
 
     @Test

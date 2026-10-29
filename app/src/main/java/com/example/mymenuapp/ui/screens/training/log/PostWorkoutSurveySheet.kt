@@ -75,9 +75,10 @@ data class SurveyAnswers(
 @Composable
 fun PostWorkoutSurveyDialog(
     onDismiss: () -> Unit,
-    /** Melder saved=true kun når lagringen tog imod svarene; false holder arket åbent. */
-    onSubmit: (Int?, Int?, Float?, Double?, (Boolean) -> Unit) -> Unit,
+    /** Melder svarene videre; resultatet kommer tilbage via [saveState], ejet af ViewModel'en. */
+    onSubmit: (Int?, Int?, Float?, Double?) -> Unit,
     initial: SurveyAnswers = SurveyAnswers(),
+    saveState: SurveySaveState = SurveySaveState.IDLE,
 ) {
     val haptic = LocalHapticFeedback.current
     var sleep by rememberSaveable { mutableStateOf(initial.sleep) }
@@ -85,8 +86,8 @@ fun PostWorkoutSurveyDialog(
     var rpe by rememberSaveable { mutableStateOf(initial.rpe) }
     var bodyweight by rememberSaveable { mutableStateOf(initial.bodyweight) }
     var showCancelDialog by rememberSaveable { mutableStateOf(false) }
-    var isSaving by rememberSaveable { mutableStateOf(false) }
-    var saveFailed by rememberSaveable { mutableStateOf(false) }
+    val isSaving = saveState == SurveySaveState.SAVING
+    val saveFailed = saveState == SurveySaveState.FAILED
     val isDirty = SurveyAnswers(sleep, stress, rpe, bodyweight) != initial
     // IL-132: ingen vej lukker arket, før lagringen har svaret; bagefter kræver ændrede svar bekræftelse.
     val requestClose = {
@@ -148,17 +149,12 @@ fun PostWorkoutSurveyDialog(
                     enabled = !isSaving,
                     onClick = {
                         haptic.perform(TouchRole.COMMIT)
-                        isSaving = true
-                        saveFailed = false
                         onSubmit(
                             sleep,
                             stress,
                             rpe,
                             bodyweight.toDoubleOrNull()?.takeIf { it > 0.0 }
-                        ) { saved ->
-                            isSaving = false
-                            saveFailed = !saved
-                        }
+                        )
                     },
                     modifier = Modifier.fillMaxWidth(),
                     height = PrimaryActionHeight,
