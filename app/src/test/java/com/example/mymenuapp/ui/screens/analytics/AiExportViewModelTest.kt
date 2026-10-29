@@ -29,6 +29,7 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.ai.AiReportEngine
+import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -38,6 +39,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
@@ -218,6 +220,60 @@ class AiExportViewModelTest {
         assertEquals(today.plusDays(1), viewModel.uiState.value.today)
     }
 
+    @Test
+    fun `the CSV export writes the day it runs on, not the day the screen opened`() {
+        val clock = AdjustableClock(millis(today))
+        buildViewModel(hasSeenAiDisclaimer = true, timeSource = clock)
+        every { analyticsRepository.exportWorkoutDataFlow(any(), any(), any()) } returns
+            flowOf(emptyList())
+        clock.nowMs += java.time.Duration.ofDays(1).toMillis()
+
+        viewModel.onShareCsvClicked()
+
+        // The 4W preset must end on the new day, or the CSV silently stops at yesterday.
+        assertEquals(today.plusDays(1), viewModel.uiState.value.today)
+        verify {
+            analyticsRepository.exportWorkoutDataFlow(
+                today.plusDays(1).minusWeeks(4),
+                today.plusDays(1),
+                any()
+            )
+        }
+    }
+
+    @Test
+    fun `a prompt shared after midnight is rebuilt on the new day`() {
+        val clock = AdjustableClock(millis(today))
+        val days = mutableListOf<LocalDate>()
+        val configs = mutableListOf<ExportConfig>()
+        every {
+            promptEngine.generatePrompt(
+                any(), capture(configs), any(), any(), any(), any(), any(), capture(days)
+            )
+        } answers {
+            if (days.last() == today) "before midnight" to 1 else "after midnight" to 2
+        }
+        buildViewModelWithPrompt(
+            hasSeenAiDisclaimer = true,
+            timeSource = clock,
+            engine = promptEngine
+        )
+
+        clock.nowMs += java.time.Duration.ofDays(1).toMillis()
+        collectEvents()
+        viewModel.onSharePromptClicked()
+
+        assertEquals(listOf(today, today.plusDays(1)), days)
+        assertEquals(
+            today.plusDays(1).minusWeeks(4) to today.plusDays(1),
+            configs.last().dateRange
+        )
+        assertEquals(
+            "after midnight",
+            emitted.filterIsInstance<ExportEvent.SharePrompt>().single().prompt
+        )
+    }
+
     // ── privacy gate ────────────────────────────────────────────────
     // This guards sending a lifter's training history to a third-party AI service, so
     // "did the dialog appear" is not enough — nothing may be emitted before consent.
@@ -340,7 +396,11 @@ class AiExportViewModelTest {
     private fun promptCacheFile() = File(temporaryFolder.root, "ironlog_prompt_latest.txt")
 
     /** One logged session, so scheduleGeneration() actually calls the engine. */
-    private fun buildViewModelWithPrompt(hasSeenAiDisclaimer: Boolean) {
+    private fun buildViewModelWithPrompt(
+        hasSeenAiDisclaimer: Boolean,
+        timeSource: TimeSource = this.timeSource,
+        engine: AiReportEngine = realEngine
+    ) {
         buildViewModel(
             hasSeenAiDisclaimer = hasSeenAiDisclaimer,
             workoutAggregates = listOf(
@@ -372,7 +432,8 @@ class AiExportViewModelTest {
                     )
                 )
             ),
-            engine = realEngine
+            timeSource = timeSource,
+            engine = engine
         )
         // scheduleGeneration() waits 300 ms to collect rapid taps; skip the wait.
         testDispatcher.scheduler.advanceUntilIdle()
