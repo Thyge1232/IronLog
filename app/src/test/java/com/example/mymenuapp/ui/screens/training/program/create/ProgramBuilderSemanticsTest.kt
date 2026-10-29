@@ -323,6 +323,62 @@ class ProgramBuilderSemanticsTest {
     }
 
     @Test
+    fun `an empty name shows the Untitled program placeholder`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState.copy(programName = ""),
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onNodeWithText("Untitled program").assertExists()
+    }
+
+    @Test
+    fun `Make active shows for an inactive saved program and calls back`() {
+        var activated = 0
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState.copy(originalProgramId = 1L, originalIsActive = false),
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions(onActivateProgram = { activated++ })
+                )
+            }
+        }
+
+        compose.onNodeWithText("Make active").performClick()
+        assertEquals(1, activated)
+    }
+
+    @Test
+    fun `Make active is hidden for the active program`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState.copy(originalProgramId = 1L, originalIsActive = true),
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    actions = ProgramBuilderActions()
+                )
+            }
+        }
+
+        compose.onAllNodesWithText("Make active").assertCountEquals(0)
+    }
+
+    @Test
     fun `the RPE question is shown over the builder`() {
         compose.setContent {
             IronLogTheme {

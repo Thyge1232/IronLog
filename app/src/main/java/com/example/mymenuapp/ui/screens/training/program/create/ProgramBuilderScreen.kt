@@ -41,7 +41,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -79,6 +82,7 @@ import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
+import java.time.LocalDate
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
@@ -149,10 +153,27 @@ fun ProgramBuilderScreen(
     val pendingRpeCustom by viewModel.pendingRpeCustom.collectAsStateWithLifecycle()
     val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
 
+    // Tomt navn og ingen øvelser kan ikke gemmes: spørg, før kladden forsvinder.
+    var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+    val leaveScreen = {
+        if (uiState.isDirty && !uiState.canSave) {
+            showDiscardDialog = true
+        } else {
+            viewModel.flushPendingSave()
+            onBack()
+        }
+    }
     // Land an edit made inside the debounce window before the screen goes away.
-    BackHandler(enabled = uiState.isDirty) {
-        viewModel.flushPendingSave()
-        onBack()
+    BackHandler(enabled = uiState.isDirty, onBack = leaveScreen)
+    if (showDiscardDialog) {
+        IronLogConfirmDialog(
+            title = "Discard program?",
+            body = "This program has no name and no exercises, so it can't be saved.",
+            confirmLabel = "Discard",
+            onConfirm = { showDiscardDialog = false; onBack() },
+            onDismiss = { showDiscardDialog = false },
+            dismissLabel = "Keep"
+        )
     }
 
     // Kun builderen viser denne snackbar; cockpittet har sin egen collector på samme host.
@@ -186,7 +207,7 @@ fun ProgramBuilderScreen(
         jsonParser = viewModel.jsonParser,
         snackbarHostState = snackbarHostState,
         actions = ProgramBuilderActions(
-            onBack = { viewModel.flushPendingSave(); onBack() },
+            onBack = leaveScreen,
             onUndo = viewModel::undo,
             onConfirmRpeCustom = viewModel::confirmRpeCustom,
             onCancelRpeCustom = viewModel::cancelRpeCustom,
@@ -215,6 +236,8 @@ fun ProgramBuilderScreen(
             onApplyNotes = viewModel::applyNotes,
             onFetchHistoryNotes = viewModel::getPreviousNotesForExercise,
             onFetchNextSessionReps = viewModel::getNextSessionRepsForSlot,
+            onFetchNextSessionRpe = viewModel::getNextSessionRpeForSlot,
+            onActivateProgram = viewModel::activateProgram,
             onAddDay = viewModel::addDay,
             onPeriodizationDismiss = viewModel::onPeriodizationDismiss,
             onUpdatePeriodization = viewModel::updatePeriodization,
@@ -239,6 +262,7 @@ fun ProgramBuilderContent(
     snackbarHostState: SnackbarHostState,
     actions: ProgramBuilderActions,
     pendingRpeCustom: PendingRpeCustom? = null,
+    today: LocalDate = LocalDate.now(),
     modifier: Modifier = Modifier
 ) {
     val volumeWeek = remember(uiState.blockType, uiState.weekInBlock) {
@@ -347,6 +371,7 @@ fun ProgramBuilderContent(
                 uiState = uiState,
                 canUndo = canUndo,
                 onBack = actions.onBack,
+                onActivate = actions.onActivateProgram,
                 onUndo = {
                     haptic.perform(TouchRole.COMMIT)
                     actions.onUndo()
@@ -570,6 +595,8 @@ fun ProgramBuilderContent(
                                     onSaveNotes = onSaveNotes,
                                     onFetchHistoryNotes = actions.onFetchHistoryNotes,
                                     onFetchNextSessionReps = actions.onFetchNextSessionReps,
+                                    onFetchNextSessionRpe = actions.onFetchNextSessionRpe,
+                                    today = today,
                                     isActive = uiState.activeInput?.slotId == slot.id,
                                     index = slotIndex,
                                     count = selectedDay.exercises.size
