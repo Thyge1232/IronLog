@@ -564,9 +564,10 @@ private fun logTopSetLine(slot: ExerciseSlotDraft, topWeight: Double, reps: Stri
     append(" · ${formatWeight(topWeight)} kg")
 }
 
-/** Shared by the slot-edit and custom-progression previews; computed kg keeps one decimal (rule 29). */
+/** Shared by both previews: computed kg on the 0,1 kg step with no bare ".0", as the board shows "85 kg". */
 internal fun logBackoffLine(backoff: ProgressionEngine.BackoffMetrics, count: Int): String =
-    "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${formatComputedKg(backoff.weight)} kg"
+    "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · " +
+        "${formatComputedKg(backoff.weight).trimEnd('0').trimEnd('.')} kg"
 
 /** Procentresultatet før trinnet: 85% af 102.5 = 87.1, rundet ned til visnings-trinnet på 0,1 kg. */
 internal fun backoffPercentLine(topWeight: Double, percentage: Float): String =

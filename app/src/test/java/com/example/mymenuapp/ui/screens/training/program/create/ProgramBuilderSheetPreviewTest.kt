@@ -83,7 +83,7 @@ class ProgramBuilderSheetPreviewTest {
 
         compose.onNodeWithText("What the log will show").assertExists()
         compose.onNodeWithText("1 × 6 @8 · 102.5 kg").assertExists()
-        compose.onNodeWithText("2 × 6 @7 · 85.0 kg").assertExists()
+        compose.onNodeWithText("2 × 6 @7 · 85 kg").assertExists()
         compose.onNodeWithText("85% → 87.1, rounded down").assertExists()
     }
 
@@ -161,7 +161,7 @@ class ProgramBuilderSheetPreviewTest {
 
         compose.onNodeWithText("Bench Press · Push A · independent of the block", useUnmergedTree = true)
             .assertExists()
-        compose.onNodeWithText("2 × 6 @7 · 85.0 kg", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("2 × 6 @7 · 85 kg", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("85% → 87.1, rounded down", useUnmergedTree = true).assertExists()
     }
 

@@ -119,13 +119,15 @@ class ProgramBuilderCardTextTest {
     }
 
     @Test
-    fun `the shared back-off line shows computed kg with one decimal`() {
+    fun `the shared back-off line drops the redundant zero but keeps a real decimal`() {
         val originalLocale = Locale.getDefault()
         Locale.setDefault(Locale.forLanguageTag("da-DK"))
         try {
-            val backoff = ProgressionEngine.BackoffMetrics(weight = 85.0, reps = 6, rpe = 7.0f)
+            val whole = ProgressionEngine.BackoffMetrics(weight = 85.0, reps = 6, rpe = 7.0f)
+            val fractional = ProgressionEngine.BackoffMetrics(weight = 87.1, reps = 6, rpe = 7.0f)
 
-            assertEquals("2 × 6 @7 · 85.0 kg", logBackoffLine(backoff, count = 2))
+            assertEquals("2 × 6 @7 · 85 kg", logBackoffLine(whole, count = 2))
+            assertEquals("2 × 6 @7 · 87.1 kg", logBackoffLine(fractional, count = 2))
         } finally {
             Locale.setDefault(originalLocale)
         }
