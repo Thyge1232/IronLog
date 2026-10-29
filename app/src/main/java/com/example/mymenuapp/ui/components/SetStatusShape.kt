@@ -8,7 +8,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,7 +21,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -39,8 +41,6 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.circle
 import androidx.graphics.shapes.toPath
 import androidx.graphics.shapes.transformed
-import com.composables.icons.lucide.Check
-import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.theme.SpatialFastSpring
 import kotlin.math.PI
 import kotlin.math.cos
@@ -123,6 +123,26 @@ internal data class StatusMorph(val from: SetStatus, val to: SetStatus, val anim
 internal fun statusMorph(from: SetStatus, target: SetStatus, animationsEnabled: Boolean): StatusMorph? =
     if (from == target) null else StatusMorph(from = from, to = target, animate = animationsEnabled)
 
+/** Lucide-fluebenens punkter og ramme; ikonet gav 20/24 × 2 = 1,67dp, mens tavlen kræver 3dp. */
+internal const val SetStatusCheckViewport = 24f
+internal val SetStatusCheckGlyphSize = 20.dp
+internal val SetStatusCheckStrokeWidth = 3.dp
+internal val SetStatusCheckPoints = listOf(Offset(20f, 6f), Offset(9f, 17f), Offset(4f, 12f))
+
+internal fun setStatusCheckPath(sizePx: Float): Path {
+    val scale = sizePx / SetStatusCheckViewport
+    return Path().apply {
+        moveTo(SetStatusCheckPoints.first().x * scale, SetStatusCheckPoints.first().y * scale)
+        for (point in SetStatusCheckPoints.drop(1)) lineTo(point.x * scale, point.y * scale)
+    }
+}
+
+internal fun setStatusCheckStroke(density: Density): Stroke = Stroke(
+    width = with(density) { SetStatusCheckStrokeWidth.toPx() },
+    cap = StrokeCap.Round,
+    join = StrokeJoin.Round
+)
+
 @Composable
 fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
     var from by remember { mutableStateOf(status) }
@@ -177,11 +197,12 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
                 drawPath(path, ring, style = Stroke(width = stroke))
             }
         }
-        Icon(
-            imageVector = Lucide.Check,
-            contentDescription = null,
-            tint = tick,
-            modifier = Modifier.size(20.dp)
-        )
+        Canvas(Modifier.size(SetStatusCheckGlyphSize)) {
+            drawPath(
+                path = setStatusCheckPath(size.minDimension),
+                color = tick,
+                style = setStatusCheckStroke(this)
+            )
+        }
     }
 }
