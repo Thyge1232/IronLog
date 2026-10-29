@@ -182,4 +182,41 @@ class ProgramBuilderCardTextTest {
         assertEquals("1 × 6 @8 · 100 kg", logTopSetLine(slot, 100.0, "6"))
         assertEquals("1 × 6 @9 · 100 kg", logTopSetLine(slot, 100.0, "6", nextRpe = 9.0f))
     }
+
+    @Test
+    fun `the updated-by-workout line names the replaced weight and trims a bare decimal`() {
+        assertEquals("Updated by workout · was 80 kg", updatedByWorkoutLine(80.0, 82.5))
+        assertEquals("Updated by workout · was 77.5 kg", updatedByWorkoutLine(77.5, 80.0))
+    }
+
+    @Test
+    fun `the updated-by-workout line is absent without a marker or when the weight is back`() {
+        assertNull(updatedByWorkoutLine(null, 82.5))
+        assertNull(updatedByWorkoutLine(80.0, 80.0))
+        assertNull(updatedByWorkoutLine(80.0, null))
+    }
+
+    @Test
+    fun `a stored marker loads into the draft and the builder save drops it`() {
+        val stored = com.example.mymenuapp.data.local.ProgramDao.WorkoutDayWithSlots(
+            com.example.mymenuapp.data.models.WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0),
+            listOf(
+                com.example.mymenuapp.data.models.ExerciseSlot(
+                    id = 5L, workoutDayId = 10L, exerciseId = 3L, orderIndex = 0,
+                    targetWeight = 82.5, previousTargetWeight = 80.0,
+                    progressionPreset = ProgressionPreset.NONE.name
+                )
+            )
+        )
+
+        val draft = buildDayDrafts(listOf(stored), emptyMap(), com.example.mymenuapp.domain.BlockType.ACCUMULATION, 1)
+            .first().exercises.first()
+
+        assertEquals(80.0, draft.previousTargetWeight!!, 0.0)
+        val saved = draft.toExerciseSlot(
+            kotlinx.serialization.json.Json { ignoreUnknownKeys = true }, 0,
+            com.example.mymenuapp.domain.BlockType.ACCUMULATION, 1
+        )
+        assertNull(saved.previousTargetWeight)
+    }
 }

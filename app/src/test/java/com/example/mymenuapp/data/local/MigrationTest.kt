@@ -9,6 +9,7 @@ import com.example.mymenuapp.data.local.migrations.MIGRATION_26_27
 import com.example.mymenuapp.data.local.migrations.MIGRATION_27_28
 import com.example.mymenuapp.data.local.migrations.MIGRATION_28_29
 import com.example.mymenuapp.data.local.migrations.MIGRATION_40_41
+import com.example.mymenuapp.data.local.migrations.MIGRATION_41_42
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
@@ -26,7 +27,7 @@ class MigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test"
-        const val CURRENT_VERSION = 41
+        const val CURRENT_VERSION = 42
     }
 
     @get:Rule
@@ -419,6 +420,27 @@ class MigrationTest {
         db.query("SELECT name FROM exercises WHERE id = 7").use { c ->
             assertTrue("the exercise was lost in the version bump", c.moveToFirst())
             assertEquals("Bench", c.getString(0))
+        }
+        db.close()
+    }
+
+    /** 41 -> 42 lægger previousTargetWeight til uden at røre eksisterende slots; kolonnen starter som NULL. */
+    @Test
+    fun migratingFrom41To42AddsANullPreviousTargetWeight() {
+        val db = helper.createDatabase(TEST_DB, 41)
+        db.execSQL("PRAGMA foreign_keys = OFF")
+        db.execSQL(
+            "INSERT INTO exercise_slots (id, workoutDayId, exerciseId, orderIndex, targetSets, targetReps, targetWeight) " +
+                "VALUES (3, 1, 7, 0, 3, 8, 82.5)"
+        )
+
+        MIGRATION_41_42.migrate(db)
+
+        assertTrue("previousTargetWeight" in db.columnsOf("exercise_slots"))
+        db.query("SELECT targetWeight, previousTargetWeight FROM exercise_slots WHERE id = 3").use { c ->
+            assertTrue("slot lost in 41 -> 42", c.moveToFirst())
+            assertEquals(82.5, c.getDouble(0), 0.0)
+            assertTrue("no backfill expected", c.isNull(1))
         }
         db.close()
     }

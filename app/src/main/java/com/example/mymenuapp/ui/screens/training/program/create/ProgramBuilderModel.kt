@@ -161,7 +161,9 @@ data class ExerciseSlotDraft(
     val progressionPreset: ProgressionPreset = ProgressionPreset.HIT_STANDARD,
     val notes: String? = null,
     val preferredIncrementKg: Float = 2.5f,
-    val primaryMuscles: List<MuscleGroup> = emptyList()
+    val primaryMuscles: List<MuscleGroup> = emptyList(),
+    /** Set only by a finished session; the save drops it, so a builder edit clears the marker. */
+    val previousTargetWeight: Double? = null
 )
 
 internal fun snapshotOf(s: ProgramBuilderUiState) = ProgramSnapshot(
@@ -322,7 +324,8 @@ internal fun buildDayDrafts(
             progressionPreset = ProgressionPreset.fromStored(slot.progressionPreset),
             notes = slot.notes,
             preferredIncrementKg = exercise?.preferredIncrementKg ?: 2.5f,
-            primaryMuscles = exercise?.primaryMuscles ?: emptyList()
+            primaryMuscles = exercise?.primaryMuscles ?: emptyList(),
+            previousTargetWeight = slot.previousTargetWeight
         )
     }
     WorkoutDayDraft(

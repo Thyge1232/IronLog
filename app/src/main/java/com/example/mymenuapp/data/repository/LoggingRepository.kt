@@ -750,7 +750,7 @@ class LoggingRepository @Inject constructor(
             // ✅ 2. Opdatér exercise_slots via direkte SQL (NY auto-sync logik)
             if (slotUpdates.isNotEmpty()) {
                 slotUpdates.forEach { slotUpdate ->
-                    programDao.updateSlotWeightDirect(
+                    programDao.updateSlotWeightFromWorkout(
                         slotId = slotUpdate.slotId,
                         weight = slotUpdate.targetWeight
                     )

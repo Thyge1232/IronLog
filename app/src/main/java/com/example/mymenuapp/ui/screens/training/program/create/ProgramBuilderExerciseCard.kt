@@ -478,6 +478,13 @@ private fun ExerciseSlotEditSheet(
                     modifier = Modifier.weight(1f)
                 )
             }
+            updatedByWorkoutLine(slot.previousTargetWeight, slot.weight.toDoubleOrNull())?.let { line ->
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             if (setsLocked && backoffCount != null && backoffCount > 0) {
                 Text(
                     text = setsFollowText(slot.progressionPreset, blockLabel, backoffCount),
@@ -604,6 +611,11 @@ internal fun backoffPercentLine(topWeight: Double, percentage: Float): String {
 }
 
 private fun trimmedKg(kg: Double): String = formatComputedKg(kg).trimEnd('0').trimEnd('.')
+
+/** SlotEdit note when a finished session moved the weight; null when nothing was replaced or it is back where it was. */
+internal fun updatedByWorkoutLine(previousKg: Double?, currentKg: Double?): String? =
+    previousKg?.takeIf { currentKg != null && kotlin.math.abs(it - currentKg) > 1e-9 }
+        ?.let { "Updated by workout · was ${trimmedKg(it)} kg" }
 
 /** Sets-forklaringen under felterne; "the block" nævnes kun ved BLOCK_DEFAULT (#93.3). */
 internal fun setsFollowText(preset: ProgressionPreset, blockLabel: String?, backoffCount: Int): String {
