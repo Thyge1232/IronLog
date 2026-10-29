@@ -119,7 +119,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S05 b1 | R5:A11Y-009, R6:A11Y-005a | `contentDescription = null` på nav-ikon | 3 | `N/IronLogScaffold.kt:566,571-583` | [LUKKET 2026-10-29 — bølge 1] |
 | S05 b1 | R5:A11Y-010, NY-H5-03 | `heading()` i headere; labels på "+30", "Skip", tidsaflæsning (liveRegion) | 3 | `CompactIndustrialTopBar.kt`, `IronLogScreenHeader.kt`, `N/ScaffoldBars.kt:196-213` | [LUKKET 2026-10-29 — bølge 1] |
 | S05 b2 (efter S01A) | R5:LOGIC-001 (del) | FinishWorkoutBar-tekst "All sets logged · Finish workout" | 1 | `N/ScaffoldBars.kt:~66-80` | [LUKKET 2026-10-29 — bølge 2] |
-| S05 b2 (efter S15B) | R5:DS-007 (del) | timer-knapper på fælles sekundær stil | 2 | `N/ScaffoldBars.kt:238-246` | [ÅBEN] bølge 3: timerknapper er privat Surface, ikke fælles sekundærknap (`ScaffoldBars.kt:274-293`) |
+| S05 b2 (efter S15B) | R5:DS-007 (del) | timer-knapper på fælles sekundær stil | 2 | `N/ScaffoldBars.kt:238-246` | [LUKKET 2026-10-29 — bølge 3 (w3-e): timerknapper på IronLogSecondaryButton] |
 | S05 b2 (efter S15A) | R6:DS-004 (del) | rå `8.sp` → token | 3 | `N/IronLogScaffold.kt:581` | [LUKKET 2026-10-29 — bølge 2] |
 | S06 b1 | R6:LOGIC-002 | tæl dagens åbne pas' gennemførte sæt med | 1 | `AnalyticsDao.kt:12-36`, `AnalyticsRepository.kt:273` | [LUKKET 2026-10-29 — bølge 1] |
 | S06 b1 | R5:LOGIC-008 (del) | persistér AI-undo i prefs | 1 | `UserPreferencesRepository.kt` | [LUKKET 2026-10-29 — bølge 1] |
@@ -195,9 +195,9 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S12 b1 | R5:LOGIC-006b, R6:LOGIC-012 | neutral deload-linje uden advarselsikon/farve; "Under band" ligeså (#92c) | 2 | `V/VolumeCockpitScreen.kt:569-611`, `V/LedgerRowView.kt:99`, evt. `VolumeCockpitViewModel.kt` (`VolumeCockpitPanels.kt:383-396`) | [LUKKET 2026-10-29 — bølge 1] |
 | S12 b1 | R5:UI-004, R6:UI-005a | bånd som lys zone/2 dp kløft (målt 1,14:1 lys, 1,22:1 mørk); behold `bandEdge` | 2 | `V/LedgerRowView.kt:106,147-153` | [LUKKET 2026-10-29 — bølge 1] |
 | S12 b1 | R5:UX-019, R6:UI-011a | slet Block Status, omdøb "Block ×", drop "Cycle n/m"; golden `volume-cockpit-empty-dark` genses | 2 | `V/VolumeCockpitPanels.kt:270-290`, `V/VolumeCockpitScreen.kt:353`, `CycleStrip.kt:~200,259` | [LUKKET 2026-10-29 — bølge 1] |
-| S12 b1 | R6:UI-014c | NBSP i "week 1" | 3 | `V/VolumeCockpitPanels.kt:~408` | [ÅBEN] bølge 3: NBSP mangler i "vs week 1" (`VolumeCockpitPanels.kt:372-374`) |
+| S12 b1 | R6:UI-014c | NBSP i "week 1" | 3 | `V/VolumeCockpitPanels.kt:~408` | [LUKKET 2026-10-29 — var bygget (NBSP i alle tre grene, byte-søgt af reviewer)] |
 | S12 b1 | R6:UI-006a, R6:UI-006b | titel `maxLines=2`; Roborazzi-fixture 1,3× for titel+undertitel (#93.4) | 3 | `MuscleTargetEditorSheet.kt:~263-280` | [LUKKET 2026-10-29 — bølge 1] |
-| S12 b1 | R5:UX-030 | kun tekst: ét begreb "per rotation" vs "weekly" | 3 | `MuscleTargetEditorSheet.kt:183,326`, `ProgramBuilderVolumeCard.kt:78`, `V/VolumeCockpitScreen.kt:279` | [ÅBEN] bølge 3: blandet "weekly"/"per rotation" (`MuscleTargetEditorSheet.kt:169,261`) |
+| S12 b1 | R5:UX-030 | kun tekst: ét begreb "per rotation" vs "weekly" | 3 | `MuscleTargetEditorSheet.kt:183,326`, `ProgramBuilderVolumeCard.kt:78`, `V/VolumeCockpitScreen.kt:279` | [LUKKET 2026-10-29 — bølge 3 (w3-e): baseline sets/week, mål per rotation] |
 | S12 b1 | R6:TEST-002a | kun test: `Surface(background)` i `cycle-strip-13-dark` | 3 | `CycleStripTest.kt:~144-149` | [LUKKET 2026-10-29 — bølge 1] |
 | S12 b1 | R5:TEST-002, R6:TEST-002b (del) | kun test: fake `VolumeCockpitEditorHost` i goldens; omdøb `volume-cockpit-empty`; mørke loading-tavler (#74) | 3 | `VolumeCockpitScreenshotTest.kt:86`, `VolumeCockpitStatesScreenshotTest.kt:36,66`, `DataStatesScreenshotTest.kt:310,327` | [LUKKET 2026-10-29 — bølge 1] |
 | S12 b2 (efter S15B) | R5:A11Y-004 (del) | Baselines-arkets `StepButton` på fælles stepper | 2 | `MuscleTargetEditorSheet.kt:300-310` | [LUKKET 2026-10-29 — bølge 2] |
@@ -232,7 +232,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S15A b1 | R6:UI-014a | `maxLines = 3` | 3 | `C/IronLogSettingRow.kt:76` | [LUKKET 2026-10-29 — bølge 1] |
 | S15A b1 | R5:A11Y-008 (del) | `maxLines=2` ved stor skrift | 3 | `C/IronLogRows.kt:274-288` | [LUKKET 2026-10-29 — bølge 1] |
 | S15B b1 | R5:A11Y-005, R6:UI-003a, R6:A11Y-004a | ikke-skalerende `minFontSize`-gulv; stabl footerknapper ved fontScale ≥ 1,5; Roborazzi-fixture 2,0× (#93.4) | 2 | `C/IronLogButtons.kt:108,170,179-215` | [LUKKET 2026-10-29 — bølge 1] |
-| S15B b1 | R5:DS-007 | én sekundær knapstil og én primær form | 2 | `C/IronLogButtons.kt:54,66,236`, `C/IronLogConfirmDialog.kt:72,90-101`, `C/IndustrialStepper.kt:134` | [ÅBEN] bølge 3: `IronLogConfirmDialog.kt:81-95` bruger FilledTonalButton; tertiær har `shapes.medium` |
+| S15B b1 | R5:DS-007 | én sekundær knapstil og én primær form | 2 | `C/IronLogButtons.kt:54,66,236`, `C/IronLogConfirmDialog.kt:72,90-101`, `C/IndustrialStepper.kt:134` | [LUKKET 2026-10-29 — bølge 3 (w3-e): dialog på sekundærknap, tertiær PillShape] |
 | S15B b1 | R5:A11Y-004, R6:A11Y-002a | stepper i hvile: `outline`-ramme ≥3:1 / `surfaceBright`, ikke dobbelt tone ved tryk (målt 2,08/2,79:1) | 2 | `C/IndustrialStepper.kt:80,134-152` | [LUKKET 2026-10-29 — bølge 1] |
 | S15B b1 | R6:A11Y-002c | `textAlign = Center` på label | 3 | `C/IndustrialStepper.kt:~95-103` | [LUKKET 2026-10-29 — bølge 1] |
 | S15B b1 | R6:A11Y-004c | `heightIn(min)` kun på klik-varianten | 3 | `C/ProgressionPresetTag.kt:~25-45` | [LUKKET 2026-10-29 — bølge 1] |
