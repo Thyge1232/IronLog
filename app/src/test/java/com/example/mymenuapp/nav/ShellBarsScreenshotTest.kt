@@ -270,6 +270,11 @@ class ShellBarsScreenshotTest {
         compose.onNodeWithText("Hypertrophy · W3 · Today").assertExists()
         compose.onNodeWithContentDescription("Settings").assertExists()
         compose.onNodeWithContentDescription("More options").assertExists()
+
+        // R5:DS-002: Settings er den yderste handling på Today-baren, som på de øvrige faner.
+        val more = compose.onNodeWithContentDescription("More options").getUnclippedBoundsInRoot()
+        val settings = compose.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
+        assertTrue("Settings skal sidde yderst til højre", settings.left >= more.right)
     }
 
     @Test
