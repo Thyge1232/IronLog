@@ -263,7 +263,8 @@ fun WorkoutCalendarScreen(
     }
 
     val nextDayId = uiMeta.nextDayTemplateId
-    val hasProgram = nextDayId != null || uiMeta.activeProgramPeriodization != null
+    // Før programstatus er slået op, antages et program: ellers blinker "No workout yet" for brugere med program.
+    val hasProgram = !uiMeta.programStatusKnown || nextDayId != null || uiMeta.activeProgramPeriodization != null
     LaunchedEffect(nextDayId) { if (nextDayId != null) viewModel.loadAllTemplateDays() }
     val nextUpDay = remember(nextDayId, uiMeta.availableTemplatesByProgram) {
         uiMeta.availableTemplatesByProgram.values.flatten().firstOrNull { it.id == nextDayId }

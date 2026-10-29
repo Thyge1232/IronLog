@@ -64,7 +64,8 @@ internal fun uiMetaSnapshotOf(s: WorkoutSessionState): UiMetaSnapshot = UiMetaSn
     weekSessionsDone = s.weekSessionsDone,
     weekSessionsTotal = s.weekSessionsTotal,
     lastBackupAt = s.lastBackupAt,
-    nextSessionTargets = s.nextSessionTargets
+    nextSessionTargets = s.nextSessionTargets,
+    programStatusKnown = s.programStatusKnown
 )
 
 internal fun initialUiMetaSnapshot(today: LocalDate = LocalDate.now()): UiMetaSnapshot =

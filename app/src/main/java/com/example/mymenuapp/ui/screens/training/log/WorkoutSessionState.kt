@@ -169,7 +169,9 @@ data class UiMetaSnapshot(
     /** PR-06: wall-clock millis of the last full backup, null = never. Defaulted so the
      *  `initialValue` below does not have to name it. */
     val lastBackupAt: Long? = null,
-    val nextSessionTargets: ImmutableList<NextSessionTargetUi> = persistentListOf()
+    val nextSessionTargets: ImmutableList<NextSessionTargetUi> = persistentListOf(),
+    /** Sand, når det aktive program er slået op (også hvis der intet er); før da vises ingen tom-tilstand uden program. */
+    val programStatusKnown: Boolean = false
 )
 
 @Immutable
@@ -222,6 +224,7 @@ data class WorkoutSessionState(
     val weekSessionsTotal: Int = 0,
     val lastBackupAt: Long? = null,
     val nextSessionTargets: ImmutableList<NextSessionTargetUi> = persistentListOf(),
+    val programStatusKnown: Boolean = false,
 )
 
 

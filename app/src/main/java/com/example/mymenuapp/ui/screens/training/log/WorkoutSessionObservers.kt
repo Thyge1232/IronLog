@@ -330,7 +330,9 @@ internal class WorkoutSessionObservers(
                             progressionScheme = it.progressionScheme ?: "RPE-based"
                         )
                     }
-                    state.update { currentState -> currentState.copy(activeProgramPeriodization = periodization) }
+                    state.update { currentState ->
+                        currentState.copy(activeProgramPeriodization = periodization, programStatusKnown = true)
+                    }
                 }
         }
 
