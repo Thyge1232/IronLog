@@ -91,6 +91,16 @@ class AnalyticsRepositoryTest {
         assertEquals(DayLabel("Lower 1", isCompleted = true), labels.getValue(date))
     }
 
+    @Test
+    fun `logged-set flag reaches the day label`() = runTest {
+        val date = LocalDate.of(2026, 10, 21)
+        coEvery { workoutDao.getDayTypesInRange(date, date) } returns listOf(
+            WorkoutDao.DayTypeStatusEntry(date, "Upper 3 - Speed", isCompleted = false, hasLoggedSets = true)
+        )
+
+        assertTrue(repository.getDayLabelsInRange(date, date).getValue(date).hasLoggedSets)
+    }
+
     // ── getActualPR ─────────────────────────────────────────────────
 
     @Test

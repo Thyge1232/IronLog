@@ -228,7 +228,11 @@ AND pw.scheduledDate = (
 
     // A weigh-in alone leaves an empty REST row; that is not a missed day.
     @Query("""
-    SELECT scheduledDate, dayType, isCompleted
+    SELECT scheduledDate, dayType, isCompleted,
+      EXISTS (SELECT 1 FROM planned_exercises lpe
+              JOIN set_inputs ls ON ls.plannedExerciseId = lpe.id
+              WHERE lpe.workoutId = planned_workouts.id AND lpe.isDeleted = 0
+                AND ls.isCompleted = 1) AS hasLoggedSets
     FROM planned_workouts
     WHERE dayType IS NOT NULL
       AND scheduledDate BETWEEN :start AND :end
@@ -244,7 +248,8 @@ AND pw.scheduledDate = (
     data class DayTypeStatusEntry(
         val scheduledDate: LocalDate,
         val dayType: String,
-        val isCompleted: Boolean
+        val isCompleted: Boolean,
+        val hasLoggedSets: Boolean = false
     )
 
     @Query(
