@@ -16,13 +16,32 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
 @Dao
 interface BackupDao {
     // ── READ ALL ──
+    // Export skips rows whose declared parent is gone, or restore rejects the whole file (#88).
     @Query("SELECT * FROM exercises")              suspend fun getAllExercises(): List<Exercise>
     @Query("SELECT * FROM program_templates")      suspend fun getAllPrograms(): List<ProgramTemplate>
-    @Query("SELECT * FROM workout_day_templates")  suspend fun getAllDays(): List<WorkoutDayTemplate>
-    @Query("SELECT * FROM exercise_slots")         suspend fun getAllSlots(): List<ExerciseSlot>
+    @Query("SELECT * FROM workout_day_templates WHERE programId IN (SELECT id FROM program_templates)")
+    suspend fun getAllDays(): List<WorkoutDayTemplate>
+    @Query(
+        """
+        SELECT * FROM exercise_slots WHERE workoutDayId IN (
+            SELECT id FROM workout_day_templates
+            WHERE programId IN (SELECT id FROM program_templates)
+        )
+        """
+    )
+    suspend fun getAllSlots(): List<ExerciseSlot>
     @Query("SELECT * FROM planned_workouts")       suspend fun getAllWorkouts(): List<PlannedWorkout>
-    @Query("SELECT * FROM planned_exercises")      suspend fun getAllPlannedExercises(): List<PlannedExercise>
-    @Query("SELECT * FROM set_inputs")             suspend fun getAllSets(): List<SetInput>
+    @Query("SELECT * FROM planned_exercises WHERE workoutId IN (SELECT id FROM planned_workouts)")
+    suspend fun getAllPlannedExercises(): List<PlannedExercise>
+    @Query(
+        """
+        SELECT * FROM set_inputs WHERE plannedExerciseId IN (
+            SELECT id FROM planned_exercises
+            WHERE workoutId IN (SELECT id FROM planned_workouts)
+        )
+        """
+    )
+    suspend fun getAllSets(): List<SetInput>
     @Query("SELECT * FROM muscle_group_targets")   suspend fun getAllMuscleTargets(): List<MuscleGroupTarget>
 
     // ── INSERT (REPLACE = idempotent; eksplicit ID bevares) ──
