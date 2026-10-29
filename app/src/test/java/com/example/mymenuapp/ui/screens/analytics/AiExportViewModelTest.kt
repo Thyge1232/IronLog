@@ -285,7 +285,12 @@ class AiExportViewModelTest {
 
         viewModel.acceptPrivacy()
 
-        // Tapping the CTA again after consent must not be required, and must not yield a second share.
+        // Accepting is the tap: the CTA must not have to be pressed a second time.
+        assertEquals(1, emitted.filterIsInstance<ExportEvent.SharePrompt>().count { it.prompt == prompt })
+
+        // A double tap on Continue must not replay the stored export.
+        viewModel.acceptPrivacy()
+
         assertEquals(1, emitted.filterIsInstance<ExportEvent.SharePrompt>().count { it.prompt == prompt })
     }
 

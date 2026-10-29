@@ -834,7 +834,7 @@ class ProgramBuilderViewModel @Inject constructor(
         if (_uiState.value.days.size >= MAX_DAYS_PER_ROTATION) {
             viewModelScope.launch {
                 _snackbarEvent.emit(
-                    BuilderSnackbar("A rotation holds at most $MAX_DAYS_PER_ROTATION days")
+                    BuilderSnackbar("A program holds at most $MAX_DAYS_PER_ROTATION days")
                 )
             }
             return
