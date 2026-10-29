@@ -75,6 +75,7 @@ class IronLogSheetFooterFontScaleTest {
         val primary = compose.onNodeWithText("Replace exercise").getUnclippedBoundsInRoot()
         val secondary = compose.onNodeWithText("Cancel").getUnclippedBoundsInRoot()
         assertTrue("sekundaer skal ligge under primaer", secondary.top > primary.bottom)
-        assertTrue("labelen skal have plads, var ${primary.height}", primary.height > 0.dp)
+        assertTrue("touch-hoejde skal vaere >= 48 dp, var ${primary.height}", primary.height >= 48.dp)
+        assertTrue("touch-hoejde skal vaere >= 48 dp, var ${secondary.height}", secondary.height >= 48.dp)
     }
 }
