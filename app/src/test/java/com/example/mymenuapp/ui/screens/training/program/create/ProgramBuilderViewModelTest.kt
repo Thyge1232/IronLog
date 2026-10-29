@@ -580,6 +580,67 @@ class ProgramBuilderViewModelTest {
             assertNull(viewModel.getNextSessionRepsForSlot(12L))
         }
 
+    @Test
+    fun `editing a slot's reps drops the carried-over reps for that slot only`() =
+        runTest(testDispatcher) {
+            loadTwoBenchSlots()
+            coEvery { loggingRepository.getLastCompletedExercisesForDay(10L) } returns listOf(
+                plannedBench(id = 21L, order = 0, nextReps = 5),
+                plannedBench(id = 22L, order = 1, nextReps = 8)
+            )
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+
+            viewModel.onSwipeStep(10L, 11L, SlotField.REPS, 1)
+
+            assertNull(viewModel.getNextSessionRepsForSlot(11L))
+            assertEquals(8, viewModel.getNextSessionRepsForSlot(12L))
+        }
+
+    @Test
+    fun `the next-session RPE comes from the matched last row and ignores zero`() =
+        runTest(testDispatcher) {
+            loadTwoBenchSlots()
+            coEvery { loggingRepository.getLastCompletedExercisesForDay(10L) } returns listOf(
+                plannedBench(id = 21L, order = 0, nextReps = 5).copy(nextSessionTargetRpe = 7.5f),
+                plannedBench(id = 22L, order = 1, nextReps = 8).copy(nextSessionTargetRpe = 0f)
+            )
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+
+            assertEquals(7.5f, viewModel.getNextSessionRpeForSlot(11L))
+            assertNull(viewModel.getNextSessionRpeForSlot(12L))
+        }
+
+    @Test
+    fun `make active saves the program and then activates the saved id`() =
+        runTest(testDispatcher) {
+            loadTwoBenchSlots()
+            coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+                val days: List<Pair<*, *>> = secondArg()
+                7L to days.map { 10L to emptyList<Long>() }
+            }
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+
+            viewModel.activateProgram()
+            advanceUntilIdle()
+
+            coVerify { trainingProgramRepository.activateProgram(7L) }
+            assertTrue(viewModel.uiState.value.originalIsActive)
+        }
+
+    @Test
+    fun `make active does nothing while the program cannot be saved`() =
+        runTest(testDispatcher) {
+            viewModel.addDay()
+
+            viewModel.activateProgram()
+            advanceUntilIdle()
+
+            coVerify(exactly = 0) { trainingProgramRepository.activateProgram(any()) }
+        }
+
     // ── a failed save offers a retry that knows what to repeat ──────
 
     @Test

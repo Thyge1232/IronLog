@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
@@ -67,9 +68,8 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
-    /** The reps the log starts the next session with, matched as [LoggingRepository.createSessionFromTemplate]
-     *  does; null means no history, so the sheet keeps the slot's own reps. */
-    suspend fun getNextSessionRepsForSlot(slotId: Long): Int? = withContext(ioDispatcher) {
+    /** The last session's plan row for this slot, matched as [LoggingRepository.createSessionFromTemplate] does. */
+    private suspend fun lastSessionRowForSlot(slotId: Long): PlannedExercise? = withContext(ioDispatcher) {
         val days = _uiState.value.days
         val day = days.firstOrNull { day -> day.exercises.any { it.id == slotId } }
             ?: return@withContext null
@@ -80,8 +80,39 @@ class ProgramBuilderViewModel @Inject constructor(
             .filter { it.exerciseId == exerciseId }
             .sortedBy { it.id }
             .getOrNull(occurrence)
-            ?.nextSessionTargetReps
-            ?.takeIf { it > 0 }
+    }
+
+    /** The reps the log starts the next session with; null means no history or reps edited since load
+     *  (the save drops the carry-over), so the sheet keeps the slot's own reps. */
+    suspend fun getNextSessionRepsForSlot(slotId: Long): Int? {
+        val slot = _uiState.value.days.flatMap { it.exercises }.firstOrNull { it.id == slotId }
+        if (slot?.loadedReps != null && slot.loadedReps != slot.reps) return null
+        return lastSessionRowForSlot(slotId)?.nextSessionTargetReps?.takeIf { it > 0 }
+    }
+
+    /** The RPE the log starts the next session with (IL-138); null keeps the slot's own RPE. */
+    suspend fun getNextSessionRpeForSlot(slotId: Long): Float? =
+        lastSessionRowForSlot(slotId)?.nextSessionTargetRpe?.takeIf { it > 0f }
+
+    /** "Make active" (UX-017): lands the pending edits, then activates the saved program. */
+    fun activateProgram() {
+        refreshCanSave()
+        if (!_uiState.value.canSave) return
+        if (programDeletedDuringEdit) {
+            reportProgramDeleted()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                autoSaveJob?.cancel()
+                val programId = performSave() ?: run { reportProgramDeleted(); return@launch }
+                trainingProgramRepository.activateProgram(programId)
+                _uiState.update { it.copy(originalIsActive = true) }
+                _snackbarEvent.emit(BuilderSnackbar("Program activated"))
+            } catch (e: Exception) {
+                _snackbarEvent.emit(BuilderSnackbar("Could not activate the program. Check storage."))
+            }
+        }
     }
 
     private val _uiState = MutableStateFlow(ProgramBuilderUiState())
