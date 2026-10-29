@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -201,7 +202,7 @@ internal fun ExerciseSlotCard(
                         }
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
+                    maxLines = if (LocalDensity.current.fontScale >= 1.3f) 2 else 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }

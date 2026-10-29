@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -32,6 +33,7 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import com.example.mymenuapp.data.models.DayLabel
+import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorCaption
 import com.example.mymenuapp.ui.theme.SelectedOutline
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -117,7 +119,13 @@ fun DateStrip(
                         Text(
                             text = if (isToday) "Today" else date.format(DATE_STRIP_DAY_FORMATTER),
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (isToday) scheme.primary else scheme.onSurfaceVariant
+                            color = if (isToday) scheme.primary else scheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = IronLogAutoSizeFloorCaption,
+                                maxFontSize = MaterialTheme.typography.labelMedium.fontSize
+                            )
                         )
                         Box(
                             contentAlignment = Alignment.Center,
