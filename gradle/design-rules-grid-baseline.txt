@@ -10,7 +10,6 @@ ui/screens/analytics/KeyLiftPickerSheet.kt:1
 ui/screens/analytics/MetricHelpSheet.kt:1
 ui/screens/training/exercises/library/EditExerciseScreen.kt:2
 ui/screens/training/log/PostSessionFlashScreen.kt:3
-ui/screens/training/log/PostWorkoutSurveySheet.kt:1
 ui/screens/training/log/WorkoutCalendarComponents.kt:2
 ui/screens/training/program/create/ProgramBuilderGridAndSheets.kt:3
 ui/screens/training/program/create/ProgramBuilderSheets.kt:1
