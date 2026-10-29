@@ -2,6 +2,7 @@ package com.example.mymenuapp.nav
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -30,19 +31,23 @@ class AiExportRouteTest {
             toDate = "2026-03-02",
             keyLiftIds = listOf(3L, 5L)
         )
-        var received: Screen.AiExport? = null
+        var nav: NavHostController? = null
 
         compose.setContent {
-            val nav = rememberNavController()
-            NavHost(navController = nav, startDestination = Screen.Analytics) {
+            val controller = rememberNavController()
+            nav = controller
+            NavHost(navController = controller, startDestination = Screen.Analytics) {
                 composable<Screen.Analytics> { }
-                composable<Screen.AiExport> { entry -> received = entry.toRoute() }
+                composable<Screen.AiExport> { }
             }
-            LaunchedEffect(Unit) { nav.navigate(route) }
+            LaunchedEffect(Unit) { controller.navigate(route) }
         }
         compose.waitForIdle()
 
-        assertNotNull("ruten nåede aldrig AiExport-skærmen", received)
+        // Ruten læses fra backstack-posten: det er den, der bærer argumenterne, ikke skærmens tegning.
+        val entry = nav?.currentBackStackEntry
+        assertNotNull("ruten nåede aldrig AiExport-skærmen", entry)
+        val received: Screen.AiExport = entry!!.toRoute()
         assertEquals(route, received)
     }
 }
