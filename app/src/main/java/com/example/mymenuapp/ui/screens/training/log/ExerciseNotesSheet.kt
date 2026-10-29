@@ -68,8 +68,8 @@ fun ExerciseNotesSheet(
     onDismiss: () -> Unit,
     onSaveNotes: (String?) -> Unit,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>>,
-    /** Callers pass the TimeSource-derived date; the default only serves previews. */
-    today: LocalDate = LocalDate.now()
+    /** Callers pass the TimeSource-derived date. */
+    today: LocalDate
 ) {
     var notesText by rememberSaveable { mutableStateOf(initialNotes) }
     var selectedTab by remember { mutableIntStateOf(0) }

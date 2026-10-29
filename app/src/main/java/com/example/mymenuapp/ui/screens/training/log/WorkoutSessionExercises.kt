@@ -11,7 +11,6 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.ExerciseRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
-import com.example.mymenuapp.domain.ProgressionStrategy
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.PersistentSet
 import kotlinx.collections.immutable.persistentListOf
@@ -23,13 +22,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -43,7 +38,6 @@ internal class WorkoutSessionExercises(
     private val exerciseRepository: ExerciseRepository,
     private val trainingProgramRepository: TrainingProgramRepository,
     private val pageLoader: WorkoutPageLoader,
-    private val jsonParser: Json,
     private val reorderChannel: Channel<Pair<LocalDate, List<ExerciseOrderUpdate>>>,
     private val dbSyncError: Channel<String>,
     private val swapUndoEvent: Channel<SwapUndoPayload>,
@@ -135,19 +129,9 @@ internal class WorkoutSessionExercises(
             }
 
             val batchInput = tempItems.map { tempItem ->
-                val template = caches.template(tempItem.exercise.exerciseId)
-                val strategyJson = template?.let {
-                    val strategy = ProgressionStrategy.RpeAuto(
-                        targetReps = 8,
-                        targetRpe = 8.0f,
-                        backoffPercentage = 0.85f,
-                        backoffSetCount = 0,
-                        smallestIncrementKg = it.preferredIncrementKg
-                    )
-                    jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
-                }
+                // A scratch row has no progression; inventing RpeAuto 8@8 printed a plan nobody chose.
                 val dbExercise =
-                    tempItem.exercise.copy(id = 0L, progressionStrategyJson = strategyJson)
+                    tempItem.exercise.copy(id = 0L)
                 val dbSets = listOf(
                     SetInput(
                         id = 0L,

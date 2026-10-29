@@ -37,6 +37,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -147,7 +148,8 @@ class ProgressionPresetTagScreenshotTest {
                     onAddSet = {},
                     onDeleteSet = {},
                     onDeleteExercise = {},
-                    onSaveNotes = {}
+                    onSaveNotes = {},
+                    today = LocalDate.of(2026, 10, 28)
                 )
             }
         }

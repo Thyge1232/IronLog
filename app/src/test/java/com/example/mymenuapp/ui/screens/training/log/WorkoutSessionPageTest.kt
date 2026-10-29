@@ -1,7 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.log
 
 import android.content.Context
+import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.repository.AnalyticsRepository
@@ -999,6 +1001,35 @@ class WorkoutSessionPageTest {
     }
 
     // ═══════════════════════════════════════════════════════════════════════
+    // Adding exercises
+    // ═══════════════════════════════════════════════════════════════════════
+
+    @Test
+    fun `an exercise added to a day carries no invented progression`() {
+        observePages()
+        pageLoader.givePage(testPage(day))
+        viewModel.preloadDates(setOf(day))
+        settle()
+        coEvery { loggingRepository.createBlankSession(day) } returns 1L
+        val batches = mutableListOf<List<Pair<PlannedExercise, List<SetInput>>>>()
+        coEvery { loggingRepository.insertExerciseBatch(capture(batches)) } returns listOf(
+            LoggingRepository.InsertExerciseResult(55L, mapOf(1 to 66L))
+        )
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns
+            listOf(Exercise(id = 10L, name = "Bench Press", isCustom = false))
+
+        viewModel.addExercisesToWorkout(listOf(10L), day)
+        settle()
+
+        // R5:LOGIC-003c: a stored RpeAuto 8@8 made the reload print "Plan: 8 reps @ 8" for a lift
+        // nobody had programmed.
+        assertNull(
+            "no progression may be invented for an exercise added from the picker",
+            batches.single().single().first.progressionStrategyJson
+        )
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
     // Finishing a workout
     // ═══════════════════════════════════════════════════════════════════════
 
@@ -1280,7 +1311,7 @@ class WorkoutSessionPageTest {
                             )
                         ),
                         historicalBest1RM = 100.0
-                    ).copy(targetDisplay = "→ 100×5 @8"),
+                    ).copy(targetDisplay = "→ 100 kg × 5 @ 8"),
                     // Nothing completed here, so progression has nothing to act on and this row
                     // takes the fall-through path.
                     testExercise(
@@ -1291,7 +1322,7 @@ class WorkoutSessionPageTest {
                                 weight = 60.0, reps = 5, isCompleted = false
                             )
                         )
-                    ).copy(targetDisplay = "→ 60×5 @8")
+                    ).copy(targetDisplay = "→ 60 kg × 5 @ 8")
                 )
             )
         )
@@ -1313,7 +1344,7 @@ class WorkoutSessionPageTest {
         )
 
         // Nothing was completed by hand, so there is no result to show and the line is dropped —
-        // the point being that it is no longer the "→ 60×5 @8" it was loaded with.
+        // the point being that it is no longer the "→ 60 kg × 5 @ 8" it was loaded with.
         assertNull(
             "the unlogged row must not keep its open-session line",
             rows.single { it.exercise.id == 200L }.targetDisplay

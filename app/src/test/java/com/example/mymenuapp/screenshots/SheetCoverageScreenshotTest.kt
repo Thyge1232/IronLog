@@ -152,7 +152,8 @@ class SheetCoverageScreenshotTest {
             exerciseId = 1042L,
             onDismiss = {},
             onSaveNotes = {},
-            onFetchHistoryNotes = { historyNotes }
+            onFetchHistoryNotes = { historyNotes },
+            today = today
         )
     }
 

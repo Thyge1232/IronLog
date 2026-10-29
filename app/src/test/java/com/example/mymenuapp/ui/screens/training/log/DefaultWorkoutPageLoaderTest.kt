@@ -330,7 +330,25 @@ class DefaultWorkoutPageLoaderTest {
 
         val loaded = loader.load(day, null)
 
-        assertEquals("→ 102.5×5 @8", loaded.exercises.single().targetDisplay)
+        assertEquals("→ 102.5 kg × 5 @ 8", loaded.exercises.single().targetDisplay)
+    }
+
+    @Test
+    fun `a session row with no progression shows no invented plan`() = runTest(testDispatcher) {
+        // An exercise added to a day carries no progression; a plan line here would be one
+        // nobody chose (R5:LOGIC-003c).
+        givenWorkout(
+            exercises = listOf(
+                PlannedExerciseWithSets(
+                    plannedExercise(strategyJson = null),
+                    listOf(loggedSet(1L, 1, completed = false))
+                )
+            )
+        )
+
+        val loaded = loader.load(day, periodization)
+
+        assertNull(loaded.exercises.single().targetDisplay)
     }
 
     @Test

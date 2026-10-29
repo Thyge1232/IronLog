@@ -66,7 +66,7 @@ class AiExportNextSessionTest {
             jsonParser = json
         )
 
-        assertEquals("→ 105×5 @8.5", display)
+        assertEquals("→ 105 kg × 5 @ 8.5", display)
     }
 
     @Test
@@ -83,7 +83,7 @@ class AiExportNextSessionTest {
 
         // Today prints the arrow only when the whole triple exists. Taking the weight alone is how
         // the export promised a prescription the log screen never showed.
-        assertEquals("Plan: 100×5 @8", display)
+        assertEquals("Plan: 100 kg × 5 @ 8", display)
     }
 
     @Test
@@ -98,7 +98,7 @@ class AiExportNextSessionTest {
             jsonParser = json
         )
 
-        assertEquals("Plan: 100×5 @8.5", display)
+        assertEquals("Plan: 100 kg × 5 @ 8.5", display)
     }
 
     @Test
@@ -110,7 +110,7 @@ class AiExportNextSessionTest {
             jsonParser = json
         )
 
-        assertEquals("Deload 95×5 @6.5", display)
+        assertEquals("Deload 95 kg × 5 @ 6.5", display)
     }
 
     @Test
@@ -131,6 +131,6 @@ class AiExportNextSessionTest {
             jsonParser = json
         )
 
-        assertEquals("Plan: 100×5 @8", display)
+        assertEquals("Plan: 100 kg × 5 @ 8", display)
     }
 }

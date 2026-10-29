@@ -646,7 +646,8 @@ fun WorkoutCalendarScreen(
                     },
                     onFetchHistoryNotes = { exId, pageDate ->
                         viewModel.getPreviousNotesForExercise(exId, pageDate)
-                    }
+                    },
+                    onSetExerciseRestSeconds = viewModel::setExerciseRestSeconds
                 )
             }
         }
@@ -699,6 +700,7 @@ fun WorkoutCalendarContent(
     onReorder: (List<ExerciseWithSets>, LocalDate) -> Unit,
     onAddExercise: (LocalDate) -> Unit,
     onFetchHistoryNotes: suspend (Long, LocalDate) -> List<Pair<String, String>>,
+    onSetExerciseRestSeconds: (Long, Int) -> Unit,
     muscleVolumes: ImmutableList<MuscleVolume> = persistentListOf(),
     hideDateChrome: Boolean = false,
     hasProgram: Boolean = true,
@@ -819,6 +821,7 @@ fun WorkoutCalendarContent(
                     "ACTIVE" -> WorkoutSessionScreen(
                         pageState = ps,
                         isToday = pageIsToday,
+                        today = today,
                         activeFocusTarget = activeFocusTarget,
                         activeInputFlow = activeInputFlow,
                         onCellTap = onCellTap,
@@ -835,7 +838,8 @@ fun WorkoutCalendarContent(
                         setsEditable = isEditingCompletedSession && pageDate == uiCurrentPageDate,
                         expandedStates = expandedStates,
                         onGoToToday = onGoToToday,
-                        onFetchHistoryNotes = { exId -> onFetchHistoryNotes(exId, pageDate) }
+                        onFetchHistoryNotes = { exId -> onFetchHistoryNotes(exId, pageDate) },
+                        onSetExerciseRestSeconds = onSetExerciseRestSeconds
                     )
                 }
             }

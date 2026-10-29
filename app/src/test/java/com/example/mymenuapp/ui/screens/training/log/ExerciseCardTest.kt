@@ -36,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -87,7 +88,7 @@ class ExerciseCardTest {
         ),
         sets = sets,
         history = history,
-        targetDisplay = "→ 100×8 @8"
+        targetDisplay = "→ 100 kg × 8 @ 8"
     )
 
     private fun completedSet(id: Long, setNumber: Int, weight: Double, reps: Int) = SetInput(
@@ -118,6 +119,7 @@ class ExerciseCardTest {
         onDeleteSet: (Long) -> Unit = {},
         onDeleteExercise: () -> Unit = {},
         onSwap: () -> Unit = {},
+        onSetRestSeconds: (Int) -> Unit = {},
         isReadOnly: Boolean = false,
         setsEditable: Boolean = false
     ) {
@@ -139,6 +141,8 @@ class ExerciseCardTest {
                             onDeleteSet = onDeleteSet,
                             onDeleteExercise = onDeleteExercise,
                             onSaveNotes = {},
+                            onSetRestSeconds = onSetRestSeconds,
+                            today = LocalDate.of(2026, 10, 28),
                             isReadOnly = isReadOnly,
                             setsEditable = setsEditable
                         )
@@ -379,6 +383,19 @@ class ExerciseCardTest {
         compose.onNodeWithText("Swap exercise?").assertIsDisplayed()
         compose.onNodeWithText("Swap").performClick()
         compose.runOnIdle { assertEquals(1, swapped) }
+    }
+
+    @Test
+    fun `rest time i overflow gemmer det valgte antal sekunder`() {
+        var chosen = -1
+        show(item("Squat", EquipmentType.BARBELL, null), expanded = true, onSetRestSeconds = { chosen = it })
+
+        compose.onNodeWithContentDescription("More options for Squat").performClick()
+        compose.onNodeWithText("Rest time").performClick()
+        compose.onNodeWithText("120 s").performClick()
+
+        compose.runOnIdle { assertEquals(120, chosen) }
+        compose.onNodeWithText("Rest time").assertDoesNotExist()
     }
 
     private fun deleteFromMenu(card: ExerciseWithSets, onDelete: () -> Unit) {

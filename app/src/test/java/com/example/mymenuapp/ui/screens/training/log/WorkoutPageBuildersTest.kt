@@ -31,7 +31,7 @@ class WorkoutPageBuildersTest {
             nextWeight = 102.5, nextReps = 5, nextRpe = 8f, strategy = null, periodization = null
         )
 
-        assertEquals("→ 102.5×5 @8", display)
+        assertEquals("→ 102.5 kg × 5 @ 8", display)
     }
 
     @Test
@@ -40,12 +40,12 @@ class WorkoutPageBuildersTest {
         // weight two different ways.
         val display = buildTargetDisplay(100.0, 5, 8.5f, strategy = null, periodization = null)
 
-        assertEquals("→ 100×5 @8.5", display)
+        assertEquals("→ 100 kg × 5 @ 8.5", display)
     }
 
     @Test
     fun `a target weight of zero is not a decision, so the plan is shown instead`() {
-        // A progression that has not run yet leaves 0.0 here. Printing "→ 0×5 @8" would tell the
+        // A progression that has not run yet leaves 0.0 here. Printing "→ 0 kg × 5 @ 8" would tell the
         // lifter to load an empty bar.
         val strategy = ProgressionStrategy.RpeAuto(
             targetReps = 6, targetRpe = 8f, backoffPercentage = 0.85f,
@@ -54,7 +54,7 @@ class WorkoutPageBuildersTest {
 
         val display = buildTargetDisplay(0.0, 5, 8f, strategy = strategy, periodization = null)
 
-        assertEquals("Plan: 6 reps @8", display)
+        assertEquals("Plan: 6 reps @ 8", display)
     }
 
     @Test
@@ -67,7 +67,7 @@ class WorkoutPageBuildersTest {
         // Weight known, reps not: progression stores all three or none, so this is a corrupt row.
         val display = buildTargetDisplay(100.0, null, 8f, strategy = strategy, periodization = null)
 
-        assertEquals("Plan: 6 reps @8", display)
+        assertEquals("Plan: 6 reps @ 8", display)
     }
 
     @Test
@@ -103,7 +103,7 @@ class WorkoutPageBuildersTest {
         val display = buildTargetDisplay(null, null, null, strategy = strategy, periodization = null)!!
 
         assertTrue("no comma may appear in '$display'", ',' !in display)
-        assertEquals("Plan: 8 reps @7.5", display)
+        assertEquals("Plan: 8 reps @ 7.5", display)
     }
 
     // ── the anchor on the plan line ─────────────────────────────────────────
@@ -122,7 +122,7 @@ class WorkoutPageBuildersTest {
 
         // The same weight×reps @rpe triple the stored-target branch uses, so one screen does not
         // print a prescription two ways.
-        assertEquals("Plan: 107.5×8 @8", display)
+        assertEquals("Plan: 107.5 kg × 8 @ 8", display)
     }
 
     @Test
@@ -132,7 +132,7 @@ class WorkoutPageBuildersTest {
             prescribedWeight = null, strategy = rpeAuto, periodization = null
         )
 
-        assertEquals("Plan: 8 reps @8", display)
+        assertEquals("Plan: 8 reps @ 8", display)
     }
 
     @Test
@@ -142,7 +142,7 @@ class WorkoutPageBuildersTest {
             prescribedWeight = 0.0, strategy = rpeAuto, periodization = null
         )
 
-        assertEquals("Plan: 8 reps @8", display)
+        assertEquals("Plan: 8 reps @ 8", display)
     }
 
     @Test
@@ -154,7 +154,7 @@ class WorkoutPageBuildersTest {
             prescribedWeight = 107.5, strategy = rpeAuto, periodization = null
         )
 
-        assertEquals("→ 102.5×5 @8", display)
+        assertEquals("→ 102.5 kg × 5 @ 8", display)
     }
 
     @Test
@@ -166,7 +166,7 @@ class WorkoutPageBuildersTest {
             prescribedWeight = 107.5, strategy = strategy, periodization = periodization(BlockType.DELOAD, 1)
         )
 
-        assertEquals("Deload Plan: 107.5×8 @8", display)
+        assertEquals("Deload Plan: 107.5 kg × 8 @ 8", display)
     }
 
     @Test
@@ -178,7 +178,7 @@ class WorkoutPageBuildersTest {
             prescribedWeight = 100.0, strategy = strategy, periodization = null
         )
 
-        assertEquals("Plan: 100×8–12 @8", display)
+        assertEquals("Plan: 100 kg × 8–12 @ 8", display)
     }
 
     @Test
@@ -190,7 +190,7 @@ class WorkoutPageBuildersTest {
             prescribedWeight = null, strategy = strategy, periodization = null
         )
 
-        assertEquals("8–12 reps @8", display)
+        assertEquals("Plan: 8–12 reps @ 8", display)
     }
 
     // ── adjustStrategyForBlock ──────────────────────────────────────────────
@@ -569,9 +569,15 @@ class WorkoutPageBuildersTest {
 
     @Test
     fun `a set target is spelled the same way on the Next line and in the report`() {
-        assertEquals("102.5 kg × 5 @ 7", formatSetTarget(102.5, 5, 7f))
-        assertEquals("102.5 kg × 5", formatSetTarget(102.5, 5, null))
+        assertEquals("102.5 kg × 5 @ 7", formatSetTarget(102.5, "5", 7f))
+        assertEquals("102.5 kg × 5", formatSetTarget(102.5, "5", null))
         assertEquals("Next: 102.5 kg × 5 @ 7", buildNextSessionDisplay(102.5, 5, 7f, emptyList()))
+    }
+
+    @Test
+    fun `a plan without an anchor spells reps instead of a weight`() {
+        assertEquals("8 reps @ 7", formatSetTarget(null, "8", 7f))
+        assertEquals("8–12 reps @ 7", formatSetTarget(null, "8–12", 7f))
     }
 
     @Test

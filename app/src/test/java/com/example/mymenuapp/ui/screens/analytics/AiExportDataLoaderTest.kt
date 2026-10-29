@@ -275,7 +275,7 @@ class AiExportDataLoaderTest {
 
         assertEquals(
             "a one-week export must still show the target written by the last session",
-            "→ 102.5×5 @8",
+            "→ 102.5 kg × 5 @ 8",
             shortExport.data.programContext?.nextSession?.slots?.single()?.targetDisplay
         )
         assertEquals(
@@ -305,7 +305,7 @@ class AiExportDataLoaderTest {
         // and the row fell back to "no target set".
         assertEquals(
             "a six-month break must not erase the target Today will serve",
-            "→ 102.5×5 @8",
+            "→ 102.5 kg × 5 @ 8",
             loaded.data.programContext?.nextSession?.slots?.single()?.targetDisplay
         )
     }
