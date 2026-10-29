@@ -168,7 +168,7 @@ Stier: `L/` = `ui/screens/training/log/`, `P/` = `ui/screens/training/program/cr
 | S09 b2 (efter S06) | R5:LOGIC-007 (del) | nulstil `nextSessionTargetReps` ved redigering af slot-reps | 2 | `ProgramBuilderViewModel.kt:81-94` | [LUKKET 2026-10-29 — bølge 2: nulstilling i `ProgramRepository.kt:48-52` ved gem] |
 | S10A b1 | R5:LOGIC-007, R6:UX-004a | kildeetiket "from last session"; samme `displayReps` i Sets-linje/Reps-info (feltet bevarer slot.reps); RPE uændret (#76, #90 K1) | 2 | `P/ProgramBuilderExerciseCard.kt:364,432,~475,481-487` | [LUKKET 2026-10-29 — bølge 1] |
 | S10A b1 | R5:UX-016, R6:UX-004b | "Sets follow the block" kun ved BLOCK_DEFAULT; parentes kun når `blockLabel != null` (#93.3) | 2 | `P/ProgramBuilderExerciseCard.kt:101-105,366,458,485` | [LUKKET 2026-10-29 — bølge 1] |
-| S10A b1 | R5:UX-017 | "Make active" i header (`onActivateProgram` kaldes); tilbage til ark efter Progression/Custom | 2 | `P/ProgramBuilderScreen.kt:92`, `P/ProgramBuilderExerciseCard.kt:222-238` (lambda `TrainingProgramNavHost.kt:110`) | [ÅBEN] bølge 3 (S11 b2): nav-lambda aktiverer ikke (`TrainingProgramNavHost.kt:120`) |
+| S10A b1 | R5:UX-017 | "Make active" i header (`onActivateProgram` kaldes); tilbage til ark efter Progression/Custom | 2 | `P/ProgramBuilderScreen.kt:92`, `P/ProgramBuilderExerciseCard.kt:222-238` (lambda `TrainingProgramNavHost.kt:110`) | [LUKKET 2026-10-29 — bølge 3 (w3-c): aktivering kalder nav-pop efter succes] |
 | S10A b1 | R6:UI-007a | AddDayTab som sidste element i scroll-Row (#86d) | 2 | `P/ProgramBuilderDayTabs.kt:~135-168` | [LUKKET 2026-10-29 — bølge 1] |
 | S10A b1 | R6:LOGIC-017c | ", rounded down" kun når afrunding ændrer vægten | 3 | `P/ProgramBuilderExerciseCard.kt:570-572` | [LUKKET 2026-10-29 — bølge 1] |
 | S10A b1 | R6:LOGIC-018b | decimalseparator kun for WEIGHT og RPE | 3 | `P/ProgramBuilderScreen.kt:635` | [LUKKET 2026-10-29 — bølge 1] |
@@ -295,5 +295,5 @@ Lukket uden byg fra H6: IL-129, FR-58a/b, FR-79a/c, FR-86a/b/c, FR-91a/b/c (rett
 
 | Spor | ID | hvad bygges | fase | filer | status |
 |---|---|---|---|---|---|
-| S10A b3 | EJ-2026-10-29a | programbyggerens øvelseskort: håndtag, titel/undertitel og preset-chip centreret lodret; afstande efter 4-dp-gitteret (ejer, screenshot) | 2 | `P/ProgramBuilderExerciseCard.kt` | [ÅBEN] bølge 3 |
-| S10A b3 | EJ-2026-10-29b | Progression-arket: Straight sets på forsiden, Double progression som Custom-genvej (#97); `PICKER_PRESETS` styrer rækkerne i `FixedSchemeGroup` | 2 | `ProgressionUtils.kt`, `P/ProgramBuilderSheets.kt` | [ÅBEN] bølge 3 |
+| S10A b3 | EJ-2026-10-29a | programbyggerens øvelseskort: håndtag, titel/undertitel og preset-chip centreret lodret; afstande efter 4-dp-gitteret (ejer, screenshot) | 2 | `P/ProgramBuilderExerciseCard.kt` | [LUKKET 2026-10-29 — bølge 3 (w3-c)] |
+| S10A b3 | EJ-2026-10-29b | Progression-arket: Straight sets på forsiden, Double progression som Custom-genvej (#97); `PICKER_PRESETS` styrer rækkerne i `FixedSchemeGroup` | 2 | `ProgressionUtils.kt`, `P/ProgramBuilderSheets.kt` | [LUKKET 2026-10-29 — bølge 3 (w3-c), #97] |
