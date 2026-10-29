@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -639,12 +640,16 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     modifier = Modifier.weight(1f)
                 )
                 VerdictLine(target = target)
+                // The board keeps a fixed 64px weight column, so the numbers line up whatever
+                // the verdict says.
                 Text(
                     text = "${formatWeight(target.weight)} kg",
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(800)),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.widthIn(min = 64.dp)
                 )
             }
             if (target.verdict == SessionVerdict.REGRESS && target.failureStreak >= 2) {

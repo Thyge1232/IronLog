@@ -15,6 +15,7 @@ import com.example.mymenuapp.ui.screens.training.log.PostSessionFlashScreen
 import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -358,6 +359,34 @@ class PostSessionFlashScreenshotTest {
         assertTrue("the name ends before the verdict starts", name.right <= verdict.left)
         assertTrue("the verdict ends before the weight starts", verdict.right <= weight.left)
         assertTrue("the weight is not pushed out of the card", weight.right <= root.right)
+    }
+
+    /** The board has a fixed 64px weight column, so the numbers line up whatever the verdict says. */
+    @Test
+    fun `weights share one right edge even when the verdicts differ in length`() {
+        render(
+            dark = false,
+            targets = listOf(
+                doubleProgressionShortTargets.first().copy(
+                    exerciseName = "Cable Fly",
+                    weight = 25.0,
+                    verdict = SessionVerdict.PROGRESS
+                ),
+                doubleProgressionShortTargets.first()
+            )
+        )
+
+        val progressWeight = compose.onNodeWithText("25 kg", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val shortWeight = compose.onNodeWithText("27.5 kg", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+
+        assertEquals(
+            "both weights end on the same right edge",
+            progressWeight.right.value,
+            shortWeight.right.value,
+            1f
+        )
     }
 
     @Test
