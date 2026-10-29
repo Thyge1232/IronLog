@@ -37,6 +37,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -113,12 +120,25 @@ fun PostSessionFlashScreen(
     lastBackupAt: Long? = null,
     nextSessionTargets: List<NextSessionTargetUi> = emptyList(),
     onAdvanceWeek: () -> Unit,
+    weekAdvancedEvents: Flow<WeekAdvanceUndoPayload> = emptyFlow(),
+    onUndoAdvanceWeek: (WeekAdvanceUndoPayload) -> Unit = {},
     onExport: () -> Unit,
     onNavigateToBackup: () -> Unit,
     onSaveMetrics: (Int?, Int?, Float?, Double?) -> Unit,
     onDone: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(weekAdvancedEvents) {
+        weekAdvancedEvents.collect { payload ->
+            val result = snackbarHostState.showSnackbar(
+                message = weekAdvancedMessage(payload),
+                actionLabel = "Undo",
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) onUndoAdvanceWeek(payload)
+        }
+    }
     var showAdvanceConfirm by rememberSaveable { mutableStateOf(false) }
     var showMetrics by rememberSaveable { mutableStateOf(false) }
     var showOverflow by remember { mutableStateOf(false) }
@@ -156,6 +176,7 @@ fun PostSessionFlashScreen(
     }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { IronLogSnackbarHost(snackbarHostState) },
         topBar = {
             Box(
                 modifier = Modifier
@@ -276,12 +297,12 @@ fun PostSessionFlashScreen(
             verticalArrangement = Arrangement.Top
         ) {
             SetStatusShape(
-                status = sessionBadge(summary.totalCompletedSets),
+                status = SetStatus.Done,
                 modifier = Modifier.size(48.dp)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                sessionHeadline(summary.totalCompletedSets),
+                "Workout complete",
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 textAlign = TextAlign.Center
@@ -833,14 +854,11 @@ internal val SurveyAnswersSaver = listSaver<SurveyAnswers, Any?>(
     restore = { SurveyAnswers(it[0] as Int?, it[1] as Int?, it[2] as Float?, it[3] as String) }
 )
 
+/** Names where the lifter landed after a week skip, so the snackbar says what Undo reverts. */
+internal fun weekAdvancedMessage(payload: WeekAdvanceUndoPayload): String =
+    "Now ${payload.newBlockType.displayName} week ${payload.newWeekInBlock}"
+
 private fun formatTonnage(v: Double): String = formatCount(v.roundToInt())
-
-// 0 sæt er ikke en fuldført session: neutral badge og "No sets recorded" (UI-21).
-internal fun sessionHeadline(totalSets: Int): String =
-    if (totalSets > 0) "Workout complete" else "No sets recorded"
-
-internal fun sessionBadge(totalSets: Int): SetStatus =
-    if (totalSets > 0) SetStatus.Done else SetStatus.Planned
 
 // Basen er forrige samme-dags session (AnalyticsCalculator.kt:200), ikke planen (UI-13).
 internal fun durationDeltaText(minutes: Long): String =

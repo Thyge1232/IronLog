@@ -10,11 +10,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -39,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -232,7 +229,6 @@ fun <T> SegmentedGridRow(
     selectedValue: T?,
     onValueChange: (T?) -> Unit,
     display: (T) -> String,
-    selectedNote: (T) -> String? = { null },
     startLabel: String? = null,
     endLabel: String? = null
 ) {
@@ -294,37 +290,6 @@ fun <T> SegmentedGridRow(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-        }
-        val note = selectedValue?.let(selectedNote)
-        if (options.any { selectedNote(it) != null }) {
-            // Fast notehøjde: noten må ikke skubbe felterne under rækken (B5-07).
-            val noteLineHeight = MaterialTheme.typography.labelMedium.lineHeight
-            val noteMinHeight = with(LocalDensity.current) { noteLineHeight.toDp() }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp)
-                    .heightIn(min = noteMinHeight),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                options.forEach { option ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                    ) {
-                        if (option == selectedValue && note != null) {
-                            Text(
-                                text = note,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
             }
         }
     }
