@@ -120,6 +120,7 @@ class WorkoutSessionViewModelTest {
             )
         )
         every { userPrefsRepository.getSessionStart() } returns flowOf(null)
+        every { userPrefsRepository.getExerciseRestSeconds(any()) } returns flowOf(null)
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
         every { trainingProgramRepository.getActiveProgramFlow() } returns activeProgram
         every { trainingProgramRepository.getWorkoutDaysForProgram(any()) } returns flowOf(emptyList())
@@ -431,7 +432,7 @@ class WorkoutSessionViewModelTest {
         viewModel.onContextSub()
         assertEquals("1000", viewModel.activeInput.value!!.currentValue)
 
-        activateWeightInput("1000.5")
+        activateWeightInput("450.5")
         viewModel.onContextAdd()
         assertEquals("1003", viewModel.activeInput.value!!.currentValue)
         viewModel.onContextSub()
@@ -468,7 +469,7 @@ class WorkoutSessionViewModelTest {
     }
 
     @Test
-    fun `Done commits four-digit weights with and without decimals`() {
+    fun `Done commits weights with and without decimals and refuses one above 500 kg`() {
         val day = LocalDate.of(2026, 3, 4)
         pageLoader.givePage(
             testPage(
@@ -490,19 +491,19 @@ class WorkoutSessionViewModelTest {
         viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "1000")
         viewModel.commitActiveInput(day)
         settle()
-        viewModel.setActiveInput(100L, 1001L, AdjustType.WEIGHT, "1000.5")
+        viewModel.setActiveInput(100L, 1001L, AdjustType.WEIGHT, "450.5")
         viewModel.commitActiveInput(day)
         settle()
 
         val sets = viewModel.state.value.pageCache[day]!!.exercises.single().sets
-        assertEquals(1000.0, sets.first { it.id == 1000L }.weight, 0.001)
-        assertEquals(1000.5, sets.first { it.id == 1001L }.weight, 0.001)
-        coVerify { loggingRepository.updateSetAtomically(1000L, 1000.0, any(), any()) }
-        coVerify { loggingRepository.updateSetAtomically(1001L, 1000.5, any(), any()) }
+        assertEquals("1000 kg is an echo error: the row keeps its weight", 900.0, sets.first { it.id == 1000L }.weight, 0.001)
+        assertEquals(450.5, sets.first { it.id == 1001L }.weight, 0.001)
+        coVerify { loggingRepository.updateSetAtomically(1000L, 900.0, any(), any()) }
+        coVerify { loggingRepository.updateSetAtomically(1001L, 450.5, any(), any()) }
     }
 
     @Test
-    fun `Next commits a four-digit weight and moves to reps`() {
+    fun `Next commits a weight with decimals, refuses one above 500 kg and moves to reps`() {
         val day = LocalDate.of(2026, 3, 4)
         pageLoader.givePage(
             testPage(
@@ -526,13 +527,13 @@ class WorkoutSessionViewModelTest {
         settle()
         assertEquals(AdjustType.REPS, viewModel.activeInput.value!!.type)
 
-        viewModel.setActiveInput(100L, 1001L, AdjustType.WEIGHT, "1000.5")
+        viewModel.setActiveInput(100L, 1001L, AdjustType.WEIGHT, "450.5")
         viewModel.onNumpadNext(day)
         settle()
 
         val sets = viewModel.state.value.pageCache[day]!!.exercises.single().sets
-        assertEquals(1000.0, sets.first { it.id == 1000L }.weight, 0.001)
-        assertEquals(1000.5, sets.first { it.id == 1001L }.weight, 0.001)
+        assertEquals("1000 kg is an echo error: the row keeps its weight", 900.0, sets.first { it.id == 1000L }.weight, 0.001)
+        assertEquals(450.5, sets.first { it.id == 1001L }.weight, 0.001)
         assertEquals(AdjustType.REPS, viewModel.activeInput.value!!.type)
     }
 
