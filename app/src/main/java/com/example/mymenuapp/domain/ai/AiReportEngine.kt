@@ -58,7 +58,7 @@ class AiReportEngine @Inject constructor(
         val progressionPreset: String? = null
     )
 
-    // RPE adherence SSOT: exact-match semantics shared with AnalyticsCalculator and the CSV export.
+    // RPE adherence SSOT: one on-plan band (AnalyticsCalculator.RPE_ON_PLAN_BAND, 0.25 RPE) shared with AnalyticsCalculator and the CSV export.
     // Target per set via ProgressionEngine.targetRpeForSet (rule 14).
     fun resolveTargetRpe(progressionStrategyJson: String?, exerciseTargetRpe: Float?): Float {
         val fromStrategy = progressionStrategyJson
