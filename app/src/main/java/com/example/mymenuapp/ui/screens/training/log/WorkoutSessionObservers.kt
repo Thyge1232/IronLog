@@ -4,6 +4,8 @@ import kotlinx.coroutines.CoroutineScope
 import android.util.Log
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
 import com.example.mymenuapp.data.models.MuscleGroup
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
+import com.example.mymenuapp.domain.RotationSession
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -48,6 +50,18 @@ import kotlin.coroutines.cancellation.CancellationException
 private const val ROTATION_LOOKBACK_DAYS = 90L
 
 private const val TAG = "IronLog"
+
+/** Today's unfinished session also starts or continues a rotation, so its sets land in the right window. */
+internal fun withOpenSession(
+    completed: List<RotationSession>,
+    open: Pair<LocalDate, Long>?,
+    days: List<WorkoutDayTemplate>
+): List<RotationSession> {
+    val (date, dayId) = open ?: return completed
+    if (completed.any { it.date == date }) return completed
+    val orderIndex = days.firstOrNull { it.id == dayId }?.orderIndex ?: return completed
+    return (completed + RotationSession(date, orderIndex)).sortedBy { it.date }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class WorkoutSessionObservers(
@@ -230,6 +244,7 @@ internal class WorkoutSessionObservers(
                 .flatMapLatest { (pageDate, program) ->
                     if (program == null) {
                         // No program means no rotation to speak of; keep the calendar week.
+                        rotationWindow.value = null
                         val weekStart = pageDate.with(DayOfWeek.MONDAY)
                         analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
                     } else {
@@ -238,8 +253,14 @@ internal class WorkoutSessionObservers(
                             analyticsRepository.getCompletedSessionDays(
                                 programId = program.id,
                                 since = pageDate.minusDays(ROTATION_LOOKBACK_DAYS)
-                            )
-                        ) { days, sessions ->
+                            ),
+                            state.map { st ->
+                                st.pageCache[today()]?.workout
+                                    ?.takeIf { !it.isCompleted }
+                                    ?.let { it.scheduledDate to it.dayId }
+                            }.distinctUntilChanged()
+                        ) { days, completed, open ->
+                            val sessions = withOpenSession(completed, open, days)
                             RotationCalculator.windowContaining(
                                 sessions = sessions,
                                 trainingDays = days.count { !it.isRestDay },

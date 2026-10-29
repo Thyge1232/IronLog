@@ -245,6 +245,15 @@ class WorkoutSessionViewModel @Inject constructor(
         _state.update { it.copy(isEditingCompletedSession = enabled) }
     }
 
+    fun startExerciseRestTimer(seconds: Int) {
+        _state.update { it.copy(restTimerDuration = seconds) }
+        timerManager.startTimer(seconds)
+    }
+
+    fun setExerciseRestSeconds(exerciseTemplateId: Long, seconds: Int) {
+        viewModelScope.launch { userPrefsRepository.setExerciseRestSeconds(exerciseTemplateId, seconds) }
+    }
+
     fun startRestTimer(seconds: Int) {
         _state.update { it.copy(restTimerDuration = seconds) }
         // The bar's preset also sets the persisted default (AC3/AC4), shared with the settings screen.
@@ -329,7 +338,8 @@ class WorkoutSessionViewModel @Inject constructor(
         toggleMutex = toggleMutex, toggleDbChannel = toggleDbChannel,
         resolvedBackoffIds = resolvedBackoffIds, pendingBackoffDeletes = pendingBackoffDeletes,
         invalidateCache = ::invalidateCache, dbSyncError = _dbSyncError,
-        sets = sets, startRestTimer = ::startRestTimer, timeSource = timeSource,
+        sets = sets, startRestTimer = ::startRestTimer,
+        startExerciseRestTimer = ::startExerciseRestTimer, timeSource = timeSource,
     )
 
     private val input = WorkoutSessionInput(
@@ -382,6 +392,8 @@ class WorkoutSessionViewModel @Inject constructor(
 
 
     fun setCurrentPageDate(date: LocalDate) {
+        // An open numpad belongs to the page being left: commit it there before the page changes.
+        if (_activeInput.value != null) input.commitActiveInput(_state.value.currentPageDate)
         val oldWeek = _state.value.currentPageDate.with(DayOfWeek.MONDAY)
         val newWeek = date.with(DayOfWeek.MONDAY)
         savedStateHandle[KEY_PAGE_DATE] = date.toEpochDay()
@@ -591,8 +603,9 @@ class WorkoutSessionViewModel @Inject constructor(
         sleep: Int?,
         stress: Int?,
         fatigueRating: Float?,
-        bodyweightKg: Double? = null
-    ) = finish.finishWorkout(date, sleep, stress, fatigueRating, bodyweightKg)
+        bodyweightKg: Double? = null,
+        onResult: (Boolean) -> Unit = {}
+    ) = finish.finishWorkout(date, sleep, stress, fatigueRating, bodyweightKg, onResult)
 
     suspend fun getPreviousNotesForExercise(templateExerciseId: Long, date: LocalDate): List<Pair<String, String>> =
         workout.getPreviousNotesForExercise(templateExerciseId, date)

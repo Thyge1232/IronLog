@@ -64,8 +64,14 @@ data class NextSessionTargetUi(
     /** What this session earned; the card names it instead of implying the weight moved. */
     val verdict: SessionVerdict = SessionVerdict.HOLD,
     /** Short sessions in a row ending with this one; the weight drops from the second. */
-    val failureStreak: Int = 0
+    val failureStreak: Int = 0,
+    /** Weight the session started at; null when unknown. */
+    val oldWeight: Double? = null,
+    /** Which way the weight moves, independent of [verdict] (a REGRESS can hold the weight). */
+    val direction: WeightDirection = WeightDirection.SAME
 )
+
+enum class WeightDirection { UP, SAME, DOWN }
 
 /** Travels with the snackbar that offers to undo it, so two quick deletes cannot cross wires. */
 data class SetUndoPayload(
@@ -258,7 +264,9 @@ data class ActiveInputTarget(
     val type: AdjustType,
     val currentValue: String,
     val isFirstKeystroke: Boolean = true,
-    val weightIncrement: Double = 2.5
+    val weightIncrement: Double = 2.5,
+    /** Typed weight is more than twice the heaviest earlier lift: accepted, but the UI should echo it. */
+    val weightEcho: Boolean = false
 )
 
 @Immutable

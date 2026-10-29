@@ -6,7 +6,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.WorkoutDao
+import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -80,6 +84,55 @@ class LoggingRepositorySwapRealDbTest {
         assertEquals(listOf(0, 1, 2), afterUndo.map { it.order })
         assertEquals(3, afterUndo.first { it.id == swappedId }.targetSets)
         assertEquals(setsBefore, dao.getSetsForExerciseDirect(swappedId))
+    }
+
+    @Test
+    fun `a day holding only a weigh-in is replaced without conflict and keeps the weigh-in`() = runTest {
+        val date = LocalDate.of(2026, 10, 29)
+        val dayId = templateDay()
+        dao.insertWorkout(
+            PlannedWorkout(
+                scheduledDate = date, programId = 1L, dayId = 0L, dayType = null,
+                isCompleted = false, durationMinutes = null, bodyweightKg = 82.5
+            )
+        )
+
+        val result = repository.createSessionFromTemplate(dayId, date)
+
+        val created = (result as LoggingRepository.CreateSessionResult.Success).workoutId
+        val stored = dao.getWorkoutByDate(date)
+        assertEquals(created, stored?.id)
+        assertEquals(82.5, stored?.bodyweightKg)
+        assertEquals(1, dao.getExercisesForWorkoutDirect(created).size)
+    }
+
+    @Test
+    fun `a day with a logged exercise still conflicts`() = runTest {
+        val date = LocalDate.of(2026, 10, 29)
+        val dayId = templateDay()
+        val existing = dao.insertWorkout(
+            PlannedWorkout(
+                scheduledDate = date, programId = 1L, dayId = dayId, dayType = null,
+                isCompleted = false, durationMinutes = null
+            )
+        )
+        exercise(existing, order = 0)
+
+        val result = repository.createSessionFromTemplate(dayId, date)
+
+        assertEquals(LoggingRepository.CreateSessionResult.Conflict(existing), result)
+    }
+
+    private suspend fun templateDay(): Long {
+        val exerciseId = db.exerciseDao().insertExercise(Exercise(name = "Squat"))
+        val programId = db.programDao().insertProgram(ProgramTemplate(name = "P"))
+        val dayId = db.programDao().insertWorkoutDay(
+            WorkoutDayTemplate(programId = programId, name = "A", orderIndex = 0)
+        )
+        db.programDao().insertExerciseSlots(
+            listOf(ExerciseSlot(workoutDayId = dayId, exerciseId = exerciseId, orderIndex = 0))
+        )
+        return dayId
     }
 
     private suspend fun exercise(workoutId: Long, order: Int): Long = dao.insertExercise(

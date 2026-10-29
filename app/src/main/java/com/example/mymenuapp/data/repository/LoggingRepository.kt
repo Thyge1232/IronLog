@@ -397,7 +397,9 @@ class LoggingRepository @Inject constructor(
     ): CreateSessionResult {
         return withContext(ioDispatcher) {
             val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
+            // A soft-deleted exercise must not come back as a planned row (IL R5:LOGIC-009).
             val slots = dayWithSlots.slots.sortedBy { it.orderIndex }
+                .filter { programDao.getExerciseById(it.exerciseId)?.isDeleted != true }
 
             val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
             val lastExercises = lastWorkout?.let {
@@ -413,8 +415,11 @@ class LoggingRepository @Inject constructor(
 
             db.withTransaction {
                 val existingWorkout = workoutDao.getWorkoutByDate(date)
+                // A day holding only a weigh-in has no exercises: it is not a session to protect.
+                val weighInOnly = existingWorkout != null && !existingWorkout.isCompleted &&
+                    workoutDao.getExercisesForWorkoutDirect(existingWorkout.id).isEmpty()
                 if (existingWorkout != null) {
-                    if (!forceOverwrite) return@withTransaction CreateSessionResult.Conflict(
+                    if (!forceOverwrite && !weighInOnly) return@withTransaction CreateSessionResult.Conflict(
                         existingWorkout.id
                     )
                     workoutDao.deleteExercisesByWorkoutId(existingWorkout.id)
@@ -427,7 +432,8 @@ class LoggingRepository @Inject constructor(
                         programId = dayWithSlots.day.programId,
                         dayId = templateDayId,
                         dayType = dayWithSlots.day.name,
-                        isCompleted = false
+                        isCompleted = false,
+                        bodyweightKg = existingWorkout?.takeIf { weighInOnly }?.bodyweightKg
                     )
                 )
 
