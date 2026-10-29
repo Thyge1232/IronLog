@@ -422,8 +422,10 @@ fun WorkoutCalendarScreen(
         }
         // Finish (top bar or last set) opens no metrics sheet: with every set logged the session
         // closes here, otherwise the lifter confirms the sets left behind.
-        LaunchedEffect(uiMeta.showSurvey, incompleteSets, uiMeta.isSessionFinished) {
-            if (uiMeta.showSurvey && !uiMeta.isSessionFinished && incompleteSets == 0) {
+        // A completed session being edited must never finish again: progression would apply twice.
+        val pageIsCompleted = pageCache[currentPageDateState.value]?.workout?.isCompleted == true
+        LaunchedEffect(uiMeta.showSurvey, incompleteSets, uiMeta.isSessionFinished, pageIsCompleted) {
+            if (uiMeta.showSurvey && !uiMeta.isSessionFinished && !pageIsCompleted && incompleteSets == 0) {
                 viewModel.finishWorkout(
                     date = currentPageDateState.value,
                     sleep = null,
@@ -457,7 +459,7 @@ fun WorkoutCalendarScreen(
                 },
                 onDone = { viewModel.dismissSessionSummary() })
         } else {
-            if (uiMeta.showSurvey && incompleteSets > 0) {
+            if (uiMeta.showSurvey && !pageIsCompleted && incompleteSets > 0) {
                 val title =
                     if (incompleteSets == 1) "1 set not logged" else "$incompleteSets sets not logged"
                 IronLogConfirmDialog(
