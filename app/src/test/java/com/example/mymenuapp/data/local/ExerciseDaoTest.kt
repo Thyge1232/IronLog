@@ -5,9 +5,12 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.Exercise
+import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -111,5 +114,42 @@ class ExerciseDaoTest {
         assertNull(unused.lastWeight)
         assertNull(unused.lastReps)
         assertNull(unused.lastPerformedAt)
+
+    @Test
+    fun `usage count counts programs, not slots, and ignores unused exercises`() = runTest {
+        val squat = db.exerciseDao().insertExercise(Exercise(name = "Squat"))
+        val row = db.exerciseDao().insertExercise(Exercise(name = "Row"))
+        val programs = db.programDao()
+        val ppl = programs.insertProgram(ProgramTemplate(name = "PPL", isDraft = false))
+        val upper = programs.insertProgram(ProgramTemplate(name = "Upper", isDraft = false))
+        val days = listOf(ppl to 0, ppl to 1, upper to 0).map { (programId, index) ->
+            programs.insertDay(WorkoutDayTemplate(programId = programId, name = "Day", orderIndex = index))
+        }
+        days.forEachIndexed { i, dayId ->
+            programs.insertSlot(ExerciseSlot(workoutDayId = dayId, exerciseId = squat, orderIndex = i))
+        }
+
+        assertEquals(2, db.exerciseDao().getExerciseUsageCount(squat))
+        assertEquals(0, db.exerciseDao().getExerciseUsageCount(row))
+    }
+
+    @Test
+    fun `completed set count ignores unfinished sets`() = runTest {
+        val squat = db.exerciseDao().insertExercise(Exercise(name = "Squat"))
+        val workoutId = db.workoutDao().insertWorkout(
+            PlannedWorkout(
+                scheduledDate = LocalDate.of(2026, 10, 20),
+                programId = 1L,
+                dayId = 1L,
+                dayType = "PUSH",
+                isCompleted = true
+            )
+        )
+        val planned = plannedExercise(squat, workoutId, order = 0)
+        set(planned, setNumber = 1, reps = 5, weight = 80.0, createdAt = 100L, isCompleted = false)
+        assertEquals(0, db.exerciseDao().getCompletedSetCount(squat))
+
+        set(planned, setNumber = 2, reps = 5, weight = 80.0, createdAt = 200L)
+        assertEquals(1, db.exerciseDao().getCompletedSetCount(squat))
     }
 }
