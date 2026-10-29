@@ -723,9 +723,17 @@ class AiReportEngine @Inject constructor(
             val spanned = dateRange?.let { (from, to) ->
                 (ChronoUnit.DAYS.between(from, to) / rotationDays + 1).toInt()
             }
-            val denominator = spanned?.let { "/$it" } ?: ""
+            // Rotation keys are the rotation's first epoch day. Only rotations overlapping the
+            // window count, so the numerator is the same unit as the denominator.
+            val logged = dateRange?.let { (from, to) ->
+                volume.entries.count { (key, v) ->
+                    v.label == null || key.toLong() in (from.toEpochDay() - rotationDays + 1)..to.toEpochDay()
+                }
+            } ?: volume.size
+            // A window not aligned to rotation starts can touch one more rotation than days/length+1.
+            val denominator = spanned?.let { "/${maxOf(it, logged)}" } ?: ""
             builder.appendLine(
-                "- Rotations with logged sessions: ${volume.size}$denominator ($rotationDays-day rotations)"
+                "- Rotations with logged sessions: $logged$denominator ($rotationDays-day rotations)"
             )
             builder.appendLine()
             return

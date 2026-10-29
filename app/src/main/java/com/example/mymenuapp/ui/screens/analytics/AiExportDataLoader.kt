@@ -142,7 +142,7 @@ internal class AiExportDataLoader(
 
         // Rotation slicing matches the app's balance measure; ISO weeks is the fallback
         // when no active program or no inferable rotation boundary exists.
-        val rotationSlicer = buildRotationSlicer(activeProgramDeferred.await(), now)
+        val rotationSlicer = buildRotationSlicer(activeProgramDeferred.await(), now, windowStart)
 
         val weeklyVolume = withContext(defaultDispatcher) {
             workoutsForUi.groupBy { workout ->
@@ -367,6 +367,7 @@ internal class AiExportDataLoader(
     private suspend fun buildRotationSlicer(
         program: ProgramTemplate?,
         today: LocalDate,
+        windowStart: LocalDate,
     ): RotationSlicer? {
         val programId = program?.id ?: return null
         val days = withContext(ioDispatcher) {
@@ -376,7 +377,11 @@ internal class AiExportDataLoader(
         if (trainingDays <= 0) return null
 
         val sessions = withContext(ioDispatcher) {
-            analyticsRepository.getCompletedSessionDays(programId, today.minusDays(LOOKBACK_DAYS)).first()
+            // The boundaries must reach back past the export window. With a fixed horizon a
+            // 6-month export had no boundary for its oldest sessions, and each of those dates
+            // became its own rolling "rotation" (57 rows against 23 real ones).
+            val since = minOf(today.minusDays(LOOKBACK_DAYS), windowStart.minusDays(LOOKBACK_DAYS))
+            analyticsRepository.getCompletedSessionDays(programId, since).first()
         }
         if (sessions.isEmpty()) return null
 
