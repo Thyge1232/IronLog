@@ -328,7 +328,7 @@ frem for `libs.*` (Room, DataStore, Vico, reorderable, hilt-navigation-compose).
 
 `check` er ubrugelig her — den trækker AGP's Lint ind, som crasher på AGP 8.7.3 mod Kotlin 2.2.20.
 
-**Bemærk:** `libs.firebase.ai` (17.14.0) er deklareret, men `grep -rin firebase app/src/` giver
+**Bemærk:** `libs.firebase.ai` er fjernet 2026-10-29 (ejerbeslutning); `grep -rin firebase app/src/` giver
 **nul** træffere. Se risici.
 
 ---

@@ -93,7 +93,7 @@ IND: bruger indsætter svaret → AiPatchParser.parse(raw)      domain/ai/
        → bruger vælger handlinger → ProgramDao/WorkoutDao skriver
 ```
 
-**Appen kalder ingen AI-tjeneste.** `firebase-ai` er i `build.gradle.kts`, men refereres ikke
+**Appen kalder ingen AI-tjeneste.** `firebase-ai` er fjernet 2026-10-29 (ejerbeslutning), og refereres ikke
 fra kode ([§ 3](#3-observationer)).
 
 ### E. Backup
@@ -161,7 +161,7 @@ netop én linje i filen — sin egen erklæring.
 forældreløs, da `migrateLegacyBackoffs()` blev fjernet. At droppe den kræver en samtidig rettelse
 i `LoggingRepositoryTest.kt:64`, hvor repositoryet konstrueres positionelt.
 
-**`firebase-ai:17.14.0` er deklareret uden brug.** `grep -rin firebase app/src/` giver nul træffere.
+**`firebase-ai` er fjernet 2026-10-29** (ejerbeslutning; den var deklareret uden brug). `grep -rin firebase app/src/` giver nul træffere.
 
 **To repositories over samme DAO.** `ProgramRepository` og `TrainingProgramRepository` deler begge
 `ProgramDao`; `LoggingRepository` og `WorkoutRepository` deler `WorkoutDao`. Ingen af parrene har
@@ -218,7 +218,7 @@ Rangeret efter forholdet mellem risiko og indsats. **Ingen af dem er en byggeopg
    *(Udført: `85291bd5`; `grep -rn "MockDataRepository\|MockDataDao" app/src` giver 0 træf.)*
 3. **Fjern `MainActivity.db` og `LoggingRepository.exerciseDao`.** Sidstnævnte kræver en samtidig
    rettelse i `LoggingRepositoryTest.kt:64`.
-4. **Beslut om `firebase-ai` skal blive.** Enten er den planlagt (skriv det ned), eller også er
+4. **[LUKKET 2026-10-29 — fjernet]** Beslut om `firebase-ai` skal blive. Enten er den planlagt (skriv det ned), eller også er
    den en ubrugt afhængighed i APK'en.
 5. ~~**Giv `AnalyticsViewModel` en testklasse.**~~ *(Udført: `AnalyticsViewModelTest.kt` tilføjet i `a2a4c3e`/`bc5110f`).*
 6. **Flyt `StagnationStatus`/`StagnationTrigger`/`StagnationReading` til `domain/`** — så peger
