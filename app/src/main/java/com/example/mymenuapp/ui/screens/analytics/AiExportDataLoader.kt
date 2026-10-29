@@ -36,6 +36,7 @@ import kotlinx.serialization.json.Json
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
@@ -337,14 +338,30 @@ internal class AiExportDataLoader(
     ) {
         private val cache = mutableMapOf<LocalDate, RotationRange>()
 
+        // Fixed grid for dates no anchored boundary reaches (before the active program, or in a
+        // training break): whole steps of lengthDays from the earliest known session. Without it
+        // windowContaining returns a rolling window keyed by the date itself, one row per date.
+        private val gridOrigin: LocalDate = sessions.minOf { it.date }
+
         private fun rangeFor(date: LocalDate): RotationRange = cache.getOrPut(date) {
-            RotationCalculator.windowContaining(
+            val found = RotationCalculator.windowContaining(
                 sessions = sessions,
                 trainingDays = trainingDays,
                 restDaysPerRotation = restDaysPerRotation,
                 restDaysInList = restDaysInList,
                 date = date,
                 today = today
+            )
+            if (found.anchored) return@getOrPut found
+            val steps = Math.floorDiv(ChronoUnit.DAYS.between(gridOrigin, date), lengthDays.toLong())
+            val start = gridOrigin.plusDays(steps * lengthDays)
+            val end = start.plusDays((lengthDays - 1).toLong())
+            RotationRange(
+                start = start,
+                end = minOf(end, today),
+                lengthDays = lengthDays,
+                anchored = false,
+                isCurrent = !end.isBefore(today)
             )
         }
 

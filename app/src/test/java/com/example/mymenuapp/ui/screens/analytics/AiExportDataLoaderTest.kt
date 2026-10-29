@@ -355,4 +355,28 @@ class AiExportDataLoaderTest {
         val second = LocalDate.of(2026, 5, 10).toEpochDay().toInt()
         assertEquals(setOf(first, second), loaded.data.weeklyVolume.keys)
     }
+
+    @Test
+    fun `dates before the active program share rotation rows instead of one row each`() {
+        val window = LocalDate.of(2026, 4, 29) to LocalDate.of(2026, 10, 29)
+        // Boundaries exist only for the last three months (a session every 7 days from August).
+        val sessions = generateSequence(LocalDate.of(2026, 8, 1)) { it.plusDays(7) }
+            .takeWhile { !it.isAfter(window.second) }
+            .map { RotationSession(it, 0) }.toList()
+        // 60 distinct dates, three days apart, across the whole six months.
+        val workoutDates = (0L until 60L).map { window.first.plusDays(it * 3) }
+        val loaded = load(
+            window, today = window.second, withProgram = true,
+            workoutDates = workoutDates, sessions = sessions,
+        )
+
+        val rows = loaded.data.weeklyVolume.keys
+        // 183 days of 7-day rotations: ceil(183/7) + 1. One row per date gave 31 rows before August alone.
+        assertTrue("rows were ${rows.size}", rows.size <= 28)
+        val august = LocalDate.of(2026, 8, 1).toEpochDay().toInt()
+        val unanchored = rows.filter { it < august }
+        assertTrue("unanchored rows were ${unanchored.size}", unanchored.size <= 14)
+        // Consecutive rows in the unanchored part sit exactly one rotation apart.
+        assertTrue(unanchored.sorted().zipWithNext().all { (a, b) -> b - a == 7 })
+    }
 }
