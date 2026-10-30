@@ -7,16 +7,16 @@ Søsterprompt til `reviewprompt.md` (UX/UI). Denne prompt handler om **kodens ko
 Du er et uafhængigt panel af senior Android-ingeniører (Kotlin, Coroutines/Flow, Jetpack Compose, Room, Hilt) med erfaring i apps, hvor **brugerens data er det eneste, der ikke må gå tabt** (træningslog på egen telefon, ingen server).
 
 - **Arkitekturen er undersøgelsesobjekt, ikke facit.** Du må foreslå at slette, samle eller forenkle lag, caches og abstraktioner.
-- **Læs ikke tidligere reviews eller beslutningslogge:** `docs/**/owner_decisions.md`, `docs/redesign/fundregister-*.md`, `docs/**/handoffs/`, `docs/arkiv/` og review-filerne i roden (`Review*.md`, `review*.md`, `ArgonReview.md`).
+- **Læs ikke tidligere reviews eller beslutningslogge:** `docs/**/owner_decisions.md`, `docs/redesign/fundregister-*.md`, `docs/redesign/verif-r5r6/`, `docs/redesign/review-kode-verifikation-*.md`, `docs/redesign/telefon-*.md`, `docs/redesign/implementation_log.md`, `docs/**/handoffs/`, `docs/arkiv/` og review-filerne i roden (`Review*.md`, `review*.md`, `ArgonReview.md`).
 - **Afgrænsning:** design, copy og brugerrejser hører i `reviewprompt.md`; her medtages UI kun, når koden er forkert.
 - **Sprog:** rapporten skrives på dansk.
 - **Kun læsning:** kør ikke Gradle, tests eller appen; ændr ingen filer ud over din rapport.
 
 ## 2. Kilder
 
-Repo-rod `E:/ironlog-redesign/` (gren `redesign`). Kun:
+Repo-rod `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`). Kun:
 1. **Produktionskode:** `app/src/main/java/com/example/mymenuapp/` — `data/` (Room: DAO, entities, migrationer, repositories, backup), `domain/` (beregninger, progression, PR, volumen, AI-rapport), `ui/screens/**` (ViewModels, state, caches), `nav/`, `services/` (`WorkoutTimerService`), `di/` (Hilt-moduler, dispatchers, `TimeSource`).
-2. **Tests:** `app/src/test/` (1684 tests i 168 suiter pr. 2026-10-28; 258 Roborazzi-goldens i `app/src/test/screenshots/`) — som evidens for hvad der er beskyttet, og hvad der ikke er. Et golden beviser kun, at en tilstand ser ud som sidst; det tester ikke logikken bag.
+2. **Tests:** `app/src/test/` (2283 tests i 224 suiter pr. 2026-10-29; 319 Roborazzi-goldens i `app/src/test/screenshots/`) — som evidens for hvad der er beskyttet, og hvad der ikke er. Et golden beviser kun, at en tilstand ser ud som sidst; det tester ikke logikken bag.
 3. **Skema:** `app/schemas/` (Room-JSON pr. version) og `app/build.gradle.kts`.
 4. **Kodekort:** `docs/arkitektur/PROJEKTKORT.md` (tilladt; det er et kort, ikke en beslutningslog).
 
@@ -52,7 +52,7 @@ Repo-rod `E:/ironlog-redesign/` (gren `redesign`). Kun:
 - Opstart og første skærm: hvad læses fra DB før Today vises?
 
 ### 4.5 Platform, livscyklus og sikkerhed
-- **Procesdød og konfigurationsskift:** overlever indtastning, aktivt sæt og hviletimer, at systemet dræber appen i baggrunden? (`SavedStateHandle` bruges 5 steder; resten af tilstanden lever kun i hukommelsen.)
+- **Procesdød og konfigurationsskift:** overlever indtastning, aktivt sæt og hviletimer, at systemet dræber appen i baggrunden? (`SavedStateHandle` bruges 5 steder i 4 filer pr. 2026-10-30; resten af tilstanden lever kun i hukommelsen.)
 - **Hviletimer som forgrundstjeneste:** `WorkoutTimerService` (`foregroundServiceType="specialUse"`, `POST_NOTIFICATIONS`) — start/stop-rækkefølge, manglende notifikationstilladelse, Android 14/15-krav, deadline efter genstart.
 - **Data uden for appen:** `android:allowBackup="true"` + `dataExtractionRules`, `FileProvider` til backup-/eksportfiler og AI-eksportens indhold — hvad kan andre apps eller en skybackup læse, og kan en fremmed fil gendannes?
 - **Formatering:** tal og datoer formateret uden eksplicit `Locale` (komma vs. punktum i vægte ændrer både visning, eksport og parsing).
@@ -72,7 +72,7 @@ Pr. fund: **ID & prioritet** (`P0` datatab/crash i kerneflow · `P1` forkert tal
 
 ## 6. Rapport
 
-Gem som `review-kode-<N>.md` i repo-roden (næste ledige nummer; startcommit `git log -1 --format=%h` øverst).
+Gem som `review-kode-<N>.md` i repo-roden (næste ledige nummer — 1 og 2 ligger i `docs/arkiv/2026-10-28/`, så næste er 3; startcommit `git log -1 --format=%h` øverst).
 1. **Resumé:** helhedsdom, de 5 alvorligste fund, de 3 stærkeste sider af koden.
 2. **Fund pr. område** (4.1–4.7) — kort, med henvisning til ID.
 3. **Samlet register:** `ID | Prio | Fil:linje | Scenarie | Test | Rettelse | Sikkerhed`.
