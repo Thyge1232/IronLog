@@ -11,6 +11,7 @@ import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
 import com.example.mymenuapp.domain.RotationSession
 import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.today
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.LedgerRow
@@ -20,9 +21,7 @@ import com.example.mymenuapp.domain.volume.VolumeCockpitHost
 import com.example.mymenuapp.domain.volume.VolumeRowStatus
 import com.example.mymenuapp.ui.components.displayName
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Named
 import kotlinx.coroutines.CoroutineDispatcher
@@ -87,8 +86,7 @@ class VolumeCockpitViewModel @Inject constructor(
                     if (programId == null) {
                         flowOf<Map<MuscleGroup, Int>?>(null)
                     } else {
-                        val today = Instant.ofEpochMilli(timeSource.wallClockMs())
-                            .atZone(ZoneId.systemDefault()).toLocalDate()
+                        val today = timeSource.today()
                         combine(
                             inputs.filterNotNull(),
                             selectedWeekIndex,

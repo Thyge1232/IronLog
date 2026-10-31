@@ -71,7 +71,7 @@ class WorkoutFinishFlowTest {
         every { timerManager.onTimerFinished } returns MutableSharedFlow<Unit>()
         every { viewModel.timerManager } returns timerManager
         every { viewModel.state } returns MutableStateFlow(
-            WorkoutSessionState(isLoading = false, currentPageDate = day)
+            WorkoutSessionState(currentPageDate = day)
         )
         every { viewModel.uiMetaFlow } returns uiMeta
         every { viewModel.dayLabelsFlow } returns MutableStateFlow(

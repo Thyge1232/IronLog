@@ -59,9 +59,6 @@ interface ExerciseDao {
     @Query("UPDATE exercises SET isDeleted = 1 WHERE id = :id")
     suspend fun softDeleteExercise(id: Long)
 
-    @Query("SELECT * FROM exercises WHERE isCustom = 1 AND isDeleted = 0")
-    fun getCustomExercises(): Flow<List<Exercise>>
-
     @Query("SELECT * FROM exercises WHERE id IN (:ids)")
     suspend fun getExercisesByIds(ids: List<Long>): List<Exercise>
 
@@ -98,7 +95,4 @@ interface ExerciseDao {
         """
     )
     suspend fun getCompletedSetCount(exerciseId: Long): Int
-
-    @Query("SELECT * FROM exercises WHERE isCustom = :isCustom AND isDeleted = 0")
-    fun getCustomByCustomFlag(isCustom: Boolean = true): Flow<List<Exercise>>
 }

@@ -36,9 +36,6 @@ data class ExerciseNoteTuple(
     @ColumnInfo(name = "notes") val notes: String
 )
 
-
-
-
 @Dao
 interface WorkoutDao {
 
@@ -88,7 +85,6 @@ AND pw.scheduledDate = (
 """)
     suspend fun getPreviousCompletedVolumeForDay(dayId: Long, beforeDate: String): Double?
 
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExercise(exercise: PlannedExercise): Long
 
@@ -112,14 +108,6 @@ AND pw.scheduledDate = (
     """)
     suspend fun getPreviousNotesForExercise(exerciseId: Long, date: LocalDate): List<ExerciseNoteTuple>
 
-
-    @Query("UPDATE planned_exercises SET progressionStrategyJson = NULL WHERE id = :id")
-    suspend fun clearProgressionStrategy(id: Long)
-    @Query("UPDATE planned_exercises SET progressionStrategyJson = :json WHERE id = :exerciseId")
-    suspend fun updateProgressionStrategyJson(exerciseId: Long, json: String)
-    @Query("SELECT * FROM set_inputs WHERE plannedExerciseId IN (:exerciseIds) ORDER BY setNumber ASC")
-    suspend fun getSetsForMultipleExercises(exerciseIds: List<Long>): List<SetInput>
-
     @Query("DELETE FROM planned_workouts WHERE id = :workoutId")
     suspend fun deleteWorkoutById(workoutId: Long)
 
@@ -139,24 +127,6 @@ AND pw.scheduledDate = (
     @Query("DELETE FROM planned_exercises WHERE id = :exerciseId")
     suspend fun deletePlannedExercise(exerciseId: Long)
 
-    @Transaction
-    suspend fun renumberSetsForExercise(plannedExerciseId: Long) {
-        val sets = getSetsForExerciseDirect(plannedExerciseId).sortedBy { it.id }
-        val now = System.currentTimeMillis()
-        val renumbered = sets.mapIndexed { index, set ->
-            val expectedNumber = index + 1
-            if (set.setNumber != expectedNumber) {
-                set.copy(setNumber = expectedNumber, updatedAt = now)
-            } else {
-                set
-            }
-        }
-        val hasChanges = renumbered.zip(sets).any { (new, old) -> new.setNumber != old.setNumber }
-        if (hasChanges) {
-            updateSets(renumbered)
-        }
-    }
-
     @Query("UPDATE planned_exercises SET isDeleted = 0 WHERE id = :plannedExerciseId")
     suspend fun restoreDeletedExercise(plannedExerciseId: Long)
 
@@ -166,19 +136,12 @@ AND pw.scheduledDate = (
     @Query("UPDATE set_inputs SET setNumber = :setNumber WHERE id = :setId")
     suspend fun updateSetNumber(setId: Long, setNumber: Int)
 
-
     @Query("UPDATE planned_exercises SET isDeleted = 1 WHERE id = :plannedExerciseId")
     suspend fun softDeleteExercise(plannedExerciseId: Long)
-
-
-    @Transaction
-    @Query("SELECT * FROM planned_exercises WHERE workoutId = :workoutId AND isDeleted = 0 ORDER BY `order` ASC")
-    fun getExercisesWithSetsFlow(workoutId: Long): Flow<List<PlannedExerciseWithSets>>
 
     @Transaction
     @Query("SELECT * FROM planned_exercises WHERE workoutId = :workoutId AND isDeleted = 0 ORDER BY `order` ASC")
     suspend fun getExercisesWithSetsDirect(workoutId: Long): List<PlannedExerciseWithSets>
-
 
     @Query(
         """
@@ -188,11 +151,6 @@ AND pw.scheduledDate = (
     """
     )
     suspend fun getLastCompletedWorkoutForProgram(programId: Long): PlannedWorkout?
-
-    @Query("UPDATE planned_exercises SET exerciseId = :newExerciseId WHERE id = :plannedExerciseId")
-    suspend fun updateExerciseTemplate(plannedExerciseId: Long, newExerciseId: Long) // ✅ suspend tilføjet
-
-
 
     @Query(
         """
@@ -209,14 +167,8 @@ AND pw.scheduledDate = (
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertWorkout(workout: PlannedWorkout): Long
 
-    @Update
-    suspend fun updateWorkout(workout: PlannedWorkout)
-
     @Query("SELECT * FROM planned_workouts WHERE scheduledDate = :date")
     suspend fun getWorkoutByDate(date: LocalDate): PlannedWorkout?
-
-    @Query("SELECT * FROM planned_exercises WHERE workoutId = :workoutId AND isDeleted = 0 ORDER BY `order` ASC")
-    fun getExercisesForWorkoutFlow(workoutId: Long): Flow<List<PlannedExercise>>
 
     @Query(
         """
@@ -253,36 +205,14 @@ AND pw.scheduledDate = (
         val hasLoggedSets: Boolean = false
     )
 
-    @Query(
-        """
-        SELECT s.* FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        WHERE pe.workoutId = :workoutId AND pe.exerciseId = :exerciseId
-        ORDER BY s.setNumber ASC
-    """
-    )
-    suspend fun getSetsByWorkoutAndExercise(workoutId: Long, exerciseId: Long): List<SetInput>
-
     @Query("SELECT * FROM planned_workouts WHERE isCompleted = 1 ORDER BY scheduledDate DESC")
     fun getAllCompletedWorkouts(): Flow<List<PlannedWorkout>>
-
-    @Query("SELECT * FROM planned_workouts WHERE scheduledDate = :date")
-    fun getWorkoutByDateFlow(date: LocalDate): Flow<PlannedWorkout?>
-
-    @Query("SELECT * FROM planned_workouts WHERE dayType = :dayType AND isCompleted = 1 ORDER BY scheduledDate DESC LIMIT 1")
-    suspend fun getLastCompletedWorkoutByDayType(dayType: String): PlannedWorkout?
-
-    @Query("SELECT * FROM planned_workouts WHERE isCompleted = 0 AND scheduledDate = :date LIMIT 1")
-    suspend fun getWorkoutForDate(date: LocalDate): PlannedWorkout?
 
     @Query("SELECT * FROM planned_workouts WHERE scheduledDate = :date LIMIT 1")
     suspend fun getAnyWorkoutForDate(date: LocalDate): PlannedWorkout?
 
     @Query("UPDATE planned_workouts SET bodyweightKg = :weight WHERE id = :workoutId")
     suspend fun updateBodyweight(workoutId: Long, weight: Double)
-
-    @Query("UPDATE planned_workouts SET isCompleted = 1 WHERE id = :workoutId")
-    suspend fun markWorkoutComplete(workoutId: Long)
 
     // Pakke B: also freeze duration + periodization marker atomically with the complete
     // flag (same transaction via completeWorkoutAndProgressTargets). updatedAt left
@@ -332,8 +262,6 @@ AND pw.scheduledDate = (
         }
     }
 
-    @Query("SELECT * FROM set_inputs WHERE plannedExerciseId = :plannedExerciseId ORDER BY setNumber ASC")
-    fun getSetsForExerciseFlow(plannedExerciseId: Long): Flow<List<SetInput>>
     // Direkt suspend query for race-free reads (bruges i addSetToExercise)
     @Query("SELECT * FROM set_inputs WHERE plannedExerciseId = :plannedExerciseId ORDER BY setNumber ASC")
     suspend fun getSetsForExerciseDirect(plannedExerciseId: Long): List<SetInput>
@@ -366,7 +294,6 @@ WHERE id = :id
         now: Long
     )
 
-
     @Query("DELETE FROM planned_exercises WHERE workoutId = :workoutId")
     suspend fun deleteExercisesByWorkoutId(workoutId: Long)
 
@@ -379,7 +306,6 @@ WHERE id = :id
         deleteExercisesByWorkoutId(workoutId)
         deleteWorkoutById(workoutId)
     }
-
 
     @Query("SELECT * FROM set_inputs WHERE id = :setId")
     suspend fun getSetById(setId: Long): SetInput?
@@ -418,7 +344,6 @@ WHERE id = :id
     @Query("UPDATE set_inputs SET setNumber = :newNumber, updatedAt = :now WHERE id = :id")
     suspend fun updateSetNumber(id: Long, newNumber: Int, now: Long)
 
-
     @Transaction
     suspend fun deleteSetAndRenumber(setId: Long) {
         val setToDelete = getSetById(setId) ?: return
@@ -454,7 +379,6 @@ WHERE id = :id
     @Update
     suspend fun updatePlannedExercise(exercise: PlannedExercise)
 
-
     @Update
     suspend fun updateSets(sets: List<SetInput>)
 
@@ -467,63 +391,11 @@ WHERE id = :id
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPlannedWorkout(workout: PlannedWorkout): Long
 
-    @Query("SELECT * FROM planned_exercises WHERE workoutId = :workoutId AND isDeleted = 0 ORDER BY `order` ASC")
-    suspend fun getExercisesForWorkout(workoutId: Long): List<PlannedExercise>
-
     @Update
     suspend fun updateSet(set: SetInput)
 
-    @Query(
-        """
-        UPDATE set_inputs 
-        SET weight = :weight, volume = :volume, estimated1RM = :estimated1RM, updatedAt = :now 
-        WHERE id = :id
-    """
-    )
-    suspend fun updateWeightAndMetrics(
-        id: Long,
-        weight: Double,
-        volume: Double,
-        estimated1RM: Double,
-        now: Long
-    )
-
-    @Query(
-        """
-        UPDATE set_inputs 
-        SET reps = :reps, volume = :volume, estimated1RM = :estimated1RM, updatedAt = :now 
-        WHERE id = :id
-    """
-    )
-    suspend fun updateRepsAndMetrics(
-        id: Long,
-        reps: Int,
-        volume: Double,
-        estimated1RM: Double,
-        now: Long
-    )
-
     @Query("UPDATE set_inputs SET isCompleted = :completed, updatedAt = :now WHERE id = :id")
     suspend fun updateCompleted(id: Long, completed: Boolean, now: Long)
-
-// An RPE edit changes e1RM, so recompute and write both in one transaction; the stale
-// column was the exact source P0a paper-patched on read. volume is weight*reps and is
-// RPE-independent, so it is intentionally left untouched.
-    @Transaction
-    suspend fun updateRpe(id: Long, rpe: Float?, now: Long) {
-        val set = getSetById(id) ?: return
-        val estimated1RM = OneRMCalculator.estimate1RM(set.weight, set.reps, rpe)
-        updateRpeAndEstimated1RM(id, rpe, estimated1RM, now)
-    }
-
-    @Query(
-        """
-    UPDATE set_inputs
-    SET rpe = :rpe, estimated1RM = :estimated1RM, updatedAt = :now
-    WHERE id = :id
-    """
-    )
-    suspend fun updateRpeAndEstimated1RM(id: Long, rpe: Float?, estimated1RM: Double, now: Long)
 
     // Imported history was never "completed" here, so the latest-session lookup uses the same
     // legacy exemption as the PR query, in both the date pick and the set read.
@@ -561,28 +433,6 @@ ORDER BY s.setNumber ASC
         @Embedded val setInput: SetInput,
         val exerciseTemplateId: Long
     )
-
-    @Query(
-        """
-        SELECT 
-            pw.scheduledDate as date,
-            SUM(s.volume) as totalVolume
-        FROM set_inputs s
-        JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
-        JOIN planned_workouts pw ON pe.workoutId = pw.id
-        WHERE pw.scheduledDate BETWEEN :startDate AND :endDate 
-          AND s.isCompleted = 1
-          AND pe.isDeleted = 0
-          AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
-        GROUP BY pw.scheduledDate
-        ORDER BY pw.scheduledDate ASC
-    """
-    )
-    fun getDailyVolumeFlow(
-        startDate: LocalDate,
-        endDate: LocalDate,
-        legacyCutoff: LocalDate = IMPORT_CUTOFF
-    ): Flow<List<DailyVolume>>
 
     @Query("""
         SELECT * FROM planned_workouts pw
@@ -659,7 +509,6 @@ ORDER BY s.setNumber ASC
     // COUNT(*) was also counting SETS while calling the column workoutCount, which is a second
     // reason not to keep it warm for a future caller to trust.
 
-
     // app/src/main/java/com/example/mymenuapp/data/local/WorkoutDao.kt
 // Tilføj efter getPersonalRecordsForExercises:
 
@@ -718,27 +567,12 @@ ORDER BY s.setNumber ASC
         legacyCutoff: LocalDate = IMPORT_CUTOFF
     ): Double?
 
-
     @Query("""
     UPDATE planned_exercises SET targetWeight = :weight
     WHERE exerciseId = :exerciseId AND isDeleted = 0
     AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
     """)
     suspend fun updateOpenPlannedExerciseWeight(exerciseId: Long, weight: Double?)
-
-    @Query("""
-    UPDATE planned_exercises SET targetRpe = :rpe
-    WHERE exerciseId = :exerciseId AND isDeleted = 0
-    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
-    """)
-    suspend fun updateOpenPlannedExerciseRpe(exerciseId: Long, rpe: Float?)
-
-    @Query("""
-    UPDATE planned_exercises SET targetReps = :reps
-    WHERE exerciseId = :exerciseId AND isDeleted = 0
-    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
-    """)
-    suspend fun updateOpenPlannedExerciseReps(exerciseId: Long, reps: Int)
 
     @Query("""
     UPDATE planned_exercises SET targetWeight = :weight
@@ -821,13 +655,6 @@ ORDER BY s.setNumber ASC
     @Query("""
     SELECT * FROM planned_exercises
     WHERE exerciseId = :exerciseId AND isDeleted = 0
-    AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
-    """)
-    suspend fun getOpenPlannedExercisesForExercise(exerciseId: Long): List<PlannedExercise>
-
-    @Query("""
-    SELECT * FROM planned_exercises
-    WHERE exerciseId = :exerciseId AND isDeleted = 0
     AND workoutId IN (SELECT id FROM planned_workouts WHERE isCompleted = 0 AND dayId = :dayId AND programId IN (SELECT id FROM program_templates WHERE isActive = 1))
     """)
     suspend fun getOpenPlannedExercisesForExerciseAndDay(exerciseId: Long, dayId: Long): List<PlannedExercise>
@@ -856,10 +683,6 @@ ORDER BY s.setNumber ASC
     @Query("UPDATE planned_exercises SET targetWeight = :weight, targetRpe = :rpe, targetReps = :reps WHERE id = :id")
     suspend fun restorePlannedExerciseTargets(id: Long, weight: Double?, rpe: Float?, reps: Int)
 
-    @Query("SELECT * FROM set_inputs WHERE plannedExerciseId IN (:exerciseIds) ORDER BY setNumber ASC")
-    fun getSetsForMultipleExercisesFlow(exerciseIds: List<Long>): Flow<List<SetInput>>
-
-    data class DailyVolume(val date: LocalDate, val totalVolume: Double)
     data class SessionStatsRow(
         val workoutId: Long,
         val exerciseCount: Int,

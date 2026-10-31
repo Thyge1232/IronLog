@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.today
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -15,9 +16,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.retry
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import javax.inject.Inject
 
 data class TrainingProgramListUiState(
@@ -44,10 +43,7 @@ class TrainingProgramListViewModel @Inject constructor(
 ) : ViewModel() {
 
     /** The screen's date comes from the injected clock, not `LocalDate.now()` (K4-02). */
-    val today: LocalDate
-        get() = Instant.ofEpochMilli(timeSource.wallClockMs())
-            .atZone(ZoneId.systemDefault())
-            .toLocalDate()
+    val today: LocalDate get() = timeSource.today()
 
     private val _uiState = MutableStateFlow(TrainingProgramListUiState())
     val uiState = _uiState.asStateFlow()
