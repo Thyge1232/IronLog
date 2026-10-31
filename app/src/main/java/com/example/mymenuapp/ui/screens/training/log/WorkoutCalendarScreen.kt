@@ -660,5 +660,9 @@ internal fun rememberExpandedStates(): SnapshotStateMap<String, Boolean> =
 internal val ExpandedStatesSaver: Saver<SnapshotStateMap<String, Boolean>, Any> =
     mapSaver(
         save = { state -> state.toMap() },
-        restore = { saved -> mutableStateMapOf<String, Boolean>().apply { putAll(saved) } }
+        restore = { saved ->
+            mutableStateMapOf<String, Boolean>().apply {
+                saved.forEach { (key, value) -> if (value is Boolean) put(key, value) }
+            }
+        }
     )
