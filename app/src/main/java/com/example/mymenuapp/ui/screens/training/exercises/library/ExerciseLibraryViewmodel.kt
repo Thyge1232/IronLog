@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta
@@ -35,7 +36,7 @@ sealed interface ExerciseListItem {
     val sortKey: String
 
     data class Single(val meta: ExerciseWithMeta) : ExerciseListItem {
-        override val sortKey: String get() = meta.exercise.name
+        override val sortKey: String get() = meta.exercise.name.lowercase(Locale.ENGLISH)
     }
 
     data class VariantGroup(
@@ -44,12 +45,14 @@ sealed interface ExerciseListItem {
         val equipment: EquipmentType?,
         val variants: List<ExerciseWithMeta>
     ) : ExerciseListItem {
-        override val sortKey: String get() = name
+        override val sortKey: String get() = name.lowercase(Locale.ENGLISH)
     }
 }
 
 /** En slettning på vej (dialog åben) eller netop udført (Undo-snackbar). */
-data class LibraryDeleteRequest(val id: Long, val name: String, val programCount: Int)
+data class LibraryDeleteRequest(val id: Long, val name: String, val programCount: Int) {
+    val exerciseId: Long get() = id
+}
 
 data class ExerciseLibraryUiState(
     val groupedExercises: Map<MuscleGroup, List<ExerciseListItem>> = emptyMap(),
@@ -74,6 +77,7 @@ class ExerciseLibraryViewModel @Inject constructor(
     private val userPrefsRepository: UserPreferencesRepository,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     private data class LibraryData(
@@ -83,18 +87,28 @@ class ExerciseLibraryViewModel @Inject constructor(
 
     private val _libraryData = MutableStateFlow(LibraryData())
     private val _favoriteIds = MutableStateFlow<Set<Long>>(emptySet())
-    private val _searchQuery = MutableStateFlow("")
+    private val _searchQuery = MutableStateFlow(savedStateHandle.get<String>("search_query") ?: "")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _filterMuscle = MutableStateFlow<MuscleGroup?>(null)
-    private val _filterEquipmentType = MutableStateFlow<EquipmentType?>(null)
-    private val _filterFavoritesOnly = MutableStateFlow(false)
+    private val _filterMuscle = MutableStateFlow<MuscleGroup?>(
+        savedStateHandle.get<String>("filter_muscle")?.let { runCatching { MuscleGroup.valueOf(it) }.getOrNull() }
+    )
+    private val _filterEquipmentType = MutableStateFlow<EquipmentType?>(
+        savedStateHandle.get<String>("filter_equipment_type")?.let { runCatching { EquipmentType.valueOf(it) }.getOrNull() }
+    )
+    private val _filterFavoritesOnly = MutableStateFlow(
+        savedStateHandle.get<Boolean>("filter_favorites_only") ?: false
+    )
     private val _loadFailed = MutableStateFlow(false)
 
-    private val _selectionMode = MutableStateFlow(false)
+    private val _selectionMode = MutableStateFlow(
+        savedStateHandle.get<Boolean>("selection_mode") ?: false
+    )
     val selectionMode: StateFlow<Boolean> = _selectionMode.asStateFlow()
 
-    private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
+    private val _selectedIds = MutableStateFlow<Set<Long>>(
+        savedStateHandle.get<LongArray>("selected_ids")?.toSet() ?: emptySet()
+    )
     val selectedIds: StateFlow<Set<Long>> = _selectedIds.asStateFlow()
 
     private val _deleteRequest = MutableStateFlow<LibraryDeleteRequest?>(null)
@@ -119,6 +133,24 @@ class ExerciseLibraryViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             userPrefsRepository.getFavoriteExerciseIds().collect { _favoriteIds.value = it }
+        }
+        viewModelScope.launch {
+            _searchQuery.collect { savedStateHandle["search_query"] = it }
+        }
+        viewModelScope.launch {
+            _filterMuscle.collect { savedStateHandle["filter_muscle"] = it?.name }
+        }
+        viewModelScope.launch {
+            _filterEquipmentType.collect { savedStateHandle["filter_equipment_type"] = it?.name }
+        }
+        viewModelScope.launch {
+            _filterFavoritesOnly.collect { savedStateHandle["filter_favorites_only"] = it }
+        }
+        viewModelScope.launch {
+            _selectionMode.collect { savedStateHandle["selection_mode"] = it }
+        }
+        viewModelScope.launch {
+            _selectedIds.collect { savedStateHandle["selected_ids"] = it.toLongArray() }
         }
         loadExercises()
     }
@@ -270,6 +302,10 @@ class ExerciseLibraryViewModel @Inject constructor(
         }
     }
 
+    fun undoDeleteExercise() = undoDelete()
+
+    fun undoLastDelete() = undoDelete()
+
     fun consumeDeleted() {
         _deletedExercise.value = null
     }
@@ -329,7 +365,7 @@ class ExerciseLibraryViewModel @Inject constructor(
                                 groupKey = "${key.first}_${key.second?.name}",
                                 name = variants.first().exercise.name,
                                 equipment = key.second,
-                                variants = variants.sortedBy { it.exercise.brand ?: " " }
+                                variants = variants.sortedBy { (it.exercise.brand ?: " ").lowercase(Locale.ENGLISH) }
                             )
                         }
                     }

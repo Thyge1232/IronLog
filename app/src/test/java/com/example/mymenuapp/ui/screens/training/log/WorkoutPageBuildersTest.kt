@@ -25,6 +25,21 @@ class WorkoutPageBuildersTest {
 
     // ── buildTargetDisplay ──────────────────────────────────────────────────
 
+    // R8:UI-011
+    @Test
+    fun `a stored target on a completed session omits the arrow and uses Next prefix`() {
+        val display = buildTargetDisplay(
+            nextWeight = 102.5,
+            nextReps = 5,
+            nextRpe = 8f,
+            strategy = null,
+            periodization = null,
+            isCompletedSession = true
+        )
+
+        assertEquals("Next: 102.5 kg × 5 @ 8", display)
+    }
+
     @Test
     fun `a stored target is shown as weight reps and RPE`() {
         val display = buildTargetDisplay(

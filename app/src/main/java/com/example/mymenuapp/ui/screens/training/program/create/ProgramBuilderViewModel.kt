@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -64,6 +65,7 @@ class ProgramBuilderViewModel @Inject constructor(
     private val userPrefsRepository: UserPreferencesRepository,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     private val timeSource: TimeSource,
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel(), VolumeCockpitHost, VolumeCockpitEditorHost {
 
     /** The screen's date comes from the injected clock, not `LocalDate.now()` (R6:LOGIC-018d). */
@@ -306,6 +308,11 @@ class ProgramBuilderViewModel @Inject constructor(
     /** Only the first entry into a new program resets; coming back from the library must keep the draft. */
     fun resetForNewProgram() {
         if (entryInitialised) return
+        val autosavedId = savedStateHandle.get<Long>("autosaved_program_id")
+        if (autosavedId != null && autosavedId > 0L) {
+            loadProgram(autosavedId)
+            return
+        }
         entryInitialised = true
         programDeletedDuringEdit = false
         autoSaveJob?.cancel()
@@ -542,7 +549,9 @@ class ProgramBuilderViewModel @Inject constructor(
                         weekInBlock = weekInBlock,
                         blockType = blockType,
                         autoSyncTargets = program.autoSyncTargets,
-                        expandedDayId = dayDrafts.firstOrNull()?.id
+                        expandedDayId = savedStateHandle.get<Long>("expanded_day_id")
+                            ?.takeIf { expId -> dayDrafts.any { it.id == expId } }
+                            ?: dayDrafts.firstOrNull()?.id
                     )
                 }
             } catch (e: CancellationException) {
@@ -694,6 +703,12 @@ class ProgramBuilderViewModel @Inject constructor(
         }
         // Main thread: the undo stack is not thread-safe against pushUndo/undo.
         withContext(NonCancellable) { applySaveOutcome(outcome) }
+        if (outcome.programId > 0L) {
+            savedStateHandle["autosaved_program_id"] = outcome.programId
+        }
+        _uiState.value.expandedDayId?.let { expandedId ->
+            savedStateHandle["expanded_day_id"] = expandedId
+        }
         outcome.programId
     }
 
