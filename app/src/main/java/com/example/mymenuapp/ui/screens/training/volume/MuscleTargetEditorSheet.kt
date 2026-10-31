@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -134,6 +135,7 @@ fun MuscleTargetEditorSheet(
         (visibleState[muscle] ?: true) != openingVisible.getValue(muscle)
     }
     val isDirty = targetsState.toMap() != openingTargets || visibilityDirty
+    val currentIsDirty by rememberUpdatedState(isDirty)
     val requestDismiss = {
         if (isDirty) {
             showDiscardDialog = true
@@ -144,7 +146,7 @@ fun MuscleTargetEditorSheet(
     val sheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true,
         confirmValueChange = { target ->
-            if (target == SheetValue.Hidden && isDirty) {
+            if (target == SheetValue.Hidden && currentIsDirty) {
                 showDiscardDialog = true
                 false
             } else {
@@ -255,7 +257,6 @@ fun MuscleTargetEditorSheet(
                 val fontScale = LocalDensity.current.fontScale
                 val decreaseEnabled = baseline > 2
                 val increaseEnabled = baseline < 36
-                val isModified = baseline != getDefaultTarget(muscle)
 
                 TargetRowTile(
                     shape = ledgerTileShape(
@@ -290,29 +291,18 @@ fun MuscleTargetEditorSheet(
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            muscle.displayName(),
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        )
-                                        if (isModified) {
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(
-                                                "Modified",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                    }
+                                    Text(
+                                        muscle.displayName(),
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                     Text(
                                         text = if (activeBlock != null) {
-                                            "$baseline sets/week · target $effective per rotation"
+                                            "$baseline\u00A0sets/week · target $effective per rotation"
                                         } else {
-                                            "$baseline sets/week"
+                                            "$baseline\u00A0sets/week"
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -12,8 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,7 +45,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -85,11 +82,9 @@ import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.ProgramListSkeleton
 import com.example.mymenuapp.ui.components.formatRecencyBucket
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
-import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.collectLatest
@@ -108,9 +103,12 @@ internal fun programMeta(summary: ProgramSummary): String {
         trainingDays = summary.daysCount,
         restDaysPerRotation = summary.program.restDaysPerRotation
     )
-    val daysText = if (summary.daysCount == 1) "1 training day" else "${summary.daysCount} training days"
-    val base = "$rotationDays-day rotation, $daysText"
-    return listOfNotNull(base, summary.dayNames?.takeIf { it.isNotBlank() }).joinToString(" · ")
+    return buildString {
+        append(rotationDays)
+        append("-day rotation, ")
+        append(summary.daysCount)
+        append(if (summary.daysCount == 1) " training day" else " training days")
+    }
 }
 
 /** "Intensification week 1/3" — bloknavn + uge som i målbilledet (C1-Programs). */
@@ -364,8 +362,8 @@ private fun RenameProgramDialog(
             haptic.perform(TouchRole.TICK)
             onDismiss()
         },
-        shape = DialogShape,
-        containerColor = SheetContainer,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Text(
                 text = "Rename program",
@@ -401,27 +399,21 @@ private fun RenameProgramDialog(
                     haptic.perform(TouchRole.COMMIT)
                     onConfirm(fieldValue.text)
                 },
-                enabled = canConfirm,
-                height = SecondaryActionHeight,
-                shape = PillShape
+                enabled = canConfirm
             )
         },
         dismissButton = {
-            TextButton(
+            IronLogTertiaryButton(
+                text = "Cancel",
                 onClick = {
                     haptic.perform(TouchRole.TICK)
                     onDismiss()
-                },
-                shape = PillShape,
-                modifier = Modifier.heightIn(min = SecondaryActionHeight)
-            ) {
-                Text("Cancel")
-            }
+                }
+            )
         }
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProgramCard(
     summary: ProgramSummary,
@@ -475,27 +467,13 @@ private fun ProgramCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = week,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (recency != null) {
-                            Text(
-                                text = recency,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                    Text(
+                        text = listOfNotNull(week, recency).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Spacer(Modifier.width(8.dp))
                 ProgramStatusPill(active = active)

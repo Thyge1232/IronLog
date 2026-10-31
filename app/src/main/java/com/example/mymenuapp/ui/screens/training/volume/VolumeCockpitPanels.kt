@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,15 +45,12 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
-import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorValue
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -66,21 +61,90 @@ import com.composables.icons.lucide.Lucide
 
 @Composable
 internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
-    IronLogConfirmDialog(
-        title = "Volume target calculation",
-        body = "Targets scale your weekly baselines by the active block and rotation schedule, then round to whole sets per rotation (2–36 per muscle):\n\n" +
-            "Target = Baseline × Block Multiplier × Rotation Factor\n\n" +
-            "• Baseline: Configured per muscle under Baselines\n" +
-            "• Block multiplier: Progression intensity based on current cycle week\n" +
-            "• Rotation factor: Accounts for training vs. rest days in your split\n" +
-            "• Band: In band means planned sets are within ±20% of target (rounded outward)\n" +
-            "• Total targets: Sum of per-muscle targets in ledger",
-        confirmLabel = "Got it",
-        onConfirm = onDismiss,
-        onDismiss = onDismiss,
-        dismissLabel = null,
-        destructive = false,
-        icon = Lucide.CircleHelp
+    val haptic = LocalHapticFeedback.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        confirmButton = {
+            IronLogPrimaryButton(
+                text = "Got it",
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onDismiss()
+                }
+            )
+        },
+        icon = {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Lucide.CircleHelp,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        },
+        title = {
+            Text(
+                text = "Volume target calculation",
+                fontWeight = FontWeight(650),
+                modifier = Modifier.semantics { heading() }
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Targets scale your weekly baselines by the active block and rotation schedule, then round to whole sets per rotation (2–36 per muscle):",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Target = Baseline × Block\u00A0Multiplier × Rotation\u00A0Factor",
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val bullets = listOf(
+                        "Baseline" to "Configured per muscle under Baselines; the stepper edits this baseline.",
+                        "Block multiplier" to "Progression intensity based on current cycle week.",
+                        "Rotation factor" to "Accounts for training vs. rest days in your split.",
+                        "Band" to "In band means the planned sets are within ±20% of the target, with each edge rounded outward; every row names its status: In band, Above band or Under band.",
+                        "Total targets" to "The sum of the per-muscle targets listed in the ledger."
+                    )
+                    bullets.forEach { (label, desc) ->
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "• ",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(fontWeight = FontWeight(650))) {
+                                        append(label)
+                                        append(": ")
+                                    }
+                                    append(desc)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
     )
 }
 

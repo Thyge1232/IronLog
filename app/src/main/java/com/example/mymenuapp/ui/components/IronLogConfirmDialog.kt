@@ -37,7 +37,7 @@ internal fun IronLogConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     onDismissRequest: () -> Unit = onDismiss,
-    dismissLabel: String? = "Cancel",
+    dismissLabel: String = "Cancel",
     destructive: Boolean = true,
     icon: ImageVector? = null
 ) {
@@ -73,16 +73,14 @@ internal fun IronLogConfirmDialog(
                 )
             )
         },
-        dismissButton = dismissLabel?.let { label ->
-            {
-                IronLogSecondaryButton(
-                    text = label,
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        onDismiss()
-                    }
-                )
-            }
+        dismissButton = {
+            IronLogSecondaryButton(
+                text = dismissLabel,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onDismiss()
+                }
+            )
         }
     )
 }
