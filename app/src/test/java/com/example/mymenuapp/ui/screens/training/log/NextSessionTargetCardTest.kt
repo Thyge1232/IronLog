@@ -179,4 +179,43 @@ class NextSessionTargetCardTest {
         compose.onNodeWithText("102.5 kg × 5").assertExists()
         compose.onNodeWithText("Weight held").assertDoesNotExist()
     }
+
+    /** R8:UI-001: 2-rækkers layout med øvelsesnavn i række 1 og transition i række 2. */
+    @Test
+    fun `next session targets render two row layout per exercise`() {
+        compose.setContent {
+            IronLogTheme {
+                PostSessionFlashScreen(
+                    summary = summary,
+                    isToday = false,
+                    activePeriodization = null,
+                    nextSessionTargets = listOf(
+                        target(
+                            exerciseName = "Barbell Incline Bench Press Long Name",
+                            oldWeight = 100.0,
+                            direction = WeightDirection.UP
+                        ),
+                        target(
+                            exerciseName = "Triceps Pushdown",
+                            oldWeight = 40.0,
+                            weight = 40.0,
+                            direction = WeightDirection.SAME
+                        )
+                    ),
+                    onAdvanceWeek = {},
+                    onExport = {},
+                    onNavigateToBackup = {},
+                    onSaveMetrics = { _, _, _, _ -> },
+                    onDone = {}
+                )
+            }
+        }
+
+        compose.onNodeWithText("Barbell Incline Bench Press Long Name").assertExists()
+        compose.onNodeWithText("100 →").assertExists()
+        compose.onNodeWithText("102.5 kg × 5").assertExists()
+        compose.onNodeWithText("Triceps Pushdown").assertExists()
+        compose.onNodeWithText("Weight held").assertExists()
+        compose.onNodeWithText("40 kg × 5").assertExists()
+    }
 }

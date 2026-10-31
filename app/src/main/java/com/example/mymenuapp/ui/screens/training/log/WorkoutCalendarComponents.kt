@@ -155,25 +155,39 @@ fun PartialDayBanner(onFinish: () -> Unit, onDiscard: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
-        EmptyDayTextAction(text = "Discard", onClick = onDiscard)
-        EmptyDayTextAction(text = "Finish", onClick = onFinish)
+        EmptyDayTextAction(
+            text = "Discard",
+            onClick = onDiscard,
+            contentColor = MaterialTheme.colorScheme.error
+        )
+        EmptyDayTextAction(
+            text = "Finish",
+            onClick = onFinish,
+            contentColor = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
 @Composable
-private fun EmptyDayTextAction(text: String, onClick: () -> Unit) {
+private fun EmptyDayTextAction(
+    text: String,
+    onClick: () -> Unit,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    fontWeight: FontWeight = FontWeight(650)
+) {
     TextButton(
         onClick = onClick,
-        modifier = Modifier.height(SecondaryActionHeight),
+        modifier = Modifier.heightIn(min = SecondaryActionHeight),
         contentPadding = PaddingValues(horizontal = 12.dp),
         colors = ButtonDefaults.textButtonColors(
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            contentColor = contentColor
         )
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight(650)
+            fontWeight = fontWeight
         )
     }
 }
