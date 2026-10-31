@@ -17,6 +17,7 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
 import com.example.mymenuapp.domain.RotationSession
@@ -93,9 +94,13 @@ internal class AiExportDataLoader(
         val exerciseLookup = exerciseLookupDeferred.await()
         val sessionCountMap = mutableMapOf<Long, Int>()
         aggregates.forEach { w ->
-            w.exercises.map { it.exercise.exerciseId }.distinct().forEach { id ->
-                sessionCountMap[id] = (sessionCountMap[id] ?: 0) + 1
-            }
+            w.exercises
+                .filter { ex -> ex.sets.any { set -> set.isCompleted } }
+                .map { it.exercise.exerciseId }
+                .distinct()
+                .forEach { id ->
+                    sessionCountMap[id] = (sessionCountMap[id] ?: 0) + 1
+                }
         }
 
         val availableOptions = aggregates
@@ -453,13 +458,5 @@ internal fun resolveNextSessionTarget(
     )
 }
 
-internal fun parseRpeAuto(json: String?, jsonParser: Json): ProgressionStrategy.RpeAuto? = json
-    ?.takeIf { it.isNotBlank() }
-    ?.let {
-        // Second decode is not redundant: rows written before ProgressionStrategy became a
-        // sealed hierarchy hold a bare RpeAuto with no discriminator, and the polymorphic
-        // decoder rejects them. Today's loader reads those rows, so the export must too.
-        (runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }.getOrNull()
-            ?: runCatching { jsonParser.decodeFromString<ProgressionStrategy.RpeAuto>(it) }.getOrNull())
-            as? ProgressionStrategy.RpeAuto
-    }
+internal fun parseRpeAuto(json: String?, jsonParser: Json): ProgressionStrategy.RpeAuto? =
+    ProgressionStrategyParser.parseOrNull(json, jsonParser) as? ProgressionStrategy.RpeAuto
