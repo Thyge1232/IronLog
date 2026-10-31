@@ -28,4 +28,11 @@ object HardSetConstants {
     /** True for a loaded set under [WARMUP_SHARE_OF_MAX] of [exerciseMaxKg]; bodyweight (0 kg) never is. */
     fun isWarmup(weight: Double, exerciseMaxKg: Double): Boolean =
         weight > 0.0 && exerciseMaxKg >= WARMUP_MAX_BELOW_KG && weight < exerciseMaxKg * WARMUP_SHARE_OF_MAX
+
+    fun isHardWorkingSet(
+        rpe: Float?,
+        isCompleted: Boolean,
+        weight: Double,
+        exerciseMaxKg: Double
+    ): Boolean = isHardSet(rpe, isCompleted) && !isWarmup(weight, exerciseMaxKg)
 }

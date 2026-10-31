@@ -368,9 +368,9 @@ class AnalyticsViewModel @Inject constructor(
             .first()
             .flatMap { it.slots }
         val mainLiftIds = allSlots.filter { slot ->
-            slot.progressionPreset?.let {
-                runCatching { ProgressionPreset.valueOf(it) }.getOrNull()
-            }?.let { ProgressionEngine.isMainLift(it, null) } == true
+            ProgressionPreset.fromStored(slot.progressionPreset)?.let {
+                ProgressionEngine.isMainLift(it, null)
+            } == true
         }.map { it.exerciseId }.distinct()
         if (mainLiftIds.isNotEmpty()) return mainLiftIds.toSet()
         val firstSlotIds = allSlots.filter { it.orderIndex == 0 }.map { it.exerciseId }.distinct()

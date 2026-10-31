@@ -318,6 +318,15 @@ class AiExportViewModelTest {
         viewModel.onShareCsvClicked()
 
         assertTrue(viewModel.uiState.value.showPrivacyDialog)
+        assertEquals(AiExportPendingAction.CSV, viewModel.uiState.value.pendingAction)
+    }
+
+    @Test
+    fun `sharing the prompt sets pendingAction to PROMPT`() {
+        viewModel.onSharePromptClicked()
+
+        assertTrue(viewModel.uiState.value.showPrivacyDialog)
+        assertEquals(AiExportPendingAction.PROMPT, viewModel.uiState.value.pendingAction)
     }
 
     @Test

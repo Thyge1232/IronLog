@@ -276,21 +276,24 @@ class AnalyticsRepository @Inject constructor(
     ): Flow<List<MuscleVolumeStats>> {
         // 🔥 Eliminerer combine med allExercises. SQL JOIN'et håndterer relationen.
         return analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd, IMPORT_CUTOFF, today()).map { sets ->
+            val maxWeightByExercise = sets.groupBy { it.exerciseId }
+                .mapValues { (_, exSets) -> exSets.maxOfOrNull { it.weight } ?: 0.0 }
             val accumulator = mutableMapOf<MuscleGroup, MuscleStatsAccumulator>()
 
             sets.forEach { set ->
+                val exMax = maxWeightByExercise[set.exerciseId] ?: 0.0
                 // Brug musklerne direkte fra SQL resultatsættet
                 val muscles = set.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }
 
                 muscles.forEach { muscle ->
                     val current = accumulator.getOrDefault(muscle, MuscleStatsAccumulator())
                     accumulator[muscle] = current.copy(
-                        // AI-6 SSOT: HardSetConstants gates the hard sets, so this count
-                        // matches the AI prompt exactly.
                         hardSets = current.hardSets + if (
-                            HardSetConstants.isHardSet(
+                            HardSetConstants.isHardWorkingSet(
                                 rpe = set.rpe,
-                                isCompleted = true // guaranteed by the query's WHERE clause
+                                isCompleted = true, // guaranteed by the query's WHERE clause
+                                weight = set.weight,
+                                exerciseMaxKg = exMax
                             )
                         ) 1 else 0,
                         totalSets = current.totalSets + 1,
@@ -348,9 +351,11 @@ class AnalyticsRepository @Inject constructor(
             .mapValues { (_, rows) ->
                 rows.groupBy { it.date }
                     .mapNotNull { (date, sameDay) ->
-                        val best = sameDay.maxOf {
+                        val exMax = sameDay.maxOfOrNull { it.maxWeight } ?: 0.0
+                        val workingSets = sameDay.filter { !HardSetConstants.isWarmup(it.maxWeight, exMax) }
+                        val best = workingSets.maxOfOrNull {
                             OneRMCalculator.estimate1RM(it.maxWeight, it.reps, it.rpe)
-                        }
+                        } ?: 0.0
                         if (best > 0.0) date to best else null
                     }
                     .sortedBy { it.first }

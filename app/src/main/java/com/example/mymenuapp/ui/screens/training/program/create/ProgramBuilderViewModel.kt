@@ -204,11 +204,16 @@ class ProgramBuilderViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 _baselines, _hiddenMuscles,
-                _uiState.map { it.blockType to it.weekInBlock }.distinctUntilChanged()
-            ) { baselines, hidden, (blockType, weekInBlock) ->
+                _uiState.map {
+                    Triple(it.blockType to it.weekInBlock, it.days.size, it.restDaysPerRotation)
+                }.distinctUntilChanged()
+            ) { baselines, hidden, ((blockType, weekInBlock), daysCount, restDaysPerRotation) ->
+                val restDays = if (restDaysPerRotation >= 0) restDaysPerRotation else 0
+                val totalDays = daysCount + restDays
+                val rotationDays = if (totalDays > 0) totalDays else 7
                 val multiplier = blockType.weekConfig(weekInBlock).volumeMultiplier
                 val effective = MuscleGroup.entries.associateWith { m ->
-                    computeEffectiveTarget(m, baselines[m], multiplier)
+                    computeEffectiveTarget(m, baselines[m], multiplier, rotationDays = rotationDays)
                 }
                 Triple(baselines, effective, hidden)
             }.collect { (baselines, effective, hidden) ->

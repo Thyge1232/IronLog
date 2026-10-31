@@ -144,10 +144,13 @@ class AiExportViewModel @Inject constructor(
     // ----------------------------------------------------------------------
     // PRIVACY GUARD
     // ----------------------------------------------------------------------
-    private fun guardPrivacy(block: suspend () -> Unit) {
+    private fun guardPrivacy(
+        action: AiExportPendingAction = AiExportPendingAction.PROMPT,
+        block: suspend () -> Unit
+    ) {
         if (!_uiState.value.hasAcceptedPrivacy) {
             pendingPrivacyAction = block
-            _uiState.update { it.copy(showPrivacyDialog = true) }
+            _uiState.update { it.copy(showPrivacyDialog = true, pendingAction = action) }
             return
         }
         viewModelScope.launch { block() }
@@ -378,7 +381,7 @@ class AiExportViewModel @Inject constructor(
     }
 
 
-    fun onShareCsvClicked() = guardPrivacy {
+    fun onShareCsvClicked() = guardPrivacy(AiExportPendingAction.CSV) {
         refreshForExport(rebuildPrompt = false)
         _uiState.update { it.copy(isLoading = true) }
         try {
@@ -486,7 +489,7 @@ class AiExportViewModel @Inject constructor(
     }
 
     fun acceptPrivacy() {
-        _uiState.update { it.copy(hasAcceptedPrivacy = true, showPrivacyDialog = false) }
+        _uiState.update { it.copy(hasAcceptedPrivacy = true, showPrivacyDialog = false, pendingAction = null) }
         val pending = pendingPrivacyAction
         pendingPrivacyAction = null
         viewModelScope.launch {
@@ -504,7 +507,7 @@ class AiExportViewModel @Inject constructor(
 
     fun dismissPrivacyDialog() {
         pendingPrivacyAction = null
-        _uiState.update { it.copy(showPrivacyDialog = false) }
+        _uiState.update { it.copy(showPrivacyDialog = false, pendingAction = null) }
     }
 
     // ----------------------------------------------------------------------

@@ -1151,4 +1151,17 @@ class AiReportEngineTest {
             prompt.contains("- Rotations with logged sessions: 3/24 (8-day rotations)")
         )
     }
+
+    @Test
+    fun `resolveTargetRpe resolves DoubleProgression targetRpe from json`() {
+        val dpJson = """{"type":"DoubleProgression","minReps":8,"maxReps":12,"targetRpe":7.5,"smallestIncrementKg":2.5}"""
+        val rpe = engine.resolveTargetRpe(dpJson, 8.0f)
+        assertEquals(7.5f, rpe, 0.001f)
+    }
+
+    @Test
+    fun `resolveTargetRpe falls back to exerciseTargetRpe when json is null`() {
+        val rpe = engine.resolveTargetRpe(null, 7.0f)
+        assertEquals(7.0f, rpe, 0.001f)
+    }
 }

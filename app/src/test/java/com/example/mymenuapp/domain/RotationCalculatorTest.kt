@@ -253,4 +253,39 @@ class RotationCalculatorTest {
 
         assertEquals(today.minusDays(3), result.currentStart)
     }
+
+    @Test
+    fun `a gap of at least rotation length starts a new rotation boundary`() {
+        val result = RotationCalculator.resolve(
+            sessions = listOf(
+                session(daysAgo = 10, order = 0),
+                session(daysAgo = 2, order = 1)
+            ),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            today = today
+        )
+
+        assertTrue(result.anchored)
+        assertEquals(today.minusDays(2), result.currentStart)
+    }
+
+    @Test
+    fun `a long gap between rotations sets previous range to null`() {
+        val result = RotationCalculator.resolve(
+            sessions = listOf(
+                session(daysAgo = 30, order = 0),
+                session(daysAgo = 2, order = 0)
+            ),
+            trainingDays = 5,
+            restDaysPerRotation = 3,
+            today = today
+        )
+
+        assertTrue(result.anchored)
+        assertEquals(today.minusDays(2), result.currentStart)
+        assertNull(result.previousStart)
+        assertNull(result.previousEnd)
+        assertNull(result.previousRange)
+    }
 }

@@ -250,6 +250,14 @@ object ProgressionEngine {
             ?: return NextSessionTarget(0.0, strategy.minReps, strategy.targetRpe)
 
         val anchor = prescribedWeight?.takeIf { it > 0.0 } ?: base
+        val hasRpeOvershoot = working.any { it.rpe != null && it.rpe > strategy.targetRpe }
+        if (hasRpeOvershoot) {
+            return NextSessionTarget(
+                weight = floorToIncrement(anchor, strategy.smallestIncrementKg),
+                reps = working.minOf { it.reps }.coerceIn(strategy.minReps, strategy.maxReps),
+                rpe = strategy.targetRpe,
+            )
+        }
         val atTopOfRange = working.size >= targetSets &&
                 working.all { it.reps >= strategy.maxReps } &&
                 working.all { it.rpe != null && it.rpe <= strategy.targetRpe }

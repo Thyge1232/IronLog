@@ -8,6 +8,7 @@ import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.RpeAdherence
 import com.example.mymenuapp.domain.RpeAdherenceCalculator
 import java.time.temporal.ChronoUnit
@@ -61,12 +62,9 @@ class AiReportEngine @Inject constructor(
     // RPE adherence SSOT: one on-plan band (AnalyticsCalculator.RPE_ON_PLAN_BAND, 0.25 RPE) shared with AnalyticsCalculator and the CSV export.
     // Target per set via ProgressionEngine.targetRpeForSet (rule 14).
     fun resolveTargetRpe(progressionStrategyJson: String?, exerciseTargetRpe: Float?): Float {
-        val fromStrategy = progressionStrategyJson
-            ?.takeIf { it.isNotBlank() }
-            ?.let { json ->
-                (runCatching { jsonParser.decodeFromString<ProgressionStrategy>(json) }
-                    .getOrNull() as? ProgressionStrategy.RpeAuto)?.targetRpe
-            }
+        val fromStrategy = ProgressionStrategyParser.targetRpe(
+            ProgressionStrategyParser.parseOrNull(progressionStrategyJson, jsonParser)
+        )
         return fromStrategy ?: exerciseTargetRpe ?: 8.0f
     }
 
@@ -92,12 +90,8 @@ class AiReportEngine @Inject constructor(
     internal fun plural(count: Int, singular: String, plural: String = "${singular}s"): String =
         "$count ${if (count == 1) singular else plural}"
 
-    private fun parseStrategy(json: String?): ProgressionStrategy.RpeAuto? = json
-        ?.takeIf { it.isNotBlank() }
-        ?.let {
-            runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }
-                .getOrNull() as? ProgressionStrategy.RpeAuto
-        }
+    private fun parseStrategy(json: String?): ProgressionStrategy.RpeAuto? =
+        ProgressionStrategyParser.parseOrNull(json, jsonParser) as? ProgressionStrategy.RpeAuto
 
     /** Explains back-off shape so a programmed drop is not read as fatigue. */
     private fun programmingNote(
@@ -107,9 +101,7 @@ class AiReportEngine @Inject constructor(
         isPrescription: Boolean,
     ): String {
         val strategy = parseStrategy(progressionStrategyJson)
-        val preset = progressionPreset?.let {
-            runCatching { ProgressionPreset.valueOf(it) }.getOrNull()
-        }
+        val preset = ProgressionPreset.fromStored(progressionPreset)
         val parts = mutableListOf<String>()
         if (ProgressionEngine.isMainLift(preset, strategy)) parts += "main lift"
         if (strategy != null && ProgressionEngine.producesBackoffs(strategy)) {
@@ -137,7 +129,7 @@ class AiReportEngine @Inject constructor(
         /** Shared strength heading; names the comparison window, not just the input. */
         const val STRENGTH_TRENDS_HEADING =
             "### STRENGTH TRENDS (mean of daily top-set e1RM, start vs end of this window)\n" +
-                "> The app's Analytics screen compares this period against the PREVIOUS one, so " +
+                "> The app's Analytics screen compares the first vs last training day in the window, so " +
                 "its figure answers a different question and will differ."
 
         /** Below this relative move is a plateau; one rep is ~3% of e1RM. */
@@ -486,9 +478,13 @@ class AiReportEngine @Inject constructor(
                     )
                 }
                 if (sortedWeeks.size > maxDetailWeeks) {
-                    val avgSessions = totalSessions.toFloat() / sortedWeeks.size
-                    val avgRestDays = totalRestDays.toFloat() / sortedWeeks.size
-                    builder.appendLine("- Average over ${sortedWeeks.size} weeks: %.1f sessions/week – %.1f rest days/week".format(java.util.Locale.US, avgSessions, avgRestDays))
+                    val completedWeeks = sortedWeeks.filterKeys { it != currentWeekKey }
+                    val averageWeeks = if (completedWeeks.isNotEmpty()) completedWeeks else sortedWeeks
+                    val avgSessions = averageWeeks.values.sumOf { it.size }.toFloat() / averageWeeks.size
+                    val avgRestDays = averageWeeks.entries.sumOf { (key, days) ->
+                        restDaysIn(key, days)
+                    }.toFloat() / averageWeeks.size
+                    builder.appendLine("- Average over ${averageWeeks.size} weeks: %.1f sessions/week – %.1f rest days/week".format(java.util.Locale.US, avgSessions, avgRestDays))
                 }
             } else {
                 builder.appendLine("- Insufficient training data for frequency analysis.")
@@ -683,8 +679,9 @@ class AiReportEngine @Inject constructor(
         return workouts.any { w ->
             w.workout.scheduledDate == date &&
                     w.exercises.any { ex ->
-                        ex.exercise.exerciseId == exerciseId &&
-                                ex.sets.any { it.isCompleted && it.rpe != null }
+                        if (ex.exercise.exerciseId != exerciseId) return@any false
+                        val completedSets = ex.sets.filter { it.isCompleted }
+                        completedSets.isNotEmpty() && completedSets.all { it.rpe != null }
                     }
         }
     }
@@ -793,11 +790,13 @@ class AiReportEngine @Inject constructor(
         workouts.forEach { w ->
             w.exercises.forEach { ex ->
                 if (ex.exercise.exerciseId !in ids) return@forEach
+                val exMax = ex.sets.filter { it.isCompleted }.maxOfOrNull { it.weight } ?: 0.0
                 val maxE1rm = ex.sets
                     // Same rep ceiling the extended (DB-side) trend applies, so the two sources
                     // of this exact number cannot disagree about which sets count.
                     .filter {
                         it.isCompleted &&
+                                !HardSetConstants.isWarmup(it.weight, exMax) &&
                                 it.reps in 1..OneRMCalculator.E1RM_RELIABLE_REP_CEILING
                     }
                     .maxOfOrNull { set ->

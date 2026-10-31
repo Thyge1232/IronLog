@@ -162,7 +162,15 @@ internal class AiExportDataLoader(
 
                 weekWorkouts.forEach { w ->
                     w.exercises.forEach { ex ->
-                        val hardSets = ex.sets.filter { HardSetConstants.isHardSet(it) }
+                        val exMax = ex.sets.filter { it.isCompleted }.maxOfOrNull { it.weight } ?: 0.0
+                        val hardSets = ex.sets.filter {
+                            HardSetConstants.isHardWorkingSet(
+                                rpe = it.rpe,
+                                isCompleted = it.isCompleted,
+                                weight = it.weight,
+                                exerciseMaxKg = exMax
+                            )
+                        }
                         hardSets.forEach { set ->
                             set.rpe?.let { rpeList.add(it) }
                             val details = exerciseLookup[ex.exercise.exerciseId]
@@ -245,8 +253,9 @@ internal class AiExportDataLoader(
 
         val baselineTargets = baselineTargetsDeferred.await()
         val volumeMultiplier = programContext?.blockType?.weekConfig(programContext.week)?.volumeMultiplier
+        val rotationDays = weeklyVolume.values.firstOrNull()?.windowDays ?: 7
         val effectiveTargets = MuscleGroup.entries.associateWith { muscle ->
-            computeEffectiveTarget(muscle, baselineTargets[muscle], volumeMultiplier)
+            computeEffectiveTarget(muscle, baselineTargets[muscle], volumeMultiplier, rotationDays = rotationDays)
         }
 
         AiExportLoadResult(

@@ -25,6 +25,11 @@ sealed class ExportEvent {
     data class ShowUndoAll(val message: String, val exerciseIds: Set<Long>) : ExportEvent()
 }
 
+enum class AiExportPendingAction {
+    PROMPT,
+    CSV
+}
+
 data class AiExportUiState(
     val today: LocalDate,
     val availableExercises: List<ExerciseOption> = emptyList(),
@@ -37,6 +42,7 @@ data class AiExportUiState(
     val workouts: List<WorkoutWithExercisesAndSetsManual> = emptyList(),
     val generatedPrompt: String = "",
     val tokenCount: Int = 0,
+    val pendingAction: AiExportPendingAction? = null,
     val showPrivacyDialog: Boolean = false,
     val hasAcceptedPrivacy: Boolean = false,
     val errorMessage: String? = null,

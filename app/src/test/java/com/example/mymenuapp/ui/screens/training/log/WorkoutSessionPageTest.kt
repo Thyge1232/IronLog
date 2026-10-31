@@ -1739,13 +1739,16 @@ class WorkoutSessionPageTest {
 
         val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
         assertEquals(SessionVerdict.REGRESS, target.verdict)
-        assertEquals("DoubleProgression counts no streak", 0, target.failureStreak)
-        assertEquals("Reps short", verdictLabel(target))
-        assertFalse("no ordinal for a strategy without a streak", verdictLabel(target).contains("·"))
+        assertEquals(1, target.failureStreak)
+        assertEquals("Reps short · 1st", verdictLabel(target))
     }
 
     @Test
-    fun `a double progression session at its prescribed reps holds`() {
+    fun `a double progression session advancing reps reports progress and persists targetReps`() {
+        givenActiveProgram(autoSyncTargets = true)
+        coEvery { programRepository.getSlotsForDay(1L) } returns listOf(
+            ExerciseSlot(id = 900L, workoutDayId = 1L, exerciseId = 10L, orderIndex = 0)
+        )
         observePages()
         pageLoader.givePage(
             testPage(
@@ -1762,8 +1765,12 @@ class WorkoutSessionPageTest {
         settle()
 
         val target = viewModel.uiMetaFlow.value.nextSessionTargets.single()
-        assertEquals(SessionVerdict.HOLD, target.verdict)
-        assertEquals("Hold", verdictLabel(target))
+        assertEquals(SessionVerdict.PROGRESS, target.verdict)
+        assertEquals("Progress", verdictLabel(target))
+
+        val slotUpdate = captureSlotUpdates().single()
+        assertEquals(900L, slotUpdate.slotId)
+        assertEquals(9, slotUpdate.targetReps)
     }
 
     @Test

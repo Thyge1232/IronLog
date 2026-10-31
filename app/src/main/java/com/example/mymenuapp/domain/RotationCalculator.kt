@@ -78,7 +78,7 @@ object RotationCalculator {
     ): RotationWindow {
         val length = rotationLength(trainingDays, restDaysInList, restDaysPerRotation)
 
-        val boundaries = boundaryDates(sessions)
+        val boundaries = boundaryDates(sessions, length)
 
         if (boundaries.isEmpty()) {
             // No sessions at all — fall back to a rolling window ending today.
@@ -109,7 +109,15 @@ object RotationCalculator {
 
         // The previous complete rotation runs from the boundary before this one up to the day
         // before the current one starts.
-        val previousStart = boundaries.dropLast(1).lastOrNull()
+        val candidatePrevStart = boundaries.dropLast(1).lastOrNull()
+        val previousStart = if (
+            candidatePrevStart != null &&
+            ChronoUnit.DAYS.between(candidatePrevStart, inferredStart) <= length * 2L
+        ) {
+            candidatePrevStart
+        } else {
+            null
+        }
 
         return RotationWindow(
             lengthDays = length,
@@ -127,10 +135,17 @@ object RotationCalculator {
      * [windowContaining] so the analytics heatmap and the logging screen's muscle bar can never
      * disagree about where a rotation begins.
      */
-    private fun boundaryDates(sessions: List<RotationSession>): List<LocalDate> {
+    private fun boundaryDates(
+        sessions: List<RotationSession>,
+        length: Int = Int.MAX_VALUE
+    ): List<LocalDate> {
         val ordered = sessions.sortedBy { it.date }
         return ordered.indices
-            .filter { i -> i == 0 || ordered[i].orderIndex <= ordered[i - 1].orderIndex }
+            .filter { i ->
+                i == 0 ||
+                    ordered[i].orderIndex <= ordered[i - 1].orderIndex ||
+                    ChronoUnit.DAYS.between(ordered[i - 1].date, ordered[i].date) >= length
+            }
             .map { ordered[it].date }
     }
 
@@ -151,7 +166,7 @@ object RotationCalculator {
         today: LocalDate = LocalDate.now()
     ): RotationRange {
         val length = rotationLength(trainingDays, restDaysInList, restDaysPerRotation)
-        val boundaries = boundaryDates(sessions)
+        val boundaries = boundaryDates(sessions, length)
         val startIndex = boundaries.indexOfLast { !it.isAfter(date) }
 
         // Either nothing was logged before this date, or the nearest boundary is further back

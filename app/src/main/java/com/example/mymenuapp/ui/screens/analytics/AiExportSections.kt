@@ -249,7 +249,7 @@ internal fun IncludeMetricsContent(
             }
         }
         Text(
-            text = "Hard set = RPE ≥ ${HardSetConstants.RPE_THRESHOLD} (fixed threshold)",
+            text = "Hard set = RPE ≥ ${formatRpe(HardSetConstants.RPE_THRESHOLD)} (fixed threshold)",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp)

@@ -244,9 +244,14 @@ fun AiExportScreen(
     }
 
     if (uiState.showPrivacyDialog) {
+        val isCsv = uiState.pendingAction == AiExportPendingAction.CSV
         IronLogConfirmDialog(
-            title = "Export prompt",
-            body = "Copies your training data, including exercise notes and set notes, to the clipboard.",
+            title = if (isCsv) "Export CSV" else "Export prompt",
+            body = if (isCsv) {
+                "Exports your training data as a CSV file to share with other apps."
+            } else {
+                "Copies your training data, including exercise notes and set notes, to the clipboard."
+            },
             confirmLabel = "Continue",
             onConfirm = { viewModel.acceptPrivacy() },
             onDismiss = { viewModel.dismissPrivacyDialog() },
