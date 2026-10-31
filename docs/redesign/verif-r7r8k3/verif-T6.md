@@ -15,7 +15,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R7:DS-009 | delvist sandt (kun docs; kode rettet/#74) | `DESIGN.md`, `PROJEKTKORT.md` | docs-synk | S | | | n |
 | R7:A11Y-001 | [UMÅLT] | `LedgerRowView.kt:150-230` | mål bånd/ticks i begge temaer | S | | | j |
 | R8:UI-004 | sandt nu | `ProgramBuilderSheets.kt:165,596`, `CustomProgressionBottomSheet.kt:225,289` | fade før scroll ×4 | S | | | n |
-| R8:UI-005 | sandt nu | `FullPromptSheet.kt:99-105` | fade før scroll | S | | | n |
+| R8:UI-005 [LUKKET 2026-10-31 — ea36e343] | sandt nu | `FullPromptSheet.kt:99-105` | fade før scroll | S | | | n |
 | R8:UI-006 | sandt nu | `GroupedCardItem.kt:46-73` | klip uden om shadow; ens radier | M | | | n |
 | R8:UI-008 | sandt nu | `ExerciseLibraryScreen.kt:251-274`, `ExerciseLibraryList.kt:262` | fadeWidth 24dp + contentPadding; stjerne Top | S | | R6:UI-013c | n |
 | R8:UI-009 | sandt nu | = R7:UI-008 | | M | R7:UI-008 | | n |
@@ -23,10 +23,10 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R8:UI-014 | sandt nu | `TrainingProgramListScreen.kt:458-503`, `Skeleton.kt:140-164` | + " · " separator + skeleton-match | M | R7:UI-010 | | n |
 | R8:UI-015 | sandt nu | `ProgramBuilderSheets.kt:918-943` | fjern dubletlinje; "Back-offs" | S | | | n |
 | R8:UI-016 | sandt nu | `EditExerciseScreen.kt:313-325` | fade på LazyColumn | S | | | n |
-| R8:UI-017 | sandt nu | `SettingsScreen.kt:394`, `BackupScreen.kt:429`, `WorkoutSessionComponents.kt:178` | RestValuePicker fleksibel, backup-status | M | | | n |
+| R8:UI-017 [LUKKET 2026-10-31 — ea36e343] | sandt nu | `SettingsScreen.kt:394`, `BackupScreen.kt:429`, `WorkoutSessionComponents.kt:178` | RestValuePicker fleksibel, backup-status | M | | | n |
 | R8:UI-018 [LUKKET 2026-10-31 — be9f31ae] | sandt nu | `EmptyStates.kt:104`, `IronLogTextField.kt:18-31` | label-container farve | S | R7:DS-008 (del) | | n |
 | R8:UI-019 | sandt nu | `CustomDateRangeSheet.kt:74,83,281,302` | keys, from≤to, onClickLabel | S | | | n |
-| R8:UI-020 | sandt nu | `AiExportScreen.kt:435-467` | IntrinsicSize.Min + fillMaxHeight | S | | | n |
+| R8:UI-020 [LUKKET 2026-10-31 — ea36e343] | sandt nu | `AiExportScreen.kt:435-467` | IntrinsicSize.Min + fillMaxHeight | S | | | n |
 | R8:DS-001 | DESIGN.md-modstrid (kant) + [UMÅLT] flade-kontrast | `IronLogButtons.kt:60-64`, `DESIGN.md:276,309` | mål; ingen kant uden ejerbeslutning | S | R7:DS-001/002 (mørkt) | | j |
 | R8:DS-003 | sandt nu | `IronLogRows.kt:393`, `ProgressScreen.kt:772`, `Skeleton.kt:350`, `SettingsScreen.kt:302` | ensret radier | S | R7:DS-008 (del) | | n |
 | R8:DS-004 | sandt nu | `ProgramBuilderDayTabs.kt:466`, `ProgramBuilderGridAndSheets.kt:87`, `TrainingProgramListScreen.kt:363`, `VolumeCockpitPanels.kt:69`, `EditExerciseScreen.kt:141` | 4 AlertDialog → IronLogConfirmDialog; ikon | M | | | n |
@@ -35,11 +35,11 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R8:DS-011 | sandt nu | `ExerciseDetailSheet.kt:101-107`, `ProgressScreen.kt:192-202` | grøn delta; loadFailed DANGER + retry | S | R7:DS-007 (del 2) | | n |
 | R8:DS-012 | sandt nu | `EditExerciseScreen.kt:188`, `ExerciseLibraryViewmodel.kt:37,46,331` | heading(); sortKey Locale.ENGLISH | S | | | n |
 | R8:DS-013 | sandt nu | `ProgressScreen.kt:910-925`, `BrandPickerBottomSheet.kt:229-230` | \u00A0kg; enhed på e1RM | S | | | n |
-| R8:DS-014 | sandt nu | `SettingsScreen.kt:81,122-160,302` | topbar, 16dp, dividers | S | | | n |
+| R8:DS-014 [LUKKET 2026-10-31 — ea36e343] | sandt nu | `SettingsScreen.kt:81,122-160,302` | topbar, 16dp, dividers | S | | | n |
 | R8:A11Y-002 | sandt nu | `BrandPickerBottomSheet.kt:247,254,267` | Role.Button; labels | S | | | n |
 | R8:A11Y-003 | sandt nu | `ProgressScreen.kt:380,419,781`, `KeyLiftPickerSheet.kt:113` | heading, merge, fjern dobbelt-klik | S | R7:A11Y-003 (del) | | n |
-| R8:A11Y-004 | sandt nu | `AiExportSections.kt:236-249` | toggleable Role.Switch | S | | | n |
-| R8:A11Y-006 | sandt nu | `AiExportExercisePickerSheet.kt:107-127` | enabled i stedet for alpha | S | | | n |
+| R8:A11Y-004 [LUKKET 2026-10-31 — ea36e343] | sandt nu | `AiExportSections.kt:236-249` | toggleable Role.Switch | S | | | n |
+| R8:A11Y-006 [LUKKET 2026-10-31 — ea36e343] | sandt nu | `AiExportExercisePickerSheet.kt:107-127` | enabled i stedet for alpha | S | | | n |
 | R8:A11Y-007 | sandt nu | `ProgressScreen.kt:500,616,643,815` | heightIn/widthIn + TextAutoSize | M | K3:BUG-09 (del) | | n |
 | R8:A11Y-008 | falsk præmis | `EditExerciseScreen.kt:273-304` | ingen | – | | | n |
 | R8:UX-002 | ejerkonflikt #100 (AUTO, kræver ejer-review) | `ProgramBuilderDayTabs.kt:149-153` | = R7:UI-005 | – | R7:UI-005 | R6:UI-007a | n |
