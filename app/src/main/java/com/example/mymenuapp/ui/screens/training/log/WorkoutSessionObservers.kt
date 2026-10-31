@@ -406,7 +406,7 @@ internal class WorkoutSessionObservers(
                                     ?.restDaysPerRotation ?: -1,
                                 restDaysInList = days.count { day -> day.isRestDay },
                                 date = today,
-                                today = today()
+                                today = this@WorkoutSessionObservers.today()
                             )
                             val done = sessions.count { session ->
                                 session.date >= window.start && session.date <= window.end
