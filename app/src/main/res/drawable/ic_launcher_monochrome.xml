@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monokromt (temaikon, Android 13+): samme form; systemet farvelægger. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M33.3,36h16.2a2.7,2.7 0 0 1 2.7,2.7v3.6a2.7,2.7 0 0 1 -2.7,2.7h-16.2a2.7,2.7 0 0 1 -2.7,-2.7v-3.6a2.7,2.7 0 0 1 2.7,-2.7zM36.9,46.8h9v14.4h-9zM33.3,63h16.2a2.7,2.7 0 0 1 2.7,2.7v3.6a2.7,2.7 0 0 1 -2.7,2.7h-16.2a2.7,2.7 0 0 1 -2.7,-2.7v-3.6a2.7,2.7 0 0 1 2.7,-2.7zM60.3,36h3.6a2.7,2.7 0 0 1 2.7,2.7v30.6a2.7,2.7 0 0 1 -2.7,2.7h-3.6a2.7,2.7 0 0 1 -2.7,-2.7v-30.6a2.7,2.7 0 0 1 2.7,-2.7zM60.3,63h14.4a2.7,2.7 0 0 1 2.7,2.7v3.6a2.7,2.7 0 0 1 -2.7,2.7h-14.4a2.7,2.7 0 0 1 -2.7,-2.7v-3.6a2.7,2.7 0 0 1 2.7,-2.7z" />
+</vector>
