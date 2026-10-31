@@ -667,8 +667,8 @@ class WorkoutSessionPageTest {
         io.mockk.verify { timerManager.startTimer(any()) }
     }
 
-    // K3:BUG-02 / R7:LOGIC-001: an exercise's own rest length must start the service and stay out
-    // of the persisted default.
+    // K3:BUG-02 / R7:LOGIC-001 / K3:TEST-01: an exercise's own rest length must start the service
+    // and stay out of the persisted default.
     @Test
     fun `an exercise's own rest time starts the foreground service without changing the default`() {
         every { userPrefsRepository.getExerciseRestSeconds(10L) } returns flowOf(90)
