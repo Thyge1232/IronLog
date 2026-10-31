@@ -135,10 +135,36 @@ object PrCalculator {
     private val SetRow.e1rm: Double
         get() = OneRMCalculator.estimate1RM(weight, reps, rpe)
 
-    // Standing record per lift from [since], newest first, at most [limit]; filtering after
-    // [findPrs] keeps history in view and one row per exercise keeps the cap honest.
-    fun recent(allPrs: List<PrEvent>, since: LocalDate, limit: Int): List<PrEvent> =
-        allPrs.filter { !it.date.isBefore(since) }
-            .distinctBy { it.exerciseId }
+    /** A lift's best set from a window. [isRecord] is true when [findPrs] found a record for the
+     *  lift inside the window; that record is then this set, since it beats everything before. */
+    data class PeriodBest(
+        val exerciseId: Long,
+        val date: LocalDate,
+        val weight: Double,
+        val reps: Int,
+        val e1rm: Double,
+        val isRecord: Boolean
+    )
+
+    // One row per lift trained from [since] (#112): records first, then newest first, at most
+    // [limit]. "Record" stays [findPrs]' definition, so a rising e1RM below the all-time best
+    // shows as a period best without a PR mark.
+    fun periodBests(
+        sets: List<SetRow>,
+        allPrs: List<PrEvent>,
+        since: LocalDate,
+        limit: Int
+    ): List<PeriodBest> {
+        val recordIds = allPrs.filter { !it.date.isBefore(since) }.mapTo(HashSet()) { it.exerciseId }
+        return sets
+            .filter { !it.date.isBefore(since) && OneRMCalculator.isReliableSet(it.weight, it.reps) }
+            .groupBy { it.exerciseId }
+            .map { (id, rows) ->
+                // Earliest of equal bests, matching findPrs, where a tie is not a new record.
+                val top = rows.sortedBy { it.date }.maxBy { it.e1rm }
+                PeriodBest(id, top.date, top.weight, top.reps, top.e1rm, isRecord = id in recordIds)
+            }
+            .sortedWith(compareByDescending<PeriodBest> { it.isRecord }.thenByDescending { it.date })
             .take(limit)
+    }
 }

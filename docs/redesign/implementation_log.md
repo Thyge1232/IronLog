@@ -6,7 +6,7 @@ Alle lukkede runder, planer, reviews og lukkede kandidater er arkiveret i `docs/
 
 - [ÅBEN — afventer ejerens telefon-godkendelse] **Golden-sweep og `[AUTO-BESLUTTET]`-poster fra R7+R8+K3 + dagens telefontilpasninger (#28/#71/#106/#107):** 327 goldens (165 tilstande) i `app/src/test/screenshots/` (manifest `docs/redesign/golden-manifest-2026-10-31-r78.json`) samt beslutninger i `docs/redesign/owner_decisions.md`.
 - [ÅBEN — telefon-verifikation, #92d] **Hviletimer-notifikationens intent-extras (`Go:`-linjen):** `WorkoutSessionViewModel.kt:313-333` sender øvelse, sætnummer, vægt, reps og RPE til `WorkoutTimerService`; verificeres visuelt på fysisk telefon ved udløb af hviletimer.
-- [ÅBEN — kræver live-data på telefon] **Progress 6M `PersonalRecordsCard` vs. e1RM-delta:** tidligere observeret på telefon efter gendannelse, at 6M viste `"No PRs recorded in period"` mens en øvelse havde positiv e1RM-delta (`ProgressScreen.kt`, `PrCalculator.recent`) `[UMÅLT årsag]`.
+- [LUKKET 2026-10-31 — falsk præmis: kortet talte kun all-time rekorder; nu "Best this period" med PR-mærke kun på rekorder, #112] **Progress 6M `PersonalRecordsCard` vs. e1RM-delta:** 6M viste `"No PRs recorded in period"` mens en øvelse havde positiv e1RM-delta (`PrCalculator.periodBests`).
 - [ÅBEN — afventer ejerens ord (#36/#75/#83)] **Endelig fletning `redesign` → `main`:** udføres først når ejeren godkender telefon-testen og beder om fletning til `main`.
 
 ## 2. Åbne kode-kandidater (lav prioritet / fremtidige forbedringer)
@@ -18,7 +18,7 @@ Alle lukkede runder, planer, reviews og lukkede kandidater er arkiveret i `docs/
 - [ÅBEN] **KANDIDAT (Exercise Editor / `EditExerciseViewModel.kt:288`):** `"Update existing"` ved dublet-navn arver formularens `originalIsCustom`, så en built-in øvelse kan få `isCustom = true` (flaget har 0 læsere i produktionskoden i dag).
 - [ÅBEN] **KANDIDAT (AI Coach / `AiExportViewModel.kt:541-552`):** `latestPlannedByDay` laver 2 DB-opslag pr. dag × øvelse ved hver JSON-parse (N+1; kun mærkbart ved meget store programmer).
 - [ÅBEN] **KANDIDAT (Backup / `BackupRepository.kt:195-197`):** Fejler fallback-rename efter `target.delete()` under pre-restore-oprydning, slettes den ældste pre-restore-fil (selve restore og DB er urørt).
-- [ÅBEN] **KANDIDAT (Block PR / `WorkoutDao.kt:685,709`):** `getBlockPRsForExercises` / `getBlockPRForExercise` filtrerer på `pw.blockType = :blockType` på tværs af makrocyklusser, da skemaet ikke har et separat blok-instans-ID.
+- [LUKKET 2026-10-31 — ejeren: rekord pr. bloktype på tværs af makrocyklusser er den ønskede betydning, #113] **KANDIDAT (Block PR / `WorkoutDao.kt:685,709`):** `getBlockPRsForExercises` / `getBlockPRForExercise` filtrerer på `pw.blockType = :blockType` på tværs af makrocyklusser.
 
 ## 3. Afsluttede runder (arkiveret i `docs/arkiv/`)
 

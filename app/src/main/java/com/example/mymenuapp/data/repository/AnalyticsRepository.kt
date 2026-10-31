@@ -363,7 +363,7 @@ class AnalyticsRepository @Inject constructor(
     }
 
     /** Every completed set worth scoring, all of history: a record only means something against
-     *  everything before it. Window narrowing happens in `PrCalculator.recent`. */
+     *  everything before it. Window narrowing happens in `PrCalculator.periodBests`. */
     suspend fun getSetRowsForPrs(): List<PrCalculator.SetRow> = withContext(ioDispatcher) {
         val ids = analyticsDao.getAllUsedExerciseIds()
         if (ids.isEmpty()) return@withContext emptyList()

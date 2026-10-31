@@ -177,60 +177,63 @@ class PrCalculatorTest {
         assertEquals(listOf(day(15), day(8)), prs.map { it.date })
     }
 
+    private fun periodBests(sets: List<SetRow>, since: Int, limit: Int = 10) =
+        PrCalculator.periodBests(sets, PrCalculator.findPrs(sets), since = day(since), limit = limit)
+
+    // #112: the 6M case from the phone — e1RM rose inside the window but stayed under the
+    // all-time best set before it. The card shows the period's best, without a PR mark.
     @Test
-    fun `recent filters by date without changing what counted as a record`() {
-        val all = PrCalculator.findPrs(
-            listOf(best(bench, 1, 100.0, 5), best(bench, 8, 105.0, 5), best(bench, 20, 110.0, 5))
-        )
+    fun `a rising e1RM below the all-time best is a period best, not a record`() {
+        val sets = listOf(best(bench, 1, 120.0, 5), best(bench, 15, 100.0, 5), best(bench, 20, 110.0, 5))
 
-        val recent = PrCalculator.recent(all, since = day(15), limit = 10)
+        val row = periodBests(sets, since = 10).single()
 
-        assertEquals(1, recent.size)
-        assertEquals(day(20), recent.single().date)
-        // The point of splitting the two functions: the day-8 PR is out of the window but was
-        // still the bar the day-20 set had to clear.
-        assertEquals(all.first { it.date == day(8) }.e1rm, recent.single().previousBest, 0.001)
+        assertEquals(day(20), row.date)
+        assertEquals(110.0, row.weight, 0.001)
+        assertTrue("110 never beat the day-1 120", !row.isRecord)
     }
 
     @Test
-    fun `recent caps the list`() {
-        // Ten lifts improving once each: the cap is what limits the list, not the dedupe.
-        val all = PrCalculator.findPrs(
-            (1..10).flatMap { listOf(best(it.toLong(), 1, 100.0, 5), best(it.toLong(), 8, 105.0, 5)) }
-        )
+    fun `a period best that beats all history is a record`() {
+        // The day-8 PR is out of the window but was still the bar the day-20 set had to clear.
+        val sets = listOf(best(bench, 1, 100.0, 5), best(bench, 8, 105.0, 5), best(bench, 20, 110.0, 5))
 
-        assertEquals(3, PrCalculator.recent(all, since = day(1), limit = 3).size)
+        val row = periodBests(sets, since = 15).single()
+
+        assertEquals(day(20), row.date)
+        assertTrue(row.isRecord)
     }
 
     @Test
-    fun `recent keeps one row per lift, and it is the standing record`() {
-        // Bench improved twice inside the window. The day-8 record was beaten by the day-15 one
-        // and is no longer a record — showing both spends two rows to say one thing.
-        val all = PrCalculator.findPrs(
-            listOf(
-                best(bench, 1, 100.0, 5), best(bench, 8, 105.0, 5), best(bench, 15, 110.0, 5),
-                best(squat, 1, 140.0, 5), best(squat, 9, 145.0, 5)
-            )
-        )
-
-        val recent = PrCalculator.recent(all, since = day(1), limit = 10)
-
-        assertEquals(2, recent.size)
-        assertEquals(listOf(bench, squat), recent.map { it.exerciseId })
-        assertEquals(110.0, recent.first { it.exerciseId == bench }.weight, 0.001)
+    fun `a first-ever lift in the window is a period best, not a record`() {
+        assertTrue(!periodBests(listOf(best(bench, 12, 100.0, 5)), since = 10).single().isRecord)
     }
 
     @Test
-    fun `the cap counts lifts, not superseded records`() {
-        // Two lifts, five records each. A cap of 2 must return both lifts — not bench twice.
-        val all = PrCalculator.findPrs(
-            (1..5).map { best(bench, it, 100.0 + it, 5) } +
-                    (1..5).map { best(squat, it, 140.0 + it, 5) }
+    fun `period bests keep one row per lift, records first, then newest`() {
+        val sets = listOf(
+            best(bench, 1, 100.0, 5), best(bench, 8, 105.0, 5), best(bench, 15, 110.0, 5),
+            best(squat, 1, 150.0, 5), best(squat, 20, 145.0, 5)
         )
 
-        val recent = PrCalculator.recent(all, since = day(1), limit = 2)
+        val rows = periodBests(sets, since = 1)
 
-        assertEquals(listOf(bench, squat).sorted(), recent.map { it.exerciseId }.sorted())
+        assertEquals(listOf(bench, squat), rows.map { it.exerciseId })
+        assertEquals(110.0, rows.first().weight, 0.001)
+        assertEquals(listOf(true, false), rows.map { it.isRecord })
+    }
+
+    @Test
+    fun `the cap counts lifts, not sets`() {
+        // Ten lifts with two sets each: the cap is what limits the list, not the dedupe.
+        val sets = (1..10).flatMap { listOf(best(it.toLong(), 1, 100.0, 5), best(it.toLong(), 8, 105.0, 5)) }
+
+        assertEquals(3, periodBests(sets, since = 1, limit = 3).size)
+    }
+
+    @Test
+    fun `sets beyond the reliable rep ceiling are not a period best`() {
+        assertTrue(periodBests(listOf(best(bench, 12, 60.0, 20)), since = 10).isEmpty())
     }
 
     @Test
@@ -269,7 +272,7 @@ class PrCalculatorTest {
     @Test
     fun `an empty history produces nothing rather than throwing`() {
         assertTrue(PrCalculator.findPrs(emptyList()).isEmpty())
-        assertTrue(PrCalculator.recent(emptyList(), day(1), 5).isEmpty())
+        assertTrue(PrCalculator.periodBests(emptyList(), emptyList(), day(1), 5).isEmpty())
     }
 
     @Test

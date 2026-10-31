@@ -126,7 +126,14 @@ data class PrRow(
     val exerciseName: String,
     val date: LocalDate,
     val weight: Double,
-    val reps: Int
+    val reps: Int,
+    /** The period's best is also an all-time record (#112); false rows show without the PR mark. */
+    val isRecord: Boolean = true
+)
+
+private data class PrHistory(
+    val sets: List<PrCalculator.SetRow> = emptyList(),
+    val prs: List<PrCalculator.PrEvent> = emptyList()
 )
 
 data class ExerciseOption(
@@ -181,8 +188,8 @@ class AnalyticsViewModel @Inject constructor(
     private val _selectedPeriod = MutableStateFlow(ChartPeriod.LAST_12_WEEKS)
     private val _allExercises = MutableStateFlow<List<ExerciseOption>>(emptyList())
 
-    // All-history PRs computed once; period narrowing happens in PrCalculator.recent.
-    private val _allPrs = MutableStateFlow<List<PrCalculator.PrEvent>>(emptyList())
+    // All-history sets and their PRs, computed once; period narrowing happens in PrCalculator.periodBests.
+    private val _prHistory = MutableStateFlow(PrHistory())
     private val _today = MutableStateFlow(_uiState.value.today)
     /** Bumped on resume and retry: a set logged in Log while this screen sat in the background changes key lifts. */
     private val _keyLiftRefresh = MutableStateFlow(0L)
@@ -462,18 +469,18 @@ class AnalyticsViewModel @Inject constructor(
                 Log.e("Analytics", "Failed to load PRs", e)
                 emptyList()
             }
-            _allPrs.value = withContext(defaultDispatcher) {
-                PrCalculator.findPrs(bests)
+            _prHistory.value = withContext(defaultDispatcher) {
+                PrHistory(sets = bests, prs = PrCalculator.findPrs(bests))
             }
         }
     }
 
     // Waits on _allExercises so a PR never renders with an unresolved name.
     private fun setupPrFlow() {
-        combine(_allPrs, _selectedPeriod, _allExercises, _today) { prs, period, exercises, _ ->
+        combine(_prHistory, _selectedPeriod, _allExercises, _today) { history, period, exercises, _ ->
             if (exercises.isEmpty()) return@combine emptyList()
             val names = exercises.associate { it.id to it.name }
-            PrCalculator.recent(prs, since = windowStart(period), limit = PR_CARD_LIMIT)
+            PrCalculator.periodBests(history.sets, history.prs, since = windowStart(period), limit = PR_CARD_LIMIT)
                 .mapNotNull { pr ->
                     // An exercise deleted from the library takes its records with it rather than
                     // showing a bare id.
@@ -483,7 +490,8 @@ class AnalyticsViewModel @Inject constructor(
                             exerciseName = name,
                             date = pr.date,
                             weight = pr.weight,
-                            reps = pr.reps
+                            reps = pr.reps,
+                            isRecord = pr.isRecord
                         )
                     }
                 }

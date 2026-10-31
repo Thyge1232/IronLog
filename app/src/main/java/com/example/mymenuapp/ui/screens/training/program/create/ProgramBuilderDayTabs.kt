@@ -3,9 +3,9 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,9 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -48,12 +45,12 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -74,7 +71,6 @@ import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
-import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -96,8 +92,6 @@ internal fun DayTabsRow(
     onRequestDeleteDay: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val segmentCount = days.size + 1
-    val scrollState = rememberScrollState()
     val selectedIndex = days.indexOfFirst { it.id == selectedDayId }
     val selectedDay = days.getOrNull(selectedIndex)
     val haptic = LocalHapticFeedback.current
@@ -108,25 +102,16 @@ internal fun DayTabsRow(
             .testTag(DayTabsRowTag)
             .fillMaxWidth()
             .padding(horizontal = ScreenPadding, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Top
     ) {
         if (days.isEmpty()) {
-            AddDayTab(
-                onClick = onAddDay,
-                shape = segmentShape(0, segmentCount),
-                isFirst = true
-            )
+            AddDayTab(onClick = onAddDay, showLabel = true)
         } else {
-            Row(
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .scrollAwareFadeEdges(
-                        color = MaterialTheme.colorScheme.background,
-                        canScrollLeft = scrollState.canScrollBackward,
-                        canScrollRight = scrollState.canScrollForward
-                    )
-                    .horizontalScroll(scrollState),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            // Dagene ombrydes i stedet for at scrolle, så alle dage og "+" altid er synlige (#111).
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 days.forEachIndexed { index, day ->
                     DayTab(
@@ -134,19 +119,13 @@ internal fun DayTabsRow(
                         isSelected = day.id == selectedDayId,
                         canMoveBack = index > 0,
                         canMoveForward = index < days.lastIndex,
-                        shape = segmentShape(index, segmentCount),
                         onSelect = { onSelect(day.id) },
                         onMoveBack = { days.getOrNull(index - 1)?.let { onReorderDay(day.id, it.id) } },
                         onMoveForward = { days.getOrNull(index + 1)?.let { onReorderDay(day.id, it.id) } }
                     )
                 }
+                AddDayTab(onClick = onAddDay, showLabel = false)
             }
-            Spacer(Modifier.width(4.dp))
-            AddDayTab(
-                onClick = onAddDay,
-                shape = segmentShape(days.size, segmentCount),
-                isFirst = false
-            )
             Spacer(Modifier.width(4.dp))
             Box {
                 IconButton(
@@ -305,13 +284,8 @@ private fun DayMenuItems(
     )
 }
 
-// Dagvælger-ender er pill (24dp ved 48dp højde) og indre led deler 6dp-kanten (DESIGN.md §Spacing & radius).
-private fun segmentShape(index: Int, count: Int): Shape = RoundedCornerShape(
-    topStart = if (index == 0) 24.dp else 6.dp,
-    bottomStart = if (index == 0) 24.dp else 6.dp,
-    topEnd = if (index == count - 1) 24.dp else 6.dp,
-    bottomEnd = if (index == count - 1) 24.dp else 6.dp
-)
+// Dagfanerne er pill-chips (24dp ved 48dp højde); segment-kanter giver ikke mening, når rækken ombrydes (#111).
+private val DayChipShape = RoundedCornerShape(24.dp)
 
 @Composable
 private fun DayTab(
@@ -319,12 +293,10 @@ private fun DayTab(
     isSelected: Boolean,
     canMoveBack: Boolean,
     canMoveForward: Boolean,
-    shape: Shape,
     onSelect: () -> Unit,
     onMoveBack: () -> Unit,
     onMoveForward: () -> Unit
 ) {
-    val bringIntoViewRequester = remember { BringIntoViewRequester() }
     val colors = MaterialTheme.colorScheme
     val contentColor = when {
         day.isRestDay -> colors.onSurfaceVariant
@@ -332,18 +304,13 @@ private fun DayTab(
         else -> colors.onSurface
     }
 
-    LaunchedEffect(isSelected) {
-        if (isSelected) bringIntoViewRequester.bringIntoView()
-    }
-
     Box(
         modifier = Modifier
-            .bringIntoViewRequester(bringIntoViewRequester)
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
-            .clip(shape)
+            .clip(DayChipShape)
             .background(if (isSelected) colors.secondaryContainer else Color.Transparent)
-            .then(if (isSelected) Modifier else Modifier.border(1.dp, colors.outline, shape))
+            .then(if (isSelected) Modifier else Modifier.border(1.dp, colors.outline, DayChipShape))
             .clickable(role = Role.Tab, onClick = onSelect)
             .semantics {
                 selected = isSelected
@@ -373,7 +340,7 @@ private fun DayTab(
                     modifier = Modifier.size(16.dp)
                 )
             }
-            // Rækken scroller, så fulde dagnavne vises også ved fontScale 1,3 (R3:UI-002c).
+            // Fulde dagnavne; rækken ombrydes ved fontScale 1,3 i stedet for at afkorte (R3:UI-002c).
             Text(
                 text = day.name,
                 style = MaterialTheme.typography.labelLarge,
@@ -388,8 +355,7 @@ private fun DayTab(
 @Composable
 private fun AddDayTab(
     onClick: () -> Unit,
-    shape: Shape,
-    isFirst: Boolean
+    showLabel: Boolean
 ) {
     val outline = MaterialTheme.colorScheme.outline
     val dash = remember { PathEffect.dashPathEffect(floatArrayOf(12f, 8f)) }
@@ -397,12 +363,12 @@ private fun AddDayTab(
         modifier = Modifier
             .widthIn(min = 48.dp)
             .heightIn(min = 48.dp)
-            .clip(shape)
+            .clip(DayChipShape)
             .clickable(onClick = onClick)
+            .then(if (showLabel) Modifier else Modifier.semantics { contentDescription = "Add day" })
             .drawBehind {
                 val stroke = 1.dp.toPx()
-                val lead = if (isFirst) 24.dp.toPx() else 6.dp.toPx()
-                val tail = 24.dp.toPx()
+                val radius = CornerRadius(24.dp.toPx())
                 val path = Path().apply {
                     addRoundRect(
                         RoundRect(
@@ -410,16 +376,16 @@ private fun AddDayTab(
                             top = stroke / 2f,
                             right = size.width - stroke / 2f,
                             bottom = size.height - stroke / 2f,
-                            topLeftCornerRadius = CornerRadius(lead),
-                            topRightCornerRadius = CornerRadius(tail),
-                            bottomRightCornerRadius = CornerRadius(tail),
-                            bottomLeftCornerRadius = CornerRadius(lead)
+                            topLeftCornerRadius = radius,
+                            topRightCornerRadius = radius,
+                            bottomRightCornerRadius = radius,
+                            bottomLeftCornerRadius = radius
                         )
                     )
                 }
                 drawPath(path, outline, style = Stroke(width = stroke, pathEffect = dash))
             }
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = if (showLabel) 12.dp else 0.dp),
         contentAlignment = Alignment.Center
     ) {
         Row(
@@ -432,13 +398,15 @@ private fun AddDayTab(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(18.dp)
             )
-            Text(
-                text = "Add day",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1
-            )
+            if (showLabel) {
+                Text(
+                    text = "Add day",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
+                )
+            }
         }
     }
 }

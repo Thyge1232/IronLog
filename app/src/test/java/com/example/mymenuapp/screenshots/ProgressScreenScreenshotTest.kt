@@ -133,7 +133,8 @@ class ProgressScreenScreenshotTest {
                 exerciseName = "Barbell Row",
                 date = today.minusDays(11),
                 weight = 80.0,
-                reps = 10
+                reps = 10,
+                isRecord = false
             )
         ),
         frequency = TrainingFrequency(
@@ -386,7 +387,7 @@ class ProgressScreenScreenshotTest {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(uiState) }
         }
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("New records"))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Best this period"))
 
         compose.onNodeWithText("best set · last 12 weeks").assertExists()
         compose.onNodeWithText("other exercises · best set").assertDoesNotExist()

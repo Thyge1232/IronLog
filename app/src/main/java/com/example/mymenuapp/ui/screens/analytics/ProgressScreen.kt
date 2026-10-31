@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -719,7 +720,8 @@ private fun KeyLiftRowItem(
     }
 }
 
-/** Aktie-stil trend-afgørelse (#108): sand hvis serien har ≥ 2 punkter og slutter ≥ starten. */
+/** Aktie-stil trend-afgørelse (#108): sand hvis serien har ≥ 2 punkter og slutter ≥ starten.
+ *  Styrer slutpunktet; linje og fyld farves pr. side af startlinjen (#110). */
 internal fun sparklineIsGain(series: List<Float>): Boolean =
     series.size >= 2 && series.last() >= series.first()
 
@@ -731,7 +733,9 @@ internal fun E1rmSparkline(
 ) {
     if (series.isEmpty()) return
     val isGain = sparklineIsGain(series)
-    val trendColor = if (isGain) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+    val gainColor = MaterialTheme.colorScheme.tertiary
+    val lossColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val trendColor = if (isGain) gainColor else lossColor
     val outlineColor = MaterialTheme.colorScheme.outline
     val density = LocalDensity.current
     val dashEffect = remember(density) {
@@ -771,49 +775,44 @@ internal fun E1rmSparkline(
                 lineTo(points.first().x, baselineY)
                 close()
             }
-            if (isGain) {
-                if (baselineY > pad) {
-                    drawPath(
-                        path = fillPath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                trendColor.copy(alpha = 0.32f),
-                                trendColor.copy(alpha = 0f)
-                            ),
-                            startY = pad,
-                            endY = baselineY
-                        )
-                    )
-                }
-            } else {
-                val bottomY = pad + usableHeight
+            val linePath = Path().apply {
+                moveTo(points.first().x, points.first().y)
+                points.drop(1).forEach { lineTo(it.x, it.y) }
+            }
+            val stroke = Stroke(
+                width = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+            // Farve pr. side af startlinjen: under = onSurfaceVariant, over = tertiary. Den øvre
+            // klipning når en halv stregbredde under startlinjen, så en flad serie står helt i tertiary.
+            val bottomY = pad + usableHeight
+            clipRect(top = baselineY, bottom = size.height) {
                 if (bottomY > baselineY) {
                     drawPath(
                         path = fillPath,
                         brush = Brush.verticalGradient(
-                            colors = listOf(
-                                trendColor.copy(alpha = 0f),
-                                trendColor.copy(alpha = 0.32f)
-                            ),
+                            colors = listOf(lossColor.copy(alpha = 0f), lossColor.copy(alpha = 0.32f)),
                             startY = baselineY,
                             endY = bottomY
                         )
                     )
                 }
+                drawPath(path = linePath, color = lossColor, style = stroke)
             }
-            val linePath = Path().apply {
-                moveTo(points.first().x, points.first().y)
-                points.drop(1).forEach { lineTo(it.x, it.y) }
+            clipRect(top = 0f, bottom = baselineY + stroke.width / 2f) {
+                if (baselineY > pad) {
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(gainColor.copy(alpha = 0.32f), gainColor.copy(alpha = 0f)),
+                            startY = pad,
+                            endY = baselineY
+                        )
+                    )
+                }
+                drawPath(path = linePath, color = gainColor, style = stroke)
             }
-            drawPath(
-                path = linePath,
-                color = trendColor,
-                style = Stroke(
-                    width = 2.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
-            )
         }
         drawCircle(color = trendColor, radius = 2.5.dp.toPx(), center = points.last())
     }
@@ -825,9 +824,10 @@ private fun PersonalRecordsCard(prs: List<PrRow>, span: String, onOpenDetail: (L
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // recentPrs har alle øvelser inkl. key lifts, også nu hvor key-lift-rækken har sit eget
             // PR-flag (#86g); listen deles derfor ikke i "other exercises", og captionen er perioden.
-            SectionHeader(title = "New records", caption = "best set · last $span")
+            // Periodens bedste sæt pr. øvelse; PR-mærket kun hvor sættet også er all-time rekord (#112).
+            SectionHeader(title = "Best this period", caption = "best set · last $span")
             if (prs.isEmpty()) {
-                EmptySectionText("No PRs recorded in period")
+                EmptySectionText("No sets logged in period")
             } else {
                 prs.forEach { pr -> RecordRow(pr, onClick = { onOpenDetail(pr.exerciseId, pr.exerciseName) }) }
             }
@@ -845,7 +845,8 @@ private fun RecordRow(pr: PrRow, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RecordBadge()
+        // Fast 28 dp-plads, så navnene flugter med og uden PR-mærke.
+        if (pr.isRecord) RecordBadge() else Spacer(Modifier.size(28.dp))
         Text(
             text = pr.exerciseName,
             style = MaterialTheme.typography.bodyLarge,

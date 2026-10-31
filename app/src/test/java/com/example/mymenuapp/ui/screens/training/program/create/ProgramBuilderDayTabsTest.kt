@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -70,7 +71,7 @@ class ProgramBuilderDayTabsTest {
         var addClicks = 0
         showSevenDays(onAddDay = { addClicks++ })
 
-        val addDay = compose.onNodeWithText("Add day").assertIsDisplayed()
+        val addDay = compose.onNodeWithContentDescription("Add day").assertIsDisplayed()
         val bounds = addDay.getUnclippedBoundsInRoot()
         assertTrue(
             "Add day skal staa helt inde i 360dp: ${bounds.left} til ${bounds.right}",
@@ -90,7 +91,21 @@ class ProgramBuilderDayTabsTest {
         }
     }
 
-    // T-03: den næste fane må aldrig ligge under "Add day" — chippen er søsken til scroll-rækken.
+    // #111: dagene ombrydes, så alle syv fulde navne står inde i 360dp uden scroll.
+    @Test
+    fun `all seven day tabs are visible within 360dp without scrolling`() {
+        showSevenDays()
+
+        dayNames.forEach { name ->
+            val bounds = compose.onNodeWithText(name).assertIsDisplayed().getUnclippedBoundsInRoot()
+            assertTrue(
+                "$name skal staa helt inde i 360dp: ${bounds.left} til ${bounds.right}",
+                bounds.left.value >= -0.5f && bounds.right.value <= 360.5f
+            )
+        }
+    }
+
+    // T-03: den næste fane må aldrig ligge under "Add day" — "+" ligger i samme ombrydende række som fanerne (#111).
     @Test
     fun `add day does not overlap any day tab with three days`() {
         val threeDays = sevenDays.take(3)
@@ -112,7 +127,7 @@ class ProgramBuilderDayTabsTest {
                 }
             }
         }
-        val add = compose.onNodeWithText("Add day").getUnclippedBoundsInRoot()
+        val add = compose.onNodeWithContentDescription("Add day").getUnclippedBoundsInRoot()
         dayNames.take(3).forEach { name ->
             val tab = compose.onNodeWithText(name).getUnclippedBoundsInRoot()
             val overlaps = tab.left < add.right && add.left < tab.right &&
