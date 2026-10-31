@@ -242,7 +242,7 @@ class WorkoutTimerService : Service() {
 
     private fun postForeground(id: Int, notification: Notification) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(id, notification, foregroundServiceType)
+            startForeground(id, notification, foregroundType)
         } else {
             startForeground(id, notification)
         }
@@ -251,7 +251,7 @@ class WorkoutTimerService : Service() {
         getSystemService(NotificationManager::class.java).cancel(staleId)
     }
 
-    private val foregroundServiceType: Int
+    private val foregroundType: Int
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
         } else {
