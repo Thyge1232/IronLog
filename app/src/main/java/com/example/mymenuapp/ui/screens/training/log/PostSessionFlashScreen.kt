@@ -71,8 +71,8 @@ import com.composables.icons.lucide.ArrowUp
 import com.composables.icons.lucide.Equal
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TriangleAlert
-import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.data.models.PlannedWorkout
+import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.SessionVerdict
 import com.example.mymenuapp.ui.components.IronLogTertiaryButton

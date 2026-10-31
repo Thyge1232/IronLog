@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertAny
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -301,7 +302,10 @@ class PostSessionMetricsTest {
         compose.onNodeWithText("Sleep 4 · Stress 2 · RPE 8.5 · 82.5 kg", substring = true)
             .assertExists()
         compose.onNodeWithText("Session metrics").performClick()
-        compose.onNodeWithText("4").assertIsSelected()
+        // Sleep and life stress share the 1-5 scale, so "4" is two cells; only sleep's is selected.
+        compose.onAllNodesWithText("4").assertAny(
+            SemanticsMatcher.expectValue(SemanticsProperties.Selected, true)
+        )
         compose.onNodeWithText("82.5").assertExists()
     }
 
