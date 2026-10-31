@@ -19,11 +19,12 @@ class DataSeeder @Inject constructor(
 
         if (exerciseRepository.allExercises.first().isEmpty()) {
             exerciseRepository.seedExercises(ExerciseSeedData.allTemplates)
-
-            if (programRepository.allPrograms.first().isEmpty()) {
-                ProgramSeedData.allPreMadePrograms.forEach { (program, daysWithSlots) ->
-                    programRepository.saveFullProgram(program, daysWithSlots)
-                }
+        }
+        // Programs seed on their own (K3:DATA-15): an exercise library that is not empty says
+        // nothing about whether the program list is.
+        if (programRepository.allPrograms.first().isEmpty()) {
+            ProgramSeedData.allPreMadePrograms.forEach { (program, daysWithSlots) ->
+                programRepository.saveFullProgram(program, daysWithSlots)
             }
         }
         prefs.markDataSeeded()
