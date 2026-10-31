@@ -41,6 +41,14 @@ android {
     }
 
     buildTypes {
+        // Optimeret som release, men debug-signeret og med samme pakke-id, så den kan
+        // installeres oven på debug-versionen uden datatab: `assembleProfile`.
+        create("profile") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+        }
         release {
             isMinifyEnabled = true
             proguardFiles(
