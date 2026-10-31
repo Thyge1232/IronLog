@@ -707,11 +707,13 @@ ORDER BY s.setNumber ASC
     AND s.reps BETWEEN 1 AND :repCeiling
     AND pe.isDeleted = 0
     AND pw.blockType = :blockType
+    AND pw.id != :excludeWorkoutId
     AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
 """)
     suspend fun getBlockPRForExercise(
         exerciseId: Long,
         blockType: String,
+        excludeWorkoutId: Long = NO_WORKOUT,
         repCeiling: Int = OneRMCalculator.E1RM_RELIABLE_REP_CEILING,
         legacyCutoff: LocalDate = IMPORT_CUTOFF
     ): Double?
