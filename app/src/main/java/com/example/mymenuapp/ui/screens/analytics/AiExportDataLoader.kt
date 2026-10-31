@@ -51,7 +51,6 @@ internal data class AiExportLoadResult(
     val savedIds: Set<Long>,
     val droppedTrendCount: Int,
     val extendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>?,
-    val splitCache: Pair<Long, String>?,
 )
 
 internal class AiExportDataLoader(
@@ -71,8 +70,6 @@ internal class AiExportDataLoader(
         range: Pair<LocalDate, LocalDate>,
         currentDateProvider: () -> LocalDate,
         presetExerciseIds: () -> Set<Long>?,
-        cachedSplitDescription: String?,
-        cachedSplitProgramId: Long?,
     ): AiExportLoadResult = coroutineScope {
         // One report window: the summary, set log and strength trend all read this pair.
         val (windowStart, windowEnd) = range
@@ -223,16 +220,11 @@ internal class AiExportDataLoader(
         }
 
         val activeProgram = activeProgramDeferred.await()
-        var splitCache: Pair<Long, String>? = null
         val programContext = activeProgram?.let { program ->
-            val splitDesc = cachedSplitDescription?.takeIf { cachedSplitProgramId == program.id }
-                ?: run {
-                    val days = withContext(ioDispatcher) {
-                        trainingProgramRepository.getWorkoutDaysForProgram(program.id).first()
-                    }
-                    buildSplitDescription(days)
-                }
-            splitCache = program.id to splitDesc
+            val days = withContext(ioDispatcher) {
+                trainingProgramRepository.getWorkoutDaysForProgram(program.id).first()
+            }
+            val splitDesc = buildSplitDescription(days)
             val nextSession = buildNextSession(program, exerciseLookup)
 
             AiReportEngine.ActiveProgramContext(
@@ -263,7 +255,6 @@ internal class AiExportDataLoader(
             savedIds = savedIds,
             droppedTrendCount = savedIds.size - validSavedIds.size,
             extendedTrendData = extendedTrendData,
-            splitCache = splitCache,
         )
     }
 

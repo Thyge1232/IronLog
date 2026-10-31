@@ -112,9 +112,14 @@ internal fun buildCsvLine(
 
 internal fun escapeCsv(value: String?): String {
     if (value.isNullOrEmpty()) return ""
-    return if (value.contains(",") || value.contains("\n") || value.contains("\"")) {
-        "\"${value.replace("\"", "\"\"")}\""
+    // A leading formula character makes a spreadsheet evaluate the cell; an apostrophe keeps it text.
+    val guarded = if (value.first() in FORMULA_PREFIXES) "'$value" else value
+    val normalized = guarded.replace("\r\n", "\n").replace('\r', '\n')
+    return if (normalized.contains(",") || normalized.contains("\n") || normalized.contains("\"")) {
+        "\"${normalized.replace("\"", "\"\"")}\""
     } else {
-        value
+        normalized
     }
 }
+
+private const val FORMULA_PREFIXES = "=+-@"

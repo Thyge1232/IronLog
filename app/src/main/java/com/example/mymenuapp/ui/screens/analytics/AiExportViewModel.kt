@@ -13,6 +13,7 @@ import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.displayName
+import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.TimeSource
 import java.time.Instant
 import java.time.ZoneId
@@ -129,9 +130,6 @@ class AiExportViewModel @Inject constructor(
         }
     }
 
-    private var cachedSplitDescription: String? = null
-    private var cachedSplitProgramId: Long? = null
-
     fun onOpenInGeminiClicked() = guardPrivacy {
         refreshForExport(rebuildPrompt = true)
         val prompt = _uiState.value.generatedPrompt
@@ -234,14 +232,8 @@ class AiExportViewModel @Inject constructor(
                     range = range,
                     currentDateProvider = ::today,
                     presetExerciseIds = { presetExerciseIds },
-                    cachedSplitDescription = cachedSplitDescription,
-                    cachedSplitProgramId = cachedSplitProgramId,
                 )
                 latestExtendedTrendData = data.extendedTrendData
-                data.splitCache?.let { (programId, description) ->
-                    cachedSplitProgramId = programId
-                    cachedSplitDescription = description
-                }
                 // Only the first load: a list the user clears later stays empty (#86a).
                 val trendIds = if (prefillFromKeyLifts && data.savedIds.isEmpty()) {
                     userPrefsRepository.getPinnedKeyLiftIds().first().orEmpty()
@@ -546,15 +538,18 @@ class AiExportViewModel @Inject constructor(
                     val exercises = withContext(ioDispatcher) {
                         exerciseRepository.allExercises.first()
                     }
-                    val latestPlannedByDay = _uiState.value.workouts
-                        .sortedByDescending { it.workout.scheduledDate }
-                        .flatMap { workout ->
-                            workout.exercises.map {
-                                (workout.workout.dayId to it.exercise.exerciseId) to it.exercise
+                    val latestPlannedByDay = withContext(ioDispatcher) {
+                        daysWithSlots
+                            .flatMap { dayWithSlots ->
+                                dayWithSlots.slots.map { slot -> dayWithSlots.day.id to slot.exerciseId }
                             }
-                        }
-                        .distinctBy { it.first }
-                        .toMap()
+                            .distinct()
+                            .mapNotNull { (dayId, exerciseId) ->
+                                latestCompletedPlanned(dayId, exerciseId)
+                                    ?.let { row -> (dayId to exerciseId) to row }
+                            }
+                            .toMap()
+                    }
 
                     val validationContext = AiPatchValidator.ValidationContext(
                         activeProgram = program,
@@ -609,6 +604,7 @@ class AiExportViewModel @Inject constructor(
                     val nextTargets = linkedMapOf<Long, PlannedExercise>()
                     val nextTargetRowByDay = mutableMapOf<Pair<Long, Long>, PlannedExercise>()
                     val openRowsByTarget = mutableMapOf<Pair<Long, Long>, List<PlannedExercise>>()
+                    val openRowsBySets = mutableMapOf<Pair<Long, Long>, List<PlannedExercise>>()
                     val touchedSets = linkedMapOf<Long, List<SetInput>>()
                     val swaps = linkedMapOf<Long, AiSwapUndo>()
 
@@ -634,8 +630,16 @@ class AiExportViewModel @Inject constructor(
                                         nextTargets.getOrPut(row.id) { row }
                                     }
                             }
-                            is ValidatedAiAction.AdjustSets -> programDao.getSlotById(action.slotId)
-                                ?.let { slots.getOrPut(it.id) { it } }
+                            is ValidatedAiAction.AdjustSets -> {
+                                programDao.getSlotById(action.slotId)
+                                    ?.let { slots.getOrPut(it.id) { it } }
+                                val openRows = workoutDao.getOpenPlannedExercisesForExerciseAndDay(
+                                    action.exerciseId,
+                                    action.dayId
+                                )
+                                openRows.forEach { plannedExercises.getOrPut(it.id) { it } }
+                                openRowsBySets[action.dayId to action.exerciseId] = openRows
+                            }
                             is ValidatedAiAction.SwapExercise -> {
                                 programDao.getSlotById(action.slotId)
                                     ?.let { slots.getOrPut(it.id) { it } }
@@ -672,6 +676,41 @@ class AiExportViewModel @Inject constructor(
                                 }
                                 val openRow = openRowsByTarget[dayId to action.exerciseId]?.firstOrNull()
                                 val slot = slots[slotId]
+                                // The strategy JSON carries its own reps/RPE; leaving it stale would
+                                // make Today show the old target the AI just replaced.
+                                val syncedSlotJson = syncStrategyJson(
+                                    json = slot?.progressionStrategyJson,
+                                    reps = action.newTargetReps,
+                                    rpe = action.newTargetRpe
+                                )
+                                if (slot != null && syncedSlotJson != slot.progressionStrategyJson) {
+                                    programDao.updateSlot(
+                                        slot.copy(
+                                            targetWeight = action.newTargetWeight ?: slot.targetWeight,
+                                            targetReps = action.newTargetReps ?: slot.targetReps,
+                                            targetRpe = action.newTargetRpe ?: slot.targetRpe,
+                                            progressionStrategyJson = syncedSlotJson
+                                        )
+                                    )
+                                }
+                                openRowsByTarget[dayId to action.exerciseId].orEmpty().forEach { row ->
+                                    val rowJson = syncStrategyJson(
+                                        json = row.progressionStrategyJson ?: slot?.progressionStrategyJson,
+                                        reps = action.newTargetReps,
+                                        rpe = action.newTargetRpe
+                                    )
+                                    if (rowJson != row.progressionStrategyJson) {
+                                        workoutDao.updatePlannedExercise(
+                                            row.copy(
+                                                targetWeight = action.newTargetWeight ?: row.targetWeight,
+                                                targetReps = action.newTargetReps ?: row.targetReps,
+                                                targetRpe = action.newTargetRpe ?: row.targetRpe,
+                                                progressionStrategyJson = rowJson,
+                                                updatedAt = timeSource.wallClockMs()
+                                            )
+                                        )
+                                    }
+                                }
                                 val setReps = action.newTargetReps ?: openRow?.targetReps ?: slot?.targetReps
                                 if (setReps != null) {
                                     workoutDao.updateOpenSetInputsForDay(
@@ -698,10 +737,32 @@ class AiExportViewModel @Inject constructor(
                             }
                             is ValidatedAiAction.AdjustSets -> {
                                 programDao.updateSlotSetsDirect(action.slotId, action.newSets)
+                                openRowsBySets[action.dayId to action.exerciseId].orEmpty()
+                                    .forEach { row ->
+                                        workoutDao.updatePlannedExercise(
+                                            row.copy(
+                                                targetSets = action.newSets,
+                                                updatedAt = timeSource.wallClockMs()
+                                            )
+                                        )
+                                    }
                             }
                             is ValidatedAiAction.SwapExercise -> {
-                                programDao.updateSlotExerciseIdDirect(action.slotId, action.replacementExerciseId)
-                                programDao.updateSlotWeightDirect(action.slotId, null)
+                                val slot = slots[action.slotId]
+                                if (slot != null) {
+                                    // The new lift has no history, so the old lift's marker must not
+                                    // survive to be shown as "previous target" for it.
+                                    programDao.updateSlot(
+                                        slot.copy(
+                                            exerciseId = action.replacementExerciseId,
+                                            targetWeight = null,
+                                            previousTargetWeight = null
+                                        )
+                                    )
+                                } else {
+                                    programDao.updateSlotExerciseIdDirect(action.slotId, action.replacementExerciseId)
+                                    programDao.updateSlotWeightDirect(action.slotId, null)
+                                }
                                 openRowsByTarget[action.dayId to action.currentExerciseId].orEmpty()
                                     .forEach { row ->
                                         loggingRepository.swapExerciseInWorkout(
@@ -746,6 +807,23 @@ class AiExportViewModel @Inject constructor(
     /** Only a row that already holds a computed target can be rewritten and restored exactly. */
     private fun PlannedExercise.carriesNextTarget(): Boolean =
         nextSessionTargetReps != null && nextSessionTargetRpe != null
+
+    /** Keeps an RpeAuto strategy's embedded reps/RPE in step with the columns the AI rewrote. */
+    private fun syncStrategyJson(json: String?, reps: Int?, rpe: Float?): String? {
+        if (json.isNullOrBlank() || (reps == null && rpe == null)) return json
+        val strategy = runCatching { strategyJson.decodeFromString<ProgressionStrategy>(json) }
+            .getOrNull()
+            ?: runCatching { strategyJson.decodeFromString<ProgressionStrategy.RpeAuto>(json) }
+                .getOrNull()
+        val rpeAuto = strategy as? ProgressionStrategy.RpeAuto ?: return json
+        return strategyJson.encodeToString(
+            ProgressionStrategy.serializer(),
+            rpeAuto.copy(
+                targetReps = reps ?: rpeAuto.targetReps,
+                targetRpe = rpe ?: rpeAuto.targetRpe
+            )
+        )
+    }
 
     /** The lifter keeps the applied changes; the stored undo is dropped. */
     fun dismissImportConfirmation() {
@@ -807,6 +885,8 @@ class AiExportViewModel @Inject constructor(
                             rpe = it.targetRpe,
                             reps = it.targetReps
                         )
+                        // Also restores targetSets and the strategy JSON an AdjustSets/AdjustTarget rewrote.
+                        workoutDao.updatePlannedExercise(it)
                     }
                     undo.swaps.values.forEach { swap ->
                         workoutDao.deleteSetsByPlannedExercise(swap.row.id)
@@ -838,6 +918,9 @@ class AiExportViewModel @Inject constructor(
                             sets = it.targetSets,
                             restoredExerciseId = it.exerciseId
                         )
+                        // Also restores previousTargetWeight and the strategy JSON, which the
+                        // targeted restore above does not carry.
+                        programDao.updateSlot(it)
                     }
                 }
                 clearImportUndo()
@@ -858,6 +941,7 @@ class AiExportViewModel @Inject constructor(
 private const val IMPORT_UNDO_MAX_AGE_MS = 24L * 60 * 60 * 1000
 
 private val undoJson = Json { ignoreUnknownKeys = true }
+private val strategyJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 internal fun importConfirmationText(count: Int): String =
     "Applied $count AI adjustment" + if (count == 1) "" else "s"

@@ -193,8 +193,6 @@ class AiExportDataLoaderTest {
             range = window,
             currentDateProvider = { today },
             presetExerciseIds = { setOf(exerciseId) },
-            cachedSplitDescription = null,
-            cachedSplitProgramId = null,
         )
 
         result = Loaded(
