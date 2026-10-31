@@ -9,6 +9,7 @@ import com.composables.icons.lucide.StarOff
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Search
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -153,6 +154,7 @@ internal fun BrandPickerBottomSheet(
             IronLogSheetSection(title = null) {
                 LazyColumn(
                     state = listState,
+                    contentPadding = PaddingValues(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()

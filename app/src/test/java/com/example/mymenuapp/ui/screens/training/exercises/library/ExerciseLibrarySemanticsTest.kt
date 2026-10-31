@@ -352,7 +352,7 @@ class ExerciseLibrarySemanticsTest {
         )
         compose.mainClock.advanceTimeBy(1_000)   // ModalBottomSheet-animationen
 
-        compose.onAllNodesWithContentDescription("Brand options")[0].performClick()
+        compose.onNodeWithContentDescription("More options for Cybex").performClick()
         compose.onNodeWithText("Edit exercise").performClick()
 
         assertEquals(listOf<Screen>(Screen.EditExercise(exerciseId = 5L)), routes)

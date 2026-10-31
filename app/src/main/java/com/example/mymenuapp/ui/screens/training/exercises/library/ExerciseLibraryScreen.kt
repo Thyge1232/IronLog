@@ -503,7 +503,7 @@ fun ExerciseLibraryScreen(
                         val isSelected = uiState.filterMuscle == muscle
                         val label = muscle.name
                             .replace("_", " ")
-                            .lowercase()
+                            .lowercase(Locale.ENGLISH)
                             .replaceFirstChar { it.uppercase(Locale.ENGLISH) }
                         IronLogSelectableRow(
                             selected = isSelected,

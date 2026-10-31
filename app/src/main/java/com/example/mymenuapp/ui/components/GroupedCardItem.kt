@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CornerSize
@@ -50,37 +51,48 @@ fun GroupedCardItem(
             override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
                 val ext = with(density) { 24.dp.toPx() }
                 val r = with(density) { CornerRadius(CardCornerRadius.toPx()) }
-                val top = if (isFirst) r else CornerRadius.Zero
-                val bottom = if (isLast) r else CornerRadius.Zero
-                return Outline.Rounded(RoundRect(
-                    0f, if (isFirst) 0f else -ext, size.width, if (isLast) size.height else size.height + ext,
-                    top, top, bottom, bottom
-                ))
+                return Outline.Rounded(
+                    RoundRect(
+                        left = 0f,
+                        top = if (isFirst) 0f else -ext,
+                        right = size.width,
+                        bottom = if (isLast) size.height else size.height + ext,
+                        cornerRadius = r
+                    )
+                )
             }
         }
     }
-    Surface(
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+    Box(
         modifier = modifier
             .padding(horizontal = ScreenPadding)
             .padding(bottom = if (isLast) 8.dp else 0.dp)
             .drawWithContent {
                 val bleed = 24.dp.toPx()
-                clipRect(-bleed, if (isFirst) -bleed else 0f, size.width + bleed, if (isLast) size.height + bleed else size.height) {
+                clipRect(
+                    left = -bleed,
+                    top = if (isFirst) -bleed else 0f,
+                    right = size.width + bleed,
+                    bottom = if (isLast) size.height + bleed else size.height
+                ) {
                     this@drawWithContent.drawContent()
                 }
             }
-            .shadow(CardShadowElevation, shadowShape, clip = false)
     ) {
-        Column {
-            content()
-            if (!isLast) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = ScreenPadding),
-                    thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+        Surface(
+            shape = shape,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.shadow(CardShadowElevation, shadowShape, clip = false)
+        ) {
+            Column {
+                content()
+                if (!isLast) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = ScreenPadding),
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
+                }
             }
         }
     }

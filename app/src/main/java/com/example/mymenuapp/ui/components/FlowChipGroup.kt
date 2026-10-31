@@ -24,7 +24,7 @@ internal fun <T> FlowChipGroup(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     maxVisibleRows: Int = Int.MAX_VALUE,
-    label: (T) -> String = { it.toString().replace("_", " ").lowercase().replaceFirstChar { c -> c.uppercase(Locale.ENGLISH) } }
+    label: (T) -> String = { it.toString().replace("_", " ").lowercase(Locale.ENGLISH).replaceFirstChar { c -> c.uppercase(Locale.ENGLISH) } }
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val effectiveMaxLines = if (expanded) Int.MAX_VALUE else maxVisibleRows
