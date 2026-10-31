@@ -11,7 +11,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R7:UI-010 | sandt nu | `TrainingProgramListScreen.kt:458-503` | statuspille top-aligned | S | | R6:UI-004b | n |
 | R7:UI-011 | sandt nu | `ProgramBuilderSheets.kt:317-322`, `CustomProgressionBottomSheet.kt:285-295` | "X of Y"; fade før scroll | S | | R6:UI-011b | n |
 | R7:DS-007 | delvist sandt (del 1-2; del 3 ejerkonflikt #72/#76) | `ExerciseNotesSheet.kt:276`, `ExerciseDetailSheet.kt:70,104` | onSurfaceVariant dato; onTertiaryContainer + \u00A0kg | S | | R6:UI-013b | n |
-| R7:DS-008 | sandt nu | `EmptyStates.kt:104-118`, `IronLogRows.kt:392-393` | IronLogPrimaryButton; 6.dp shape | S | | | n |
+| R7:DS-008 [LUKKET 2026-10-31 — be9f31ae] | sandt nu | `EmptyStates.kt:104-118`, `IronLogRows.kt:392-393` | IronLogPrimaryButton; 6.dp shape | S | | | n |
 | R7:DS-009 | delvist sandt (kun docs; kode rettet/#74) | `DESIGN.md`, `PROJEKTKORT.md` | docs-synk | S | | | n |
 | R7:A11Y-001 | [UMÅLT] | `LedgerRowView.kt:150-230` | mål bånd/ticks i begge temaer | S | | | j |
 | R8:UI-004 | sandt nu | `ProgramBuilderSheets.kt:165,596`, `CustomProgressionBottomSheet.kt:225,289` | fade før scroll ×4 | S | | | n |
@@ -24,7 +24,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R8:UI-015 | sandt nu | `ProgramBuilderSheets.kt:918-943` | fjern dubletlinje; "Back-offs" | S | | | n |
 | R8:UI-016 | sandt nu | `EditExerciseScreen.kt:313-325` | fade på LazyColumn | S | | | n |
 | R8:UI-017 | sandt nu | `SettingsScreen.kt:394`, `BackupScreen.kt:429`, `WorkoutSessionComponents.kt:178` | RestValuePicker fleksibel, backup-status | M | | | n |
-| R8:UI-018 | sandt nu | `EmptyStates.kt:104`, `IronLogTextField.kt:18-31` | label-container farve | S | R7:DS-008 (del) | | n |
+| R8:UI-018 [LUKKET 2026-10-31 — be9f31ae] | sandt nu | `EmptyStates.kt:104`, `IronLogTextField.kt:18-31` | label-container farve | S | R7:DS-008 (del) | | n |
 | R8:UI-019 | sandt nu | `CustomDateRangeSheet.kt:74,83,281,302` | keys, from≤to, onClickLabel | S | | | n |
 | R8:UI-020 | sandt nu | `AiExportScreen.kt:435-467` | IntrinsicSize.Min + fillMaxHeight | S | | | n |
 | R8:DS-001 | DESIGN.md-modstrid (kant) + [UMÅLT] flade-kontrast | `IronLogButtons.kt:60-64`, `DESIGN.md:276,309` | mål; ingen kant uden ejerbeslutning | S | R7:DS-001/002 (mørkt) | | j |
