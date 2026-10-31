@@ -532,17 +532,10 @@ fun ProgramPeriodizationSheet(
     onAdvance: () -> Unit = {},
     followsBlock: BlockSyncSummary? = null
 ) {
-    var selectedBlockType by remember(current.blockType) { mutableStateOf(current.blockType) }
-    var week by remember(current.weekInBlock) { mutableIntStateOf(current.weekInBlock) }
+    var selectedBlockType by remember(current.blockType, current.weekInBlock) { mutableStateOf(current.blockType) }
+    var week by remember(current.blockType, current.weekInBlock) { mutableIntStateOf(current.weekInBlock) }
     val haptic = LocalHapticFeedback.current
     var showClampMessage by remember { mutableStateOf(false) }
-    LaunchedEffect(selectedBlockType) {
-        val clamped = week.coerceIn(1, selectedBlockType.maxWeeks)
-        if (clamped != week) {
-            week = clamped
-            showClampMessage = true
-        }
-    }
     val changed = selectedBlockType != current.blockType || week != current.weekInBlock
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -584,6 +577,11 @@ fun ProgramPeriodizationSheet(
                 onSelectBlock = { block ->
                     haptic.perform(TouchRole.TICK)
                     selectedBlockType = block
+                    // Clamp i samme event, så knap og kort aldrig viser en uge over blokkens max.
+                    if (week > block.maxWeeks) {
+                        week = block.maxWeeks
+                        showClampMessage = true
+                    }
                 }
             )
             NowNextCard(
@@ -881,38 +879,6 @@ private fun PeriodizationDetail(
                     modifier = Modifier.weight(1f)
                 )
             }
-        }
-    }
-}
-
-@Composable
-internal fun PreviewRow(
-    label: String,
-    value: String,
-    isPrimary: Boolean
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (isPrimary) FontWeight(650) else FontWeight.Normal,
-            color = if (isPrimary) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
-        )
-
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = IronLogCompactShape
-        ) {
-            Text(
-                value,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-            )
         }
     }
 }
