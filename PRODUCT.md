@@ -22,12 +22,12 @@ Unlike generic fitness apps that force cloud lock-in, slow web views, and superf
   - Active rest timer countdowns with background recovery.
   - Mesocycle planning and volume landmark tracking (hard sets per muscle group per rotation).
   - Post-session fatigue/RPE surveys and historical strength analytics.
+  - AI Coach: clipboard/prompt-eksport og valideret JSON-patch-import (0 netværkskald).
 
 ## Capabilities and Constraints
-- **Platform:** Native Android (Jetpack Compose, Room SQLite, Hilt, Kotlin Coroutines/Flow).
-- **Offline-first:** All data resides in local SQLite; zero network dependency for core workout logging.
-- **Data Protection:** SAF JSON backup & restore; zero data loss on background app kills or accidental back gestures.
-- **Typography & Design System:** Industrial design system with strict type scale (`K13`), tabular figures (`tnum`) for all weights/reps, and high-contrast semantic palettes (`signalPalette`).
+- **Platform & Architecture:** Native Android (Jetpack Compose, Room SQLite, Hilt). Se [PROJEKTKORT.md](docs/arkitektur/PROJEKTKORT.md).
+- **Offline-first & Data Sovereignty:** Alt data bor i lokal SQLite; 0 netværkskald. SAF JSON backup & restore med pre-restore snapshot.
+- **Design System & Typography:** C1 Fundament, M3-roller, variabel Roboto Flex (`tnum`, `GRAD -25` i mørkt tema) og navngivne tokens. Se [DESIGN.md](DESIGN.md).
 
 ## Brand Commitments
 - **Aesthetic:** Clean, utilitarian industrial design. High contrast, sharp hierarchy, data-dense layouts without decorative clutter.
@@ -41,5 +41,5 @@ Unlike generic fitness apps that force cloud lock-in, slow web views, and superf
 
 ## Accessibility & Inclusion
 - Adherence to 48×48dp touch targets on primary interactive controls.
-- TalkBack content descriptions and semantic headings on analytical cards.
-- Support for system font scaling (`1.3f`) without text clipping or layout breaks.
+- TalkBack content descriptions og semantiske overskrifter på analytiske kort.
+- Support for system font scaling (`1.3f–2.0f`) med skaleringsuafhængige gulve (`ironLogScaleIndependentFloor`) uden tekstafskæring eller layoutfejl.
