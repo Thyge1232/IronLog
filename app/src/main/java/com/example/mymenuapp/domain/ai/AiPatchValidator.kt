@@ -154,6 +154,13 @@ object AiPatchValidator {
                         )
                         return@forEachIndexed
                     }
+                    if (newSets == slot.targetSets) {
+                        unresolvableErrors.add(
+                            "ADJUST_SETS for '${exercise.displayName()}' on '${day.name}' changes nothing: " +
+                                "the slot already prescribes $newSets sets."
+                        )
+                        return@forEachIndexed
+                    }
 
                     validatedActions.add(
                         ValidatedAiAction.AdjustSets(

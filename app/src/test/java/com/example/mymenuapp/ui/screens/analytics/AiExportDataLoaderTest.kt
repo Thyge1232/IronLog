@@ -428,4 +428,24 @@ class AiExportDataLoaderTest {
         // Consecutive rows in the unanchored part sit exactly one rotation apart.
         assertTrue(unanchored.sorted().zipWithNext().all { (a, b) -> b - a == 7 })
     }
+
+    // K3:DATA-11
+    @Test
+    fun `resolveNextSessionTarget keeps a DoubleProgression plan`() {
+        val dpSlot = slot(targetWeight = 80.0).copy(
+            progressionPreset = "DOUBLE_PROGRESSION",
+            progressionStrategyJson = """{"type":"DoubleProgression","minReps":8,"maxReps":12,"targetRpe":8.0,"smallestIncrementKg":2.5}"""
+        )
+        val display = resolveNextSessionTarget(
+            slot = dpSlot,
+            planned = null,
+            periodization = com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization(
+                blockType = com.example.mymenuapp.domain.BlockType.ACCUMULATION,
+                weekInBlock = 1
+            ),
+            jsonParser = Json { ignoreUnknownKeys = true }
+        )
+
+        assertEquals("Plan: 80 kg × 8–12 @ 8", display)
+    }
 }

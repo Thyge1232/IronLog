@@ -446,8 +446,10 @@ internal fun resolveNextSessionTarget(
     jsonParser: Json,
 ): String? {
     val preset = ProgressionPreset.fromStored(slot.progressionPreset)
-    val strategy = parseRpeAuto(slot.progressionStrategyJson, jsonParser)
+    val parsed = ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson, jsonParser)
+    val strategy = (parsed as? ProgressionStrategy.RpeAuto)
         ?.let { adjustStrategyForBlock(it, periodization, preset) }
+        ?: parsed
     return buildTargetDisplay(
         nextWeight = planned?.nextSessionTargetWeight,
         nextReps = planned?.nextSessionTargetReps,

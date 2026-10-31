@@ -505,14 +505,14 @@ class AiPatchValidatorTest {
         val patchRaw = AiPatchRaw(
             actions = listOf(
                 AiActionRaw(type = "ADJUST_SETS", exercise = "Bench Press", day = "Day 1 - Upper", targetSets = 0),
-                AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetWeightKg = 95.0)
+                AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetWeightKg = 97.5)
             )
         )
 
         val result = AiPatchValidator.validate(patchRaw, context)
 
         assertEquals(1, result.actions.size)
-        assertEquals(95.0, (result.actions.single() as ValidatedAiAction.AdjustTarget).newTargetWeight!!, 0.01)
+        assertEquals(97.5, (result.actions.single() as ValidatedAiAction.AdjustTarget).newTargetWeight!!, 0.01)
         assertEquals(1, result.unresolvableErrors.size)
     }
 
@@ -645,6 +645,26 @@ class AiPatchValidatorTest {
                     targetWeightKg = 95.0,
                     targetReps = 5,
                     targetRpe = 8.5f
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(0, result.actions.size)
+        assertTrue(result.unresolvableErrors.single().contains("changes nothing"))
+    }
+
+    // R8:LOGIC-021
+    @Test
+    fun `a set adjustment that changes nothing is rejected`() {
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_SETS",
+                    exercise = "JM Press Smith",
+                    day = "Day 1 - Upper",
+                    targetSets = 4
                 )
             )
         )
