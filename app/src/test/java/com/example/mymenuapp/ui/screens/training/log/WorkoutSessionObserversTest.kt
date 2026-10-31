@@ -58,6 +58,7 @@ class WorkoutSessionObserversTest {
 
     private fun settle() = testDispatcher.scheduler.runCurrent()
 
+    // K3:PERF-04
     @Test
     fun `a failed db action reloads only the days the pager shows`() {
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(UserPreferences(null, 0, false))

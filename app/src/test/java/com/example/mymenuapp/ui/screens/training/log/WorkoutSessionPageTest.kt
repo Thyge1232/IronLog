@@ -992,6 +992,7 @@ class WorkoutSessionPageTest {
         coVerify(exactly = 1) { loggingRepository.addSetToExerciseAndReturnId(100L, any()) }
     }
 
+    // K3:DATA-07
     @Test
     fun `a deleted set waits for the pending set toggle`() {
         observePages()
@@ -1013,6 +1014,7 @@ class WorkoutSessionPageTest {
         coVerify(exactly = 1) { loggingRepository.deleteSet(1000L) }
     }
 
+    // K3:DATA-07
     @Test
     fun `undo waits for the delete it undoes`() {
         observePages()
@@ -1053,6 +1055,7 @@ class WorkoutSessionPageTest {
         )
     }
 
+    // K3:CACHE-01
     @Test
     fun `a cleared record cache does not erase the session PR flag`() {
         observePages()
