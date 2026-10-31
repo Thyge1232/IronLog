@@ -3,7 +3,10 @@ package com.example.mymenuapp.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -251,21 +254,50 @@ internal fun IronLogGroupHeader(
 }
 
 // ─── MENU HEADER ───
-// Ikke-klikbar overskrift der navngiver menuens ophavsrække; widthIn(max) holder DropdownMenu-bredde.
+// Overskrift der navngiver menuens ophavsrække; med onClick fungerer den også som genvej til redigering.
 @Composable
-internal fun RowMenuHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight(650),
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier
-            .widthIn(max = 240.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .semantics { heading() }
-    )
+internal fun RowMenuHeader(title: String, onClick: (() -> Unit)? = null) {
+    if (onClick == null) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight(650),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .widthIn(max = 240.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .semantics { heading() }
+        )
+    } else {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 240.dp)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .semantics { heading() },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight(650),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Icon(
+                imageVector = Lucide.Pencil,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
 }
 
 /** 1 linje som standard, 2 når skriften er forstørret (fontScale >= 1,3). */

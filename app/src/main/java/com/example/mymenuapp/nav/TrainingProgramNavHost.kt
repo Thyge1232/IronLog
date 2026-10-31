@@ -76,6 +76,9 @@ fun TrainingProgramNavHost(
                 onCreateExercise = {
                     navController.navigate(Screen.EditExercise(exerciseId = -1L))
                 },
+                onEditExercise = { exerciseId ->
+                    navController.navigate(Screen.EditExercise(exerciseId = exerciseId))
+                },
                 onCreateProgram = {
                     // ProgramList både viser eksisterende programmer og tilbyder at oprette et nyt.
                     navController.navigate(Screen.ProgramList)
@@ -230,9 +233,11 @@ fun TrainingProgramNavHost(
                 exerciseId = route.exerciseId,
                 onBack = { navController.popBackStack() },
                 onSaved = { name ->
-                    navController.previousBackStackEntry
-                        ?.savedStateHandle
-                        ?.set("saved_exercise_name", name)
+                    if (route.exerciseId == -1L) {
+                        navController.previousBackStackEntry
+                            ?.savedStateHandle
+                            ?.set("saved_exercise_name", name)
+                    }
                     navController.popBackStack()
                 }
             )

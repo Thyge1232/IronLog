@@ -234,7 +234,7 @@ class VolumeCockpitUiStateTest {
                 }
             }
         }
-        compose.onNodeWithText("Showing 10 of 11 muscles · 1 hidden in Program Builder")
+        compose.onNodeWithText("Showing 9 of 10 muscles · 1 hidden in Program Builder")
             .assertIsDisplayed()
     }
 

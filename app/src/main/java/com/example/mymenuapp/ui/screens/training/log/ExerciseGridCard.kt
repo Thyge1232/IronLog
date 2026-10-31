@@ -106,6 +106,7 @@ fun ExerciseGridCard(
     isReadOnly: Boolean = false,
     setsEditable: Boolean = false,
     onFetchHistoryNotes: suspend (Long) -> List<Pair<String, String>> = { emptyList() },
+    onEditExercise: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var isDeleteMode by remember { mutableStateOf(false) }
@@ -292,15 +293,9 @@ fun ExerciseGridCard(
                     if (isExpanded) {
                         if (isReadOnly) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                presetLabel?.let { tag ->
-                                    Text(
-                                        text = tag,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (targetRx != null) {
+                                targetRx?.let {
+                                    RowInstruction(it)
+                                    if (presetLabel != null) {
                                         Text(
                                             text = " · ",
                                             style = MaterialTheme.typography.bodySmall,
@@ -308,37 +303,29 @@ fun ExerciseGridCard(
                                         )
                                     }
                                 }
-                                targetRx?.let { RowInstruction(it) }
+                                presetLabel?.let { tag ->
+                                    Text(
+                                        text = tag,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                }
                             }
                             nextSessionDisplay?.let { RowMeta(it) }
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (presetLabel != null || targetRx != null) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        presetLabel?.let { tag ->
-                                            Text(
-                                                text = tag,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (targetRx != null) {
-                                                Text(
-                                                    text = " · ",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                )
-                                            }
-                                        }
                                         targetRx?.let { rx ->
                                             Text(
                                                 text = rx,
                                                 style = rxStyle,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false)
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                             backoffSuffix?.let { suffix ->
                                                 Text(
@@ -349,6 +336,23 @@ fun ExerciseGridCard(
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }
+                                            if (presetLabel != null) {
+                                                Text(
+                                                    text = " · ",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        presetLabel?.let { tag ->
+                                            Text(
+                                                text = tag,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
                                         }
                                     }
                                 }
@@ -408,7 +412,11 @@ fun ExerciseGridCard(
                         IronLogOverflowMenu(
                             expanded = showRowMenu,
                             onDismissRequest = { showRowMenu = false },
-                            header = exerciseName
+                            header = exerciseName,
+                            onHeaderClick = {
+                                showRowMenu = false
+                                onEditExercise()
+                            }
                         ) {
                             DropdownMenuItem(
                                 text = { Text(if (item.exercise.notes.isNullOrBlank()) "Add notes" else "Edit notes") },

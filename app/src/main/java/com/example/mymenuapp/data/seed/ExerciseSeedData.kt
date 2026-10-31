@@ -756,7 +756,7 @@ object ExerciseSeedData {
     val farmerWalk = Exercise(
         id = 90L, name = "Farmer's Walk",
         primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.CORE),
-        secondaryMuscles = listOf(MuscleGroup.SHOULDERS, MuscleGroup.FOREARMS),
+        secondaryMuscles = listOf(MuscleGroup.SHOULDERS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
         preferredIncrementKg = 2.5f
@@ -777,22 +777,7 @@ object ExerciseSeedData {
         brand = null,
         preferredIncrementKg = 2.5f
     )
-    val wristCurl = Exercise(
-        id = 93L, name = "Wrist Curl",
-        primaryMuscles = listOf(MuscleGroup.FOREARMS),
-        secondaryMuscles = emptyList(),
-        equipment = EquipmentType.DUMBBELL,
-        brand = null,
-        preferredIncrementKg = 2.5f
-    )
-    val reverseWristCurl = Exercise(
-        id = 94L, name = "Reverse Wrist Curl",
-        primaryMuscles = listOf(MuscleGroup.FOREARMS),
-        secondaryMuscles = emptyList(),
-        equipment = EquipmentType.DUMBBELL,
-        brand = null,
-        preferredIncrementKg = 2.5f
-    )
+
 
     // ===================== CHEST (MACHINES EXPANSION) =====================
     val chestPressPrecor = Exercise(
@@ -1152,8 +1137,6 @@ object ExerciseSeedData {
         farmerWalk,
         shrugs,
         dumbbellShrug,
-        wristCurl,
-        reverseWristCurl,
         matrixmachineLateralRaise,
         hammerstengthmachineLateralRaise
 

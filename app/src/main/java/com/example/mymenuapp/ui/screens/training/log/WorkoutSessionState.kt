@@ -135,6 +135,7 @@ data class WorkoutPageState(
 @Immutable
 data class ScaffoldUiState(
     val hasActiveWorkout: Boolean = false,
+    val hasUncompletedWorkout: Boolean = false,
     val activeProgramPeriodization: ProgramPeriodization? = null,
     val isCurrentPageCompleted: Boolean = false,        // REVIEW-04: gate topbar "Edit Sets"
     val isEditingCompletedSession: Boolean = false,     // REVIEW-04: topbar menu-text + indicator
@@ -155,7 +156,7 @@ data class ScaffoldUiState(
     /** PSM-12 (A): no session-editing action while the report is up; asserted by JVM test. */
     val canEditSets: Boolean get() = isCurrentPageCompleted && !isSessionFinished
     val canDeleteWorkout: Boolean
-        get() = (hasActiveWorkout || isEditingCompletedSession) && !isSessionFinished
+        get() = (hasActiveWorkout || hasUncompletedWorkout || isEditingCompletedSession) && !isSessionFinished
 }
 
 @Immutable

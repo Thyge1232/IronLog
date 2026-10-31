@@ -72,7 +72,7 @@ private val TargetsMapSaver = listSaver<SnapshotStateMap<MuscleGroup, Int>, Stri
                 val parts = item.split(':')
                 if (parts.size == 2) {
                     try {
-                        put(MuscleGroup.valueOf(parts[0]), parts[1].toInt())
+                        runCatching { MuscleGroup.valueOf(parts[0]) }.getOrNull()?.let { put(it, parts[1].toInt()) }
                     } catch (_: Exception) {}
                 }
             }
@@ -88,7 +88,7 @@ private val VisibleMapSaver = listSaver<SnapshotStateMap<MuscleGroup, Boolean>, 
                 val parts = item.split(':')
                 if (parts.size == 2) {
                     try {
-                        put(MuscleGroup.valueOf(parts[0]), parts[1].toBoolean())
+                        runCatching { MuscleGroup.valueOf(parts[0]) }.getOrNull()?.let { put(it, parts[1].toBoolean()) }
                     } catch (_: Exception) {}
                 }
             }

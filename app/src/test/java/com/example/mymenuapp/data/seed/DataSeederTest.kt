@@ -143,7 +143,6 @@ class DataSeederTest {
         assertEquals(MuscleCategory.UPPER, MuscleGroup.SHOULDERS.toCategory())
         assertEquals(MuscleCategory.UPPER, MuscleGroup.BICEPS.toCategory())
         assertEquals(MuscleCategory.UPPER, MuscleGroup.TRICEPS.toCategory())
-        assertEquals(MuscleCategory.UPPER, MuscleGroup.FOREARMS.toCategory())
         assertEquals(MuscleCategory.LEGS, MuscleGroup.QUADS.toCategory())
         assertEquals(MuscleCategory.LEGS, MuscleGroup.HAMSTRINGS.toCategory())
         assertEquals(MuscleCategory.LEGS, MuscleGroup.GLUTES.toCategory())

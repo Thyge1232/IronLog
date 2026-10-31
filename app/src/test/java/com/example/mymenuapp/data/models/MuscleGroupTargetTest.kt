@@ -58,7 +58,7 @@ class MuscleGroupTargetTest {
     fun `the result never drops below two sets`() {
         // The floor is what stops a light week from printing a target of one or zero for a
         // small muscle — a number that reads as "skip it" rather than "do a little".
-        assertEquals(2, computeEffectiveTarget(MuscleGroup.FOREARMS, baseline = 4, volumeMultiplier = 0.1f))
+        assertEquals(2, computeEffectiveTarget(MuscleGroup.CALVES, baseline = 4, volumeMultiplier = 0.1f))
     }
 
     @Test

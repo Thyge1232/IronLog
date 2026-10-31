@@ -198,6 +198,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 hasActiveWorkout = page != null && page.workout != null &&
                     !page.workout.isCompleted && page.exercises.isNotEmpty() &&
                     !currentPageDate.isAfter(today),
+                hasUncompletedWorkout = page?.workout != null && !page.workout.isCompleted,
                 activeProgramPeriodization = periodization,
                 isCurrentPageCompleted = page?.workout?.isCompleted == true,
                 isEditingCompletedSession = editing,

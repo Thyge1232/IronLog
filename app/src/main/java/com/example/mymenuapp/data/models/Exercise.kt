@@ -39,8 +39,7 @@ fun Exercise.displayName(): String =
 @Serializable
 enum class MuscleGroup {
     CHEST, BACK, SHOULDERS, BICEPS, TRICEPS,
-    QUADS, HAMSTRINGS, GLUTES, CALVES, CORE,
-    FOREARMS
+    QUADS, HAMSTRINGS, GLUTES, CALVES, CORE
 }
 @Serializable
 enum class MuscleCategory { UPPER, LEGS, CORE }
@@ -49,7 +48,7 @@ fun MuscleGroup.toCategory(): MuscleCategory = when(this) {
     MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS,
     MuscleGroup.GLUTES, MuscleGroup.CALVES -> MuscleCategory.LEGS
     MuscleGroup.CHEST, MuscleGroup.BACK, MuscleGroup.SHOULDERS,
-    MuscleGroup.BICEPS, MuscleGroup.TRICEPS, MuscleGroup.FOREARMS -> MuscleCategory.UPPER
+    MuscleGroup.BICEPS, MuscleGroup.TRICEPS -> MuscleCategory.UPPER
     MuscleGroup.CORE -> MuscleCategory.CORE
 }
 @Serializable

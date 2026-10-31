@@ -890,17 +890,15 @@ class AiReportEngineTest {
             weekly = mapOf(
                 202632 to WeeklyVolumeData(
                     muscleVolumes = mapOf(MuscleGroup.CHEST to 8.0),
-                    secondaryVolumes = mapOf(MuscleGroup.FOREARMS to 1.5),
+                    secondaryVolumes = mapOf(MuscleGroup.TRICEPS to 1.5),
                     avgRpe = null
                 )
             ),
-            targets = mapOf(MuscleGroup.CHEST to 8, MuscleGroup.FOREARMS to 6)
+            targets = mapOf(MuscleGroup.CHEST to 8, MuscleGroup.TRICEPS to 6)
         )
 
-        // Forearms read "0.0 sets / target 6 (0%)" three weeks running beside "+1.5 sec", which
-        // invites a recommendation to add direct work for something already being trained.
         assertTrue(prompt.contains("Trained only as a secondary"))
-        assertTrue(prompt.contains("FOREARMS"))
+        assertTrue(prompt.contains("TRICEPS"))
         // A muscle that IS a primary must not be swept in.
         assertFalse(prompt.substringAfter("Trained only as a secondary").startsWith(" in this window, so 0% against a primary-only target: CHEST"))
     }

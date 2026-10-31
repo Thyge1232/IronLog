@@ -70,6 +70,7 @@ sealed interface EmptyWorkoutAction {
     data class ImportTemplate(val date: LocalDate) : EmptyWorkoutAction
     data class CopyHistory(val date: LocalDate) : EmptyWorkoutAction
     data class BuildScratch(val date: LocalDate) : EmptyWorkoutAction
+    data class DeleteWorkout(val date: LocalDate) : EmptyWorkoutAction
 }
 
 /** Fade over numpad-kanten: listen glider ud i baggrunden i stedet for et hårdt klip. */
@@ -99,7 +100,8 @@ fun WorkoutSessionScreen(
     setsEditable: Boolean = false,
     expandedStates: SnapshotStateMap<String, Boolean>,
     onGoToToday: () -> Unit = {},
-    onFetchHistoryNotes: (suspend (Long) -> List<Pair<String, String>>)? = null
+    onFetchHistoryNotes: (suspend (Long) -> List<Pair<String, String>>)? = null,
+    onEditExercise: (Long) -> Unit = {}
 ) {
     val haptic = LocalHapticFeedback.current
     BackHandler(enabled = !isToday) { onGoToToday() }
@@ -324,7 +326,8 @@ fun WorkoutSessionScreen(
                                 isDragging = isDragging,
                                 isReadOnly = isReadOnly,
                                 setsEditable = setsEditable,
-                                onFetchHistoryNotes = { exId -> onFetchHistoryNotes?.invoke(exId) ?: emptyList() }
+                                onFetchHistoryNotes = { exId -> onFetchHistoryNotes?.invoke(exId) ?: emptyList() },
+                                onEditExercise = { onEditExercise(currentItem.exercise.exerciseId) }
                             )
                         }
                     }
@@ -367,6 +370,7 @@ private fun EmptyWorkoutContent(
         links = buildList {
             add(EmptyStateLink("Copy from history") { onAction(EmptyWorkoutAction.CopyHistory(date)) })
             add(EmptyStateLink("Import template") { onAction(EmptyWorkoutAction.ImportTemplate(date)) })
+            add(EmptyStateLink("Delete workout") { onAction(EmptyWorkoutAction.DeleteWorkout(date)) })
             if (!isToday) add(EmptyStateLink("Jump to today", onGoToToday))
         }
     )

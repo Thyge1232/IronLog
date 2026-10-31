@@ -70,6 +70,7 @@ fun WorkoutCalendarScreen(
     onNavigateToBackup: () -> Unit = {},
     /** Pickerens "Create new exercise" går til øvelseseditoren med id -1, som biblioteket gør. */
     onCreateExercise: () -> Unit = {},
+    onEditExercise: (Long) -> Unit = {},
     /** Mirrors the settled page date into the caller's saved state for library returns. */
     onCurrentDateChanged: (LocalDate) -> Unit = {},
     /** Tom-tilstanden uden program peger her hen: programbyggeren med nyt program. */
@@ -595,6 +596,10 @@ fun WorkoutCalendarScreen(
                                 viewModel.loadExercisesForPicker()
                                 showExercisePicker = true
                             }
+
+                            is EmptyWorkoutAction.DeleteWorkout -> {
+                                discardPartialDate = action.date.toEpochDay()
+                            }
                         }
                     },
                     onLogSet = { setId, isCompleted, date ->
@@ -626,7 +631,8 @@ fun WorkoutCalendarScreen(
                     onFetchHistoryNotes = { exId, pageDate ->
                         viewModel.getPreviousNotesForExercise(exId, pageDate)
                     },
-                    onSetExerciseRestSeconds = viewModel::setExerciseRestSeconds
+                    onSetExerciseRestSeconds = viewModel::setExerciseRestSeconds,
+                    onEditExercise = onEditExercise
                 )
             }
         }

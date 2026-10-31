@@ -32,7 +32,6 @@ fun getDefaultTarget(muscle: MuscleGroup): Int = when (muscle) {
     MuscleGroup.CHEST, MuscleGroup.QUADS, MuscleGroup.HAMSTRINGS, MuscleGroup.SHOULDERS -> 8
     MuscleGroup.GLUTES, MuscleGroup.BICEPS, MuscleGroup.TRICEPS -> 6
     MuscleGroup.CALVES, MuscleGroup.CORE -> 5
-    MuscleGroup.FOREARMS -> 4
 }
 
 /**

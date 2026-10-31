@@ -21,6 +21,7 @@ internal fun IronLogOverflowMenu(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     header: String? = null,
+    onHeaderClick: (() -> Unit)? = null,
     offset: DpOffset = DpOffset(0.dp, 0.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -39,7 +40,7 @@ internal fun IronLogOverflowMenu(
         border = if (isDark) null else MenuBorder
     ) {
         if (header != null) {
-            RowMenuHeader(header)
+            RowMenuHeader(header, onClick = onHeaderClick)
             HorizontalDivider()
         }
         content()

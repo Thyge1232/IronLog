@@ -107,6 +107,7 @@ fun WorkoutCalendarContent(
     onCreateProgram: () -> Unit = {},
     onFinishPartial: (LocalDate) -> Unit = {},
     onDiscardPartial: (LocalDate) -> Unit = {},
+    onEditExercise: (Long) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val partialDates = remember(pageCache, today) { partialDates(pageCache, today) }
@@ -240,7 +241,8 @@ fun WorkoutCalendarContent(
                         onGoToToday = onGoToToday,
                         onFetchHistoryNotes = { exId -> onFetchHistoryNotes(exId, pageDate) },
                         onSetExerciseRestSeconds = onSetExerciseRestSeconds,
-                        exerciseRestSeconds = exerciseRestSeconds
+                        exerciseRestSeconds = exerciseRestSeconds,
+                        onEditExercise = onEditExercise
                     )
                 }
             }
