@@ -7,6 +7,7 @@ import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
@@ -163,8 +164,7 @@ internal fun calculateLoadSuggestion(
     if (baselineE1RM <= 0.0) return null
     val targetReps = if (planned.targetReps > 0) planned.targetReps else 8
     val targetRpe = planned.targetRpe ?: 8.0f
-    val increment =
-        (parsedStrategy as? ProgressionStrategy.RpeAuto)?.smallestIncrementKg ?: 2.5f
+    val increment = ProgressionStrategyParser.smallestIncrementKg(parsedStrategy) ?: 2.5f
     val suggestedRaw = OneRMCalculator.estimateLoad(baselineE1RM, targetReps, targetRpe)
     return ProgressionEngine.floorToIncrement(suggestedRaw, increment)
 }

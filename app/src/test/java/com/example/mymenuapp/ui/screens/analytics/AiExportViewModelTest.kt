@@ -743,7 +743,8 @@ class AiExportViewModelTest {
         targetSets = 3,
         targetReps = 5,
         targetWeight = 90.0,
-        targetRpe = 7.0f
+        targetRpe = 7.0f,
+        progressionPreset = "CUSTOM"
     )
     private val openPlannedExercise = PlannedExercise(
         id = 11L,
@@ -1417,6 +1418,28 @@ class AiExportViewModelTest {
         ) as ProgressionStrategy.RpeAuto
         assertEquals(6, rowStrategy.targetReps)
         assertEquals(8.0f, rowStrategy.targetRpe, 0.001f)
+    }
+
+    // K3:DATA-10
+    @Test
+    fun `an adjust target rewrites a legacy strategy json too`() {
+        val legacyJson = """{"targetRpe":7.0,"targetReps":5,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":0,"smallestIncrementKg":2.5}"""
+        val strategySlot = slot.copy(progressionStrategyJson = legacyJson)
+        val strategyRow = openPlannedExercise.copy(progressionStrategyJson = legacyJson)
+        stubProgramWithSlot(strategySlot)
+        coEvery { programDao.getSlotById(21L) } returns strategySlot
+        coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns listOf(strategyRow)
+
+        parseAndApplyAdjustTarget()
+
+        val updatedSlot = io.mockk.slot<ExerciseSlot>()
+        coVerify { programDao.updateSlot(capture(updatedSlot)) }
+        val slotStrategy = Json.decodeFromString<ProgressionStrategy>(
+            updatedSlot.captured.progressionStrategyJson!!
+        ) as ProgressionStrategy.RpeAuto
+        assertEquals(6, slotStrategy.targetReps)
+        assertEquals(8.0f, slotStrategy.targetRpe, 0.001f)
     }
 
     // R7:LOGIC-015 / R8:LOGIC-011

@@ -14,6 +14,7 @@ import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.displayName
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.TimeSource
 import java.time.Instant
 import java.time.ZoneId
@@ -817,10 +818,7 @@ class AiExportViewModel @Inject constructor(
     /** Keeps an RpeAuto strategy's embedded reps/RPE in step with the columns the AI rewrote. */
     private fun syncStrategyJson(json: String?, reps: Int?, rpe: Float?): String? {
         if (json.isNullOrBlank() || (reps == null && rpe == null)) return json
-        val strategy = runCatching { strategyJson.decodeFromString<ProgressionStrategy>(json) }
-            .getOrNull()
-            ?: runCatching { strategyJson.decodeFromString<ProgressionStrategy.RpeAuto>(json) }
-                .getOrNull()
+        val strategy = ProgressionStrategyParser.parseOrNull(json, strategyJson)
         val rpeAuto = strategy as? ProgressionStrategy.RpeAuto ?: return json
         return strategyJson.encodeToString(
             ProgressionStrategy.serializer(),

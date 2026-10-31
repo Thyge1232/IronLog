@@ -13,6 +13,7 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.SetMetricsCalculator
 import com.example.mymenuapp.domain.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
@@ -217,9 +218,7 @@ class LoggingRepository @Inject constructor(
                         val ex = relation.exercise
 
                         // 1. Parse progression strategy
-                        val strategy = ex.progressionStrategyJson?.takeIf { it.isNotBlank() }?.let { json ->
-                            runCatching { jsonParser.decodeFromString<ProgressionStrategy>(json) }.getOrNull()
-                        }
+                        val strategy = ProgressionStrategyParser.parseOrNull(ex.progressionStrategyJson)
 
                         // Discriminator: Er det en backoff-øvelse eller straight-set?
                         val hasBackoffStrategy = ProgressionEngine.producesBackoffs(strategy)
@@ -428,9 +427,7 @@ class LoggingRepository @Inject constructor(
                 val parsedStrategies: Map<String, ProgressionStrategy?> = slots
                     .mapNotNull { it.progressionStrategyJson?.takeIf { j -> j.isNotBlank() } }
                     .distinct()
-                    .associateWith { json ->
-                        runCatching { jsonParser.decodeFromString<ProgressionStrategy>(json) }.getOrNull()
-                    }
+                    .associateWith { json -> ProgressionStrategyParser.parseOrNull(json) }
 
                 val existingWorkout = workoutDao.getWorkoutByDate(date)
                 // A day holding only a weigh-in has no exercises: it is not a session to protect.

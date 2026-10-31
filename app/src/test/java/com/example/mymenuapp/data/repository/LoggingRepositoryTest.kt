@@ -286,6 +286,28 @@ class LoggingRepositoryTest {
         assertEquals(105.0, copied.exercise.targetWeight!!, 0.001)
     }
 
+    // K3:DATA-10
+    @Test
+    fun `a copied session with a legacy strategy still copies one top set`() = runTest {
+        val legacy = """{"targetRpe":7.5,"targetReps":6,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        val copied = copiedExercise(
+            plannedExercise(
+                nextSessionTargetWeight = 105.0,
+                nextSessionTargetReps = 6,
+                nextSessionTargetRpe = 7.5f,
+                progressionStrategyJson = legacy
+            ),
+            listOf(
+                manualSet(setNumber = 1, weight = 100.0, reps = 5, rpe = 8f),
+                manualSet(setNumber = 2, weight = 85.0, reps = 5, rpe = 8f)
+            )
+        )
+
+        assertEquals(1, copied.sets.size)
+        assertEquals(105.0, copied.sets.first().weight, 0.001)
+    }
+
     @Test
     fun `without a strategy the sets are copied verbatim and the anchor follows them`() = runTest {
         // This branch never touches baseWeight — it repeats what was lifted. Deriving the anchor
@@ -855,6 +877,19 @@ class LoggingRepositoryTest {
         )
         val (exercise, sets) = importSlot(
             templateSlot(cellWeight = 100.0, targetSets = 3, strategyJson = strategyJson)
+        )
+
+        assertEquals(1, sets.size)
+        assertEquals(3, exercise.targetSets)
+    }
+
+    // K3:DATA-10
+    @Test
+    fun `a legacy slot strategy still imports one top set`() = runTest {
+        val legacy = """{"targetRpe":8.0,"targetReps":8,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        val (exercise, sets) = importSlot(
+            templateSlot(cellWeight = 100.0, targetSets = 3, strategyJson = legacy)
         )
 
         assertEquals(1, sets.size)

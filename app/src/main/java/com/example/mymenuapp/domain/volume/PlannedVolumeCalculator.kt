@@ -5,41 +5,20 @@ import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.applyWeekConfig
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.modules.SerializersModule
-import kotlinx.serialization.modules.polymorphic
-import kotlinx.serialization.modules.subclass
 import java.util.concurrent.ConcurrentHashMap
 
 /** Ren funktion: inputs + rå baselines + valgt uge → ledger; alle ikke-skjulte muskler får en række.
  * Kreditering (D5): primære muskler, fuldt sæt, heltal; tom liste → CORE. Parse-cache kun på JSON. */
 object PlannedVolumeCalculator {
 
-    // Spejl af DatabaseModule's @Named("ironlog_json") — det polymorfe modul er det der lader en
-    // gemt strategi afkode tilbage til RpeAuto overhovedet (samme degradation som AnalyticsRepository).
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-        encodeDefaults = true
-        serializersModule = SerializersModule {
-            polymorphic(ProgressionStrategy::class) {
-                subclass(ProgressionStrategy.RpeAuto::class, ProgressionStrategy.RpeAuto.serializer())
-                subclass(
-                    ProgressionStrategy.DoubleProgression::class,
-                    ProgressionStrategy.DoubleProgression.serializer()
-                )
-            }
-        }
-    }
-
     private val parseCache = ConcurrentHashMap<String, ProgressionStrategy>()
 
     private fun parseStrategy(raw: String?): ProgressionStrategy? =
         raw?.takeIf { it.isNotBlank() }?.let {
-            parseCache[it] ?: runCatching {
-                json.decodeFromString<ProgressionStrategy>(it)
-            }.getOrNull()?.also { s -> parseCache[it] = s }
+            parseCache[it] ?: ProgressionStrategyParser.parseOrNull(it)
+                ?.also { s -> parseCache[it] = s }
         }
 
     fun computeLedger(
@@ -121,7 +100,7 @@ object PlannedVolumeCalculator {
             // Strategien er autoritet på target-RPE hvor én findes, matcher AiReportEngine;
             // slot.rpe er plain-slot-tilfældet. En uparsebar RPE tæller, som en manglende
             // gør på et logget sæt: fravær af et tal er ikke bevis på let arbejde.
-            val topRpe = (strategy as? ProgressionStrategy.RpeAuto)?.targetRpe
+            val topRpe = ProgressionStrategyParser.targetRpe(strategy)
                 ?: slot.rpe.toFloatOrNull()
                 ?: HardSetConstants.RPE_THRESHOLD
             val topCounts = topRpe >= HardSetConstants.RPE_THRESHOLD

@@ -25,7 +25,7 @@ object BlockWeekSync {
             targetRpe = config.baseRpe,
             backoffPercentage = config.backoffPercent,
             backoffSetCount = config.backoffSets,
-            smallestIncrementKg = (previous as? ProgressionStrategy.RpeAuto)?.smallestIncrementKg
+            smallestIncrementKg = ProgressionStrategyParser.smallestIncrementKg(previous)
                 ?: DEFAULT_INCREMENT_KG
         )
         val sets = when {
@@ -45,13 +45,7 @@ object BlockWeekSync {
     }
 
     private fun parse(raw: String?, json: Json): ProgressionStrategy? =
-        raw?.takeIf { it.isNotBlank() }?.let { value ->
-            runCatching { json.decodeFromString<ProgressionStrategy>(value) }
-                .getOrElse {
-                    runCatching { json.decodeFromString<ProgressionStrategy.RpeAuto>(value) }
-                        .getOrNull()
-                }
-        }
+        ProgressionStrategyParser.parseOrNull(raw, json)
 
     private const val DEFAULT_INCREMENT_KG = 2.5f
 }

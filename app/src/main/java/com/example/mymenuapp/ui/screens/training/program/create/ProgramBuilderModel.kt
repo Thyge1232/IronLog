@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import android.util.Log
 import androidx.compose.runtime.Immutable
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.models.Exercise
@@ -10,6 +9,7 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.volume.DayInput
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
 import com.example.mymenuapp.domain.volume.SlotInput
@@ -186,8 +186,8 @@ internal fun hasContent(days: List<WorkoutDayDraft>): Boolean = days.any { it.ex
 internal fun evaluateCanSave(name: String, days: List<WorkoutDayDraft> = emptyList()): Boolean =
     name.isNotBlank() || hasContent(days)
 
-internal fun parseStrategy(json: Json, raw: String?): ProgressionStrategy? = raw
-    ?.let { runCatching { json.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
+internal fun parseStrategy(json: Json, raw: String?): ProgressionStrategy? =
+    ProgressionStrategyParser.parseOrNull(raw, json)
 
 /** Keeps the Sets column and the strategy in step: one top set under back-offs, the total they produced when they go. */
 internal fun ExerciseSlotDraft.withSetsFromStrategy(
@@ -210,19 +210,14 @@ internal fun ExerciseSlotDraft.withSetsFromStrategy(
 
 internal fun syncCustomStrategyJson(json: Json, draft: ExerciseSlotDraft): String? {
     val currentJson = draft.progressionStrategyJson ?: return null
-    return try {
-        val strategy =
-            json.decodeFromString<ProgressionStrategy>(currentJson) as? ProgressionStrategy.RpeAuto
-                ?: return currentJson
-        val syncedStrategy = strategy.copy(
-            targetReps = draft.reps.toIntOrNull() ?: strategy.targetReps,
-            targetRpe = draft.rpe.toFloatOrNull() ?: strategy.targetRpe
-        )
-        json.encodeToString(ProgressionStrategy.serializer(), syncedStrategy)
-    } catch (e: Exception) {
-        Log.e("IronLog", "Failed to sync custom strategy JSON.", e)
-        currentJson
-    }
+    val strategy =
+        ProgressionStrategyParser.parseOrNull(currentJson, json) as? ProgressionStrategy.RpeAuto
+            ?: return currentJson
+    val syncedStrategy = strategy.copy(
+        targetReps = draft.reps.toIntOrNull() ?: strategy.targetReps,
+        targetRpe = draft.rpe.toFloatOrNull() ?: strategy.targetRpe
+    )
+    return json.encodeToString(ProgressionStrategy.serializer(), syncedStrategy)
 }
 
 internal fun generateProgressionJson(
@@ -269,9 +264,7 @@ internal fun ExerciseSlotDraft.toExerciseSlot(
     val strategyRpe: Float?
     val strategyReps: Int?
     if (!jsonToSave.isNullOrEmpty()) {
-        val strategy = parseStrategy(json, jsonToSave) ?: runCatching {
-            json.decodeFromString<ProgressionStrategy.RpeAuto>(jsonToSave)
-        }.getOrNull()
+        val strategy = parseStrategy(json, jsonToSave)
         strategyRpe = when (strategy) {
             is ProgressionStrategy.RpeAuto -> strategy.targetRpe
             is ProgressionStrategy.DoubleProgression -> strategy.targetRpe

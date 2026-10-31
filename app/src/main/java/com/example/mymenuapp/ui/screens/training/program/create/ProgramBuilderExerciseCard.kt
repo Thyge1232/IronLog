@@ -45,6 +45,7 @@ import com.composables.icons.lucide.NotebookPen
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
@@ -116,8 +117,7 @@ internal fun ExerciseSlotCard(
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
 
     val backoffStrategy = remember(slot.progressionStrategyJson) {
-        slot.progressionStrategyJson
-            ?.let { runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
+        ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson)
             ?.takeIf { ProgressionEngine.producesBackoffs(it) } as? ProgressionStrategy.RpeAuto
     }
     val backoffCount = remember(backoffStrategy, slot.weight, slot.rpe) {
@@ -137,8 +137,7 @@ internal fun ExerciseSlotCard(
     }
 
     val doubleProgression = remember(slot.progressionStrategyJson) {
-        slot.progressionStrategyJson
-            ?.let { runCatching { jsonParser.decodeFromString<ProgressionStrategy>(it) }.getOrNull() }
+        ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson)
             as? ProgressionStrategy.DoubleProgression
     }
     val doubleMinReps = doubleProgression?.minReps ?: slot.reps.toIntOrNull() ?: 8

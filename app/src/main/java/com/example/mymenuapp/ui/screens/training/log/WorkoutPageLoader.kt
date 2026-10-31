@@ -12,6 +12,7 @@ import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import kotlinx.collections.immutable.persistentListOf
@@ -20,7 +21,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Named
@@ -49,7 +49,6 @@ class DefaultWorkoutPageLoader @Inject constructor(
     private val loggingRepository: LoggingRepository,
     private val exerciseRepository: ExerciseRepository,
     private val workoutRepository: WorkoutRepository,
-    @Named("ironlog_json") private val jsonParser: Json,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
 ) : WorkoutPageLoader {
@@ -219,19 +218,12 @@ class DefaultWorkoutPageLoader @Inject constructor(
         )
     }
 
-    /** Parsed once per JSON string. The second decode is not redundant: pre-sealed rows hold a
-     *  bare `RpeAuto` that the polymorphic decoder rejects. */
+    /** Parsed once per JSON string; the shared parser owns the legacy fallback. */
     private fun parseStrategy(strategyJson: String?): ProgressionStrategy? {
         val json = strategyJson?.takeIf { it.isNotBlank() } ?: return null
         caches.parsedStrategy(json)?.let { return it }
-        val parsed = runCatching {
-            jsonParser.decodeFromString<ProgressionStrategy>(json)
-        }.getOrElse {
-            runCatching {
-                jsonParser.decodeFromString<ProgressionStrategy.RpeAuto>(json) as ProgressionStrategy
-            }.getOrNull()
-        }
-        return parsed?.also { caches.putParsedStrategy(json, it) }
+        return ProgressionStrategyParser.parseOrNull(json)
+            ?.also { caches.putParsedStrategy(json, it) }
     }
 
     /** Adds the greyed-out back-off rows the strategy wants, without ever removing a logged one. */
