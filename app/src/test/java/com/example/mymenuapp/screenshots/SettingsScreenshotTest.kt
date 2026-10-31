@@ -91,6 +91,14 @@ class SettingsScreenshotTest {
     }
 
     @Test
+    fun `default rest displays formatted time and change label`() {
+        setContent(dark = false)
+
+        compose.onNodeWithText("2:00").assertExists()
+        compose.onNodeWithText(" · Change").assertExists()
+    }
+
+    @Test
     fun `the rest-timer switches are toggled by their whole row`() {
         setContent(dark = false)
 

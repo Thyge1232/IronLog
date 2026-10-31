@@ -25,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -105,19 +104,17 @@ internal fun AiExportExercisePickerSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(
-                        onClick = { if (activeLoggedCount > 0) onSelectActive() },
-                        modifier = Modifier
-                            .heightIn(min = SecondaryActionHeight)
-                            .alpha(if (activeLoggedCount > 0) 1f else 0.4f),
+                        onClick = onSelectActive,
+                        enabled = activeLoggedCount > 0,
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight),
                         contentPadding = PaddingValues(horizontal = 8.dp)
                     ) {
                         Text("Select logged ($activeLoggedCount)", style = MaterialTheme.typography.labelLarge)
                     }
                     TextButton(
-                        onClick = { if (selectedCount > 0) confirmClearAll = true },
-                        modifier = Modifier
-                            .heightIn(min = SecondaryActionHeight)
-                            .alpha(if (selectedCount > 0) 1f else 0.4f),
+                        onClick = { confirmClearAll = true },
+                        enabled = selectedCount > 0,
+                        modifier = Modifier.heightIn(min = SecondaryActionHeight),
                         contentPadding = PaddingValues(horizontal = 8.dp),
                         colors = ButtonDefaults.textButtonColors(
                             contentColor = MaterialTheme.colorScheme.error

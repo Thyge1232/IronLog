@@ -96,12 +96,12 @@ internal fun FullPromptSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f, fill = false)
-                    .verticalScroll(scrollState)
                     .scrollAwareFadeEdgesVertical(
                         color = SheetSectionContainer,
                         canScrollUp = scrollState.canScrollBackward,
                         canScrollDown = scrollState.canScrollForward
                     )
+                    .verticalScroll(scrollState)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {

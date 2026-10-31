@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.analytics
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -103,6 +104,50 @@ class AiExportExercisePickerSheetTest {
         setSheet()
 
         compose.onNodeWithText("Shown in the Strength Trend section").assertIsDisplayed()
+    }
+
+    @Test
+    fun `clear all is disabled when nothing is selected`() {
+        val emptyState = state.copy(
+            config = state.config.copy(strengthTrendExerciseIds = emptySet())
+        )
+        compose.setContent {
+            IronLogTheme {
+                AiExportExercisePickerSheet(
+                    uiState = emptyState,
+                    onSearch = {},
+                    onToggle = { _, _ -> },
+                    onSelectActive = {},
+                    onClearAll = {},
+                    onDismiss = {},
+                    snackbarHostState = remember { SnackbarHostState() }
+                )
+            }
+        }
+        compose.onNodeWithText("Clear all").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `select logged is disabled when no exercises have sessions`() {
+        val noLoggedState = state.copy(
+            availableExercises = listOf(
+                ExerciseOption(id = 1L, name = "Bench Press", sessionCount = 0, equipment = "BARBELL")
+            )
+        )
+        compose.setContent {
+            IronLogTheme {
+                AiExportExercisePickerSheet(
+                    uiState = noLoggedState,
+                    onSearch = {},
+                    onToggle = { _, _ -> },
+                    onSelectActive = {},
+                    onClearAll = {},
+                    onDismiss = {},
+                    snackbarHostState = remember { SnackbarHostState() }
+                )
+            }
+        }
+        compose.onNodeWithText("Select logged (0)").assertIsNotEnabled()
     }
 
     @Test
