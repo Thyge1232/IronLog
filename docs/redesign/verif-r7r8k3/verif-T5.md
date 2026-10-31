@@ -14,7 +14,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R7:UX-002 [LUKKET 2026-10-31 — ea36e343] | sandt nu | `AiExportScreen.kt:542` | slank PromptExportBar | M | | | j |
 | R7:UX-003 [LUKKET 2026-10-31 — 7f0504a9] | sandt nu | `PostSessionFlashScreen.kt:306` | scroll-fade | S | | | n |
 | R7:UX-004 | ejerkonflikt #66/#76 | `ExerciseGridCard.kt:195-215` | ingen | – | | | n |
-| R7:UX-005 [DELVIST LUKKET 2026-10-31 — 7f0504a9: Advance week early; CoachCta på tom Progress → U5] | sandt nu | `PostSessionFlashScreen.kt:183,564`, `ProgressScreen.kt:180` | "Advance week early"; CoachCta på tom Progress | M | | R5:UX-029-a | n |
+| R7:UX-005 [LUKKET 2026-10-31 — 7f0504a9 + 0776ff0b] | sandt nu | `PostSessionFlashScreen.kt:183,564`, `ProgressScreen.kt:180` | "Advance week early"; CoachCta på tom Progress | M | | R5:UX-029-a | n |
 | R7:DS-001 [LUKKET 2026-10-31 — 232f376b] | delvist sandt (knapper; track bruger outline) | `ScaffoldBars.kt:200-286`, `IronLogButtons.kt:60-64` | distinkt knapflade + symmetrisk form | S | | | j |
 | R7:DS-002 [LUKKET 2026-10-31 — be9f31ae] | sandt nu | `IronLogConfirmDialog.kt:77,95` | dismiss via Tertiary; ensret fejlfarve | S | | R5:DS-007 | j |
 | R7:DS-003 [LUKKET 2026-10-31 — be9f31ae + 7f0504a9] | sandt nu | `IronLogButtons.kt:153`, `PostSessionFlashScreen.kt:550` | ControlBorderStroke default; fjern primary.copy(0.5f) | S | | | j |
@@ -22,7 +22,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R7:DS-005 [LUKKET 2026-10-31 — be9f31ae] | sandt nu | `IndustrialStepper.kt:138,251`, `Theme.kt:343` | PressedStateAlpha ned | S | | | j |
 | R7:DS-006 [LUKKET 2026-10-31 — 02eabd0d] | falsk præmis (#20/#83; DESIGN.md:286 forældet) | `WorkoutSetRowComponents.kt:80,113` | ret DESIGN.md:286 | S | | R6:A11Y-006b | n |
 | R7:A11Y-002 | falsk præmis (M3 48dp touch-target) | `WorkoutSessionComponents.kt:178`, `ExerciseNotesSheet.kt:162` | ingen | – | | | n |
-| R7:A11Y-003 [DELVIST LUKKET 2026-10-31 — 232f376b + f6bea9ea: WorkoutSetRowComponents, CopyHistoryBottomSheet; ProgressScreen → U5] | delvist sandt (SegmentedGridCell har Radio) | `WorkoutSetRowComponents.kt:490`, `CopyHistoryBottomSheet.kt:211`, `ProgressScreen.kt:380,419` | sætnummer i semantik; fjern dobbelt-fokus; heading() | S | | | n |
+| R7:A11Y-003 [LUKKET 2026-10-31 — 232f376b + f6bea9ea + 0776ff0b] | delvist sandt (SegmentedGridCell har Radio) | `WorkoutSetRowComponents.kt:490`, `CopyHistoryBottomSheet.kt:211`, `ProgressScreen.kt:380,419` | sætnummer i semantik; fjern dobbelt-fokus; heading() | S | | | n |
 | R8:UI-001 [LUKKET 2026-10-31 — 7f0504a9] | sandt nu | `PostSessionFlashScreen.kt:660-698` | NextSessionCard i 2 rækker | S | | IL-139 | j |
 | R8:UI-002 [LUKKET 2026-10-31 — ea36e343] | sandt nu | = R7:UI-001 | | S | R7:UI-001 | | j |
 | R8:UI-003 [LUKKET 2026-10-31 — 232f376b] | sandt nu | = R7:UI-002 | | S | R7:UI-002 | | j |
@@ -40,4 +40,4 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R8:DS-007 [LUKKET 2026-10-31 — 02eabd0d] | falsk præmis | = R7:DS-006 | | – | R7:DS-006 | | n |
 | R8:DS-008 [LUKKET 2026-10-31 — 02eabd0d] | sandt nu (docs) | `DESIGN.md:290` | ret DESIGN.md:290 | S | | | n |
 | K3:BUG-08 [LUKKET 2026-10-31 — be9f31ae + 44df2ecd] | sandt nu | `ProgramBuilderGridAndSheets.kt:171`, `IronLogButtons.kt:82,151` | height → heightIn | S | | | j |
-| K3:BUG-09 [DELVIST LUKKET 2026-10-31 — 232f376b: DateStrip + CustomNumpad; ProgressScreen → U5] | sandt nu | `DateStrip.kt:139,149`, `ProgressScreen.kt:616,643`, `CustomNumpad.kt:359,377` | TextAutoSize + heightIn/widthIn | M | | | j |
+| K3:BUG-09 [LUKKET 2026-10-31 — 232f376b + 0776ff0b] | sandt nu | `DateStrip.kt:139,149`, `ProgressScreen.kt:616,643`, `CustomNumpad.kt:359,377` | TextAutoSize + heightIn/widthIn | M | | | j |

@@ -24,5 +24,5 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R8:LOGIC-015 [LUKKET 2026-10-31 — 2eecbfb8 + f6bea9ea] | sandt nu | `EditExerciseScreen.kt:119-130`, `ExerciseLibraryViewModel.kt:232` | naviger straks tilbage ved slet; consumeError; ryd _selectedIds | S | K3:BUG-10 | R5:LOGIC-009/032, R6:UX-005a |
 | R8:LOGIC-019 | ejerkonflikt #86g | `AnalyticsViewModel.kt:346-348` | ingen | – | | #86g |
 | R8:LOGIC-020 [LUKKET 2026-10-31 — 2eecbfb8] | sandt nu | `AnalyticsViewModel.kt:501,618-623` | nulstil/combine periodeflows før isLoading=false | M | | |
-| R8:UX-009 | sandt nu | `LogBodyweightSheet.kt:145-151,185-189` | numerisk indtastning + DatePicker | M | | R5:A11Y-011 |
+| R8:UX-009 [LUKKET 2026-10-31 — 0776ff0b] | sandt nu | `LogBodyweightSheet.kt:145-151,185-189` | numerisk indtastning + DatePicker | M | | R5:A11Y-011 |
 | R8:UX-010 [LUKKET 2026-10-31 — ea9afb21] | sandt nu | `ExerciseLibraryScreen.kt:227-238,325-347` | skjul FAB i batch; bundbar "Add N" | S | R7:UX-011 | R6:UI-012e |
