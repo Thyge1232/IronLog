@@ -20,7 +20,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R7:DS-003 | sandt nu | `IronLogButtons.kt:153`, `PostSessionFlashScreen.kt:550` | ControlBorderStroke default; fjern primary.copy(0.5f) | S | | | j |
 | R7:DS-004 | sandt nu | `Theme.kt:275-278` | .sp-gulve → ironLogScaleIndependentFloor | S | | | n |
 | R7:DS-005 | sandt nu | `IndustrialStepper.kt:138,251`, `Theme.kt:343` | PressedStateAlpha ned | S | | | j |
-| R7:DS-006 | falsk præmis (#20/#83; DESIGN.md:286 forældet) | `WorkoutSetRowComponents.kt:80,113` | ret DESIGN.md:286 | S | | R6:A11Y-006b | n |
+| R7:DS-006 [LUKKET 2026-10-31 — 02eabd0d] | falsk præmis (#20/#83; DESIGN.md:286 forældet) | `WorkoutSetRowComponents.kt:80,113` | ret DESIGN.md:286 | S | | R6:A11Y-006b | n |
 | R7:A11Y-002 | falsk præmis (M3 48dp touch-target) | `WorkoutSessionComponents.kt:178`, `ExerciseNotesSheet.kt:162` | ingen | – | | | n |
 | R7:A11Y-003 | delvist sandt (SegmentedGridCell har Radio) | `WorkoutSetRowComponents.kt:490`, `CopyHistoryBottomSheet.kt:211`, `ProgressScreen.kt:380,419` | sætnummer i semantik; fjern dobbelt-fokus; heading() | S | | | n |
 | R8:UI-001 | sandt nu | `PostSessionFlashScreen.kt:660-698` | NextSessionCard i 2 rækker | S | | IL-139 | j |
@@ -35,9 +35,9 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R8:UX-001 | sandt nu | `WorkoutSessionScreen.kt:235-247`, `IronLogScaffold.kt:169` | NumpadEdgeFade væk over aktivt sæt | M | R7:UX-001 | | j |
 | R8:UX-006 | sandt nu | `PostWorkoutSurveySheet.kt:134,149,235` | divider, Save disabled tom, vægt-input | S | | R5:UX-028 | n |
 | R8:DS-002 | falsk præmis (DESIGN.md:230-234) | `Theme.kt:251-256` | ingen | – | | R3:DS-001b1 | n |
-| R8:DS-005 | sandt nu | `DESIGN.md:279,310` | ret DESIGN.md:310 | S | | | n |
-| R8:DS-006 | ejerkonflikt #66/#76 | = R7:UX-004 (ret DESIGN.md:283) | | S | R7:UX-004 | | n |
-| R8:DS-007 | falsk præmis | = R7:DS-006 | | – | R7:DS-006 | | n |
-| R8:DS-008 | sandt nu (docs) | `DESIGN.md:290` | ret DESIGN.md:290 | S | | | n |
+| R8:DS-005 [LUKKET 2026-10-31 — 02eabd0d] | sandt nu | `DESIGN.md:279,310` | ret DESIGN.md:310 | S | | | n |
+| R8:DS-006 [LUKKET 2026-10-31 — 02eabd0d] | ejerkonflikt #66/#76 | = R7:UX-004 (ret DESIGN.md:283) | | S | R7:UX-004 | | n |
+| R8:DS-007 [LUKKET 2026-10-31 — 02eabd0d] | falsk præmis | = R7:DS-006 | | – | R7:DS-006 | | n |
+| R8:DS-008 [LUKKET 2026-10-31 — 02eabd0d] | sandt nu (docs) | `DESIGN.md:290` | ret DESIGN.md:290 | S | | | n |
 | K3:BUG-08 | sandt nu | `ProgramBuilderGridAndSheets.kt:171`, `IronLogButtons.kt:82,151` | height → heightIn | S | | | j |
 | K3:BUG-09 | sandt nu | `DateStrip.kt:139,149`, `ProgressScreen.kt:616,643`, `CustomNumpad.kt:359,377` | TextAutoSize + heightIn/widthIn | M | | | j |
