@@ -28,6 +28,7 @@ import io.mockk.every
 import io.mockk.mockk
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -318,6 +319,12 @@ class ProgramBuilderViewModelTest {
     private fun setsOfFirstSlot(): String =
         viewModel.uiState.value.days.first().exercises.first().sets
 
+    private fun repsOfFirstSlot(): String =
+        viewModel.uiState.value.days.first().exercises.first().reps
+
+    private fun rpeOfFirstSlot(): String =
+        viewModel.uiState.value.days.first().exercises.first().rpe
+
     private suspend fun plannedChestSets(): Int =
         PlannedVolumeCalculator.computeLedger(
             viewModel.programInputs.first(),
@@ -450,7 +457,7 @@ class ProgramBuilderViewModelTest {
         val slotId = viewModel.uiState.value.days.first().exercises.first().id
         assertEquals("1 top + 2 back-offs", 3, plannedChestSets())
 
-        viewModel.updateSlotSets(dayId, slotId, 4)
+        viewModel.updateSlotSets(dayId, slotId, 4, BlockType.ACCUMULATION, weekInBlock = 1)
 
         val strategy = json.decodeFromString<ProgressionStrategy>(
             viewModel.uiState.value.days.first().exercises.first().progressionStrategyJson!!
@@ -470,7 +477,7 @@ class ProgramBuilderViewModelTest {
         val dayId = addBlockDefaultExercise()
         val slotId = viewModel.uiState.value.days.first().exercises.first().id
 
-        viewModel.updateSlotSets(dayId, slotId, 5)
+        viewModel.updateSlotSets(dayId, slotId, 5, BlockType.PEAK, weekInBlock = 1)
 
         assertEquals("5", setsOfFirstSlot())
         val strategy = json.decodeFromString<ProgressionStrategy>(
@@ -509,7 +516,7 @@ class ProgramBuilderViewModelTest {
             advanceUntilIdle()
             assertEquals("1 top + 2 back-offs from ACC week 1", 3, plannedChestSets())
 
-            viewModel.updateSlotSets(10L, 11L, 4)
+            viewModel.updateSlotSets(10L, 11L, 4, BlockType.ACCUMULATION, weekInBlock = 1)
 
             val strategy = json.decodeFromString<ProgressionStrategy>(
                 viewModel.uiState.value.days.single().exercises.single().progressionStrategyJson!!
@@ -1633,7 +1640,7 @@ class ProgramBuilderViewModelTest {
         val events = mutableListOf<BuilderSnackbar>()
         backgroundScope.launch { viewModel.snackbarEvent.collect { events.add(it) } }
 
-        viewModel.updateSlotSets(dayId, slotId, 3)
+        viewModel.updateSlotSets(dayId, slotId, 3, BlockType.ACCUMULATION, weekInBlock = 1)
         runCurrent()
 
         assertTrue(events.any { it.message.contains("makes this exercise Custom") })
@@ -1659,22 +1666,28 @@ class ProgramBuilderViewModelTest {
         assertEquals(slotId, viewModel.uiState.value.activeInput?.slotId)
     }
 
+    // R7:UX-006: blokkens RPE er låst — Next springer den over i stedet for at spørge.
     @Test
-    fun `onNumpadNext into RPE of a block-synced slot asks before it goes custom`() {
-        val dayId = addBlockDefaultExercise()
-        val slotId = viewModel.uiState.value.days.first().exercises.first().id
-        viewModel.onCellTapped(dayId, slotId, SlotField.WEIGHT)
+    fun `onNumpadNext skips the block-synced RPE`() {
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 7L, name = "Bench Press", primaryMuscles = listOf(MuscleGroup.CHEST)),
+            Exercise(id = 8L, name = "Incline Press", primaryMuscles = listOf(MuscleGroup.CHEST))
+        )
+        viewModel.addDay()
+        val dayId = viewModel.uiState.value.days.first().id
+        viewModel.onExercisesBatchSelected(dayId, listOf(7L, 8L))
+        val slots = viewModel.uiState.value.days.first().exercises
 
+        viewModel.onCellTapped(dayId, slots[0].id, SlotField.WEIGHT)
         viewModel.onNumpadNext()
 
-        assertNull(viewModel.uiState.value.activeInput)
-        assertEquals(PendingRpeCustom(dayId, slotId, opensInput = true), viewModel.pendingRpeCustom.value)
+        assertNull("Next må ikke åbne RPE-spørgsmålet", viewModel.pendingRpeCustom.value)
+        assertEquals(slots[1].id, viewModel.uiState.value.activeInput?.slotId)
+        assertEquals(SlotField.REPS, viewModel.uiState.value.activeInput?.field)
         assertEquals(
             ProgressionPreset.BLOCK_DEFAULT,
             viewModel.uiState.value.days.first().exercises.first().progressionPreset
         )
-        viewModel.confirmRpeCustom()
-        assertEquals(SlotField.RPE, viewModel.uiState.value.activeInput?.field)
     }
 
     @Test
@@ -1759,5 +1772,343 @@ class ProgramBuilderViewModelTest {
         viewModel.onNumpadNext()
 
         assertNull(viewModel.uiState.value.activeInput)
+    }
+
+    // ── leaving, loading and the library ───────────────────────────
+
+    private fun stubProgram(id: Long, name: String, dayId: Long) {
+        coEvery { programRepository.getProgramById(id) } returns ProgramTemplate(
+            id = id, name = name, isDraft = false,
+            blockType = BlockType.ACCUMULATION.name, weekInBlock = 1
+        )
+        coEvery { trainingProgramRepository.getDaysWithSlotsForProgram(id) } returns flowOf(
+            listOf(
+                ProgramDao.WorkoutDayWithSlots(
+                    WorkoutDayTemplate(id = dayId, programId = id, name = "Day 1", orderIndex = 0),
+                    listOf(
+                        ExerciseSlot(
+                            id = dayId + 1, workoutDayId = dayId, exerciseId = 3L, orderIndex = 0,
+                            targetSets = 3, targetReps = 8, targetRpe = 8f,
+                            progressionPreset = ProgressionPreset.BLOCK_DEFAULT.name
+                        )
+                    )
+                )
+            )
+        )
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns
+                listOf(Exercise(id = 3L, name = "Squat"))
+    }
+
+    // K3:DATA-02
+    @Test
+    fun `leaving with an open numpad saves the typed value`() = runTest(testDispatcher) {
+        val savedReps = mutableListOf<Int>()
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+            savedReps.add(days.first().second.first().targetReps)
+            42L to days.mapIndexed { index, _ -> (100L + index) to emptyList<Long>() }
+        }
+        viewModel.onProgramNameChange("PPL")
+        addBlockDefaultExercise()
+        advanceUntilIdle()                       // the debounced save has settled: no job is left
+        val dayId = viewModel.uiState.value.days.first().id
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+        assertEquals(8, savedReps.last())
+
+        viewModel.onCellTapped(dayId, slotId, SlotField.REPS)
+        viewModel.onNumpadInput("5")             // typing never autosaves
+        viewModel.flushPendingSave()
+        advanceUntilIdle()
+
+        assertNull("flushen skal lukke numpadden", viewModel.uiState.value.activeInput)
+        assertEquals("det tastede antal skal nå databasen", 5, savedReps.last())
+        assertFalse("flushen skal rydde den ventende ændring", viewModel.uiState.value.isDirty)
+        assertTrue(
+            "en annulleret autosave må ikke efterlade 'Saving…' i headeren",
+            viewModel.uiState.value.lastSavedText.startsWith("Saved ")
+        )
+
+        // En flush midt i debounce-vinduet annullerer autosaven og skal selv skrive "Saved".
+        viewModel.updateDayName(viewModel.uiState.value.days.first().id, "Push")
+        assertEquals(SavingLabel, viewModel.uiState.value.lastSavedText)
+        viewModel.flushPendingSave()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.lastSavedText.startsWith("Saved "))
+    }
+
+    // K3:DATA-03
+    @Test
+    fun `loading a program expands its first day so the bottom bar stays hidden`() =
+        runTest(testDispatcher) {
+            coEvery { programRepository.getProgramById(7L) } returns ProgramTemplate(
+                id = 7L, name = "PPL", isDraft = false
+            )
+            coEvery { exerciseRepository.getExercisesByIds(any()) } returns emptyList()
+            coEvery { trainingProgramRepository.getDaysWithSlotsForProgram(7L) } returns flowOf(
+                listOf(
+                    ProgramDao.WorkoutDayWithSlots(
+                        WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0),
+                        emptyList()
+                    ),
+                    ProgramDao.WorkoutDayWithSlots(
+                        WorkoutDayTemplate(id = 11L, programId = 7L, name = "Day 2", orderIndex = 1),
+                        emptyList()
+                    )
+                )
+            )
+
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+
+            assertEquals(10L, viewModel.uiState.value.expandedDayId)
+        }
+
+    // K3:DATA-04
+    @Test
+    fun `the day picked for the library follows the id the autosave hands out`() =
+        runTest(testDispatcher) {
+            coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+                val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+                42L to days.mapIndexed { index, _ -> (100L + index) to emptyList<Long>() }
+            }
+            coEvery { exerciseRepository.getExercisesByIds(any()) } returns
+                    listOf(Exercise(id = 7L, name = "Bench Press"))
+
+            viewModel.onProgramNameChange("PPL")
+            viewModel.addDay()
+            val tempDayId = viewModel.uiState.value.days.single().id
+            viewModel.beginAddExercise(tempDayId)
+            advanceUntilIdle()
+
+            val savedDayId = viewModel.uiState.value.days.single().id
+            assertEquals(
+                "bibliotekets dag skal følge det gemte id",
+                savedDayId,
+                viewModel.pendingAddExerciseDayId.value
+            )
+
+            viewModel.onExercisesBatchSelected(savedDayId, listOf(7L))
+            advanceUntilIdle()
+
+            assertEquals(1, viewModel.uiState.value.days.single().exercises.size)
+            assertNull("biblioteksvalget er brugt", viewModel.pendingAddExerciseDayId.value)
+        }
+
+    // K3:BUG-04
+    @Test
+    fun `a backspace makes the next digit continue the number`() = runTest(testDispatcher) {
+        stubProgram(7L, "PPL", 10L)
+        coEvery { trainingProgramRepository.getDaysWithSlotsForProgram(7L) } returns flowOf(
+            listOf(
+                ProgramDao.WorkoutDayWithSlots(
+                    WorkoutDayTemplate(id = 10L, programId = 7L, name = "Day 1", orderIndex = 0),
+                    listOf(
+                        ExerciseSlot(
+                            id = 11L, workoutDayId = 10L, exerciseId = 3L, orderIndex = 0,
+                            targetSets = 3, targetReps = 12, targetRpe = 8f,
+                            progressionPreset = ProgressionPreset.STRAIGHT_SETS.name
+                        )
+                    )
+                )
+            )
+        )
+        viewModel.loadProgram(7L)
+        advanceUntilIdle()
+        viewModel.onCellTapped(10L, 11L, SlotField.REPS)
+
+        viewModel.onNumpadBackspace()            // "12" -> "1"
+        viewModel.onNumpadInput("5")             // må ikke erstatte "1"
+
+        assertEquals("15", viewModel.uiState.value.days.single().exercises.single().reps)
+    }
+
+    // K3:BUG-04
+    @Test
+    fun `a backspace does not start an autosave of its own`() = runTest(testDispatcher) {
+        val saves = mutableListOf<Int>()
+        coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            saves.add(1)
+            42L to listOf(100L to emptyList<Long>())
+        }
+        viewModel.onProgramNameChange("PPL")
+        addBlockDefaultExercise()
+        advanceUntilIdle()
+        saves.clear()
+        val dayId = viewModel.uiState.value.days.first().id
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+
+        viewModel.onCellTapped(dayId, slotId, SlotField.REPS)
+        viewModel.onNumpadBackspace()
+        advanceUntilIdle()
+
+        assertEquals("et slettet tegn må vente til Done eller exit", 0, saves.size)
+    }
+
+    // K3:BUG-04
+    @Test
+    fun `an emptied field is normalised to the same number the save writes`() =
+        runTest(testDispatcher) {
+            val savedSets = mutableListOf<Int>()
+            coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+                val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
+                savedSets.add(days.first().second.first().targetSets)
+                42L to days.mapIndexed { index, _ -> (100L + index) to emptyList<Long>() }
+            }
+            viewModel.onProgramNameChange("PPL")
+            val dayId = addBlockDefaultExercise()
+            val slotId = viewModel.uiState.value.days.first().exercises.first().id
+            viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
+            advanceUntilIdle()
+
+            viewModel.onCellTapped(dayId, slotId, SlotField.SETS)
+            while (setsOfFirstSlot().isNotEmpty()) viewModel.onNumpadBackspace()
+            assertEquals("", setsOfFirstSlot())
+            viewModel.onNumpadDone()
+            advanceUntilIdle()
+
+            assertEquals("tomt felt skal vise det tal, der gemmes", "1", setsOfFirstSlot())
+            assertEquals(1, savedSets.last())
+            assertEquals(
+                "cockpittet skal læse samme tal som gemningen",
+                1,
+                viewModel.programInputs.first().slots.first().declaredSets
+            )
+
+            viewModel.onCellTapped(dayId, slotId, SlotField.WEIGHT)
+            viewModel.onNumpadDone()
+            assertEquals(
+                "en tom vægt er et gyldigt 'ikke sat'",
+                "",
+                viewModel.uiState.value.days.first().exercises.first().weight
+            )
+        }
+
+    // K3:BUG-04
+    @Test
+    fun `an emptied reps and rpe field lands on the slot defaults, not on zero`() =
+        runTest(testDispatcher) {
+            val dayId = addBlockDefaultExercise()
+            val slotId = viewModel.uiState.value.days.first().exercises.first().id
+            viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
+
+            viewModel.onCellTapped(dayId, slotId, SlotField.REPS)
+            while (repsOfFirstSlot().isNotEmpty()) viewModel.onNumpadBackspace()
+            viewModel.onNumpadDone()
+
+            viewModel.onCellTapped(dayId, slotId, SlotField.RPE)
+            while (rpeOfFirstSlot().isNotEmpty()) viewModel.onNumpadBackspace()
+            viewModel.onNumpadDone()
+
+            assertEquals("samme reps som et nyt slot", "8", repsOfFirstSlot())
+            assertEquals(
+                "RPE 0 ligger under hard-set-tærsklen og ville tælle nul sæt i cockpittet",
+                "9.0",
+                rpeOfFirstSlot()
+            )
+        }
+
+    // K3:BUG-04
+    @Test
+    fun `a field emptied by Next is normalised before the numpad moves to the next exercise`() =
+        runTest(testDispatcher) {
+            coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+                Exercise(id = 7L, name = "Bench Press"),
+                Exercise(id = 8L, name = "Incline Press")
+            )
+            viewModel.addDay()
+            val dayId = viewModel.uiState.value.days.first().id
+            viewModel.onExercisesBatchSelected(dayId, listOf(7L, 8L))
+            val slots = viewModel.uiState.value.days.first().exercises
+
+            viewModel.onCellTapped(dayId, slots[0].id, SlotField.REPS)
+            while (repsOfFirstSlot().isNotEmpty()) viewModel.onNumpadBackspace()
+            viewModel.onNumpadNext()                     // til kg
+            viewModel.onNumpadNext()                     // RPE er låst, så videre til næste øvelse
+
+            assertEquals(SlotField.REPS, viewModel.uiState.value.activeInput?.field)
+            assertEquals(slots[1].id, viewModel.uiState.value.activeInput?.slotId)
+            assertEquals("en tom reps må ikke gemmes som tom", "8", repsOfFirstSlot())
+        }
+
+    // K3:BUG-05
+    @Test
+    fun `the cockpit stepper reads the inspected week, not the builder's active one`() {
+        viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 1)
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+
+        // Cockpittet står på Intensification uge 3: ingen back-offs.
+        viewModel.updateSlotSets(dayId, slotId, 4, BlockType.INTENSIFICATION, weekInBlock = 3)
+
+        assertEquals("4", setsOfFirstSlot())
+        assertEquals(
+            ProgressionPreset.BLOCK_DEFAULT,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+    }
+
+    // K3:BUG-05
+    @Test
+    fun `a back-off slot detaches with the inspected week's count`() {
+        viewModel.updatePeriodization(BlockType.INTENSIFICATION, "RPE-based", weekInBlock = 3)
+        val dayId = addBlockDefaultExercise()
+        val slotId = viewModel.uiState.value.days.first().exercises.first().id
+
+        // Cockpittet står på Accumulation uge 3: tre back-offs.
+        viewModel.updateSlotSets(dayId, slotId, 4, BlockType.ACCUMULATION, weekInBlock = 3)
+
+        val strategy = json.decodeFromString<ProgressionStrategy>(
+            viewModel.uiState.value.days.first().exercises.first().progressionStrategyJson!!
+        ) as ProgressionStrategy.RpeAuto
+        assertEquals(
+            ProgressionPreset.CUSTOM,
+            viewModel.uiState.value.days.first().exercises.first().progressionPreset
+        )
+        assertEquals(3, strategy.backoffSetCount)
+        assertEquals("the top set stays one", "1", setsOfFirstSlot())
+    }
+
+    // K3:STATE-06
+    @Test
+    fun `loading another program cancels the pending write and clears the previous state`() =
+        runTest(testDispatcher) {
+            val saves = mutableListOf<Long>()
+            coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+                saves.add(firstArg<ProgramTemplate>().id)
+                7L to listOf(10L to emptyList<Long>())
+            }
+            stubProgram(7L, "PPL", 10L)
+            stubProgram(8L, "Upper/Lower", 20L)
+
+            viewModel.loadProgram(7L)
+            advanceUntilIdle()
+            viewModel.updateDayName(10L, "Push")     // starter den ventende autosave
+            viewModel.requestDeleteDay(10L)
+
+            viewModel.loadProgram(8L)
+            advanceUntilIdle()
+
+            assertEquals("den ventende skrivning må ikke overleve loadet", 0, saves.size)
+            assertFalse("undo hører til den forrige draft", viewModel.canUndo.value)
+            assertNull(viewModel.deleteConfirmDayId.value)
+            assertNull(viewModel.pendingRpeCustom.value)
+            assertNull(viewModel.uiState.value.activeInput)
+            assertEquals("Upper/Lower", viewModel.uiState.value.programName)
+        }
+
+    // K3:STATE-06
+    @Test
+    fun `a cancelled load is not reported as finished`() = runTest(testDispatcher) {
+        coEvery { programRepository.getProgramById(8L) } coAnswers {
+            throw CancellationException("screen left")
+        }
+
+        viewModel.loadProgram(8L)
+        advanceUntilIdle()
+
+        assertTrue(
+            "en afbrudt indlæsning må ikke køre fejl-grenen og melde færdig",
+            viewModel.uiState.value.isLoading
+        )
     }
 }

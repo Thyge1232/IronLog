@@ -38,6 +38,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -120,17 +121,20 @@ fun ProgramBuilderScreen(
         }
     }
 
+    // Any way out of the builder — including a bottom-bar tab — lands the pending write (K3:DATA-03).
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.flushPendingSave() }
+    }
+
     val selectedIds: List<Long>? = navController.currentBackStackEntry
         ?.savedStateHandle?.get<List<Long>>("selected_exercises")
-    val addingToDayId = navController.currentBackStackEntry
-        ?.savedStateHandle?.get<Long>("adding_to_day_id")
+    val pendingAddExerciseDayId by viewModel.pendingAddExerciseDayId.collectAsStateWithLifecycle()
 
-    LaunchedEffect(selectedIds) {
-        if (selectedIds != null && addingToDayId != null) {
-            viewModel.onExercisesBatchSelected(addingToDayId, selectedIds)
-            navController.currentBackStackEntry?.savedStateHandle?.remove<List<Long>>("selected_exercises")
-            navController.currentBackStackEntry?.savedStateHandle?.remove<Long>("adding_to_day_id")
-        }
+    LaunchedEffect(selectedIds, pendingAddExerciseDayId) {
+        val dayId = pendingAddExerciseDayId ?: return@LaunchedEffect
+        if (selectedIds == null) return@LaunchedEffect
+        viewModel.onExercisesBatchSelected(dayId, selectedIds)
+        navController.currentBackStackEntry?.savedStateHandle?.remove<List<Long>>("selected_exercises")
     }
 
     if (uiState.showVolumeCockpit) {
@@ -220,7 +224,7 @@ fun ProgramBuilderScreen(
             onUpdateDayName = viewModel::updateDayName,
             onToggleRestDay = viewModel::toggleRestDay,
             onAddExercise = { dayId ->
-                navController.currentBackStackEntry?.savedStateHandle?.set("adding_to_day_id", dayId)
+                viewModel.beginAddExercise(dayId)
                 navController.navigate(Screen.ExerciseLibrary(isSelectionMode = true))
             },
             onRequestDeleteDay = viewModel::requestDeleteDay,
@@ -599,6 +603,7 @@ fun ProgramBuilderContent(
                                     onFetchNextSessionRpe = actions.onFetchNextSessionRpe,
                                     today = today,
                                     isActive = uiState.activeInput?.slotId == slot.id,
+                                    isNumpadOpen = uiState.activeInput != null,
                                     index = slotIndex,
                                     count = selectedDay.exercises.size
                                 )

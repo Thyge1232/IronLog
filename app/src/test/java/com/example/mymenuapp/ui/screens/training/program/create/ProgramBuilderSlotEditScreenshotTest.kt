@@ -18,8 +18,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-// Arket i eget vindue, som SheetCoverageScreenshotTest. Reps 8 kommer fra næste-pas-kilden,
-// mens kortets egen linje stadig viser slottets 6.
+// Arket i eget vindue, som SheetCoverageScreenshotTest. Reps 8 kommer fra næste-pas-kilden i
+// top-sæt-previewen; Sets-cellen beholder slottets 6 (R7:LOGIC-009).
 @OptIn(ExperimentalRoborazziApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

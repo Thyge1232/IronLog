@@ -262,7 +262,16 @@ fun VolumeCockpitScreen(
         SupplierSetEditorSheet(
             supplier = activeSupplier,
             onUpdateSets = { newSets ->
-                editorHost.updateSlotSets(activeSupplier.dayId, activeSupplier.slotId, newSets)
+                val week = state?.week
+                if (week != null) {
+                    editorHost.updateSlotSets(
+                        activeSupplier.dayId,
+                        activeSupplier.slotId,
+                        newSets,
+                        week.block,
+                        week.weekInBlock
+                    )
+                }
             },
             onDismiss = {
                 editorHost.finishSupplierEditSession()

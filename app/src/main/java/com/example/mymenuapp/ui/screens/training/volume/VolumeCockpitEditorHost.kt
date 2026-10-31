@@ -18,6 +18,10 @@ interface VolumeCockpitEditorHost {
     fun requestFocusDay(dayId: Long, slotId: Long)
     fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) {}
 
+    /** Cockpittet kan inspicere en anden blok/uge end den aktive; sæt-tallene læses i den uge. */
+    fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int, blockType: BlockType, weekInBlock: Int) =
+        updateSlotSets(dayId, slotId, newSets)
+
     fun currentBaselines(): Map<MuscleGroup, Int> = emptyMap()
     fun hiddenMuscles(): Set<MuscleGroup> = emptySet()
     fun activeBlock(): BlockType? = null

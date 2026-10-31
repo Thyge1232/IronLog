@@ -130,6 +130,14 @@ class ProgramBuilderViewModel @Inject constructor(
     private val _deleteConfirmDayId = MutableStateFlow<Long?>(null)
     val deleteConfirmDayId: StateFlow<Long?> = _deleteConfirmDayId.asStateFlow()
 
+    private val _pendingAddExerciseDayId = MutableStateFlow<Long?>(null)
+
+    /** The day the library returns exercises to; the id follows the autosave's rename (K3:DATA-04). */
+    val pendingAddExerciseDayId: StateFlow<Long?> = _pendingAddExerciseDayId.asStateFlow()
+
+    /** Remembers the day before the screen switches to the library. */
+    fun beginAddExercise(dayId: Long) { _pendingAddExerciseDayId.value = dayId }
+
     private val _pendingRpeCustom = MutableStateFlow<PendingRpeCustom?>(null)
     val pendingRpeCustom: StateFlow<PendingRpeCustom?> = _pendingRpeCustom.asStateFlow()
     
@@ -297,6 +305,9 @@ class ProgramBuilderViewModel @Inject constructor(
         programDeletedDuringEdit = false
         autoSaveJob?.cancel()
         clearUndo()
+        _deleteConfirmDayId.value = null
+        _pendingRpeCustom.value = null
+        _pendingAddExerciseDayId.value = null
         _uiState.value = ProgramBuilderUiState(isNewProgram = true)
     }
 
@@ -373,7 +384,10 @@ class ProgramBuilderViewModel @Inject constructor(
             val exercises = exerciseRepository.getExercisesByIds(exerciseIds.toSet())
             val exerciseMap = exercises.associateBy { it.id }
             val state = _uiState.value
-            if (state.days.none { it.id == dayId }) return@launch
+            if (state.days.none { it.id == dayId }) {
+                _pendingAddExerciseDayId.value = null
+                return@launch
+            }
 
             val newSlots = exerciseIds.mapNotNull { id ->
                 val ex = exerciseMap[id] ?: return@mapNotNull null
@@ -405,6 +419,7 @@ class ProgramBuilderViewModel @Inject constructor(
                     expandedDayId = dayId
                 )
             }
+            _pendingAddExerciseDayId.value = null
             triggerAutoSave()
         }
     }
@@ -479,9 +494,15 @@ class ProgramBuilderViewModel @Inject constructor(
         ) return
         entryInitialised = true
         programDeletedDuringEdit = false
+        // A load must not inherit the previous draft's pending write, undo or open questions.
+        autoSaveJob?.cancel()
+        clearUndo()
+        _deleteConfirmDayId.value = null
+        _pendingRpeCustom.value = null
+        _pendingAddExerciseDayId.value = null
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            _uiState.update { it.copy(isLoading = true, activeInput = null) }
             try {
                 val program = repository.getProgramById(programId) ?: return@launch
                 val blockType = BlockType.fromString(program.blockType ?: "")
@@ -515,9 +536,12 @@ class ProgramBuilderViewModel @Inject constructor(
                         currentWeek = program.currentWeek,
                         weekInBlock = weekInBlock,
                         blockType = blockType,
-                        autoSyncTargets = program.autoSyncTargets
+                        autoSyncTargets = program.autoSyncTargets,
+                        expandedDayId = dayDrafts.firstOrNull()?.id
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.update { it.copy(isLoading = false) }
             }
@@ -681,6 +705,7 @@ class ProgramBuilderViewModel @Inject constructor(
         if (!hasRemap) return
         remapUndoSnapshots(outcome.dayIdMap, outcome.slotIdMap)
         _deleteConfirmDayId.update { it?.let { id -> outcome.dayIdMap[id] ?: id } }
+        _pendingAddExerciseDayId.update { id -> id?.let { outcome.dayIdMap[it] ?: it } }
         _pendingRpeCustom.update { pending ->
             pending?.copy(
                 dayId = outcome.dayIdMap[pending.dayId] ?: pending.dayId,
@@ -721,14 +746,24 @@ class ProgramBuilderViewModel @Inject constructor(
         }
     }
 
+    /** The screen is leaving: close an open numpad and write whatever still only lives in memory. */
     fun flushPendingSave() {
-        if (autoSaveJob?.isActive != true) return
         autoSaveJob?.cancel()
+        numpad.commitActiveInput()
         refreshCanSave()
-        if (!_uiState.value.canSave || programDeletedDuringEdit) return
+        if (!_uiState.value.isDirty || !_uiState.value.canSave || programDeletedDuringEdit) return
         viewModelScope.launch {
-            runCatching { performSave() }
-                .onFailure { Log.e("IronLog", "Flush on exit failed", it) }
+            try {
+                if (performSave() == null) return@launch
+                // The cancelled autosave left "Saving…" behind; the flip back to the builder must not.
+                val time = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+                _uiState.update { it.copy(isDirty = false, lastSavedText = "Saved $time") }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("IronLog", "Flush on exit failed", e)
+                _uiState.update { it.copy(lastSavedText = "Not saved") }
+            }
         }
     }
 
@@ -760,9 +795,22 @@ class ProgramBuilderViewModel @Inject constructor(
         _uiState.update { it.copy(expandedDayId = dayId) }
     }
 
-    override fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) {
+    override fun updateSlotSets(dayId: Long, slotId: Long, newSets: Int) =
+        updateSlotSets(
+            dayId, slotId, newSets,
+            _uiState.value.blockType, _uiState.value.weekInBlock
+        )
+
+    /** The cockpit may inspect another week than the builder; the sets are read in the inspected week (K3:BUG-05). */
+    override fun updateSlotSets(
+        dayId: Long,
+        slotId: Long,
+        newSets: Int,
+        blockType: BlockType,
+        weekInBlock: Int
+    ) {
         val clamped = newSets.coerceAtLeast(1)
-        val config = _uiState.value.blockType.weekConfig(_uiState.value.weekInBlock)
+        val config = blockType.weekConfig(weekInBlock)
         if (!isSupplierEditSessionActive) {
             pushUndo()
             isSupplierEditSessionActive = true

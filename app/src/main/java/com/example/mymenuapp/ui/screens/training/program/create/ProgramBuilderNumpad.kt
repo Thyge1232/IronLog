@@ -137,7 +137,7 @@ internal class ProgramBuilderNumpad(
             pendingRpeCustom.value = PendingRpeCustom(target.dayId, target.slotId, opensInput = false)
             return
         }
-        host.updateExerciseSlot(target.dayId, target.slotId) { slot ->
+        host.updateExerciseSlot(target.dayId, target.slotId, autoSave = false) { slot ->
             when (target.field) {
                 SlotField.WEIGHT -> slot.copy(weight = slot.weight.dropLast(1))
                 SlotField.SETS   -> slot.copy(sets = slot.sets.dropLast(1))
@@ -145,28 +145,47 @@ internal class ProgramBuilderNumpad(
                 SlotField.RPE    -> slot.copy(rpe = slot.rpe.dropLast(1))
             }
         }
+        // A deleted digit is an edit: the next key must continue the number, not replace it.
+        if (target.isFirstKeystroke) {
+            uiState.update { it.copy(activeInput = it.activeInput?.copy(isFirstKeystroke = false)) }
+        }
     }
 
     fun onNumpadDone() {
-        host.finalizeUndo()
-        uiState.update { it.copy(activeInput = null) }
+        commitActiveInput()
         // Typing runs with autoSave off, so the session end is what lands the value on disk.
         host.triggerAutoSave()
     }
 
+    /** Closes the numpad with a real number in every numeric field, so screen and save agree. */
+    fun commitActiveInput() {
+        val target = uiState.value.activeInput ?: return
+        normalizeSlot(target.dayId, target.slotId)
+        host.finalizeUndo()
+        uiState.update { it.copy(activeInput = null) }
+    }
+
+    /** An emptied field must not reach the save; it lands on the same number a new slot starts with. */
+    private fun normalizeSlot(dayId: Long, slotId: Long) {
+        val slot = uiState.value.days.firstOrNull { it.id == dayId }
+            ?.exercises?.firstOrNull { it.id == slotId } ?: return
+        if (slot.withNormalizedNumbers() == slot) return
+        host.updateExerciseSlot(dayId, slotId, autoSave = false) { it.withNormalizedNumbers() }
+    }
+
     fun onNumpadNext() {
         val current = uiState.value.activeInput ?: return
+        // The field being left follows the numpad when it moves on to the next exercise.
+        normalizeSlot(current.dayId, current.slotId)
         host.pushUndo()
         val order = listOf(SlotField.SETS, SlotField.REPS, SlotField.WEIGHT, SlotField.RPE)
         val nextIndex = order.indexOf(current.field) + 1
-        if (nextIndex in order.indices) {
+        // The block owns the RPE; a Next must not detach the slot (R7:UX-006).
+        val skipsLockedRpe = nextIndex in order.indices &&
+            order[nextIndex] == SlotField.RPE &&
+            isBlockSynced(current.dayId, current.slotId)
+        if (nextIndex in order.indices && !skipsLockedRpe) {
             val next = order[nextIndex]
-            if (next == SlotField.RPE && isBlockSynced(current.dayId, current.slotId)) {
-                bufferedRpeStep = 0
-                pendingRpeCustom.value = PendingRpeCustom(current.dayId, current.slotId, opensInput = true)
-                uiState.update { it.copy(activeInput = null) }
-                return
-            }
             uiState.update { it.copy(activeInput = current.copy(field = next, isFirstKeystroke = true)) }
             return
         }
@@ -235,3 +254,12 @@ internal class ProgramBuilderNumpad(
         }
     }
 }
+
+/** An emptied field saves as 3 sets while the cockpit reads 0; it lands on the slot defaults instead
+ *  ([ExerciseSlotDraft] in ProgramBuilderModel.kt). RPE 0 in particular is below the hard-set
+ *  threshold, so the cockpit would count the set as zero hard sets. */
+internal fun ExerciseSlotDraft.withNormalizedNumbers(): ExerciseSlotDraft = copy(
+    sets = sets.ifBlank { "1" },
+    reps = reps.ifBlank { "8" },
+    rpe = rpe.ifBlank { "9.0" }
+)

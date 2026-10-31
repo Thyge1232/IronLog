@@ -90,6 +90,7 @@ internal fun ExerciseSlotCard(
     onFetchNextSessionRpe: suspend (Long) -> Float? = { null },
     today: LocalDate,
     isActive: Boolean = false,
+    isNumpadOpen: Boolean = false,
     index: Int = 0,
     count: Int = 1,
     modifier: Modifier = Modifier
@@ -103,6 +104,12 @@ internal fun ExerciseSlotCard(
             returnToEdit = false
             showEditSheet = true
         }
+    }
+    // The numpad closes on Done; the cell was opened from the edit sheet, so land back there (R7:UX-006).
+    // A numpad that is still open has moved to another exercise, and that must not reopen this sheet.
+    LaunchedEffect(isActive, isNumpadOpen) {
+        if (isActive) return@LaunchedEffect
+        if (isNumpadOpen) returnToEdit = false else reopenEditSheet()
     }
     var showSetsInfo by rememberSaveable { mutableStateOf(false) }
     var showNotesSheet by rememberSaveable { mutableStateOf(false) }
@@ -224,6 +231,7 @@ internal fun ExerciseSlotCard(
             onFetchNextSessionRpe = onFetchNextSessionRpe,
             onDismiss = { showEditSheet = false },
             onCellTap = { field ->
+                returnToEdit = true
                 showEditSheet = false
                 onCellTap(field)
             },
@@ -386,9 +394,9 @@ private fun ExerciseSlotEditSheet(
     }
     val backoffCount = previewBackoffs.size.takeIf { it > 0 } ?: backoffStrategy?.backoffSetCount
     val setsLocked = backoffStrategy != null
-    // Reps-feltet redigerer slottet; Sets-linjen og previewen viser det, loggen starter med.
+    // Reps-feltet redigerer slottet; top-sæt-previewen viser det, loggen starter med.
     val displayReps = nextSessionReps?.toString() ?: slot.reps
-    val lockedSetsValue = backoffCount?.let { backoffSetsText(displayReps, it) } ?: slot.sets
+    val lockedSetsValue = lockedSetsText(slot, backoffCount)
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -521,7 +529,11 @@ private fun ExerciseSlotEditSheet(
                         PreviewRow(
                             label = "Back-offs",
                             value = logBackoffLine(previewBackoffs.first(), previewBackoffs.size),
-                            detail = backoffPercentLine(topWeight, backoffStrategy.backoffPercentage)
+                            detail = backoffPercentLine(
+                                topWeight,
+                                backoffStrategy.backoffPercentage,
+                                backoffStrategy.smallestIncrementKg
+                            )
                         )
                     }
                 }
@@ -591,6 +603,10 @@ private fun ProgressionButton(preset: ProgressionPreset, onClick: () -> Unit) {
 internal fun backoffSetsText(reps: String, backoffCount: Int): String =
     "1 × $reps + $backoffCount back-off"
 
+/** The Sets cell describes the slot's own reps, not the reps the next session may start with (R7:LOGIC-009). */
+internal fun lockedSetsText(slot: ExerciseSlotDraft, backoffCount: Int?): String =
+    backoffCount?.let { backoffSetsText(slot.reps, it) } ?: slot.sets
+
 /** Loggen starter med næste pas' RPE, når den findes, ellers slottets (som LoggingRepository, #76). */
 internal fun logTopSetLine(slot: ExerciseSlotDraft, topWeight: Double, reps: String, nextRpe: Float? = null): String =
     buildString {
@@ -604,10 +620,14 @@ internal fun logTopSetLine(slot: ExerciseSlotDraft, topWeight: Double, reps: Str
 internal fun logBackoffLine(backoff: ProgressionEngine.BackoffMetrics, count: Int): String =
     "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${trimmedKg(backoff.weight)} kg"
 
-/** Procentresultatet før trinnet: 85% af 102.5 = 87.1; ", rounded down" kun når trinnet på 0,1 kg ændrer vægten. */
-internal fun backoffPercentLine(topWeight: Double, percentage: Float): String {
+/** Procentresultatet før trinnet: 85% af 102.5 = 87.1; ", rounded down" kun når trinnet ændrer vægten. */
+internal fun backoffPercentLine(
+    topWeight: Double,
+    percentage: Float,
+    smallestIncrementKg: Float = 0.1f
+): String {
     val raw = topWeight * percentage
-    val floored = ProgressionEngine.floorToIncrement(raw, 0.1f)
+    val floored = ProgressionEngine.floorToIncrement(raw, smallestIncrementKg)
     val rounded = raw - floored > 0.0005
     return "${formatPercent(percentage * 100)} → ${trimmedKg(floored)}" + if (rounded) ", rounded down" else ""
 }
