@@ -992,6 +992,33 @@ class WorkoutSessionPageTest {
         coVerify(exactly = 1) { loggingRepository.addSetToExerciseAndReturnId(100L, any()) }
     }
 
+    // K3:DATA-07: the insert and the write that follows share the channel, so an edit tapped
+    // while the row is being created still carries the temp id. It must land on the new row
+    // instead of looking like a ghost set.
+    @Test
+    fun `an edit tapped while the set is being added lands on the new row`() {
+        observePages()
+        givenPageWithOneOpenSet()
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        val release = CompletableDeferred<Long>()
+        coEvery { loggingRepository.addSetToExerciseAndReturnId(100L, any()) } coAnswers {
+            release.await()
+        }
+        viewModel.addSet(plannedExerciseId = 100L, date = day)
+        settle()
+        val tempId = sets().maxByOrNull { it.setNumber }!!.id
+        assertTrue("the set is on screen before its row exists", tempId < 0)
+
+        viewModel.updateSetAtomically(tempId, 150.0, 5, 8f, day)
+        settle()
+        release.complete(9001L)
+        settle()
+
+        coVerify(exactly = 1) { loggingRepository.updateSetAtomically(9001L, 150.0, 5, 8f) }
+    }
+
     // K3:DATA-07
     @Test
     fun `a deleted set waits for the pending set toggle`() {

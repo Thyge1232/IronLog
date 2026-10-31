@@ -2,6 +2,9 @@ package com.example.mymenuapp.ui.components
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -71,5 +74,31 @@ class RestTimerBarTest {
         compose.onNodeWithText("+30").performClick()
 
         compose.onNodeWithText("3:00 ▾").assertExists()
+    }
+
+    // +30 pressed 30 s before the end of a 2:00 rest leaves exactly 2:00 on the clock. That is
+    // not a restart, so the total must keep the added 30 s instead of snapping back to the preset.
+    @Test
+    fun `plus 30 paa preset-graensen nulstiller ikke totalen`() {
+        var remaining by mutableStateOf(90)
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    RestTimerBar(
+                        secondsRemaining = remaining,
+                        selectedDuration = 120,
+                        onPresetSelected = {},
+                        onAdd30 = { remaining += 30 },
+                        onSkip = {}
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("2:00 ▾").assertExists()
+
+        compose.onNodeWithText("+30").performClick()
+
+        compose.onNodeWithText("2:30 ▾").assertExists()
     }
 }

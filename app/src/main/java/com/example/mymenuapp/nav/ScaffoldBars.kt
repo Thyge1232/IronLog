@@ -100,8 +100,12 @@ internal fun RestTimerBar(
     val scheme = MaterialTheme.colorScheme
     // Added time belongs to this rest; a new rest starts at the selected preset again.
     var addedSeconds by rememberSaveable { mutableIntStateOf(0) }
+    // +30 pressed half a minute into a rest leaves exactly the preset on the clock, which looks
+    // like a restart. Remember our own tap so the reset below cannot take the added time back.
+    var justAdded by remember { mutableStateOf(false) }
     LaunchedEffect(secondsRemaining, selectedDuration) {
-        if (secondsRemaining == selectedDuration) addedSeconds = 0
+        if (secondsRemaining == selectedDuration && !justAdded) addedSeconds = 0
+        justAdded = false
     }
     val totalDuration = selectedDuration + addedSeconds
     val timeText = formatRestTime(secondsRemaining)
@@ -112,6 +116,7 @@ internal fun RestTimerBar(
     val stackActions = LocalDensity.current.fontScale >= TimerBarActionStackScale
     val addThirty = {
         addedSeconds += 30
+        justAdded = true
         onAdd30()
     }
 

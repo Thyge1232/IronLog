@@ -136,7 +136,8 @@ internal class WorkoutSessionSets(
                         plannedExerciseId, newSet.copy(id = 0L)
                     )
                     insertDeferred.complete(realId)
-                    resolvedBackoffIds.remove(BackoffKey(date, tempId))
+                    // Kept, not removed: a toggle or edit that was tapped while this insert was
+                    // running still carries tempId and must resolve to the row that just landed.
                     state.update { current ->
                         val page = current.pageCache[date] ?: return@update current
                         val ex = page.exercises.find { it.exercise.id == plannedExerciseId }
@@ -168,6 +169,7 @@ internal class WorkoutSessionSets(
                     }
                     if (!survivedInState) {
                         loggingRepository.deleteSet(realId)
+                        resolvedBackoffIds.remove(BackoffKey(date, tempId))
                         Log.w(TAG, "Zombie Guard: Deleted orphaned realId $realId")
                     }
                 } catch (e: CancellationException) {
