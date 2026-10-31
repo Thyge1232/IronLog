@@ -97,5 +97,5 @@ Fravalg: `CompactIndustrialTopBar` (fælles skal, afvist); Cockpit som egen skæ
 - [ÅBEN] KANDIDAT 2026-10-31 (A4-review): fejler fallback-rename efter `target.delete()`, er den gamle sikkerhedskopi væk (restore afbrudt, DB urørt) (`BackupRepository.kt:195-197`).
 - [ÅBEN] KANDIDAT 2026-10-31 (A1a-review): WorkoutDao.kt:685,709 (getBlockPRsForExercises/getBlockPRForExercise filtrerer kun pw.blockType = :blockType på tværs af makrocyklusser; skemaet har ingen blok-instans-ID).
 - [ÅBEN] KANDIDAT 2026-10-31 (D1-review): ProgramBuilderExerciseCard.kt:395 (setsLocked = backoffStrategy != null) låser kun ved aktive back-offs, mens AiPatchValidator.setsAreLocked og ProgramRepository.updatePeriodization låser alle BLOCK_DEFAULT.
-- [ÅBEN] KANDIDAT 2026-10-31 (D1-review): AiReportEngine.kt:110 (programmingNote) og AnalyticsViewModel.kt:371 (defaultKeyLiftIds) bruger ProgressionPreset.valueOf i stedet for ProgressionPreset.fromStored (#83) → D2.
+- [LUKKET 2026-10-31 — 1760c1a3] KANDIDAT 2026-10-31 (D1-review): AiReportEngine.kt:110 (programmingNote) og AnalyticsViewModel.kt:371 (defaultKeyLiftIds) bruger ProgressionPreset.valueOf i stedet for ProgressionPreset.fromStored (#83) → D2.
 - [ÅBEN] KANDIDAT 2026-10-31 (D1-review): FlowChipGroup.kt:20 .lowercase() uden Locale.ENGLISH (K3:HYG-02).

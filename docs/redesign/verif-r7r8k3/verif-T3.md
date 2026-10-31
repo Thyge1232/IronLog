@@ -5,7 +5,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | ID | dom | fil:linje | rettelse | str | dublet | R5R6 |
 |---|---|---|---|---|---|---|
 | K3:BUG-10 [LUKKET 2026-10-31 — 2eecbfb8] | sandt nu | `ExerciseLibraryViewModel.kt:232`, `EditExerciseViewModel.kt:265` | fjern id fra _selectedIds; filtrér secondary mod alle primære | S | R8:LOGIC-015 (del 2) | |
-| K3:DATA-12 | delvist sandt (del 1-2; del 3 ejerkonflikt #14/#47/#76) | `HardSetConstants.kt:15`, `AnalyticsRepository.kt:285`, `AiReportEngine.kt:784` | ensret warmup-udelukkelse isHardSet ↔ AiReportEngine; trends filtrerer isWarmup | M | | R5:LOGIC-015 lukket, R6:LOGIC-008a afvist |
+| K3:DATA-12 [LUKKET 2026-10-31 — 1760c1a3] | delvist sandt (del 1-2; del 3 ejerkonflikt #14/#47/#76) | `HardSetConstants.kt:15`, `AnalyticsRepository.kt:285`, `AiReportEngine.kt:784` | ensret warmup-udelukkelse isHardSet ↔ AiReportEngine; trends filtrerer isWarmup | M | | R5:LOGIC-015 lukket, R6:LOGIC-008a afvist |
 | K3:DATA-15 [LUKKET 2026-10-31 — bb101cc4] | sandt nu | `MyMenuApp.kt:20` → `DataSeeder.kt:20-28` | program-seeding som selvstændig if | S | | R5:LOGIC-023 lukket |
 | R7:LOGIC-010 [LUKKET 2026-10-31 — 2eecbfb8] | delvist sandt (del 1; del 2 rettet) | `ExerciseLibraryViewModel.kt:314,335-343` | gruppér 2-primære i begge grupper | S | R8:LOGIC-008 | |
 | R7:LOGIC-011 [LUKKET 2026-10-31 — 2eecbfb8] | sandt nu | `EditExerciseScreen.kt:169-182` ← `EditExerciseViewModel.kt:252-257` | nameChanged-trigger + Cancel | S | R8:LOGIC-014 (del 2) | R5:LOGIC-028 lukket |
