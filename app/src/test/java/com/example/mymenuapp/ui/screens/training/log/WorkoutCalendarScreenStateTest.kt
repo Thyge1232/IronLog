@@ -51,7 +51,9 @@ class WorkoutCalendarScreenStateTest {
     private val timerManager = mockk<TimerManager>(relaxed = true)
     private val viewModel = mockk<WorkoutSessionViewModel>(relaxed = true)
     private val pageCache =
-        MutableStateFlow<ImmutableMap<LocalDate, WorkoutPageState>>(persistentMapOf())
+        MutableStateFlow<ImmutableMap<LocalDate, WorkoutPageState>>(
+            persistentMapOf<LocalDate, WorkoutPageState>()
+        )
     private val uiMeta = MutableStateFlow(initialUiMetaSnapshot(today))
     private val activeInput = MutableStateFlow<ActiveInputTarget?>(null)
     private val deletedEvents = MutableSharedFlow<DeletedExerciseInfo>(extraBufferCapacity = 4)
@@ -87,7 +89,7 @@ class WorkoutCalendarScreenStateTest {
         every { viewModel.swapUndoEvent } returns emptyFlow<SwapUndoPayload>()
         every { viewModel.exerciseDeletedEvent } returns deletedEvents
         every { viewModel.weekAdvancedEvent } returns emptyFlow<WeekAdvanceUndoPayload>()
-        every { viewModel.scrollToToday } returns MutableSharedFlow()
+        every { viewModel.scrollToToday } returns MutableSharedFlow<Unit>()
         every { viewModel.preloadDates(any()) } answers { preloaded += firstArg<Set<LocalDate>>() }
     }
 
@@ -165,7 +167,7 @@ class WorkoutCalendarScreenStateTest {
         compose.waitForIdle()
         verify(exactly = 1) { viewModel.undoDeleteExercise() }
 
-        pageCache.value = persistentMapOf(today to testPage(today))
+        pageCache.value = persistentMapOf<LocalDate, WorkoutPageState>(today to testPage(today))
         compose.waitForIdle()
         verify(exactly = 1) { viewModel.undoDeleteExercise() }
     }
@@ -192,7 +194,7 @@ class WorkoutCalendarScreenStateTest {
             sessionFatigueRating = 8.5f,
             bodyweightKg = 82.5
         )
-        pageCache.value = persistentMapOf(
+        pageCache.value = persistentMapOf<LocalDate, WorkoutPageState>(
             today to testPage(today, isCompleted = true).copy(workout = completed)
         )
         uiMeta.value = initialUiMetaSnapshot(today).copy(
