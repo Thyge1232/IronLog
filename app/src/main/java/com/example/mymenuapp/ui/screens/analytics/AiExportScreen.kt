@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -61,6 +64,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -448,7 +452,8 @@ private fun StudioTabSelector(
             .fillMaxWidth()
             .padding(horizontal = ScreenPadding)
             .padding(bottom = 12.dp)
-            .selectableGroup(),
+            .selectableGroup()
+            .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         listOf("Prompt Export", "Import AI Coaching").forEachIndexed { index, label ->
@@ -457,6 +462,7 @@ private fun StudioTabSelector(
             Row(
                 modifier = Modifier
                     .weight(1f)
+                    .fillMaxHeight()
                     .heightIn(min = SecondaryActionHeight)
                     .then(
                         if (selected) {
@@ -553,8 +559,8 @@ private fun PromptExportBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (appBarPadding > 0.dp) Modifier else Modifier.navigationBarsPadding())
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -562,17 +568,19 @@ private fun PromptExportBar(
             ) {
                 Text(
                     text = statusLabel,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(
                     onClick = onShowFullPrompt,
                     enabled = enabled,
                     modifier = Modifier.heightIn(min = SecondaryActionHeight),
-                    contentPadding = PaddingValues(horizontal = 4.dp)
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                 ) {
-                    Text("View full prompt", style = MaterialTheme.typography.labelLarge)
+                    Text("View full prompt", style = MaterialTheme.typography.labelMedium)
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,

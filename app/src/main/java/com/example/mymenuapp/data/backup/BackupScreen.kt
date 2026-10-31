@@ -31,6 +31,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -444,13 +445,17 @@ private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long)
                         backupStatusLabel(lastBackupAt, nowMillis),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight(650),
-                color = valueColor
+                color = valueColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
             if (lastBackupAt != null) {
                 Text(
                     text = backupDateLabel(lastBackupAt),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -464,7 +469,9 @@ private fun BackupStatus(lastBackupAt: Long?, sizeBytes: Long?, nowMillis: Long)
                 text = backupSizeLabel(sizeBytes),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight(650),
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

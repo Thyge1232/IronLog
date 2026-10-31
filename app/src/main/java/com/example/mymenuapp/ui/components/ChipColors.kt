@@ -3,7 +3,9 @@ package com.example.mymenuapp.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.heightIn
@@ -208,29 +210,58 @@ internal fun <T> PeriodChips(
     label: (T) -> String,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        items.forEach { item ->
-            IronLogFilterChip(
-                selected = item == selected,
-                onClick = { onSelect(item) },
-                minHeight = SecondaryActionHeight,
-                showSelectedCheck = false,
-                modifier = Modifier.weight(1f),
-                label = {
-                    Text(
-                        text = label(item),
-                        maxLines = 1,
-                        softWrap = false,
-                        autoSize = TextAutoSize.StepBased(
-                            minFontSize = IronLogAutoSizeFloorMeta,
-                            maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+    val isLargeFont = LocalDensity.current.fontScale >= 1.3f
+    if (isLargeFont) {
+        FlowRow(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items.forEach { item ->
+                IronLogFilterChip(
+                    selected = item == selected,
+                    onClick = { onSelect(item) },
+                    minHeight = SecondaryActionHeight,
+                    showSelectedCheck = false,
+                    label = {
+                        Text(
+                            text = label(item),
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = IronLogAutoSizeFloorMeta,
+                                maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+                            )
                         )
-                    )
-                }
-            )
+                    }
+                )
+            }
+        }
+    } else {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items.forEach { item ->
+                IronLogFilterChip(
+                    selected = item == selected,
+                    onClick = { onSelect(item) },
+                    minHeight = SecondaryActionHeight,
+                    showSelectedCheck = false,
+                    modifier = Modifier.weight(1f),
+                    label = {
+                        Text(
+                            text = label(item),
+                            maxLines = 1,
+                            softWrap = false,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = IronLogAutoSizeFloorMeta,
+                                maxFontSize = MaterialTheme.typography.labelLarge.fontSize
+                            )
+                        )
+                    }
+                )
+            }
         }
     }
 }

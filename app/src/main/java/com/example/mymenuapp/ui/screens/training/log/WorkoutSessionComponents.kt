@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.screens.backup.backupAgeLabel
@@ -186,6 +187,8 @@ internal fun BackupAgeLine(
             text = backupAgeMessage(lastBackupAt, nowMillis),
             style = MaterialTheme.typography.labelSmall,
             color = color,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         // TextBlue, not `primary`: primary measures ~4.4:1 at 11sp, which has no large-text exemption.

@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +59,7 @@ import com.example.mymenuapp.ui.screens.backup.backupAgeLabel
 import com.example.mymenuapp.ui.screens.backup.backupDateLabel
 import com.example.mymenuapp.ui.screens.backup.backupStatusLabel
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
+import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -144,6 +148,7 @@ fun SettingsScreen(
                                 }
                             )
                         }
+                        HorizontalDivider(color = CardHairline)
                         IronLogSettingRow(
                             label = "Beep when rest ends",
                             titleStyle = MaterialTheme.typography.titleMedium,
@@ -175,6 +180,7 @@ fun SettingsScreen(
                                 } else null
                             )
                         }
+                        HorizontalDivider(color = CardHairline)
                         IronLogSettingRow(
                             label = "Duck music when rest ends",
                             titleStyle = MaterialTheme.typography.titleMedium,
@@ -299,7 +305,7 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     val dark = LocalIsDarkTheme.current ?: isSystemInDarkTheme()
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = if (dark) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
@@ -391,13 +397,16 @@ private fun RestValuePicker(
     Box {
         Box(
             modifier = Modifier
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .clip(PillShape)
                 .background(MaterialTheme.colorScheme.secondaryContainer)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             contentAlignment = Alignment.Center
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(
+                horizontalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.Center
+            ) {
                 Text(
                     text = formatRestTime(currentSeconds),
                     style = MaterialTheme.typography.titleMedium,

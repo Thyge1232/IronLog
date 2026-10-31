@@ -61,6 +61,7 @@ import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
 import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogRemovableChip
 import com.example.mymenuapp.ui.components.IronLogSecondaryButton
@@ -233,18 +234,24 @@ internal fun IncludeMetricsContent(
     val haptic = LocalHapticFeedback.current
     Column(modifier = Modifier.fillMaxWidth()) {
         METRIC_TYPES.forEach { metric ->
+            val checked = metric in config.includedMetrics
             IronLogSettingRow(
                 label = metricLabel(metric),
                 subtitle = metricHelp(metric),
                 titleStyle = MaterialTheme.typography.titleMedium,
-                subtitleStyle = MaterialTheme.typography.bodyMedium
-            ) {
-                Switch(
-                    checked = metric in config.includedMetrics,
-                    onCheckedChange = {
+                subtitleStyle = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.toggleable(
+                    value = checked,
+                    role = Role.Switch,
+                    onValueChange = {
                         haptic.perform(TouchRole.TICK)
                         onMetricToggle(metric)
                     }
+                )
+            ) {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = null
                 )
             }
         }
@@ -271,7 +278,7 @@ internal fun metricHelp(metric: MetricType): String = when (metric) {
     MetricType.Notes -> "Exercise notes logged during sessions"
 }
 
-private const val CustomPeriodLabel = "Custom"
+private const val CustomPeriodLabel = "Custom range"
 
 internal fun periodPresets(today: LocalDate): List<Pair<String, Pair<LocalDate, LocalDate>>> =
     listOf(
@@ -313,23 +320,34 @@ internal fun PeriodPresetsRow(
         currentRange?.let { (from, to) -> periodSummary(from, to, sessionCount) }
     }
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val labels = remember(presets) { presets.map { it.first } + CustomPeriodLabel }
-        val selectedLabel = when {
-            isCustom -> CustomPeriodLabel
-            else -> presets.firstOrNull { it.second == currentRange }?.first.orEmpty()
-        }
+        val presetLabels = remember(presets) { presets.map { it.first } }
+        val selectedLabel = if (isCustom) "" else presets.firstOrNull { it.second == currentRange }?.first.orEmpty()
         PeriodChips(
-            items = labels,
+            items = presetLabels,
             selected = selectedLabel,
             onSelect = { label ->
-                if (label == CustomPeriodLabel) {
-                    onCustomClick()
-                } else {
-                    presets.firstOrNull { it.first == label }?.second?.let { onSelect(it.first, it.second) }
-                }
+                presets.firstOrNull { it.first == label }?.second?.let { onSelect(it.first, it.second) }
             },
             label = { it }
         )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Start
+        ) {
+            IronLogFilterChip(
+                selected = isCustom,
+                onClick = onCustomClick,
+                minHeight = SecondaryActionHeight,
+                showSelectedCheck = false,
+                label = {
+                    Text(
+                        text = CustomPeriodLabel,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            )
+        }
         if (summary != null) {
             Text(
                 text = summary,
