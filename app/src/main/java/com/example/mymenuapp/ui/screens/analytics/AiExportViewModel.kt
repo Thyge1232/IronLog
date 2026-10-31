@@ -116,7 +116,22 @@ class AiExportViewModel @Inject constructor(
         // Keys match Screen.AiExport's route properties; renaming one there silently drops this.
         presetExerciseIds = savedStateHandle.get<LongArray>("keyLiftIds")?.toSet()?.takeIf { it.isNotEmpty() }
         val initialRange = initialDateRange()
-        _uiState.update { it.copy(config = it.config.copy(dateRange = initialRange)) }
+        savedStateHandle["from_epoch_day"] = initialRange.first.toEpochDay()
+        savedStateHandle["to_epoch_day"] = initialRange.second.toEpochDay()
+        val restoredSearch = savedStateHandle.get<String>("exercise_search_query").orEmpty()
+        val restoredPickerVisible = savedStateHandle.get<Boolean>("is_exercise_picker_visible") ?: false
+        val initialProgramId = savedStateHandle.get<Long>("selected_program_id")
+            ?: savedStateHandle.get<Long>("programId")?.takeIf { it != -1L }
+        if (initialProgramId != null) {
+            savedStateHandle["selected_program_id"] = initialProgramId
+        }
+        _uiState.update {
+            it.copy(
+                config = it.config.copy(dateRange = initialRange),
+                exerciseSearchQuery = restoredSearch,
+                isExercisePickerVisible = restoredPickerVisible
+            )
+        }
         loadData(initialRange, prefillFromKeyLifts = true)
 
         viewModelScope.launch {
@@ -126,7 +141,10 @@ class AiExportViewModel @Inject constructor(
                 .drop(1)
                 .debounce(400)
                 .collect { range ->
-                    loadData(range ?: getDefaultDateRange(), isUserInitiated = true)   // #3
+                    val resolved = range ?: getDefaultDateRange()
+                    savedStateHandle["from_epoch_day"] = resolved.first.toEpochDay()
+                    savedStateHandle["to_epoch_day"] = resolved.second.toEpochDay()
+                    loadData(resolved, isUserInitiated = true)   // #3
                 }
         }
     }
@@ -154,10 +172,12 @@ class AiExportViewModel @Inject constructor(
     }
 
     fun toggleExercisePicker(visible: Boolean) {
+        savedStateHandle["is_exercise_picker_visible"] = visible
         _uiState.update { it.copy(isExercisePickerVisible = visible) }
     }
 
     fun setSearchQuery(query: String) {
+        savedStateHandle["exercise_search_query"] = query
         _uiState.update { it.copy(exerciseSearchQuery = query) }
     }
     fun onExerciseToggled(id: Long, selected: Boolean) {
@@ -455,6 +475,11 @@ class AiExportViewModel @Inject constructor(
 
     // The Progress chip sends both ends, so 6M reopens as six calendar months, not 26 weeks.
     private fun initialDateRange(): Pair<LocalDate, LocalDate> {
+        val fromEpoch = savedStateHandle.get<Long>("from_epoch_day")
+        val toEpoch = savedStateHandle.get<Long>("to_epoch_day")
+        if (fromEpoch != null && toEpoch != null && fromEpoch <= toEpoch) {
+            return LocalDate.ofEpochDay(fromEpoch) to LocalDate.ofEpochDay(toEpoch)
+        }
         val from = routeDate("fromDate")
         val to = routeDate("toDate")
         if (from == null || to == null || from.isAfter(to)) return getDefaultDateRange()
@@ -466,6 +491,8 @@ class AiExportViewModel @Inject constructor(
         savedStateHandle.get<String>(key)?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
     fun setCustomDateRange(start: LocalDate, end: LocalDate) {
+        savedStateHandle["from_epoch_day"] = start.toEpochDay()
+        savedStateHandle["to_epoch_day"] = end.toEpochDay()
         updateConfig { it.copy(dateRange = start to end) }
     }
 

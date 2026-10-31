@@ -29,6 +29,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import androidx.lifecycle.SavedStateHandle
 import java.time.LocalDate
 
 class ExerciseLibraryViewModelTest {
@@ -626,5 +627,62 @@ class ExerciseLibraryViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.e1RmByExerciseId.isEmpty())
+    }
+
+    // K3:STATE-01
+    @Test
+    fun `library state survives process death via SavedStateHandle`() = runTest(testDispatcher) {
+        val handle = SavedStateHandle().apply {
+            set("search_query", "bench")
+            set("filter_muscle", "CHEST")
+            set("filter_equipment_type", "BARBELL")
+            set("filter_favorites_only", true)
+            set("selection_mode", true)
+            set("selected_ids", longArrayOf(10L, 20L))
+        }
+        every { exerciseRepository.allExercisesWithPerformance } returns flowOf(emptyList())
+        every { userPrefsRepository.getFavoriteExerciseIds() } returns flowOf(emptySet())
+        val restoredVm = ExerciseLibraryViewModel(
+            exerciseRepository,
+            analyticsRepository,
+            userPrefsRepository,
+            testDispatcher,
+            testDispatcher,
+            savedStateHandle = handle
+        )
+        advanceUntilIdle()
+
+        assertEquals("bench", restoredVm.searchQuery.value)
+        assertTrue(restoredVm.selectionMode.value)
+        assertEquals(setOf(10L, 20L), restoredVm.selectedIds.value)
+    }
+
+    // R8:LOGIC-015
+    @Test
+    fun `undoDeleteExercise restores deleted exercise and clears deletedExercise`() = runTest(testDispatcher) {
+        coEvery { exerciseRepository.getExerciseUsageCount(1L) } returns 0
+        coEvery { exerciseRepository.restoreExercise(1L) } just Runs
+        val deleteReq = LibraryDeleteRequest(1L, "Bench Press", 0)
+        viewModel.requestDelete(1L)
+        advanceUntilIdle()
+        viewModel.confirmDelete()
+        advanceUntilIdle()
+
+        assertEquals(deleteReq, viewModel.deletedExercise.value)
+        viewModel.undoDeleteExercise()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { exerciseRepository.restoreExercise(1L) }
+        assertNull(viewModel.deletedExercise.value)
+    }
+
+    // R8:DS-012
+    @Test
+    fun `sortKey uses lowercase with English locale`() {
+        val single = ExerciseListItem.Single(meta(1L, "BENCH PRESS"))
+        assertEquals("bench press", single.sortKey)
+
+        val group = ExerciseListItem.VariantGroup("key", "INCLINE PRESS", EquipmentType.BARBELL, emptyList())
+        assertEquals("incline press", group.sortKey)
     }
 }

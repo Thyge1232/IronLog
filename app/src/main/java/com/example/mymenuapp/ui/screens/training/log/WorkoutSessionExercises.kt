@@ -30,6 +30,15 @@ import kotlin.coroutines.cancellation.CancellationException
 
 private const val TAG = "IronLog"
 
+private data class InPlaceSwapUndo(
+    val oldExerciseId: Long,
+    val oldTargetWeight: Double?,
+    val oldTargetReps: Int,
+    val oldTargetRpe: Float?,
+    val originalTargetSets: Int,
+    val removedSets: List<SetInput>
+)
+
 internal class WorkoutSessionExercises(
     private val state: MutableStateFlow<WorkoutSessionState>,
     private val scope: CoroutineScope,
@@ -49,6 +58,7 @@ internal class WorkoutSessionExercises(
     // Samme kilde som loadExercisesForPicker: skifter kun den ene, viser en søgning andre
     // data end en tom søgning. Debounced: arket emitterer pr. tast, og kilden er et fuldt
     // DB-JOIN, så kun den sidste søgning må ramme den — den forrige cancels med sit job.
+    private val inPlaceSwapUndos = mutableMapOf<Long, InPlaceSwapUndo>()
     private var pickerSearchJob: Job? = null
 
     private var deleteExerciseJob: Job? = null
@@ -66,6 +76,12 @@ internal class WorkoutSessionExercises(
                 loggingRepository.createBlankSession(date)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to create session", e); return@launch
+            }
+            val histories = withContext(ioDispatcher) {
+                loggingRepository.getExercisesHistory(exerciseIds, date)
+            }
+            val personalRecords = withContext(ioDispatcher) {
+                loggingRepository.getPersonalRecordsForExercises(exerciseIds, excludeWorkoutId = workoutId)
             }
             val currentPage = state.value.pageCache[date] ?: WorkoutPageState.empty(date)
             val existingCount = currentPage.exercises.size
@@ -89,6 +105,8 @@ internal class WorkoutSessionExercises(
                 )
                 val clientId = java.util.UUID.randomUUID().toString()
                 caches.assignClientId(tempExId, clientId)
+                val history = histories[templateId].orEmpty()
+                val pr = personalRecords[templateId] ?: 0.0
                 ExerciseWithSets(
                     clientId = clientId,
                     exercise = PlannedExercise(
@@ -102,6 +120,8 @@ internal class WorkoutSessionExercises(
                     ),
                     template = template,
                     sets = tempSets.toImmutableList(),
+                    history = history.toImmutableList(),
+                    historicalBest1RM = pr,
                     targetDisplay = null
                 )
             }
@@ -346,6 +366,13 @@ internal class WorkoutSessionExercises(
                     TAG, "confirmSwapFromLibrary: template $newTemplateId not found"
                 ); return@launch
             }
+            val oldEx = state.value.pageCache[date]?.exercises?.firstOrNull { it.exercise.id == plannedExerciseId }
+            val oldExerciseId = oldEx?.exercise?.exerciseId ?: 0L
+            val oldTargetWeight = oldEx?.exercise?.targetWeight
+            val oldTargetReps = oldEx?.exercise?.targetReps ?: 8
+            val oldTargetRpe = oldEx?.exercise?.targetRpe
+            val oldTargetSets = oldEx?.exercise?.targetSets ?: 1
+            val oldSets = oldEx?.sets.orEmpty()
             try {
                 val swap = withContext(ioDispatcher) {
                     loggingRepository.swapKeepingLogged(plannedExerciseId, newTemplateId)
@@ -427,6 +454,23 @@ internal class WorkoutSessionExercises(
                     )
                 }
                 caches.putTemplate(newTemplateId, newTemplate)
+                inPlaceSwapUndos[plannedExerciseId] = InPlaceSwapUndo(
+                    oldExerciseId = oldExerciseId,
+                    oldTargetWeight = oldTargetWeight,
+                    oldTargetReps = oldTargetReps,
+                    oldTargetRpe = oldTargetRpe,
+                    originalTargetSets = oldTargetSets,
+                    removedSets = oldSets
+                )
+                swapUndoEvent.trySend(
+                    SwapUndoPayload(
+                        date = date,
+                        originalPlannedExerciseId = plannedExerciseId,
+                        newPlannedExerciseId = plannedExerciseId,
+                        removedSets = oldSets,
+                        originalTargetSets = oldTargetSets
+                    )
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "confirmSwapFromLibrary DB sync failed", e)
                 pages.invalidateCache(date); state.update { it.copy(errorMessage = "Swap failed: ${e.localizedMessage}") }
@@ -437,10 +481,28 @@ internal class WorkoutSessionExercises(
     fun undoSwap(payload: SwapUndoPayload) {
         scope.launch {
             try {
-                loggingRepository.undoSwapKeepingLogged(
-                    payload.originalPlannedExerciseId, payload.newPlannedExerciseId,
-                    payload.removedSets, payload.originalTargetSets
-                )
+                if (payload.originalPlannedExerciseId == payload.newPlannedExerciseId) {
+                    val inPlace = inPlaceSwapUndos.remove(payload.originalPlannedExerciseId)
+                    if (inPlace != null && inPlace.oldExerciseId > 0L) {
+                        val newSetIds = withContext(ioDispatcher) {
+                            loggingRepository.swapExerciseInWorkout(
+                                payload.originalPlannedExerciseId,
+                                inPlace.oldExerciseId
+                            )
+                        }
+                        if (inPlace.removedSets.isNotEmpty()) {
+                            withContext(ioDispatcher) {
+                                newSetIds.forEach { loggingRepository.deleteSet(it) }
+                                inPlace.removedSets.forEach { loggingRepository.restoreSet(it) }
+                            }
+                        }
+                    }
+                } else {
+                    loggingRepository.undoSwapKeepingLogged(
+                        payload.originalPlannedExerciseId, payload.newPlannedExerciseId,
+                        payload.removedSets, payload.originalTargetSets
+                    )
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "undoSwap failed", e)
                 dbSyncError.trySend("Undo failed — the swap stands")

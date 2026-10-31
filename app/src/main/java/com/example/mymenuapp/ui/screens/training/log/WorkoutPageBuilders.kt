@@ -71,11 +71,16 @@ internal fun buildTargetDisplay(
     nextRpe: Float?,
     prescribedWeight: Double? = null,
     strategy: ProgressionStrategy?,
-    periodization: ProgramPeriodization?
+    periodization: ProgramPeriodization?,
+    isCompletedSession: Boolean = false
 ): String? {
     val isDeload = periodization?.blockType == BlockType.DELOAD
     if (nextWeight != null && nextWeight > 0 && nextReps != null && nextRpe != null) {
-        val prefix = if (isDeload) "Deload " else "→ "
+        val prefix = when {
+            isDeload -> "Deload "
+            isCompletedSession -> "Next: "
+            else -> "→ "
+        }
         return prefix + formatSetTarget(nextWeight, nextReps.toString(), nextRpe)
     }
     val planPrefix = if (isDeload) "Deload Plan: " else "Plan: "
