@@ -316,7 +316,7 @@ private fun BlockDefaultMetrics(preview: BlockDefaultPreview, incrementKg: Float
         ) {
             Metric(
                 label = "This week",
-                value = "Week ${preview.weekInBlock} of ${preview.blockType.maxWeeks}",
+                value = "${preview.weekInBlock} of ${preview.blockType.maxWeeks}",
                 valueStyle = valueStyle,
                 modifier = Modifier.weight(1f)
             )

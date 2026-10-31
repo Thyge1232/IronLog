@@ -39,5 +39,5 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R8:DS-006 [LUKKET 2026-10-31 — 02eabd0d] | ejerkonflikt #66/#76 | = R7:UX-004 (ret DESIGN.md:283) | | S | R7:UX-004 | | n |
 | R8:DS-007 [LUKKET 2026-10-31 — 02eabd0d] | falsk præmis | = R7:DS-006 | | – | R7:DS-006 | | n |
 | R8:DS-008 [LUKKET 2026-10-31 — 02eabd0d] | sandt nu (docs) | `DESIGN.md:290` | ret DESIGN.md:290 | S | | | n |
-| K3:BUG-08 [DELVIST LUKKET 2026-10-31 — be9f31ae: IronLogButtons; ProgramBuilderGridAndSheets → U3] | sandt nu | `ProgramBuilderGridAndSheets.kt:171`, `IronLogButtons.kt:82,151` | height → heightIn | S | | | j |
+| K3:BUG-08 [LUKKET 2026-10-31 — be9f31ae + 44df2ecd] | sandt nu | `ProgramBuilderGridAndSheets.kt:171`, `IronLogButtons.kt:82,151` | height → heightIn | S | | | j |
 | K3:BUG-09 [DELVIST LUKKET 2026-10-31 — 232f376b: DateStrip + CustomNumpad; ProgressScreen → U5] | sandt nu | `DateStrip.kt:139,149`, `ProgressScreen.kt:616,643`, `CustomNumpad.kt:359,377` | TextAutoSize + heightIn/widthIn | M | | | j |
