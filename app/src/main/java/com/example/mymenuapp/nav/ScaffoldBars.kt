@@ -1,5 +1,12 @@
 package com.example.mymenuapp.nav
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -53,6 +61,7 @@ import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.perform
 
 @Composable
@@ -185,8 +194,11 @@ internal fun RestTimerBar(
                     }
                 }
                 // Indrykket, så pillens 32dp-hjørner ikke klipper stregen; den ligger under knapperne.
+                val motion = motionEnabled()
+                val smoothProgress = rememberSmoothProgress(elapsed, motion)
                 RestTimerProgress(
-                    progress = elapsed,
+                    progress = smoothProgress,
+                    pulse = motion && shouldPulse(secondsRemaining),
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
@@ -326,11 +338,44 @@ internal fun timerActionShape(roundStart: Boolean, roundEnd: Boolean): Shape {
     )
 }
 
+/** Tick-intervallet i TimerManager (privat der); fremdriften glider lige så længe. */
+private const val TimerTickMs = 1000
+
+/** Svag puls de sidste tre sekunder; selve tallet pulserer aldrig. */
+internal fun shouldPulse(secondsRemaining: Int): Boolean = secondsRemaining in 1..3
+
+/** Kun fremad interpoleres; +30 s og nulstilling (baglæns) springer direkte. */
+internal fun progressAnimates(old: Float, new: Float): Boolean = new > old
+
 @Composable
-private fun RestTimerProgress(progress: Float, modifier: Modifier = Modifier) {
+private fun rememberSmoothProgress(target: Float, motion: Boolean): Float {
+    val anim = remember { Animatable(target) }
+    LaunchedEffect(target, motion) {
+        if (motion && progressAnimates(anim.value, target)) {
+            anim.animateTo(target, tween(durationMillis = TimerTickMs, easing = LinearEasing))
+        } else {
+            anim.snapTo(target)
+        }
+    }
+    return if (motion) anim.value else target
+}
+
+@Composable
+private fun RestTimerProgress(progress: Float, pulse: Boolean, modifier: Modifier = Modifier) {
+    val pulseAlpha = if (pulse) {
+        rememberInfiniteTransition(label = "restPulse").animateFloat(
+            initialValue = 1f,
+            targetValue = 0.7f,
+            animationSpec = infiniteRepeatable(
+                tween(durationMillis = TimerTickMs / 2, easing = LinearEasing),
+                RepeatMode.Reverse
+            ),
+            label = "restPulseAlpha"
+        ).value
+    } else 1f
     val used = MaterialTheme.colorScheme.primary
     val remaining = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-    Canvas(modifier = modifier.height(3.dp)) {
+    Canvas(modifier = modifier.height(3.dp).graphicsLayer { alpha = pulseAlpha }) {
         val stroke = size.height
         val y = stroke / 2f
         val start = 0f
