@@ -48,6 +48,20 @@ class ProgramBuilderCardTextTest {
         assertEquals("1 × 5 + 2 back-off", backoffSetsText(slot.reps, backoffCount = 2))
     }
 
+    // R7:LOGIC-009: Sets-cellen beskriver slottets reps, ikke næste pas' reps.
+    @Test
+    fun `the locked sets text keeps the slot reps`() {
+        val slot = ExerciseSlotDraft(
+            exerciseId = 1L,
+            sets = "1",
+            reps = "6",
+            rpe = "8.0"
+        )
+
+        assertEquals("1 × 6 + 2 back-off", lockedSetsText(slot, backoffCount = 2))
+        assertEquals("1", lockedSetsText(slot, backoffCount = null))
+    }
+
     @Test
     fun `a single back-off keeps the same wording as the card`() {
         val slot = ExerciseSlotDraft(
@@ -157,6 +171,23 @@ class ProgramBuilderCardTextTest {
     fun `the back-off percent line names rounding only when the step changes the weight`() {
         assertEquals("85% → 85", backoffPercentLine(topWeight = 100.0, percentage = 0.85f))
         assertEquals("85% → 87.1, rounded down", backoffPercentLine(topWeight = 102.5, percentage = 0.85f))
+    }
+
+    // R8:LOGIC-007: trinnet er strategiens smallestIncrementKg, ikke en fast 0,1 kg.
+    @Test
+    fun `the back-off percent line floors to the strategy's smallest increment`() {
+        assertEquals(
+            "85% → 85, rounded down",
+            backoffPercentLine(topWeight = 102.5, percentage = 0.85f, smallestIncrementKg = 2.5f)
+        )
+        assertEquals(
+            "85% → 87, rounded down",
+            backoffPercentLine(topWeight = 102.5, percentage = 0.85f, smallestIncrementKg = 0.5f)
+        )
+        assertEquals(
+            "85% → 85",
+            backoffPercentLine(topWeight = 100.0, percentage = 0.85f, smallestIncrementKg = 2.5f)
+        )
     }
 
     @Test

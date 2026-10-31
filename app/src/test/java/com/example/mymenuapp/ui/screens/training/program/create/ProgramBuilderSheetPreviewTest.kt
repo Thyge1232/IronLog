@@ -2,6 +2,9 @@ package com.example.mymenuapp.ui.screens.training.program.create
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -82,6 +85,7 @@ class ProgramBuilderSheetPreviewTest {
         compose.waitForIdle()
     }
 
+    // R8:LOGIC-007 (duplikat af R7:LOGIC-009): procentlinjen følger strategiens mindste trin.
     @Test
     fun `slot edit previews the log with the strategy back-off weight`() {
         openEditSheet(bench)
@@ -89,7 +93,7 @@ class ProgramBuilderSheetPreviewTest {
         compose.onNodeWithText("What the log will show").assertExists()
         compose.onNodeWithText("1 × 6 @8 · 102.5 kg").assertExists()
         compose.onNodeWithText("2 × 6 @7 · 85 kg").assertExists()
-        compose.onNodeWithText("85% → 87.1, rounded down").assertExists()
+        compose.onNodeWithText("85% → 85, rounded down").assertExists()
     }
 
     @Test
@@ -106,11 +110,13 @@ class ProgramBuilderSheetPreviewTest {
         compose.onNodeWithText("1 × 6 @8 · 102.5 kg").assertExists()
     }
 
+    // R7:LOGIC-009: Sets-cellen beskriver slottets reps; kun top-sæt-previewen må bruge næste pas.
     @Test
-    fun `slot edit shows next-session reps and rpe in sets line and top set with a source label`() {
+    fun `slot edit shows next-session reps and rpe in top set while Sets keeps the slot reps`() {
         openEditSheet(bench, onFetchNextSessionReps = { 8 }, onFetchNextSessionRpe = { 9.0f })
 
-        compose.onNodeWithText("1 × 8 + 2 back-off", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("1 × 6 + 2 back-off", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("1 × 8 + 2 back-off", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText("1 × 8 @9 · 102.5 kg").assertExists()
         compose.onNodeWithText("From last session").assertExists()
         compose.onNodeWithText("Sets follow the block", substring = true).assertExists()
@@ -129,6 +135,45 @@ class ProgramBuilderSheetPreviewTest {
         openEditSheet(bench, onFetchNextSessionReps = { calls++; 8 })
 
         assertEquals(1, calls)
+    }
+
+    // R7:UX-006: numpadden lukkes af Done, og arket feltet blev åbnet fra, skal tilbage.
+    @Test
+    fun `closing the numpad returns to the slot edit sheet`() {
+        var active by mutableStateOf(false)
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ExerciseSlotCard(
+                        slot = bench,
+                        dayName = "Push A",
+                        blockPreview = null,
+                        jsonParser = json,
+                        dragHandleModifier = null,
+                        onCellTap = { active = true },
+                        onSwipeStep = { _, _ -> },
+                        onUpdatePreset = {},
+                        onSetDoubleProgressionRange = { _, _ -> },
+                        onSaveCustom = { _, _, _, _ -> },
+                        onRemove = {},
+                        onSaveNotes = {},
+                        onFetchHistoryNotes = { emptyList() },
+                        today = LocalDate.of(2026, 10, 29),
+                        isActive = active
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Bench Press").performClick()
+        compose.onNodeWithText("Reps").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
+
+        active = false
+        compose.waitForIdle()
+
+        compose.onNodeWithText("What the log will show").assertExists()
     }
 
     @Test
