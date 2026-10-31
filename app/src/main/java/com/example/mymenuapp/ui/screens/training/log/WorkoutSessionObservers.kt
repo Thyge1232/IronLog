@@ -207,10 +207,17 @@ internal class WorkoutSessionObservers(
             combine(
                 targetRepository.getAllTargetsFlow()
                 .catch { e -> Log.e(TAG, "Targets flow crashed", e); emit(emptyMap()) },
-                state.map { it.activeProgramPeriodization }.distinctUntilChanged()
-            ) { baselineMap, periodization -> baselineMap to periodization }.collect { (baselineMap, periodization) ->
+                state.map { it.activeProgramPeriodization }.distinctUntilChanged(),
+                rotationWindow
+            ) { baselineMap, periodization, window -> Triple(baselineMap, periodization, window) }.collect { (baselineMap, periodization, window) ->
+                val rotationDays = window?.lengthDays ?: 7
                 val effective = MuscleGroup.entries.associateWith {
-                    computeEffectiveTarget(it, periodization, baselineMap[it])
+                    computeEffectiveTarget(
+                        muscle = it,
+                        periodization = periodization,
+                        baselineFromDb = baselineMap[it],
+                        rotationDays = rotationDays
+                    )
                 }
                 state.update {
                     it.copy(

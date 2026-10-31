@@ -750,10 +750,11 @@ class LoggingRepository @Inject constructor(
         val failures: Int
     )
 
-    // ✅ NY DTO: Transporterer færdigberegne slot-opdateringer fra ViewModel
+    // DTO: Transporterer slot-opdateringer fra ViewModel.
     data class SlotUpdate(
         val slotId: Long,
-        val targetWeight: Double?
+        val targetWeight: Double?,
+        val targetReps: Int? = null
     )
 
     suspend fun completeWorkoutAndProgressTargets(
@@ -790,13 +791,21 @@ class LoggingRepository @Inject constructor(
                 }
             }
 
-            // ✅ 2. Opdatér exercise_slots via direkte SQL (NY auto-sync logik)
+            // Opdatér exercise_slots via direkte SQL
             if (slotUpdates.isNotEmpty()) {
                 slotUpdates.forEach { slotUpdate ->
-                    programDao.updateSlotWeightFromWorkout(
-                        slotId = slotUpdate.slotId,
-                        weight = slotUpdate.targetWeight
-                    )
+                    if (slotUpdate.targetWeight != null || slotUpdate.targetReps == null) {
+                        programDao.updateSlotWeightFromWorkout(
+                            slotId = slotUpdate.slotId,
+                            weight = slotUpdate.targetWeight
+                        )
+                    }
+                    if (slotUpdate.targetReps != null) {
+                        programDao.updateSlotRepsDirect(
+                            slotId = slotUpdate.slotId,
+                            reps = slotUpdate.targetReps
+                        )
+                    }
                 }
             }
         }

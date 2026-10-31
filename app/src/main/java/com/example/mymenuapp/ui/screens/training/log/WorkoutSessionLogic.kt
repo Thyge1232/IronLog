@@ -14,11 +14,15 @@ import kotlinx.collections.immutable.toImmutableList
 
 /** Wrapper over `computeEffectiveTarget` in `data/models/MuscleGroupTarget.kt` for a `ProgramPeriodization`. */
 internal fun computeEffectiveTarget(
-    muscle: MuscleGroup, periodization: ProgramPeriodization?, baselineFromDb: Int?
+    muscle: MuscleGroup,
+    periodization: ProgramPeriodization?,
+    baselineFromDb: Int?,
+    rotationDays: Int = 7
 ): Int = computeMuscleGroupTarget(
     muscle = muscle,
     baseline = baselineFromDb,
-    volumeMultiplier = periodization?.weekConfig?.volumeMultiplier
+    volumeMultiplier = periodization?.weekConfig?.volumeMultiplier,
+    rotationDays = rotationDays
 )
 
 /** LX1: first set still to be logged, as a non-revealing target. Unlike [findNextTarget] it does not
@@ -42,7 +46,7 @@ internal fun FocusTarget.stillOpenOn(page: WorkoutPageState): Boolean =
 internal fun musclesWithDayVolume(page: WorkoutPageState): Set<MuscleGroup> =
     page.exercises
         .filter { ex -> ex.sets.isNotEmpty() }
-        .flatMap { ex -> ex.template?.primaryMuscles.orEmpty() }
+        .flatMap { ex -> ex.template?.primaryMuscles?.ifEmpty { listOf(MuscleGroup.CORE) }.orEmpty() }
         .toSet()
 
 internal fun findNextTarget(

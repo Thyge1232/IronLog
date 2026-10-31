@@ -665,4 +665,28 @@ class ProgressionEngineTest {
         assertEquals(102.5, full.weight, 1e-9)
         assertEquals(100.0, short.weight, 1e-9)
     }
+
+    @Test
+    fun `double progression with rpe overshoot does not add rep or increase weight`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8.5f, smallestIncrementKg = 2.5f)
+        val sets = listOf(
+            set(1, reps = 9, rpe = 8.0f),
+            set(2, reps = 9, rpe = 10.0f)
+        )
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 2)
+        assertEquals(100.0, target.weight, 1e-9)
+        assertEquals(9, target.reps)
+    }
+
+    @Test
+    fun `double progression topping rep range with rpe overshoot does not increase weight`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8.5f, smallestIncrementKg = 2.5f)
+        val sets = listOf(
+            set(1, reps = 12, rpe = 8.5f),
+            set(2, reps = 12, rpe = 9.0f)
+        )
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 2)
+        assertEquals(100.0, target.weight, 1e-9)
+        assertEquals(12, target.reps)
+    }
 }
