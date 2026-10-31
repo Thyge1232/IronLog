@@ -1,5 +1,16 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalHapticFeedback
+import com.example.mymenuapp.ui.theme.CelebrationSpring
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.motionEnabled
+import com.example.mymenuapp.ui.theme.perform
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -401,6 +412,7 @@ fun ExerciseGridCard(
                         }
                     }
                 }
+                ExercisePrBadge(item.isPrInSession)
                 if (isExpanded) {
                     Spacer(Modifier.width(4.dp))
                     Box {
@@ -727,6 +739,59 @@ private fun ExerciseSetCounterBadge(done: Int, total: Int, modifier: Modifier = 
                     color = contentColor
                 )
             }
+        }
+    }
+}
+
+/** PR-mærket animerer kun ved overgang false til true; var det true fra start, vises det statisk. */
+internal fun shouldAnimatePrBadge(initiallyPr: Boolean, isPr: Boolean, motionEnabled: Boolean): Boolean =
+    motionEnabled && isPr && !initiallyPr
+
+private const val PrBadgeLobes = 12
+private const val PrBadgeAmplitude = 0.1f
+private const val PrBadgeBaseRatio = 17f / 20f
+private const val PrBadgeSegments = 96
+
+private val PrBadgeShape = GenericShape { size, _ ->
+    val baseRadius = size.minDimension / 2f * PrBadgeBaseRatio
+    for (segment in 0 until PrBadgeSegments) {
+        val angle = segment.toFloat() / PrBadgeSegments * (2 * PI).toFloat()
+        val radius = baseRadius * (1f + PrBadgeAmplitude * cos(PrBadgeLobes * angle))
+        val x = size.width / 2f + radius * cos(angle)
+        val y = size.height / 2f + radius * sin(angle)
+        if (segment == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
+/** Altid komponeret, så første værdi huskes; fylder intet ved false. */
+@Composable
+internal fun ExercisePrBadge(isPr: Boolean, modifier: Modifier = Modifier) {
+    val motionOn = motionEnabled()
+    val haptic = LocalHapticFeedback.current
+    val initiallyPr = remember { isPr }
+    val animate = shouldAnimatePrBadge(initiallyPr, isPr, motionOn)
+    val scale = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(animate) {
+        if (animate) {
+            scale.snapTo(0f)
+            haptic.perform(TouchRole.PR)
+            scale.animateTo(1f, CelebrationSpring)
+        } else {
+            scale.snapTo(1f)
+        }
+    }
+    if (!isPr) return
+    Surface(
+        shape = PrBadgeShape,
+        color = MaterialTheme.colorScheme.tertiary,
+        modifier = modifier
+            .padding(end = 4.dp)
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            .semantics { contentDescription = "Personal record" }
+    ) {
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            Text("PR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiary)
         }
     }
 }

@@ -54,6 +54,7 @@ import com.example.mymenuapp.ui.components.NumpadHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -231,6 +232,7 @@ fun WorkoutSessionScreen(
             )
 
             else -> {
+                val motionOn = motionEnabled()
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
@@ -267,7 +269,11 @@ fun WorkoutSessionScreen(
                         val exerciseId = currentItem.exercise.id
                         val isExpanded = expandedStates[clientId] ?: false
 
-                        ReorderableItem(reorderState, key = item.clientId) { isDragging ->
+                        ReorderableItem(
+                            reorderState,
+                            key = item.clientId,
+                            animateItemModifier = if (motionOn) Modifier.animateItem() else Modifier
+                        ) { isDragging ->
                             LaunchedEffect(isDragging) {
                                 if (isDragging) haptic.perform(TouchRole.GRAB)
                             }
