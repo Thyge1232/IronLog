@@ -302,12 +302,12 @@ class ProgramBuilderViewModel @Inject constructor(
 
     /** Only the first entry into a new program resets; coming back from the library must keep the draft. */
     fun resetForNewProgram() {
+        if (entryInitialised) return
         val autosavedId = savedStateHandle.get<Long>("autosaved_program_id")
         if (autosavedId != null && autosavedId > 0L) {
             loadProgram(autosavedId)
             return
         }
-        if (entryInitialised) return
         entryInitialised = true
         programDeletedDuringEdit = false
         autoSaveJob?.cancel()

@@ -650,9 +650,13 @@ class ExerciseLibraryViewModelTest {
             testDispatcher,
             savedStateHandle = handle
         )
+        backgroundScope.launch { restoredVm.uiState.collect {} }
         advanceUntilIdle()
 
         assertEquals("bench", restoredVm.searchQuery.value)
+        assertEquals(MuscleGroup.CHEST, restoredVm.uiState.value.filterMuscle)
+        assertEquals(EquipmentType.BARBELL, restoredVm.uiState.value.filterEquipmentType)
+        assertTrue(restoredVm.uiState.value.filterFavoritesOnly)
         assertTrue(restoredVm.selectionMode.value)
         assertEquals(setOf(10L, 20L), restoredVm.selectedIds.value)
     }
@@ -660,6 +664,7 @@ class ExerciseLibraryViewModelTest {
     // R8:LOGIC-015
     @Test
     fun `undoDeleteExercise restores deleted exercise and clears deletedExercise`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Bench Press")))
         coEvery { exerciseRepository.getExerciseUsageCount(1L) } returns 0
         coEvery { exerciseRepository.restoreExercise(1L) } just Runs
         val deleteReq = LibraryDeleteRequest(1L, "Bench Press", 0)
@@ -679,10 +684,16 @@ class ExerciseLibraryViewModelTest {
     // R8:DS-012
     @Test
     fun `sortKey uses lowercase with English locale`() {
-        val single = ExerciseListItem.Single(meta(1L, "BENCH PRESS"))
-        assertEquals("bench press", single.sortKey)
+        val previous = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"))
+            val single = ExerciseListItem.Single(meta(1L, "INCLINE BENCH PRESS"))
+            assertEquals("incline bench press", single.sortKey)
 
-        val group = ExerciseListItem.VariantGroup("key", "INCLINE PRESS", EquipmentType.BARBELL, emptyList())
-        assertEquals("incline press", group.sortKey)
+            val group = ExerciseListItem.VariantGroup("key", "INCLINE PRESS", EquipmentType.BARBELL, emptyList())
+            assertEquals("incline press", group.sortKey)
+        } finally {
+            java.util.Locale.setDefault(previous)
+        }
     }
 }

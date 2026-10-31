@@ -304,6 +304,8 @@ class ExerciseLibraryViewModel @Inject constructor(
 
     fun undoDeleteExercise() = undoDelete()
 
+    fun undoLastDelete() = undoDelete()
+
     fun consumeDeleted() {
         _deletedExercise.value = null
     }

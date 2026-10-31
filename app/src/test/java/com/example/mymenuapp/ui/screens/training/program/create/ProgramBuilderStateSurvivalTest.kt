@@ -7,6 +7,7 @@ import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.ProgramRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
+import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.testutil.MainDispatcherRule
@@ -21,6 +22,7 @@ import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDate
@@ -45,6 +47,13 @@ class ProgramBuilderStateSurvivalTest {
         override fun elapsedRealtimeMs(): Long = 0L
         override fun wallClockMs(): Long = LocalDate.of(2026, 10, 29)
             .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    }
+
+    @Before
+    fun setUp() {
+        every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
+        every { userPrefsRepository.userPreferencesFlow } returns flowOf(UserPreferences())
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns emptyList()
     }
 
     @Test

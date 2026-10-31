@@ -15,6 +15,7 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.ai.AiReportEngine
 import com.example.mymenuapp.testutil.MainDispatcherRule
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
@@ -57,9 +58,16 @@ class AiExportStateSurvivalTest {
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
             UserPreferences(hasSeenAiDisclaimer = true)
         )
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
+        every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
+        every { exerciseRepository.allExercises } returns flowOf(emptyList())
+        every { exerciseRepository.allExercisesWithPerformance } returns flowOf(emptyList())
         every { userPrefsRepository.getAiSelectedExercises() } returns flowOf(emptySet())
         every { userPrefsRepository.getPinnedKeyLiftIds() } returns flowOf(null)
-        every { exerciseRepository.allExercisesWithPerformance } returns flowOf(emptyList())
+        every { userPrefsRepository.aiImportUndoJson } returns flowOf(null)
+        coEvery { analyticsRepository.getCompletedWorkoutsAggregated(any(), any()) } returns emptyList()
+        coEvery { analyticsRepository.getCompletedWorkoutDatesInRange(any(), any()) } returns emptyList()
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns emptyList()
         return AiExportViewModel(
             analyticsRepository = analyticsRepository,
             exerciseRepository = exerciseRepository,
