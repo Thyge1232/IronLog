@@ -36,6 +36,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -70,6 +71,8 @@ import dev.chrisbanes.haze.HazeState
 import com.example.mymenuapp.ui.components.CompactIndustrialTopBar
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.SettingsTopBarAction
+import com.example.mymenuapp.ui.components.formatRestTime
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.components.formatPeriodizationTag
 import com.example.mymenuapp.ui.screens.training.log.ScaffoldUiState
 import com.example.mymenuapp.ui.screens.training.log.WorkoutPageState
@@ -166,7 +169,7 @@ fun IronLogScaffold(navController: NavHostController) {
     val everySetLogged = currentPage?.allSetsLogged == true
 
     val timerState by timerManager.timerState.collectAsStateWithLifecycle()
-    val timerBarVisible = timerState.isRunning
+    val timerBarVisible = timerState.isRunning && !scaffoldState.isNumpadOpen
 
     // Android 13+ hides the rest-timer notification until the user grants it; ask at first run.
     val permissionContext = LocalContext.current
@@ -304,6 +307,7 @@ fun IronLogScaffold(navController: NavHostController) {
                     subtitle = topSubtitle,
                     state = scaffoldState,
                     canFinish = canFinish,
+                    timerSecondsRemaining = if (timerState.isRunning && scaffoldState.isNumpadOpen) timerState.secondsRemaining else null,
                     onSettingsClick = { navController.navigate(Screen.Settings) },
                     onFinishClick = onFinishClick,
                     onEditTargetsClick = { logViewModel.openTargetEditor() },
@@ -358,10 +362,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                 }
                             }
                         },
-                        modifier = Modifier.hazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
-                        )
+                        hazeState = hazeState
                     )
                 }
             }
@@ -441,6 +442,7 @@ internal fun WorkoutLogTopBar(
     subtitle: String?,
     state: ScaffoldUiState,
     canFinish: Boolean,
+    timerSecondsRemaining: Int? = null,
     onSettingsClick: () -> Unit,
     onFinishClick: () -> Unit,
     onEditTargetsClick: () -> Unit,
@@ -453,6 +455,23 @@ internal fun WorkoutLogTopBar(
         subtitle = subtitle,
         modifier = Modifier.statusBarsPadding(),
         actions = {
+            if (timerSecondsRemaining != null) {
+                Surface(
+                    shape = PillShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier.padding(end = 4.dp)
+                ) {
+                    Text(
+                        text = formatRestTime(timerSecondsRemaining),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
             Box {
                 IconButton(
                     onClick = { showMenu = true },
@@ -560,11 +579,23 @@ internal fun WorkoutLogTopBar(
 internal fun BottomNavBar(
     selectedTab: BottomNavDestination?,
     onTabClick: (BottomNavDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = null
 ) {
     NavigationBar(
-        modifier = modifier,
-        containerColor = Color.Transparent,
+        modifier = if (hazeState != null) {
+            modifier.hazeEffect(
+                state = hazeState,
+                style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
+            )
+        } else {
+            modifier
+        },
+        containerColor = if (hazeState != null) {
+            Color.Transparent
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)
+        },
         tonalElevation = 0.dp
     ) {
         bottomNavItems.forEach { destination ->
@@ -582,6 +613,7 @@ internal fun BottomNavBar(
                 label = {
                     Text(
                         text = destination.label,
+                        modifier = Modifier.padding(horizontal = 2.dp),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = if (isSelected) FontWeight(650) else FontWeight.Medium,
                             fontFeatureSettings = "tnum"

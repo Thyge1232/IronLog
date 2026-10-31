@@ -235,7 +235,7 @@ fun WorkoutSessionScreen(
                         .padding(bottom = if (activeInput != null) numpadReserve else 0.dp)
                         .drawWithContent {
                             drawContent()
-                            if (activeInput != null) {
+                            if (activeInput != null && lazyListState.canScrollForward) {
                                 val fade = NumpadEdgeFade.toPx()
                                 // Listen slutter over pad'en; faden ligger ved dens egen bund (B3-09).
                                 val padEdge = size.height

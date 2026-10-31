@@ -287,8 +287,17 @@ fun ExerciseGridCard(
                         }
                     }
                     if (isExpanded) {
+                        presetLabel?.let { tag ->
+                            Text(
+                                text = tag,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         if (isReadOnly) {
-                            item.targetDisplay?.let { RowInstruction(it) }
+                            targetRx?.let { RowInstruction(it) }
                             nextSessionDisplay?.let { RowMeta(it) }
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -362,17 +371,6 @@ fun ExerciseGridCard(
                     }
                 }
                 if (isExpanded) {
-                    // §3-B2a: preset is a label, not a button — same form as the collapsed card.
-                    presetLabel?.let {
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                     Spacer(Modifier.width(4.dp))
                     Box {
                         RowTrailingIconButton(

@@ -39,6 +39,7 @@ import com.composables.icons.lucide.Delete
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.ui.theme.ActionShape
+import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.ControlOutline
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SheetShape
@@ -356,7 +357,7 @@ private fun NumpadButton(
             onClick()
         },
         modifier = modifier
-            .height(PrimaryActionHeight)
+            .heightIn(min = PrimaryActionHeight)
             .then(
                 if (contentLabel != null) Modifier.semantics { contentDescription = contentLabel }
                 else Modifier
@@ -380,7 +381,11 @@ private fun NumpadButton(
                     color = colors.content,
                     maxLines = 1,
                     softWrap = false,
-                    overflow = TextOverflow.Visible
+                    overflow = TextOverflow.Visible,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = ironLogScaleIndependentFloor(14f, textStyle.fontSize),
+                        maxFontSize = textStyle.fontSize
+                    )
                 )
             }
         }

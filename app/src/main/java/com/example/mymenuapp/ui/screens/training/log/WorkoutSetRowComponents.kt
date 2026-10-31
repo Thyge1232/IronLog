@@ -64,6 +64,7 @@ import com.example.mymenuapp.ui.components.clipShape
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.formatWeightInput
+import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.IronLogCellValue
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
@@ -125,9 +126,6 @@ private fun NextSetMarkerDot(modifier: Modifier = Modifier) {
     )
 }
 
-/** 0,8× er gulvet, så titel og undertitel ikke skalerer fra hinanden. */
-private fun labelAutoSize(style: TextStyle): TextAutoSize =
-    TextAutoSize.StepBased(minFontSize = style.fontSize * 0.8f, maxFontSize = style.fontSize)
 
 /** Numpad skal åbne på den viste vægt i en form, der kan parses tilbage: pladsholderen, når sættet endnu ikke er logget (LOGIC-001). */
 internal fun weightTapText(weight: Double, targetWeight: Double?, isCompleted: Boolean): String =
@@ -219,6 +217,7 @@ fun UnifiedSetRow(
                     modifier = Modifier.padding(start = SetGridGap),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    val titleMax = MaterialTheme.typography.bodySmall.fontSize
                     Text(
                         text = setRole.title,
                         textAlign = TextAlign.Center,
@@ -226,19 +225,22 @@ fun UnifiedSetRow(
                         color = labelColor,
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = if (wrapSetLabel) 2 else 1,
-                        autoSize = if (wrapSetLabel) {
-                            labelAutoSize(MaterialTheme.typography.bodySmall)
-                        } else null
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = ironLogScaleIndependentFloor(floorDp = 9f, max = titleMax),
+                            maxFontSize = titleMax
+                        )
                     )
+                    val subtitleMax = MaterialTheme.typography.labelSmall.fontSize
                     Text(
                         text = setRole.subtitle,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall,
-                        maxLines = if (wrapSetLabel) 3 else 1,
-                        autoSize = if (wrapSetLabel) {
-                            labelAutoSize(MaterialTheme.typography.labelSmall)
-                        } else null
+                        maxLines = if (wrapSetLabel) 2 else 1,
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = ironLogScaleIndependentFloor(floorDp = 9f, max = subtitleMax),
+                            maxFontSize = subtitleMax
+                        )
                     )
                 }
             } else {
@@ -258,6 +260,7 @@ fun UnifiedSetRow(
             activeInputFlow = activeInputFlow,
             setId = set.id,
             adjustType = AdjustType.WEIGHT,
+            setNumber = set.setNumber,
             fallbackText = weightText,
             isCompleted = isCompleted,
             modifier = Modifier.weight(1f).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
@@ -273,6 +276,7 @@ fun UnifiedSetRow(
             activeInputFlow = activeInputFlow,
             setId = set.id,
             adjustType = AdjustType.REPS,
+            setNumber = set.setNumber,
             fallbackText = repsText,
             isCompleted = isCompleted,
             modifier = Modifier.weight(1f).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
@@ -294,6 +298,7 @@ fun UnifiedSetRow(
             activeInputFlow = activeInputFlow,
             setId = set.id,
             adjustType = AdjustType.RPE,
+            setNumber = set.setNumber,
             fallbackText = set.rpe?.let { formatRpe(it) } ?: EmptyCellValue,
             isCompleted = isCompleted,
             modifier = Modifier.weight(1f).heightIn(min = SetRowHeight).padding(vertical = 4.dp),
@@ -417,6 +422,7 @@ fun SwipeAdjustCell(
     fallbackText: String,
     isCompleted: Boolean,
     modifier: Modifier = Modifier,
+    setNumber: Int? = null,
     step: Double = 1.0,
     targetValue: Double? = null,
     minValue: Double = 0.0,
@@ -489,10 +495,11 @@ fun SwipeAdjustCell(
             )
             .semantics {
                 role = Role.Button
+                val prefix = if (setNumber != null) "Set $setNumber, " else ""
                 contentDescription = when (adjustType) {
-                    AdjustType.WEIGHT -> "Edit weight, currently $displayText"
-                    AdjustType.REPS -> "Edit reps, currently $displayText"
-                    AdjustType.RPE -> "Edit RPE, currently $displayText"
+                    AdjustType.WEIGHT -> "${prefix}edit weight, currently $displayText"
+                    AdjustType.REPS -> "${prefix}edit reps, currently $displayText"
+                    AdjustType.RPE -> "${prefix}edit RPE, currently $displayText"
                 }
             }
             .pointerInput(isCompleted, isReadOnly) {
@@ -542,10 +549,15 @@ fun SwipeAdjustCell(
     ) {
         Text(
             text = displayText,
+            modifier = Modifier.padding(horizontal = 4.dp),
             style = visual.style,
             color = visual.color,
             maxLines = 1,
-            softWrap = false
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = ironLogScaleIndependentFloor(11f, visual.style.fontSize),
+                maxFontSize = visual.style.fontSize
+            )
         )
     }
 }
