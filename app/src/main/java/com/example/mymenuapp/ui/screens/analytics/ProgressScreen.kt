@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.text.TextAutoSize
@@ -37,10 +39,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -48,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,21 +81,15 @@ import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
-import androidx.compose.ui.semantics.heading
-import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorCaption
-import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorValue
-import com.example.mymenuapp.ui.theme.IronLogCompactShape
-import com.example.mymenuapp.ui.theme.SignalRole
-import kotlinx.coroutines.delay
 import com.example.mymenuapp.ui.theme.CardHairline
-import com.example.mymenuapp.ui.theme.CardShape
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SignalRole
+import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
+import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -459,7 +459,7 @@ private fun KeyLiftsCard(
             ) {
                 SectionHeader(
                     title = "Key lifts",
-                    caption = if (isRelativeStrength) "relativ styrke · change over $span" else "e1RM · change over $span",
+                    caption = if (isRelativeStrength) "relative strength · change over $span" else "e1RM · change over $span",
                     modifier = Modifier.weight(1f)
                 )
                 if (bodyweightKg != null && bodyweightKg > 0.0) {
@@ -487,7 +487,7 @@ private fun KeyLiftsCard(
                             Text(
                                 text = "kg",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (!isRelativeStrength) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (!isRelativeStrength) FontWeight(650) else FontWeight(500),
                                 color = if (!isRelativeStrength) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -504,7 +504,7 @@ private fun KeyLiftsCard(
                             Text(
                                 text = "×BW",
                                 style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (isRelativeStrength) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (isRelativeStrength) FontWeight(650) else FontWeight(500),
                                 color = if (isRelativeStrength) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -519,7 +519,7 @@ private fun KeyLiftsCard(
                 ) {
                     Icon(
                         imageVector = Lucide.Pencil,
-                        contentDescription = "Edit key lifts",
+                        contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -593,7 +593,8 @@ private fun KeyLiftRowItem(
             val relTrend = row.relativeTrend
             if (relTrend.series.isNotEmpty()) {
                 E1rmSparkline(
-                    series = sparklineFractions(relTrend.series),
+                    series = relTrend.series,
+                    isRelativeStrength = true,
                     modifier = Modifier.width(96.dp).height(32.dp)
                 )
                 Column(
@@ -601,15 +602,17 @@ private fun KeyLiftRowItem(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    val maxValueSize = MaterialTheme.typography.titleLarge.fontSize
+                    val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
                     Text(
-                        text = relTrend.latest?.let { String.format(Locale.US, "%.2f×", it) } ?: "—",
+                        text = relTrend.latest?.let { String.format(Locale.US, "%.2f×BW", it) } ?: "—",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight(650),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         autoSize = TextAutoSize.StepBased(
-                            minFontSize = IronLogAutoSizeFloorValue,
-                            maxFontSize = MaterialTheme.typography.titleLarge.fontSize
+                            minFontSize = minValueSize,
+                            maxFontSize = maxValueSize
                         )
                     )
                     relTrend.delta?.let { delta ->
@@ -652,6 +655,8 @@ private fun KeyLiftRowItem(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Row {
+                        val maxValueSize = MaterialTheme.typography.titleLarge.fontSize
+                        val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
                         Text(
                             text = trend.latest?.let { formatE1rm(it) } ?: "—",
                             style = MaterialTheme.typography.titleLarge,
@@ -659,8 +664,8 @@ private fun KeyLiftRowItem(
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             autoSize = TextAutoSize.StepBased(
-                                minFontSize = IronLogAutoSizeFloorValue,
-                                maxFontSize = MaterialTheme.typography.titleLarge.fontSize
+                                minFontSize = minValueSize,
+                                maxFontSize = maxValueSize
                             ),
                             modifier = Modifier.alignByBaseline()
                         )
@@ -711,11 +716,16 @@ private fun KeyLiftRowItem(
 @Composable
 internal fun E1rmSparkline(
     series: List<Float>,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isRelativeStrength: Boolean = false
 ) {
     val strokeColor = MaterialTheme.colorScheme.onSurfaceVariant
     val endpointColor = MaterialTheme.colorScheme.onSurface
-    val description = "e1RM ${formatE1rm(series.first())} to ${formatE1rm(series.last())} kg"
+    val description = if (isRelativeStrength) {
+        String.format(Locale.US, "Relative strength %.2f×BW to %.2f×BW", series.first(), series.last())
+    } else {
+        "e1RM ${formatE1rm(series.first())} to ${formatE1rm(series.last())}\u00A0kg"
+    }
     Canvas(modifier.semantics { contentDescription = description }) {
         val fractions = sparklineFractions(series)
         if (fractions.isEmpty()) return@Canvas
@@ -788,6 +798,8 @@ private fun RecordRow(pr: PrRow, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1
         )
+        val maxDateSize = MaterialTheme.typography.bodySmall.fontSize
+        val minDateSize = ironLogScaleIndependentFloor(10f, maxDateSize)
         Text(
             text = pr.date.format(PROGRESS_DATE_FORMAT),
             style = MaterialTheme.typography.bodySmall,
@@ -796,8 +808,8 @@ private fun RecordRow(pr: PrRow, onClick: () -> Unit) {
             maxLines = 1,
             softWrap = false,
             autoSize = TextAutoSize.StepBased(
-                minFontSize = IronLogAutoSizeFloorCaption,
-                maxFontSize = MaterialTheme.typography.bodySmall.fontSize
+                minFontSize = minDateSize,
+                maxFontSize = maxDateSize
             ),
             modifier = Modifier.widthIn(min = 64.dp)
         )
@@ -928,7 +940,7 @@ private fun KpiTile(
 ) {
     Surface(
         modifier = modifier,
-        shape = IronLogCompactShape,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
             null
@@ -972,14 +984,16 @@ private fun KpiTile(
                 )
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
+                val maxValueSize = MaterialTheme.typography.displayMedium.fontSize
+                val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
                 Text(
                     text = value,
                     style = MaterialTheme.typography.displayMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     autoSize = TextAutoSize.StepBased(
-                        minFontSize = IronLogAutoSizeFloorValue,
-                        maxFontSize = MaterialTheme.typography.displayMedium.fontSize
+                        minFontSize = minValueSize,
+                        maxFontSize = maxValueSize
                     )
                 )
                 if (onClick != null) {

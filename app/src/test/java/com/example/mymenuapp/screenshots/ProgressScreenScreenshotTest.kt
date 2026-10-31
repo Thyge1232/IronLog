@@ -183,6 +183,9 @@ class ProgressScreenScreenshotTest {
         compose.setContent {
             IronLogTheme(darkTheme = dark) { Content(state) }
         }
+        if (state.isLoading) {
+            compose.mainClock.advanceTimeBy(350L)
+        }
         scrollTo?.let {
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(it))
         }
@@ -374,7 +377,7 @@ class ProgressScreenScreenshotTest {
             IronLogTheme(darkTheme = false) { Content(uiState) }
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
-        compose.onNodeWithText("±0 kg").assertExists()
+        compose.onNodeWithText("±0\u00A0kg").assertExists()
     }
 
     @Test
@@ -438,6 +441,7 @@ class ProgressScreenScreenshotTest {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(emptyState.copy(isLoading = true)) }
         }
+        compose.mainClock.advanceTimeBy(350L)
         compose.onNodeWithContentDescription("Loading progress").assertExists()
         compose.onNodeWithText("No progress yet").assertDoesNotExist()
     }

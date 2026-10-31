@@ -1,24 +1,5 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalHapticFeedback
-import com.example.mymenuapp.ui.theme.SelectedOutline
-import com.example.mymenuapp.ui.theme.SheetSectionShape
-import com.example.mymenuapp.ui.theme.TouchRole
-import com.example.mymenuapp.ui.theme.perform
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +26,7 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Star
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
@@ -60,9 +42,10 @@ internal fun KeyLiftPickerSheet(
     onDismiss: () -> Unit
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    val filtered = remember(searchQuery, exercises) {
-        if (searchQuery.isBlank()) exercises
+    val filtered = remember(searchQuery, exercises, pinnedIds) {
+        val matches = if (searchQuery.isBlank()) exercises
         else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
+        matches.sortedByDescending { pinnedIds.contains(it.id) }
     }
 
     IronLogBottomSheet(
@@ -124,59 +107,23 @@ internal fun KeyLiftPickerSheet(
                 ) {
                     items(filtered, key = { it.id }) { ex ->
                         val isPinned = pinnedIds.contains(ex.id)
-                        val haptic = LocalHapticFeedback.current
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .clip(SheetSectionShape)
-                                .background(if (isPinned) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                                .then(
-                                    if (isPinned) {
-                                        Modifier.border(BorderStroke(1.dp, SelectedOutline), SheetSectionShape)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .toggleable(
-                                    value = isPinned,
-                                    role = Role.Checkbox,
-                                    onValueChange = { checked ->
-                                        haptic.perform(TouchRole.TICK)
-                                        onTogglePinned(ex.id, checked)
-                                    }
-                                )
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .semantics {
-                                    stateDescription = if (isPinned) "Pinned" else "Not pinned"
-                                },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = isPinned,
-                                onCheckedChange = null,
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = MaterialTheme.colorScheme.primary,
-                                    checkmarkColor = MaterialTheme.colorScheme.onPrimary
-                                )
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ex.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = if (isPinned) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (ex.brand != null) {
-                                    Text(
-                                        text = ex.brand,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (isPinned) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                        val subtitle = listOfNotNull(ex.equipment, ex.brand)
+                            .joinToString(" · ")
+                            .ifEmpty { null }
+                        IronLogSelectableRow(
+                            selected = isPinned,
+                            onClick = { onTogglePinned(ex.id, !isPinned) },
+                            role = Role.Checkbox,
+                            supportingText = subtitle,
+                            modifier = Modifier.semantics {
+                                stateDescription = if (isPinned) "Pinned" else "Not pinned"
                             }
+                        ) {
+                            Text(
+                                text = ex.name,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }

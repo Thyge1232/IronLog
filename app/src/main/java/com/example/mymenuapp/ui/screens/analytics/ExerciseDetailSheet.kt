@@ -25,10 +25,6 @@ import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSection
-import com.example.mymenuapp.ui.components.formatDeltaKg
-import com.example.mymenuapp.ui.components.formatE1rm
-import com.example.mymenuapp.ui.theme.SignalRole
-import com.example.mymenuapp.ui.theme.signalPalette
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import java.time.format.DateTimeFormatter
@@ -97,6 +93,7 @@ internal fun ExerciseDetailSheet(
                         ) {
                             E1rmSparkline(
                                 series = plotSeries,
+                                isRelativeStrength = isRel,
                                 modifier = Modifier.weight(1f).height(56.dp)
                             )
                             Column(horizontalAlignment = Alignment.End) {
@@ -122,9 +119,9 @@ internal fun ExerciseDetailSheet(
                                     Text(
                                         text = deltaText,
                                         style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = if (isPositive) FontWeight(650) else FontWeight.Normal,
+                                        fontWeight = FontWeight(650),
                                         color = if (isPositive) {
-                                            signalPalette(SignalRole.SUCCESS).base
+                                            MaterialTheme.colorScheme.onTertiaryContainer
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         },

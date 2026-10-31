@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -170,7 +171,7 @@ fun LogBodyweightSheet(
                     Text(
                         text = dateLabel,
                         style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight(650),
                         color = MaterialTheme.colorScheme.primary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -331,12 +332,7 @@ fun LogBodyweightSheet(
             },
             shape = DialogShape
         ) {
-            DatePicker(
-                state = draft,
-                dateValidator = { utcMillis ->
-                    !pickerMillisToDate(utcMillis).isAfter(today)
-                }
-            )
+            DatePicker(state = draft)
         }
     }
 }

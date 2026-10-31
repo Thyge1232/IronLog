@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import android.content.res.Configuration
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -71,8 +73,8 @@ internal fun CustomDateRangeSheet(
     val (initFrom, initTo) = remember(initialRange, isPresetRange, today) {
         if (!isPresetRange && initialRange != null) initialRange else (today.minusWeeks(4) to today)
     }
-    var fromMillis by rememberSaveable { mutableStateOf(dateToPickerMillis(initFrom)) }
-    var toMillis by rememberSaveable { mutableStateOf(dateToPickerMillis(initTo)) }
+    var fromMillis by rememberSaveable(initFrom) { mutableStateOf(dateToPickerMillis(initFrom)) }
+    var toMillis by rememberSaveable(initTo) { mutableStateOf(dateToPickerMillis(initTo)) }
     var showFromPicker by rememberSaveable { mutableStateOf(false) }
     var showToPicker by rememberSaveable { mutableStateOf(false) }
 
@@ -268,13 +270,17 @@ private fun DateFieldRow(
 ) {
     val haptic = LocalHapticFeedback.current
     Surface(
-        onClick = {
-            haptic.perform(TouchRole.TICK)
-            onClick()
-        },
-        onClickLabel = onClickLabel ?: "Select $label date",
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                role = Role.Button,
+                onClickLabel = onClickLabel ?: "Select $label date",
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onClick()
+                }
+            )
     ) {
         Row(
             modifier = Modifier
