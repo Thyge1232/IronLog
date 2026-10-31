@@ -19,9 +19,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -95,12 +98,27 @@ internal fun RestTimerBar(
     applyNavigationPadding: Boolean = false
 ) {
     val scheme = MaterialTheme.colorScheme
+    // Added time belongs to this rest; a new rest starts at the selected preset again.
+    var addedSeconds by rememberSaveable { mutableIntStateOf(0) }
+    // +30 pressed half a minute into a rest leaves exactly the preset on the clock, which looks
+    // like a restart. Remember our own tap so the reset below cannot take the added time back.
+    var justAdded by remember { mutableStateOf(false) }
+    LaunchedEffect(secondsRemaining, selectedDuration) {
+        if (secondsRemaining == selectedDuration && !justAdded) addedSeconds = 0
+        justAdded = false
+    }
+    val totalDuration = selectedDuration + addedSeconds
     val timeText = formatRestTime(secondsRemaining)
-    val selectedText = formatRestTime(selectedDuration)
-    val elapsed = if (selectedDuration > 0) {
-        ((selectedDuration - secondsRemaining).toFloat() / selectedDuration).coerceIn(0f, 1f)
+    val selectedText = formatRestTime(totalDuration)
+    val elapsed = if (totalDuration > 0) {
+        ((totalDuration - secondsRemaining).toFloat() / totalDuration).coerceIn(0f, 1f)
     } else 0f
     val stackActions = LocalDensity.current.fontScale >= TimerBarActionStackScale
+    val addThirty = {
+        addedSeconds += 30
+        justAdded = true
+        onAdd30()
+    }
 
     Surface(
         color = scheme.background,
@@ -138,7 +156,7 @@ internal fun RestTimerBar(
                         selectedText = selectedText,
                         selectedDuration = selectedDuration,
                         onPresetSelected = onPresetSelected,
-                        onAdd30 = onAdd30,
+                        onAdd30 = addThirty,
                         onSkip = onSkip,
                         modifier = Modifier.fillMaxWidth(),
                         arrangement = Arrangement.spacedBy(4.dp, Alignment.End)
@@ -162,7 +180,7 @@ internal fun RestTimerBar(
                         selectedText = selectedText,
                         selectedDuration = selectedDuration,
                         onPresetSelected = onPresetSelected,
-                        onAdd30 = onAdd30,
+                        onAdd30 = addThirty,
                         onSkip = onSkip
                     )
                 }

@@ -2,7 +2,6 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -265,10 +264,8 @@ class WorkoutSessionViewModel @Inject constructor(
         _state.update { it.copy(isEditingCompletedSession = enabled) }
     }
 
-    fun startExerciseRestTimer(seconds: Int) {
-        _state.update { it.copy(restTimerDuration = seconds) }
-        timerManager.startTimer(seconds)
-    }
+    fun startExerciseRestTimer(seconds: Int) =
+        startRestTimer(seconds, persistAsDefault = false)
 
     fun setExerciseRestSeconds(exerciseTemplateId: Long, seconds: Int) {
         _exerciseRestSeconds.update { it + (exerciseTemplateId to seconds) }
@@ -295,10 +292,12 @@ class WorkoutSessionViewModel @Inject constructor(
         }
     }
 
-    fun startRestTimer(seconds: Int) {
+    fun startRestTimer(seconds: Int, persistAsDefault: Boolean = true) {
         _state.update { it.copy(restTimerDuration = seconds) }
-        // The bar's preset also sets the persisted default (AC3/AC4), shared with the settings screen.
-        viewModelScope.launch { userPrefsRepository.setRestTimerSeconds(seconds) }
+        // The bar's preset sets the persisted default (AC3/AC4); an exercise's own length must not.
+        if (persistAsDefault) {
+            viewModelScope.launch { userPrefsRepository.setRestTimerSeconds(seconds) }
+        }
         timerManager.startTimer(seconds)
         val focus = _activeFocusTarget.value
         val nextSet = focus?.let { target ->
@@ -330,8 +329,7 @@ class WorkoutSessionViewModel @Inject constructor(
                 set.rpe?.let { putExtra(WorkoutTimerService.EXTRA_RPE, it) }
             }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
-        else context.startService(intent)
+        context.startForegroundService(intent)
     }
 
     val state: StateFlow<WorkoutSessionState> = _state.asStateFlow()
@@ -363,7 +361,7 @@ class WorkoutSessionViewModel @Inject constructor(
 
     private val sets = WorkoutSessionSets(
         state = _state, activeInput = _activeInput, activeFocusTarget = _activeFocusTarget,
-        scope = viewModelScope, ioDispatcher = ioDispatcher,
+        scope = viewModelScope,
         loggingRepository = loggingRepository, pageLoader = pageLoader,
         toggleMutex = toggleMutex, toggleDbChannel = toggleDbChannel,
         resolvedBackoffIds = resolvedBackoffIds, pendingBackoffDeletes = pendingBackoffDeletes,
@@ -379,7 +377,7 @@ class WorkoutSessionViewModel @Inject constructor(
         toggleMutex = toggleMutex, toggleDbChannel = toggleDbChannel,
         resolvedBackoffIds = resolvedBackoffIds, pendingBackoffDeletes = pendingBackoffDeletes,
         invalidateCache = ::invalidateCache, dbSyncError = _dbSyncError,
-        sets = sets, startRestTimer = ::startRestTimer,
+        sets = sets, startRestTimer = { seconds -> startRestTimer(seconds) },
         startExerciseRestTimer = ::startExerciseRestTimer, timeSource = timeSource,
     )
 

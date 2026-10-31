@@ -158,7 +158,6 @@ class DefaultWorkoutPageLoader @Inject constructor(
                 .maxOfOrNull { it.estimated1RM } ?: 0.0
 
             val parsedStrategy = parseStrategy(ex.progressionStrategyJson)
-                ?: fallbackStrategy(ex)
 
             val parsedPreset = ProgressionPreset.fromStored(ex.progressionPreset)
 
@@ -233,13 +232,6 @@ class DefaultWorkoutPageLoader @Inject constructor(
             }.getOrNull()
         }
         return parsed?.also { caches.putParsedStrategy(json, it) }
-    }
-
-    /** Rebuilt from loose columns for pre-JSON rows; only when a back-off percentage is set. */
-    private fun fallbackStrategy(
-        ex: com.example.mymenuapp.data.models.PlannedExercise
-    ): ProgressionStrategy? {
-        return caches.fallbackStrategy(ex.exerciseId)
     }
 
     /** Adds the greyed-out back-off rows the strategy wants, without ever removing a logged one. */

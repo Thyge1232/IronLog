@@ -56,7 +56,7 @@ internal fun WorkoutSessionState.withOptimisticSetUpdate(
             if (updatedSet != null && strategy != null && strategy.backoffSetCount > 0) {
                 val metrics = ProgressionEngine.calculatePreviewBackoffs(
                     updatedSet.weight,
-                    updatedSet.rpe ?: strategy.targetRpe,
+                    strategy.targetRpe,
                     strategy,
                 )
                 buildPreviewSetInputs(
@@ -68,10 +68,11 @@ internal fun WorkoutSessionState.withOptimisticSetUpdate(
     } else {
         newSets.toImmutableList()
     }
+    // A write clears the cache, so its 0.0 must not be read as "no record" on the next edit.
     val historicalBest = caches.personalRecord(
         exerciseWithSets.exercise.workoutId,
         exerciseWithSets.exercise.exerciseId
-    )
+    ).takeIf { it > 0.0 } ?: exerciseWithSets.historicalBest1RM
     // Same validity rule as the stored record, or a 15-rep e1RM would claim a PR (#78).
     val currentBest = finalSets
         .filter { it.isCompleted && OneRMCalculator.isReliableSet(it.weight, it.reps) }

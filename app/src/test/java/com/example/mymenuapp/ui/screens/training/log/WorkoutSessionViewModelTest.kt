@@ -1424,6 +1424,35 @@ class WorkoutSessionViewModelTest {
         assertEquals(listOf(9.5f, 9.5f), swapped.sets.map { it.rpe })
     }
 
+    // K3:DATA-08: the in-place swap changes the lift under the same row; its history and record
+    // must be fetched again instead of showing the old lift's numbers.
+    @Test
+    fun `an in-place swap fetches the new lift's history and record`() {
+        val day = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(testPage(day, exercises = listOf(testExercise(plannedId = 100L))))
+        viewModel.setCurrentPageDate(day)
+        viewModel.preloadDates(setOf(day))
+        settle()
+        coEvery { trainingProgramRepository.getExercise(999L) } returns Exercise(
+            id = 999L, name = "Incline Press", primaryMuscles = listOf(MuscleGroup.CHEST)
+        )
+        coEvery { loggingRepository.swapKeepingLogged(100L, 999L) } returns
+            LoggingRepository.SwapResult(null, listOf(2001L), emptyList(), 0)
+        val previous = testSet(id = 5000L, weight = 80.0, reps = 5, isCompleted = true)
+        coEvery { loggingRepository.getExercisesHistory(listOf(999L), day) } returns
+            mapOf(999L to listOf(previous))
+        coEvery { loggingRepository.getPersonalRecordsForExercises(listOf(999L), 1L) } returns
+            mapOf(999L to 123.0)
+
+        viewModel.confirmSwapFromLibrary(plannedExerciseId = 100L, newTemplateId = 999L, date = day)
+        settle()
+
+        val swapped = viewModel.state.value.pageCache[day]!!.exercises.single()
+        assertEquals(123.0, swapped.historicalBest1RM, 0.001)
+        assertEquals(listOf(5000L), swapped.history.map { it.id })
+        coVerify { loggingRepository.getExercisesHistory(listOf(999L), day) }
+    }
+
     // ── muscle bar (R4:UX-003) ──────────────────────────────────────
 
     @Test
@@ -1501,6 +1530,38 @@ class WorkoutSessionViewModelTest {
         settle()
 
         assertEquals(8, viewModel.rotationLengthDays.value)
+    }
+
+    // K3:STATE-05: the window may not run past the injected clock just because the machine says so.
+    @Test
+    fun `the muscle window ends at the TimeSource's today, not the machine date`() {
+        val windows = mutableListOf<Pair<LocalDate, LocalDate>>()
+        every { analyticsRepository.getMuscleVolume(any(), any()) } answers {
+            windows += firstArg<LocalDate>() to secondArg()
+            flowOf(emptyList())
+        }
+        every { trainingProgramRepository.getWorkoutDaysForProgram(7L) } returns flowOf(
+            (1..4).map { index ->
+                WorkoutDayTemplate(
+                    id = index.toLong(), programId = 7L, name = "Day $index", orderIndex = index
+                )
+            }
+        )
+        every { analyticsRepository.getCompletedSessionDays(any(), any()) } returns flowOf(emptyList())
+        activeProgram.value = ProgramTemplate(
+            id = 7L, name = "Test Program", isActive = true, restDaysPerRotation = 0
+        )
+        clock.wallClock = wallClockAt("2030-06-01T12:00:00")
+        viewModel.refreshToday()
+        settle()
+
+        viewModel.setCurrentPageDate(LocalDate.of(2030, 6, 10))
+        settle()
+
+        assertEquals(
+            LocalDate.of(2030, 6, 1),
+            windows.last().second
+        )
     }
 
     @Test

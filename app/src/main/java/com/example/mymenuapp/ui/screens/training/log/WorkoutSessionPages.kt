@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -59,7 +60,10 @@ internal class WorkoutSessionPages(
         scope.launch(ioDispatcher) {
             val rangeStart = visibleDates.minOrNull() ?: return@launch
             val rangeEnd = visibleDates.maxOrNull() ?: return@launch
-            val delta = analyticsRepository.getDayLabelsInRange(rangeStart, rangeEnd)
+            // The date strip shows whole weeks, so the labels must cover them, not just the pager.
+            val labelStart = rangeStart.with(DayOfWeek.MONDAY)
+            val labelEnd = rangeEnd.with(DayOfWeek.SUNDAY)
+            val delta = analyticsRepository.getDayLabelsInRange(labelStart, labelEnd)
             if (delta.isNotEmpty()) {
                 state.update { current ->
                     val persistentLabels =

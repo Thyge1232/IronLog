@@ -18,7 +18,6 @@ class PageSupportCaches {
     private val personalRecords = MutableStateFlow<Map<PrKey, Double>>(emptyMap())
 
     private val parsedStrategies = ConcurrentHashMap<String, ProgressionStrategy>()
-    private val fallbackStrategies = ConcurrentHashMap<Long, ProgressionStrategy>()
     private val clientIds = ConcurrentHashMap<Long, String>()
 
     // ── Exercise templates ──────────────────────────────────────────────────
@@ -67,12 +66,6 @@ class PageSupportCaches {
         parsedStrategies[strategyJson] = strategy
     }
 
-    fun fallbackStrategy(templateId: Long): ProgressionStrategy? = fallbackStrategies[templateId]
-
-    fun putFallbackStrategy(templateId: Long, strategy: ProgressionStrategy) {
-        fallbackStrategies[templateId] = strategy
-    }
-
     /** Watched by the ViewModel to decide when a prune is worth scheduling. */
     fun parsedStrategyCount(): Int = parsedStrategies.size
 
@@ -108,7 +101,6 @@ class PageSupportCaches {
     ) {
         templates.update { it.filterKeys { id -> id in activeTemplateIds } }
         personalRecords.update { it.filterKeys { key -> key.exerciseId in activeTemplateIds } }
-        fallbackStrategies.keys.removeAll { it !in activeTemplateIds }
         clientIds.entries.removeIf { it.key !in activePlannedIds }
         parsedStrategies.keys.removeAll { it !in activeStrategyJson }
     }

@@ -268,6 +268,25 @@ class ComputeToggleMutationTest {
         assertEquals(listOf(2, 3), result.backoffsToPersist.map { it.setNumber })
     }
 
+    // R7:LOGIC-005: previews are the plan, so their RPE comes from the strategy, not the effort
+    // the lifter happened to log.
+    @Test
+    fun `preview back-offs use the strategy's target rpe, not the logged top set`() {
+        val strategy = ProgressionStrategy.RpeAuto(
+            targetRpe = 8f, backoffPercentage = 0.85f, backoffSetCount = 1
+        )
+        val p = page(
+            exerciseWithSets(
+                sets = listOf(set(10L, 1, weight = 100.0, rpe = 10f)),
+                strategy = strategy
+            )
+        )
+
+        val result = toggle(p, setId = 10L, isCompleted = true)
+
+        assertEquals(7f, result.backoffsToPersist.single().rpe)
+    }
+
     @Test
     fun `completing a NON-top set generates no backoffs`() {
         val strategy = ProgressionStrategy.RpeAuto(backoffPercentage = 0.85f, backoffSetCount = 2)

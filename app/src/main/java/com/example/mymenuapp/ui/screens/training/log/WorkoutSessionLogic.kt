@@ -133,7 +133,7 @@ internal fun computeToggleMutationFor(
                 if (!hasCompletedAuto) {
                     val metrics = ProgressionEngine.calculatePreviewBackoffs(
                         loggedWeight,
-                        set.rpe ?: strategy.targetRpe,
+                        strategy.targetRpe,
                         strategy,
                     )
                     val maxManualSet =
