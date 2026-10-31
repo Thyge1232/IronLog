@@ -1551,13 +1551,15 @@ class WorkoutSessionViewModelTest {
         activeProgram.value = ProgramTemplate(
             id = 7L, name = "Test Program", isActive = true, restDaysPerRotation = 0
         )
+        clock.wallClock = wallClockAt("2030-06-01T12:00:00")
+        viewModel.refreshToday()
         settle()
 
-        viewModel.setCurrentPageDate(LocalDate.of(2030, 1, 2))
+        viewModel.setCurrentPageDate(LocalDate.of(2030, 6, 10))
         settle()
 
         assertEquals(
-            LocalDate.of(2026, 10, 28),
+            LocalDate.of(2030, 6, 1),
             windows.last().second
         )
     }
