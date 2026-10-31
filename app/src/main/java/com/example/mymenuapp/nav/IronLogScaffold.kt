@@ -362,10 +362,7 @@ fun IronLogScaffold(navController: NavHostController) {
                                 }
                             }
                         },
-                        modifier = Modifier.hazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
-                        )
+                        hazeState = hazeState
                     )
                 }
             }
@@ -582,11 +579,23 @@ internal fun WorkoutLogTopBar(
 internal fun BottomNavBar(
     selectedTab: BottomNavDestination?,
     onTabClick: (BottomNavDestination) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hazeState: HazeState? = null
 ) {
     NavigationBar(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        modifier = if (hazeState != null) {
+            modifier.hazeEffect(
+                state = hazeState,
+                style = HazeMaterials.ultraThick(MaterialTheme.colorScheme.surface)
+            )
+        } else {
+            modifier
+        },
+        containerColor = if (hazeState != null) {
+            Color.Transparent
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)
+        },
         tonalElevation = 0.dp
     ) {
         bottomNavItems.forEach { destination ->
