@@ -80,6 +80,7 @@ import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
+import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -442,6 +443,7 @@ fun ProgramBuilderContent(
                 else -> 24.dp
             }
 
+            val motion = motionEnabled()
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -506,6 +508,9 @@ fun ProgramBuilderContent(
                             )
                         }
                     }
+                    // Kortene er ReorderableItems: biblioteket (3.0.0) anbringer selv animateItem() på ikke-trukne
+                    // kort og slår det fra for det trukne kort, så træk-animationen ikke forstyrres. Vi sender
+                    // modifieren eksplicit for at kunne slå den fra via motionEnabled().
                     items(selectedDay.exercises, key = { it.id }) { slot ->
                         val slotIndex = selectedDay.exercises.indexOfFirst { it.id == slot.id }
                         val onCellTap = remember(selectedDay.id, slot.id) {
@@ -545,7 +550,11 @@ fun ProgramBuilderContent(
                             { notes: String? -> actions.onApplyNotes(selectedDay.id, slot.id, notes) }
                         }
 
-                        ReorderableItem(reorderableState, key = slot.id) { isDragging ->
+                        ReorderableItem(
+                            reorderableState,
+                            key = slot.id,
+                            animateItemModifier = if (motion) Modifier.animateItem() else Modifier
+                        ) { isDragging ->
                             val dragHaptic = LocalHapticFeedback.current
                             LaunchedEffect(isDragging) {
                                 if (isDragging) {
