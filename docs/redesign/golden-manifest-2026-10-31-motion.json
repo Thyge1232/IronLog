@@ -1,0 +1,260 @@
+{
+ "date": "2026-10-31",
+ "round": "#107/#109-#115 motion-runde",
+ "commit_before_record": "212dce40",
+ "decision": "[AUTO-BESLUTTET — kræver ejer-review] (#28/#71); ejeren bad om optagelse 2026-10-31",
+ "files": [
+  {
+   "png": "k1-datestrip-dark.png",
+   "class": "TrainingBarsScreenshotTest",
+   "change": "changed",
+   "cause": "#114 cookie-morph i datostriben"
+  },
+  {
+   "png": "k1-datestrip-light.png",
+   "class": "TrainingBarsScreenshotTest",
+   "change": "changed",
+   "cause": "#114 cookie-morph i datostriben"
+  },
+  {
+   "png": "k1-resttimer-dark.png",
+   "class": "TrainingBarsScreenshotTest",
+   "change": "changed",
+   "cause": "#107 timer-pille 72dp + #114 fremdrift"
+  },
+  {
+   "png": "k1-resttimer-light.png",
+   "class": "TrainingBarsScreenshotTest",
+   "change": "changed",
+   "cause": "#107 timer-pille 72dp + #114 fremdrift"
+  },
+  {
+   "png": "log-rest-timer-presets-dark.png",
+   "class": "LogStatesScreenshotTest",
+   "change": "changed",
+   "cause": "#107 timer-pille 72dp (6ad44cb3)"
+  },
+  {
+   "png": "log-rest-timer-presets-light.png",
+   "class": "LogStatesScreenshotTest",
+   "change": "changed",
+   "cause": "#107 timer-pille 72dp (6ad44cb3)"
+  },
+  {
+   "png": "program-builder-dark.png",
+   "class": "ProgramBuilderScreenshotTest",
+   "change": "changed",
+   "cause": "#111 dagvælger ombrydes (FlowRow, pill-chips, rundt +)"
+  },
+  {
+   "png": "program-builder-day-tabs-large-font-dark.png",
+   "class": "ProgramBuilderScreenshotTest",
+   "change": "changed",
+   "cause": "#111 dagvælger ombrydes (FlowRow, pill-chips, rundt +)"
+  },
+  {
+   "png": "program-builder-day-tabs-large-font-light.png",
+   "class": "ProgramBuilderScreenshotTest",
+   "change": "changed",
+   "cause": "#111 dagvælger ombrydes (FlowRow, pill-chips, rundt +)"
+  },
+  {
+   "png": "program-builder-edit-sheet-dark.png",
+   "class": "ProgramBuilderScreenshotTest",
+   "change": "changed",
+   "cause": "#111 dagvælger ombrydes (FlowRow, pill-chips, rundt +)"
+  },
+  {
+   "png": "program-builder-edit-sheet-light.png",
+   "class": "ProgramBuilderScreenshotTest",
+   "change": "changed",
+   "cause": "#111 dagvælger ombrydes (FlowRow, pill-chips, rundt +)"
+  },
+  {
+   "png": "program-builder-header-large-font-dark.png",
+   "class": "ProgramBuilderScreenshotTest",
+   "change": "changed",
+   "cause": "#111 dagvælger ombrydes (FlowRow, pill-chips, rundt +)"
+  },
+  {
+   "png": "program-builder-header-large-font-light.png",
+   "class": "ProgramBuilderScreenshotTest",
+   "change": "changed",
+   "cause": "#111 dagvælger ombrydes (FlowRow, pill-chips, rundt +)"
+  },
+  {
+   "png": "program-builder-light.png",
+   "class": "ProgramBuilderScreenshotTest",
+   "change": "changed",
+   "cause": "#111 dagvælger ombrydes (FlowRow, pill-chips, rundt +)"
+  },
+  {
+   "png": "program-builder-new-dark.png",
+   "class": "ProgramBuilderScreenshotTest",
+   "change": "changed",
+   "cause": "#111 dagvælger ombrydes (FlowRow, pill-chips, rundt +)"
+  },
+  {
+   "png": "program-builder-new-light.png",
+   "class": "ProgramBuilderScreenshotTest",
+   "change": "changed",
+   "cause": "#111 dagvælger ombrydes (FlowRow, pill-chips, rundt +)"
+  },
+  {
+   "png": "program-builder-periodization-edit-dark.png",
+   "class": "ProgramStatesScreenshotTest",
+   "change": "changed",
+   "cause": "#109 samlet periodiseringsark"
+  },
+  {
+   "png": "program-builder-periodization-edit-light.png",
+   "class": "ProgramStatesScreenshotTest",
+   "change": "changed",
+   "cause": "#109 samlet periodiseringsark"
+  },
+  {
+   "png": "program-builder-periodization-follows-block-dark.png",
+   "class": "ProgramStatesScreenshotTest",
+   "change": "changed",
+   "cause": "#109 samlet periodiseringsark"
+  },
+  {
+   "png": "program-builder-periodization-follows-block-light.png",
+   "class": "ProgramStatesScreenshotTest",
+   "change": "changed",
+   "cause": "#109 samlet periodiseringsark"
+  },
+  {
+   "png": "progress-bodyweight-empty-dark.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-bodyweight-empty-light.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-exercise-detail-dark.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-exercise-detail-light.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-key-lift-pr-dark.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-key-lift-pr-light.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-keylifts-large-font-dark.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-keylifts-large-font-light.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-screen-dark.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-screen-light.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-screen-refresh-dark.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-screen-refresh-light.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-screen-relative-dark.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "progress-screen-relative-light.png",
+   "class": "ProgressScreenScreenshotTest",
+   "change": "changed",
+   "cause": "#110 sparkline pr. side + #112 Best this period"
+  },
+  {
+   "png": "redesign-periodization-sheet-dark.png",
+   "class": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "change": "changed",
+   "cause": "#109 samlet periodiseringsark"
+  },
+  {
+   "png": "redesign-periodization-sheet-light.png",
+   "class": "ProgressionAndPeriodizationSheetScreenshotTest",
+   "change": "changed",
+   "cause": "#109 samlet periodiseringsark"
+  },
+  {
+   "png": "shell-progress-2x-dark.png",
+   "class": "ShellInsetScreenshotTest",
+   "change": "changed",
+   "cause": "#110/#112 Progress"
+  },
+  {
+   "png": "shell-progress-2x-light.png",
+   "class": "ShellInsetScreenshotTest",
+   "change": "changed",
+   "cause": "#110/#112 Progress"
+  },
+  {
+   "png": "shell-progress-inset80-dark.png",
+   "class": "ShellInsetScreenshotTest",
+   "change": "changed",
+   "cause": "#110/#112 Progress"
+  },
+  {
+   "png": "shell-progress-inset80-light.png",
+   "class": "ShellInsetScreenshotTest",
+   "change": "changed",
+   "cause": "#110/#112 Progress"
+  },
+  {
+   "png": "shell-today-2x-dark.png",
+   "class": "NumpadFitTest",
+   "change": "changed",
+   "cause": "#107 timer-pille 72dp"
+  },
+  {
+   "png": "shell-today-2x-light.png",
+   "class": "NumpadFitTest",
+   "change": "changed",
+   "cause": "#107 timer-pille 72dp"
+  }
+ ]
+}
