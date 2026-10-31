@@ -90,7 +90,7 @@ class IndustrialStepperTest {
         val probe = probeRest(dark)
         val card = probe.scheme.surfaceVariant
         assertEquals(probe.scheme.surfaceBright, probe.rest)
-        assertNotEquals(probe.scheme.onSurfaceVariant.copy(alpha = PressedStateAlpha), probe.rest)
+        assertNotEquals(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.rest)
         assertTrue(
             "minus/plus paa hvilefladen skal maale mindst 4,5:1, var ${contrast(probe.scheme.onSurface, probe.rest)}",
             contrast(probe.scheme.onSurface, probe.rest) >= 4.5
@@ -123,6 +123,22 @@ class IndustrialStepperTest {
 
     @Test
     fun `vaerdien staar i onSurface i moerkt tema`() = assertValueIsOnSurface(dark = true)
+
+    @Test
+    fun `pressed-tilstand beholder mindst 4,5 til 1 ikonkontrast i moerkt tema`() {
+        val probe = probeRest(dark = true)
+        val pressedSurface = composite(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.rest)
+        val ratio = contrast(probe.scheme.onSurface, pressedSurface)
+        assertTrue("ikon paa pressed flade skal maale mindst 4,5:1, var $ratio", ratio >= 4.5)
+    }
+
+    @Test
+    fun `pressed-tilstand beholder mindst 4,5 til 1 ikonkontrast i lyst tema`() {
+        val probe = probeRest(dark = false)
+        val pressedSurface = composite(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.rest)
+        val ratio = contrast(probe.scheme.onSurface, pressedSurface)
+        assertTrue("ikon paa pressed flade skal maale mindst 4,5:1, var $ratio", ratio >= 4.5)
+    }
 
     private data class DisabledProbe(val backdrop: Color, val tint: Color)
 

@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.AccentBarWidth
+import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.HighlightAlpha
 import com.example.mymenuapp.ui.theme.IronLogRowStatusStyle
 import com.example.mymenuapp.ui.theme.IronLogRowSubtitleStyle
@@ -389,8 +390,8 @@ internal fun RowCountBadge(count: Int) {
 @Composable
 internal fun RowProgressionTag(icon: ImageVector, label: String) {
     Surface(
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
-        shape = RoundedCornerShape(4.dp)
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = IronLogCompactShape
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
@@ -34,6 +35,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.ControlBorderStroke
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -79,7 +81,7 @@ internal fun IronLogPrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(height),
+        modifier = modifier.heightIn(min = height),
         shape = shape,
         colors = colors,
         contentPadding = contentPadding,
@@ -140,7 +142,7 @@ internal fun IronLogTertiaryButton(
     enabled: Boolean = true,
     height: Dp = SecondaryActionHeight,
     shape: Shape = PillShape,
-    border: BorderStroke? = null,
+    border: BorderStroke? = ControlBorderStroke,
     colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit
@@ -148,9 +150,9 @@ internal fun IronLogTertiaryButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(height),
+        modifier = modifier.heightIn(min = height),
         shape = shape,
-        border = border ?: ButtonDefaults.outlinedButtonBorder(enabled),
+        border = border,
         colors = colors,
         contentPadding = contentPadding,
         content = content
@@ -166,7 +168,7 @@ internal fun IronLogTertiaryButton(
     enabled: Boolean = true,
     height: Dp = SecondaryActionHeight,
     shape: Shape = PillShape,
-    border: BorderStroke? = null,
+    border: BorderStroke? = ControlBorderStroke,
     colors: ButtonColors = ButtonDefaults.outlinedButtonColors(),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding
 ) {
@@ -209,7 +211,7 @@ internal fun IronLogSheetFooter(
     val stacked = LocalDensity.current.fontScale >= StackedFooterFontScale
     val secondary: @Composable (Modifier) -> Unit = { m ->
         if (secondaryText != null && onSecondaryClick != null) {
-            IronLogSecondaryButton(
+            IronLogTertiaryButton(
                 text = secondaryText,
                 onClick = onSecondaryClick,
                 enabled = secondaryEnabled,
@@ -263,7 +265,7 @@ internal fun IronLogSecondaryButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(height),
+        modifier = modifier.heightIn(min = height),
         shape = shape,
         colors = ironLogSecondaryButtonColors(contentColor),
         contentPadding = contentPadding
@@ -312,7 +314,7 @@ internal fun IronLogExtendedFab(
         contentColor = MaterialTheme.colorScheme.onPrimary,
         shape = MaterialTheme.shapes.medium,
         modifier = modifier
-            .height(PrimaryActionHeight)
+            .heightIn(min = PrimaryActionHeight)
             .clearAndSetSemantics {
                 this.contentDescription = label
                 this.role = Role.Button
