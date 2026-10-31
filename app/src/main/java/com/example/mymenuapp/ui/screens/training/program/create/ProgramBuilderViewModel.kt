@@ -754,11 +754,15 @@ class ProgramBuilderViewModel @Inject constructor(
         if (!_uiState.value.isDirty || !_uiState.value.canSave || programDeletedDuringEdit) return
         viewModelScope.launch {
             try {
-                performSave()
+                if (performSave() == null) return@launch
+                // The cancelled autosave left "Saving…" behind; the flip back to the builder must not.
+                val time = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+                _uiState.update { it.copy(isDirty = false, lastSavedText = "Saved $time") }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e("IronLog", "Flush on exit failed", e)
+                _uiState.update { it.copy(lastSavedText = "Not saved") }
             }
         }
     }

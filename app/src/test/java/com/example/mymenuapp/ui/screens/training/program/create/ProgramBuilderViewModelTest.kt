@@ -319,6 +319,12 @@ class ProgramBuilderViewModelTest {
     private fun setsOfFirstSlot(): String =
         viewModel.uiState.value.days.first().exercises.first().sets
 
+    private fun repsOfFirstSlot(): String =
+        viewModel.uiState.value.days.first().exercises.first().reps
+
+    private fun rpeOfFirstSlot(): String =
+        viewModel.uiState.value.days.first().exercises.first().rpe
+
     private suspend fun plannedChestSets(): Int =
         PlannedVolumeCalculator.computeLedger(
             viewModel.programInputs.first(),
@@ -1816,6 +1822,18 @@ class ProgramBuilderViewModelTest {
 
         assertNull("flushen skal lukke numpadden", viewModel.uiState.value.activeInput)
         assertEquals("det tastede antal skal nå databasen", 5, savedReps.last())
+        assertFalse("flushen skal rydde den ventende ændring", viewModel.uiState.value.isDirty)
+        assertTrue(
+            "en annulleret autosave må ikke efterlade 'Saving…' i headeren",
+            viewModel.uiState.value.lastSavedText.startsWith("Saved ")
+        )
+
+        // En flush midt i debounce-vinduet annullerer autosaven og skal selv skrive "Saved".
+        viewModel.updateDayName(viewModel.uiState.value.days.first().id, "Push")
+        assertEquals(SavingLabel, viewModel.uiState.value.lastSavedText)
+        viewModel.flushPendingSave()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.lastSavedText.startsWith("Saved "))
     }
 
     // K3:DATA-03
@@ -1963,6 +1981,53 @@ class ProgramBuilderViewModelTest {
                 "",
                 viewModel.uiState.value.days.first().exercises.first().weight
             )
+        }
+
+    // K3:BUG-04
+    @Test
+    fun `an emptied reps and rpe field lands on the slot defaults, not on zero`() =
+        runTest(testDispatcher) {
+            val dayId = addBlockDefaultExercise()
+            val slotId = viewModel.uiState.value.days.first().exercises.first().id
+            viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
+
+            viewModel.onCellTapped(dayId, slotId, SlotField.REPS)
+            while (repsOfFirstSlot().isNotEmpty()) viewModel.onNumpadBackspace()
+            viewModel.onNumpadDone()
+
+            viewModel.onCellTapped(dayId, slotId, SlotField.RPE)
+            while (rpeOfFirstSlot().isNotEmpty()) viewModel.onNumpadBackspace()
+            viewModel.onNumpadDone()
+
+            assertEquals("samme reps som et nyt slot", "8", repsOfFirstSlot())
+            assertEquals(
+                "RPE 0 ligger under hard-set-tærsklen og ville tælle nul sæt i cockpittet",
+                "9.0",
+                rpeOfFirstSlot()
+            )
+        }
+
+    // K3:BUG-04
+    @Test
+    fun `a field emptied by Next is normalised before the numpad moves to the next exercise`() =
+        runTest(testDispatcher) {
+            coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+                Exercise(id = 7L, name = "Bench Press"),
+                Exercise(id = 8L, name = "Incline Press")
+            )
+            viewModel.addDay()
+            val dayId = viewModel.uiState.value.days.first().id
+            viewModel.onExercisesBatchSelected(dayId, listOf(7L, 8L))
+            val slots = viewModel.uiState.value.days.first().exercises
+
+            viewModel.onCellTapped(dayId, slots[0].id, SlotField.REPS)
+            while (repsOfFirstSlot().isNotEmpty()) viewModel.onNumpadBackspace()
+            viewModel.onNumpadNext()                     // til kg
+            viewModel.onNumpadNext()                     // RPE er låst, så videre til næste øvelse
+
+            assertEquals(SlotField.REPS, viewModel.uiState.value.activeInput?.field)
+            assertEquals(slots[1].id, viewModel.uiState.value.activeInput?.slotId)
+            assertEquals("en tom reps må ikke gemmes som tom", "8", repsOfFirstSlot())
         }
 
     // K3:BUG-05

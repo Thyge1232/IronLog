@@ -160,19 +160,23 @@ internal class ProgramBuilderNumpad(
     /** Closes the numpad with a real number in every numeric field, so screen and save agree. */
     fun commitActiveInput() {
         val target = uiState.value.activeInput ?: return
-        val slot = uiState.value.days.firstOrNull { it.id == target.dayId }
-            ?.exercises?.firstOrNull { it.id == target.slotId }
-        if (slot != null && slot.withNormalizedNumbers() != slot) {
-            host.updateExerciseSlot(target.dayId, target.slotId, autoSave = false) {
-                it.withNormalizedNumbers()
-            }
-        }
+        normalizeSlot(target.dayId, target.slotId)
         host.finalizeUndo()
         uiState.update { it.copy(activeInput = null) }
     }
 
+    /** An emptied field must not reach the save; it lands on the same number a new slot starts with. */
+    private fun normalizeSlot(dayId: Long, slotId: Long) {
+        val slot = uiState.value.days.firstOrNull { it.id == dayId }
+            ?.exercises?.firstOrNull { it.id == slotId } ?: return
+        if (slot.withNormalizedNumbers() == slot) return
+        host.updateExerciseSlot(dayId, slotId, autoSave = false) { it.withNormalizedNumbers() }
+    }
+
     fun onNumpadNext() {
         val current = uiState.value.activeInput ?: return
+        // The field being left follows the numpad when it moves on to the next exercise.
+        normalizeSlot(current.dayId, current.slotId)
         host.pushUndo()
         val order = listOf(SlotField.SETS, SlotField.REPS, SlotField.WEIGHT, SlotField.RPE)
         val nextIndex = order.indexOf(current.field) + 1
@@ -251,9 +255,11 @@ internal class ProgramBuilderNumpad(
     }
 }
 
-/** An emptied field saves as 3 sets while the cockpit reads 0; the stepper minimum is the same number everywhere. */
+/** An emptied field saves as 3 sets while the cockpit reads 0; it lands on the slot defaults instead
+ *  ([ExerciseSlotDraft] in ProgramBuilderModel.kt). RPE 0 in particular is below the hard-set
+ *  threshold, so the cockpit would count the set as zero hard sets. */
 internal fun ExerciseSlotDraft.withNormalizedNumbers(): ExerciseSlotDraft = copy(
     sets = sets.ifBlank { "1" },
-    reps = reps.ifBlank { "1" },
-    rpe = rpe.ifBlank { "0.0" }
+    reps = reps.ifBlank { "8" },
+    rpe = rpe.ifBlank { "9.0" }
 )

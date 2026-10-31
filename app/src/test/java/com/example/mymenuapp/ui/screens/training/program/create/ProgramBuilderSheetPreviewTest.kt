@@ -176,6 +176,50 @@ class ProgramBuilderSheetPreviewTest {
         compose.onNodeWithText("What the log will show").assertExists()
     }
 
+    // R7:UX-006: numpadden kan gå videre til en anden øvelse; det må ikke åbne det gamle ark bag den.
+    @Test
+    fun `moving the numpad to another exercise does not reopen the old sheet`() {
+        var active by mutableStateOf(false)
+        var numpadOpen by mutableStateOf(false)
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    ExerciseSlotCard(
+                        slot = bench,
+                        dayName = "Push A",
+                        blockPreview = null,
+                        jsonParser = json,
+                        dragHandleModifier = null,
+                        onCellTap = { active = true; numpadOpen = true },
+                        onSwipeStep = { _, _ -> },
+                        onUpdatePreset = {},
+                        onSetDoubleProgressionRange = { _, _ -> },
+                        onSaveCustom = { _, _, _, _ -> },
+                        onRemove = {},
+                        onSaveNotes = {},
+                        onFetchHistoryNotes = { emptyList() },
+                        today = LocalDate.of(2026, 10, 29),
+                        isActive = active,
+                        isNumpadOpen = numpadOpen
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithText("Bench Press").performClick()
+        compose.onNodeWithText("Reps").performClick()
+        compose.waitForIdle()
+        compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
+
+        active = false                        // numpadden står nu på en anden øvelse
+        compose.waitForIdle()
+        compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
+
+        numpadOpen = false                    // Done på den anden øvelse
+        compose.waitForIdle()
+        compose.onAllNodesWithText("What the log will show", useUnmergedTree = true).assertCountEquals(0)
+    }
+
     @Test
     fun `the sheet shows the Block sync chip`() {
         openEditSheet(bench)

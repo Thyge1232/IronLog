@@ -603,6 +603,7 @@ fun ProgramBuilderContent(
                                     onFetchNextSessionRpe = actions.onFetchNextSessionRpe,
                                     today = today,
                                     isActive = uiState.activeInput?.slotId == slot.id,
+                                    isNumpadOpen = uiState.activeInput != null,
                                     index = slotIndex,
                                     count = selectedDay.exercises.size
                                 )

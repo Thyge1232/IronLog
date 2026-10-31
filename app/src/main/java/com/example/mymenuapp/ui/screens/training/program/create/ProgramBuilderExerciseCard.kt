@@ -90,6 +90,7 @@ internal fun ExerciseSlotCard(
     onFetchNextSessionRpe: suspend (Long) -> Float? = { null },
     today: LocalDate,
     isActive: Boolean = false,
+    isNumpadOpen: Boolean = false,
     index: Int = 0,
     count: Int = 1,
     modifier: Modifier = Modifier
@@ -105,8 +106,10 @@ internal fun ExerciseSlotCard(
         }
     }
     // The numpad closes on Done; the cell was opened from the edit sheet, so land back there (R7:UX-006).
-    LaunchedEffect(isActive) {
-        if (!isActive) reopenEditSheet()
+    // A numpad that is still open has moved to another exercise, and that must not reopen this sheet.
+    LaunchedEffect(isActive, isNumpadOpen) {
+        if (isActive) return@LaunchedEffect
+        if (isNumpadOpen) returnToEdit = false else reopenEditSheet()
     }
     var showSetsInfo by rememberSaveable { mutableStateOf(false) }
     var showNotesSheet by rememberSaveable { mutableStateOf(false) }
