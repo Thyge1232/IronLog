@@ -11,7 +11,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | K3:BUG-03 | sandt nu | `AiExportScreen.kt:163-174`, `AndroidManifest.xml` | openExternalApp før showSnackbar; `<queries>` for ChatGPT/Gemini. | S | | |
 | K3:BUG-06 | sandt nu | `AiPatchParser.kt:38-58` | Spor inString/escaped. | S | | |
 | K3:STATE-01 | sandt nu | `TrainingProgramNavHost.kt:114-121`, `AiExportViewModel.kt:64-92`, `ExerciseLibraryViewmodel.kt:96` | Nøglestate i SavedStateHandle; nyt autosavet program må ikke nulstilles. | M | | |
-| K3:STATE-07 | sandt nu | `ProgramBuilderSheets.kt:538-539`, `EditExerciseScreen.kt:128-130`, `BackupScreen.kt:205-209` | Key remember på blok/uge; consumeError/clearMessage. | S | | |
+| K3:STATE-07 [DELVIST LUKKET 2026-10-31 — 2eecbfb8: EditExercise-del; backup-del i A4, periodiserings-remember i U3] | sandt nu | `ProgramBuilderSheets.kt:538-539`, `EditExerciseScreen.kt:128-130`, `BackupScreen.kt:205-209` | Key remember på blok/uge; consumeError/clearMessage. | S | | |
 | K3:CACHE-05 | sandt nu | `AiExportViewModel.kt:132-133`, `AiExportDataLoader.kt:228-235` | Fjern cachedSplitDescription. | S | | |
 | K3:SEC-01 [LUKKET 2026-10-31 — 202211d1] | sandt nu | `WorkoutTimerService.kt:41, 116-141, 237-248` | Main.immediate scope; 3-arg startForeground; cancel 142 ved 143. | M | | R6:LOGIC-007a/b (del) |
 | K3:SEC-02 | delvist sandt (escapeCsv; datastore allerede ekskluderet) | `AiExportUiState.kt:113-120` | Formel-tegn og \r i escapeCsv. | S | | FR-116 |
