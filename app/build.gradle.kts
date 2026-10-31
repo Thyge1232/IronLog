@@ -63,6 +63,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
+    lint {
+        // Detektoren crasher lint (IncompatibleClassChangeError i lifecycle-lint) og stopper lintVital.
+        disable += "NullSafeMutableLiveData"
+    }
+
     testOptions {
         unitTests {
             // Rest-timer bygger Intent i viewModelScope; uden default- returværdier fejler næste test (regel 10).
