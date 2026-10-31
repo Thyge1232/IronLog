@@ -38,7 +38,7 @@ class WorkoutTimerService : Service() {
     @Inject
     lateinit var userPrefsRepository: com.example.mymenuapp.data.repository.UserPreferencesRepository
 
-    private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    private val serviceScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
 
     private var isSoundEnabled = true
     private var isBeepEnabled = false
@@ -100,16 +100,14 @@ class WorkoutTimerService : Service() {
 
         serviceScope.launch {
             timerManager.onTimerFinished.collect {
-                if (isSoundEnabled) {
-                    if (requestAudioFocus()) {
-                        serviceScope.launch {
-                            delay(MUTE_DURATION_MS)
-                            abandonAudioFocus()
-                        }
+                if (isBeepEnabled) {
+                    playBeep()
+                } else if (isSoundEnabled && requestAudioFocus()) {
+                    serviceScope.launch {
+                        delay(MUTE_DURATION_MS)
+                        abandonAudioFocus()
                     }
                 }
-
-                if (isBeepEnabled) playBeep()
             }
         }
 
@@ -144,25 +142,27 @@ class WorkoutTimerService : Service() {
     // ToneGenerator bygges og frigives per bip: en delt instans ville reservere en audio-session
     // hvert par minutter, og konstruktøren kaster, hvis lydhardwaren er optaget.
     private fun playBeep() {
-        runCatching {
-            val tone = ToneGenerator(AudioManager.STREAM_ALARM, BEEP_VOLUME)
-            serviceScope.launch {
-                try {
-                    repeat(BEEP_COUNT) {
-                        tone.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_DURATION_MS)
-                        delay(BEEP_DURATION_MS + BEEP_GAP_MS)
-                    }
-                } finally {
-                    tone.release()
+        serviceScope.launch {
+            val tone = runCatching { ToneGenerator(AudioManager.STREAM_ALARM, BEEP_VOLUME) }
+                .onFailure { Log.w(TAG, "Beep failed", it) }
+                .getOrNull() ?: return@launch
+            if (isSoundEnabled) requestAudioFocus()
+            try {
+                repeat(BEEP_COUNT) {
+                    tone.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_DURATION_MS)
+                    delay(BEEP_DURATION_MS + BEEP_GAP_MS)
                 }
+            } finally {
+                tone.release()
+                abandonAudioFocus()
             }
-        }.onFailure { Log.w(TAG, "Beep failed", it) }
+        }
     }
 
     private fun requestAudioFocus(): Boolean {
         if (hasAudioFocus) return true
 
-        val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+        val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
@@ -210,14 +210,7 @@ class WorkoutTimerService : Service() {
                     appInForeground = timerManager.appInForeground.value,
                     nextSet = nextSet,
                 )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                    startForeground(
-                        NOTIFICATION_ID, notification,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                    )
-                } else {
-                    startForeground(NOTIFICATION_ID, notification)
-                }
+                postForeground(NOTIFICATION_ID, notification)
             }
             "ACTION_ADD_30S" -> {
                 abandonAudioFocus()
@@ -243,9 +236,27 @@ class WorkoutTimerService : Service() {
             nextSet = nextSet,
         )
         // "Rest over" needs a new notification id: Android keeps an already-posted notification's channel.
-        if (seconds > 0) startForeground(NOTIFICATION_ID, notification)
-        else startForeground(DONE_NOTIFICATION_ID, notification)
+        if (seconds > 0) postForeground(NOTIFICATION_ID, notification)
+        else postForeground(DONE_NOTIFICATION_ID, notification)
     }
+
+    private fun postForeground(id: Int, notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(id, notification, foregroundType)
+        } else {
+            startForeground(id, notification)
+        }
+        // The service tracks one foreground id, so the other one is cancelled by hand.
+        val staleId = if (id == NOTIFICATION_ID) DONE_NOTIFICATION_ID else NOTIFICATION_ID
+        getSystemService(NotificationManager::class.java).cancel(staleId)
+    }
+
+    private val foregroundType: Int
+        get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
 
     override fun onDestroy() {
         timerManager.stopTimer()
