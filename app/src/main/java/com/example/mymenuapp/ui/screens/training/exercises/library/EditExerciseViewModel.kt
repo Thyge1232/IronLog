@@ -42,7 +42,8 @@ data class EditExerciseUiState(
     /** Antal programmer øvelsen indgår i; hentes når slette-dialogen åbnes. */
     val deleteUsageCount: Int = 0,
     val isDeleted: Boolean = false,
-    /** Brand og udstyr som de var ved indlæsning; bruges til at se et skift på en øvelse med historik. */
+    /** Navn, brand og udstyr som de var ved indlæsning; bruges til at se et skift på en øvelse med historik. */
+    val originalName: String = "",
     val originalBrand: String = "",
     val originalEquipment: EquipmentType? = null,
     val showBrandChangeDialog: Boolean = false,
@@ -93,6 +94,7 @@ class EditExerciseViewModel @Inject constructor(
                         equipment = exercise.equipment,
                         // Seed-brands er gemt som "HAMMER_STRENGTH"; vist og gemt igen som "Hammer Strength".
                         brand = brandDisplayName(exercise.brand),
+                        originalName = exercise.name,
                         originalBrand = brandDisplayName(exercise.brand),
                         originalEquipment = exercise.equipment,
                         preferredIncrementKg = exercise.preferredIncrementKg,
@@ -263,10 +265,14 @@ class EditExerciseViewModel @Inject constructor(
                         return@launch
                     }
                 }
+                val nameChanged = state.name.trim() != state.originalName.trim()
                 val gearChanged = state.brand.trim() != state.originalBrand ||
                     state.equipment != state.originalEquipment
                 val historyId = existingId ?: currentExerciseId
-                if (!isNew && !renameConfirmed && gearChanged && exerciseRepository.hasHistory(historyId)) {
+                // Et navneskift omskriver historikkens etiket lige så stille som et udstyrsskift (R7:LOGIC-011).
+                if (!isNew && !renameConfirmed && (nameChanged || gearChanged) &&
+                    exerciseRepository.hasHistory(historyId)
+                ) {
                     updateState { it.copy(showBrandChangeDialog = true) }
                     return@launch
                 }
@@ -330,6 +336,7 @@ class EditExerciseViewModel @Inject constructor(
         savedStateHandle[KEY_SECONDARIES] = ArrayList(state.secondaryMuscles.map { it.name })
         savedStateHandle[KEY_EQUIPMENT] = state.equipment?.name
         savedStateHandle[KEY_BRAND] = state.brand
+        savedStateHandle[KEY_ORIGINAL_NAME] = state.originalName
         savedStateHandle[KEY_ORIGINAL_BRAND] = state.originalBrand
         savedStateHandle[KEY_ORIGINAL_EQUIPMENT] = state.originalEquipment?.name
         savedStateHandle[KEY_INCREMENT] = state.preferredIncrementKg
@@ -350,6 +357,8 @@ class EditExerciseViewModel @Inject constructor(
                 .orEmpty().mapNotNull(::muscleOrNull).toSet(),
             equipment = savedStateHandle.get<String>(KEY_EQUIPMENT)?.let(::equipmentOrNull),
             brand = savedStateHandle[KEY_BRAND] ?: "",
+            // Ældre gemt formular uden nøglen: navnet var originalt, indtil brugeren ændrede det.
+            originalName = savedStateHandle[KEY_ORIGINAL_NAME] ?: savedStateHandle[KEY_NAME] ?: "",
             originalBrand = savedStateHandle[KEY_ORIGINAL_BRAND] ?: "",
             originalEquipment = savedStateHandle.get<String>(KEY_ORIGINAL_EQUIPMENT)?.let(::equipmentOrNull),
             preferredIncrementKg = savedStateHandle[KEY_INCREMENT] ?: 2.5f,
@@ -374,6 +383,7 @@ class EditExerciseViewModel @Inject constructor(
         const val KEY_SECONDARIES = "ee_secondaries"
         const val KEY_EQUIPMENT = "ee_equipment"
         const val KEY_BRAND = "ee_brand"
+        const val KEY_ORIGINAL_NAME = "ee_original_name"
         const val KEY_ORIGINAL_BRAND = "ee_original_brand"
         const val KEY_ORIGINAL_EQUIPMENT = "ee_original_equipment"
         const val KEY_INCREMENT = "ee_increment"

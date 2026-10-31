@@ -124,7 +124,8 @@ fun EditExerciseScreen(
         val message = uiState.errorMessage ?: return@LaunchedEffect
         // Consumed before the snackbar, so a recreate does not replay an error already shown.
         viewModel.consumeError()
-        snackbarHostState.showSnackbar(message)
+        // Egen scope: consumeError skifter key og canceller effekten, ellers forsvandt snackbaren straks.
+        coroutineScope.launch { snackbarHostState.showSnackbar(message) }
     }
     LaunchedEffect(uiState.noticeMessage) {
         val message = uiState.noticeMessage ?: return@LaunchedEffect
@@ -165,12 +166,16 @@ fun EditExerciseScreen(
     }
 
     if (uiState.showBrandChangeDialog) {
-        val gearChange = if (uiState.equipment != uiState.originalEquipment) "equipment" else "brand"
+        val changeKind = when {
+            uiState.equipment != uiState.originalEquipment -> "equipment"
+            uiState.brand.trim() != uiState.originalBrand -> "brand"
+            else -> "name"
+        }
         IronLogConfirmDialog(
-            title = "Change $gearChange?",
-            body = "This exercise has logged sets. Rename keeps them on this exercise; " +
+            title = "Change $changeKind?",
+            body = "This exercise has logged sets. Update existing keeps them on this exercise; " +
                 "Save as new leaves them on the old one.",
-            confirmLabel = "Rename",
+            confirmLabel = "Update existing",
             destructive = false,
             onConfirm = { viewModel.saveExercise(renameConfirmed = true) },
             onDismiss = { viewModel.saveExercise(asNew = true) },

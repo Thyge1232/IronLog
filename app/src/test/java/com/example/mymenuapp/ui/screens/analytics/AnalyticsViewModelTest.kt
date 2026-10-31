@@ -134,8 +134,9 @@ class AnalyticsViewModelTest {
         vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
         dispatcher.scheduler.runCurrent()
 
-        assertNull(vm.uiState.value.hardSets)
         assertNull(vm.uiState.value.frequency)
+        // Det nye RPE-flow er allerede ankommet; spinneren venter fortsat på frequency.
+        assertEquals(0, vm.uiState.value.hardSets)
         assertTrue("ét nyt flow må ikke afslutte spinneren alene", vm.uiState.value.isLoading)
     }
 

@@ -621,6 +621,38 @@ class EditExerciseViewModelTest {
 
     // R7:LOGIC-011
     @Test
+    fun `renaming an exercise with history asks before rewriting the logged sets`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.hasHistory(5L) } returns true
+        viewModel.loadExercise(5L)
+        viewModel.updateName("Incline Bench Press")
+
+        viewModel.saveExercise()
+
+        assertTrue(viewModel.uiState.value.showBrandChangeDialog)
+        assertFalse(viewModel.uiState.value.isSaved)
+        coVerify(exactly = 0) { exerciseRepository.insertOrUpdateExercise(any()) }
+    }
+
+    // R7:LOGIC-011
+    @Test
+    fun `confirming the rename keeps the history on the same row`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns existingExercise()
+        coEvery { exerciseRepository.hasHistory(5L) } returns true
+        val captured = slot<Exercise>()
+        coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
+        viewModel.loadExercise(5L)
+        viewModel.updateName("Incline Bench Press")
+
+        viewModel.saveExercise(renameConfirmed = true)
+
+        assertEquals(5L, captured.captured.id)
+        assertEquals("Incline Bench Press", captured.captured.name)
+        assertTrue(viewModel.uiState.value.isSaved)
+    }
+
+    // R7:LOGIC-011
+    @Test
     fun `saving a new exercise whose signature exists asks to update it instead`() {
         coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns listOf(
             ExerciseWithMeta(
