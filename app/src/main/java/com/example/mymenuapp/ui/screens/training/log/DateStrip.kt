@@ -18,6 +18,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,6 +31,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.alpha
+import androidx.graphics.shapes.CornerRounding
+import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.circle
+import androidx.graphics.shapes.toPath
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
@@ -40,7 +55,9 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.X
 import com.example.mymenuapp.data.models.DayLabel
+import com.example.mymenuapp.ui.theme.CelebrationSpring
 import com.example.mymenuapp.ui.theme.SelectedOutline
+import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
 import com.example.mymenuapp.ui.theme.perform
@@ -84,6 +101,7 @@ fun DateStrip(
     }
     val haptic = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
+    val motion = motionEnabled()
 
     BoxWithConstraints(
         modifier = modifier
@@ -103,6 +121,8 @@ fun DateStrip(
                 val isSelected = date == selectedDate
                 val isToday = date == today
                 val dayLabel = dayLabels[date]
+                // Første værdi pr. dato: allerede færdige dage tegnes direkte i sluttilstand.
+                val firstSeenCompleted = remember(date) { dayLabel?.isCompleted == true }
                 val isPartial = date.isBefore(today) && dayLabel != null && !dayLabel.isCompleted &&
                     (dayLabel.hasLoggedSets || date in partialDates)
                 val isMissed = date.isBefore(today) && dayLabel != null && !dayLabel.isCompleted &&
@@ -195,11 +215,12 @@ fun DateStrip(
                         ) {
                             when {
                                 dayLabel == null -> Unit
-                                dayLabel.isCompleted -> Icon(
-                                    imageVector = Lucide.Check,
-                                    contentDescription = null,
-                                    tint = scheme.tertiary,
-                                    modifier = Modifier.size(14.dp)
+                                dayLabel.isCompleted -> CompletedDayMarker(
+                                    animate = shouldMorphCompletion(
+                                        firstSeenCompleted = firstSeenCompleted,
+                                        nowCompleted = true,
+                                        motionEnabled = motion
+                                    )
                                 )
                                 isPartial -> Box(
                                     contentAlignment = Alignment.Center,
@@ -230,5 +251,60 @@ fun DateStrip(
                 }
             }
         }
+    }
+}
+
+/** Morph kører kun når dagen blev færdig mens striben var synlig (ikke ved første visning). */
+internal fun shouldMorphCompletion(
+    firstSeenCompleted: Boolean,
+    nowCompleted: Boolean,
+    motionEnabled: Boolean
+): Boolean = motionEnabled && nowCompleted && !firstSeenCompleted
+
+private const val CookieSegments = 72
+private const val CookieLobes = 9
+private const val CookieAmplitude = 0.06f
+private const val CheckFadeStart = 0.6f
+
+private val CircleStartPolygon = RoundedPolygon.circle(numVertices = CookieSegments, radius = 1f)
+private val CookiePolygon: RoundedPolygon = run {
+    val points = FloatArray(CookieSegments * 2)
+    for (i in 0 until CookieSegments) {
+        val angle = i.toFloat() / CookieSegments * (2 * PI).toFloat()
+        val radius = 1f + CookieAmplitude * cos(CookieLobes * angle)
+        points[i * 2] = radius * cos(angle)
+        points[i * 2 + 1] = radius * sin(angle)
+    }
+    RoundedPolygon(points, CornerRounding.Unrounded)
+}
+private val CookieMorph = Morph(CircleStartPolygon, CookiePolygon)
+
+/** Færdigt pas = cookie (DESIGN.md regel 13): primaryContainer-fyld med flueben, morpher fra cirkel. */
+@Composable
+private fun CompletedDayMarker(animate: Boolean) {
+    val progress = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(animate) {
+        if (animate) progress.animateTo(1f, CelebrationSpring) else progress.snapTo(1f)
+    }
+    val scheme = MaterialTheme.colorScheme
+    val fill = scheme.primaryContainer
+    val p = progress.value
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(14.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val path = CookieMorph.toPath(p).asComposePath()
+            val radius = size.minDimension / 2f / (1f + CookieAmplitude)
+            withTransform({
+                translate(center.x, center.y)
+                scale(radius, radius, Offset.Zero)
+            }) { drawPath(path, fill) }
+        }
+        Icon(
+            imageVector = Lucide.Check,
+            contentDescription = null,
+            tint = scheme.onPrimaryContainer,
+            modifier = Modifier
+                .size(10.dp)
+                .alpha(((p - CheckFadeStart) / (1f - CheckFadeStart)).coerceIn(0f, 1f))
+        )
     }
 }
