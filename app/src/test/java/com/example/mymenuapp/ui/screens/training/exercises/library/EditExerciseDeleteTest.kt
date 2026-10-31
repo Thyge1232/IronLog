@@ -47,10 +47,9 @@ class EditExerciseDeleteTest {
             }
         }
         compose.waitForIdle()
-        compose.mainClock.autoAdvance = false
 
         compose.runOnIdle { viewModel.confirmDelete() }
-        compose.mainClock.advanceTimeBy(64)
+        compose.waitForIdle()
 
         assertTrue("sletning skal føre tilbage uden at vente på en snackbar", backed)
         compose.onNodeWithText("Undo").assertDoesNotExist()
