@@ -328,7 +328,17 @@ class ProgramWeekAdvanceTest {
             )
             assertEquals(4, cockpitPlanned(MuscleGroup.QUADS, cockpitBlock, advanced.weekInBlock))
 
-            workoutDao.markWorkoutCompleteWithSurvey(openWorkoutId)
+            workoutDao.markWorkoutCompleteWithSurvey(
+                workoutId = openWorkoutId,
+                sleep = null,
+                stress = null,
+                fatigueRating = null,
+                bodyweightKg = null,
+                durationMinutes = null,
+                blockType = null,
+                weekInBlock = null,
+                sessionStartedAt = null
+            )
             workoutDao.insertSetRaw(
                 SetInput(
                     plannedExerciseId = openBenchId,
