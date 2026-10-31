@@ -2,6 +2,30 @@ package com.example.mymenuapp.ui.screens.training.log
 
 import kotlinx.coroutines.CoroutineScope
 import android.util.Log
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.example.mymenuapp.ui.theme.CelebrationSpring
+import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.motionEnabled
+import com.example.mymenuapp.ui.theme.perform
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
 import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -558,6 +582,64 @@ internal class WorkoutSessionExercises(
                 }
                 pages.invalidateCache(date)
             }
+        }
+    }
+}
+
+
+/**
+ * Skal PR-mærket animere ind? Kun ved overgang false til true i denne komposition; var det allerede
+ * true ved første visning (genindlæst side), vises det statisk.
+ */
+internal fun shouldAnimatePrBadge(initiallyPr: Boolean, isPr: Boolean, motionEnabled: Boolean): Boolean =
+    motionEnabled && isPr && !initiallyPr
+
+private const val PrBadgeLobes = 12
+private const val PrBadgeAmplitude = 0.1f
+private const val PrBadgeBaseRatio = 17f / 20f
+private const val PrBadgeSegments = 96
+
+private val PrBadgeShape = GenericShape { size, _ ->
+    val baseRadius = size.minDimension / 2f * PrBadgeBaseRatio
+    for (segment in 0 until PrBadgeSegments) {
+        val angle = segment.toFloat() / PrBadgeSegments * (2 * PI).toFloat()
+        val radius = baseRadius * (1f + PrBadgeAmplitude * cos(PrBadgeLobes * angle))
+        val x = size.width / 2f + radius * cos(angle)
+        val y = size.height / 2f + radius * sin(angle)
+        if (segment == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
+/**
+ * PR-mærke til øvelseskortets header. Skal altid komponeres (også ved false), så første værdi
+ * huskes; er den true fra start (genindlæst side), vises mærket statisk uden animation og haptik.
+ */
+@Composable
+internal fun ExercisePrBadge(isPr: Boolean, modifier: Modifier = Modifier) {
+    val motionOn = motionEnabled()
+    val haptic = LocalHapticFeedback.current
+    val initiallyPr = remember { isPr }
+    val animate = shouldAnimatePrBadge(initiallyPr, isPr, motionOn)
+    val scale = remember { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(animate) {
+        if (animate) {
+            haptic.perform(TouchRole.PR)
+            scale.animateTo(1f, CelebrationSpring)
+        } else {
+            scale.snapTo(1f)
+        }
+    }
+    if (!isPr) return
+    Surface(
+        shape = PrBadgeShape,
+        color = MaterialTheme.colorScheme.tertiary,
+        modifier = modifier
+            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            .semantics { contentDescription = "Personal record" }
+    ) {
+        Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+            Text("PR", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiary)
         }
     }
 }

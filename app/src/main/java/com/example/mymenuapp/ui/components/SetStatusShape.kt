@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -22,6 +23,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -42,6 +44,7 @@ import androidx.graphics.shapes.circle
 import androidx.graphics.shapes.toPath
 import androidx.graphics.shapes.transformed
 import com.example.mymenuapp.ui.theme.SpatialFastSpring
+import com.example.mymenuapp.ui.theme.motionEnabled
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -137,6 +140,19 @@ internal fun setStatusCheckPath(sizePx: Float): Path {
     }
 }
 
+/** Fluebenet tegnes kun ind ved skift TIL færdig og kun når bevægelse er slået til. */
+internal fun shouldDrawTick(morph: StatusMorph, motionEnabled: Boolean): Boolean =
+    morph.animate && motionEnabled && morph.to == SetStatus.Done
+
+/** Stroke-trim af [full] fra 0 til [fraction]; 1 giver hele stien. */
+internal fun trimmedCheckPath(full: Path, fraction: Float): Path {
+    if (fraction >= 1f) return full
+    val measure = PathMeasure().apply { setPath(full, false) }
+    return Path().apply {
+        measure.getSegment(0f, measure.length * fraction.coerceIn(0f, 1f), this, true)
+    }
+}
+
 internal fun setStatusCheckStroke(density: Density): Stroke = Stroke(
     width = with(density) { SetStatusCheckStrokeWidth.toPx() },
     cap = StrokeCap.Round,
@@ -148,6 +164,8 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
     var from by remember { mutableStateOf(status) }
     var to by remember { mutableStateOf(status) }
     val progress = remember { Animatable(1f) }
+    val tickProgress = remember { Animatable(1f) }
+    val motionOn = motionEnabled()
     val context = LocalContext.current
     LaunchedEffect(status, context) {
         val morph = statusMorph(
@@ -157,6 +175,12 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
         ) ?: return@LaunchedEffect
         from = morph.from
         to = morph.to
+        if (shouldDrawTick(morph, motionOn)) {
+            tickProgress.snapTo(0f)
+            launch { tickProgress.animateTo(1f, SpatialFastSpring) }
+        } else {
+            tickProgress.snapTo(1f)
+        }
         if (morph.animate) {
             progress.snapTo(0f)
             progress.animateTo(1f, SpatialFastSpring)
@@ -199,7 +223,7 @@ fun SetStatusShape(status: SetStatus, modifier: Modifier = Modifier) {
         }
         Canvas(Modifier.size(SetStatusCheckGlyphSize)) {
             drawPath(
-                path = setStatusCheckPath(size.minDimension),
+                path = trimmedCheckPath(setStatusCheckPath(size.minDimension), tickProgress.value),
                 color = tick,
                 style = setStatusCheckStroke(this)
             )
