@@ -104,8 +104,10 @@ internal fun DayTabsRow(
     val haptic = LocalHapticFeedback.current
     var showMenu by remember { mutableStateOf(false) }
     var showRename by rememberSaveable { mutableStateOf(false) }
-    // Dage der allerede findes ved første komposition animeres ikke ind; kun nyoprettede dage gør.
-    val initialDayIds = remember { days.map { it.id }.toSet() }
+    // Dage fra første ikke-tomme liste animeres ikke ind (asynkron indlæsning); kun nyoprettede gør.
+    var seenDayIds by remember { mutableStateOf<Set<Long>?>(null) }
+    if (seenDayIds == null && days.isNotEmpty()) seenDayIds = days.mapTo(HashSet()) { it.id }
+    val initialDayIds = seenDayIds.orEmpty()
     Row(
         modifier = modifier
             .testTag(DayTabsRowTag)
