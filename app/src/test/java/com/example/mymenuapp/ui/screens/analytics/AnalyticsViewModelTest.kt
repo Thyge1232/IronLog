@@ -818,4 +818,16 @@ class AnalyticsViewModelTest {
         vm.consumeBodyweightConfirmation()
         assertNull(vm.uiState.value.bodyweightConfirmation)
     }
+
+    @Test
+    fun `relative strength toggle switches state on and off`() {
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(vm.uiState.value.isRelativeStrength)
+        vm.setRelativeStrength(true)
+        assertTrue(vm.uiState.value.isRelativeStrength)
+        vm.toggleRelativeStrength()
+        assertFalse(vm.uiState.value.isRelativeStrength)
+    }
 }

@@ -76,6 +76,12 @@ import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.ironLogScaleIndependentFloor
+import androidx.compose.ui.semantics.heading
+import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorCaption
+import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorValue
+import com.example.mymenuapp.ui.theme.IronLogCompactShape
+import com.example.mymenuapp.ui.theme.SignalRole
+import kotlinx.coroutines.delay
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShape
 import com.example.mymenuapp.ui.theme.CardShadowElevation
@@ -118,6 +124,7 @@ fun ProgressScreen(
         onDismissBodyweightSheet = viewModel::dismissBodyweightSheet,
         onLogBodyweight = viewModel::logBodyweight,
         onRetry = viewModel::retryLoad,
+        onToggleRelativeStrength = viewModel::setRelativeStrength,
         onOpenExerciseDetail = viewModel::openExerciseDetail,
         onDismissExerciseDetail = viewModel::dismissExerciseDetail,
         onConsumeBodyweightConfirmation = viewModel::consumeBodyweightConfirmation
@@ -139,6 +146,7 @@ internal fun ProgressContent(
     onDismissBodyweightSheet: () -> Unit = {},
     onLogBodyweight: (Double) -> Unit = {},
     onRetry: () -> Unit = {},
+    onToggleRelativeStrength: (Boolean) -> Unit = {},
     onOpenExerciseDetail: (Long, String) -> Unit = { _, _ -> },
     onDismissExerciseDetail: () -> Unit = {},
     onConsumeBodyweightConfirmation: () -> Unit = {}
@@ -158,6 +166,15 @@ internal fun ProgressContent(
         uiState.relativeStrength.weighInY.isNotEmpty()
     // Captions name the chip's calendar span, so 6M/1Y never read as 26/52 weeks (K4-01).
     val periodSpan = chartPeriodSpanLabel(uiState.selectedPeriod)
+    var showSkeleton by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.isLoading, hasProgressData) {
+        if (uiState.isLoading && !hasProgressData) {
+            delay(300L)
+            showSkeleton = true
+        } else {
+            showSkeleton = false
+        }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -170,12 +187,21 @@ internal fun ProgressContent(
         }
     ) { innerPadding ->
         when {
-            uiState.isLoading && !hasProgressData -> ProgressSkeleton(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .padding(top = ScreenPadding)
-            )
+            uiState.isLoading && !hasProgressData -> {
+                if (showSkeleton) {
+                    ProgressSkeleton(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    )
+                }
+            }
 
             !hasProgressData -> Column(
                 modifier = Modifier
@@ -194,8 +220,9 @@ internal fun ProgressContent(
                         title = "Could not load progress",
                         subtitle = "Your training is still saved. Try again.",
                         icon = Icons.Default.ErrorOutline,
-                        actionLabel = "Try again",
+                        actionLabel = "Retry",
                         onAction = onRetry,
+                        role = SignalRole.DANGER,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
@@ -215,6 +242,15 @@ internal fun ProgressContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
+                    )
+                    CoachCta(
+                        period = uiState.selectedPeriod,
+                        today = uiState.today,
+                        exerciseIds = emptyList(),
+                        onNavigateToAiExport = onNavigateToAiExport,
+                        modifier = Modifier
+                            .padding(horizontal = ScreenPadding)
+                            .padding(bottom = 8.dp)
                     )
                     // A weigh-in is progress too, and the KPI tile is not on screen while empty.
                     IronLogTertiaryButton(
@@ -241,7 +277,7 @@ internal fun ProgressContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
+                item(key = "period_chips") {
                     PeriodChips(
                         items = ChartPeriod.entries,
                         selected = uiState.selectedPeriod,
@@ -250,7 +286,7 @@ internal fun ProgressContent(
                     )
                 }
                 if (uiState.isLoading) {
-                    item {
+                    item(key = "refreshing_indicator") {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -270,22 +306,26 @@ internal fun ProgressContent(
                         }
                     }
                 }
-                item {
+                item(key = "key_lifts") {
                     KeyLiftsCard(
                         rows = uiState.keyLifts,
                         span = periodSpan,
+                        isRelativeStrength = uiState.isRelativeStrength,
+                        bodyweightKg = uiState.relativeStrength.latestWeighInKg?.toDouble(),
+                        onToggleRelativeStrength = onToggleRelativeStrength,
                         onEditKeyLifts = { onKeyLiftPickerVisibilityChange(true) },
-                        onOpenDetail = onOpenExerciseDetail
+                        onOpenDetail = onOpenExerciseDetail,
+                        onOpenBodyweightSheet = onOpenBodyweightSheet
                     )
                 }
-                item {
+                item(key = "records") {
                     PersonalRecordsCard(
                         prs = uiState.recentPrs,
                         span = periodSpan,
                         onOpenDetail = onOpenExerciseDetail
                     )
                 }
-                item {
+                item(key = "whole_body_stats") {
                     WholeBodyStats(
                         frequency = uiState.frequency,
                         relativeStrength = uiState.relativeStrength,
@@ -294,7 +334,7 @@ internal fun ProgressContent(
                         onOpenBodyweightSheet = onOpenBodyweightSheet
                     )
                 }
-                item {
+                item(key = "coach_cta") {
                     CoachCta(
                         period = uiState.selectedPeriod,
                         today = uiState.today,
@@ -316,6 +356,8 @@ internal fun ProgressContent(
             ExerciseDetailSheet(
                 detail = detail,
                 span = periodSpan,
+                isRelativeStrength = uiState.isRelativeStrength,
+                bodyweightKg = uiState.relativeStrength.latestWeighInKg?.toDouble(),
                 onDismiss = onDismissExerciseDetail
             )
         }
@@ -383,7 +425,7 @@ private fun SectionTitle(title: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.titleLarge,
         fontWeight = FontWeight(650),
         color = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier
+        modifier = modifier.semantics { heading() }
     )
 }
 
@@ -402,8 +444,12 @@ private fun SectionCaption(caption: String, modifier: Modifier = Modifier) {
 private fun KeyLiftsCard(
     rows: List<KeyLiftRow>,
     span: String,
+    isRelativeStrength: Boolean,
+    bodyweightKg: Double?,
+    onToggleRelativeStrength: (Boolean) -> Unit,
     onEditKeyLifts: () -> Unit,
-    onOpenDetail: (Long, String) -> Unit
+    onOpenDetail: (Long, String) -> Unit,
+    onOpenBodyweightSheet: () -> Unit
 ) {
     ProgressCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -413,15 +459,57 @@ private fun KeyLiftsCard(
             ) {
                 SectionHeader(
                     title = "Key lifts",
-                    caption = "e1RM · change over $span",
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(
-                            role = Role.Button,
-                            onClickLabel = "Edit key lifts",
-                            onClick = onEditKeyLifts
-                        )
+                    caption = if (isRelativeStrength) "relativ styrke · change over $span" else "e1RM · change over $span",
+                    modifier = Modifier.weight(1f)
                 )
+                if (bodyweightKg != null && bodyweightKg > 0.0) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .background(
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = PillShape
+                            )
+                            .padding(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = if (!isRelativeStrength) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                                    shape = PillShape
+                                )
+                                .clickable { onToggleRelativeStrength(false) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "kg",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (!isRelativeStrength) FontWeight.Bold else FontWeight.Normal,
+                                color = if (!isRelativeStrength) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = if (isRelativeStrength) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+                                    shape = PillShape
+                                )
+                                .clickable { onToggleRelativeStrength(true) }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "×BW",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (isRelativeStrength) FontWeight.Bold else FontWeight.Normal,
+                                color = if (isRelativeStrength) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 IronLogTertiaryButton(
                     onClick = onEditKeyLifts,
@@ -431,7 +519,7 @@ private fun KeyLiftsCard(
                 ) {
                     Icon(
                         imageVector = Lucide.Pencil,
-                        contentDescription = null,
+                        contentDescription = "Edit key lifts",
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -446,7 +534,12 @@ private fun KeyLiftsCard(
                 EmptySectionText("No key lifts yet")
             } else {
                 rows.forEach { row ->
-                    KeyLiftRowItem(row = row, onClick = { onOpenDetail(row.exerciseId, row.exerciseName) })
+                    KeyLiftRowItem(
+                        row = row,
+                        isRelativeStrength = isRelativeStrength,
+                        onClick = { onOpenDetail(row.exerciseId, row.exerciseName) },
+                        onOpenBodyweightSheet = onOpenBodyweightSheet
+                    )
                 }
             }
         }
@@ -454,11 +547,17 @@ private fun KeyLiftsCard(
 }
 
 @Composable
-private fun KeyLiftRowItem(row: KeyLiftRow, onClick: () -> Unit) {
+private fun KeyLiftRowItem(
+    row: KeyLiftRow,
+    isRelativeStrength: Boolean = false,
+    onClick: () -> Unit,
+    onOpenBodyweightSheet: () -> Unit = {}
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
+            .semantics(mergeDescendants = true) {}
             .clickable(role = Role.Button, onClickLabel = "Open ${row.exerciseName} details", onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -483,72 +582,127 @@ private fun KeyLiftRowItem(row: KeyLiftRow, onClick: () -> Unit) {
                 if (row.isPr) RecordBadge()
             }
             Text(
-                text = row.topSet?.let { "top set ${formatWeight(it.weightKg)} × ${it.reps}" }
+                text = row.topSet?.let { "top set ${formatWeight(it.weightKg)}\u00A0kg × ${it.reps}" }
                     ?: "No top set in period",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
         }
-        val trend = row.trend
-        if (trend.series.isNotEmpty()) {
-            E1rmSparkline(
-                series = trend.series,
-                modifier = Modifier.width(96.dp).height(32.dp)
-            )
-            Column(
-                modifier = Modifier.width(72.dp),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row {
+        if (isRelativeStrength) {
+            val relTrend = row.relativeTrend
+            if (relTrend.series.isNotEmpty()) {
+                E1rmSparkline(
+                    series = sparklineFractions(relTrend.series),
+                    modifier = Modifier.width(96.dp).height(32.dp)
+                )
+                Column(
+                    modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 40.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
-                        text = trend.latest?.let { formatE1rm(it) } ?: "—",
+                        text = relTrend.latest?.let { String.format(Locale.US, "%.2f×", it) } ?: "—",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight(650),
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
-                        modifier = Modifier.alignByBaseline()
+                        autoSize = TextAutoSize.StepBased(
+                            minFontSize = IronLogAutoSizeFloorValue,
+                            maxFontSize = MaterialTheme.typography.titleLarge.fontSize
+                        )
                     )
-                    Text(
-                        text = " kg",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight(500),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        modifier = Modifier.alignByBaseline()
-                    )
+                    relTrend.delta?.let { delta ->
+                        Text(
+                            text = String.format(Locale.US, "%+.2f×", delta),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight(650),
+                            color = if (delta > 0f) {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1
+                        )
+                    }
                 }
-                trend.delta?.let { delta ->
-                    Text(
-                        text = formatDeltaKg(delta),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight(650),
-                        color = if (deltaSignalRole(delta) == SignalRole.SUCCESS) {
-                            MaterialTheme.colorScheme.onTertiaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        maxLines = 1
-                    )
-                }
+            } else {
+                Text(
+                    text = "Log bodyweight to see",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight(650),
+                    maxLines = 2,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier
+                        .clickable(onClick = onOpenBodyweightSheet)
+                        .padding(4.dp)
+                )
             }
         } else {
-            // Pinned but empty in this period: a dash says "no measurement", not "zero kg".
-            Column(
-                modifier = Modifier.width(72.dp),
-                horizontalAlignment = Alignment.End
-            ) {
-                Text(
-                    text = "—",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight(650),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.semantics {
-                        contentDescription = "No e1RM for ${row.exerciseName}"
-                    }
+            val trend = row.trend
+            if (trend.series.isNotEmpty()) {
+                E1rmSparkline(
+                    series = trend.series,
+                    modifier = Modifier.width(96.dp).height(32.dp)
                 )
+                Column(
+                    modifier = Modifier.widthIn(min = 72.dp).heightIn(min = 40.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row {
+                        Text(
+                            text = trend.latest?.let { formatE1rm(it) } ?: "—",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight(650),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            autoSize = TextAutoSize.StepBased(
+                                minFontSize = IronLogAutoSizeFloorValue,
+                                maxFontSize = MaterialTheme.typography.titleLarge.fontSize
+                            ),
+                            modifier = Modifier.alignByBaseline()
+                        )
+                        Text(
+                            text = "\u00A0kg",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight(500),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.alignByBaseline()
+                        )
+                    }
+                    trend.delta?.let { delta ->
+                        Text(
+                            text = formatDeltaKg(delta),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight(650),
+                            color = if (deltaSignalRole(delta) == SignalRole.SUCCESS) {
+                                MaterialTheme.colorScheme.onTertiaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            maxLines = 1
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.widthIn(min = 72.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Text(
+                        text = "—",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight(650),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.semantics {
+                            contentDescription = "No e1RM for ${row.exerciseName}"
+                        }
+                    )
+                }
             }
         }
     }
@@ -613,7 +767,7 @@ private fun RecordRow(pr: PrRow, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClickLabel = "Open ${pr.exerciseName} details", onClick = onClick),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -628,7 +782,7 @@ private fun RecordRow(pr: PrRow, onClick: () -> Unit) {
             modifier = Modifier.weight(1f)
         )
         Text(
-            text = "${formatWeight(pr.weight)} × ${pr.reps}",
+            text = "${formatWeight(pr.weight)}\u00A0kg × ${pr.reps}",
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight(650),
             color = MaterialTheme.colorScheme.onSurface,
@@ -640,7 +794,12 @@ private fun RecordRow(pr: PrRow, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.End,
             maxLines = 1,
-            modifier = Modifier.width(64.dp)
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = IronLogAutoSizeFloorCaption,
+                maxFontSize = MaterialTheme.typography.bodySmall.fontSize
+            ),
+            modifier = Modifier.widthIn(min = 64.dp)
         )
     }
 }
@@ -769,7 +928,7 @@ private fun KpiTile(
 ) {
     Surface(
         modifier = modifier,
-        shape = CardShape,
+        shape = IronLogCompactShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
             null
@@ -781,6 +940,7 @@ private fun KpiTile(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .semantics(mergeDescendants = true) {}
                 .then(
                     if (onClick != null) {
                         Modifier.clickable(
@@ -816,7 +976,11 @@ private fun KpiTile(
                     text = value,
                     style = MaterialTheme.typography.displayMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = IronLogAutoSizeFloorValue,
+                        maxFontSize = MaterialTheme.typography.displayMedium.fontSize
+                    )
                 )
                 if (onClick != null) {
                     Spacer(modifier = Modifier.width(8.dp))
@@ -873,14 +1037,15 @@ private fun CoachCta(
     period: ChartPeriod,
     today: LocalDate,
     exerciseIds: List<Long>,
-    onNavigateToAiExport: (fromDate: LocalDate, toDate: LocalDate, exerciseIds: List<Long>) -> Unit
+    onNavigateToAiExport: (fromDate: LocalDate, toDate: LocalDate, exerciseIds: List<Long>) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     IronLogPrimaryButton(
         onClick = {
             val (fromDate, toDate) = chartPeriodRange(period, today)
             onNavigateToAiExport(fromDate, toDate, exerciseIds)
         },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         height = SecondaryActionHeight,
         shape = PillShape,
         colors = ButtonDefaults.buttonColors(
@@ -911,19 +1076,19 @@ private fun bodyweightSub(weighIns: List<Float>, span: String): String =
     if (weighIns.size >= 2) {
         "${formatDeltaKg(weighIns.last() - weighIns.first())} · $span"
     } else {
-        "kg"
+        "\u00A0kg"
     }
 
 /** Progression may be green; a regression is neutral, never a danger signal (DESIGN.md:206). */
 internal fun deltaSignalRole(delta: Float): SignalRole =
     if (delta > 0f) SignalRole.SUCCESS else SignalRole.NEUTRAL
 
-/** Delta i kg: "±0 kg" ved nul som på tavlen, ellers fortegn med ægte minus (B10-P2-6). */
+/** Delta i kg: "±0\u00A0kg" ved nul som på tavlen, ellers fortegn med ægte minus (B10-P2-6). */
 internal fun formatDeltaKg(delta: Float): String =
     if (formatComputedKg(kotlin.math.abs(delta).toDouble()) == "0.0") {
-        "±0 kg"
+        "±0\u00A0kg"
     } else {
-        formatSignedKg(delta.toDouble())
+        formatSignedKg(delta.toDouble()).replace(" kg", "\u00A0kg")
     }
 
 internal fun formatE1rm(value: Float): String = String.format(Locale.US, "%.0f", value)

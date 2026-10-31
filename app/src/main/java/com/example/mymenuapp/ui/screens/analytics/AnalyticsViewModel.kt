@@ -79,6 +79,7 @@ data class KeyLiftRow(
     val exerciseName: String,
     val topSet: ActualRepPr?,
     val trend: KeyLiftE1rmTrend = KeyLiftE1rmTrend(),
+    val relativeTrend: KeyLiftE1rmTrend = KeyLiftE1rmTrend(),
     /** True when the period's best e1RM beats every reliable set before the window. */
     val isPr: Boolean = false
 )
@@ -114,7 +115,8 @@ data class AnalyticsUiState(
     /** One-shot text for a snackbar after a weigh-in is saved; the screen clears it once shown. */
     val bodyweightConfirmation: String? = null,
     // PR-07. Whole result, not extracted counts: a count beside its series is rule 12's trap.
-    val relativeStrength: RelativeStrengthTrend = RelativeStrengthTrend()
+    val relativeStrength: RelativeStrengthTrend = RelativeStrengthTrend(),
+    val isRelativeStrength: Boolean = false
 )
 
 // Name resolved here so PrCalculator stays a pure function over ids.
@@ -309,6 +311,24 @@ class AnalyticsViewModel @Inject constructor(
                 val scoredSets = periodSets.filter {
                     OneRMCalculator.isReliableSet(it.weight, it.reps)
                 }
+                val weighIns = analyticsRepository.getBodyweightInRange(
+                    since.minusDays(RelativeStrengthCalculator.MAX_GAP_DAYS),
+                    today()
+                ).first()
+                val sortedWeighIns = weighIns.filter { it.kg > 0f }.sortedBy { it.date }
+                fun findWeight(date: LocalDate): Float? {
+                    sortedWeighIns.firstOrNull { it.date == date }?.let { return it.kg }
+                    val before = sortedWeighIns.lastOrNull { it.date < date }
+                    val after = sortedWeighIns.firstOrNull { it.date > date }
+                    if (before != null && after != null) {
+                        val span = java.time.temporal.ChronoUnit.DAYS.between(before.date, after.date)
+                        if (span in 1L..RelativeStrengthCalculator.MAX_GAP_DAYS) {
+                            val t = java.time.temporal.ChronoUnit.DAYS.between(before.date, date).toFloat() / span.toFloat()
+                            return before.kg + (after.kg - before.kg) * t
+                        }
+                    }
+                    return before?.kg ?: after?.kg
+                }
                 // #86g: PR kræver en målbar base før vinduet; uden den er der intet at slå.
                 val bestBeforeWindow = rawSets
                     .filter { it.date.isBefore(since) && OneRMCalculator.isReliableSet(it.weight, it.reps) }
@@ -329,20 +349,25 @@ class AnalyticsViewModel @Inject constructor(
                 val rows = targetIds.mapNotNull { id ->
                     val topSet = prMap[id]
                     val name = topSet?.exerciseName ?: names[id]?.name ?: return@mapNotNull null
-                    val daily = scoredSets.filter { it.exerciseId == id }
+                    val dailyWithDates = scoredSets.filter { it.exerciseId == id }
                         .groupBy { it.date }
                         .entries
                         .sortedBy { it.key }
-                        .map { (_, sets) ->
-                            sets.maxOf {
+                        .map { (date, sets) ->
+                            date to sets.maxOf {
                                 OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe).toFloat()
                             }
                         }
+                    val daily = dailyWithDates.map { it.second }
+                    val relativeDaily = if (sortedWeighIns.isEmpty()) emptyList() else dailyWithDates.mapNotNull { (date, e1rm) ->
+                        findWeight(date)?.let { bw -> (e1rm / bw) }
+                    }
                     KeyLiftRow(
                         exerciseId = id,
                         exerciseName = name,
                         topSet = topSet,
                         trend = KeyLiftE1rmTrend(daily),
+                        relativeTrend = KeyLiftE1rmTrend(relativeDaily),
                         isPr = bestBeforeWindow[id]?.let { before ->
                             PrCalculator.isNewPr(bestInWindow[id] ?: 0.0, before)
                         } ?: false
@@ -410,6 +435,14 @@ class AnalyticsViewModel @Inject constructor(
     }
 
     /** A failed read keeps its own screen; retrying is the only way forward from it. */
+    fun setRelativeStrength(enabled: Boolean) {
+        _uiState.update { it.copy(isRelativeStrength = enabled) }
+    }
+
+    fun toggleRelativeStrength() {
+        _uiState.update { it.copy(isRelativeStrength = !it.isRelativeStrength) }
+    }
+
     fun retryLoad() {
         _uiState.update { it.copy(loadFailed = false, isLoading = true) }
         loadAvailableExercises()

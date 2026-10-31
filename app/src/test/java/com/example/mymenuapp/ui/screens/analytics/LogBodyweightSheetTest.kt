@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
@@ -127,5 +128,23 @@ class LogBodyweightSheetTest {
         compose.onNodeWithText("Save").performClick()
 
         assertEquals(83.4, saved ?: 0.0, 0.0001)
+    }
+
+    @Test
+    fun `direct numeric input updates weight and saves`() {
+        var saved: Double? = null
+        showSheet { saved = it }
+
+        compose.onNodeWithText("82.4").performTextReplacement("85.5")
+        compose.onNodeWithText("Save").performClick()
+
+        assertEquals(85.5, saved ?: 0.0, 0.0001)
+    }
+
+    @Test
+    fun `clicking date label opens date picker dialog`() {
+        showSheet()
+        compose.onNodeWithText("Today, 20 Oct").performClick()
+        compose.onNodeWithText("Cancel").assertIsDisplayed()
     }
 }
