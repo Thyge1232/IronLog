@@ -54,6 +54,7 @@ import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -88,6 +89,7 @@ fun PostWorkoutSurveyDialog(
     var showCancelDialog by rememberSaveable { mutableStateOf(false) }
     val isSaving = saveState == SurveySaveState.SAVING
     val saveFailed = saveState == SurveySaveState.FAILED
+    val hasAnySelection = sleep != null || stress != null || rpe != null || bodyweight.isNotBlank()
     val isDirty = SurveyAnswers(sleep, stress, rpe, bodyweight) != initial
     // IL-132: ingen vej lukker arket, før lagringen har svaret; bagefter kræver ændrede svar bekræftelse.
     val requestClose = {
@@ -133,7 +135,7 @@ fun PostWorkoutSurveyDialog(
             Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(
                     thickness = 1.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
+                    color = CardHairline
                 )
                 Spacer(Modifier.height(12.dp))
                 if (saveFailed) {
@@ -146,7 +148,7 @@ fun PostWorkoutSurveyDialog(
                 }
                 IronLogPrimaryButton(
                     text = "Save",
-                    enabled = !isSaving,
+                    enabled = !isSaving && (hasAnySelection || isDirty),
                     onClick = {
                         haptic.perform(TouchRole.COMMIT)
                         onSubmit(
@@ -181,6 +183,8 @@ fun PostWorkoutSurveyDialog(
                 startLabel = "Poor",
                 endLabel = "Good"
             )
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = CardHairline)
             SegmentedGridRow(
                 label = "Life stress",
                 options = listOf(1, 2, 3, 4, 5),
@@ -192,6 +196,8 @@ fun PostWorkoutSurveyDialog(
                 startLabel = "Low",
                 endLabel = "High"
             )
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = CardHairline)
             SegmentedGridRow(
                 label = "Effort (RPE 6–10)",
                 options = SESSION_RPE_WHOLE,
@@ -203,6 +209,8 @@ fun PostWorkoutSurveyDialog(
                 startLabel = "Light",
                 endLabel = "Maximal"
             )
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider(color = CardHairline)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -171,5 +173,18 @@ class PostWorkoutSurveySheetTest {
         assertEquals(1.dp, stroke.width)
         assertEquals(primary, brush.value)
         assertNotEquals(container, brush.value)
+    }
+
+    /** R8:UX-006: Save er disabled indtil der er mindst ét svar valgt. */
+    @Test
+    fun `save is disabled when untouched and enabled when an option is selected`() {
+        show()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
+
+        compose.onNodeWithText("10").performClick()
+        compose.onNodeWithText("Save").assertIsEnabled()
+
+        compose.onNodeWithText("10").performClick()
+        compose.onNodeWithText("Save").assertIsNotEnabled()
     }
 }

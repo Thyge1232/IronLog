@@ -116,10 +116,11 @@ class PostSessionMetricsTest {
         }
 
         compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("10").performClick()
         compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
 
-        assertEquals(listOf(null, null, null, null), saved)
+        assertEquals(listOf(null, null, 10f, null), saved)
         compose.onNodeWithText("Sleep quality").assertDoesNotExist()
     }
 
@@ -150,6 +151,7 @@ class PostSessionMetricsTest {
         )
 
         compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("10").performClick()
         compose.onNodeWithText("Save").performClick()
 
         compose.onNodeWithText("Sleep quality").assertExists()

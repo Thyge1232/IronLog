@@ -70,6 +70,7 @@ import com.composables.icons.lucide.ArrowDown
 import com.composables.icons.lucide.ArrowUp
 import com.composables.icons.lucide.Equal
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.TrendingUp
 import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.AnalyticsCalculator
@@ -87,11 +88,13 @@ import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.formatWeightInput
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
 import com.example.mymenuapp.ui.screens.training.program.create.advanceLabel
 import com.example.mymenuapp.ui.theme.CardHairline
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.CardShape
+import com.example.mymenuapp.ui.theme.ControlBorderStroke
 import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -304,10 +307,16 @@ fun PostSessionFlashScreen(
         } else {
             "no RPE logged"
         }
+        val scrollState = rememberScrollState()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .scrollAwareFadeEdgesVertical(
+                    color = MaterialTheme.colorScheme.background,
+                    canScrollUp = scrollState.canScrollBackward,
+                    canScrollDown = scrollState.canScrollForward
+                )
+                .verticalScroll(scrollState)
                 .padding(paddingValues)
                 .padding(
                     start = ScreenPadding,
@@ -445,12 +454,25 @@ fun PostSessionFlashScreen(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Text(
-                                    text = selectionReason,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (delta > 0.0 && isNonTestingPhase) MaterialTheme.colorScheme.onTertiaryContainer
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    if (delta > 0.0 && isNonTestingPhase) {
+                                        Icon(
+                                            imageVector = Lucide.TrendingUp,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.tertiary,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = selectionReason,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (delta > 0.0 && isNonTestingPhase) MaterialTheme.colorScheme.onTertiaryContainer
+                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(hero, style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight(650), color = MaterialTheme.colorScheme.onSurface)
                             }
@@ -462,7 +484,7 @@ fun PostSessionFlashScreen(
 
                         if (isNonTestingPhase && allTimeForHero != null && !blockBestIsAllTimeBest) {
                             Spacer(modifier = Modifier.height(12.dp))
-                            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                            HorizontalDivider(thickness = 1.dp, color = CardHairline)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "All-time — same lift",
@@ -483,7 +505,7 @@ fun PostSessionFlashScreen(
                         }
                         if (isNonTestingPhase && otherBlockPRs.isNotEmpty()) {
                             Spacer(modifier = Modifier.height(12.dp))
-                            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                            HorizontalDivider(thickness = 1.dp, color = CardHairline)
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = otherBlockPRs.size.let { n ->
@@ -493,8 +515,14 @@ fun PostSessionFlashScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            otherBlockPRs.forEach { lift ->
-                                Spacer(modifier = Modifier.height(4.dp))
+                            otherBlockPRs.forEachIndexed { index, lift ->
+                                if (index > 0) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    HorizontalDivider(color = CardHairline)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                } else {
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -550,7 +578,7 @@ fun PostSessionFlashScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 height = PrimaryActionHeight,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                                border = ControlBorderStroke,
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                             ) {
                                 Text(
@@ -583,6 +611,15 @@ fun PostSessionFlashScreen(
                                     )
                                 }
                             }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            IronLogTertiaryButton(
+                                text = "Advance week early",
+                                onClick = {
+                                    haptic.perform(TouchRole.TICK)
+                                    showAdvanceConfirm = true
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
 
@@ -660,13 +697,17 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
         }
         Spacer(modifier = Modifier.height(12.dp))
         targets.forEachIndexed { index, target ->
+            if (index > 0) {
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = CardHairline)
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 NextWeightIcon(target = target)
-                // The name wraps to two lines before it gives up width; the verdict and weight stay whole.
                 Text(
                     text = target.exerciseName,
                     style = MaterialTheme.typography.labelLarge,
@@ -677,8 +718,43 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                     modifier = Modifier.weight(1f)
                 )
                 VerdictLine(target = target)
-                // Two lines keep "100 →" out of the name's width at 360dp and large text.
-                Column(horizontalAlignment = Alignment.End) {
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    when {
+                        weightWasHeld(target) && !target.isRpeMissing -> {
+                            Text(
+                                text = "Weight held",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        target.isRpeMissing -> {
+                            Text(
+                                text = "Held — RPE missing on the working set",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        target.verdict == SessionVerdict.REGRESS && target.failureStreak >= 2 -> {
+                            Text(
+                                text = SHORT_SESSIONS_NOTE,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     nextWeightStart(target)?.let { start ->
                         Text(
                             text = start,
@@ -698,34 +774,6 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                         modifier = Modifier.widthIn(min = 64.dp)
                     )
                 }
-            }
-            // K3-03: a held weight that is held only because the RPE is missing says so once.
-            if (weightWasHeld(target) && !target.isRpeMissing) {
-                Text(
-                    text = "Weight held",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 24.dp, top = 4.dp)
-                )
-            }
-            if (target.verdict == SessionVerdict.REGRESS && target.failureStreak >= 2) {
-                Text(
-                    text = SHORT_SESSIONS_NOTE,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 24.dp, top = 4.dp)
-                )
-            }
-            if (target.isRpeMissing) {
-                Text(
-                    text = "Held — RPE missing on the working set",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 24.dp)
-                )
-            }
-            if (index < targets.lastIndex) {
-                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
@@ -899,17 +947,20 @@ private fun KgDeltaChip(
     role: SignalRole,
     modifier: Modifier = Modifier
 ) {
-    val palette = signalPalette(role)
+    val isPr = role == SignalRole.SUCCESS
+    val containerColor = if (isPr) MaterialTheme.colorScheme.tertiaryContainer else signalPalette(role).tint
+    val contentColor = if (isPr) MaterialTheme.colorScheme.onTertiaryContainer else signalPalette(role).onTint
+    val borderStroke = if (isPr) null else signalPalette(role).border?.let { BorderStroke(1.dp, it) }
     Surface(
-        color = palette.tint,
-        border = palette.border?.let { BorderStroke(1.dp, it) },
+        color = containerColor,
+        border = borderStroke,
         shape = MaterialTheme.shapes.medium,
         modifier = modifier
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelMedium,
-            color = palette.onTint,
+            color = contentColor,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }

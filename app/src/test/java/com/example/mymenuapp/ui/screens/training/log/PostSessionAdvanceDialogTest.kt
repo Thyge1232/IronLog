@@ -81,4 +81,34 @@ class PostSessionAdvanceDialogTest {
 
         assertEquals("bekræftelsen skal kalde onAdvanceWeek præcis én gang", 1, advances)
     }
+
+    /** R7:UX-005/R8:A11Y-005: "Advance week early" åbner samme bekræftelsesdialog før ugens sidste pas. */
+    @Test
+    fun `advance week early button opens advance dialog when not last session in week`() {
+        var advances = 0
+        compose.setContent {
+            IronLogTheme {
+                PostSessionFlashScreen(
+                    summary = summary,
+                    isToday = true,
+                    activePeriodization = weekOne,
+                    weekSessionsDone = 1,
+                    weekSessionsTotal = 3,
+                    onAdvanceWeek = { advances++ },
+                    onExport = {},
+                    onNavigateToBackup = {},
+                    onSaveMetrics = { _, _, _, _ -> },
+                    onDone = {}
+                )
+            }
+        }
+
+        compose.onNodeWithText("Advance week early").performSemanticsAction(SemanticsActions.OnClick)
+
+        compose.onNodeWithText("${advanceLabel(weekOne)}?").assertExists()
+        compose.onNodeWithText("Only exercises on the block scheme change", substring = true).assertExists()
+        compose.onNodeWithText("Advance").performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals("bekræftelsen skal kalde onAdvanceWeek ved tidligt ugeskifte", 1, advances)
+    }
 }
