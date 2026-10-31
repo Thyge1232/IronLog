@@ -498,7 +498,15 @@ class AnalyticsViewModel @Inject constructor(
         when (event) {
             is AnalyticsEvent.SelectPeriod -> {
                 if (event.period == _selectedPeriod.value) return
-                _uiState.update { it.copy(selectedPeriod = event.period, isLoading = true) }
+                // Null the period stats first: a stale value would let the first new flow end the spinner.
+                _uiState.update {
+                    it.copy(
+                        selectedPeriod = event.period,
+                        isLoading = true,
+                        hardSets = null,
+                        frequency = null
+                    )
+                }
                 _selectedPeriod.value = event.period
             }
         }
@@ -626,7 +634,10 @@ class AnalyticsViewModel @Inject constructor(
         val now = today()
         val sameDay = now == _today.value
         if (!sameDay) {
-            _uiState.update { it.copy(today = now, isLoading = true) }
+            // New window: drop the old period's stats so neither flow can end the spinner early.
+            _uiState.update {
+                it.copy(today = now, isLoading = true, hardSets = null, frequency = null)
+            }
             _today.value = now
         }
         // Reached from the screen's ON_RESUME: a session finished in Log the same day must show here.

@@ -45,7 +45,9 @@ data class EditExerciseUiState(
     /** Brand og udstyr som de var ved indlæsning; bruges til at se et skift på en øvelse med historik. */
     val originalBrand: String = "",
     val originalEquipment: EquipmentType? = null,
-    val showBrandChangeDialog: Boolean = false
+    val showBrandChangeDialog: Boolean = false,
+    /** Sættes når navn, udstyr og brand allerede findes; dialogen tilbyder at opdatere den række. */
+    val pendingDuplicateId: Long? = null
 )
 
 /** Slette-dialogens tekst; blød sletning, så historik og programmer bevares. */
@@ -55,7 +57,7 @@ internal fun deleteDialogBody(name: String, programCount: Int): String {
         1 -> "It is used in 1 program, which keeps it."
         else -> "It is used in $programCount programs, which keep it."
     }
-    return "Delete '$name'? $usage Your history is kept, and you can undo right after."
+    return "Delete '$name'? $usage Your history is kept."
 }
 
 internal const val MAX_MUSCLES_PER_ROW = 2
@@ -100,6 +102,7 @@ class EditExerciseViewModel @Inject constructor(
                         isDirty = false, showDiscardDialog = false,
                         showValidationErrors = false,
                         showDeleteDialog = false,
+                        pendingDuplicateId = null,
                         isDeleted = false
                     )
                 } else it.copy(isLoading = false, errorMessage = "Exercise not found")
@@ -145,11 +148,14 @@ class EditExerciseViewModel @Inject constructor(
 
     fun setEquipment(type: EquipmentType?) = updateState { current ->
         val newType = if (current.equipment == type) null else type
+        // Et vægttrin, der stadig er udstyrets standard, skal følge med over til det nye udstyr.
+        val wasDefault = kotlin.math.abs(
+            current.preferredIncrementKg - current.originalPreferredIncrementKg
+        ) <= 0.001f
         val newInc = when {
             newType == null -> current.preferredIncrementKg
-            current.equipment == null -> newType.defaultIncrementKg()
-            current.preferredIncrementKg == 0f -> newType.defaultIncrementKg()
             newType == EquipmentType.BODYWEIGHT -> 0f
+            wasDefault -> newType.defaultIncrementKg()
             else -> current.preferredIncrementKg
         }
         val isMachineOrCable = newType == EquipmentType.MACHINE || newType == EquipmentType.CABLE
@@ -211,26 +217,26 @@ class EditExerciseViewModel @Inject constructor(
         }
     }
 
-    /** Fortryder [confirmDelete]; formularen forbliver åben. */
-    fun undoDelete() {
-        if (currentExerciseId == -1L) return
-        viewModelScope.launch {
-            try {
-                exerciseRepository.restoreExercise(currentExerciseId)
-                updateState { it.copy(isDeleted = false) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                updateState { it.copy(errorMessage = "Failed to undo: ${e.message}") }
-            }
-        }
-    }
-
     fun dismissBrandChange() { updateState { it.copy(showBrandChangeDialog = false) } }
 
     /** [asNew]: gem som ny og lad den gamle stå; [renameConfirmed]: spring historik-spørgsmålet over. */
-    fun saveExercise(asNew: Boolean = false, renameConfirmed: Boolean = false): Boolean {
+    fun saveExercise(asNew: Boolean = false, renameConfirmed: Boolean = false): Boolean =
+        startSave(asNew = asNew, renameConfirmed = renameConfirmed, existingId = null)
+
+    /** "Update existing": overskriv den række, dublet-dialogen pegede på, i stedet for at oprette en ny. */
+    fun updateExistingDuplicate() {
+        val duplicateId = _uiState.value.pendingDuplicateId ?: return
+        updateState { it.copy(pendingDuplicateId = null) }
+        startSave(asNew = false, renameConfirmed = true, existingId = duplicateId)
+    }
+
+    fun dismissDuplicate() = updateState { it.copy(pendingDuplicateId = null) }
+
+    fun consumeError() = updateState { it.copy(errorMessage = null) }
+
+    private fun startSave(asNew: Boolean, renameConfirmed: Boolean, existingId: Long?): Boolean {
         val state = _uiState.value
+        if (!state.isDirty) return false
         if (state.name.isBlank() || state.primaryMuscle == null) {
             updateState { it.copy(showValidationErrors = true) }
             return false
@@ -248,34 +254,59 @@ class EditExerciseViewModel @Inject constructor(
         updateState { it.copy(errorMessage = null, isSaving = true, showValidationErrors = false, showBrandChangeDialog = false) }
         viewModelScope.launch {
             try {
-                val isNew = currentExerciseId == -1L || asNew
+                val isNew = existingId == null && (currentExerciseId == -1L || asNew)
+                if (existingId == null) {
+                    val excludeId = if (isNew) null else currentExerciseId
+                    val duplicate = findDuplicate(state, excludeId)
+                    if (duplicate != null) {
+                        updateState { it.copy(pendingDuplicateId = duplicate.id, isSaving = false) }
+                        return@launch
+                    }
+                }
                 val gearChanged = state.brand.trim() != state.originalBrand ||
                     state.equipment != state.originalEquipment
-                if (!isNew && !renameConfirmed && gearChanged && exerciseRepository.hasHistory(currentExerciseId)) {
+                val historyId = existingId ?: currentExerciseId
+                if (!isNew && !renameConfirmed && gearChanged && exerciseRepository.hasHistory(historyId)) {
                     updateState { it.copy(showBrandChangeDialog = true) }
                     return@launch
                 }
+                val primaries = (listOfNotNull(state.primaryMuscle) + state.extraPrimaryMuscles)
+                    .distinct()
                 val exerciseToSave = Exercise(
-                    id = if (isNew) 0L else currentExerciseId,
+                    id = existingId ?: if (isNew) 0L else currentExerciseId,
                     name = state.name.trim(),
                     // Alle primære bevares; en to-primær øvelse må ikke miste sin anden muskel ved gem.
-                    primaryMuscles = (listOfNotNull(state.primaryMuscle) + state.extraPrimaryMuscles)
-                        .distinct()
-                        .toImmutableList(),
-                    secondaryMuscles = state.secondaryMuscles.filter { it != state.primaryMuscle }.toImmutableList(),
+                    primaryMuscles = primaries.toImmutableList(),
+                    // Sekundære må ikke gentage nogen primær, heller ikke den ekstra primære.
+                    secondaryMuscles = state.secondaryMuscles.filter { it !in primaries }.toImmutableList(),
                     isCustom = if (isNew) true else state.originalIsCustom,
                     equipment = state.equipment,
                     brand = state.brand.trim().ifBlank { null },
                     preferredIncrementKg = state.preferredIncrementKg
                 )
                 val savedId = exerciseRepository.insertOrUpdateExercise(exerciseToSave)
-                if (currentExerciseId == -1L || asNew) currentExerciseId = savedId
+                if (currentExerciseId == -1L || asNew || existingId != null) currentExerciseId = savedId
                 updateState { it.copy(isSaved = true, isDirty = false) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { updateState { it.copy(errorMessage = "Failed to save: ${e.message}") } }
             finally { updateState { it.copy(isSaving = false) } }
         }
         return true
+    }
+
+    /** Samme (navn, udstyr, brand) betyder samme øvelse; id'et undtages, så en redigering ikke rammer sig selv. */
+    private suspend fun findDuplicate(state: EditExerciseUiState, excludeId: Long?): Exercise? {
+        val name = state.name.trim()
+        val brand = state.brand.trim()
+        return exerciseRepository.getAllExercisesWithPerformance()
+            .asSequence()
+            .map { it.exercise }
+            .firstOrNull { exercise ->
+                exercise.id != excludeId &&
+                    exercise.name.trim().equals(name, ignoreCase = true) &&
+                    exercise.equipment == state.equipment &&
+                    brandDisplayName(exercise.brand).equals(brandDisplayName(brand), ignoreCase = true)
+            }
     }
 
     private fun updateState(transform: (EditExerciseUiState) -> EditExerciseUiState) {

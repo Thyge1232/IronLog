@@ -155,7 +155,7 @@ internal fun ProgressContent(
         uiState.recentPrs.isNotEmpty() ||
         (uiState.hardSets ?: 0) > 0 ||
         uiState.frequency?.hasData == true ||
-        uiState.relativeStrength.hasData
+        uiState.relativeStrength.weighInY.isNotEmpty()
     // Captions name the chip's calendar span, so 6M/1Y never read as 26/52 weeks (K4-01).
     val periodSpan = chartPeriodSpanLabel(uiState.selectedPeriod)
 
@@ -726,7 +726,7 @@ private fun WholeBodyStats(
     val bodyweightTile: @Composable (Modifier) -> Unit = { m ->
         KpiTile(
             label = "Bodyweight",
-            value = weighIns.lastOrNull()?.let { formatComputedKg(it.toDouble()) } ?: "—",
+            value = relativeStrength.latestWeighInKg?.let { formatComputedKg(it.toDouble()) } ?: "—",
             sub = if (weighIns.isEmpty()) "Tap to log" else bodyweightSub(weighIns, span),
             modifier = m,
             onClick = onOpenBodyweightSheet

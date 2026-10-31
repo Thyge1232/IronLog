@@ -93,6 +93,7 @@ fun WorkoutCalendarContent(
     muscleVolumes: ImmutableList<MuscleVolume> = persistentListOf(),
     hideDateChrome: Boolean = false,
     hasProgram: Boolean = true,
+    hasWorkoutHistory: Boolean = true,
     nextUpDayName: String? = null,
     onStartNextUp: (LocalDate) -> Unit = {},
     onCreateProgram: () -> Unit = {},
@@ -186,6 +187,7 @@ fun WorkoutCalendarContent(
                         onCopyFromHistory = { onCopyFromHistory(pageDate) },
                         onGoToToday = onGoToToday,
                         hasProgram = hasProgram,
+                        hasWorkoutHistory = hasWorkoutHistory,
                         nextUpDayName = nextUpDayName,
                         onStartNextUp = { onStartNextUp(pageDate) },
                         onCreateProgram = onCreateProgram
@@ -202,6 +204,7 @@ fun WorkoutCalendarContent(
                         onCopyFromHistory = { onCopyFromHistory(pageDate) },
                         onGoToToday = onGoToToday,
                         hasProgram = hasProgram,
+                        hasWorkoutHistory = hasWorkoutHistory,
                         nextUpDayName = nextUpDayName,
                         onStartNextUp = { onStartNextUp(pageDate) },
                         onCreateProgram = onCreateProgram

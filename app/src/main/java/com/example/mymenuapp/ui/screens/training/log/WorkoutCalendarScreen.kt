@@ -114,7 +114,11 @@ fun WorkoutCalendarScreen(
         )
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> viewModel.onResume()
+                Lifecycle.Event.ON_RESUME -> {
+                    viewModel.onResume()
+                    // Holder "Copy from history" synlig, så snart der findes mindst ét afsluttet pas.
+                    viewModel.loadRecentCompletedSessions()
+                }
                 Lifecycle.Event.ON_START -> viewModel.timerManager.setActivityVisible(true)
                 Lifecycle.Event.ON_STOP -> viewModel.timerManager.setActivityVisible(false)
                 else -> Unit
@@ -528,6 +532,7 @@ fun WorkoutCalendarScreen(
                     muscleVolumes = muscleVolumes,
                     hideDateChrome = anyExpandedOnSettled,
                     hasProgram = hasProgram,
+                    hasWorkoutHistory = recentSessions.isNotEmpty(),
                     nextUpDayName = nextUpDay?.name,
                     onStartNextUp = { pageDate ->
                         nextDayId?.let { viewModel.requestCreateWorkoutFromTemplate(it, pageDate) }

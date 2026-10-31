@@ -24,6 +24,8 @@ data class RelativeStrengthTrend(
     val latestRatioMeasured: Boolean = false,
     /** The weight [latestRatio] was divided by — not the last weigh-in, which can be a later day. */
     val latestBodyweight: Float? = null,
+    /** The newest raw reading; never the monthly mean the yearly chart plots. */
+    val latestWeighInKg: Float? = null,
     val kgRange: Pair<Float, Float>? = null,
     val ratioRange: Pair<Float, Float>? = null
 ) {
@@ -170,6 +172,7 @@ object RelativeStrengthCalculator {
             latestRatio = latest?.value,
             latestRatioMeasured = latest?.measured ?: false,
             latestBodyweight = latest?.kg,
+            latestWeighInKg = measured.lastOrNull()?.kg,
             kgRange = visible.takeIf { it.isNotEmpty() }
                 ?.let { it.minOf { a -> a.kg } to it.maxOf { a -> a.kg } },
             ratioRange = ratioValues.takeIf { it.isNotEmpty() }
