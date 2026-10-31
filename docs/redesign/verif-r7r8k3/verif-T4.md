@@ -13,7 +13,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | K3:STATE-01 | sandt nu | `TrainingProgramNavHost.kt:114-121`, `AiExportViewModel.kt:64-92`, `ExerciseLibraryViewmodel.kt:96` | Nøglestate i SavedStateHandle; nyt autosavet program må ikke nulstilles. | M | | |
 | K3:STATE-07 | sandt nu | `ProgramBuilderSheets.kt:538-539`, `EditExerciseScreen.kt:128-130`, `BackupScreen.kt:205-209` | Key remember på blok/uge; consumeError/clearMessage. | S | | |
 | K3:CACHE-05 | sandt nu | `AiExportViewModel.kt:132-133`, `AiExportDataLoader.kt:228-235` | Fjern cachedSplitDescription. | S | | |
-| K3:SEC-01 | sandt nu | `WorkoutTimerService.kt:41, 116-141, 237-248` | Main.immediate scope; 3-arg startForeground; cancel 142 ved 143. | M | | R6:LOGIC-007a/b (del) |
+| K3:SEC-01 [LUKKET 2026-10-31 — 202211d1] | sandt nu | `WorkoutTimerService.kt:41, 116-141, 237-248` | Main.immediate scope; 3-arg startForeground; cancel 142 ved 143. | M | | R6:LOGIC-007a/b (del) |
 | K3:SEC-02 | delvist sandt (escapeCsv; datastore allerede ekskluderet) | `AiExportUiState.kt:113-120` | Formel-tegn og \r i escapeCsv. | S | | FR-116 |
 | K3:HYG-02 | sandt nu | `AiPatchValidator.kt:42`, `ExerciseLibraryViewmodel.kt:318, 338`, `QuickExercisePickerSheet.kt:81, 482` | Locale.US/ENGLISH. | S | | |
 | R7:LOGIC-015 | sandt nu | `AiExportViewModel.kt:549-557, 699-701`, `AiReportEngine.kt:139-141` | latestPlannedByDay fra DB, AdjustSets på åbne rækker, ret prompt-note. | M | | R5:LOGIC-008 (del), R5:DS-004 |
@@ -22,7 +22,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R8:LOGIC-010 | sandt nu | `AiExportScreen.kt:195, 203-212, 559-570` | enabled på View full prompt; luk sheet ved copy. | S | | |
 | R8:LOGIC-011 | sandt nu | `AiExportViewModel.kt:549-557` | latestPlannedByDay fra DB. | S | R7:LOGIC-015 (del 1) | R5:UX-024 |
 | R8:LOGIC-016 | sandt nu | `AiReportEngine.kt:67, 98`, `AiPatchValidator.kt:279` | RpeAuto-fallback. | S | K3:DATA-10 (del) | |
-| R8:LOGIC-017 | sandt nu | `WorkoutTimerService.kt:103-112, 165` | MAY_DUCK + frigiv fokus. | S | | R6:LOGIC-007b |
+| R8:LOGIC-017 [LUKKET 2026-10-31 — 202211d1] | sandt nu | `WorkoutTimerService.kt:103-112, 165` | MAY_DUCK + frigiv fokus. | S | | R6:LOGIC-007b |
 | R8:LOGIC-018 | sandt nu | `BackupScreen.kt:205-209`, `BackupViewModel.kt:111` | clearMessage(). | S | K3:STATE-07 (del) | |
 | R8:LOGIC-021 | sandt nu | `AiPatchValidator.kt:85-101, 167-205`, `AiExportDataLoader.kt:98-102` | Afvis no-op/selv-swap, displayName(), tæl kun gennemførte sæt. | M | | R5:UX-024 (del) |
 | R8:LOGIC-022 | sandt nu | `AnalyticsDao.kt:77-86`, `AiReportEngine.kt:488-491`, `AiExportScreen.kt:240-249` | Udelad igangværende uge, samtykketekst CSV, formatér RPE-tærskel. | M | | R5:UX-025 |

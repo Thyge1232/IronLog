@@ -146,3 +146,4 @@ Fravalg: `CompactIndustrialTopBar` (fælles skal, afvist); Cockpit som egen skæ
 - [ÅBEN] KANDIDAT 2026-10-31 (A1b-review): `WorkoutCalendarScreen.kt:467` sender ikke `completedWorkout` til Post-Session, så R7:LOGIC-007-prefill kun nås fra test → A1a.
 - [ÅBEN] KANDIDAT 2026-10-31 (A1b-review): efter K3:DATA-05 er en udført back-off ikke auto; un-tick + re-tick af sæt 1 kan tilføje nye back-off-previews oveni den loggede (`WorkoutSessionLogic.kt:108,131-133`).
 - [ÅBEN] KANDIDAT 2026-10-31 (A1b-review): åben session med alle øvelser soft-slettet læses som vejningsdag og overskrives uden konflikt (`LoggingRepository.kt:199-200,437-438`, `getExercisesForWorkoutDirect` filtrerer `isDeleted=0`).
+- [ÅBEN] KANDIDAT 2026-10-31 (A6-review): collector-stien uden beep (2,5 s-duck) i `WorkoutTimerService.kt:105-110` har ingen test; kun beep-stien måler frigivelse af lydfokus.
