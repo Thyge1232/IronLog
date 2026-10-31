@@ -15,8 +15,8 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | K3:BUG-07 [LUKKET 2026-10-31 — 1760c1a3] | sandt nu | `RotationCalculator.kt:118,133` ← `WorkoutSessionObservers.kt:264` | ny boundary ved gab ≥ længde; loft på previousRange | M | | |
 | K3:STATE-03 [LUKKET 2026-10-31 — 44df2ecd] | sandt nu | `MuscleTargetEditorSheet.kt:79,111-118` | rememberUpdatedState(isDirty); key states | S | | |
 | K3:STATE-06 [LUKKET 2026-10-31 — 67e3a178] | sandt nu | `ProgramBuilderViewModel.kt:476-525` | cancel autoSaveJob, ryd undo/transient, rethrow Cancellation | S | | |
-| K3:PERF-02 | sandt nu | `ProgramRepository.kt:41-44,103` → `ProgramDao.kt:185,200` | @Transaction getDaysWithSlotsForProgramSync | M | | |
-| K3:PERF-03 | sandt nu | `PlannedWorkout.kt:15`, `ProgramDomain.kt:61` | 3 indeks + migration | M | | |
+| K3:PERF-02 [LUKKET 2026-10-31 — dac6ec1e] | sandt nu | `ProgramRepository.kt:41-44,103` → `ProgramDao.kt:185,200` | @Transaction getDaysWithSlotsForProgramSync | M | | |
+| K3:PERF-03 [LUKKET 2026-10-31 — dac6ec1e] | sandt nu | `PlannedWorkout.kt:15`, `ProgramDomain.kt:61` | 3 indeks + migration | M | | |
 | R7:LOGIC-003 | ejerkonflikt #76/#92c | `BlockType.kt:68-76`, `HardSetConstants.kt:15` | ingen | – | | R5:LOGIC-006a afvist |
 | R7:LOGIC-004 | ejerkonflikt #92b | `BlockWeekSync.kt:31-39` | ingen | – | | R6:LOGIC-001 afvist |
 | R7:LOGIC-008 [LUKKET 2026-10-31 — 1760c1a3] | sandt nu | `WorkoutSessionFinish.kt:280,288,366` → `ProgressionEngine.kt:271` | targetReps på slots, RPE-loft for +1 rep, PROGRESS-visning | M | | |
