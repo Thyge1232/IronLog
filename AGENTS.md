@@ -44,7 +44,7 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 | Flash | Gemini Flash | `invoke_subagent` med `Model: flash`, eget worktree |
 | Frisk reviewer | Claude Opus, altid ny session | `invoke_subagent` med `Model: inherit` |
 
-Modelvalget følger `owner_decisions.md` #103 (ophæver modeldelen af #79/#102); højst 6 samtidige spor (#102). Roller omtales aldrig med modelnavn.
+Modelvalget følger `owner_decisions.md` #103 (ophæver modeldelen af #79/#102); højst 20 samtidige spor (#105). Roller omtales aldrig med modelnavn.
 
 ## 4. Regler
 
