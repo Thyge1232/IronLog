@@ -227,13 +227,15 @@ class WorkoutCalendarScreenshotTest {
     @Test
     fun `workout calendar next up light`() = capture(
         "workout-calendar-next-up-light", dark = false,
-        cache = noProgramToday, nextUpDayName = "Pull A"
+        cache = noProgramToday, nextUpDayName = "Pull A",
+        volumes = persistentListOf()
     )
 
     @Test
     fun `workout calendar next up dark`() = capture(
         "workout-calendar-next-up-dark", dark = true,
-        cache = noProgramToday, nextUpDayName = "Pull A"
+        cache = noProgramToday, nextUpDayName = "Pull A",
+        volumes = persistentListOf()
     )
 
     private val partialYesterday = fixedDate.minusDays(1)

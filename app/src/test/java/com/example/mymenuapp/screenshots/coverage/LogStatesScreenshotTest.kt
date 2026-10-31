@@ -8,6 +8,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
+import com.composables.icons.lucide.CalendarX2
+import com.composables.icons.lucide.Lucide
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -245,7 +251,6 @@ class LogStatesScreenshotTest {
         before = {
             compose.onNodeWithContentDescription("More options for Bench Press").performClick()
             compose.onNodeWithText("Remove sets").performClick()
-            compose.onNodeWithContentDescription("More options for Bench Press").performClick()
         }
     ) { CardSample(item = card, isReadOnly = false) }
 
@@ -257,7 +262,6 @@ class LogStatesScreenshotTest {
         before = {
             compose.onNodeWithContentDescription("More options for Bench Press").performClick()
             compose.onNodeWithText("Remove sets").performClick()
-            compose.onNodeWithContentDescription("More options for Bench Press").performClick()
         }
     ) { CardSample(item = card, isReadOnly = false) }
 
@@ -496,6 +500,19 @@ class LogStatesScreenshotTest {
 
     @Composable
     private fun PastSessionSample() {
+        var showLeaveDialog by remember { mutableStateOf(false) }
+        if (showLeaveDialog) {
+            IronLogConfirmDialog(
+                title = "Leave this session?",
+                body = "Your logged sets and notes are saved automatically.",
+                confirmLabel = "Jump to today",
+                onConfirm = { showLeaveDialog = false },
+                onDismiss = { showLeaveDialog = false },
+                dismissLabel = "Stay",
+                destructive = false,
+                icon = Lucide.CalendarX2
+            )
+        }
         WorkoutSessionScreen(
             pageState = pastPage,
             activeInputFlow = remember { MutableStateFlow<ActiveInputTarget?>(null) },
@@ -515,7 +532,8 @@ class LogStatesScreenshotTest {
             onReorder = {},
             onAddExercise = {},
             setsEditable = false,
-            expandedStates = remember { mutableStateMapOf("ex_bench_1" to true) }
+            expandedStates = remember { mutableStateMapOf("ex_bench_1" to true) },
+            onGoToToday = { showLeaveDialog = true }
         )
     }
 

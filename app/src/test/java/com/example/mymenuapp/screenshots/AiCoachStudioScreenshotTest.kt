@@ -82,12 +82,12 @@ class AiCoachStudioScreenshotTest {
     )
 
     private val sampleExercises = listOf(
-        ExerciseOption(id = 1L, name = "Bench Press", sessionCount = 38, equipment = "BARBELL"),
-        ExerciseOption(id = 2L, name = "Back Squat", sessionCount = 31, equipment = "BARBELL"),
-        ExerciseOption(id = 3L, name = "Deadlift", sessionCount = 18, equipment = "BARBELL"),
-        ExerciseOption(id = 4L, name = "Overhead Press", sessionCount = 24, equipment = "BARBELL"),
-        ExerciseOption(id = 5L, name = "Barbell Row", sessionCount = 27, equipment = "BARBELL"),
-        ExerciseOption(id = 6L, name = "Incline DB Press", sessionCount = 30, equipment = "DUMBBELL")
+        ExerciseOption(id = 1L, name = "Bench Press", sessionCount = 38, equipment = "Barbell"),
+        ExerciseOption(id = 2L, name = "Back Squat", sessionCount = 31, equipment = "Barbell"),
+        ExerciseOption(id = 3L, name = "Deadlift", sessionCount = 18, equipment = "Barbell"),
+        ExerciseOption(id = 4L, name = "Overhead Press", sessionCount = 24, equipment = "Barbell"),
+        ExerciseOption(id = 5L, name = "Barbell Row", sessionCount = 27, equipment = "Barbell"),
+        ExerciseOption(id = 6L, name = "Incline DB Press", sessionCount = 30, equipment = "Dumbbell")
     )
 
     private fun workout(id: Long, date: LocalDate, exerciseIds: List<Long>) =
@@ -186,7 +186,7 @@ class AiCoachStudioScreenshotTest {
             today = today,
             parsedPatch = samplePatch,
             selectedActionIds = setOf("action_0", "action_1", "action_2"),
-            importedRawText = "{\"summary\":\"Deload bench\",\"actions\":[]}"
+            importedRawText = "{\"summary\":\"Deload Bench Press and reduce JM Press volume\",\"actions\":[{\"type\":\"ADJUST_TARGET\",\"dayName\":\"Upper 1 - Strength\",\"exerciseId\":1,\"exerciseName\":\"Bench Press\",\"currentTargetWeight\":125.0,\"newTargetWeight\":122.5,\"currentTargetReps\":3,\"newTargetReps\":3,\"currentTargetRpe\":9.0,\"newTargetRpe\":8.5,\"reason\":\"Deload 2.5 kg to reset momentum\"},{\"type\":\"ADJUST_SETS\",\"slotId\":1002,\"dayId\":10,\"dayName\":\"Upper 1 - Strength\",\"exerciseId\":2,\"exerciseName\":\"JM Press Smith\",\"currentSets\":2,\"newSets\":1,\"reason\":\"Reduce elbow fatigue\"},{\"type\":\"SWAP_EXERCISE\",\"slotId\":1003,\"dayId\":11,\"dayName\":\"Lower 1 - Quads\",\"currentExerciseId\":3,\"currentExerciseName\":\"Back Squat\",\"replacementExerciseId\":4,\"replacementExerciseName\":\"Safety Bar Squat\",\"reason\":\"Shoulder friendly variation\"}]}"
         )
         capture("ai-coach-studio-import-diff-dark", dark = true, state = state, initialTab = 1)
     }
@@ -197,7 +197,7 @@ class AiCoachStudioScreenshotTest {
             today = today,
             parsedPatch = samplePatch,
             selectedActionIds = setOf("action_0", "action_1", "action_2"),
-            importedRawText = "{\"summary\":\"Deload bench\",\"actions\":[]}"
+            importedRawText = "{\"summary\":\"Deload Bench Press and reduce JM Press volume\",\"actions\":[{\"type\":\"ADJUST_TARGET\",\"dayName\":\"Upper 1 - Strength\",\"exerciseId\":1,\"exerciseName\":\"Bench Press\",\"currentTargetWeight\":125.0,\"newTargetWeight\":122.5,\"currentTargetReps\":3,\"newTargetReps\":3,\"currentTargetRpe\":9.0,\"newTargetRpe\":8.5,\"reason\":\"Deload 2.5 kg to reset momentum\"},{\"type\":\"ADJUST_SETS\",\"slotId\":1002,\"dayId\":10,\"dayName\":\"Upper 1 - Strength\",\"exerciseId\":2,\"exerciseName\":\"JM Press Smith\",\"currentSets\":2,\"newSets\":1,\"reason\":\"Reduce elbow fatigue\"},{\"type\":\"SWAP_EXERCISE\",\"slotId\":1003,\"dayId\":11,\"dayName\":\"Lower 1 - Quads\",\"currentExerciseId\":3,\"currentExerciseName\":\"Back Squat\",\"replacementExerciseId\":4,\"replacementExerciseName\":\"Safety Bar Squat\",\"reason\":\"Shoulder friendly variation\"}]}"
         )
         capture("ai-coach-studio-import-diff-light", dark = false, state = state, initialTab = 1)
     }

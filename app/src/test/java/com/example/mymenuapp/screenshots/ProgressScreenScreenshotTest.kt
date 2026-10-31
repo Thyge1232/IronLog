@@ -27,6 +27,9 @@ import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
 import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSet
 import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSheet
 import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailState
+import com.example.mymenuapp.data.local.RawPrSet
+import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.ui.screens.analytics.buildExerciseDetail
 import com.example.mymenuapp.ui.screens.analytics.ExerciseNextTarget
 import com.example.mymenuapp.ui.screens.analytics.ExerciseOption
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftE1rmTrend
@@ -627,17 +630,27 @@ class ProgressScreenScreenshotTest {
         assertTrue("the visible Edit button must open the key-lift picker", pickerRequested)
     }
 
-    private val detail = ExerciseDetailState(
+    private val detail = buildExerciseDetail(
         exerciseId = 1L,
         exerciseName = "Bench Press",
-        isLoading = false,
-        lastDate = today.minusDays(4),
-        lastSets = listOf(
-            ExerciseDetailSet(100.0, 8, 8f),
-            ExerciseDetailSet(100.0, 7, 9f)
+        sets = listOf(
+            RawPrSet(1L, "Bench Press", 95.0, 8, 8f, today.minusWeeks(6), 1),
+            RawPrSet(1L, "Bench Press", 97.5, 8, 8f, today.minusWeeks(4), 1),
+            RawPrSet(1L, "Bench Press", 100.0, 8, 8f, today.minusWeeks(2), 1),
+            RawPrSet(1L, "Bench Press", 100.0, 8, 8f, today.minusDays(4), 1),
+            RawPrSet(1L, "Bench Press", 100.0, 7, 9f, today.minusDays(4), 2)
         ),
-        e1rmSeries = listOf(121f, 122f, 124f, 125f),
-        nextTarget = ExerciseNextTarget(102.5, 6, 8f)
+        since = today.minusWeeks(12),
+        slot = ExerciseSlot(
+            id = 101L,
+            dayId = 1L,
+            exerciseId = 1L,
+            orderIndex = 0,
+            targetSets = 3,
+            targetReps = 6,
+            targetRpe = 8f,
+            targetWeight = 102.5
+        )
     )
 
     @Test

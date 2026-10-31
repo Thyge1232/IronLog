@@ -2,6 +2,8 @@ package com.example.mymenuapp.ui.components
 
 import androidx.compose.ui.unit.height
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -31,7 +33,7 @@ class IronLogSheetFooterFontScaleTest {
     private fun show(dark: Boolean) {
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
-                Surface(color = MaterialTheme.colorScheme.background) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column {
                         IronLogSheetFooter(
                             primaryText = "Replace exercise",

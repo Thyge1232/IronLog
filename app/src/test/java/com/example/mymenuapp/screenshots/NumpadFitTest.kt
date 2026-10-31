@@ -237,7 +237,7 @@ class NumpadFitTest {
     }
 
     /** #90/K4: indholdet reserverer præcis den højde de rigtige bjælker måler, ikke 56.dp. */
-    private fun renderWithMeasuredBars(dark: Boolean) {
+    private fun renderWithMeasuredBars(dark: Boolean, openNumpad: Boolean = true) {
         val activeInput = MutableStateFlow<ActiveInputTarget?>(null)
         compose.setContent {
             val input by activeInput.collectAsState()
@@ -337,8 +337,10 @@ class NumpadFitTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("Edit weight, currently 150").performClick()
-        compose.waitForIdle()
+        if (openNumpad) {
+            compose.onNodeWithContentDescription("Edit weight, currently 150").performClick()
+            compose.waitForIdle()
+        }
     }
 
     /** Numpad og timer skal begge ligge mellem topbaren og finish-baren uden at dække hinanden. */
@@ -511,14 +513,14 @@ class NumpadFitTest {
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
     @Test
     fun `today shell at 2x light`() {
-        render(dark = false, openNumpad = false)
+        renderWithMeasuredBars(dark = false, openNumpad = false)
         compose.onRoot().captureRoboImage("src/test/screenshots/shell-today-2x-light.png")
     }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 2.0f)
     @Test
     fun `today shell at 2x dark`() {
-        render(dark = true, openNumpad = false)
+        renderWithMeasuredBars(dark = true, openNumpad = false)
         compose.onRoot().captureRoboImage("src/test/screenshots/shell-today-2x-dark.png")
     }
 }
