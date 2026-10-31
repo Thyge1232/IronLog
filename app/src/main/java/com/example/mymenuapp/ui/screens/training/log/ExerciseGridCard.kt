@@ -743,10 +743,7 @@ private fun ExerciseSetCounterBadge(done: Int, total: Int, modifier: Modifier = 
     }
 }
 
-/**
- * Skal PR-mærket animere ind? Kun ved overgang false til true i denne komposition; var det allerede
- * true ved første visning (genindlæst side), vises det statisk.
- */
+/** PR-mærket animerer kun ved overgang false til true; var det true fra start, vises det statisk. */
 internal fun shouldAnimatePrBadge(initiallyPr: Boolean, isPr: Boolean, motionEnabled: Boolean): Boolean =
     motionEnabled && isPr && !initiallyPr
 
@@ -767,10 +764,7 @@ private val PrBadgeShape = GenericShape { size, _ ->
     close()
 }
 
-/**
- * PR-mærke til øvelseskortets header. Skal altid komponeres (også ved false), så første værdi
- * huskes; er den true fra start (genindlæst side), vises mærket statisk uden animation og haptik.
- */
+/** Altid komponeret, så første værdi huskes; fylder intet ved false. */
 @Composable
 internal fun ExercisePrBadge(isPr: Boolean, modifier: Modifier = Modifier) {
     val motionOn = motionEnabled()
