@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,7 +99,7 @@ internal fun RestTimerBar(
 ) {
     val scheme = MaterialTheme.colorScheme
     // Added time belongs to this rest; a new rest starts at the selected preset again.
-    var addedSeconds by remember { mutableIntStateOf(0) }
+    var addedSeconds by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(secondsRemaining, selectedDuration) {
         if (secondsRemaining == selectedDuration) addedSeconds = 0
     }
