@@ -1164,4 +1164,87 @@ class AiReportEngineTest {
         val rpe = engine.resolveTargetRpe(null, 7.0f)
         assertEquals(7.0f, rpe, 0.001f)
     }
+
+    @Test
+    fun `in progress current week is excluded from frequency average when completed weeks exist`() {
+        val today = LocalDate.of(2026, 10, 30)
+        val currentWeekKey = today.let {
+            it.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
+                it.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+        }
+        val completedWeeks = (1..8).associate { i ->
+            val monday = LocalDate.of(2026, 8, 3).plusWeeks(i.toLong() - 1)
+            val key = monday.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
+                monday.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
+            key to listOf(monday, monday.plusDays(1), monday.plusDays(2), monday.plusDays(3))
+        }
+        val freqWeeks = completedWeeks + (currentWeekKey to listOf(LocalDate.of(2026, 10, 26)))
+
+        val prompt = engine.generatePrompt(
+            workouts = emptyList(),
+            config = ExportConfig(includedMetrics = setOf(MetricType.Program_CTX)),
+            activeProgram = AiReportEngine.ActiveProgramContext(
+                name = "Upper/Lower",
+                blockType = BlockType.ACCUMULATION,
+                week = 1,
+                extendedFrequencyWeeks = freqWeeks
+            ),
+            weeklyVolume = emptyMap(),
+            today = today
+        ).first
+
+        assertTrue(prompt.contains("- Average over 8 weeks: 4.0 sessions/week ? 3.0 rest days/week"))
+    }
+
+    @Test
+    fun `partial RPE logging on a session flags mixed RPE sources in strength trends`() {
+        val d1 = LocalDate.of(2026, 10, 1)
+        val d2 = LocalDate.of(2026, 10, 5)
+        val d3 = LocalDate.of(2026, 10, 10)
+        val d4 = LocalDate.of(2026, 10, 15)
+
+        fun workoutOn(id: Long, date: LocalDate, sets: List<SetInput>) = WorkoutWithExercisesAndSetsManual(
+            workout = PlannedWorkout(
+                id = id, scheduledDate = date, programId = 1L, dayId = 1L, dayType = "PUSH", isCompleted = true
+            ),
+            exercises = listOf(
+                ExerciseWithSetsManual(
+                    exercise = PlannedExercise(
+                        id = id * 10, exerciseId = 100L, workoutId = id, order = 0,
+                        targetSets = 2, targetReps = 5, targetRpe = 8f
+                    ),
+                    exerciseName = "Bench Press",
+                    sets = sets
+                )
+            )
+        )
+
+        val workouts = listOf(
+            workoutOn(1L, d1, listOf(
+                SetInput(id = 1L, plannedExerciseId = 10L, setNumber = 1, reps = 5, rpe = 8f, weight = 100.0, isCompleted = true),
+                SetInput(id = 2L, plannedExerciseId = 10L, setNumber = 2, reps = 5, rpe = null, weight = 100.0, isCompleted = true)
+            )),
+            workoutOn(2L, d2, listOf(
+                SetInput(id = 3L, plannedExerciseId = 20L, setNumber = 1, reps = 5, rpe = null, weight = 100.0, isCompleted = true)
+            )),
+            workoutOn(3L, d3, listOf(
+                SetInput(id = 4L, plannedExerciseId = 30L, setNumber = 1, reps = 5, rpe = 8f, weight = 105.0, isCompleted = true)
+            )),
+            workoutOn(4L, d4, listOf(
+                SetInput(id = 5L, plannedExerciseId = 40L, setNumber = 1, reps = 5, rpe = 8f, weight = 105.0, isCompleted = true)
+            ))
+        )
+
+        val prompt = engine.generatePrompt(
+            workouts = workouts,
+            config = ExportConfig(
+                includedMetrics = setOf(MetricType.Strength_Trend),
+                strengthTrendExerciseIds = setOf(100L)
+            ),
+            activeProgram = null,
+            weeklyVolume = emptyMap()
+        ).first
+
+        assertTrue(prompt.contains("[MIXED RPE SOURCES: Compare with caution]"))
+    }
 }
