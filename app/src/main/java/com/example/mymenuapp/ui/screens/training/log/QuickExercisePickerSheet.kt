@@ -192,21 +192,19 @@ fun QuickExercisePickerSheet(
             }
         }
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 8.dp)
-            ) {
-                IronLogSheetSearchField(
-                    value = localQuery,
-                    onValueChange = { newQuery ->
-                        localQuery = newQuery
-                        onSearchChange(newQuery)
-                    },
-                    placeholder = "Search exercises"
-                )
-            }
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            IronLogSheetSearchField(
+                value = localQuery,
+                onValueChange = { newQuery ->
+                    localQuery = newQuery
+                    onSearchChange(newQuery)
+                },
+                placeholder = "Search exercises",
+                modifier = Modifier.padding(top = 4.dp)
+            )
             if (tabs.isNotEmpty()) {
                 val muscleScrollState = rememberScrollState()
                 val muscleCanLeft by remember { derivedStateOf { muscleScrollState.canScrollBackward } }
@@ -215,7 +213,7 @@ fun QuickExercisePickerSheet(
                     text = "Muscle",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
+                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                 )
                 Row(
                     modifier = Modifier

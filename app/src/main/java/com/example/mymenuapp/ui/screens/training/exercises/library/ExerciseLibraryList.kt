@@ -175,8 +175,14 @@ fun ExerciseLibraryRow(
             onClick = onClick,
             supportingText = metaLabel,
             role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
-            modifier = rowModifier.padding(horizontal = 4.dp)
-        ) { SelectableRowTitle(primaryText, isFavorite) }
+            modifier = rowModifier
+        ) {
+            SelectableRowTitle(
+                primaryText,
+                isFavorite = isFavorite,
+                fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight(650)
+            )
+        }
         return
     }
 
@@ -259,14 +265,16 @@ fun ExerciseLibraryRow(
             }
         }
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top) {
             if (isFavorite) {
                 Icon(
                     Icons.Default.Star,
                     // LB2: not null — stjernen bærer favorit-tilstand, ikke dekoration.
                     contentDescription = "Favorite",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(FavoriteStarSize)
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .size(FavoriteStarSize)
                 )
                 Spacer(Modifier.width(4.dp))
             }
@@ -296,18 +304,24 @@ fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null
 private val FavoriteStarSize = 14.dp
 
 @Composable
-private fun SelectableRowTitle(text: String, isFavorite: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun SelectableRowTitle(
+    text: String,
+    isFavorite: Boolean,
+    fontWeight: FontWeight = FontWeight(650)
+) {
+    Row(verticalAlignment = Alignment.Top) {
         if (isFavorite) {
             Icon(
                 Icons.Default.Star,
                 contentDescription = "Favorite",
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(FavoriteStarSize)
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(FavoriteStarSize)
             )
             Spacer(Modifier.width(4.dp))
         }
-        Text(text)
+        RowTitle(text, fontWeight = fontWeight)
     }
 }
 
@@ -343,15 +357,13 @@ private fun FlatVariantGroupRow(
             onClick = onClick,
             supportingText = subtitle,
             role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
-            modifier = Modifier
-                .padding(horizontal = 4.dp)
-                .semantics {
-                    // Delvist valg læses højt; selected alene siger kun "ikke valgt".
-                    if (selectedCount in 1 until group.variants.size) {
-                        stateDescription = "$selectedCount of ${group.variants.size} selected"
-                    }
+            modifier = Modifier.semantics {
+                // Delvist valg læses højt; selected alene siger kun "ikke valgt".
+                if (selectedCount in 1 until group.variants.size) {
+                    stateDescription = "$selectedCount of ${group.variants.size} selected"
                 }
-        ) { SelectableRowTitle(group.name, isFavorite) }
+            }
+        ) { SelectableRowTitle(group.name, isFavorite = isFavorite) }
         return
     }
 
@@ -370,13 +382,15 @@ private fun FlatVariantGroupRow(
             )
         }
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top) {
             if (isFavorite) {
                 Icon(
                     Icons.Default.Star,
                     contentDescription = "Favorite",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(FavoriteStarSize)
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .size(FavoriteStarSize)
                 )
                 Spacer(Modifier.width(4.dp))
             }

@@ -24,6 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardShadowElevation
 import com.example.mymenuapp.ui.theme.ScreenPadding
 
+private val CardCornerRadius = 14.dp
+
 /** Én række i et grupperet kort: LazyColumn-items med index/count tegner ét sammenhængende kort. */
 @Composable
 fun GroupedCardItem(
@@ -34,20 +36,20 @@ fun GroupedCardItem(
 ) {
     val isFirst = index == 0
     val isLast = index == count - 1
-    val large = MaterialTheme.shapes.large
+    val corner = CornerSize(CardCornerRadius)
     val none = CornerSize(0.dp)
     val shape = RoundedCornerShape(
-        topStart = if (isFirst) large.topStart else none,
-        topEnd = if (isFirst) large.topEnd else none,
-        bottomEnd = if (isLast) large.bottomEnd else none,
-        bottomStart = if (isLast) large.bottomStart else none
+        topStart = if (isFirst) corner else none,
+        topEnd = if (isFirst) corner else none,
+        bottomEnd = if (isLast) corner else none,
+        bottomStart = if (isLast) corner else none
     )
     // Skyggens omrids forlænges forbi indre kanter og klippes ved rækkens grænse: én sømfri skygge pr. gruppe.
-    val shadowShape = remember(isFirst, isLast, large) {
+    val shadowShape = remember(isFirst, isLast) {
         object : Shape {
             override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
                 val ext = with(density) { 24.dp.toPx() }
-                val r = CornerRadius(large.topStart.toPx(size, density))
+                val r = with(density) { CornerRadius(CardCornerRadius.toPx()) }
                 val top = if (isFirst) r else CornerRadius.Zero
                 val bottom = if (isLast) r else CornerRadius.Zero
                 return Outline.Rounded(RoundRect(

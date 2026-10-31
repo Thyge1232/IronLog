@@ -70,6 +70,7 @@ import com.example.mymenuapp.ui.components.ExerciseListSkeleton
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogFilterChip
 import com.example.mymenuapp.ui.components.IronLogRootHeader
+import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
@@ -148,24 +149,30 @@ fun ExerciseLibraryScreen(
     }
 
     // Et filter uden match er ikke et tomt bibliotek.
-    val hasFilters = uiState.filterMuscle != null ||
+    val hasFilters = remember(uiState.filterMuscle, uiState.filterEquipmentType, uiState.filterFavoritesOnly, searchQuery) {
+        uiState.filterMuscle != null ||
             uiState.filterEquipmentType != null ||
             uiState.filterFavoritesOnly ||
             searchQuery.isNotBlank()
+    }
 
     // Favoritter slået til uden favoritter er hverken tomt filter eller tomt bibliotek.
-    val favoritesUnstarted = uiState.filterFavoritesOnly &&
+    val favoritesUnstarted = remember(uiState.filterFavoritesOnly, uiState.favoriteIds, uiState.filterMuscle, uiState.filterEquipmentType, searchQuery) {
+        uiState.filterFavoritesOnly &&
             uiState.favoriteIds.isEmpty() &&
             uiState.filterMuscle == null &&
             uiState.filterEquipmentType == null &&
             searchQuery.isBlank()
+    }
 
     // Samme mønster som programlisten: FAB skjules, når midten selv tilbyder oprettelse.
-    val showsEmptyCreateCta = !uiState.isLoading &&
+    val showsEmptyCreateCta = remember(uiState.isLoading, uiState.loadFailed, uiState.groupedExercises, hasFilters, favoritesUnstarted) {
+        !uiState.isLoading &&
             !uiState.loadFailed &&
             uiState.groupedExercises.isEmpty() &&
             !hasFilters &&
             !favoritesUnstarted
+    }
 
     // I valgtilstand vælges den nye øvelse selv, når den kommer tilbage fra oprettelsen.
     val onCreateExercise = {
@@ -263,13 +270,15 @@ fun ExerciseLibraryScreen(
                         LazyRow(
                             state = chipScrollState,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(horizontal = 4.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag(ExerciseLibraryChipRowTag)
                                 .scrollAwareFadeEdges(
-                                    MaterialTheme.colorScheme.background,
-                                    canScrollLeft,
-                                    canScrollRight
+                                    color = MaterialTheme.colorScheme.background,
+                                    canScrollLeft = canScrollLeft,
+                                    canScrollRight = canScrollRight,
+                                    fadeWidth = 24.dp
                                 )
                         ) {
                             item {
@@ -306,7 +315,7 @@ fun ExerciseLibraryScreen(
                                     label = { Text("Favorites") }
                                 )
                             }
-                            items(EquipmentType.entries) { equipment ->
+                            items(EquipmentType.entries, key = { it.name }) { equipment ->
                                 IronLogFilterChip(
                                     selected = uiState.filterEquipmentType == equipment,
                                     onClick = {
@@ -323,7 +332,7 @@ fun ExerciseLibraryScreen(
             }
         },
         floatingActionButton = {
-            if (!showsEmptyCreateCta && !uiState.loadFailed) {
+            if (!showsEmptyCreateCta && !uiState.loadFailed && !selectionMode && !isBatchAddMode) {
                 IronLogExtendedFab(
                     expanded = fabExpanded,
                     onClick = onCreateExercise,
@@ -388,24 +397,38 @@ fun ExerciseLibraryScreen(
                         modifier = Modifier.align(Alignment.Center)
                     )
                 } else if (hasFilters) {
-                    EmptyStateCompact(
-                        title = "No matching exercises",
-                        subtitle = activeFilterSummary(
-                            query = searchQuery,
-                            muscle = uiState.filterMuscle,
-                            equipment = uiState.filterEquipmentType,
-                            favoritesOnly = uiState.filterFavoritesOnly
-                        ),
-                        icon = Icons.Default.FilterAltOff,
-                        actionLabel = "Clear filters",
-                        onAction = {
-                            viewModel.setMuscleFilter(null)
-                            viewModel.setEquipmentTypeFilter(null)
-                            viewModel.setFavoritesOnlyFilter(false)
-                            viewModel.onSearchQueryChanged("")
-                        },
-                        modifier = Modifier.align(Alignment.Center)
+                    val summary = activeFilterSummary(
+                        query = searchQuery,
+                        muscle = uiState.filterMuscle,
+                        equipment = uiState.filterEquipmentType,
+                        favoritesOnly = uiState.filterFavoritesOnly
                     )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .fillMaxWidth()
+                            .padding(horizontal = ScreenPadding),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        EmptyStateCompact(
+                            title = "No matching exercises",
+                            subtitle = summary?.let { "Filtered by $it" },
+                            icon = Icons.Default.FilterAltOff,
+                            actionLabel = "Clear filters",
+                            onAction = {
+                                viewModel.setMuscleFilter(null)
+                                viewModel.setEquipmentTypeFilter(null)
+                                viewModel.setFavoritesOnlyFilter(false)
+                                viewModel.onSearchQueryChanged("")
+                            }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        IronLogSecondaryButton(
+                            text = "Create custom exercise",
+                            icon = Icons.Default.Add,
+                            onClick = onCreateExercise
+                        )
+                    }
                 } else {
                     EmptyStateCompact(
                         title = "No exercises yet",

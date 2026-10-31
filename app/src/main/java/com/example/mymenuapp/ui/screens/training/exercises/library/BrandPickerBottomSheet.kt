@@ -170,6 +170,7 @@ internal fun BrandPickerBottomSheet(
                                 variant = variant,
                                 isFavorite = true,
                                 isPicked = isSelecting && variant.exercise.id in selectedIds,
+                                isSelecting = isSelecting,
                                 isSingleSelect = isSingleSelect,
                                 e1RmKg = e1RmByExerciseId[variant.exercise.id],
                                 onSelect = { onSelectVariant(variant.exercise.id) },
@@ -186,6 +187,7 @@ internal fun BrandPickerBottomSheet(
                                 variant = variant,
                                 isFavorite = false,
                                 isPicked = isSelecting && variant.exercise.id in selectedIds,
+                                isSelecting = isSelecting,
                                 isSingleSelect = isSingleSelect,
                                 e1RmKg = e1RmByExerciseId[variant.exercise.id],
                                 onSelect = { onSelectVariant(variant.exercise.id) },
@@ -216,6 +218,7 @@ private fun BrandVariantRow(
     variant: ExerciseDao.ExerciseWithMeta,
     isFavorite: Boolean,
     isPicked: Boolean,
+    isSelecting: Boolean,
     isSingleSelect: Boolean,
     e1RmKg: Double?,
     onSelect: () -> Unit,
@@ -226,8 +229,8 @@ private fun BrandVariantRow(
     val haptic = LocalHapticFeedback.current
     var showBrandMenu by remember { mutableStateOf(false) }
     val brandName = brandDisplayName(variant.exercise.brand).ifBlank { "No brand" }
-    val step = "Weight step ${fmtInc(variant.exercise.preferredIncrementKg)} kg"
-    val supporting = if (e1RmKg != null) "$step · ${e1RmKg.roundToInt()} e1RM" else step
+    val step = "Weight step ${fmtInc(variant.exercise.preferredIncrementKg)}\u00A0kg"
+    val supporting = if (e1RmKg != null) "$step · ${e1RmKg.roundToInt()}\u00A0kg e1RM" else step
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -244,14 +247,18 @@ private fun BrandVariantRow(
             selected = isPicked,
             onClick = onSelect,
             supportingText = supporting,
-            role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
+            role = if (isSelecting) {
+                if (isSingleSelect) Role.RadioButton else Role.Checkbox
+            } else {
+                Role.Button
+            },
             modifier = Modifier.weight(1f)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isFavorite) {
                     Icon(
                         Icons.Default.Star,
-                        contentDescription = null,
+                        contentDescription = "Favorite",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
@@ -264,7 +271,7 @@ private fun BrandVariantRow(
             RowTrailingIconButton(
                 onClick = { showBrandMenu = true },
                 icon = Icons.Default.MoreVert,
-                contentDescription = "Brand options"
+                contentDescription = "More options for $brandName"
             )
             IronLogOverflowMenu(
                 expanded = showBrandMenu,
