@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -39,7 +40,6 @@ class WorkoutTimerServiceNotificationTest {
             context = context,
             seconds = 0,
             totalSeconds = 120,
-            appInForeground = false,
             nextSet = nextSet(),
         )
 
@@ -57,7 +57,7 @@ class WorkoutTimerServiceNotificationTest {
 
     @Test
     fun `rest over without a next set only says rest over`() {
-        val notification = buildNotification(context, 0, 120, false, null)
+        val notification = buildNotification(context, 0, 120, null)
 
         assertEquals(
             "Rest over",
@@ -69,7 +69,7 @@ class WorkoutTimerServiceNotificationTest {
 
     @Test
     fun `an active rest shows progress and skip rest`() {
-        val notification = buildNotification(context, 30, 120, false, null)
+        val notification = buildNotification(context, 30, 120, null)
 
         assertEquals(WorkoutTimerService.CHANNEL_ID, notification.channelId)
         assertEquals(120, notification.extras.getInt(NotificationCompat.EXTRA_PROGRESS_MAX, -1))
@@ -78,6 +78,33 @@ class WorkoutTimerServiceNotificationTest {
             notification.extras.getBoolean(NotificationCompat.EXTRA_PROGRESS_INDETERMINATE, true)
         )
         assertEquals(listOf("+30s", "Skip rest"), notification.actions.map { it.title.toString() })
+    }
+
+    @Test
+    fun `an active rest counts down with the system chronometer and shows on the lock screen`() {
+        val deadline = 1_700_000_090_000L
+        val notification = buildNotification(context, 90, 120, null, deadline)
+
+        assertEquals(
+            "Rest",
+            notification.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        )
+        assertTrue(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertTrue(notification.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+        assertEquals(deadline, notification.`when`)
+        assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
+        assertEquals(Notification.CATEGORY_STOPWATCH, notification.category)
+
+        val extended = buildNotification(context, 120, 150, null, deadline + 30_000L)
+        assertEquals(deadline + 30_000L, extended.`when`)
+    }
+
+    @Test
+    fun `rest over is public on the lock screen without a chronometer`() {
+        val notification = buildNotification(context, 0, 120, nextSet(), 1_700_000_000_000L)
+
+        assertFalse(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
+        assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
     }
 
     @Test
