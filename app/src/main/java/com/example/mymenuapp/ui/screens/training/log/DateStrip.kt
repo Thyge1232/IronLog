@@ -288,7 +288,8 @@ private fun CompletedDayMarker(animate: Boolean) {
     }
     val scheme = MaterialTheme.colorScheme
     val fill = scheme.primaryContainer
-    val p = progress.value
+    // CelebrationSpring overskyder 1; morph og alpha må kun se 0..1.
+    val p = progress.value.coerceIn(0f, 1f)
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(14.dp)) {
         Canvas(Modifier.fillMaxSize()) {
             val path = CookieMorph.toPath(p).asComposePath()
