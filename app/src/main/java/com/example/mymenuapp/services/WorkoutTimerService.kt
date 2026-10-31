@@ -44,7 +44,7 @@ class WorkoutTimerService : Service() {
     private var isBeepEnabled = false
 
     // The running rest's full length and the set it leads into; extras arrive only with ACTION_START.
-    private var restTotalSeconds = 0
+    private val restTotal = RestTotalTracker()
     private var nextSet: NextSetInfo? = null
 
     private var audioManager: AudioManager? = null
@@ -118,6 +118,9 @@ class WorkoutTimerService : Service() {
             }.collect { (state, fg) ->
                 if (state.isRunning) {
                     wasRunning = true
+                    // The in-app +30 goes through TimerManager, not this service; its deadline
+                    // jump is what keeps the notification's total in step (R7:LOGIC-001).
+                    restTotal.onRunning(timerManager.deadline)
                     finishedNotification.onRestarted()
                     updateNotification(state.secondsRemaining, appInForeground = fg)
                 } else if (wasRunning) {
@@ -201,12 +204,12 @@ class WorkoutTimerService : Service() {
         when (intent?.action) {
             "ACTION_START" -> {
                 val seconds = intent.getIntExtra("SECONDS", 120)
-                restTotalSeconds = seconds
+                restTotal.start(seconds)
                 nextSet = intent.readNextSet()
                 val notification = buildNotification(
                     this,
                     seconds = seconds,
-                    totalSeconds = restTotalSeconds,
+                    totalSeconds = restTotal.total(),
                     appInForeground = timerManager.appInForeground.value,
                     nextSet = nextSet,
                 )
@@ -214,8 +217,10 @@ class WorkoutTimerService : Service() {
             }
             "ACTION_ADD_30S" -> {
                 abandonAudioFocus()
-                restTotalSeconds += 30
-                timerManager.addTime(30)
+                // A running rest is extended by the tracker's deadline jump; an expired one
+                // ("Rest over") becomes a fresh 30s rest, so its denominator starts at 30.
+                if (!timerManager.timerState.value.isRunning) restTotal.start(ADD_30_SECONDS)
+                timerManager.addTime(ADD_30_SECONDS)
             }
             "ACTION_SKIP" -> {
                 abandonAudioFocus()
@@ -231,7 +236,7 @@ class WorkoutTimerService : Service() {
         val notification = buildNotification(
             this,
             seconds = seconds,
-            totalSeconds = restTotalSeconds,
+            totalSeconds = restTotal.total(),
             appInForeground = appInForeground,
             nextSet = nextSet,
         )
@@ -273,6 +278,32 @@ class WorkoutTimerService : Service() {
         abandonAudioFocus()
         super.onTaskRemoved(rootIntent)
     }
+}
+
+internal const val ADD_30_SECONDS = 30
+
+private const val ADD_TIME_JUMP_MS = ADD_30_SECONDS * 1000L
+
+/** Keeps the notification's progress denominator in step with +30s from the app or the notification. */
+internal class RestTotalTracker {
+    private var totalSeconds = 0
+    private var lastDeadlineMs = 0L
+
+    fun start(seconds: Int) {
+        totalSeconds = seconds
+        lastDeadlineMs = 0L
+    }
+
+    /** Call on every running tick; a deadline that moved exactly +30s means the rest grew. */
+    fun onRunning(deadlineMs: Long): Int {
+        if (lastDeadlineMs != 0L && deadlineMs - lastDeadlineMs == ADD_TIME_JUMP_MS) {
+            totalSeconds += ADD_30_SECONDS
+        }
+        lastDeadlineMs = deadlineMs
+        return totalSeconds
+    }
+
+    fun total(): Int = totalSeconds
 }
 
 internal data class NextSetInfo(
