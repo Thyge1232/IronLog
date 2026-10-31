@@ -47,6 +47,8 @@ class TimerManager @Inject constructor(
     private val _timerState = MutableStateFlow(TimerState())
     val timerState: StateFlow<TimerState> = _timerState.asStateFlow()
     val deadline: Long get() = deadlineElapsedMs.get()
+    /** Millisekunder til deadline via TimeSource (kan være negativ efter udløb); læses pr. frame af UI. */
+    fun remainingMs(): Long = deadlineElapsedMs.get() - timeSource.elapsedRealtimeMs()
     // SharedFlow, not a Channel: receiveAsFlow() is fan-out, so with both the service (audio
     // ducking) and the log screen (haptic) collecting, each finished timer reached only one of
     // them. replay stays 0 — a replayed event would re-buzz on every recomposition.

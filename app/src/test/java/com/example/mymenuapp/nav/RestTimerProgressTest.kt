@@ -11,10 +11,15 @@ class RestTimerProgressTest {
     }
 
     @Test
-    fun animatesOnlyForward() {
-        assertEquals(true, progressAnimates(0.2f, 0.25f))
-        assertEquals(false, progressAnimates(0.5f, 0.4f))
-        assertEquals(false, progressAnimates(0.3f, 0.3f))
-        assertEquals(false, progressAnimates(0.9f, 0f))
+    fun smoothElapsedFollowsRemainingMillis() {
+        assertEquals(0f, smoothElapsed(60, 60_000L), 0.0001f)
+        assertEquals(0.5f, smoothElapsed(60, 30_000L), 0.0001f)
+        assertEquals(1f, smoothElapsed(60, -500L), 0.0001f)
+        assertEquals(0f, smoothElapsed(0, 1_000L), 0.0001f)
+    }
+
+    @Test
+    fun addedTimeMovesProgressBackwards() {
+        assertEquals(true, smoothElapsed(90, 60_000L) < smoothElapsed(60, 30_000L))
     }
 }

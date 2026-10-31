@@ -1,6 +1,5 @@
 package com.example.mymenuapp.nav
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -30,11 +29,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -106,7 +108,8 @@ internal fun RestTimerBar(
     onPresetSelected: (Int) -> Unit,
     onAdd30: () -> Unit,
     onSkip: () -> Unit,
-    applyNavigationPadding: Boolean = false
+    applyNavigationPadding: Boolean = false,
+    remainingMs: (() -> Long)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     // Added time belongs to this rest; a new rest starts at the selected preset again.
@@ -195,7 +198,7 @@ internal fun RestTimerBar(
                 }
                 // Indrykket, så pillens 32dp-hjørner ikke klipper stregen; den ligger under knapperne.
                 val motion = motionEnabled()
-                val smoothProgress = rememberSmoothProgress(elapsed, motion)
+                val smoothProgress = rememberFrameProgress(elapsed, totalDuration, remainingMs, motion)
                 RestTimerProgress(
                     progress = smoothProgress,
                     pulse = motion && shouldPulse(secondsRemaining),
@@ -338,26 +341,40 @@ internal fun timerActionShape(roundStart: Boolean, roundEnd: Boolean): Shape {
     )
 }
 
-/** Tick-intervallet i TimerManager (privat der); fremdriften glider lige så længe. */
-private const val TimerTickMs = 1000
+private const val PulseHalfPeriodMs = 500
 
 /** Svag puls de sidste tre sekunder; selve tallet pulserer aldrig. */
 internal fun shouldPulse(secondsRemaining: Int): Boolean = secondsRemaining in 1..3
 
-/** Kun fremad interpoleres; +30 s og nulstilling (baglæns) springer direkte. */
-internal fun progressAnimates(old: Float, new: Float): Boolean = new > old
+/** Fremdrift 0..1 ud fra resterende millisekunder og samlet varighed; klemmes, så udløbet giver 1. */
+internal fun smoothElapsed(totalSeconds: Int, remainingMs: Long): Float {
+    if (totalSeconds <= 0) return 0f
+    val totalMs = totalSeconds * 1000f
+    return ((totalMs - remainingMs) / totalMs).coerceIn(0f, 1f)
+}
 
+/**
+ * Pr. frame ud fra timerens deadline, så stregen følger tallet i stedet for at glide mod næste tick.
+ * +30 s og nulstilling flytter deadline/total og giver derfor direkte et spring. Uden bevægelse
+ * (eller uden [remainingMs]) bruges tick-værdien.
+ */
 @Composable
-private fun rememberSmoothProgress(target: Float, motion: Boolean): Float {
-    val anim = remember { Animatable(target) }
-    LaunchedEffect(target, motion) {
-        if (motion && progressAnimates(anim.value, target)) {
-            anim.animateTo(target, tween(durationMillis = TimerTickMs, easing = LinearEasing))
-        } else {
-            anim.snapTo(target)
+private fun rememberFrameProgress(
+    tickProgress: Float,
+    totalSeconds: Int,
+    remainingMs: (() -> Long)?,
+    motion: Boolean
+): Float {
+    val active = motion && remainingMs != null
+    var progress by remember { mutableFloatStateOf(tickProgress) }
+    val total by rememberUpdatedState(totalSeconds)
+    val source by rememberUpdatedState(remainingMs)
+    LaunchedEffect(active) {
+        while (active) {
+            withFrameMillis { source?.let { progress = smoothElapsed(total, it()) } }
         }
     }
-    return if (motion) anim.value else target
+    return if (active) progress else tickProgress
 }
 
 @Composable
@@ -367,7 +384,7 @@ private fun RestTimerProgress(progress: Float, pulse: Boolean, modifier: Modifie
             initialValue = 1f,
             targetValue = 0.7f,
             animationSpec = infiniteRepeatable(
-                tween(durationMillis = TimerTickMs / 2, easing = LinearEasing),
+                tween(durationMillis = PulseHalfPeriodMs, easing = LinearEasing),
                 RepeatMode.Reverse
             ),
             label = "restPulseAlpha"
