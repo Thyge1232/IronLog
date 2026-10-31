@@ -39,13 +39,17 @@ class IndustrialStepperTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private data class RestProbe(val scheme: ColorScheme, val rest: Color)
+    private data class RestProbe(val scheme: ColorScheme, val rest: Color, val pressed: Color)
 
     private fun probeRest(dark: Boolean): RestProbe {
         var result: RestProbe? = null
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
-                result = RestProbe(MaterialTheme.colorScheme, industrialStepperContainerColor())
+                result = RestProbe(
+                    MaterialTheme.colorScheme,
+                    industrialStepperContainerColor(),
+                    pressedStateTone()
+                )
             }
         }
         compose.waitForIdle()
@@ -127,7 +131,8 @@ class IndustrialStepperTest {
     @Test
     fun `pressed-tilstand beholder mindst 4,5 til 1 ikonkontrast i moerkt tema`() {
         val probe = probeRest(dark = true)
-        val pressedSurface = composite(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.rest)
+        assertEquals(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.pressed)
+        val pressedSurface = composite(probe.pressed, probe.rest)
         val ratio = contrast(probe.scheme.onSurface, pressedSurface)
         assertTrue("ikon paa pressed flade skal maale mindst 4,5:1, var $ratio", ratio >= 4.5)
     }
@@ -135,7 +140,8 @@ class IndustrialStepperTest {
     @Test
     fun `pressed-tilstand beholder mindst 4,5 til 1 ikonkontrast i lyst tema`() {
         val probe = probeRest(dark = false)
-        val pressedSurface = composite(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.rest)
+        assertEquals(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.pressed)
+        val pressedSurface = composite(probe.pressed, probe.rest)
         val ratio = contrast(probe.scheme.onSurface, pressedSurface)
         assertTrue("ikon paa pressed flade skal maale mindst 4,5:1, var $ratio", ratio >= 4.5)
     }
