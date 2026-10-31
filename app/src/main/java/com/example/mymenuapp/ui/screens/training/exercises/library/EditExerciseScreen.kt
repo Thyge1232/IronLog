@@ -33,10 +33,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -87,7 +85,7 @@ import kotlinx.coroutines.launch
 val brandPresets = listOf(
     "Hammer Strength", "Watson", "Gym80",
     "Technogym", "Matrix", "Eleiko",
-    "Nautilus", "Life Fitness", "Precor"
+    "Nautilus", "Life Fitness", "Precor", "Cybex"
 ).toImmutableList()
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -118,15 +116,16 @@ fun EditExerciseScreen(
     }
     LaunchedEffect(uiState.isDeleted) {
         if (!uiState.isDeleted) return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = "Deleted '${uiState.name}'",
-            actionLabel = "Undo",
-            duration = SnackbarDuration.Short
-        )
-        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else onBack()
+        // Sletningen er gennemført: tilbage med det samme; biblioteket viser rækken som slettet.
+        haptic.perform(TouchRole.COMMIT)
+        onBack()
     }
     LaunchedEffect(uiState.errorMessage) {
-        uiState.errorMessage?.let { snackbarHostState.showSnackbar(it) }
+        val message = uiState.errorMessage ?: return@LaunchedEffect
+        // Consumed before the snackbar, so a recreate does not replay an error already shown.
+        viewModel.consumeError()
+        // Egen scope: consumeError skifter key og canceller effekten, ellers forsvandt snackbaren straks.
+        coroutineScope.launch { snackbarHostState.showSnackbar(message) }
     }
     LaunchedEffect(uiState.noticeMessage) {
         val message = uiState.noticeMessage ?: return@LaunchedEffect
@@ -167,17 +166,34 @@ fun EditExerciseScreen(
     }
 
     if (uiState.showBrandChangeDialog) {
-        val gearChange = if (uiState.equipment != uiState.originalEquipment) "equipment" else "brand"
+        val changeKind = when {
+            uiState.equipment != uiState.originalEquipment -> "equipment"
+            uiState.brand.trim() != uiState.originalBrand -> "brand"
+            else -> "name"
+        }
         IronLogConfirmDialog(
-            title = "Change $gearChange?",
-            body = "This exercise has logged sets. Rename keeps them on this exercise; " +
+            title = "Change $changeKind?",
+            body = "This exercise has logged sets. Update existing keeps them on this exercise; " +
                 "Save as new leaves them on the old one.",
-            confirmLabel = "Rename",
+            confirmLabel = "Update existing",
             destructive = false,
             onConfirm = { viewModel.saveExercise(renameConfirmed = true) },
             onDismiss = { viewModel.saveExercise(asNew = true) },
             dismissLabel = "Save as new",
             onDismissRequest = { viewModel.dismissBrandChange() }
+        )
+    }
+
+    if (uiState.pendingDuplicateId != null) {
+        IronLogConfirmDialog(
+            title = "Exercise already exists",
+            body = "An exercise with this name, equipment and brand already exists. " +
+                "Update that one instead of creating a duplicate?",
+            confirmLabel = "Update existing",
+            destructive = false,
+            onConfirm = { viewModel.updateExistingDuplicate() },
+            onDismiss = { viewModel.dismissDuplicate() },
+            dismissLabel = "Cancel"
         )
     }
 
@@ -278,7 +294,7 @@ fun EditExerciseScreen(
                                 coroutineScope.launch { listState.animateScrollToItem(0) }
                             }
                         },
-                        enabled = !uiState.isSaving && !formIncomplete,
+                        enabled = !uiState.isSaving && !formIncomplete && uiState.isDirty,
                         shape = PillShape,
                         modifier = Modifier.fillMaxWidth()
                     ) {

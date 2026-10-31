@@ -72,6 +72,8 @@ fun NoWorkoutContent(
     onCopyFromHistory: () -> Unit,
     onGoToToday: () -> Unit,
     hasProgram: Boolean = true,
+    /** False on a fresh log: there is nothing to copy, so the action would open an empty picker. */
+    hasWorkoutHistory: Boolean = true,
     nextUpDayName: String? = null,
     onStartNextUp: () -> Unit = {},
     onCreateProgram: () -> Unit = {}
@@ -129,7 +131,9 @@ fun NoWorkoutContent(
                     onClick = onStart
                 )
             }
-            EmptyDayTextAction(text = "Copy from history", onClick = onCopyFromHistory)
+            if (hasWorkoutHistory) {
+                EmptyDayTextAction(text = "Copy from history", onClick = onCopyFromHistory)
+            }
             if (hasProgram) EmptyDayTextAction(text = "Import template", onClick = onImportFromProgram)
             if (!isToday) EmptyDayTextAction(text = "Jump to today", onClick = onGoToToday)
         }

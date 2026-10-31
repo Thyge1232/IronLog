@@ -229,6 +229,27 @@ class RelativeStrengthCalculatorTest {
         assertEquals(170f / 85f, result.latestRatio!!, 0.0001f)
     }
 
+    // R7:LOGIC-013 / R8:LOGIC-005
+    @Test
+    fun `the KPI weigh-in is the newest raw reading, not the monthly mean`() {
+        val yearStart = LocalDate.of(2025, 1, 1)
+        val result = RelativeStrengthCalculator.compute(
+            points = emptyList(),
+            weighIns = listOf(
+                BodyweightReading(LocalDate.of(2025, 1, 10), 80f),
+                BodyweightReading(LocalDate.of(2025, 1, 20), 90f), // January mean 85
+                BodyweightReading(LocalDate.of(2025, 2, 10), 84f),
+                BodyweightReading(LocalDate.of(2025, 2, 20), 86f) // February mean 85, latest raw 86
+            ),
+            startDate = yearStart,
+            periodWeeks = 52,
+            today = LocalDate.of(2025, 4, 15)
+        )
+
+        assertEquals(listOf(85f, 85f), result.weighInY)
+        assertEquals(86f, result.latestWeighInKg!!, 0.0001f)
+    }
+
     @Test
     fun `hasData is false when only one of the two layers has a series`() {
         // Weigh-ins but no lifts: the kg layer has points and the ratio layer none.

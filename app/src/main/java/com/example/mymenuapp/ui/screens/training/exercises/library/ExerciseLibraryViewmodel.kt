@@ -232,6 +232,8 @@ class ExerciseLibraryViewModel @Inject constructor(
     fun confirmDelete() {
         val request = _deleteRequest.value ?: return
         _deleteRequest.value = null
+        // A deleted row must not stay selected: the batch bar would count a row that is gone.
+        _selectedIds.update { it - request.id }
         viewModelScope.launch {
             try {
                 exerciseRepository.softDeleteExercise(request.id)
@@ -311,10 +313,12 @@ class ExerciseLibraryViewModel @Inject constructor(
                 matchesSearch && matchesMuscle && matchesEquip
             }
             .distinctBy { it.exercise.id }
-            .groupBy { it.libraryGroup(muscle) }
+            // A two-primary exercise is one row in each of its primary groups, unless a filter picks one.
+            .flatMap { meta -> meta.libraryGroups(muscle).map { group -> group to meta } }
+            .groupBy { it.first }
             .toSortedMap(compareBy { it.ordinal })
-            .mapValues { (_, list) ->
-                list
+            .mapValues { (_, pairs) ->
+                pairs.map { it.second }
                     .groupBy { meta -> meta.exercise.name.trim().lowercase() to meta.exercise.equipment }
                     .map { (key, variants) ->
                         if (variants.size == 1) {
@@ -396,8 +400,7 @@ class ExerciseLibraryViewModel @Inject constructor(
         )
 }
 
-/** Aktivt muskel-filter vinder, ellers første primære; ellers ville GLUTES vise en QUADS+GLUTES-øvelse under QUADS. */
-private fun ExerciseWithMeta.libraryGroup(activeMuscle: MuscleGroup?): MuscleGroup =
-    activeMuscle?.takeIf { exercise.primaryMuscles.contains(it) }
-        ?: exercise.primaryMuscles.firstOrNull()
-        ?: MuscleGroup.CORE
+/** Aktivt muskel-filter vinder, ellers alle primære; en to-primær øvelse står i begge grupper. */
+private fun ExerciseWithMeta.libraryGroups(activeMuscle: MuscleGroup?): List<MuscleGroup> =
+    activeMuscle?.takeIf { exercise.primaryMuscles.contains(it) }?.let { listOf(it) }
+        ?: exercise.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }.distinct()

@@ -142,7 +142,8 @@ class ProgressScreenScreenshotTest {
         ),
         relativeStrength = RelativeStrengthTrend(
             weighInX = listOf(0f, 84f),
-            weighInY = listOf(83.2f, 82.4f)
+            weighInY = listOf(83.2f, 82.4f),
+            latestWeighInKg = 82.4f
         )
     )
 
@@ -520,6 +521,38 @@ class ProgressScreenScreenshotTest {
         compose.onNodeWithText("Bodyweight").performClick()
 
         assertTrue("the KPI tile must open the weigh-in sheet", requested)
+    }
+
+    // R7:LOGIC-013 / R8:LOGIC-001
+    @Test
+    fun `weigh-ins alone are progress and the KPI shows the newest raw reading`() {
+        var opened = false
+        val weighInOnly = AnalyticsUiState(
+            today = today,
+            isLoading = false,
+            relativeStrength = RelativeStrengthTrend(
+                weighInX = listOf(0f, 28f),
+                weighInY = listOf(85f, 85f),
+                latestWeighInKg = 86f
+            )
+        )
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                ProgressContent(
+                    uiState = weighInOnly,
+                    onSelectPeriod = {},
+                    onNavigateToAiExport = { _, _, _ -> },
+                    onOpenBodyweightSheet = { opened = true }
+                )
+            }
+        }
+
+        compose.onNodeWithText("No progress yet").assertDoesNotExist()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Bodyweight"))
+        compose.onNodeWithText("86.0").assertExists()
+        compose.onNodeWithText("Bodyweight").performClick()
+
+        assertTrue("KPI-tile skal åbne vejningsskærmen", opened)
     }
 
     @Test

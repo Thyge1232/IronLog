@@ -77,7 +77,8 @@ fun TrainingProgramNavHost(
                     navController.navigate(Screen.EditExercise(exerciseId = -1L))
                 },
                 onCreateProgram = {
-                    navController.navigate(Screen.ProgramOverview(programId = -1L))
+                    // ProgramList både viser eksisterende programmer og tilbyder at oprette et nyt.
+                    navController.navigate(Screen.ProgramList)
                 },
                 onCurrentDateChanged = { date ->
                     savedStateHandle["selected_exercises_date"] = date.toEpochDay()

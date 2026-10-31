@@ -24,6 +24,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
@@ -117,6 +118,26 @@ class AnalyticsViewModelTest {
         dispatcher.scheduler.runCurrent()
 
         assertTrue(vm.uiState.value.isLoading)
+    }
+
+    // R8:LOGIC-020
+    @Test
+    fun `changing period clears the old stats and stays loading until both new flows emit`() {
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+        assertFalse(vm.uiState.value.isLoading)
+
+        every { analyticsRepository.getRpeSamples(any(), any()) } returns
+            MutableStateFlow<List<RpeSample>>(emptyList())
+        every { analyticsRepository.getSessionsPerDay(any(), any()) } returns
+            MutableSharedFlow<Map<LocalDate, Int>>()
+        vm.onEvent(AnalyticsEvent.SelectPeriod(ChartPeriod.LAST_4_WEEKS))
+        dispatcher.scheduler.runCurrent()
+
+        assertNull(vm.uiState.value.frequency)
+        // Det nye RPE-flow er allerede ankommet; spinneren venter fortsat på frequency.
+        assertEquals(0, vm.uiState.value.hardSets)
+        assertTrue("ét nyt flow må ikke afslutte spinneren alene", vm.uiState.value.isLoading)
     }
 
     @Test

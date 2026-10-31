@@ -48,6 +48,7 @@ internal fun buildExerciseDetail(
         isLoading = false,
         lastDate = lastDate,
         lastSets = mine.filter { it.date == lastDate }
+            .sortedBy { it.setNumber }
             .map { ExerciseDetailSet(it.weight, it.reps, it.rpe) },
         e1rmSeries = series,
         nextTarget = slot?.let {

@@ -452,6 +452,7 @@ ORDER BY pw.scheduledDate ASC
         s.weight AS weight,
         s.reps AS reps,
         s.rpe AS rpe,
+        s.setNumber AS setNumber,
         pw.scheduledDate AS date
     FROM set_inputs s
     JOIN planned_exercises pe ON s.plannedExerciseId = pe.id
@@ -463,7 +464,7 @@ ORDER BY pw.scheduledDate ASC
       AND s.reps > 0
       AND pe.isDeleted = 0
       AND (pw.scheduledDate < :legacyCutoff OR pw.isCompleted = 1)
-    ORDER BY s.reps ASC, s.weight DESC, pw.scheduledDate DESC
+    ORDER BY s.reps ASC, s.weight DESC, pw.scheduledDate DESC, s.setNumber ASC
     """
     )
     suspend fun getRawPrSetsForExercises(
@@ -478,7 +479,9 @@ data class RawPrSet(
     val weight: Double,
     val reps: Int,
     val rpe: Float?,
-    val date: LocalDate
+    val date: LocalDate,
+    /** The logged order inside its exercise; the last-session list reads in this order. */
+    val setNumber: Int = 0
 )
 
 data class BodyweightRow(
