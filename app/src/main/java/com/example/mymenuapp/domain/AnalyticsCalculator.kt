@@ -74,7 +74,7 @@ object AnalyticsCalculator {
             val completedSets = item.sets.filter { it.isCompleted }
             totalCompletedSets += completedSets.size
 
-            val targetRpe = (item.progressionStrategy as? ProgressionStrategy.RpeAuto)?.targetRpe
+            val targetRpe = ProgressionStrategyParser.targetRpe(item.progressionStrategy)
                 ?: item.exercise.targetRpe
                 ?: 8.0f
 

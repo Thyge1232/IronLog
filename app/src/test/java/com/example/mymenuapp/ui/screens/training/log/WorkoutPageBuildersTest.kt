@@ -613,6 +613,18 @@ class WorkoutPageBuildersTest {
         assertTrue("$precise should not be below the 2.5kg floor $coarse", precise >= coarse)
     }
 
+    // K3:DATA-11
+    @Test
+    fun `a double progression slot floors to its own increment`() {
+        val doubleProgression = ProgressionStrategy.DoubleProgression(
+            minReps = 5, maxReps = 8, targetRpe = 8f, smallestIncrementKg = 1.0f
+        )
+
+        val suggestion = calculateLoadSuggestion(planned(), emptyList(), 140.0, doubleProgression)!!
+
+        assertEquals(116.0, suggestion, 1e-9)
+    }
+
     @Test
     fun `asking for more reps at the same record suggests less weight`() {
         val forFives = calculateLoadSuggestion(planned(targetReps = 5), emptyList(), 140.0)!!

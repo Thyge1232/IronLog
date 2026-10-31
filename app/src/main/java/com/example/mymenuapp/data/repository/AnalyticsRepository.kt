@@ -21,6 +21,7 @@ import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.domain.RotationSession
 import com.example.mymenuapp.domain.RpeSample
 import com.example.mymenuapp.domain.Session1RMPoint
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
@@ -72,10 +72,6 @@ class AnalyticsRepository @Inject constructor(
 
         /** SQLite caps bound variables per statement (999 on older builds); IN lists stay below it. */
         const val SQLITE_IN_CHUNK = 900
-
-        /** `ignoreUnknownKeys`: a strategy written by a newer build must not take the whole
-         *  RPE figure down with it. */
-        val strategyJson = Json { ignoreUnknownKeys = true }
     }
 
     suspend fun getDayLabelsInRange(
@@ -400,7 +396,7 @@ class AnalyticsRepository @Inject constructor(
                     val strategy = parseStrategy(row.progressionStrategyJson)
                     // Target source mirrors AnalyticsCalculator and AiReportEngine.resolveTargetRpe:
                     // the strategy's RPE wins, then the slot's own, then 8.0.
-                    val topSetTarget = (strategy as? ProgressionStrategy.RpeAuto)?.targetRpe
+                    val topSetTarget = ProgressionStrategyParser.targetRpe(strategy)
                         ?: row.targetRpe
                         ?: DEFAULT_TARGET_RPE
                     RpeSample(
@@ -422,9 +418,8 @@ class AnalyticsRepository @Inject constructor(
 
     private fun parseStrategy(json: String?): ProgressionStrategy? =
         json?.takeIf { it.isNotBlank() }?.let { raw ->
-            strategyCache[raw] ?: runCatching {
-                strategyJson.decodeFromString<ProgressionStrategy>(raw)
-            }.getOrNull()?.also { strategyCache[raw] = it }
+            strategyCache[raw] ?: ProgressionStrategyParser.parseOrNull(raw)
+                ?.also { strategyCache[raw] = it }
         }
 
     // The `> 0.0` guard is the one-rep row logged without a weight, which must fall through

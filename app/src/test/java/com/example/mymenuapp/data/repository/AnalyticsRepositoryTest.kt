@@ -372,4 +372,27 @@ class AnalyticsRepositoryTest {
         assertEquals(2, stats.totalSets)
         assertEquals(1, stats.hardSets)
     }
+
+    // K3:DATA-10
+    @Test
+    fun `a legacy strategy row sets the sample target rpe`() = runTest {
+        val date = LocalDate.of(2026, 10, 20)
+        every {
+            analyticsDao.getRpeAdherenceRows(date, date, any())
+        } returns flowOf(
+            listOf(
+                AnalyticsDao.RpeAdherenceRow(
+                    scheduledDate = date,
+                    setNumber = 1,
+                    rpe = 8.0f,
+                    targetRpe = 9.0f,
+                    progressionStrategyJson = """{"targetRpe":7.0,"targetReps":5}"""
+                )
+            )
+        )
+
+        val sample = repository.getRpeSamples(date, date).first().single()
+
+        assertEquals(7.0f, sample.targetRpe, 0.001f)
+    }
 }

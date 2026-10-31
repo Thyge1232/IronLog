@@ -78,7 +78,7 @@ import java.util.Locale
 
 /** One spelling of an equipment name for chip and row: "Machine", not "MACHINE". */
 private fun EquipmentType.displayLabel(): String =
-    name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+    name.replace("_", " ").lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -479,4 +479,4 @@ private fun SelectionMark(selected: Boolean) {
 }
 
 private fun MuscleGroup.displayName(): String =
-    name.replace("_", " ").lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+    name.replace("_", " ").lowercase(Locale.ENGLISH).replaceFirstChar { it.uppercase(Locale.ENGLISH) }

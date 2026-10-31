@@ -522,6 +522,30 @@ class AnalyticsCalculatorTest {
         assertEquals(100, summary.rpeCompliancePercent)
     }
 
+    // K3:DATA-11
+    @Test
+    fun `a double progression target rpe overrides the exercise's stored rpe`() {
+        val strategy = ProgressionStrategy.DoubleProgression(
+            minReps = 8,
+            maxReps = 12,
+            targetRpe = 6.0f,
+            smallestIncrementKg = 2.5f
+        )
+        val summary = AnalyticsCalculator.calculateSessionSummary(
+            exercises = listOf(
+                testExerciseWithSets(
+                    targetRpe = 9.0f,
+                    progressionStrategy = strategy,
+                    sets = listOf(testSet(reps = 8, weight = 60.0, rpe = 6.0f))
+                )
+            ),
+            startTimeMillis = 1_000L,
+            nowMillis = System.currentTimeMillis()
+        )
+
+        assertEquals(0.0f, summary.avgSignedRpeDeviation!!, 0.001f)
+    }
+
     @Test
     fun `a straight-set exercise still measures every set against the one target`() {
         // The back-off rule keys off the slot having back-offs at all. Without that gate, set 2 of

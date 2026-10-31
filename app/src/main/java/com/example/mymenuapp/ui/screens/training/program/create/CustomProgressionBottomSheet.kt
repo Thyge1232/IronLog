@@ -40,6 +40,7 @@ import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import com.example.mymenuapp.ui.components.FlowChipGroup
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
@@ -121,13 +122,10 @@ fun CustomProgressionBottomSheet(
                     smallestIncrementKg = slot.preferredIncrementKg
                 )
             } else {
-                try {
-                    val parsed = jsonParser.decodeFromString<ProgressionStrategy>(initialJson) as? ProgressionStrategy.RpeAuto
-                        ?: defaultStrategy()
-                    sanitizeBackoffInvariant(parsed.copy(backoffSetCount = parsed.backoffSetCount.coerceAtLeast(1)))
-                } catch (e: Exception) {
-                    defaultStrategy()
-                }
+                val parsed = ProgressionStrategyParser.parseOrNull(initialJson, jsonParser)
+                    as? ProgressionStrategy.RpeAuto
+                    ?: defaultStrategy()
+                sanitizeBackoffInvariant(parsed.copy(backoffSetCount = parsed.backoffSetCount.coerceAtLeast(1)))
             }
         )
     }

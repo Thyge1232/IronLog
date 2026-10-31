@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -49,13 +50,13 @@ class ProgramBuilderExerciseCardTest {
         primaryMuscles = listOf(MuscleGroup.QUADS)
     )
 
-    private fun showCard() {
+    private fun showCard(cardSlot: ExerciseSlotDraft = slot) {
         compose.setContent {
             IronLogTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     Box(Modifier.testTag("card")) {
                         ExerciseSlotCard(
-                            slot = slot,
+                            slot = cardSlot,
                             dayName = "Lower 1",
                             blockPreview = null,
                             jsonParser = Json { ignoreUnknownKeys = true },
@@ -130,6 +131,16 @@ class ProgramBuilderExerciseCardTest {
         assertTrue("chippen må ikke røre titlen", chip.left.value - title.right.value >= 8f)
         assertOnGrid(card.right.value - chip.right.value, "luften til højre kant")
         assertOnGrid(chip.top.value - card.top.value, "luften over chippen")
+    }
+
+    // K3:DATA-10
+    @Test
+    fun `a legacy strategy json still shows the back-off prescription`() {
+        val legacy = """{"targetRpe":8.0,"targetReps":5,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        showCard(slot.copy(progressionStrategyJson = legacy))
+
+        compose.onNodeWithText("1 × 5 + 2 back-off", substring = true).assertExists()
     }
 
     private fun assertOnGrid(value: Float, what: String) {

@@ -24,7 +24,7 @@ class AiPatchValidatorTest {
     private val day2 = WorkoutDayTemplate(id = 102L, programId = 10L, name = "Day 2 - Lower", orderIndex = 2)
 
     private val slotBench = ExerciseSlot(id = 1001L, workoutDayId = 101L, exerciseId = 1L, orderIndex = 1, targetSets = 3, targetReps = 5)
-    private val slotJm = ExerciseSlot(id = 1002L, workoutDayId = 101L, exerciseId = 2L, orderIndex = 2, targetSets = 4, targetReps = 8)
+    private val slotJm = ExerciseSlot(id = 1002L, workoutDayId = 101L, exerciseId = 2L, orderIndex = 2, targetSets = 4, targetReps = 8, progressionPreset = "CUSTOM")
     private val slotSquat = ExerciseSlot(id = 1003L, workoutDayId = 102L, exerciseId = 3L, orderIndex = 1, targetSets = 3, targetReps = 5)
     private val slotBenchDay2 = ExerciseSlot(id = 1004L, workoutDayId = 102L, exerciseId = 1L, orderIndex = 2, targetSets = 3, targetReps = 5)
 
@@ -505,14 +505,14 @@ class AiPatchValidatorTest {
         val patchRaw = AiPatchRaw(
             actions = listOf(
                 AiActionRaw(type = "ADJUST_SETS", exercise = "Bench Press", day = "Day 1 - Upper", targetSets = 0),
-                AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetWeightKg = 95.0)
+                AiActionRaw(type = "ADJUST_TARGET", exercise = "Bench Press", day = "Day 1 - Upper", targetWeightKg = 97.5)
             )
         )
 
         val result = AiPatchValidator.validate(patchRaw, context)
 
         assertEquals(1, result.actions.size)
-        assertEquals(95.0, (result.actions.single() as ValidatedAiAction.AdjustTarget).newTargetWeight!!, 0.01)
+        assertEquals(97.5, (result.actions.single() as ValidatedAiAction.AdjustTarget).newTargetWeight!!, 0.01)
         assertEquals(1, result.unresolvableErrors.size)
     }
 
@@ -581,5 +581,147 @@ class AiPatchValidatorTest {
         assertEquals(95.0, action.currentTargetWeight!!, 0.01)
         assertEquals(5, action.currentTargetReps)
         assertEquals(8.5f, action.currentTargetRpe!!, 0.01f)
+    }
+
+    // K3:DATA-10 / K3:DATA-09
+    @Test
+    fun `a legacy strategy row still locks the sets`() {
+        val legacy = """{"targetRpe":8.0,"targetReps":8,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        val legacySlot = slotJm.copy(progressionStrategyJson = legacy)
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_SETS",
+                    exercise = "JM Press Smith",
+                    day = "Day 1 - Upper",
+                    targetSets = 3
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(
+            patchRaw,
+            context.copy(exerciseSlots = listOf(legacySlot))
+        )
+
+        assertEquals(0, result.actions.size)
+        assertTrue(result.unresolvableErrors.single().contains("locked"))
+    }
+
+    // K3:DATA-09
+    @Test
+    fun `a block default slot locks the sets even without back-offs`() {
+        val blockSlot = slotJm.copy(progressionPreset = "BLOCK_DEFAULT")
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_SETS",
+                    exercise = "JM Press Smith",
+                    day = "Day 1 - Upper",
+                    targetSets = 3
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(
+            patchRaw,
+            context.copy(exerciseSlots = listOf(blockSlot))
+        )
+
+        assertEquals(0, result.actions.size)
+        assertTrue(result.unresolvableErrors.single().contains("locked"))
+    }
+
+    // R8:LOGIC-021
+    @Test
+    fun `a target that changes nothing is rejected`() {
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "Bench Press",
+                    day = "Day 1 - Upper",
+                    targetWeightKg = 95.0,
+                    targetReps = 5,
+                    targetRpe = 8.5f
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(0, result.actions.size)
+        assertTrue(result.unresolvableErrors.single().contains("changes nothing"))
+    }
+
+    // R8:LOGIC-021
+    @Test
+    fun `a set adjustment that changes nothing is rejected`() {
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_SETS",
+                    exercise = "JM Press Smith",
+                    day = "Day 1 - Upper",
+                    targetSets = 4
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(0, result.actions.size)
+        assertTrue(result.unresolvableErrors.single().contains("changes nothing"))
+    }
+
+    // R8:LOGIC-021
+    @Test
+    fun `a swap to the same exercise is rejected`() {
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "SWAP_EXERCISE",
+                    currentExercise = "Back Squat",
+                    replacementExercise = "back squat",
+                    day = "Day 2 - Lower"
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(0, result.actions.size)
+        assertTrue(result.unresolvableErrors.single().contains("same exercise"))
+    }
+
+    // R8:LOGIC-021
+    @Test
+    fun `the validated action carries the branded display name`() {
+        val brandedContext = context.copy(
+            exercises = context.exercises + legPressMatrix,
+            exerciseSlots = context.exerciseSlots + ExerciseSlot(
+                id = 1005L,
+                workoutDayId = day1.id,
+                exerciseId = legPressMatrix.id,
+                orderIndex = 3,
+                progressionPreset = "CUSTOM"
+            )
+        )
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "Leg Press · MATRIX",
+                    day = "Day 1 - Upper",
+                    targetWeightKg = 100.0
+                )
+            )
+        )
+
+        val action = AiPatchValidator.validate(patchRaw, brandedContext)
+            .actions.single() as ValidatedAiAction.AdjustTarget
+
+        assertEquals("Leg Press · MATRIX", action.exerciseName)
     }
 }

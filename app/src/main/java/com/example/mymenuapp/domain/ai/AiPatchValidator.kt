@@ -7,8 +7,8 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.models.displayName
 import com.example.mymenuapp.domain.ProgressionEngine
-import com.example.mymenuapp.domain.ProgressionStrategy
-import kotlinx.serialization.json.Json
+import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.ProgressionStrategyParser
 import java.util.Locale
 
 object AiPatchValidator {
@@ -17,9 +17,8 @@ object AiPatchValidator {
     private val REPS_RANGE = 1..100
     private val RPE_RANGE = 1f..10f
     private val SETS_RANGE = 1..20
-
-    // Samme afkodning som builderens sets-lås: kun RpeAuto med reelle back-offs låser sætantallet.
-    private val strategyJson = Json { ignoreUnknownKeys = true; isLenient = true }
+    private const val WEIGHT_EPSILON = 1e-9
+    private const val RPE_EPSILON = 1e-4f
 
     data class ValidationContext(
         val activeProgram: ProgramTemplate?,
@@ -39,7 +38,7 @@ object AiPatchValidator {
 
         patchRaw.actions.forEachIndexed { index, rawAction ->
             val actionId = "action_$index"
-            when (rawAction.type.uppercase()) {
+            when (rawAction.type.uppercase(Locale.US)) {
                 "ADJUST_TARGET" -> {
                     targetRangeError(rawAction)?.let {
                         unresolvableErrors.add(it)
@@ -74,7 +73,7 @@ object AiPatchValidator {
                         it.workoutDayId == day.id && it.exerciseId == exercise.id
                     }
                     if (slot == null) {
-                        unresolvableErrors.add("Could not find program slot for '${exercise.name}' on '${day.name}'.")
+                        unresolvableErrors.add("Could not find program slot for '${exercise.displayName()}' on '${day.name}'.")
                         return@forEachIndexed
                     }
 
@@ -82,6 +81,13 @@ object AiPatchValidator {
                     // stored prescription (buildTargetDisplay, WorkoutPageBuilders.kt:78).
                     val planned = context.latestPlannedByDay[day.id to exercise.id]
                     val current = currentTarget(planned, slot)
+                    if (rawAction.changesNothing(current)) {
+                        unresolvableErrors.add(
+                            "ADJUST_TARGET for '${exercise.displayName()}' on '${day.name}' changes nothing: " +
+                                "the values already match Today's target."
+                        )
+                        return@forEachIndexed
+                    }
                     validatedActions.add(
                         ValidatedAiAction.AdjustTarget(
                             id = actionId,
@@ -89,7 +95,7 @@ object AiPatchValidator {
                             dayId = slot.workoutDayId,
                             dayName = day.name,
                             exerciseId = exercise.id,
-                            exerciseName = exercise.name,
+                            exerciseName = exercise.displayName(),
                             currentTargetWeight = current.weight,
                             newTargetWeight = rawAction.targetWeightKg,
                             currentTargetReps = current.reps,
@@ -138,13 +144,20 @@ object AiPatchValidator {
                     }
 
                     if (slot == null) {
-                        unresolvableErrors.add("Could not find program slot for '${exercise.name}' on '${day.name}'.")
+                        unresolvableErrors.add("Could not find program slot for '${exercise.displayName()}' on '${day.name}'.")
                         return@forEachIndexed
                     }
 
                     if (setsAreLocked(slot)) {
                         unresolvableErrors.add(
-                            "ADJUST_SETS blocked for '${exercise.name}' on '${day.name}': sets are locked by the back-off strategy."
+                            "ADJUST_SETS blocked for '${exercise.displayName()}' on '${day.name}': sets are locked by the back-off strategy."
+                        )
+                        return@forEachIndexed
+                    }
+                    if (newSets == slot.targetSets) {
+                        unresolvableErrors.add(
+                            "ADJUST_SETS for '${exercise.displayName()}' on '${day.name}' changes nothing: " +
+                                "the slot already prescribes $newSets sets."
                         )
                         return@forEachIndexed
                     }
@@ -156,7 +169,7 @@ object AiPatchValidator {
                             dayId = slot.workoutDayId,
                             dayName = day.name,
                             exerciseId = exercise.id,
-                            exerciseName = exercise.name,
+                            exerciseName = exercise.displayName(),
                             currentSets = slot.targetSets,
                             newSets = newSets,
                             reason = rawAction.reason
@@ -183,6 +196,12 @@ object AiPatchValidator {
                         unresolvableErrors.add("Could not find replacement exercise '$replName' in library.")
                         return@forEachIndexed
                     }
+                    if (currentEx.id == replEx.id) {
+                        unresolvableErrors.add(
+                            "SWAP_EXERCISE for '${currentEx.displayName()}' names the same exercise as current and replacement."
+                        )
+                        return@forEachIndexed
+                    }
 
                     val requestedDay = rawAction.day?.takeIf { it.isNotBlank() }
                     if (requestedDay == null) {
@@ -199,7 +218,7 @@ object AiPatchValidator {
                     }
 
                     if (slot == null) {
-                        unresolvableErrors.add("Could not find slot for '${currentEx.name}' on '${day.name}'.")
+                        unresolvableErrors.add("Could not find slot for '${currentEx.displayName()}' on '${day.name}'.")
                         return@forEachIndexed
                     }
 
@@ -210,9 +229,9 @@ object AiPatchValidator {
                             dayId = slot.workoutDayId,
                             dayName = day.name,
                             currentExerciseId = currentEx.id,
-                            currentExerciseName = currentEx.name,
+                            currentExerciseName = currentEx.displayName(),
                             replacementExerciseId = replEx.id,
-                            replacementExerciseName = replEx.name,
+                            replacementExerciseName = replEx.displayName(),
                             reason = rawAction.reason
                         )
                     )
@@ -234,6 +253,18 @@ object AiPatchValidator {
     /** The "before" triple: Today's complete next-session target wins, else the stored plan. Half a
      *  triple is not a number any screen shows. */
     private data class CurrentTarget(val weight: Double?, val reps: Int?, val rpe: Float?)
+
+    /** A field the AI did not send is not a change; every sent field must match the current target. */
+    private fun AiActionRaw.changesNothing(current: CurrentTarget): Boolean {
+        val sameWeight = targetWeightKg?.let { new ->
+            current.weight?.let { kotlin.math.abs(new - it) < WEIGHT_EPSILON } ?: false
+        } ?: true
+        val sameReps = targetReps?.let { new -> new == current.reps } ?: true
+        val sameRpe = targetRpe?.let { new ->
+            current.rpe?.let { kotlin.math.abs(new - it) < RPE_EPSILON } ?: false
+        } ?: true
+        return sameWeight && sameReps && sameRpe
+    }
 
     private fun currentTarget(planned: PlannedExercise?, slot: ExerciseSlot): CurrentTarget {
         if (planned != null) {
@@ -274,10 +305,10 @@ object AiPatchValidator {
 
     /** Et slot med back-offs genererer sine sæt fra strategien; targetSets er derfor ikke AI'ens at skrive. */
     private fun setsAreLocked(slot: ExerciseSlot): Boolean =
-        slot.progressionStrategyJson
-            ?.takeIf { it.isNotBlank() }
-            ?.let { runCatching { strategyJson.decodeFromString(ProgressionStrategy.serializer(), it) }.getOrNull() }
-            ?.let { ProgressionEngine.producesBackoffs(it) } == true
+        ProgressionPreset.fromStored(slot.progressionPreset) == ProgressionPreset.BLOCK_DEFAULT ||
+            ProgressionEngine.producesBackoffs(
+                ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson)
+            )
 
     private fun normalizeName(str: String): String =
         str.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "").trim()

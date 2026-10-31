@@ -200,6 +200,29 @@ class PlannedVolumeCalculatorTest {
         assertEquals(2, rows.first { it.muscle == MuscleGroup.BICEPS }.planned)
     }
 
+    // K3:DATA-10
+    @Test
+    fun `a legacy strategy row without type still plans its back-offs`() {
+        val legacy = """{"targetRpe":6.0,"targetReps":8,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        val rows = ledger(
+            inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.BICEPS), sets = 1, rpe = "6.0", strategyJson = legacy)))
+        )
+        assertEquals(2, rows.first { it.muscle == MuscleGroup.BICEPS }.planned)
+    }
+
+    // K3:DATA-11
+    @Test
+    fun `a double progression target rpe overrides the slot's rpe`() {
+        val strategy = json.encodeToString<ProgressionStrategy>(
+            ProgressionStrategy.DoubleProgression(targetRpe = 6f, smallestIncrementKg = 2.5f)
+        )
+        val rows = ledger(
+            inputs(trainingDays(1), listOf(slot(1, 0, listOf(MuscleGroup.CHEST), sets = 4, rpe = "9.0", strategyJson = strategy)))
+        )
+        assertEquals(0, rows.first { it.muscle == MuscleGroup.CHEST }.planned)
+    }
+
     @Test
     fun `an unparseable strategy falls back to the sets column`() {
         val rows = ledger(

@@ -116,4 +116,45 @@ class BlockWeekSyncTest {
 
         assertEquals(4.0f, parsed(targets).smallestIncrementKg, 0f)
     }
+
+    // K3:DATA-10
+    @Test
+    fun `a legacy strategy row keeps its increment`() {
+        val legacy = """{"targetRpe":7.0,"targetReps":8,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":2,"smallestIncrementKg":4.0}"""
+
+        val targets = BlockWeekSync.targetsFor(
+            currentSets = 1,
+            currentStrategyJson = legacy,
+            targetReps = 8,
+            config = BlockType.INTENSIFICATION.weekConfig(3),
+            json = json
+        )
+
+        assertEquals(4.0f, parsed(targets).smallestIncrementKg, 0f)
+    }
+
+    // K3:DATA-11
+    @Test
+    fun `a double progression slot keeps its own increment`() {
+        val strategy = json.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.DoubleProgression(
+                minReps = 8,
+                maxReps = 12,
+                targetRpe = 8.0f,
+                smallestIncrementKg = 4.0f
+            )
+        )
+
+        val targets = BlockWeekSync.targetsFor(
+            currentSets = 4,
+            currentStrategyJson = strategy,
+            targetReps = 8,
+            config = BlockType.INTENSIFICATION.weekConfig(3),
+            json = json
+        )
+
+        assertEquals(4.0f, parsed(targets).smallestIncrementKg, 0f)
+    }
 }

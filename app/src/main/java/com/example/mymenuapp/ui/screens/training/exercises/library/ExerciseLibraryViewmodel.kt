@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Named
 
@@ -319,7 +320,7 @@ class ExerciseLibraryViewModel @Inject constructor(
             .toSortedMap(compareBy { it.ordinal })
             .mapValues { (_, pairs) ->
                 pairs.map { it.second }
-                    .groupBy { meta -> meta.exercise.name.trim().lowercase() to meta.exercise.equipment }
+                    .groupBy { meta -> meta.exercise.name.trim().lowercase(Locale.ENGLISH) to meta.exercise.equipment }
                     .map { (key, variants) ->
                         if (variants.size == 1) {
                             ExerciseListItem.Single(variants.first())
@@ -339,7 +340,7 @@ class ExerciseLibraryViewModel @Inject constructor(
         val totalExerciseCountByMuscle = exercises
             .distinctBy { it.exercise.id }
             .flatMap { meta ->
-                val rowKey = meta.exercise.name.trim().lowercase() to meta.exercise.equipment
+                val rowKey = meta.exercise.name.trim().lowercase(Locale.ENGLISH) to meta.exercise.equipment
                 meta.exercise.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }.map { it to rowKey }
             }
             .distinct()

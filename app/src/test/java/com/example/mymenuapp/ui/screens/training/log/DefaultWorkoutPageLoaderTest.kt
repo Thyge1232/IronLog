@@ -44,7 +44,7 @@ class DefaultWorkoutPageLoaderTest {
     fun setUp() {
         loader = DefaultWorkoutPageLoader(
             loggingRepository, exerciseRepository, workoutRepository,
-            Json { ignoreUnknownKeys = true }, testDispatcher, testDispatcher
+            testDispatcher, testDispatcher
         )
     }
 

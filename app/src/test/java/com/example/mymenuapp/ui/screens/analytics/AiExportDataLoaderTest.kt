@@ -8,6 +8,7 @@ import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.ExerciseRepository
@@ -131,6 +132,7 @@ class AiExportDataLoaderTest {
         history: List<WorkoutAggregate> = emptyList(),
         workoutDates: List<LocalDate>? = null,
         sessions: List<RotationSession> = emptyList(),
+        aggregatesOverride: List<WorkoutAggregate>? = null,
     ): Loaded {
         var result: Loaded? = null
         runTest {
@@ -142,7 +144,9 @@ class AiExportDataLoaderTest {
             val from = firstArg<LocalDate>()
             val to = secondArg<LocalDate>()
             reportWindows += from to to
-            workoutDates?.filter { !it.isBefore(from) && !it.isAfter(to) }?.map { aggregate(it) } ?: listOf(aggregate(to))
+            aggregatesOverride
+                ?: workoutDates?.filter { !it.isBefore(from) && !it.isAfter(to) }?.map { aggregate(it) }
+                ?: listOf(aggregate(to))
         }
         // The DAO answers with the newest completed session for the day, whatever its date.
         val lastPlanned = history.maxByOrNull { it.workout.scheduledDate }?.exercises.orEmpty()
@@ -328,6 +332,53 @@ class AiExportDataLoaderTest {
         assertEquals(DayOfWeek.MONDAY, loaded.frequencyWindow.first.dayOfWeek)
     }
 
+    // R8:LOGIC-021
+    @Test
+    fun `a workout without a completed set does not count as a session`() {
+        val date = LocalDate.of(2026, 10, 28)
+        val base = aggregate(date)
+        val withCompleted = base.copy(
+            exercises = base.exercises.map { it.copy(sets = listOf(completedSet(plannedExerciseId = 10L))) }
+        )
+        val withoutCompleted = base.copy(
+            workout = base.workout.copy(id = 2L),
+            exercises = base.exercises.map {
+                it.copy(
+                    exercise = it.exercise.copy(id = 11L, workoutId = 2L),
+                    sets = listOf(uncompletedSet(plannedExerciseId = 11L))
+                )
+            }
+        )
+
+        val loaded = load(
+            window = date to date,
+            today = date,
+            aggregatesOverride = listOf(withCompleted, withoutCompleted),
+        )
+
+        assertEquals(1, loaded.data.availableExercises.single().sessionCount)
+    }
+
+    private fun completedSet(plannedExerciseId: Long) = SetInput(
+        plannedExerciseId = plannedExerciseId,
+        setNumber = 1,
+        reps = 5,
+        weight = 100.0,
+        isCompleted = true,
+        volume = 500.0,
+        estimated1RM = 100.0
+    )
+
+    private fun uncompletedSet(plannedExerciseId: Long) = SetInput(
+        plannedExerciseId = plannedExerciseId,
+        setNumber = 1,
+        reps = 5,
+        weight = 100.0,
+        isCompleted = false,
+        volume = 0.0,
+        estimated1RM = 0.0
+    )
+
     @Test
     fun `a six-month export holds only the rotations inside the window`() {
         val window = LocalDate.of(2026, 4, 29) to LocalDate.of(2026, 10, 29)
@@ -376,5 +427,25 @@ class AiExportDataLoaderTest {
         assertTrue("unanchored rows were ${unanchored.size}", unanchored.size <= 14)
         // Consecutive rows in the unanchored part sit exactly one rotation apart.
         assertTrue(unanchored.sorted().zipWithNext().all { (a, b) -> b - a == 7 })
+    }
+
+    // K3:DATA-11
+    @Test
+    fun `resolveNextSessionTarget keeps a DoubleProgression plan`() {
+        val dpSlot = slot(targetWeight = 80.0).copy(
+            progressionPreset = "DOUBLE_PROGRESSION",
+            progressionStrategyJson = """{"type":"DoubleProgression","minReps":8,"maxReps":12,"targetRpe":8.0,"smallestIncrementKg":2.5}"""
+        )
+        val display = resolveNextSessionTarget(
+            slot = dpSlot,
+            planned = null,
+            periodization = com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization(
+                blockType = com.example.mymenuapp.domain.BlockType.ACCUMULATION,
+                weekInBlock = 1
+            ),
+            jsonParser = Json { ignoreUnknownKeys = true }
+        )
+
+        assertEquals("Plan: 80 kg × 8–12 @ 8", display)
     }
 }

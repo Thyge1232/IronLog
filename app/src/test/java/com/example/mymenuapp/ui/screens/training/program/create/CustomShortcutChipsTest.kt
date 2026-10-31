@@ -29,12 +29,16 @@ class CustomShortcutChipsTest {
         preferredIncrementKg = 2.5f
     )
 
-    private fun show(current: ProgressionPreset, onShortcut: (ProgressionPreset) -> Unit = {}) {
+    private fun show(
+        current: ProgressionPreset,
+        initialJson: String? = null,
+        onShortcut: (ProgressionPreset) -> Unit = {}
+    ) {
         compose.setContent {
             IronLogTheme {
                 CustomProgressionBottomSheet(
                     jsonParser = Json { ignoreUnknownKeys = true },
-                    initialJson = null,
+                    initialJson = initialJson,
                     slot = slot,
                     onDismiss = {},
                     onSave = { _, _, _, _ -> },
@@ -72,5 +76,15 @@ class CustomShortcutChipsTest {
         show(ProgressionPreset.DOUBLE_PROGRESSION)
 
         compose.onNodeWithText("Double progression").assertIsSelected()
+    }
+
+    // K3:DATA-10
+    @Test
+    fun `a legacy strategy json opens on its stored target rpe`() {
+        val legacy = """{"targetRpe":6.5,"targetReps":8,"backoffPercentage":0.85,""" +
+            """"backoffSetCount":1,"smallestIncrementKg":2.5}"""
+        show(ProgressionPreset.CUSTOM, initialJson = legacy)
+
+        compose.onNodeWithText("6.5").assertIsSelected()
     }
 }
