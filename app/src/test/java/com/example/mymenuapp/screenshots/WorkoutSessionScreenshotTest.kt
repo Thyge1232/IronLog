@@ -270,9 +270,9 @@ class WorkoutSessionScreenshotTest {
                         weight = 100.0,
                         reps = 5,
                         rpe = 8.0f,
-                        isCompleted = false,
-                        volume = 0.0,
-                        estimated1RM = 0.0
+                        isCompleted = true,
+                        volume = 500.0,
+                        estimated1RM = 116.7
                     ),
                     SetInput(
                         id = 4002L,
@@ -280,7 +280,7 @@ class WorkoutSessionScreenshotTest {
                         setNumber = 2,
                         weight = 100.0,
                         reps = 5,
-                        rpe = 8.0f,
+                        rpe = null,
                         isCompleted = false,
                         volume = 0.0,
                         estimated1RM = 0.0

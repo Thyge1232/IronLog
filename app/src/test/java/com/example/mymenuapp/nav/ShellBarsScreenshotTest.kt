@@ -300,6 +300,11 @@ class ShellBarsScreenshotTest {
     }
 
     @Test
+    fun `bottom nav settings dark`() = capture("nav-bottom-none-dark", dark = true) {
+        BottomNavSample(selectedTab = null)
+    }
+
+    @Test
     fun `root top bar light`() = capture("nav-topbar-light", dark = false) {
         RootTopBarSample()
     }

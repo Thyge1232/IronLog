@@ -182,6 +182,11 @@ class TrainingBarsScreenshotTest {
     fun `muscle bar 360dp light`() =
         capture("k1-musclebar-360dp-light", dark = false) { MuscleBarSample() }
 
+    @Test
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    fun `muscle bar 360dp dark`() =
+        capture("k1-musclebar-360dp-dark", dark = true) { MuscleBarSample() }
+
     // #92e: muskelbaren er én linje; ved 360dp/1,3 må den ikke løbe ud over skærmkanten.
     @Test
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)

@@ -164,6 +164,10 @@ class PostSessionFlashScreenshotTest {
         capture("post-session-report-first-session", dark = false, state = firstSession)
 
     @Test
+    fun `post session report first session ever dark`() =
+        capture("post-session-report-first-session-dark", dark = true, state = firstSession)
+
+    @Test
     fun `post session report with recent backup`() = capture(
         "post-session-report-backed-up",
         dark = false,
@@ -171,8 +175,20 @@ class PostSessionFlashScreenshotTest {
     )
 
     @Test
+    fun `post session report with recent backup dark`() = capture(
+        "post-session-report-backed-up-dark",
+        dark = true,
+        backupAt = System.currentTimeMillis() - 3_600_000L
+    )
+
+    @Test
     fun `post session report when block best is all time best`() {
         capture("post-session-report-block-is-alltime", dark = false, state = blockBestIsAllTime)
+    }
+
+    @Test
+    fun `post session report when block best is all time best dark`() {
+        capture("post-session-report-block-is-alltime-dark", dark = true, state = blockBestIsAllTime)
 
         compose.onAllNodesWithText("+27.1 kg", useUnmergedTree = true).assertCountEquals(1)
         compose.onAllNodesWithText("Block best is also the all-time best.", useUnmergedTree = true)
@@ -217,7 +233,9 @@ class PostSessionFlashScreenshotTest {
             weight = 102.5,
             reps = 5,
             rpe = 7f,
-            verdict = SessionVerdict.PROGRESS
+            verdict = SessionVerdict.PROGRESS,
+            oldWeight = 100.0,
+            direction = WeightDirection.UP
         ),
         NextSessionTargetUi(
             exerciseName = "Back Squat",
@@ -225,7 +243,9 @@ class PostSessionFlashScreenshotTest {
             reps = 5,
             rpe = 7f,
             isRpeMissing = true,
-            verdict = SessionVerdict.HOLD
+            verdict = SessionVerdict.HOLD,
+            oldWeight = 120.0,
+            direction = WeightDirection.SAME
         )
     )
 
@@ -236,7 +256,9 @@ class PostSessionFlashScreenshotTest {
             reps = 12,
             rpe = 8f,
             verdict = SessionVerdict.REGRESS,
-            failureStreak = 2
+            failureStreak = 2,
+            oldWeight = 30.0,
+            direction = WeightDirection.DOWN
         )
     )
 
@@ -248,7 +270,9 @@ class PostSessionFlashScreenshotTest {
             reps = 12,
             rpe = 8f,
             verdict = SessionVerdict.REGRESS,
-            failureStreak = 0
+            failureStreak = 0,
+            oldWeight = 27.5,
+            direction = WeightDirection.SAME
         )
     )
 
@@ -470,6 +494,17 @@ class PostSessionFlashScreenshotTest {
         assertTrue("the verdict stays on one line", verdict.height.value < 24f * 1.3f)
         assertTrue("the name ends before the verdict", name.right <= verdict.left)
         assertTrue("the verdict ends before the weight", verdict.right <= weight.left)
+    }
+
+    @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)
+    @Test
+    fun `next time keeps verdict and weight whole at large font dark`() {
+        val longName = "Incline Dumbbell Bench Press Close Grip"
+        capture(
+            "post-session-next-large-font-dark",
+            dark = true,
+            targets = shortTargets.map { it.copy(exerciseName = longName) }
+        )
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)

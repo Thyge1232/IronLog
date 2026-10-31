@@ -110,7 +110,8 @@ class ExerciseLibraryScreenshotTest {
             ) + libraryState.groupedExercises.getValue(MuscleGroup.CHEST)
         ),
         favoriteIds = libraryState.favoriteIds + 9L,
-        e1RmByExerciseId = libraryState.e1RmByExerciseId + (9L to 102.5)
+        e1RmByExerciseId = libraryState.e1RmByExerciseId + (9L to 102.5),
+        totalExerciseCountByMuscle = libraryState.totalExerciseCountByMuscle + (MuscleGroup.CHEST to 4)
     )
 
     private fun render(dark: Boolean, state: ExerciseLibraryUiState = libraryState) {
