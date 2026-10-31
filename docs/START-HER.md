@@ -2,18 +2,18 @@
 
 Kun aktuel tilstand og åbne punkter (loft: **40 linjer**). Orkestratoren = den ledende session (roller og modeller: `AGENTS.md` *Subagenter og modeller*); builders og reviewere = nye `opencode run`-sessioner (skill `skriv-brief` §Opencode); skills læses fra `.agents/skills/<navn>/SKILL.md`. Alle faste regler og stier står i `AGENTS.md`.
 
-## 0. Status ved sessionsskifte, 2026-10-29 (3) (runde R5+R6: verifikation næsten færdig, intet bygget)
+## 0. Status ved sessionsskifte, 2026-10-31 (runde R7+R8+K3, bølge 1 næsten landet; Orkestrator skifter til Opus i Antigravity, #103)
 
-- **Stand & Worktrees:** `redesign` @ denne commit = `origin/redesign` før push (produktionskode uændret siden `0cc267d9`); kun hovedtræet, ingen agent-grene åbne. Nye træer oprettes med `bash tools/new-worktree.sh <slug>` (lander i `../workingtree/`; `E:/` findes ikke på denne maskine).
-- **Testtal & Porte:** uændret `tests=2021 suites=199 failures=0 skipped=1`, **0 / 295** røde goldens (`docs/baseline.md`); ingen Gradle kørt i sessionen.
-- **Udført i sessionen:** `review5.md` (lyst tema, 106 fund) skrevet; `review6.md` (mørkt tema) læst; ejer-interview → **#92** (alle punkter løses; sidste sæt auto-afslutter ikke; Peak-back-offs bevidst; #2a/#76/#77 står; Orkestratoren fletter uden telefon-test; pladsbudget = skær i barer, ingen Haze; Progress-rækker → nyt ark; agenter midlertidigt på Claude Sonnet/Opus, ikke DeepSeek). Verifikation: `docs/redesign/verif-r5r6/` (H1–H5 færdige).
+- **Stand & Worktrees:** `redesign` @ HEAD (overleveringscommit), ikke pushet (`origin/redesign` er ~240 commits bagud). Åbne træer: `E:/workingtree/ironlog-r78-a1a` (`agents/r78-a1a` @ `58a268a2`, bygget, **review ikke færdigt**) og `E:/workingtree/ironlog-r78-d1` (`agents/r78-d1` @ `62c2a2d2`, bygget, **review ikke startet**). Grene beholdt til grøn port: `agents/r78-{a1b,a1c,a2,a4,a5,a6}`. Nye træer: `git worktree add E:/workingtree/ironlog-<slug> -b agents/<slug> refs/heads/redesign` + kopiér `local.properties` (`tools/new-worktree.sh` afviser linket worktree).
+- **Testtal & Porte:** sidst målt grøn `tests=2283 suites=224 failures=0` efter S0 (`1fca5b0a`). Port for A1b+A6+A2+A1c+A5+A4 kørte rød på testkompilering (ugyldig `onNode`-import, rettet `d1fd9bc2`); **2. kørsel var i gang ved skiftet** — resultat i `C:/Users/vvvvv/AppData/Local/Temp/claude/e--ironlog-redesign/ecfffd19-fb46-43db-9b11-be6585ebba81/scratchpad/port-w1b.log` (linjen `exit=`); start ingen Gradle før den står der. `[UMÅLT]` indtil da. Ventede ændrede goldens: 4 (A2 builder-sheet/slot-edit), 2 (A5 edit-exercise-delete-dialog), restore-dialog + evt. AI-eksport (A4).
+- **Udført i sessionen:** #101–#104 (`owner_decisions.md`); S0 split `1fca5b0a`; flettet A1b `bb101cc4`, A6 `202211d1`, A2 `67e3a178`, A1c `2c1c6846`, A5 `2eecbfb8`, A4 `d675fbb7` — ID'er lukket i `verif-r7r8k3/verif-T*.md`, kandidater i `implementation_log.md`; ejer-ønsker (swipebar datostribe → U1, relativ styrke-toggle → U5) som `[ÅBEN]`.
 - **Åbent / Næste handling i rækkefølge:**
-  1. H5 er færdig (`verif-H5.md`); gå direkte til punkt 2.
-  2. Afgør de 4 uafgjorte: timerbar på alle faner (R6:LOGIC-006a — anbefalet ja, R5:UX-009), forudfyldt vægt fra `targetWeight` eller e1RM (R6:LOGIC-009b), HIT tæller som blok-synket (`ProgramBuilderViewModel.kt:408` mod `ProgramBuilderSheets.kt:185`, NY-H4-01), `[UMÅLT]`-pixeltal ved 1,3×/2,0×. Log som `[AUTO-BESLUTTET]`.
-  3. Efterprøv de 61 åbne kandidater i `docs/redesign/implementation_log.md` (`bash tools/open-items.sh`) med samme brief (#92: løses i runden).
-  4. Saml dubletter R5↔R6 til `docs/redesign/fundregister-2026-10-29-r5r6.md` og skriv planen efter `planlaegning` (faser, disjunkte filgrupper; overlap fra H3: `EditExerciseScreen`, `PostSessionFlashScreen`, `AiReportEngine`, `WorkoutSessionViewModel`, `AiExport*`, `WorkoutCalendarScreen` kører i rækkefølge).
-  5. Bølge 0: del `WorkoutSessionViewModel.kt` (1731 l.) og `ProgramBuilderViewModel.kt` (1177 l.) som ren flyt; derefter bølger med Claude-builders i worktrees + frisk Claude-reviewer; Orkestratoren kører én port pr. bølge og fletter; golden-optagelse under #28/#71/#92.
-- **Nye fælder:** Gemini CLI kan ikke bruges med Google-login (privatkonti lukket; API-nøgle virker, men 503 "high demand"); `node`/`npm` ligger i `/c/Program Files/nodejs` uden for Bash-stien; Windows' `timeout.exe` skygger GNU `timeout` — brug `/usr/bin/timeout`.
+  1. Afvent `exit=` i `port-w1b.log`; rød → triage lag for lag; grøn → optag goldens efter `golden-godkendelse` (#28/#71, manifest + `baseline.md` §3), opdatér `baseline.md`, slet de flettede `agents/r78-*`-grene.
+  2. Review `agents/r78-a1a` (brief `E:/workingtree/briefs-r78/r78-a1a-rev.md`), flet, luk ID'er (`python E:/workingtree/briefs-r78/close.py <merge> <ID>…`), port.
+  3. Review `agents/r78-d1` (brief `E:/workingtree/briefs-r78/r78-d1-rev.md`; vigtigst: `null`-preset låser nu sæt i `setsAreLocked`), flet, luk ID'er.
+  4. Ejerbeslutning til #104: må `finishWorkout`/`WorkoutSessionFinish.kt:166` (frosset, RD-R2) bruge `ProgressionStrategyParser`? Derefter D2, bølge 3 (U0 først) og bølge 4 efter `docs/redesign/verif-r7r8k3/plan.md`.
+  5. Live-status og værktøj: `E:/workingtree/ANTIGRAVITY.md`; briefs + hjælpere `E:/workingtree/briefs-r78/`.
+- **Nye fælder:** DeepSeek Go har en **ugentlig** grænse (`provider.go-limit`, ramt 2026-10-31 07:33 efter ~12 agentkørsler på én dag; nulstilles 2026-11-02 01:00); overskriv aldrig et bash-script, som kørende processer læser (bash læser løbende → dobbeltkørsler); reviewere fanger ikke altid `import …ui.test.onNode` — grep selv før porten.
 
 ## Nye fælder (ældre)
 
