@@ -14,8 +14,22 @@ class ExerciseDetailTest {
 
     private val today = LocalDate.of(2026, 10, 20)
 
-    private fun set(date: LocalDate, weight: Double, reps: Int, rpe: Float? = null, id: Long = 1L) =
-        RawPrSet(exerciseId = id, exerciseName = "Bench Press", weight = weight, reps = reps, rpe = rpe, date = date)
+    private fun set(
+        date: LocalDate,
+        weight: Double,
+        reps: Int,
+        rpe: Float? = null,
+        id: Long = 1L,
+        setNumber: Int = 0
+    ) = RawPrSet(
+        exerciseId = id,
+        exerciseName = "Bench Press",
+        weight = weight,
+        reps = reps,
+        rpe = rpe,
+        date = date,
+        setNumber = setNumber
+    )
 
     @Test
     fun `last session is every set of the newest day, even outside the window`() {
@@ -35,6 +49,24 @@ class ExerciseDetailTest {
         assertEquals(2, detail.lastSets.size)
         assertTrue("nothing inside the window gives no curve", detail.e1rmSeries.isEmpty())
         assertEquals(false, detail.isLoading)
+    }
+
+    // R7:LOGIC-014 / R8:LOGIC-003
+    @Test
+    fun `the last session lists its sets in the logged order`() {
+        val detail = buildExerciseDetail(
+            exerciseId = 1L,
+            exerciseName = "Bench Press",
+            sets = listOf(
+                set(today.minusDays(1), 90.0, 5, setNumber = 3),
+                set(today.minusDays(1), 100.0, 5, setNumber = 1),
+                set(today.minusDays(1), 95.0, 5, setNumber = 2)
+            ),
+            since = today.minusWeeks(4),
+            slot = null
+        )
+
+        assertEquals(listOf(100.0, 95.0, 90.0), detail.lastSets.map { it.weightKg })
     }
 
     @Test

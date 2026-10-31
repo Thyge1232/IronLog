@@ -48,7 +48,8 @@ class EditExerciseScreenshotTest {
         brand = "Hammer Strength",
         preferredIncrementKg = 5.0f,
         originalPreferredIncrementKg = 2.5f,
-        originalIsCustom = true
+        originalIsCustom = true,
+        isDirty = true
     )
 
     private fun render(
@@ -182,5 +183,34 @@ class EditExerciseScreenshotTest {
 
         compose.onAllNodesWithText("Name and primary muscle are required.").assertCountEquals(0)
         compose.onNodeWithText("Save exercise").assertIsEnabled()
+    }
+
+    // R8:LOGIC-014
+    @Test
+    fun `an unchanged exercise disables save`() {
+        render(dark = false, state = editState.copy(isDirty = false))
+
+        compose.onNodeWithText("Save exercise").assertIsNotEnabled()
+    }
+
+    // R7:LOGIC-011
+    @Test
+    fun `a duplicate signature offers update existing and cancel`() {
+        val viewModel = render(dark = false, state = editState.copy(pendingDuplicateId = 5L))
+
+        compose.onNodeWithText("Update existing").assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+
+        verify { viewModel.dismissDuplicate() }
+    }
+
+    // R7:LOGIC-012
+    @Test
+    fun `the brand picker offers Cybex`() {
+        render(dark = false)
+
+        compose.onNodeWithText("Hammer Strength").performClick()
+
+        compose.onNodeWithText("Cybex").assertExists()
     }
 }

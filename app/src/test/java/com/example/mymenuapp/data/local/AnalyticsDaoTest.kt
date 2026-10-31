@@ -320,4 +320,46 @@ class AnalyticsDaoTest {
             days.map { it.scheduledDate to it.orderIndex }
         )
     }
+
+    // R7:LOGIC-014 / R8:LOGIC-003
+    @Test
+    fun `raw PR sets carry the logged set number`() = runTest {
+        val exerciseId = benchPress()
+        val workoutId = db.workoutDao().insertWorkout(
+            PlannedWorkout(
+                scheduledDate = LocalDate.of(2026, 3, 10),
+                programId = 1L,
+                dayId = 1L,
+                dayType = "PUSH",
+                isCompleted = true
+            )
+        )
+        val plannedExerciseId = db.workoutDao().insertExercise(
+            PlannedExercise(
+                exerciseId = exerciseId,
+                workoutId = workoutId,
+                order = 0,
+                targetSets = 2,
+                targetReps = 5
+            )
+        )
+        listOf(2 to 90.0, 1 to 100.0).forEach { (number, weight) ->
+            db.workoutDao().insertSetRaw(
+                SetInput(
+                    plannedExerciseId = plannedExerciseId,
+                    setNumber = number,
+                    reps = 5,
+                    rpe = 8f,
+                    weight = weight,
+                    isCompleted = true,
+                    volume = weight * 5,
+                    estimated1RM = weight
+                )
+            )
+        }
+
+        val sets = dao.getRawPrSetsForExercises(listOf(exerciseId), cutoff)
+
+        assertEquals(setOf(1, 2), sets.map { it.setNumber }.toSet())
+    }
 }

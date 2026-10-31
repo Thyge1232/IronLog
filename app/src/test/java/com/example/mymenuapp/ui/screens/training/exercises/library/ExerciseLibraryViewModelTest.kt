@@ -353,6 +353,51 @@ class ExerciseLibraryViewModelTest {
         assertEquals("Zzz Crunch", (items.first() as ExerciseListItem.Single).meta.exercise.name)
     }
 
+    // K3:BUG-10 / R8:LOGIC-015
+    @Test
+    fun `deleting a selected exercise drops its id from the selection`() = runTest(testDispatcher) {
+        setUp(listOf(meta(9L, "Squat")))
+        coEvery { exerciseRepository.getExerciseUsageCount(9L) } returns 0
+        viewModel.startSelectionWithItem(9L)
+
+        viewModel.requestDelete(9L)
+        viewModel.confirmDelete()
+
+        assertTrue(viewModel.selectedIds.value.isEmpty())
+    }
+
+    // R7:LOGIC-010 / R8:LOGIC-008
+    @Test
+    fun `a two-primary exercise is listed under every primary muscle`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Deadlift", muscle = MuscleGroup.BACK).let {
+            it.copy(exercise = it.exercise.copy(
+                primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS)
+            ))
+        }))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        val grouped = viewModel.uiState.value.groupedExercises
+        assertEquals(1, grouped[MuscleGroup.BACK].orEmpty().size)
+        assertEquals(1, grouped[MuscleGroup.HAMSTRINGS].orEmpty().size)
+    }
+
+    // R7:LOGIC-010 / R8:LOGIC-008
+    @Test
+    fun `an active muscle filter keeps a two-primary exercise in one group only`() = runTest(testDispatcher) {
+        setUp(listOf(meta(1L, "Deadlift", muscle = MuscleGroup.BACK).let {
+            it.copy(exercise = it.exercise.copy(
+                primaryMuscles = listOf(MuscleGroup.BACK, MuscleGroup.HAMSTRINGS)
+            ))
+        }))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.setMuscleFilter(MuscleGroup.HAMSTRINGS)
+
+        assertEquals(listOf(MuscleGroup.HAMSTRINGS), viewModel.uiState.value.groupedExercises.keys.toList())
+    }
+
     @Test
     fun `exercises with no primary muscle are grouped under CORE`() = runTest(testDispatcher) {
         setUp(listOf(meta(1L, "Farmer's Carry", muscle = MuscleGroup.CORE).let {

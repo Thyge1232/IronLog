@@ -30,6 +30,7 @@ class NoWorkoutContentTest {
         onStart: () -> Unit = {},
         isToday: Boolean = false,
         hasProgram: Boolean = true,
+        hasWorkoutHistory: Boolean = true,
         nextUpDayName: String? = null,
         onStartNextUp: () -> Unit = {},
         onCreateProgram: () -> Unit = {}
@@ -48,6 +49,7 @@ class NoWorkoutContentTest {
                         onCopyFromHistory = {},
                         onGoToToday = {},
                         hasProgram = hasProgram,
+                        hasWorkoutHistory = hasWorkoutHistory,
                         nextUpDayName = nextUpDayName,
                         onStartNextUp = onStartNextUp,
                         onCreateProgram = onCreateProgram
@@ -83,6 +85,14 @@ class NoWorkoutContentTest {
         compose.onNodeWithText("Import template").assertDoesNotExist()
         compose.onNodeWithText("Create a program").assertIsDisplayed().performClick()
         assertTrue("the CTA goes to the program builder", created)
+    }
+
+    // R7:UX-010
+    @Test
+    fun `without any logged workout the empty day hides copy from history`() {
+        show(isFuture = true, hasWorkoutHistory = false)
+
+        compose.onNodeWithText("Copy from history").assertDoesNotExist()
     }
 
     @Test
