@@ -97,7 +97,8 @@ class EditExerciseScreenshotTest {
     fun `machine exercise shows the brand row`() {
         render(dark = false)
 
-        compose.onNodeWithText("Brand & weight step").assertExists()
+        compose.onNodeWithText("Brand").assertExists()
+        compose.onNodeWithText("Weight step").assertExists()
     }
 
     @Test
@@ -107,7 +108,7 @@ class EditExerciseScreenshotTest {
             state = editState.copy(equipment = EquipmentType.BARBELL, brand = "Eleiko")
         )
 
-        compose.onAllNodesWithText("Brand & weight step").assertCountEquals(0)
+        compose.onAllNodesWithText("Brand").assertCountEquals(0)
         compose.onAllNodesWithText("Eleiko").assertCountEquals(0)
         compose.onNodeWithText("Weight step").assertExists()
     }

@@ -1,21 +1,21 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import com.example.mymenuapp.ui.components.RowEmphasis
-import com.example.mymenuapp.ui.components.IronLogOverflowMenu
-import com.composables.icons.lucide.Trash2
-import com.composables.icons.lucide.Pencil
-import com.composables.icons.lucide.Star
-import com.composables.icons.lucide.StarOff
-import com.composables.icons.lucide.Lucide
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Star
@@ -31,31 +31,37 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import com.example.mymenuapp.data.local.ExerciseDao
-import com.example.mymenuapp.ui.components.IronLogGroupHeader
-import com.example.mymenuapp.ui.components.displayName
-import com.example.mymenuapp.ui.components.IronLogSelectableRow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Star
+import com.composables.icons.lucide.StarOff
+import com.composables.icons.lucide.Trash2
+import com.example.mymenuapp.data.local.ExerciseDao
 import com.example.mymenuapp.ui.components.GroupedCardItem
+import com.example.mymenuapp.ui.components.IronLogGroupHeader
+import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogRow
 import com.example.mymenuapp.ui.components.RowCountBadge
+import com.example.mymenuapp.ui.components.RowEmphasis
 import com.example.mymenuapp.ui.components.RowStatus
 import com.example.mymenuapp.ui.components.RowSubtitle
 import com.example.mymenuapp.ui.components.RowTitle
 import com.example.mymenuapp.ui.components.RowTrailingIconButton
+import com.example.mymenuapp.ui.components.displayName
 import com.example.mymenuapp.ui.components.nestedTreeLine
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import androidx.compose.foundation.lazy.LazyListScope
 
 @OptIn(ExperimentalFoundationApi::class)
 internal fun LazyListScope.exerciseLibraryGroups(
@@ -170,13 +176,20 @@ fun ExerciseLibraryRow(
     } else modifier
 
     if (selectionMode) {
-        IronLogSelectableRow(
+        GroupedSelectableRow(
             selected = isSelected,
             onClick = onClick,
             supportingText = metaLabel,
+            indentedSubtitle = isFavorite,
             role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
-            modifier = rowModifier.padding(horizontal = 4.dp)
-        ) { SelectableRowTitle(primaryText, isFavorite) }
+            modifier = rowModifier
+        ) {
+            SelectableRowTitle(
+                primaryText,
+                isFavorite = isFavorite,
+                fontWeight = if (variantOf != null) FontWeight.Medium else FontWeight(650)
+            )
+        }
         return
     }
 
@@ -259,14 +272,16 @@ fun ExerciseLibraryRow(
             }
         }
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top) {
             if (isFavorite) {
                 Icon(
                     Icons.Default.Star,
                     // LB2: not null — stjernen bærer favorit-tilstand, ikke dekoration.
                     contentDescription = "Favorite",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(FavoriteStarSize)
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .size(FavoriteStarSize)
                 )
                 Spacer(Modifier.width(4.dp))
             }
@@ -296,18 +311,24 @@ fun MuscleGroupHeader(title: String, filteredCount: Int, totalCount: Int? = null
 private val FavoriteStarSize = 14.dp
 
 @Composable
-private fun SelectableRowTitle(text: String, isFavorite: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun SelectableRowTitle(
+    text: String,
+    isFavorite: Boolean,
+    fontWeight: FontWeight = FontWeight(650)
+) {
+    Row(verticalAlignment = Alignment.Top) {
         if (isFavorite) {
             Icon(
                 Icons.Default.Star,
                 contentDescription = "Favorite",
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(FavoriteStarSize)
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(FavoriteStarSize)
             )
             Spacer(Modifier.width(4.dp))
         }
-        Text(text)
+        RowTitle(text, fontWeight = fontWeight)
     }
 }
 
@@ -316,6 +337,56 @@ private fun SelectableRowTitle(text: String, isFavorite: Boolean) {
 private fun TitleAlignedSubtitle(text: String, indented: Boolean) {
     Box(Modifier.padding(start = if (indented) FavoriteStarSize + 4.dp else 0.dp)) {
         RowSubtitle(text)
+    }
+}
+
+/** Flad valgrække inde i `GroupedCardItem`: ingen indre 16dp-boks eller dobbelt ramme over divideren. */
+@Composable
+private fun GroupedSelectableRow(
+    selected: Boolean,
+    onClick: () -> Unit,
+    supportingText: String?,
+    indentedSubtitle: Boolean,
+    role: Role,
+    modifier: Modifier = Modifier,
+    title: @Composable () -> Unit
+) {
+    val haptic = LocalHapticFeedback.current
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = SetRowHeight)
+            .background(if (selected) colors.secondaryContainer else Color.Transparent)
+            .selectable(
+                selected = selected,
+                role = role,
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onClick()
+                }
+            )
+            .padding(horizontal = ScreenPadding, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            title()
+            if (supportingText != null) {
+                TitleAlignedSubtitle(supportingText, indented = indentedSubtitle)
+            }
+        }
+        if (selected) {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Lucide.Check,
+                contentDescription = null,
+                tint = colors.onSecondaryContainer,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
 }
 
@@ -338,20 +409,19 @@ private fun FlatVariantGroupRow(
 
     if (isSelecting) {
         // Hele rækken åbner brand-sheetet; "N selected" i undertitlen viser delvist valg.
-        IronLogSelectableRow(
+        GroupedSelectableRow(
             selected = selectedCount == group.variants.size,
             onClick = onClick,
             supportingText = subtitle,
+            indentedSubtitle = isFavorite,
             role = if (isSingleSelect) Role.RadioButton else Role.Checkbox,
-            modifier = Modifier
-                .padding(horizontal = 4.dp)
-                .semantics {
-                    // Delvist valg læses højt; selected alene siger kun "ikke valgt".
-                    if (selectedCount in 1 until group.variants.size) {
-                        stateDescription = "$selectedCount of ${group.variants.size} selected"
-                    }
+            modifier = Modifier.semantics {
+                // Delvist valg læses højt; selected alene siger kun "ikke valgt".
+                if (selectedCount in 1 until group.variants.size) {
+                    stateDescription = "$selectedCount of ${group.variants.size} selected"
                 }
-        ) { SelectableRowTitle(group.name, isFavorite) }
+            }
+        ) { SelectableRowTitle(group.name, isFavorite = isFavorite) }
         return
     }
 
@@ -370,13 +440,15 @@ private fun FlatVariantGroupRow(
             )
         }
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top) {
             if (isFavorite) {
                 Icon(
                     Icons.Default.Star,
                     contentDescription = "Favorite",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(FavoriteStarSize)
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .size(FavoriteStarSize)
                 )
                 Spacer(Modifier.width(4.dp))
             }

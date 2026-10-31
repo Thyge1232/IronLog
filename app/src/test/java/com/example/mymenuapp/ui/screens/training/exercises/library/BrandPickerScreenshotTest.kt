@@ -109,7 +109,7 @@ class BrandPickerScreenshotTest {
         var selectedId: Long? = null
         render(isSelecting = true, onSelectVariant = { selectedId = it })
 
-        compose.onNodeWithText("Weight step 1.25 kg").performClick()
+        compose.onNodeWithText("Weight step 1.25\u00A0kg").performClick()
 
         assertEquals(6L, selectedId)
     }

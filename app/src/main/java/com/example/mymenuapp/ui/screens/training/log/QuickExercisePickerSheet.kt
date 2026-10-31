@@ -192,61 +192,60 @@ fun QuickExercisePickerSheet(
             }
         }
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 8.dp)
-            ) {
-                IronLogSheetSearchField(
-                    value = localQuery,
-                    onValueChange = { newQuery ->
-                        localQuery = newQuery
-                        onSearchChange(newQuery)
-                    },
-                    placeholder = "Search exercises"
-                )
-            }
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            IronLogSheetSearchField(
+                value = localQuery,
+                onValueChange = { newQuery ->
+                    localQuery = newQuery
+                    onSearchChange(newQuery)
+                },
+                placeholder = "Search exercises",
+                modifier = Modifier.padding(top = 4.dp)
+            )
             if (tabs.isNotEmpty()) {
                 val muscleScrollState = rememberScrollState()
                 val muscleCanLeft by remember { derivedStateOf { muscleScrollState.canScrollBackward } }
                 val muscleCanRight by remember { derivedStateOf { muscleScrollState.canScrollForward } }
-                Text(
-                    text = "Muscle",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .scrollAwareFadeEdges(
-                            SheetContainer,
-                            muscleCanLeft,
-                            muscleCanRight,
-                            fadeFraction = 0.08f
-                        )
-                        .horizontalScroll(muscleScrollState)
-                        .padding(bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    IronLogFilterChip(
-                        selected = pagerState.currentPage == 0,
-                        onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
-                        label = { Text("All") }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "Muscle",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                     )
-                    tabs.forEachIndexed { index, muscleGroup ->
-                        val isSelected = pagerState.currentPage == index + 1
-                        val label = muscleGroup.displayName()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .scrollAwareFadeEdges(
+                                SheetContainer,
+                                muscleCanLeft,
+                                muscleCanRight,
+                                fadeFraction = 0.08f
+                            )
+                            .horizontalScroll(muscleScrollState),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         IronLogFilterChip(
-                            selected = isSelected,
-                            onClick = {
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(index + 1)
-                                }
-                            },
-                            label = { Text(label) }
+                            selected = pagerState.currentPage == 0,
+                            onClick = { coroutineScope.launch { pagerState.animateScrollToPage(0) } },
+                            label = { Text("All") }
                         )
+                        tabs.forEachIndexed { index, muscleGroup ->
+                            val isSelected = pagerState.currentPage == index + 1
+                            val label = muscleGroup.displayName()
+                            IronLogFilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    coroutineScope.launch {
+                                        pagerState.animateScrollToPage(index + 1)
+                                    }
+                                },
+                                label = { Text(label) }
+                            )
+                        }
                     }
                 }
             }
@@ -268,39 +267,40 @@ fun QuickExercisePickerSheet(
                     val equipScrollState = rememberScrollState()
                     val equipCanLeft by remember { derivedStateOf { equipScrollState.canScrollBackward } }
                     val equipCanRight by remember { derivedStateOf { equipScrollState.canScrollForward } }
-                    Text(
-                        text = "Equipment",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp)
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .scrollAwareFadeEdges(
-                                SheetContainer,
-                                equipCanLeft,
-                                equipCanRight,
-                                fadeFraction = 0.08f
-                            )
-                            .horizontalScroll(equipScrollState)
-                            .padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        IronLogFilterChip(
-                            selected = selectedEquipment == null,
-                            onClick = { selectedEquipment = null },
-                            label = { Text("All") }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "Equipment",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
                         )
-                        availableEquipment.forEach { equip ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .scrollAwareFadeEdges(
+                                    SheetContainer,
+                                    equipCanLeft,
+                                    equipCanRight,
+                                    fadeFraction = 0.08f
+                                )
+                                .horizontalScroll(equipScrollState),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             IronLogFilterChip(
-                                selected = selectedEquipment == equip,
-                                onClick = {
-                                    selectedEquipment =
-                                        if (selectedEquipment == equip) null else equip
-                                },
-                                label = { Text(equip.displayLabel()) }
+                                selected = selectedEquipment == null,
+                                onClick = { selectedEquipment = null },
+                                label = { Text("All") }
                             )
+                            availableEquipment.forEach { equip ->
+                                IronLogFilterChip(
+                                    selected = selectedEquipment == equip,
+                                    onClick = {
+                                        selectedEquipment =
+                                            if (selectedEquipment == equip) null else equip
+                                    },
+                                    label = { Text(equip.displayLabel()) }
+                                )
+                            }
                         }
                     }
                 }
@@ -345,43 +345,46 @@ fun QuickExercisePickerSheet(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = when {
-                                    searchQuery.isNotBlank() && muscleGroup != null -> "No matches in ${
-                                        muscleGroup.displayName()
-                                    }"
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        searchQuery.isNotBlank() && muscleGroup != null -> "No matches in ${
+                                            muscleGroup.displayName()
+                                        }"
 
-                                    searchQuery.isNotBlank() -> "No exercises match \"$searchQuery\""
+                                        searchQuery.isNotBlank() -> "No exercises match \"$searchQuery\""
 
-                                    onlyReplacing && muscleGroup != null ->
-                                        "${replacing?.name} is the only exercise in this group"
+                                        onlyReplacing && muscleGroup != null ->
+                                            "${replacing?.name} is the only exercise in this group"
 
-                                    onlyReplacing -> "${replacing?.name} is the only exercise"
+                                        onlyReplacing -> "${replacing?.name} is the only exercise"
 
-                                    selectedEquipment != null && muscleGroup != null -> "No ${
-                                        selectedEquipment?.name?.replace("_", " ")?.lowercase()
-                                    } exercises in this group"
+                                        selectedEquipment != null && muscleGroup != null -> "No ${
+                                            selectedEquipment?.name?.replace("_", " ")?.lowercase(Locale.ENGLISH)
+                                        } exercises in this group"
 
-                                    selectedEquipment != null -> "No ${
-                                        selectedEquipment?.name?.replace("_", " ")?.lowercase()
-                                    } exercises"
+                                        selectedEquipment != null -> "No ${
+                                            selectedEquipment?.name?.replace("_", " ")?.lowercase(Locale.ENGLISH)
+                                        } exercises"
 
-                                    muscleGroup != null -> "No exercises in this group"
+                                        muscleGroup != null -> "No exercises in this group"
 
-                                    else -> "No exercises available"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (onlyReplacing && muscleGroup != null && searchQuery.isBlank()) {
-                                IronLogTertiaryButton(
-                                    text = "Show all muscles",
-                                    onClick = {
-                                        coroutineScope.launch { pagerState.animateScrollToPage(0) }
-                                    }
+                                        else -> "No exercises available"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                            }
+                                if (onlyReplacing && muscleGroup != null && searchQuery.isBlank()) {
+                                    IronLogTertiaryButton(
+                                        text = "Show all muscles",
+                                        onClick = {
+                                            coroutineScope.launch { pagerState.animateScrollToPage(0) }
+                                        }
+                                    )
+                                }
                             }
                         }
                     } else {

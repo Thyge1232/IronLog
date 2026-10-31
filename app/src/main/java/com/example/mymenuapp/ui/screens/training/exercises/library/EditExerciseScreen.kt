@@ -77,8 +77,14 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.AlertTriangle
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.X
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
+import com.example.mymenuapp.ui.theme.SheetSectionContainer
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
@@ -141,6 +147,7 @@ fun EditExerciseScreen(
             title = "Discard changes?",
             body = "You have unsaved changes. Are you sure you want to leave?",
             confirmLabel = "Discard",
+            icon = Lucide.AlertTriangle,
             onConfirm = { viewModel.confirmDiscard(); onBack() },
             onDismiss = {
                 haptic.perform(TouchRole.TICK)
@@ -220,7 +227,7 @@ fun EditExerciseScreen(
                 Text(
                     text = if (exerciseId == -1L) "New exercise" else "Edit exercise",
                     style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).semantics { heading() }
                 )
                 if (canDelete) {
                     Box {
@@ -330,7 +337,12 @@ fun EditExerciseScreen(
                     state = listState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
+                        .padding(innerPadding)
+                        .scrollAwareFadeEdgesVertical(
+                            color = MaterialTheme.colorScheme.background,
+                            canScrollUp = listState.canScrollBackward,
+                            canScrollDown = listState.canScrollForward
+                        ),
                     contentPadding = PaddingValues(
                         start = ScreenPadding,
                         top = 16.dp,
@@ -372,32 +384,24 @@ fun EditExerciseScreen(
                     val showsBrand = uiState.equipment == EquipmentType.MACHINE ||
                             uiState.equipment == EquipmentType.CABLE
                     if (uiState.equipment != null && uiState.equipment != EquipmentType.BODYWEIGHT) {
-                        item(key = "brand_increment") {
+                        if (showsBrand) {
+                            item(key = "brand") {
+                                FormSection(title = "Brand") {
+                                    BrandSelector(
+                                        selectedBrand = uiState.brand,
+                                        onPick = { viewModel.setBrand(it) },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+                        item(key = "weight_step") {
                             val incrementDefault = uiState.originalPreferredIncrementKg
                             val incrementOverridden =
                                 kotlin.math.abs(uiState.preferredIncrementKg - incrementDefault) > 0.001f
                             val defaultLabel =
                                 "${uiState.equipment?.displayName() ?: "Equipment"} default"
-                            FormSection(
-                                title = if (showsBrand) "Brand & weight step" else "Weight step"
-                            ) {
-                                if (showsBrand) {
-                                    BrandSelector(
-                                        selectedBrand = uiState.brand,
-                                        onPick = {
-                                            haptic.perform(TouchRole.TICK)
-                                            viewModel.setBrand(it)
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
-                                    Spacer(Modifier.height(16.dp))
-                                    Text(
-                                        text = "Weight step",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Spacer(Modifier.height(8.dp))
-                                }
+                            FormSection(title = "Weight step") {
                                 IncrementSelector(
                                     value = uiState.preferredIncrementKg,
                                     onValueChange = viewModel::setPreferredIncrement
@@ -486,6 +490,7 @@ fun EditExerciseScreen(
         }
 
         if (sheetExpanded) {
+            val sheetListState = rememberLazyListState()
             IronLogBottomSheet(
                 onDismissRequest = { sheetExpanded = false },
                 header = {
@@ -506,17 +511,31 @@ fun EditExerciseScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 IronLogSheetSection(title = null) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val isNonePicked = selectedBrand.isBlank()
-                        IronLogSelectableRow(
-                            selected = isNonePicked,
-                            onClick = {
-                                onPick("")
-                                sheetExpanded = false
-                            }
-                        ) { Text(text = "No brand") }
+                    LazyColumn(
+                        state = sheetListState,
+                        contentPadding = PaddingValues(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 380.dp)
+                            .scrollAwareFadeEdgesVertical(
+                                color = SheetSectionContainer,
+                                canScrollUp = sheetListState.canScrollBackward,
+                                canScrollDown = sheetListState.canScrollForward
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item(key = "no_brand") {
+                            val isNonePicked = selectedBrand.isBlank()
+                            IronLogSelectableRow(
+                                selected = isNonePicked,
+                                onClick = {
+                                    onPick("")
+                                    sheetExpanded = false
+                                }
+                            ) { Text(text = "No brand") }
+                        }
 
-                        brandPresets.forEach { brand ->
+                        items(brandPresets, key = { it }) { brand ->
                             val isPicked = brandDisplayName(brand).equals(brandDisplayName(selectedBrand), ignoreCase = true)
                             IronLogSelectableRow(
                                 selected = isPicked,
@@ -543,7 +562,8 @@ private fun FormSection(
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { heading() }
         )
         Spacer(Modifier.height(8.dp))
         content()
