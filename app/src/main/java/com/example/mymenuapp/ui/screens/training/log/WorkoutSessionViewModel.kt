@@ -153,7 +153,6 @@ class WorkoutSessionViewModel @Inject constructor(
 
     private val _state = MutableStateFlow(
         WorkoutSessionState(
-            isLoading = true,
             currentPageDate = savedStateHandle.get<Long>(KEY_PAGE_DATE)
                 ?.let(LocalDate::ofEpochDay) ?: today()
         )

@@ -613,6 +613,7 @@ internal fun BottomNavBar(
                 label = {
                     Text(
                         text = destination.label,
+                        // design-rules:allow GRID-4dp — R8:UI-007 2dp label inset prevents 1.3x edge clipping
                         modifier = Modifier.padding(horizontal = 2.dp),
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = if (isSelected) FontWeight(650) else FontWeight.Medium,

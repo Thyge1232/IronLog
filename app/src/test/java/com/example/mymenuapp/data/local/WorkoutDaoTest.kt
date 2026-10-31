@@ -565,4 +565,5 @@ class WorkoutDaoTest {
 
         assertEquals(116.7, best ?: 0.0, 0.001)
     }
+}
 

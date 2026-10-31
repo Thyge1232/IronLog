@@ -438,7 +438,6 @@ class AnalyticsRepositoryTest {
             analyticsDao.getExtended1RMCandidates(listOf(1L), date, date, any(), any())
         } returns listOf(
             AnalyticsDao.ExerciseDateCandidate(
-                workoutId = 10L,
                 date = date,
                 exerciseId = 1L,
                 reps = 5,
@@ -447,7 +446,6 @@ class AnalyticsRepositoryTest {
                 bodyweightKg = null
             ),
             AnalyticsDao.ExerciseDateCandidate(
-                workoutId = 10L,
                 date = date,
                 exerciseId = 1L,
                 reps = 10,

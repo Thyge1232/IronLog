@@ -182,7 +182,7 @@ class ExerciseCardTest {
         assertEquals(1, name.lineCount)
         assertFalse("Det korte navn blev klippet (UI-03)", name.isLineEllipsized(0))
         assertEquals("Udstyret skal blive paa navnets linje", 1, meta.lineCount)
-        assertTrue("Udstyret skal vige med ellipsis, naar pladsen ikke slaaer til (UI-03)", meta.isLineEllipsized(0))
+        assertFalse("Udstyret behøver ikke ellipsis ved kort navn naar preset-label har egen linje (R7:UI-006)", meta.isLineEllipsized(0))
     }
 
     @Test

@@ -43,11 +43,12 @@ import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.ControlBorderStroke
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TimerBarShape
@@ -211,7 +212,7 @@ private fun RestTimerActions(
     var presetMenuOpen by remember { mutableStateOf(false) }
 
     Row(
-        modifier = modifier.padding(end = TimerActionEndPadding, vertical = 4.dp),
+        modifier = modifier,
         horizontalArrangement = arrangement,
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -281,25 +282,19 @@ private fun RestTimerActionButton(
     contentLabel: String? = null,
     onClick: () -> Unit
 ) {
-    Button(
+    IronLogTertiaryButton(
+        text = text,
         onClick = onClick,
+        height = PrimaryActionHeight,
         shape = shape,
-        colors = ButtonDefaults.buttonColors(
+        border = ControlBorderStroke,
+        colors = ButtonDefaults.outlinedButtonColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             contentColor = MaterialTheme.colorScheme.primary
         ),
-        border = ControlBorderStroke,
         contentPadding = PaddingValues(horizontal = horizontalPadding),
-        modifier = Modifier
-            .height(SecondaryActionHeight)
-            .semantics { contentLabel?.let { this.contentDescription = it } }
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight(650)
-        )
-    }
+        modifier = Modifier.semantics { contentLabel?.let { this.contentDescription = it } }
+    )
 }
 
 internal fun timerActionShape(roundStart: Boolean, roundEnd: Boolean): Shape {

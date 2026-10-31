@@ -145,6 +145,6 @@ class LogBodyweightSheetTest {
     fun `clicking date label opens date picker dialog`() {
         showSheet()
         compose.onNodeWithText("Today, 20 Oct").performClick()
-        compose.onNodeWithText("Cancel").assertIsDisplayed()
+        compose.onNodeWithText("OK").assertIsDisplayed()
     }
 }

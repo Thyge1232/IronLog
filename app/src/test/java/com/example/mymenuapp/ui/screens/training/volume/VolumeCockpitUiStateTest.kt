@@ -206,7 +206,7 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("All muscles hidden").assertIsDisplayed()
         compose.onNodeWithText("No volume targets until muscles are added").assertDoesNotExist()
         compose.onNodeWithText("0 of ${MuscleGroup.entries.size} muscles").assertExists()
-        compose.onNodeWithText("Edit baselines").performClick()
+        compose.onAllNodesWithText("Edit baselines")[0].performClick()
 
         compose.onNodeWithText("Weekly baselines").assertIsDisplayed()
     }

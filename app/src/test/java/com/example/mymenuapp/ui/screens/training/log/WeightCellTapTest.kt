@@ -62,7 +62,7 @@ class WeightCellTapTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("Edit weight, currently $shown").performClick()
+        compose.onNodeWithContentDescription("Edit weight, currently $shown", substring = true).performClick()
     }
 
     @Test

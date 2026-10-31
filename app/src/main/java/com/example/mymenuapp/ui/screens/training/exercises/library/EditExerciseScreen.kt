@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -77,7 +78,7 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.AlertTriangle
+import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.X
 import androidx.compose.foundation.lazy.items
@@ -147,7 +148,7 @@ fun EditExerciseScreen(
             title = "Discard changes?",
             body = "You have unsaved changes. Are you sure you want to leave?",
             confirmLabel = "Discard",
-            icon = Lucide.AlertTriangle,
+            icon = Lucide.TriangleAlert,
             onConfirm = { viewModel.confirmDiscard(); onBack() },
             onDismiss = {
                 haptic.perform(TouchRole.TICK)

@@ -251,7 +251,7 @@ class ShellBarsScreenshotTest {
         val size = Size(100f, 100f)
         val shape = timerActionShape(roundStart = false, roundEnd = true) as RoundedCornerShape
         assertEquals(
-            TimerBarShape.topEnd.toPx(size, compose.density),
+            ActionShape.topEnd.toPx(size, compose.density),
             shape.topEnd.toPx(size, compose.density),
             0.01f
         )

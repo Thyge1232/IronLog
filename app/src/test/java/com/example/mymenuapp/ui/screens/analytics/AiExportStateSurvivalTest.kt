@@ -56,7 +56,7 @@ class AiExportStateSurvivalTest {
 
     private fun createViewModel(handle: SavedStateHandle): AiExportViewModel {
         every { userPrefsRepository.userPreferencesFlow } returns flowOf(
-            UserPreferences(hasSeenAiDisclaimer = true)
+            UserPreferences(startDate = null, nextWorkoutIndex = 0, hasSeenAiDisclaimer = true)
         )
         every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(null)
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())

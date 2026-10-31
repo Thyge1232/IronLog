@@ -204,7 +204,7 @@ class SetRowVisualTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("Edit RPE, currently $EmptyCellValue")
+        compose.onNodeWithContentDescription("Edit RPE, currently $EmptyCellValue", substring = true)
             .assertIsDisplayed()
             .assert(hasClickAction())
             .performClick()
@@ -242,6 +242,6 @@ class SetRowVisualTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("Edit RPE, currently $EmptyCellValue").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Edit RPE, currently $EmptyCellValue", substring = true).assertIsDisplayed()
     }
 }

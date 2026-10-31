@@ -52,7 +52,9 @@ class ProgramBuilderStateSurvivalTest {
     @Before
     fun setUp() {
         every { targetRepository.getAllTargetsFlow() } returns flowOf(emptyMap())
-        every { userPrefsRepository.userPreferencesFlow } returns flowOf(UserPreferences())
+        every { userPrefsRepository.userPreferencesFlow } returns flowOf(
+            UserPreferences(startDate = null, nextWorkoutIndex = 0, hasSeenAiDisclaimer = true)
+        )
         coEvery { exerciseRepository.getExercisesByIds(any()) } returns emptyList()
     }
 

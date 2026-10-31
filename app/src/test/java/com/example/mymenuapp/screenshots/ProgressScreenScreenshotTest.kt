@@ -662,7 +662,7 @@ class ProgressScreenScreenshotTest {
         since = today.minusWeeks(12),
         slot = ExerciseSlot(
             id = 101L,
-            dayId = 1L,
+            workoutDayId = 1L,
             exerciseId = 1L,
             orderIndex = 0,
             targetSets = 3,

@@ -1193,7 +1193,7 @@ class AiReportEngineTest {
             today = today
         ).first
 
-        assertTrue(prompt.contains("- Average over 8 weeks: 4.0 sessions/week ? 3.0 rest days/week"))
+        assertTrue(prompt.contains("- Average over 8 weeks: 4.0 sessions/week – 3.0 rest days/week"))
     }
 
     @Test
@@ -1221,17 +1221,17 @@ class AiReportEngineTest {
 
         val workouts = listOf(
             workoutOn(1L, d1, listOf(
-                SetInput(id = 1L, plannedExerciseId = 10L, setNumber = 1, reps = 5, rpe = 8f, weight = 100.0, isCompleted = true),
-                SetInput(id = 2L, plannedExerciseId = 10L, setNumber = 2, reps = 5, rpe = null, weight = 100.0, isCompleted = true)
+                SetInput(id = 1L, plannedExerciseId = 10L, setNumber = 1, reps = 5, rpe = 8f, weight = 100.0, isCompleted = true, volume = 500.0, estimated1RM = 116.7),
+                SetInput(id = 2L, plannedExerciseId = 10L, setNumber = 2, reps = 5, rpe = null, weight = 100.0, isCompleted = true, volume = 500.0, estimated1RM = 116.7)
             )),
             workoutOn(2L, d2, listOf(
-                SetInput(id = 3L, plannedExerciseId = 20L, setNumber = 1, reps = 5, rpe = null, weight = 100.0, isCompleted = true)
+                SetInput(id = 3L, plannedExerciseId = 20L, setNumber = 1, reps = 5, rpe = null, weight = 100.0, isCompleted = true, volume = 500.0, estimated1RM = 116.7)
             )),
             workoutOn(3L, d3, listOf(
-                SetInput(id = 4L, plannedExerciseId = 30L, setNumber = 1, reps = 5, rpe = 8f, weight = 105.0, isCompleted = true)
+                SetInput(id = 4L, plannedExerciseId = 30L, setNumber = 1, reps = 5, rpe = 8f, weight = 105.0, isCompleted = true, volume = 525.0, estimated1RM = 122.5)
             )),
             workoutOn(4L, d4, listOf(
-                SetInput(id = 5L, plannedExerciseId = 40L, setNumber = 1, reps = 5, rpe = 8f, weight = 105.0, isCompleted = true)
+                SetInput(id = 5L, plannedExerciseId = 40L, setNumber = 1, reps = 5, rpe = 8f, weight = 105.0, isCompleted = true, volume = 525.0, estimated1RM = 122.5)
             ))
         )
 

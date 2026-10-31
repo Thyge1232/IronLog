@@ -77,7 +77,7 @@ fun DateStrip(
     val haptic = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
     var totalDragX by remember { mutableFloatStateOf(0f) }
-    val swipeThreshold = with(LocalDensity.current) { 40.dp.toPx() }
+    val swipeThreshold = with(LocalDensity.current) { 24.dp.toPx() }
 
     Column(
         modifier = modifier

@@ -197,7 +197,7 @@ class AiPatchValidatorTest {
 
     @Test
     fun validate_adjustSets_whenSetsAreLockedByBlockDefault_isRejected() {
-        val lockedSlot = slotBench.copy(progressionPreset = "BLOCK_DEFAULT")
+        val lockedSlot = slotBench.copy(progressionPreset = "BLOCK_DEFAULT", progressionStrategyJson = """{"type":"RpeAuto","targetRpe":8.0,"targetReps":8,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}""")
         val lockedContext = context.copy(
             exerciseSlots = listOf(lockedSlot, slotJm, slotSquat, slotBenchDay2)
         )

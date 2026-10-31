@@ -353,7 +353,7 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.getExercisesWithSetsDirect(sourceWorkout.id) } returns emptyList()
         coEvery { workoutDao.getWorkoutByDate(targetDate) } returns
             PlannedWorkout(id = 77L, scheduledDate = targetDate, programId = 1L, dayId = 10L, dayType = null)
-        coEvery { workoutDao.getExercisesForWorkoutDirect(77L) } returns listOf(sourceExercise)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(77L) } returns listOf(plannedExercise())
 
         val result = repository.copyFullWorkout(sourceDate, targetDate, forceOverwrite = false)
 
@@ -368,7 +368,7 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.getExercisesWithSetsDirect(sourceWorkout.id) } returns emptyList()
         coEvery { workoutDao.getWorkoutByDate(targetDate) } returns
             PlannedWorkout(id = 77L, scheduledDate = targetDate, programId = 1L, dayId = 10L, dayType = null)
-        coEvery { workoutDao.getExercisesForWorkoutDirect(77L) } returns listOf(sourceExercise)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(77L) } returns listOf(plannedExercise())
         coEvery { workoutDao.deleteWorkoutCascade(77L) } just Runs
         coEvery { workoutDao.insertPlannedWorkout(any()) } returns 500L
         coEvery { workoutDao.copyWorkoutTransaction(any(), any(), any()) } just Runs

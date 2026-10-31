@@ -280,6 +280,7 @@ fun ExerciseLibraryRow(
                     contentDescription = "Favorite",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
+                        // design-rules:allow GRID-4dp — R8:UI-008 optical baseline alignment with first title line
                         .padding(top = 2.dp)
                         .size(FavoriteStarSize)
                 )
@@ -323,6 +324,7 @@ private fun SelectableRowTitle(
                 contentDescription = "Favorite",
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
+                    // design-rules:allow GRID-4dp — R8:UI-008 optical baseline alignment with first title line
                     .padding(top = 2.dp)
                     .size(FavoriteStarSize)
             )
@@ -371,6 +373,7 @@ private fun GroupedSelectableRow(
     ) {
         Column(
             modifier = Modifier.weight(1f),
+            // design-rules:allow GRID-4dp — matches IronLogRow internal title-to-subtitle gap (2dp)
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             title()
@@ -447,6 +450,7 @@ private fun FlatVariantGroupRow(
                     contentDescription = "Favorite",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
+                        // design-rules:allow GRID-4dp — R8:UI-008 optical baseline alignment with first title line
                         .padding(top = 2.dp)
                         .size(FavoriteStarSize)
                 )

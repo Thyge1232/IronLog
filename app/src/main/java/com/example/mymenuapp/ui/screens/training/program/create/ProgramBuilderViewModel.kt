@@ -209,7 +209,9 @@ class ProgramBuilderViewModel @Inject constructor(
                 _uiState.map {
                     Triple(it.blockType to it.weekInBlock, it.days.size, it.restDaysPerRotation)
                 }.distinctUntilChanged()
-            ) { baselines, hidden, ((blockType, weekInBlock), daysCount, restDaysPerRotation) ->
+            ) { baselines, hidden, configTriple ->
+                val (blockAndWeek, daysCount, restDaysPerRotation) = configTriple
+                val (blockType, weekInBlock) = blockAndWeek
                 val restDays = if (restDaysPerRotation >= 0) restDaysPerRotation else 0
                 val totalDays = daysCount + restDays
                 val rotationDays = if (totalDays > 0) totalDays else 7

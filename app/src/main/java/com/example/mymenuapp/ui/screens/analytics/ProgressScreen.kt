@@ -470,7 +470,9 @@ private fun KeyLiftsCard(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shape = PillShape
                             )
+                            // design-rules:allow GRID-4dp — segmented pill inner track inset (2dp)
                             .padding(2.dp),
+                        // design-rules:allow GRID-4dp — segmented pill inner option gap (2dp)
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

@@ -9,13 +9,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class ExerciseRepository(
+class ExerciseRepository @Inject constructor(
     private val exerciseDao: ExerciseDao,
     private val db: AppDatabase?
 ) {
-    @Inject
-    constructor(exerciseDao: ExerciseDao, db: AppDatabase) : this(exerciseDao, db as AppDatabase?)
-
     constructor(exerciseDao: ExerciseDao) : this(exerciseDao, null)
 
     suspend fun getAllExercisesWithPerformance(): List<ExerciseDao.ExerciseWithMeta> {

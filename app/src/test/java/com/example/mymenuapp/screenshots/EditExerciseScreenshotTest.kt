@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.EquipmentType
 import com.example.mymenuapp.data.models.MuscleGroup
@@ -212,6 +213,7 @@ class EditExerciseScreenshotTest {
 
         compose.onNodeWithText("Hammer Strength").performClick()
 
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction())[1].performScrollToNode(androidx.compose.ui.test.hasText("Cybex"))
         compose.onNodeWithText("Cybex").assertExists()
     }
 }

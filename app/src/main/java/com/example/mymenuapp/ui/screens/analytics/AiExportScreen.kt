@@ -560,7 +560,7 @@ private fun PromptExportBar(
                 .fillMaxWidth()
                 .then(if (appBarPadding > 0.dp) Modifier else Modifier.navigationBarsPadding())
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

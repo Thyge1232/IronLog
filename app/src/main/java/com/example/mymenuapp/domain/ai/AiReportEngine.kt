@@ -101,7 +101,7 @@ class AiReportEngine @Inject constructor(
         isPrescription: Boolean,
     ): String {
         val strategy = parseStrategy(progressionStrategyJson)
-        val preset = ProgressionPreset.fromStored(progressionPreset)
+        val preset = progressionPreset?.takeIf { it.isNotBlank() }?.let(ProgressionPreset::fromStored)
         val parts = mutableListOf<String>()
         if (ProgressionEngine.isMainLift(preset, strategy)) parts += "main lift"
         if (strategy != null && ProgressionEngine.producesBackoffs(strategy)) {

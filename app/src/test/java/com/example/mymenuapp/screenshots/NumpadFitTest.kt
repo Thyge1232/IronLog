@@ -231,7 +231,7 @@ class NumpadFitTest {
             }
         }
         if (openNumpad) {
-            compose.onNodeWithContentDescription("Edit weight, currently 150").performClick()
+            compose.onNodeWithContentDescription("Edit weight, currently 150", substring = true).performClick()
             compose.waitForIdle()
         }
     }
@@ -338,7 +338,7 @@ class NumpadFitTest {
             }
         }
         if (openNumpad) {
-            compose.onNodeWithContentDescription("Edit weight, currently 150").performClick()
+            compose.onNodeWithContentDescription("Edit weight, currently 150", substring = true).performClick()
         }
         compose.waitForIdle()
     }
@@ -383,7 +383,7 @@ class NumpadFitTest {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val numpad = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot()
         val thirdWeightCell = compose
-            .onNodeWithContentDescription("Edit weight, currently 150")
+            .onNodeWithContentDescription("Edit weight, currently 150", substring = true)
             .getUnclippedBoundsInRoot()
         val cellInset = (SetRowHeight - (thirdWeightCell.bottom - thirdWeightCell.top)) / 2
         val rowTop = thirdWeightCell.top - cellInset
@@ -419,7 +419,7 @@ class NumpadFitTest {
         val content = compose.onNodeWithTag("contentArea").getUnclippedBoundsInRoot()
         val numpad = compose.onNodeWithTag("numpad").getUnclippedBoundsInRoot()
         val cell = compose
-            .onNodeWithContentDescription("Edit weight, currently 150")
+            .onNodeWithContentDescription("Edit weight, currently 150", substring = true)
             .getUnclippedBoundsInRoot()
         val cellInset = (SetRowHeight - (cell.bottom - cell.top)) / 2
         val rowTop = cell.top - cellInset

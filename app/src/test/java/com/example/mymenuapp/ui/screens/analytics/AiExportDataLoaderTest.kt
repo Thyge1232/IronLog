@@ -440,8 +440,12 @@ class AiExportDataLoaderTest {
             slot = dpSlot,
             planned = null,
             periodization = com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization(
+                programId = 1L,
+                programName = program.name,
                 blockType = com.example.mymenuapp.domain.BlockType.ACCUMULATION,
-                weekInBlock = 1
+                weekInBlock = 1,
+                currentWeek = 1,
+                progressionScheme = String()
             ),
             jsonParser = Json { ignoreUnknownKeys = true }
         )

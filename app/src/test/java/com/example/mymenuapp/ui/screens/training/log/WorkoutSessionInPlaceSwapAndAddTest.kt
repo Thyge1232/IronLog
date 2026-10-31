@@ -33,8 +33,12 @@ class WorkoutSessionInPlaceSwapAndAddTest {
     private val loggingRepository = mockk<LoggingRepository>(relaxed = true)
     private val exerciseRepository = mockk<ExerciseRepository>(relaxed = true)
     private val trainingProgramRepository = mockk<TrainingProgramRepository>(relaxed = true)
-    private val pageLoader = mockk<WorkoutPageLoader>(relaxed = true)
-    private val pages = mockk<WorkoutSessionPages>(relaxed = true)
+    private val pageLoader = mockk<WorkoutPageLoader>(relaxed = true) {
+        io.mockk.every { caches } returns PageSupportCaches()
+    }
+    private val pages = mockk<WorkoutSessionPages>(relaxed = true) {
+        io.mockk.every { getCurrentVisibleDates() } returns emptySet()
+    }
 
     private val date = LocalDate.of(2026, 10, 31)
 
@@ -46,7 +50,7 @@ class WorkoutSessionInPlaceSwapAndAddTest {
                 pageCache = persistentMapOf(
                     date to WorkoutPageState(
                         date = date,
-                        workout = PlannedWorkout(id = 1L, scheduledDate = date, programId = 0L, dayId = 0L)
+                        workout = PlannedWorkout(id = 1L, scheduledDate = date, programId = 0L, dayId = 0L, dayType = null)
                     )
                 )
             )
@@ -56,7 +60,7 @@ class WorkoutSessionInPlaceSwapAndAddTest {
         coEvery { loggingRepository.createBlankSession(date) } returns 1L
         coEvery { loggingRepository.getExercisesHistory(listOf(exId), date) } returns mapOf(
             exId to listOf(
-                SetInput(id = 101L, plannedExerciseId = 1L, setNumber = 1, weight = 100.0, reps = 5, rpe = 8f, isCompleted = true)
+                SetInput(id = 101L, plannedExerciseId = 1L, setNumber = 1, weight = 100.0, reps = 5, rpe = 8f, isCompleted = true, volume = 500.0, estimated1RM = 116.7)
             )
         )
         coEvery { loggingRepository.getPersonalRecordsForExercises(listOf(exId), excludeWorkoutId = 1L) } returns mapOf(
@@ -111,7 +115,7 @@ class WorkoutSessionInPlaceSwapAndAddTest {
             ),
             template = Exercise(id = originalTemplateId, name = "Squat"),
             sets = persistentListOf(
-                SetInput(id = 1L, plannedExerciseId = plannedExId, setNumber = 1, reps = 8, rpe = 8f)
+                SetInput(id = 1L, plannedExerciseId = plannedExId, setNumber = 1, reps = 8, rpe = 8f, weight = 0.0, volume = 0.0, estimated1RM = 0.0)
             )
         )
         val state = MutableStateFlow(
@@ -119,7 +123,7 @@ class WorkoutSessionInPlaceSwapAndAddTest {
                 pageCache = persistentMapOf(
                     date to WorkoutPageState(
                         date = date,
-                        workout = PlannedWorkout(id = 1L, scheduledDate = date, programId = 0L, dayId = 0L),
+                        workout = PlannedWorkout(id = 1L, scheduledDate = date, programId = 0L, dayId = 0L, dayType = null),
                         exercises = persistentListOf(existingEx)
                     )
                 )
@@ -163,6 +167,6 @@ class WorkoutSessionInPlaceSwapAndAddTest {
         exercises.undoSwap(payload!!)
 
         coVerify(exactly = 1) { loggingRepository.swapExerciseInWorkout(plannedExId, originalTemplateId) }
-        coVerify(exactly = 1) { pages.invalidateCache(date) }
+        io.mockk.verify(exactly = 1) { pages.invalidateCache(date, any()) }
     }
 }

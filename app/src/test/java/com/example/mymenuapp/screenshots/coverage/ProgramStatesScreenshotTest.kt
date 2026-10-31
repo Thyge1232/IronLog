@@ -207,7 +207,7 @@ class ProgramStatesScreenshotTest {
         interact = {
             compose.onNodeWithContentDescription(
                 "More options for Push Pull Legs Hypertrophy"
-            ).performClick()
+            ).performSemanticsAction(SemanticsActions.OnClick)
         },
         content = populatedList()
     )

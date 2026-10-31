@@ -497,9 +497,9 @@ fun SwipeAdjustCell(
                 role = Role.Button
                 val prefix = if (setNumber != null) "Set $setNumber, " else ""
                 contentDescription = when (adjustType) {
-                    AdjustType.WEIGHT -> "${prefix}edit weight, currently $displayText"
-                    AdjustType.REPS -> "${prefix}edit reps, currently $displayText"
-                    AdjustType.RPE -> "${prefix}edit RPE, currently $displayText"
+                    AdjustType.WEIGHT -> "${prefix}Edit weight, currently $displayText"
+                    AdjustType.REPS -> "${prefix}Edit reps, currently $displayText"
+                    AdjustType.RPE -> "${prefix}Edit RPE, currently $displayText"
                 }
             }
             .pointerInput(isCompleted, isReadOnly) {
