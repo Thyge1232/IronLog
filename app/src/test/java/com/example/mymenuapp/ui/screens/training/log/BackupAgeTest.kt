@@ -70,4 +70,11 @@ class BackupAgeTest {
         assertEquals("Last backup 30 days ago · overdue", backupAgeMessage(now - 30 * day, now))
         assertEquals("Last backup 90 days ago · critical", backupAgeMessage(now - 90 * day, now))
     }
+
+    // R7:LOGIC-016
+    @Test
+    fun `only a backup from today says today`() {
+        assertEquals("Last backup today", backupAgeMessage(now - 3_600_000L, now))
+        assertEquals("Last backup 1 day ago · ok", backupAgeMessage(now - day, now))
+    }
 }

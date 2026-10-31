@@ -76,6 +76,7 @@ class WorkoutCalendarRestoreTest {
         every { viewModel.notesSaved } returns emptyFlow<String>()
         every { viewModel.dbSyncError } returns emptyFlow<String>()
         every { viewModel.setDeletedEvent } returns emptyFlow<SetUndoPayload>()
+        every { viewModel.exerciseDeletedEvent } returns emptyFlow<DeletedExerciseInfo>()
         every { viewModel.scrollToToday } returns MutableSharedFlow<Unit>()
         every { viewModel.setCurrentPageDate(any()) } answers {
             settledDates += firstArg<LocalDate>()

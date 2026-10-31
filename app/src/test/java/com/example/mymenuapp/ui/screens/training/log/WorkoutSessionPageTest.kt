@@ -685,6 +685,41 @@ class WorkoutSessionPageTest {
         coVerify(exactly = 0) { userPrefsRepository.setRestTimerSeconds(any()) }
     }
 
+    // R7:LOGIC-001: the next automatic rest must use the global default, not the previous
+    // exercise's own length, and must not persist either.
+    @Test
+    fun `an exercise's own rest does not become the default for the next exercise`() {
+        every { userPrefsRepository.getExerciseRestSeconds(10L) } returns flowOf(90)
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        plannedId = 100L, templateId = 10L, name = "Bench Press",
+                        sets = listOf(testSet(id = 1000L, plannedExerciseId = 100L))
+                    ),
+                    testExercise(
+                        plannedId = 200L, templateId = 20L, name = "Incline Press",
+                        sets = listOf(testSet(id = 2000L, plannedExerciseId = 200L))
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.toggleSetCompleted(1000L, isCompleted = true, date = day)
+        settle()
+        viewModel.toggleSetCompleted(2000L, isCompleted = true, date = day)
+        settle()
+
+        verify { timerManager.startTimer(90) }
+        verify { timerManager.startTimer(180) }
+        coVerify(exactly = 0) { userPrefsRepository.setRestTimerSeconds(any()) }
+        assertEquals(180, viewModel.state.value.restTimerDuration)
+    }
+
     @Test
     fun `un-completing a set does not start a rest timer`() {
         observePages()
