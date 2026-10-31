@@ -5,7 +5,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | ID | dom | fil:linje | rettelse | str | dublet | R5R6 | måling |
 |---|---|---|---|---|---|---|---|
 | R7:UI-004 [LUKKET 2026-10-31 — 44df2ecd] | sandt nu | `MuscleTargetEditorSheet.kt:226-303` | 2-linjers række ved ≥1.3x | M | | R6:UI-006a | n |
-| R7:UI-005 | ejerkonflikt #100 (AUTO, kræver ejer-review) | `ProgramBuilderDayTabs.kt:149-153` | ingen / ejerspørgsmål | – | | R6:UI-007a | n |
+| R7:UI-005 [LUKKET 2026-10-31 — ejer #106: fuld chip bevares] | ejerkonflikt #100/#106 | `ProgramBuilderDayTabs.kt:149-153` | ingen (bevaret jf. #106) | – | | R6:UI-007a | n |
 | R7:UI-008 [LUKKET 2026-10-31 — ea9afb21] | sandt nu | `ExerciseLibraryList.kt:172-180`, `GroupedCardItem.kt:67-83` | ingen indre boks; FontWeight(650) i selectionMode | M | | R6:DS-002c | n |
 | R7:UI-009 [LUKKET 2026-10-31 — ea9afb21] | sandt nu | `QuickExercisePickerSheet.kt:348-384` | spacedBy(12.dp) | S | | R5:UX-015 | n |
 | R7:UI-010 [LUKKET 2026-10-31 — 44df2ecd] | sandt nu | `TrainingProgramListScreen.kt:458-503` | statuspille top-aligned | S | | R6:UI-004b | n |
@@ -42,6 +42,6 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R8:A11Y-006 [LUKKET 2026-10-31 — ea36e343] | sandt nu | `AiExportExercisePickerSheet.kt:107-127` | enabled i stedet for alpha | S | | | n |
 | R8:A11Y-007 [LUKKET 2026-10-31 — 0776ff0b] | sandt nu | `ProgressScreen.kt:500,616,643,815` | heightIn/widthIn + TextAutoSize | M | K3:BUG-09 (del) | | n |
 | R8:A11Y-008 | falsk præmis | `EditExerciseScreen.kt:273-304` | ingen | – | | | n |
-| R8:UX-002 | ejerkonflikt #100 (AUTO, kræver ejer-review) | `ProgramBuilderDayTabs.kt:149-153` | = R7:UI-005 | – | R7:UI-005 | R6:UI-007a | n |
+| R8:UX-002 [LUKKET 2026-10-31 — ejer #106: fuld chip bevares] | ejerkonflikt #100/#106 | `ProgramBuilderDayTabs.kt:149-153` | = R7:UI-005 | – | R7:UI-005 | R6:UI-007a | n |
 | R8:UX-003 [LUKKET 2026-10-31 — 67e3a178] | sandt nu | `ProgramBuilderExerciseCard.kt:205,637` | maxLines 2; \u00A0 | S | | R6:UI-009b | n |
 | R8:UX-008 [LUKKET 2026-10-31 — ea9afb21] | sandt nu | `EditExerciseScreen.kt:87,371-374,485-514` | LazyColumn BrandSelector; ingen haptik pr. tast; Cybex | M | R7:LOGIC-012 (del 3) | | n |
