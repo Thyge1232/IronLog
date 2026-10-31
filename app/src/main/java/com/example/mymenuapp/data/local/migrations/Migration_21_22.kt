@@ -49,11 +49,13 @@ val MIGRATION_21_22 = object : Migration(21, 22) {
             FROM program_templates
         """)
 
+        val oldSeq = sequenceOf(db, "program_templates")
         db.execSQL("DROP TABLE program_templates")
 
         db.execSQL("""
             ALTER TABLE program_templates_new
             RENAME TO program_templates
         """)
+        restoreSequence(db, "program_templates", oldSeq)
     }
 }

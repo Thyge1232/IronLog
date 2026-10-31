@@ -170,8 +170,12 @@ class ProgramRepositoryTest {
         val repsChanged = ExerciseSlot(id = 11L, workoutDayId = 4L, exerciseId = 1L, orderIndex = 0, targetReps = 8)
         val repsSame = ExerciseSlot(id = 12L, workoutDayId = 4L, exerciseId = 2L, orderIndex = 1, targetReps = 10)
         coEvery { programDao.getProgramById(5L) } returns ProgramTemplate(id = 5L, name = "P")
-        coEvery { programDao.getDaysForProgramSync(5L) } returns listOf(WorkoutDayTemplate(id = 4L, programId = 5L, name = "Push", orderIndex = 0))
-        coEvery { programDao.getSlotsForDaySync(4L) } returns listOf(repsChanged, repsSame)
+        coEvery { programDao.getDaysWithSlotsForProgramSync(5L) } returns listOf(
+            ProgramDao.WorkoutDayWithSlots(
+                WorkoutDayTemplate(id = 4L, programId = 5L, name = "Push", orderIndex = 0),
+                listOf(repsChanged, repsSame)
+            )
+        )
         coEvery { programDao.updateFullProgram(any(), any()) } returns listOf(4L to listOf(11L, 12L))
 
         repository.saveFullProgram(

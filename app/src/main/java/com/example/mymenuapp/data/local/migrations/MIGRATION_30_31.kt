@@ -3,11 +3,8 @@ package com.example.mymenuapp.data.local.migrations
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-// #1: sessionFatigueRating INTEGER -> REAL so the post-session RPE survey can store
-// honest 0.5 steps (an Int column would force rounding = a lie about recovery data).
-// SQLite cannot change a column type in place, so this is the standard 12-step table
-// rebuild. CAST preserves every existing row exactly (small integer values map to REAL
-// with no precision loss; NULL stays NULL). Column list mirrors PlannedWorkout 1:1.
+// sessionFatigueRating INTEGER -> REAL so post-session survey can store 0.5 steps (#1).
+// Standard table rebuild; CAST preserves every existing row.
 val MIGRATION_30_31 = object : Migration(30, 31) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -42,8 +39,10 @@ val MIGRATION_30_31 = object : Migration(30, 31) {
             FROM `planned_workouts`
             """.trimIndent()
         )
+        val oldSeq = sequenceOf(db, "planned_workouts")
         db.execSQL("DROP TABLE `planned_workouts`")
         db.execSQL("ALTER TABLE `planned_workouts_new` RENAME TO `planned_workouts`")
+        restoreSequence(db, "planned_workouts", oldSeq)
         db.execSQL(
             """
             CREATE INDEX IF NOT EXISTS `idx_pw_date_completed`

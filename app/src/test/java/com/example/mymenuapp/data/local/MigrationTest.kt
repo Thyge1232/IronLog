@@ -10,6 +10,7 @@ import com.example.mymenuapp.data.local.migrations.MIGRATION_27_28
 import com.example.mymenuapp.data.local.migrations.MIGRATION_28_29
 import com.example.mymenuapp.data.local.migrations.MIGRATION_40_41
 import com.example.mymenuapp.data.local.migrations.MIGRATION_41_42
+import com.example.mymenuapp.data.local.migrations.MIGRATION_42_43
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
@@ -27,7 +28,7 @@ class MigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test"
-        const val CURRENT_VERSION = 42
+        const val CURRENT_VERSION = 43
     }
 
     @get:Rule
@@ -144,6 +145,7 @@ class MigrationTest {
             db.execSQL(
                 "UPDATE set_inputs SET note = 'felt heavy', painLevel = 3, painLocation = 'left shoulder' WHERE id = 1"
             )
+            db.execSQL("UPDATE sqlite_sequence SET seq = 42 WHERE name = 'set_inputs'")
         }
 
         val migrated = helper.runMigrationsAndValidate(
@@ -161,6 +163,7 @@ class MigrationTest {
         assertTrue("note survived the drop", "note" !in columns)
         assertTrue("painLevel survived the drop", "painLevel" !in columns)
         assertTrue("painLocation survived the drop", "painLocation" !in columns)
+        assertEquals("set_inputs id counter", 42, migrated.sequenceOf("set_inputs"))
 
         migrated.close()
     }
@@ -443,6 +446,25 @@ class MigrationTest {
             assertTrue("no backfill expected", c.isNull(1))
         }
         db.close()
+    }
+
+    /** 42 -> 43 opretter tre indeks og dropper forældreløs exercise_equivalence. */
+    @Test
+    fun migratingFrom42To43CreatesIndicesAndDropsExerciseEquivalence() {
+        helper.createDatabase(TEST_DB, 42).use { db ->
+            db.execSQL("CREATE TABLE IF NOT EXISTS exercise_equivalence (id INTEGER PRIMARY KEY)")
+        }
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB, 43, true, MIGRATION_42_43
+        )
+
+        val tables = mutableSetOf<String>()
+        migrated.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { c ->
+            while (c.moveToNext()) tables += c.getString(0)
+        }
+        assertTrue("exercise_equivalence survived 42 -> 43", "exercise_equivalence" !in tables)
+        migrated.close()
     }
 
     private fun SupportSQLiteDatabase.columnsOf(table: String): Set<String> {
