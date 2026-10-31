@@ -196,6 +196,55 @@ class AiPatchValidatorTest {
     }
 
     @Test
+    fun validate_adjustSets_whenSetsAreLockedByBlockDefault_isRejected() {
+        val lockedSlot = slotBench.copy(progressionPreset = "BLOCK_DEFAULT")
+        val lockedContext = context.copy(
+            exerciseSlots = listOf(lockedSlot, slotJm, slotSquat, slotBenchDay2)
+        )
+        val patchRaw = AiPatchRaw(
+            summary = "Adjust locked bench sets",
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_SETS",
+                    exercise = "Bench Press",
+                    day = "Day 1 - Upper",
+                    targetSets = 4
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, lockedContext)
+        assertEquals(0, result.actions.size)
+        assertEquals(1, result.unresolvableErrors.size)
+        assertTrue(result.unresolvableErrors[0].contains("sets are locked by the back-off strategy"))
+    }
+
+    @Test
+    fun validate_adjustSets_whenSetsAreLockedByBackoffStrategy_isRejected() {
+        val strategyWithBackoffs = """{"type":"RpeAuto","targetRpe":8.0,"targetReps":8,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}"""
+        val lockedSlot = slotBench.copy(progressionStrategyJson = strategyWithBackoffs)
+        val lockedContext = context.copy(
+            exerciseSlots = listOf(lockedSlot, slotJm, slotSquat, slotBenchDay2)
+        )
+        val patchRaw = AiPatchRaw(
+            summary = "Adjust locked bench sets",
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_SETS",
+                    exercise = "Bench Press",
+                    day = "Day 1 - Upper",
+                    targetSets = 4
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, lockedContext)
+        assertEquals(0, result.actions.size)
+        assertEquals(1, result.unresolvableErrors.size)
+        assertTrue(result.unresolvableErrors[0].contains("sets are locked by the back-off strategy"))
+    }
+
+    @Test
     fun validate_adjustTargetWithDayButNoSlot_recordsError() {
         val patchRaw = AiPatchRaw(
             summary = "Squat on upper day",
