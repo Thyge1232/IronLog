@@ -100,7 +100,7 @@ internal class WorkoutSessionObservers(
                         Log.e(TAG, "DB action failed, triggering rollback", e)
                         dbSyncError.trySend("Failed to save changes")
                         withContext(mainDispatcher) {
-                            state.value.pageCache.keys.toList().forEach { date ->
+                            pages.getCurrentVisibleDates().forEach { date ->
                                 pages.invalidateCache(date)
                             }
                         }
@@ -266,7 +266,8 @@ internal class WorkoutSessionObservers(
                                 trainingDays = days.count { !it.isRestDay },
                                 restDaysPerRotation = program.restDaysPerRotation,
                                 restDaysInList = days.count { it.isRestDay },
-                                date = pageDate
+                                date = pageDate,
+                                today = today()
                             )
                         }.distinctUntilChanged().flatMapLatest { window ->
                             rotationWindow.value = window
@@ -332,7 +333,9 @@ internal class WorkoutSessionObservers(
                     }
                     .sortedBy { it.muscleGroup.ordinal }
                     .toImmutableList()
-            }.collect { filteredVolumes -> muscleVolumes.value = filteredVolumes }
+            }.flowOn(defaultDispatcher).collect { filteredVolumes ->
+                muscleVolumes.value = filteredVolumes
+            }
         }
 
         scope.launch {
@@ -403,7 +406,7 @@ internal class WorkoutSessionObservers(
                                     ?.restDaysPerRotation ?: -1,
                                 restDaysInList = days.count { day -> day.isRestDay },
                                 date = today,
-                                today = today
+                                today = today()
                             )
                             val done = sessions.count { session ->
                                 session.date >= window.start && session.date <= window.end

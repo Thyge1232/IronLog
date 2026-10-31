@@ -56,7 +56,7 @@ internal fun WorkoutSessionState.withOptimisticSetUpdate(
             if (updatedSet != null && strategy != null && strategy.backoffSetCount > 0) {
                 val metrics = ProgressionEngine.calculatePreviewBackoffs(
                     updatedSet.weight,
-                    updatedSet.rpe ?: strategy.targetRpe,
+                    strategy.targetRpe,
                     strategy,
                 )
                 buildPreviewSetInputs(

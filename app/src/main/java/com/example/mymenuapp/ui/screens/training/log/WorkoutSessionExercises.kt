@@ -354,6 +354,7 @@ internal class WorkoutSessionExercises(
                 if (swap.newPlannedExerciseId != null) {
                     // Logged sets stay on the old row; the new lift is a new row, so reload the page.
                     caches.putTemplate(newTemplateId, newTemplate)
+                    caches.clearPersonalRecords()
                     pages.invalidateCache(date)
                     swapUndoEvent.trySend(
                         SwapUndoPayload(
@@ -363,6 +364,21 @@ internal class WorkoutSessionExercises(
                     )
                     return@launch
                 }
+
+                // The new lift has its own history and record; the old row's cache would be wrong.
+                val workoutId = state.value.pageCache[date]?.workout?.id
+                caches.clearPersonalRecords()
+                val history = withContext(ioDispatcher) {
+                    loggingRepository.getExercisesHistory(listOf(newTemplateId), date)[newTemplateId]
+                        .orEmpty()
+                }
+                val historicalBest = workoutId?.let { id ->
+                    withContext(ioDispatcher) {
+                        loggingRepository.getPersonalRecordsForExercises(
+                            listOf(newTemplateId), excludeWorkoutId = id
+                        )[newTemplateId]
+                    }
+                } ?: 0.0
 
                 state.update { s ->
                     val page = s.pageCache[date] ?: return@update s
@@ -395,10 +411,11 @@ internal class WorkoutSessionExercises(
                                     consecutiveFailures = 0
                                 ),
                                 sets = swappedSets,
+                                history = history.toImmutableList(),
                                 targetDisplay = null,
                                 suggestedWeight = null,
                                 isPrInSession = false,
-                                historicalBest1RM = 0.0
+                                historicalBest1RM = historicalBest
                             )
                         } else ex
                     }
