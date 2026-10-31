@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +49,8 @@ import com.example.mymenuapp.ui.components.IronLogSecondaryButton
 import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.theme.ActionShape
+import com.example.mymenuapp.ui.theme.ControlBorderStroke
+import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
@@ -133,57 +138,51 @@ internal fun RestTimerBar(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
         ) {
-            if (stackActions) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                if (stackActions) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TimerReadout(timeText = timeText)
-                        RestTimerProgress(
-                            progress = elapsed,
-                            modifier = Modifier.weight(1f)
+                        RestTimerActions(
+                            selectedText = selectedText,
+                            selectedDuration = selectedDuration,
+                            onPresetSelected = onPresetSelected,
+                            onAdd30 = addThirty,
+                            onSkip = onSkip,
+                            modifier = Modifier.fillMaxWidth(),
+                            arrangement = Arrangement.spacedBy(4.dp, Alignment.End)
                         )
                     }
-                    RestTimerActions(
-                        selectedText = selectedText,
-                        selectedDuration = selectedDuration,
-                        onPresetSelected = onPresetSelected,
-                        onAdd30 = addThirty,
-                        onSkip = onSkip,
-                        modifier = Modifier.fillMaxWidth(),
-                        arrangement = Arrangement.spacedBy(4.dp, Alignment.End)
-                    )
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(start = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        TimerReadout(timeText = timeText)
+                        RestTimerActions(
+                            selectedText = selectedText,
+                            selectedDuration = selectedDuration,
+                            onPresetSelected = onPresetSelected,
+                            onAdd30 = addThirty,
+                            onSkip = onSkip
+                        )
+                    }
                 }
-            } else {
-                Row(
+                RestTimerProgress(
+                    progress = elapsed,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .padding(start = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    TimerReadout(timeText = timeText)
-                    RestTimerProgress(
-                        progress = elapsed,
-                        modifier = Modifier.weight(1f)
-                    )
-                    RestTimerActions(
-                        selectedText = selectedText,
-                        selectedDuration = selectedDuration,
-                        onPresetSelected = onPresetSelected,
-                        onAdd30 = addThirty,
-                        onSkip = onSkip
-                    )
-                }
+                        .align(Alignment.BottomCenter)
+                )
             }
         }
     }
@@ -200,6 +199,8 @@ private fun TimerReadout(timeText: String) {
     )
 }
 
+private val TimerActionEndPadding = 6.dp
+
 @Composable
 private fun RestTimerActions(
     selectedText: String,
@@ -213,7 +214,11 @@ private fun RestTimerActions(
     val haptic = LocalHapticFeedback.current
     var presetMenuOpen by remember { mutableStateOf(false) }
 
-    Row(modifier = modifier, horizontalArrangement = arrangement) {
+    Row(
+        modifier = modifier.padding(end = TimerActionEndPadding, vertical = 4.dp),
+        horizontalArrangement = arrangement,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Box {
             RestTimerActionButton(
                 text = "$selectedText ▾",
@@ -280,20 +285,31 @@ private fun RestTimerActionButton(
     contentLabel: String? = null,
     onClick: () -> Unit
 ) {
-    IronLogSecondaryButton(
-        text = text,
+    Button(
         onClick = onClick,
         shape = shape,
-        height = PrimaryActionHeight,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            contentColor = MaterialTheme.colorScheme.primary
+        ),
+        border = ControlBorderStroke,
         contentPadding = PaddingValues(horizontal = horizontalPadding),
-        modifier = Modifier.semantics { contentLabel?.let { this.contentDescription = it } }
-    )
+        modifier = Modifier
+            .height(SecondaryActionHeight)
+            .semantics { contentLabel?.let { this.contentDescription = it } }
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight(650)
+        )
+    }
 }
 
 internal fun timerActionShape(roundStart: Boolean, roundEnd: Boolean): Shape {
     val clusterStart = ActionShape.topStart
-    // Pill radius at the cluster's outer end, so Skip sits flush with the pill instead of leaving a strip.
-    val pillEnd = TimerBarShape.topStart
+    // Harmonisk afrunding med 6dp padding mod TimerBarShape (32dp - 6dp = 26dp)
+    val pillEnd = CornerSize(26.dp)
     val inner = IronLogCompactShape.topStart
     return RoundedCornerShape(
         topStart = if (roundStart) clusterStart else inner,
@@ -306,28 +322,20 @@ internal fun timerActionShape(roundStart: Boolean, roundEnd: Boolean): Shape {
 @Composable
 private fun RestTimerProgress(progress: Float, modifier: Modifier = Modifier) {
     val used = MaterialTheme.colorScheme.primary
-    val remaining = MaterialTheme.colorScheme.outline
-    Canvas(modifier = modifier.height(8.dp)) {
-        val stroke = 4.dp.toPx()
-        val y = size.height / 2f
-        val start = stroke / 2f
-        val end = size.width - stroke / 2f
+    val remaining = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+    Canvas(modifier = modifier.height(3.dp)) {
+        val stroke = size.height
+        val y = stroke / 2f
+        val start = 0f
+        val end = size.width
         val fraction = progress.coerceIn(0f, 1f)
         val split = start + (end - start) * fraction
-        // 4dp gennembrud skiller brugt tid fra resten; inset > stroke/2, ellers lukker kapslerne hullet.
-        val inset = stroke / 2f + 2.dp.toPx()
         when {
-            fraction <= 0f -> drawLine(remaining, Offset(start, y), Offset(end, y), stroke, StrokeCap.Round)
-            fraction >= 1f -> drawLine(used, Offset(start, y), Offset(end, y), stroke, StrokeCap.Round)
+            fraction <= 0f -> drawLine(remaining, Offset(start, y), Offset(end, y), stroke)
+            fraction >= 1f -> drawLine(used, Offset(start, y), Offset(end, y), stroke)
             else -> {
-                val usedEnd = (split - inset).coerceAtLeast(start)
-                val restStart = (split + inset).coerceAtMost(end)
-                if (usedEnd > start) {
-                    drawLine(used, Offset(start, y), Offset(usedEnd, y), stroke, StrokeCap.Round)
-                }
-                if (restStart < end) {
-                    drawLine(remaining, Offset(restStart, y), Offset(end, y), stroke, StrokeCap.Round)
-                }
+                drawLine(used, Offset(start, y), Offset(split, y), stroke)
+                drawLine(remaining, Offset(split, y), Offset(end, y), stroke)
             }
         }
     }

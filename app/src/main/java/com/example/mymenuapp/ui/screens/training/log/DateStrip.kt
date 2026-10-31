@@ -3,7 +3,9 @@ package com.example.mymenuapp.ui.screens.training.log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +21,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,17 +68,46 @@ fun DateStrip(
     /** Forløbne dage med loggede sæt men uden afsluttet pas; tegnes som "partial" i stedet for X. */
     partialDates: Set<LocalDate> = emptySet(),
 ) {
-    val weekStart = selectedDate.with(DayOfWeek.MONDAY)
+    var displayedWeekOffset by rememberSaveable(selectedDate) { mutableIntStateOf(0) }
+    val displayedAnchorDate = remember(selectedDate, displayedWeekOffset) {
+        selectedDate.plusWeeks(displayedWeekOffset.toLong())
+    }
+    val weekStart = displayedAnchorDate.with(DayOfWeek.MONDAY)
     val weekDates = (0..6).map { weekStart.plusDays(it.toLong()) }
     val haptic = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
+    var totalDragX by remember { mutableFloatStateOf(0f) }
+    val swipeThreshold = with(LocalDensity.current) { 40.dp.toPx() }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(start = DateStripGutter, end = DateStripGutter, bottom = 8.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDragX = 0f },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            totalDragX += dragAmount
+                        },
+                        onDragEnd = {
+                            if (totalDragX < -swipeThreshold) {
+                                haptic.perform(TouchRole.TICK)
+                                displayedWeekOffset += 1
+                            } else if (totalDragX > swipeThreshold) {
+                                haptic.perform(TouchRole.TICK)
+                                displayedWeekOffset -= 1
+                            }
+                            totalDragX = 0f
+                        },
+                        onDragCancel = { totalDragX = 0f }
+                    )
+                }
+        ) {
             weekDates.forEach { date ->
                 val isSelected = date == selectedDate
                 val isToday = date == today
@@ -136,7 +174,7 @@ fun DateStrip(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(40.dp)
+                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
                                 .background(
                                     if (isSelected) scheme.secondaryContainer else Color.Transparent,
                                     CircleShape
@@ -146,11 +184,18 @@ fun DateStrip(
                                     else Modifier
                                 )
                         ) {
+                            val dayMax = MaterialTheme.typography.titleMedium.fontSize
                             Text(
                                 text = date.dayOfMonth.toString(),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight(650),
-                                color = if (isSelected) scheme.onSecondaryContainer else scheme.onSurface
+                                color = if (isSelected) scheme.onSecondaryContainer else scheme.onSurface,
+                                maxLines = 1,
+                                softWrap = false,
+                                autoSize = TextAutoSize.StepBased(
+                                    minFontSize = ironLogScaleIndependentFloor(11f, dayMax),
+                                    maxFontSize = dayMax
+                                )
                             )
                         }
                         Box(

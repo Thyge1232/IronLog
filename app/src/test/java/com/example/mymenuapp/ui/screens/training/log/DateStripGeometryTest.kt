@@ -9,6 +9,10 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import org.junit.Assert.assertEquals
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.DayLabel
@@ -92,5 +96,34 @@ class DateStripGeometryTest {
             hasContentDescription("Mon 26") and
                 SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "partial")
         ).assertExists()
+    }
+
+    @Test
+    fun `swiping horizontally scrolls the week without changing selectedDate`() {
+        var selected = today
+        compose.setContent {
+            IronLogTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    DateStrip(
+                        today = today,
+                        selectedDate = selected,
+                        dayLabels = emptyMap(),
+                        onDateSelected = { selected = it }
+                    )
+                }
+            }
+        }
+
+        compose.onNodeWithContentDescription("Wed 28, today").assertExists()
+
+        compose.onNodeWithContentDescription("Wed 28, today").performTouchInput {
+            swipeLeft()
+        }
+
+        compose.onNodeWithContentDescription("Wed 4").assertExists()
+        assertEquals(today, selected)
+
+        compose.onNodeWithContentDescription("Wed 4").performClick()
+        assertEquals(LocalDate.of(2026, 11, 4), selected)
     }
 }
