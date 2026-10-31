@@ -780,6 +780,7 @@ internal fun ExercisePrBadge(isPr: Boolean, modifier: Modifier = Modifier) {
     val scale = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(animate) {
         if (animate) {
+            scale.snapTo(0f)
             haptic.perform(TouchRole.PR)
             scale.animateTo(1f, CelebrationSpring)
         } else {
