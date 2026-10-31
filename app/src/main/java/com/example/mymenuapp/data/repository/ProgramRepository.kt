@@ -38,8 +38,8 @@ class ProgramRepository @Inject constructor(
             if (storedId != null) {
                 // createdAt is the list's sort key; a save must not reorder the program.
                 val stored = programDao.getProgramById(storedId) ?: return@withTransaction null
-                val oldReps = programDao.getDaysForProgramSync(storedId)
-                    .flatMap { programDao.getSlotsForDaySync(it.id) }
+                val oldReps = programDao.getDaysWithSlotsForProgramSync(storedId)
+                    .flatMap { it.slots }
                     .associate { it.id to it.targetReps }
                 val saved = programDao.updateFullProgram(
                     program.copy(createdAt = stored.createdAt),
@@ -100,8 +100,8 @@ class ProgramRepository @Inject constructor(
                 )
             )
             val config = blockType.weekConfig(weekInBlock)
-            programDao.getDaysForProgramSync(program.id).forEach { day ->
-                programDao.getSlotsForDaySync(day.id)
+            programDao.getDaysWithSlotsForProgramSync(program.id).forEach { (day, slots) ->
+                slots
                     .filter {
                         ProgressionPreset.fromStored(it.progressionPreset) ==
                             ProgressionPreset.BLOCK_DEFAULT

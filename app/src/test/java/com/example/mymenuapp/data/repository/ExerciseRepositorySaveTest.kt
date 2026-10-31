@@ -55,4 +55,16 @@ class ExerciseRepositorySaveTest {
         val newId = repo.insertOrUpdateExercise(Exercise(id = 0L, name = "Fresh", isCustom = true))
         assertEquals(null, repo.getExerciseById(newId)!!.notes)
     }
+
+    @Test
+    fun editorSaveWithDatabaseRunsInTransaction() = runTest {
+        val repoWithDb = ExerciseRepository(db.exerciseDao(), db)
+        val id = db.exerciseDao().insertExercise(
+            Exercise(name = "Squat", isCustom = true, notes = "Deep", isDeleted = false)
+        )
+        repoWithDb.insertOrUpdateExercise(Exercise(id = id, name = "Squat v2", isCustom = true))
+        val saved = repoWithDb.getExerciseById(id)!!
+        assertEquals("Squat v2", saved.name)
+        assertEquals("Deep", saved.notes)
+    }
 }

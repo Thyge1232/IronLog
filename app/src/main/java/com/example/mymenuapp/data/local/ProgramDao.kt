@@ -23,7 +23,7 @@ interface ProgramDao {
     @Query("SELECT * FROM program_templates WHERE isActive = 1 LIMIT 1")
     fun getActiveProgramFlow(): Flow<ProgramTemplate?>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertProgram(program: ProgramTemplate): Long
 
     @Query("UPDATE program_templates SET weekInBlock = :week WHERE id = :programId")
@@ -32,10 +32,10 @@ interface ProgramDao {
     @Query("UPDATE program_templates SET blockType = :blockType WHERE id = :programId")
     suspend fun updateProgramBlockType(programId: Long, blockType: String)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertWorkoutDay(day: WorkoutDayTemplate): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertWorkoutDays(days: List<WorkoutDayTemplate>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -130,6 +130,10 @@ interface ProgramDao {
     @Query("SELECT * FROM workout_day_templates WHERE programId = :programId ORDER BY orderIndex ASC")
     fun getDaysWithSlotsForProgram(programId: Long): Flow<List<WorkoutDayWithSlots>>
 
+    @Transaction
+    @Query("SELECT * FROM workout_day_templates WHERE programId = :programId ORDER BY orderIndex ASC")
+    suspend fun getDaysWithSlotsForProgramSync(programId: Long): List<WorkoutDayWithSlots>
+
     data class ProgramWithCount(
         @Embedded val program: ProgramTemplate,
         val dayCount: Int
@@ -182,8 +186,9 @@ interface ProgramDao {
     ): List<Pair<Long, List<Long>>> {
         updateProgram(program)
 
-        val currentDays = getDaysForProgramSync(program.id)
-        val currentDayIds = currentDays.map { it.id }.toSet()
+        val currentDaysWithSlots = getDaysWithSlotsForProgramSync(program.id)
+        val currentDayIds = currentDaysWithSlots.map { it.day.id }.toSet()
+        val slotsByDayId = currentDaysWithSlots.associate { it.day.id to it.slots }
         val incomingDayIds = daysWithSlots.map { it.first.id }.filter { it > 0 }.toSet()
         (currentDayIds - incomingDayIds).forEach { deleteDayById(it) }
 
@@ -197,7 +202,7 @@ interface ProgramDao {
                 }
             }
 
-            val currentSlots = getSlotsForDaySync(dayIdToUse)
+            val currentSlots = slotsByDayId[dayIdToUse] ?: emptyList()
             val currentSlotIds = currentSlots.map { it.id }.toSet()
             val incomingSlotIds = slots.map { it.id }.filter { it > 0 }.toSet()
             (currentSlotIds - incomingSlotIds).forEach { deleteSlotById(it) }

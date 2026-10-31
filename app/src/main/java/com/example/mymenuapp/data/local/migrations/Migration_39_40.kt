@@ -214,27 +214,27 @@ val MIGRATION_39_40 = object : Migration(39, 40) {
         }
         return false
     }
+}
 
-    private fun sequenceOf(db: SupportSQLiteDatabase, table: String): Long =
-        db.query("SELECT seq FROM sqlite_sequence WHERE name = ?", arrayOf(table)).use { cursor ->
-            if (cursor.moveToFirst()) cursor.getLong(0) else 0L
-        }
+internal fun sequenceOf(db: SupportSQLiteDatabase, table: String): Long =
+    db.query("SELECT seq FROM sqlite_sequence WHERE name = ?", arrayOf(table)).use { cursor ->
+        if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+    }
 
-    // DROP TABLE fjerner tabelens sqlite_sequence-række; gendan max(oldSeq, max(id))
-    // så næste AUTOINCREMENT-id ikke genbruger et slettet id.
-    private fun restoreSequence(db: SupportSQLiteDatabase, table: String, oldSeq: Long) {
-        val maxId = db.query("SELECT COALESCE(MAX(`id`), 0) FROM `$table`").use { cursor ->
-            cursor.moveToFirst()
-            cursor.getLong(0)
-        }
-        val seq = maxOf(oldSeq, maxId)
-        val hasRow = db.query("SELECT 1 FROM sqlite_sequence WHERE name = ?", arrayOf(table)).use {
-            it.moveToFirst()
-        }
-        when {
-            hasRow -> db.execSQL("UPDATE sqlite_sequence SET seq = ? WHERE name = ?", arrayOf(seq, table))
-            seq > 0 -> db.execSQL("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", arrayOf(table, seq))
-        }
+// DROP TABLE fjerner tabelens sqlite_sequence-række; gendan max(oldSeq, max(id))
+// så næste AUTOINCREMENT-id ikke genbruger et slettet id.
+internal fun restoreSequence(db: SupportSQLiteDatabase, table: String, oldSeq: Long) {
+    val maxId = db.query("SELECT COALESCE(MAX(`id`), 0) FROM `$table`").use { cursor ->
+        cursor.moveToFirst()
+        cursor.getLong(0)
+    }
+    val seq = maxOf(oldSeq, maxId)
+    val hasRow = db.query("SELECT 1 FROM sqlite_sequence WHERE name = ?", arrayOf(table)).use {
+        it.moveToFirst()
+    }
+    when {
+        hasRow -> db.execSQL("UPDATE sqlite_sequence SET seq = ? WHERE name = ?", arrayOf(seq, table))
+        seq > 0 -> db.execSQL("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", arrayOf(table, seq))
     }
 }
 
@@ -249,5 +249,14 @@ val MIGRATION_40_41 = object : Migration(40, 41) {
 val MIGRATION_41_42 = object : Migration(41, 42) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE exercise_slots ADD COLUMN previousTargetWeight REAL")
+    }
+}
+
+val MIGRATION_42_43 = object : Migration(42, 43) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS `idx_pw_day_completed_date` ON `planned_workouts` (`dayId`, `isCompleted`, `scheduledDate`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `idx_pw_program_completed_date` ON `planned_workouts` (`programId`, `isCompleted`, `scheduledDate`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_exercise_slots_exerciseId` ON `exercise_slots` (`exerciseId`)")
+        db.execSQL("DROP TABLE IF EXISTS `exercise_equivalence`")
     }
 }

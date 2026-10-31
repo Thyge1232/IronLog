@@ -50,8 +50,10 @@ val MIGRATION_36_37 = object : Migration(36, 37) {
             """.trimIndent()
         )
 
+        val oldSeq = sequenceOf(db, "set_inputs")
         db.execSQL("DROP TABLE `set_inputs`")
         db.execSQL("ALTER TABLE `set_inputs_new` RENAME TO `set_inputs`")
+        restoreSequence(db, "set_inputs", oldSeq)
 
         // The index belonged to the dropped table and has to be recreated by hand.
         db.execSQL(
