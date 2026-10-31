@@ -4,14 +4,18 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
@@ -89,6 +93,33 @@ class WorkoutTimerServiceNotificationTest {
             NotificationManager.IMPORTANCE_LOW,
             manager.getNotificationChannel(WorkoutTimerService.CHANNEL_ID).importance
         )
+    }
+
+    // K3:SEC-01
+    @Test
+    fun `the finished notification replaces the running one and keeps the service type`() {
+        createNotificationChannels(context)
+        val service = Robolectric.buildService(WorkoutTimerService::class.java).get()
+        val manager = shadowOf(context.getSystemService(NotificationManager::class.java))
+
+        updateNotification(service, seconds = 30)
+        assertNotNull(manager.getNotification(142))
+
+        updateNotification(service, seconds = 0)
+
+        assertNotNull(manager.getNotification(143))
+        assertNull("the running 142 notification must not linger", manager.getNotification(142))
+        assertEquals(
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+            service.foregroundServiceType
+        )
+    }
+
+    private fun updateNotification(service: WorkoutTimerService, seconds: Int) {
+        WorkoutTimerService::class.java
+            .getDeclaredMethod("updateNotification", Int::class.java, Boolean::class.java)
+            .apply { isAccessible = true }
+            .invoke(service, seconds, false)
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.example.mymenuapp.services
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
@@ -12,10 +13,13 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -23,8 +27,10 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.ContinuationInterceptor
 
-/** Hilt is not started here: the service is built bare and its two injected fields are set by hand. */
+/** Hilt is not started here: the service is built bare and the fields the tests use are set by hand. */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [34])
 class WorkoutTimerServiceLifecycleTest {
@@ -57,9 +63,57 @@ class WorkoutTimerServiceLifecycleTest {
         WorkoutTimerService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
     }
 
+    private fun playBeep() {
+        WorkoutTimerService::class.java.getDeclaredMethod("playBeep")
+            .apply { isAccessible = true }.invoke(service)
+    }
+
     private fun requestFocus() {
         WorkoutTimerService::class.java.getDeclaredMethod("requestAudioFocus")
             .apply { isAccessible = true }.invoke(service)
+    }
+
+    // K3:SEC-01
+    @Test
+    fun `the service runs its coroutines on the main thread`() {
+        val scope = WorkoutTimerService::class.java.getDeclaredField("serviceScope")
+            .apply { isAccessible = true }.get(service) as CoroutineScope
+
+        assertEquals(
+            Dispatchers.Main.immediate,
+            scope.coroutineContext[ContinuationInterceptor]
+        )
+    }
+
+    // R8:LOGIC-017
+    @Test
+    fun `rest end asks for transient focus that may duck other audio`() {
+        requestFocus()
+
+        assertEquals(
+            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
+            shadowOf(audioManager).lastAudioFocusRequest.audioFocusRequest.focusGain
+        )
+    }
+
+    // R8:LOGIC-017
+    @Test
+    fun `audio focus is released when the beep ends`() {
+        playBeep()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertNotNull(shadowOf(audioManager).lastAudioFocusRequest)
+        assertNull(
+            "focus must stay held while the beep plays",
+            shadowOf(audioManager).lastAbandonedAudioFocusRequest
+        )
+
+        shadowOf(Looper.getMainLooper()).idleFor(1200, TimeUnit.MILLISECONDS)
+
+        assertNotNull(
+            "focus must be released once the beep is over",
+            shadowOf(audioManager).lastAbandonedAudioFocusRequest
+        )
     }
 
     @Test
