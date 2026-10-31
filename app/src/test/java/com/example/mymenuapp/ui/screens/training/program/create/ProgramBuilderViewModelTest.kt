@@ -1960,8 +1960,9 @@ class ProgramBuilderViewModelTest {
             viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
             advanceUntilIdle()
 
-            viewModel.onCellTapped(dayId, slotId, SlotField.SETS)
-            while (setsOfFirstSlot().isNotEmpty()) viewModel.onNumpadBackspace()
+            val savedDayId = viewModel.uiState.value.days.first().id
+            viewModel.onCellTapped(savedDayId, slotId, SlotField.SETS)
+            repeat(setsOfFirstSlot().length) { viewModel.onNumpadBackspace() }
             assertEquals("", setsOfFirstSlot())
             viewModel.onNumpadDone()
             advanceUntilIdle()
@@ -1974,7 +1975,7 @@ class ProgramBuilderViewModelTest {
                 viewModel.programInputs.first().slots.first().declaredSets
             )
 
-            viewModel.onCellTapped(dayId, slotId, SlotField.WEIGHT)
+            viewModel.onCellTapped(savedDayId, slotId, SlotField.WEIGHT)
             viewModel.onNumpadDone()
             assertEquals(
                 "en tom vægt er et gyldigt 'ikke sat'",
@@ -1992,11 +1993,11 @@ class ProgramBuilderViewModelTest {
             viewModel.applyPreset(dayId, slotId, ProgressionPreset.STRAIGHT_SETS)
 
             viewModel.onCellTapped(dayId, slotId, SlotField.REPS)
-            while (repsOfFirstSlot().isNotEmpty()) viewModel.onNumpadBackspace()
+            repeat(repsOfFirstSlot().length) { viewModel.onNumpadBackspace() }
             viewModel.onNumpadDone()
 
             viewModel.onCellTapped(dayId, slotId, SlotField.RPE)
-            while (rpeOfFirstSlot().isNotEmpty()) viewModel.onNumpadBackspace()
+            repeat(rpeOfFirstSlot().length) { viewModel.onNumpadBackspace() }
             viewModel.onNumpadDone()
 
             assertEquals("samme reps som et nyt slot", "8", repsOfFirstSlot())
@@ -2021,7 +2022,7 @@ class ProgramBuilderViewModelTest {
             val slots = viewModel.uiState.value.days.first().exercises
 
             viewModel.onCellTapped(dayId, slots[0].id, SlotField.REPS)
-            while (repsOfFirstSlot().isNotEmpty()) viewModel.onNumpadBackspace()
+            repeat(repsOfFirstSlot().length) { viewModel.onNumpadBackspace() }
             viewModel.onNumpadNext()                     // til kg
             viewModel.onNumpadNext()                     // RPE er låst, så videre til næste øvelse
 
