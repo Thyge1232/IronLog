@@ -14,6 +14,7 @@ import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.SetMetricsCalculator
+import com.example.mymenuapp.domain.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -39,6 +40,7 @@ class LoggingRepository @Inject constructor(
 
     @Named("ironlog_json") private val jsonParser: Json,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
+    private val timeSource: TimeSource,
 
 ) {
     suspend fun getPreviousNotesForExercise(
@@ -193,7 +195,10 @@ class LoggingRepository @Inject constructor(
             val sourceExercises = workoutDao.getExercisesWithSetsDirect(sourceWorkout.id)
 
             val existing = workoutDao.getWorkoutByDate(targetDate)
-            if (existing != null && !forceOverwrite) {
+            // A day holding only a weigh-in has no exercises: it is not a session to protect.
+            val weighInOnly = existing != null && !existing.isCompleted &&
+                workoutDao.getExercisesForWorkoutDirect(existing.id).isEmpty()
+            if (existing != null && !forceOverwrite && !weighInOnly) {
                 return@withTransaction CopyWorkoutResult.Conflict(existing.id)
             }
             existing?.let { workoutDao.deleteWorkoutCascade(it.id) }
@@ -203,7 +208,8 @@ class LoggingRepository @Inject constructor(
                             programId = sourceWorkout.programId,
                             dayId = sourceWorkout.dayId,
                             dayType = sourceWorkout.dayType,
-                            isCompleted = false
+                            isCompleted = false,
+                            bodyweightKg = existing?.takeIf { weighInOnly }?.bodyweightKg
                         )
                     )
 
@@ -396,24 +402,36 @@ class LoggingRepository @Inject constructor(
         volumeMultiplier: Float = 1.0f
     ): CreateSessionResult {
         return withContext(ioDispatcher) {
-            val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
-            // A soft-deleted exercise must not come back as a planned row (IL R5:LOGIC-009).
-            val slots = dayWithSlots.slots.sortedBy { it.orderIndex }
-                .filter { programDao.getExerciseById(it.exerciseId)?.isDeleted != true }
-
-            val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
-            val lastExercises = lastWorkout?.let {
-                workoutDao.getExercisesForWorkoutDirect(it.id)
-            } ?: emptyList()
-
-            val parsedStrategies: Map<String, ProgressionStrategy?> = slots
-                .mapNotNull { it.progressionStrategyJson?.takeIf { j -> j.isNotBlank() } }
-                .distinct()
-                .associateWith { json ->
-                    runCatching { jsonParser.decodeFromString<ProgressionStrategy>(json) }.getOrNull()
-                }
-
+            // Every read and write in one transaction (K3:DATA-13): the overwrite below must not
+            // delete the history this session is rebuilt from.
             db.withTransaction {
+                val dayWithSlots = programDao.getWorkoutDayWithSlotsSync(templateDayId)
+                val slotExerciseIds = dayWithSlots.slots.map { it.exerciseId }.distinct()
+                val deletedExerciseIds = if (slotExerciseIds.isEmpty()) emptySet() else
+                    exerciseDao.getExercisesByIds(slotExerciseIds.toSet())
+                        .filter { it.isDeleted }
+                        .map { it.id }
+                        .toSet()
+                // A soft-deleted exercise must not come back as a planned row (IL R5:LOGIC-009).
+                val slots = dayWithSlots.slots.sortedBy { it.orderIndex }
+                    .filter { it.exerciseId !in deletedExerciseIds }
+
+                val lastWorkout = workoutDao.getLastCompletedWorkoutByDayId(templateDayId)
+                val lastExercises = lastWorkout?.let {
+                    workoutDao.getExercisesForWorkoutDirect(it.id)
+                } ?: emptyList()
+                val historyByExerciseId: Map<Long, List<SetInput>> =
+                    if (lastExercises.isEmpty()) emptyMap() else
+                        workoutDao.getSetsForPlannedExercises(lastExercises.map { it.id })
+                            .groupBy { it.plannedExerciseId }
+
+                val parsedStrategies: Map<String, ProgressionStrategy?> = slots
+                    .mapNotNull { it.progressionStrategyJson?.takeIf { j -> j.isNotBlank() } }
+                    .distinct()
+                    .associateWith { json ->
+                        runCatching { jsonParser.decodeFromString<ProgressionStrategy>(json) }.getOrNull()
+                    }
+
                 val existingWorkout = workoutDao.getWorkoutByDate(date)
                 // A day holding only a weigh-in has no exercises: it is not a session to protect.
                 val weighInOnly = existingWorkout != null && !existingWorkout.isCompleted &&
@@ -438,20 +456,16 @@ class LoggingRepository @Inject constructor(
                 )
 
                 val exerciseOccurrenceCounters = mutableMapOf<Long, Int>()
-                val slotMatchedExercises: List<PlannedExercise?> = slots.map { slot ->
+                val prepared = slots.map { slot ->
                     val idx = exerciseOccurrenceCounters.getOrDefault(slot.exerciseId, 0)
                     exerciseOccurrenceCounters[slot.exerciseId] = idx + 1
-                    lastExercises
+                    val matchedLastExercise = lastExercises
                         .filter { it.exerciseId == slot.exerciseId }
                         .sortedBy { it.id }
                         .getOrNull(idx)
-                }
-
-                slots.forEachIndexed { slotIdx, slot ->
-                    val matchedLastExercise = slotMatchedExercises[slotIdx]
-                    val historySets = matchedLastExercise?.let {
-                        workoutDao.getSetsForExerciseDirect(it.id)
-                    } ?: emptyList()
+                    val historySets = matchedLastExercise
+                        ?.let { historyByExerciseId[it.id] }
+                        .orEmpty()
 
                     val progressionWeight = matchedLastExercise
                         ?.nextSessionTargetWeight
@@ -470,7 +484,6 @@ class LoggingRepository @Inject constructor(
                     val topHistorySet = historySets.firstOrNull()
                     // The Kg cell is the lifter's instruction and outranks the carried-forward
                     // target: typing 105 means 105, not "105 unless the app already decided".
-                    // A cell differing from the last computed target is one the lifter edited.
                     val baseWeight = slot.targetWeight?.takeIf { it > 0.0 }
                         ?: progressionWeight
                         ?: topHistorySet?.weight?.takeIf { it > 0.0 }
@@ -479,20 +492,18 @@ class LoggingRepository @Inject constructor(
                     // The anchor is what the sets were prefilled with, never the Kg cell directly:
                     // judging a session against a number the screen never shows made a HOLD read
                     // as the app raising the weight. 0.0 stays null — "unknown" blocks nothing.
-                    val peId = workoutDao.insertExercise(
-                        PlannedExercise(
-                            workoutId = workoutId,
-                            exerciseId = slot.exerciseId,
-                            order = slot.orderIndex,
-                            targetSets = slot.targetSets,
-                            targetReps = slot.targetReps,
-                            targetRpe = slot.targetRpe,
-                            targetWeight = baseWeight.takeIf { it > 0.0 },
-                            notes = slot.notes ?: "",
-                            progressionStrategyJson = slot.progressionStrategyJson,
-                            progressionPreset = preset.name,
-                            consecutiveFailures = matchedLastExercise?.consecutiveFailures ?: 0
-                        )
+                    val planned = PlannedExercise(
+                        workoutId = workoutId,
+                        exerciseId = slot.exerciseId,
+                        order = slot.orderIndex,
+                        targetSets = slot.targetSets,
+                        targetReps = slot.targetReps,
+                        targetRpe = slot.targetRpe,
+                        targetWeight = baseWeight.takeIf { it > 0.0 },
+                        notes = slot.notes ?: "",
+                        progressionStrategyJson = slot.progressionStrategyJson,
+                        progressionPreset = preset.name,
+                        consecutiveFailures = matchedLastExercise?.consecutiveFailures ?: 0
                     )
 
                     val progressionReps = matchedLastExercise
@@ -507,29 +518,31 @@ class LoggingRepository @Inject constructor(
                         ?: slot.targetRpe
                         ?: 8.0f
 
-                    val setsToInsert = mutableListOf<SetInput>()
-                    for (i in 1..setsToGenerate) {
+                    val sets = (1..setsToGenerate).map { i ->
                         // One target per exercise, repeated on every set: a program asks for
                         // e.g. 3×8, not 3×(whatever you happened to hit last time).
-                        val finalWeight = baseWeight
-                        val finalReps = progressionReps
-                        val finalRpe = progressionRpe
-                        val metrics = SetMetricsCalculator.calculate(finalWeight, finalReps, finalRpe)
-                        setsToInsert.add(
-                            SetInput(
-                                plannedExerciseId = peId,
-                                setNumber = i,
-                                weight = finalWeight,
-                                reps = finalReps,
-                                rpe = finalRpe,
-                                volume = metrics.volume,
-                                estimated1RM = metrics.estimated1RM,
-                                isCompleted = false,
-                                isAutoGenerated = false
-                            )
+                        val metrics = SetMetricsCalculator.calculate(baseWeight, progressionReps, progressionRpe)
+                        SetInput(
+                            plannedExerciseId = 0L,
+                            setNumber = i,
+                            weight = baseWeight,
+                            reps = progressionReps,
+                            rpe = progressionRpe,
+                            volume = metrics.volume,
+                            estimated1RM = metrics.estimated1RM,
+                            isCompleted = false,
+                            isAutoGenerated = false
                         )
                     }
-                    workoutDao.insertSets(setsToInsert)
+                    planned to sets
+                }
+
+                if (prepared.isNotEmpty()) {
+                    val insertedExerciseIds = workoutDao.insertExercises(prepared.map { it.first })
+                    val insertedSets = prepared.flatMapIndexed { index, (_, sets) ->
+                        sets.map { it.copy(plannedExerciseId = insertedExerciseIds[index]) }
+                    }
+                    workoutDao.insertSets(insertedSets)
                 }
 
                 CreateSessionResult.Success(workoutId)
@@ -558,8 +571,31 @@ class LoggingRepository @Inject constructor(
                 rpe = rpe,
                 volume = metrics.volume,
                 estimated1RM = metrics.estimated1RM,
-                now = System.currentTimeMillis()
+                now = timeSource.wallClockMs()
             )
+        }
+    }
+
+    /** A tick whose temp id another writer just resolved: the metrics travel with it, or the
+     *  re-tick saves only the flag and leaves weight/e1RM/volume from the preview (K3:DATA-06). */
+    suspend fun persistResolvedSetCompleted(setId: Long, set: SetInput?) {
+        if (setId <= 0) return
+        withContext(ioDispatcher) {
+            db.withTransaction {
+                set?.let {
+                    val metrics = SetMetricsCalculator.calculate(it.weight, it.reps, it.rpe)
+                    workoutDao.updateSetMetrics(
+                        id = setId,
+                        weight = it.weight,
+                        reps = it.reps,
+                        rpe = it.rpe,
+                        volume = metrics.volume,
+                        estimated1RM = metrics.estimated1RM,
+                        now = timeSource.wallClockMs()
+                    )
+                }
+                workoutDao.updateCompleted(setId, true, timeSource.wallClockMs())
+            }
         }
     }
 
@@ -602,7 +638,7 @@ class LoggingRepository @Inject constructor(
 
     suspend fun updateSetCompleted(setId: Long, completed: Boolean) {
         withContext(ioDispatcher) {
-            workoutDao.updateCompleted(setId, completed, System.currentTimeMillis())
+            workoutDao.updateCompleted(setId, completed, timeSource.wallClockMs())
         }
     }
 
@@ -685,20 +721,24 @@ class LoggingRepository @Inject constructor(
 
     suspend fun createBlankSession(date: LocalDate): Long {
         return withContext(ioDispatcher) {
-            val existing = workoutDao.getWorkoutByDate(date)
-            if (existing != null) {
-                // Workout findes allerede – brug dens ID
-                existing.id
-            } else {
-                // Opret en ny tom workout
-                val newWorkout = PlannedWorkout(
-                    scheduledDate = date,
-                    programId = 0,        // Sæt evt. via aktivt program
-                    dayId = 0,
-                    dayType = null,
-                    isCompleted = false
-                )
-                workoutDao.insertPlannedWorkout(newWorkout)
+            // Read-then-insert in one transaction (K3:DATA-18); two tabs must not create two rows.
+            db.withTransaction {
+                val existing = workoutDao.getWorkoutByDate(date)
+                if (existing != null) {
+                    existing.id
+                } else {
+                    // Without the active program the new rows miss every open-set sync (K3:DATA-21).
+                    val programId = programDao.getActiveProgram()?.id ?: 0L
+                    workoutDao.insertPlannedWorkout(
+                        PlannedWorkout(
+                            scheduledDate = date,
+                            programId = programId,
+                            dayId = 0,
+                            dayType = null,
+                            isCompleted = false
+                        )
+                    )
+                }
             }
         }
     }

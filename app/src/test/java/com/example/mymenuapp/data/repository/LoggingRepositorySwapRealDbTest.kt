@@ -13,6 +13,7 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.TimeSource
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -42,7 +43,11 @@ class LoggingRepositorySwapRealDbTest {
             .build()
         dao = db.workoutDao()
         repository = LoggingRepository(
-            dao, db.programDao(), db.exerciseDao(), db, Json, UnconfinedTestDispatcher()
+            dao, db.programDao(), db.exerciseDao(), db, Json, UnconfinedTestDispatcher(),
+            object : TimeSource {
+                override fun elapsedRealtimeMs() = 0L
+                override fun wallClockMs() = 0L
+            }
         )
     }
 

@@ -71,6 +71,7 @@ import com.composables.icons.lucide.ArrowUp
 import com.composables.icons.lucide.Equal
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.TriangleAlert
+import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.SessionVerdict
@@ -129,7 +130,9 @@ fun PostSessionFlashScreen(
     onSaveMetrics: (Int?, Int?, Float?, Double?) -> Unit,
     onDone: () -> Unit,
     surveySaveState: SurveySaveState = SurveySaveState.IDLE,
-    onSurveySaveHandled: () -> Unit = {}
+    onSurveySaveHandled: () -> Unit = {},
+    /** The finished session as stored, so a reopened sheet shows what was saved (R7:LOGIC-007). */
+    completedWorkout: PlannedWorkout? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -148,7 +151,7 @@ fun PostSessionFlashScreen(
     var showOverflow by remember { mutableStateOf(false) }
     // Svarene huskes her, så arket åbner forudfyldt og intet går tabt, hvis gemningen fejler.
     var savedAnswers by rememberSaveable(stateSaver = SurveyAnswersSaver) {
-        mutableStateOf(SurveyAnswers())
+        mutableStateOf(storedSurveyAnswers(completedWorkout))
     }
     // Det ventende svar overlever rotation; resultatet ejes af ViewModel'en (K3-02).
     var pendingAnswers by rememberSaveable(stateSaver = SurveyAnswersSaver) {
@@ -911,6 +914,14 @@ private fun KgDeltaChip(
         )
     }
 }
+
+/** The survey the finished session already stores; blanks stay blank rather than inventing answers. */
+internal fun storedSurveyAnswers(workout: PlannedWorkout?): SurveyAnswers = SurveyAnswers(
+    sleep = workout?.sleepQuality,
+    stress = workout?.lifeStress,
+    rpe = workout?.sessionFatigueRating,
+    bodyweight = workout?.bodyweightKg?.let(::formatWeightInput).orEmpty()
+)
 
 /** Det gemte svar som én linje ("Sleep 4 · Stress 2 · RPE 8 · 82.5 kg"); null, når intet er besvaret. */
 internal fun surveySummary(a: SurveyAnswers): String? = listOfNotNull(

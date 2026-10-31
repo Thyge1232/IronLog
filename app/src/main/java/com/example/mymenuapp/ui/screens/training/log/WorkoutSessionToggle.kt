@@ -190,9 +190,9 @@ internal class WorkoutSessionToggle(
                         ) {
                             val existing = resolvedBackoffIds[BackoffKey(date, setId)]
                             val resolvedId = existing?.await() ?: setId
-                            if (resolvedId > 0) loggingRepository.updateSetCompleted(
-                                resolvedId, true
-                            )
+                            if (resolvedId > 0) {
+                                loggingRepository.persistResolvedSetCompleted(resolvedId, capturedSet)
+                            }
                         } else {
                             try {
                                 val page = state.value.pageCache[date]
