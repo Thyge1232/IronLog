@@ -36,6 +36,8 @@ import java.util.Locale
 internal fun ExerciseDetailSheet(
     detail: ExerciseDetailState,
     span: String,
+    isRelativeStrength: Boolean = false,
+    bodyweightKg: Double? = null,
     onDismiss: () -> Unit
 ) {
     IronLogBottomSheet(
@@ -67,41 +69,62 @@ internal fun ExerciseDetailSheet(
                     detail.lastSets.forEach { set ->
                         SheetLine(
                             buildString {
-                                append("${formatWeight(set.weightKg)} kg × ${set.reps}")
+                                append("${formatWeight(set.weightKg)}\u00A0kg × ${set.reps}")
                                 set.rpe?.let { append(" · RPE ${formatRpe(it)}") }
                             }
                         )
                     }
                 }
             }
-            IronLogSheetSection(title = "e1RM · last $span") {
+            val isRel = isRelativeStrength && bodyweightKg != null && bodyweightKg > 0.0
+            val sectionTitle = if (isRel) "Relative strength · last $span" else "e1RM · last $span"
+            IronLogSheetSection(title = sectionTitle) {
                 val series = detail.e1rmSeries
                 when {
                     detail.isLoading -> SheetLine("Loading")
                     series.isEmpty() -> SheetLine("No e1RM in this period")
                     else -> {
+                        val bwFloat = bodyweightKg?.toFloat() ?: 1f
+                        val plotSeries = if (isRel) series.map { it / bwFloat } else series
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(16.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             E1rmSparkline(
-                                series = series,
+                                series = plotSeries,
+                                isRelativeStrength = isRel,
                                 modifier = Modifier.weight(1f).height(56.dp)
                             )
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
-                                    text = "${formatE1rm(series.last())} kg",
+                                    text = if (isRel) {
+                                        String.format(Locale.US, "%.2f×BW", plotSeries.last())
+                                    } else {
+                                        "${formatE1rm(series.last())}\u00A0kg"
+                                    },
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight(650),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1
                                 )
-                                if (series.size >= 2) {
+                                if (plotSeries.size >= 2) {
+                                    val rawDelta = series.last() - series.first()
+                                    val isPositive = rawDelta > 0f
+                                    val deltaText = if (isRel) {
+                                        String.format(Locale.US, "%+.2f×", plotSeries.last() - plotSeries.first())
+                                    } else {
+                                        formatDeltaKg(rawDelta)
+                                    }
                                     Text(
-                                        text = formatDeltaKg(series.last() - series.first()),
+                                        text = deltaText,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight(650),
+                                        color = if (isPositive) {
+                                            MaterialTheme.colorScheme.onTertiaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                         maxLines = 1
                                     )
                                 }
@@ -118,7 +141,7 @@ internal fun ExerciseDetailSheet(
                     target.weightKg == null -> SheetLine("${target.reps} reps · no weight set yet")
                     else -> SheetLine(
                         buildString {
-                            append("${formatWeight(target.weightKg)} kg × ${target.reps}")
+                            append("${formatWeight(target.weightKg)}\u00A0kg × ${target.reps}")
                             target.rpe?.let { append(" · RPE ${formatRpe(it)}") }
                         },
                         emphasised = true

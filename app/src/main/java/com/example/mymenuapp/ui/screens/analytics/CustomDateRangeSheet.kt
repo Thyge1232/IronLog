@@ -1,6 +1,7 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import android.content.res.Configuration
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -71,8 +73,8 @@ internal fun CustomDateRangeSheet(
     val (initFrom, initTo) = remember(initialRange, isPresetRange, today) {
         if (!isPresetRange && initialRange != null) initialRange else (today.minusWeeks(4) to today)
     }
-    var fromMillis by rememberSaveable { mutableStateOf(dateToPickerMillis(initFrom)) }
-    var toMillis by rememberSaveable { mutableStateOf(dateToPickerMillis(initTo)) }
+    var fromMillis by rememberSaveable(initFrom) { mutableStateOf(dateToPickerMillis(initFrom)) }
+    var toMillis by rememberSaveable(initTo) { mutableStateOf(dateToPickerMillis(initTo)) }
     var showFromPicker by rememberSaveable { mutableStateOf(false) }
     var showToPicker by rememberSaveable { mutableStateOf(false) }
 
@@ -80,10 +82,12 @@ internal fun CustomDateRangeSheet(
     val toLocal = pickerMillisToDate(toMillis)
     val fromFuture = fromLocal.isAfter(today)
     val toFuture = toLocal.isAfter(today)
-    val orderInvalid = !fromLocal.isBefore(toLocal)
-    val rangeValid = fromLocal.isBefore(toLocal) && !fromFuture && !toFuture
-    val dayCount = if (fromLocal.isBefore(toLocal))
-        ChronoUnit.DAYS.between(fromLocal, toLocal).toInt() + 1 else 0
+    val orderInvalid = fromLocal.isAfter(toLocal)
+    val rangeValid = !orderInvalid && !fromFuture && !toFuture
+    val resolvedFrom = minOf(fromLocal, toLocal)
+    val resolvedTo = maxOf(fromLocal, toLocal)
+    val dayCount = if (rangeValid)
+        ChronoUnit.DAYS.between(resolvedFrom, resolvedTo).toInt() + 1 else 0
 
     IronLogBottomSheet(
         onDismissRequest = onDismiss,
@@ -104,7 +108,7 @@ internal fun CustomDateRangeSheet(
             IronLogSheetFooter(
                 primaryText = if (rangeValid) "Apply · $dayCount days" else "Apply",
                 onPrimaryClick = {
-                    if (rangeValid) onConfirm(fromLocal, toLocal)
+                    if (rangeValid) onConfirm(resolvedFrom, resolvedTo)
                 },
                 primaryEnabled = rangeValid,
                 secondaryText = "Cancel",
@@ -117,14 +121,14 @@ internal fun CustomDateRangeSheet(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                DateFieldRow("From", fromLocal, dateFmt) { showFromPicker = true }
+                DateFieldRow("From", fromLocal, dateFmt, onClickLabel = "Select start date") { showFromPicker = true }
                 if (fromFuture) Text(
                     "Start date cannot be in the future",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
-                DateFieldRow("To", toLocal, dateFmt) { showToPicker = true }
+                DateFieldRow("To", toLocal, dateFmt, onClickLabel = "Select end date") { showToPicker = true }
                 when {
                     toFuture -> Text(
                         "End date cannot be in the future",
@@ -134,7 +138,7 @@ internal fun CustomDateRangeSheet(
                     )
 
                     orderInvalid -> Text(
-                        "End date must be after start date",
+                        "End date must be on or after start date",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(horizontal = 16.dp)
@@ -261,16 +265,22 @@ private fun DateFieldRow(
     label: String,
     date: LocalDate,
     formatter: DateTimeFormatter,
+    onClickLabel: String? = null,
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     Surface(
-        onClick = {
-            haptic.perform(TouchRole.TICK)
-            onClick()
-        },
         color = Color.Transparent,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                role = Role.Button,
+                onClickLabel = onClickLabel ?: "Select $label date",
+                onClick = {
+                    haptic.perform(TouchRole.TICK)
+                    onClick()
+                }
+            )
     ) {
         Row(
             modifier = Modifier

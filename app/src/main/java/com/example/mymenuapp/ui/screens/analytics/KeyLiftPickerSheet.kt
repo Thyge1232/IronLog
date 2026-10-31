@@ -26,8 +26,8 @@ import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Star
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
-import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSelectableRow
+import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
 import com.example.mymenuapp.ui.components.IronLogSheetSearchField
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
@@ -42,9 +42,10 @@ internal fun KeyLiftPickerSheet(
     onDismiss: () -> Unit
 ) {
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    val filtered = remember(searchQuery, exercises) {
-        if (searchQuery.isBlank()) exercises
+    val filtered = remember(searchQuery, exercises, pinnedIds) {
+        val matches = if (searchQuery.isBlank()) exercises
         else exercises.filter { it.name.contains(searchQuery, ignoreCase = true) }
+        matches.sortedByDescending { pinnedIds.contains(it.id) }
     }
 
     IronLogBottomSheet(
@@ -106,11 +107,14 @@ internal fun KeyLiftPickerSheet(
                 ) {
                     items(filtered, key = { it.id }) { ex ->
                         val isPinned = pinnedIds.contains(ex.id)
+                        val subtitle = listOfNotNull(ex.equipment, ex.brand)
+                            .joinToString(" · ")
+                            .ifEmpty { null }
                         IronLogSelectableRow(
                             selected = isPinned,
                             onClick = { onTogglePinned(ex.id, !isPinned) },
                             role = Role.Checkbox,
-                            supportingText = ex.brand,
+                            supportingText = subtitle,
                             modifier = Modifier.semantics {
                                 stateDescription = if (isPinned) "Pinned" else "Not pinned"
                             }

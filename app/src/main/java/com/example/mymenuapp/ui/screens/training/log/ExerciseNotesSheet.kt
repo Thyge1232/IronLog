@@ -273,7 +273,7 @@ fun ExerciseNotesSheet(
                                                     text = dateStr,
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight(650),
-                                                    color = MaterialTheme.colorScheme.primary
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                                 if (weekTag != null) {
                                                     Spacer(Modifier.width(8.dp))

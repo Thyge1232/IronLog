@@ -1,11 +1,24 @@
 package com.example.mymenuapp.ui.screens.analytics
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.mymenuapp.ui.components.IronLogTextField
+import com.example.mymenuapp.ui.theme.DialogShape
+import java.time.temporal.ChronoUnit
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -72,6 +85,10 @@ fun LogBodyweightSheet(
     var weightKg by rememberSaveable(date, existingKg, latestKg) {
         mutableDoubleStateOf(existingKg ?: latestKg ?: DEFAULT_BODYWEIGHT_KG)
     }
+    var textInput by rememberSaveable(date, existingKg, latestKg) {
+        mutableStateOf(if (isResolving) "" else formatComputedKg(existingKg ?: latestKg ?: DEFAULT_BODYWEIGHT_KG))
+    }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
     val replacesExisting = existingKg != null && abs(weightKg - existingKg) > 0.049
     val latestSummary = when {
         existingKg != null -> "Logged ${formatComputedKg(existingKg)} kg on this day"
@@ -142,13 +159,24 @@ fun LogBodyweightSheet(
                     )
                 }
 
-                Text(
-                    text = dateLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
+                Surface(
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        showDatePicker = true
+                    },
+                    shape = PillShape,
+                    color = Color.Transparent,
                     modifier = Modifier.padding(horizontal = 4.dp)
-                )
+                ) {
+                    Text(
+                        text = dateLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight(650),
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
 
                 // Tomorrow has not happened: a weigh-in cannot belong to it.
                 IconButton(
@@ -179,20 +207,36 @@ fun LogBodyweightSheet(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.Bottom,
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
-                        Text(
-                            text = if (isResolving) "—" else formatComputedKg(weightKg),
-                            style = MaterialTheme.typography.displaySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "\u00A0kg",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight(650),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 4.dp)
+                        IronLogTextField(
+                            value = textInput,
+                            onValueChange = { input ->
+                                val sanitized = input.replace(',', '.')
+                                if (sanitized.isEmpty() || sanitized.matches(Regex("""\d{0,3}(\.\d{0,2})?"""))) {
+                                    textInput = input
+                                    sanitized.toDoubleOrNull()?.let { parsed ->
+                                        if (parsed in 20.0..300.0) {
+                                            weightKg = parsed
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.width(180.dp),
+                            textStyle = MaterialTheme.typography.headlineMedium.copy(textAlign = TextAlign.Center),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            trailingIcon = {
+                                Text(
+                                    text = "kg",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight(650),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(end = 8.dp)
+                                )
+                            },
+                            enabled = !isResolving,
+                            singleLine = true
                         )
                     }
 
@@ -211,6 +255,7 @@ fun LogBodyweightSheet(
                                     weightKg = ((weightKg + step) * 10.0).roundToLong() / 10.0
                                     if (weightKg < 20.0) weightKg = 20.0
                                     if (weightKg > 300.0) weightKg = 300.0
+                                    textInput = formatComputedKg(weightKg)
                                     haptic.perform(TouchRole.TICK)
                                 },
                                 enabled = !isResolving,
@@ -245,6 +290,49 @@ fun LogBodyweightSheet(
                     }
                 }
             }
+        }
+    }
+    if (showDatePicker) {
+        val draft = rememberDatePickerState(initialSelectedDateMillis = dateToPickerMillis(date))
+        DatePickerDialog(
+            onDismissRequest = {
+                haptic.perform(TouchRole.TICK)
+                showDatePicker = false
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        haptic.perform(TouchRole.COMMIT)
+                        draft.selectedDateMillis?.let { ms ->
+                            val picked = pickerMillisToDate(ms)
+                            if (!picked.isAfter(today)) {
+                                val diff = ChronoUnit.DAYS.between(date, picked).toInt()
+                                if (diff != 0) {
+                                    onDateChange(diff)
+                                }
+                            }
+                        }
+                        showDatePicker = false
+                    },
+                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                ) {
+                    Text("OK", fontWeight = FontWeight(650))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        haptic.perform(TouchRole.TICK)
+                        showDatePicker = false
+                    },
+                    modifier = Modifier.heightIn(min = SecondaryActionHeight)
+                ) {
+                    Text("Cancel")
+                }
+            },
+            shape = DialogShape
+        ) {
+            DatePicker(state = draft)
         }
     }
 }

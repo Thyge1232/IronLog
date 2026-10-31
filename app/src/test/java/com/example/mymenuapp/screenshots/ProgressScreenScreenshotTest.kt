@@ -79,7 +79,8 @@ class ProgressScreenScreenshotTest {
                     rpe = 8f,
                     date = today.minusDays(4)
                 ),
-                trend = KeyLiftE1rmTrend(listOf(121f, 122f, 124f, 125f))
+                trend = KeyLiftE1rmTrend(listOf(121f, 122f, 124f, 125f)),
+                relativeTrend = KeyLiftE1rmTrend(listOf(1.48f, 1.49f, 1.51f, 1.52f))
             ),
             KeyLiftRow(
                 exerciseId = 2L,
@@ -92,7 +93,8 @@ class ProgressScreenScreenshotTest {
                     rpe = 8f,
                     date = today.minusDays(2)
                 ),
-                trend = KeyLiftE1rmTrend(listOf(149.5f, 152f, 156f))
+                trend = KeyLiftE1rmTrend(listOf(149.5f, 152f, 156f)),
+                relativeTrend = KeyLiftE1rmTrend(listOf(1.82f, 1.85f, 1.90f))
             ),
             KeyLiftRow(
                 exerciseId = 3L,
@@ -105,7 +107,8 @@ class ProgressScreenScreenshotTest {
                     rpe = 9f,
                     date = today.minusDays(11)
                 ),
-                trend = KeyLiftE1rmTrend(listOf(185f, 185f))
+                trend = KeyLiftE1rmTrend(listOf(185f, 185f)),
+                relativeTrend = KeyLiftE1rmTrend(listOf(2.25f, 2.25f))
             ),
             KeyLiftRow(exerciseId = 5L, exerciseName = "Overhead Press", topSet = null)
         ),
@@ -181,6 +184,9 @@ class ProgressScreenScreenshotTest {
         compose.setContent {
             IronLogTheme(darkTheme = dark) { Content(state) }
         }
+        if (state.isLoading) {
+            compose.mainClock.advanceTimeBy(350L)
+        }
         scrollTo?.let {
             compose.onNode(hasScrollAction()).performScrollToNode(hasText(it))
         }
@@ -234,6 +240,20 @@ class ProgressScreenScreenshotTest {
     fun `progress dark`() = capture("progress-screen-dark", dark = true)
 
     @Test
+    fun `progress relative strength light`() = capture(
+        "progress-screen-relative-light",
+        dark = false,
+        state = uiState.copy(isRelativeStrength = true)
+    )
+
+    @Test
+    fun `progress relative strength dark`() = capture(
+        "progress-screen-relative-dark",
+        dark = true,
+        state = uiState.copy(isRelativeStrength = true)
+    )
+
+    @Test
     fun `progress empty light`() =
         capture("progress-screen-empty-light", dark = false, state = emptyState)
 
@@ -265,7 +285,7 @@ class ProgressScreenScreenshotTest {
 
         compose.onNodeWithText("Could not load progress").assertExists()
         compose.onNodeWithText("No progress yet").assertDoesNotExist()
-        compose.onNodeWithText("Try again").performClick()
+        compose.onNodeWithText("Retry").performClick()
 
         assertTrue("the failure screen must retry the read", retried)
     }
@@ -277,7 +297,7 @@ class ProgressScreenScreenshotTest {
         }
         compose.onNodeWithText("Log a workout").assertExists()
         compose.onNodeWithText("Log bodyweight").assertExists()
-        compose.onNodeWithText("Ask the coach", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Ask the coach", substring = true).assertExists()
     }
 
     // R5:DS-002: Settings-indgangen er den samme gear-knap på alle faner.
@@ -358,7 +378,7 @@ class ProgressScreenScreenshotTest {
             IronLogTheme(darkTheme = false) { Content(uiState) }
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Key lifts"))
-        compose.onNodeWithText("±0 kg").assertExists()
+        compose.onNodeWithText("±0\u00A0kg").assertExists()
     }
 
     @Test
@@ -422,6 +442,7 @@ class ProgressScreenScreenshotTest {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(emptyState.copy(isLoading = true)) }
         }
+        compose.mainClock.advanceTimeBy(350L)
         compose.onNodeWithContentDescription("Loading progress").assertExists()
         compose.onNodeWithText("No progress yet").assertDoesNotExist()
     }
