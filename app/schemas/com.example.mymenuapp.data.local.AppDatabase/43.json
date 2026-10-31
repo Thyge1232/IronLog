@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 43,
-    "identityHash": "da2c0beff2940867d8e12d5fe3cfe811",
+    "identityHash": "0bec573ef82680b5ecde414915c689a5",
     "entities": [
       {
         "tableName": "planned_workouts",
@@ -122,7 +122,7 @@
               "scheduledDate"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS idx_pw_day_completed_date ON ${TABLE_NAME} (dayId, isCompleted, scheduledDate)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_pw_day_completed_date` ON `${TABLE_NAME}` (`dayId`, `isCompleted`, `scheduledDate`)"
           },
           {
             "name": "idx_pw_program_completed_date",
@@ -133,7 +133,7 @@
               "scheduledDate"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS idx_pw_program_completed_date ON ${TABLE_NAME} (programId, isCompleted, scheduledDate)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `idx_pw_program_completed_date` ON `${TABLE_NAME}` (`programId`, `isCompleted`, `scheduledDate`)"
           }
         ]
       },
@@ -702,7 +702,7 @@
               "exerciseId"
             ],
             "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS index_exercise_slots_exerciseId ON ${TABLE_NAME} (exerciseId)"
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_exercise_slots_exerciseId` ON `${TABLE_NAME}` (`exerciseId`)"
           }
         ],
         "foreignKeys": [
@@ -752,7 +752,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'da2c0beff2940867d8e12d5fe3cfe811')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0bec573ef82680b5ecde414915c689a5')"
     ]
   }
 }
