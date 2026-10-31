@@ -61,6 +61,7 @@ class ProgramBuilderScreenActionsTest {
         every { builder.canUndo } returns MutableStateFlow(false)
         every { builder.deleteConfirmDayId } returns MutableStateFlow<Long?>(null)
         every { builder.pendingRpeCustom } returns MutableStateFlow<PendingRpeCustom?>(null)
+        every { builder.pendingAddExerciseDayId } returns MutableStateFlow<Long?>(null)
         every { builder.jsonParser } returns Json { ignoreUnknownKeys = true }
         every { builder.today } returns LocalDate.of(2026, 10, 29)
     }

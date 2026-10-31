@@ -94,6 +94,7 @@ class ProgramBuilderCockpitFeedbackTest {
         every { builder.invalidInputEvent } returns invalidInputEvents
         every { builder.snackbarEvent } returns snackbarEvents
         every { builder.canUndo } returns MutableStateFlow(false)
+        every { builder.pendingAddExerciseDayId } returns MutableStateFlow<Long?>(null)
         every { builder.programInputs } returns MutableStateFlow(inputs())
         every { builder.programId } returns flowOf(null)
     }

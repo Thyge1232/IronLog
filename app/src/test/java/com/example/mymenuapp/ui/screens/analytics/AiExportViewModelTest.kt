@@ -1038,8 +1038,7 @@ class AiExportViewModelTest {
         viewModel.parseImportedText()
         viewModel.applySelectedActions()
 
-        coVerify { programDao.updateSlotExerciseIdDirect(23L, 8L) }
-        coVerify { programDao.updateSlotWeightDirect(23L, null) }
+        coVerify { programDao.updateSlot(match { it.id == 23L && it.exerciseId == 8L && it.targetWeight == null }) }
         coVerify { loggingRepository.swapExerciseInWorkout(13L, 8L) }
     }
 
