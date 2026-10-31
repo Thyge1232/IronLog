@@ -156,3 +156,6 @@ Fravalg: `CompactIndustrialTopBar` (fælles skal, afvist); Cockpit som egen skæ
 - [ÅBEN] KANDIDAT 2026-10-31 (A5-review): R8:LOGIC-015's "Undo på ExerciseLibraryScreen" efter sletning i editoren er ikke leveret (`EditExerciseScreen.kt:117-122`).
 - [ÅBEN] KANDIDAT 2026-10-31 (A5-review): "Update existing" arver formularens `originalIsCustom`, så en built-in kan blive custom (`EditExerciseViewModel.kt:288`; flaget har 0 læsere i dag).
 - [ÅBEN] KANDIDAT 2026-10-31 (A5-review): ON_RESUME-reload i `WorkoutCalendarScreen.kt:118-121` dobbelt-læser med `:356` → tjekkes sammen med K3:PERF-05 i A1a.
+- [ÅBEN] KANDIDAT 2026-10-31 (A4-review): `latestPlannedByDay` laver 2 DB-kald pr. dag×øvelse ved hver parse (N+1) (`AiExportViewModel.kt:541-552`).
+- [ÅBEN] KANDIDAT 2026-10-31 (A4-review): forlades Backup mens snackbaren vises, ryddes beskeden ikke og afspilles ved genindgang (`BackupScreen.kt:203-209`).
+- [ÅBEN] KANDIDAT 2026-10-31 (A4-review): fejler fallback-rename efter `target.delete()`, er den gamle sikkerhedskopi væk (restore afbrudt, DB urørt) (`BackupRepository.kt:195-197`).
