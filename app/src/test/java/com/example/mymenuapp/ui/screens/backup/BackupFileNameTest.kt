@@ -40,4 +40,21 @@ class BackupFileNameTest {
     fun `a file name IronLog did not write carries no export time`() {
         assertNull(restoreExportedAtLabel("my-backup.json"))
     }
+
+    // R8:LOGIC-023
+    @Test
+    fun `a stamp embedded in a longer file name is not an IronLog export time`() {
+        assertNull(
+            restoreExportedAtLabel("copy-of-ironlog-backup-2026-08-17-090503.json")
+        )
+        assertNull(
+            restoreExportedAtLabel("ironlog-backup-2026-08-17-090503.json.bak")
+        )
+    }
+
+    // R8:LOGIC-023
+    @Test
+    fun `a file name with an out-of-range date is not an export time`() {
+        assertNull(restoreExportedAtLabel("ironlog-backup-2026-13-40-090503.json"))
+    }
 }

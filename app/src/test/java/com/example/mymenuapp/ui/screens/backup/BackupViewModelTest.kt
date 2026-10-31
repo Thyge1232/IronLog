@@ -19,6 +19,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -189,5 +190,24 @@ class BackupViewModelTest {
 
         assertEquals("Restore failed: the copy is gone", viewModel.uiState.value.message)
         assertEquals(false, viewModel.uiState.value.isWorking)
+    }
+
+    // R8:LOGIC-018
+    // K3:STATE-07
+    @Test
+    fun `clearing the message after the snackbar keeps it from replaying`() {
+        coEvery { backupRepository.exportBackup(uri) } returns
+            Result.failure(IllegalStateException("Cannot open output stream"))
+        viewModel.onBackupUri(uri)
+
+        viewModel.clearMessage()
+
+        assertNull(viewModel.uiState.value.message)
+    }
+
+    // R8:LOGIC-023
+    @Test
+    fun `the age label clock comes from the injected time source`() {
+        assertEquals(1_755_400_000_000L, viewModel.uiState.value.nowMillis)
     }
 }
