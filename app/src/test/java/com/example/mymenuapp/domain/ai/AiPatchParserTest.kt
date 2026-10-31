@@ -139,4 +139,17 @@ class AiPatchParserTest {
         assertTrue("an escaped quote must not end the string", result.isSuccess)
         assertEquals("he said \"}\"", result.getOrThrow().actions.single().reason)
     }
+
+    // K3:BUG-06
+    @Test
+    fun parse_withAnEscapedBackslashBeforeTheClosingQuote_keepsTheWholePatch() {
+        val chatResponse = """
+            {"summary":"ends with a backslash \\","actions":[{"type":"ADJUST_TARGET","exercise":"Bench Press","targetWeightKg":100.0}]}
+        """.trimIndent()
+
+        val result = AiPatchParser.parse(chatResponse)
+
+        assertTrue("an escaped backslash must not escape the closing quote", result.isSuccess)
+        assertEquals("ends with a backslash \\", result.getOrThrow().summary)
+    }
 }

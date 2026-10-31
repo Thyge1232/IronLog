@@ -200,6 +200,8 @@ class BackupViewModelTest {
             Result.failure(IllegalStateException("Cannot open output stream"))
         viewModel.onBackupUri(uri)
 
+        assertEquals("Backup failed: Cannot open output stream", viewModel.uiState.value.message)
+
         viewModel.clearMessage()
 
         assertNull(viewModel.uiState.value.message)

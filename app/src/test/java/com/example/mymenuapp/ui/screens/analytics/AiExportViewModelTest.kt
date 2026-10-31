@@ -917,8 +917,11 @@ class AiExportViewModelTest {
         coVerify { programDao.updateSlotWeightDirect(21L, 100.0) }
         coVerify { programDao.updateSlotRepsDirect(21L, 6) }
         coVerify { programDao.updateSlotRpeDirect(21L, 8.0f) }
-        coVerify(exactly = 1) { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) }
-        coVerify(exactly = 1) { programDao.getSlotById(21L) }
+        // Snapshot before the writes, then a fresh read in the apply step; only day 5 is ever asked for.
+        coVerify(exactly = 2) { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) }
+        coVerify(exactly = 0) { workoutDao.getOpenPlannedExercisesForExerciseAndDay(any(), 6L) }
+        coVerify(exactly = 2) { programDao.getSlotById(21L) }
+        coVerify(exactly = 0) { programDao.getSlotById(22L) }
         coVerify(exactly = 0) { workoutDao.updateOpenPlannedExerciseWeight(any(), any()) }
         coVerify(exactly = 0) { programDao.updateActiveProgramSlotWeightByExerciseId(any(), any()) }
     }
