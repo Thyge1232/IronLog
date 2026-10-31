@@ -151,6 +151,7 @@ class PostSessionMetricsTest {
         )
 
         compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("10").performClick()
         compose.onNodeWithText("Save").performClick()
 
         compose.onNodeWithText("Sleep quality").assertExists()

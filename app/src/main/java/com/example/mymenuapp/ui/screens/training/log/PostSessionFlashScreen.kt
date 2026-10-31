@@ -723,7 +723,7 @@ private fun NextSessionCard(targets: List<NextSessionTargetUi>) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 24.dp, top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(modifier = Modifier.weight(1f)) {

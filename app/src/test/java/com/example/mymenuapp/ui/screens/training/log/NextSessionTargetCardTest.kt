@@ -46,13 +46,14 @@ class NextSessionTargetCardTest {
     )
 
     private fun target(
+        exerciseName: String = "Bench Press",
         oldWeight: Double? = null,
         weight: Double = 102.5,
         direction: WeightDirection = WeightDirection.SAME,
         verdict: SessionVerdict = SessionVerdict.HOLD,
         isRpeMissing: Boolean = false
     ) = NextSessionTargetUi(
-        exerciseName = "Bench Press",
+        exerciseName = exerciseName,
         weight = weight,
         reps = 5,
         rpe = 7f,
