@@ -1,5 +1,11 @@
 package com.example.mymenuapp.nav
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,14 +29,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -53,6 +63,7 @@ import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.example.mymenuapp.ui.theme.TouchRole
+import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.theme.perform
 
 @Composable
@@ -97,7 +108,8 @@ internal fun RestTimerBar(
     onPresetSelected: (Int) -> Unit,
     onAdd30: () -> Unit,
     onSkip: () -> Unit,
-    applyNavigationPadding: Boolean = false
+    applyNavigationPadding: Boolean = false,
+    remainingMs: (() -> Long)? = null
 ) {
     val scheme = MaterialTheme.colorScheme
     // Added time belongs to this rest; a new rest starts at the selected preset again.
@@ -185,8 +197,11 @@ internal fun RestTimerBar(
                     }
                 }
                 // Indrykket, så pillens 32dp-hjørner ikke klipper stregen; den ligger under knapperne.
+                val motion = motionEnabled()
+                val smoothProgress = rememberFrameProgress(elapsed, totalDuration, remainingMs, motion)
                 RestTimerProgress(
-                    progress = elapsed,
+                    progress = smoothProgress,
+                    pulse = motion && shouldPulse(secondsRemaining),
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
@@ -326,11 +341,58 @@ internal fun timerActionShape(roundStart: Boolean, roundEnd: Boolean): Shape {
     )
 }
 
+private const val PulseHalfPeriodMs = 500
+
+/** Svag puls de sidste tre sekunder; selve tallet pulserer aldrig. */
+internal fun shouldPulse(secondsRemaining: Int): Boolean = secondsRemaining in 1..3
+
+/** Fremdrift 0..1 ud fra resterende millisekunder og samlet varighed; klemmes, så udløbet giver 1. */
+internal fun smoothElapsed(totalSeconds: Int, remainingMs: Long): Float {
+    if (totalSeconds <= 0) return 0f
+    val totalMs = totalSeconds * 1000f
+    return ((totalMs - remainingMs) / totalMs).coerceIn(0f, 1f)
+}
+
+/**
+ * Pr. frame ud fra timerens deadline, så stregen følger tallet i stedet for at glide mod næste tick.
+ * +30 s og nulstilling flytter deadline/total og giver derfor direkte et spring. Uden bevægelse
+ * (eller uden [remainingMs]) bruges tick-værdien.
+ */
 @Composable
-private fun RestTimerProgress(progress: Float, modifier: Modifier = Modifier) {
+private fun rememberFrameProgress(
+    tickProgress: Float,
+    totalSeconds: Int,
+    remainingMs: (() -> Long)?,
+    motion: Boolean
+): Float {
+    val active = motion && remainingMs != null
+    var progress by remember { mutableFloatStateOf(tickProgress) }
+    val total by rememberUpdatedState(totalSeconds)
+    val source by rememberUpdatedState(remainingMs)
+    LaunchedEffect(active) {
+        while (active) {
+            withFrameMillis { source?.let { progress = smoothElapsed(total, it()) } }
+        }
+    }
+    return if (active) progress else tickProgress
+}
+
+@Composable
+private fun RestTimerProgress(progress: Float, pulse: Boolean, modifier: Modifier = Modifier) {
+    val pulseAlpha = if (pulse) {
+        rememberInfiniteTransition(label = "restPulse").animateFloat(
+            initialValue = 1f,
+            targetValue = 0.7f,
+            animationSpec = infiniteRepeatable(
+                tween(durationMillis = PulseHalfPeriodMs, easing = LinearEasing),
+                RepeatMode.Reverse
+            ),
+            label = "restPulseAlpha"
+        ).value
+    } else 1f
     val used = MaterialTheme.colorScheme.primary
     val remaining = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-    Canvas(modifier = modifier.height(3.dp)) {
+    Canvas(modifier = modifier.height(3.dp).graphicsLayer { alpha = pulseAlpha }) {
         val stroke = size.height
         val y = stroke / 2f
         val start = 0f

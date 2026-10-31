@@ -332,6 +332,7 @@ fun IronLogScaffold(navController: NavHostController) {
                         onPresetSelected = onTimerPreset,
                         onAdd30 = onTimerAdd30,
                         onSkip = onTimerSkip,
+                        remainingMs = if (timerState.isRunning) timerManager::remainingMs else null,
                         // The navigation-bar inset belongs to whichever of these bars is LAST,
                         // and the finish bar now sits below this one.
                         applyNavigationPadding = !showBottomBar && !finishBarVisible
