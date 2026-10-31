@@ -301,7 +301,7 @@ Gentages et UI-mønster 2+ steder, skal det bruge standardkomponenten i `ui/comp
 - `IronLogSheetHeader` — `titleLarge`, valgfrit ikon i 36dp `primaryContainer`-cirkel, luk i 40dp cirkel med 48dp touch.
 - `IronLogSheetFooter`, `IronLogSheetSearchField`, `IronLogSelectableRow`, `IronLogConfirmDialog` — faste sheet- og dialogmønstre (`SheetShape` 28dp, `DialogShape` 28dp, `PillShape` på alle knapper; ark-footeren har `.footerTopEdge()`, `IronLogBottomSheet.kt:114`).
 - `NumericKeypad` — tonale talfelter (56dp), auto-advance, direkte RPE-trin, decimalbeskyttelse.
-- `UnifiedSetRow` — `SetRowHeight = 56dp`, kompakte input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), `primary`-accent på næste uafsluttede sæt og `SetStatus.Done` (tertiary scallop + check) på fuldførte sæt.
+- `UnifiedSetRow` — `SetRowHeight = 56dp`, kompakte input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), `6dp` `primary`-prik ved aktivt fokus/numpad åben (#20/#83) og `SetStatus.Done` (tertiary scallop + check) på fuldførte sæt.
 - **Anti-nesting:** maksimalt ét ydre kort-lag; indvendig opdeling med sektionsluft (8–16dp) eller 1dp `outlineVariant`.
 
 ## Do's and Don'ts
