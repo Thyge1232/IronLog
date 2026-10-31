@@ -287,45 +287,69 @@ fun ExerciseGridCard(
                         }
                     }
                     if (isExpanded) {
-                        presetLabel?.let { tag ->
-                            Text(
-                                text = tag,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                         if (isReadOnly) {
-                            targetRx?.let { RowInstruction(it) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                presetLabel?.let { tag ->
+                                    Text(
+                                        text = tag,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (targetRx != null) {
+                                        Text(
+                                            text = " · ",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                targetRx?.let { RowInstruction(it) }
+                            }
                             nextSessionDisplay?.let { RowMeta(it) }
                         } else {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                targetRx?.let { rx ->
-                                    Text(
-                                        text = "Target",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                if (presetLabel != null || targetRx != null) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            text = rx,
-                                            style = rxStyle,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f, fill = false)
-                                        )
-                                        backoffSuffix?.let { suffix ->
+                                        presetLabel?.let { tag ->
                                             Text(
-                                                text = " $suffix",
+                                                text = tag,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                            if (targetRx != null) {
+                                                Text(
+                                                    text = " · ",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        targetRx?.let { rx ->
+                                            Text(
+                                                text = rx,
+                                                style = rxStyle,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            backoffSuffix?.let { suffix ->
+                                                Text(
+                                                    text = " $suffix",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
                                         }
                                     }
+                                }
+                                targetRx?.let {
                                     plateLine?.let { line ->
                                         Text(
                                             text = line,

@@ -116,14 +116,14 @@ class DateStripGeometryTest {
 
         compose.onNodeWithContentDescription("Wed 28, today").assertExists()
 
-        compose.onNodeWithContentDescription("Wed 28, today").performTouchInput {
-            swipeLeft()
+        compose.onNodeWithContentDescription("Sun 1").performTouchInput {
+            swipeLeft(startX = right, endX = 0f)
         }
 
-        compose.onNodeWithContentDescription("Wed 4").assertExists()
+        compose.onNodeWithContentDescription("Mon 2").assertExists()
         assertEquals(today, selected)
 
-        compose.onNodeWithContentDescription("Wed 4").performClick()
-        assertEquals(LocalDate.of(2026, 11, 4), selected)
+        compose.onNodeWithContentDescription("Mon 2").performClick()
+        assertEquals(LocalDate.of(2026, 11, 2), selected)
     }
 }

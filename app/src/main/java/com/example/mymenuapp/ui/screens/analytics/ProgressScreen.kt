@@ -457,11 +457,13 @@ private fun KeyLiftsCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                SectionHeader(
-                    title = "Key lifts",
-                    caption = if (isRelativeStrength) "relative strength · change over $span" else "e1RM · change over $span",
-                    modifier = Modifier.weight(1f)
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    SectionTitle(title = "Key lifts")
+                    SectionCaption(
+                        caption = if (isRelativeStrength) "relative strength · change over $span" else "e1RM · change over $span",
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
                 if (bodyweightKg != null && bodyweightKg > 0.0) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Row(
