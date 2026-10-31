@@ -231,9 +231,13 @@ fun WorkoutCalendarScreen(
         if (numpadOpen) viewModel.clearActiveInput() else expandedStates.clear()
     }
     LaunchedEffect(pagerState) {
+        var firstSettle = true
         snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
             val current = pageToDate(page)
-            expandedStates.clear()
+            // A restored card belongs to the page the pager opens on; only a real day change
+            // clears it. Clearing the first settle would undo the saveable state.
+            if (!firstSettle) expandedStates.clear()
+            firstSettle = false
             // setCurrentPageDate commits an open numpad on the outgoing day; clearing it here
             // first threw the typed value away (K3:BUG-01).
             viewModel.setCurrentPageDate(current)
