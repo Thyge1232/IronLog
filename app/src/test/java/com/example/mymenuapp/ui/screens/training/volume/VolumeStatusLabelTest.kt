@@ -23,6 +23,18 @@ class VolumeStatusLabelTest {
     @Test fun `under target baerer saet-forskellen`() =
         assertEquals("−4 sets", volumeDeltaLabel(12, 16))
 
+    @Test fun `over target med et saet bruger ental set`() =
+        assertEquals("+1 set", volumeDeltaLabel(17, 16))
+
+    @Test fun `under target med et saet bruger ental set`() =
+        assertEquals("−1 set", volumeDeltaLabel(15, 16))
+
+    @Test fun `target nul giver no direct target`() {
+        assertEquals("No direct target", volumeRowLabel(VolumeRowStatus.IN_BAND, 0, 0))
+        assertEquals("3 sets · no direct target", volumeRowLabel(VolumeRowStatus.IN_BAND, 3, 0))
+        assertEquals("1 set · no direct target", volumeRowLabel(VolumeRowStatus.IN_BAND, 1, 0))
+    }
+
     @Test fun `baandstatus og delta staar som ét svar (B7-02)`() {
         assertEquals("In band · −4 sets", volumeRowLabel(VolumeRowStatus.IN_BAND, 12, 16))
         assertEquals("In band · On target", volumeRowLabel(VolumeRowStatus.IN_BAND, 16, 16))

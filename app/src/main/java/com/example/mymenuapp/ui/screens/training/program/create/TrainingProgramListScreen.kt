@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.ArrowLeftRight
 import com.composables.icons.lucide.CaseSensitive
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
@@ -11,8 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,7 +45,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,11 +82,9 @@ import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.ProgramListSkeleton
 import com.example.mymenuapp.ui.components.formatRecencyBucket
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
-import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.collectLatest
@@ -174,6 +170,7 @@ fun TrainingProgramListScreen(
             title = "Delete program?",
             body = "Permanently delete \"$deleteName\" and all associated training days?",
             confirmLabel = "Delete",
+            icon = Lucide.Trash2,
             onConfirm = {
                 viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
             },
@@ -190,6 +187,7 @@ fun TrainingProgramListScreen(
             title = "Switch active program?",
             body = "Switch to \"$activateName\"? Calendar will update to new schedule.",
             confirmLabel = "Switch",
+            icon = Lucide.ArrowLeftRight,
             onConfirm = {
                 viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
             },
@@ -282,15 +280,14 @@ fun TrainingProgramListScreen(
                     .padding(innerPadding)
             )
         } else {
-            val (activePrograms, unsortedInactive) = uiState.programs.partition { it.program.isActive }
-
-            // Inactive programs sort most recently trained first, never-trained last by name.
-            val inactivePrograms = remember(unsortedInactive) {
-                unsortedInactive.sortedWith(
+            val sortedPrograms = remember(uiState.programs) {
+                val (active, unsortedInactive) = uiState.programs.partition { it.program.isActive }
+                val sortedInactive = unsortedInactive.sortedWith(
                     compareBy<ProgramSummary> { it.lastTrainedDate == null }
                         .thenByDescending { it.lastTrainedDate ?: LocalDate.MIN }
                         .thenBy { it.program.name }
                 )
+                active + sortedInactive
             }
 
             LazyColumn(
@@ -301,7 +298,7 @@ fun TrainingProgramListScreen(
                 contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp + LocalBottomBarPadding.current),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(activePrograms + inactivePrograms, key = { it.program.id }) { summary ->
+                items(sortedPrograms, key = { it.program.id }) { summary ->
                     ProgramCard(
                         summary = summary,
                         today = today,
@@ -365,8 +362,8 @@ private fun RenameProgramDialog(
             haptic.perform(TouchRole.TICK)
             onDismiss()
         },
-        shape = DialogShape,
-        containerColor = SheetContainer,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Text(
                 text = "Rename program",
@@ -402,27 +399,21 @@ private fun RenameProgramDialog(
                     haptic.perform(TouchRole.COMMIT)
                     onConfirm(fieldValue.text)
                 },
-                enabled = canConfirm,
-                height = SecondaryActionHeight,
-                shape = PillShape
+                enabled = canConfirm
             )
         },
         dismissButton = {
-            TextButton(
+            IronLogTertiaryButton(
+                text = "Cancel",
                 onClick = {
                     haptic.perform(TouchRole.TICK)
                     onDismiss()
-                },
-                shape = PillShape,
-                modifier = Modifier.heightIn(min = SecondaryActionHeight)
-            ) {
-                Text("Cancel")
-            }
+                }
+            )
         }
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProgramCard(
     summary: ProgramSummary,
@@ -457,7 +448,7 @@ private fun ProgramCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 Column(
                     modifier = Modifier.weight(1f),
@@ -476,27 +467,13 @@ private fun ProgramCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = week,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (recency != null) {
-                            Text(
-                                text = recency,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
+                    Text(
+                        text = listOfNotNull(week, recency).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Spacer(Modifier.width(8.dp))
                 ProgramStatusPill(active = active)

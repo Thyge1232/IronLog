@@ -220,12 +220,12 @@ fun CustomProgressionBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = false)
-                .verticalScroll(scrollState)
                 .scrollAwareFadeEdgesVertical(
                     color = SheetContainer,
                     canScrollUp = scrollState.canScrollBackward,
                     canScrollDown = scrollState.canScrollForward
                 )
+                .verticalScroll(scrollState)
                 .padding(top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -284,12 +284,12 @@ fun CustomProgressionBottomSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onGloballyPositioned { backoffRowWidthPx = it.size.width.toFloat() }
-                            .horizontalScroll(backoffScrollState)
                             .scrollAwareFadeEdges(
                                 SheetContainer,
                                 canScrollLeft = backoffScrollState.canScrollBackward,
                                 canScrollRight = backoffScrollState.canScrollForward
-                            ),
+                            )
+                            .horizontalScroll(backoffScrollState),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         BACKOFF_PRESETS.forEach { pct ->
@@ -348,7 +348,7 @@ fun CustomProgressionBottomSheet(
                                 formatPercent(strategy.backoffPercentage * 100)
                         },
                         detail = if (backoff != null && topWeight != null) {
-                            backoffPercentLine(topWeight, strategy.backoffPercentage)
+                            backoffPercentLine(topWeight, strategy.backoffPercentage, strategy.smallestIncrementKg)
                         } else null
                     )
                     Text(

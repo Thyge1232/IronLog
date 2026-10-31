@@ -58,7 +58,10 @@ class VolumeCockpitViewModel @Inject constructor(
     private val actualByMuscle = MutableStateFlow<Map<MuscleGroup, Int>?>(null)
     private var bindJob: Job? = null
     private var actualsJob: Job? = null
+    private var boundHost: VolumeCockpitHost? = null
+
     fun bind(host: VolumeCockpitHost) {
+        boundHost = host
         bindJob?.cancel()
         bindJob = viewModelScope.launch {
             val first = host.programInputs.first().withoutEmptyDays()
@@ -130,6 +133,10 @@ class VolumeCockpitViewModel @Inject constructor(
     val expandedMuscle: StateFlow<MuscleGroup?> =
         expandedRaw.map { it?.let { n -> runCatching { MuscleGroup.valueOf(n) }.getOrNull() } }
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun retryLoad() {
+        boundHost?.let { bind(it) }
+    }
 
     fun toggleExpanded(muscle: MuscleGroup) {
         savedStateHandle.set(KEY_EXPANDED,

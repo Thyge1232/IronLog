@@ -29,11 +29,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.CardBorder
+import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.CollapsedExerciseCardHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetRowHeight
 
+private val CardCornerRadius = 14.dp
 private val SkeletonHeadingRadius = 8.dp
 private val SkeletonLineRadius = 12.dp
 private val SkeletonPillRadius = 14.dp
@@ -66,14 +68,15 @@ private fun SkeletonBox(
 @Composable
 private fun SkeletonCard(
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(CardCornerRadius),
     verticalPadding: Dp = 12.dp,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.large)
-            .cardBorder(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainer, shape)
+            .cardBorder(shape)
             .padding(horizontal = 16.dp, vertical = verticalPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content
@@ -103,7 +106,7 @@ fun LoadingArea(
 @Composable
 fun ProgramListSkeleton(
     modifier: Modifier = Modifier,
-    cards: Int = 3
+    cards: Int = 2
 ) {
     Column(
         modifier = modifier
@@ -117,7 +120,7 @@ fun ProgramListSkeleton(
     ) {
         repeat(cards) {
             SkeletonCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.Top) {
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -141,25 +144,22 @@ fun ProgramListSkeleton(
                     repeat(3) {
                         SkeletonBox(
                             modifier = Modifier.width(SkeletonChipWidth).height(SkeletonChipHeight),
-                            shape = RoundedCornerShape(SkeletonPillRadius)
+                            shape = RoundedCornerShape(8.dp)
                         )
                     }
                 }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SkeletonBox(
-                        modifier = Modifier.weight(1f).height(SecondaryActionHeight),
-                        shape = RoundedCornerShape(SkeletonPillRadius)
+                        modifier = Modifier.width(108.dp).height(SecondaryActionHeight),
+                        shape = PillShape
                     )
                     SkeletonBox(
-                        modifier = Modifier.weight(1f).height(SecondaryActionHeight),
-                        shape = RoundedCornerShape(SkeletonPillRadius)
-                    )
-                    SkeletonBox(
-                        modifier = Modifier.width(SkeletonChipWidth).height(SecondaryActionHeight),
-                        shape = RoundedCornerShape(SkeletonPillRadius)
+                        modifier = Modifier.size(48.dp),
+                        shape = CircleShape
                     )
                 }
             }
@@ -347,7 +347,7 @@ fun ProgressSkeleton(
             repeat(3) {
                 SkeletonBox(
                     modifier = Modifier.weight(1f).height(SkeletonKpiHeight),
-                    shape = MaterialTheme.shapes.medium
+                    shape = RoundedCornerShape(CardCornerRadius)
                 )
             }
         }

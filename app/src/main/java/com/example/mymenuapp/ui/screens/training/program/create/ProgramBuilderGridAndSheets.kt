@@ -22,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -46,15 +45,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
-import com.example.mymenuapp.ui.theme.DialogShape
-import com.example.mymenuapp.ui.theme.PillShape
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.SetRowHeight
-import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -86,19 +82,16 @@ internal fun BackoffSetsInfoDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = DialogShape,
-        containerColor = SheetContainer,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         confirmButton = {
-            TextButton(
+            IronLogPrimaryButton(
+                text = "Got it",
                 onClick = {
                     haptic.perform(TouchRole.TICK)
                     onDismiss()
-                },
-                shape = PillShape,
-                modifier = Modifier.heightIn(min = SecondaryActionHeight)
-            ) {
-                Text("Close", fontWeight = FontWeight(650))
-            }
+                }
+            )
         },
         title = {
             Text(
@@ -168,7 +161,7 @@ internal fun SheetFieldCell(
 
     Column(
         modifier = modifier
-            .height(SetRowHeight)
+            .heightIn(min = SetRowHeight)
             .clip(shape)
             .background(if (locked) colors.surfaceContainerHighest else Color.Transparent)
             .then(if (locked) Modifier else Modifier.border(1.dp, colors.outline, shape))

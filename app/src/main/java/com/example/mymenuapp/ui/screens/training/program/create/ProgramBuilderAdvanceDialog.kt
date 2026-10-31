@@ -68,8 +68,8 @@ private fun advanceBody(current: ProgramPeriodization): String {
     }
     return "${current.blockType.displayName} week ${current.weekInBlock} → $nextWeek. Only exercises on the " +
         "block scheme change. Targets $verb ×${formatMultiplier(current.weekConfig.volumeMultiplier)} → " +
-        "×${formatMultiplier(next.volumeMultiplier)}. Your sets don't change. " +
-        "Top-set RPE ${formatRpe(current.weekConfig.baseRpe)} → " +
+        "×${formatMultiplier(next.volumeMultiplier)}. Planned exercises stay the same; " +
+        "block-scheme top-set RPE ${formatRpe(current.weekConfig.baseRpe)} → " +
         "${formatRpe(next.baseRpe)}, $backoffs. HIT, straight sets, manual, custom and double " +
         "progression keep their own scheme."
 }

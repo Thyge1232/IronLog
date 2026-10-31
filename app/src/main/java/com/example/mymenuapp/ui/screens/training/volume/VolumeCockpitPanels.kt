@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,13 +46,11 @@ import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.theme.DialogShape
 import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorValue
 import com.example.mymenuapp.ui.theme.IronLogHeroValue
-import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
@@ -68,23 +64,21 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
     val haptic = LocalHapticFeedback.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = DialogShape,
-        containerColor = SheetContainer,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         confirmButton = {
-            TextButton(
+            IronLogPrimaryButton(
+                text = "Got it",
                 onClick = {
                     haptic.perform(TouchRole.TICK)
                     onDismiss()
-                },
-                modifier = Modifier.heightIn(min = SecondaryActionHeight)
-            ) {
-                Text("Close", fontWeight = FontWeight(650))
-            }
+                }
+            )
         },
         icon = {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center
@@ -92,8 +86,8 @@ internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
                 Icon(
                     imageVector = Lucide.CircleHelp,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(24.dp)
                 )
             }
         },
@@ -249,7 +243,8 @@ internal fun KpiDashboard(
     totalTargets: Int,
     hasTargets: Boolean,
     isFirstWeek: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hasError: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -275,7 +270,14 @@ internal fun KpiDashboard(
                     BlockPhaseBadge(label = if (week.block == BlockType.PEAK) "Taper" else "Deload")
                 }
                 Spacer(Modifier.height(4.dp))
-                if (hasTargets && totalTargets > 0) {
+                if (hasError) {
+                    Text(
+                        text = "—",
+                        style = IronLogHeroValue,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                } else if (hasTargets && totalTargets > 0) {
                     Row(
                         verticalAlignment = Alignment.Bottom,
                         modifier = Modifier.semantics(mergeDescendants = true) {

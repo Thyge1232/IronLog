@@ -230,7 +230,8 @@ fun VolumeCockpitScreen(
                     totalTargets = totalTargets,
                     hasTargets = s.hasTargets,
                     isFirstWeek = selectedWeek == 0,
-                    modifier = Modifier.padding(horizontal = ScreenPadding)
+                    modifier = Modifier.padding(horizontal = ScreenPadding),
+                    hasError = s.hasError
                 )
             }
 
@@ -247,7 +248,8 @@ fun VolumeCockpitScreen(
                         editingSupplier = sup
                     } else null,
                     onInfo = { showCalculationInfo = true },
-                    onEditMuscles = { showTargetEditor = true }
+                    onEditMuscles = { showTargetEditor = true },
+                    onRetry = { vm.retryLoad() }
                 )
             }
 
@@ -354,8 +356,8 @@ private fun CycleBlockCard(
                 modifier = Modifier.weight(1f)
             )
             StatColumn(
-                label = "Rest days",
-                value = "${(s.rotationDays - s.trainingDaysPerRotation).coerceAtLeast(0)}",
+                label = "Training days",
+                value = "${s.trainingDaysPerRotation}",
                 modifier = Modifier.weight(1f)
             )
             StatColumn(
@@ -422,7 +424,8 @@ private fun VolumeLedger(
     onToggle: (MuscleGroup) -> Unit,
     onSupplier: ((Supplier) -> Unit)?,
     onInfo: () -> Unit,
-    onEditMuscles: () -> Unit
+    onEditMuscles: () -> Unit,
+    onRetry: () -> Unit = {}
 ) {
     var zeroGroupOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -483,6 +486,8 @@ private fun VolumeLedger(
                 title = "Failed to load volume targets",
                 subtitle = "Check storage and retry",
                 icon = Icons.Default.Warning,
+                actionLabel = "Retry",
+                onAction = onRetry,
                 role = SignalRole.DANGER,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
             )
@@ -491,7 +496,7 @@ private fun VolumeLedger(
                 title = "No muscles visible",
                 subtitle = "Unhide muscles to see your volume ledger",
                 icon = Icons.Default.FitnessCenter,
-                actionLabel = if (onSupplier != null) "Edit muscles" else null,
+                actionLabel = if (onSupplier != null) "Edit baselines" else null,
                 onAction = onEditMuscles,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)
             )
