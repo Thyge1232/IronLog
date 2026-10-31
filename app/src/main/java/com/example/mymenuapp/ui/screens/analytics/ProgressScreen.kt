@@ -1,6 +1,9 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,6 +76,7 @@ import com.composables.icons.lucide.TrendingUp
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.RelativeStrengthTrend
 import com.example.mymenuapp.domain.TrainingFrequency
+import com.example.mymenuapp.ui.theme.motionEnabled
 import com.example.mymenuapp.ui.components.EmptyStateCompact
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogRootHeader
@@ -612,7 +617,7 @@ private fun KeyLiftRowItem(
                     val maxValueSize = MaterialTheme.typography.titleLarge.fontSize
                     val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
                     Text(
-                        text = relTrend.latest?.let { String.format(Locale.US, "%.2f×BW", it) } ?: "—",
+                        text = relTrend.latest?.let { String.format(Locale.US, "%.2f×BW", animatedCountUp(it)) } ?: "—",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight(650),
                         color = MaterialTheme.colorScheme.onSurface,
@@ -620,7 +625,10 @@ private fun KeyLiftRowItem(
                         autoSize = TextAutoSize.StepBased(
                             minFontSize = minValueSize,
                             maxFontSize = maxValueSize
-                        )
+                        ),
+                        modifier = Modifier.semantics {
+                            contentDescription = relTrend.latest?.let { String.format(Locale.US, "%.2f×BW", it) } ?: "—"
+                        }
                     )
                     relTrend.delta?.let { delta ->
                         Text(
@@ -665,7 +673,7 @@ private fun KeyLiftRowItem(
                         val maxValueSize = MaterialTheme.typography.titleLarge.fontSize
                         val minValueSize = ironLogScaleIndependentFloor(14f, maxValueSize)
                         Text(
-                            text = trend.latest?.let { formatE1rm(it) } ?: "—",
+                            text = trend.latest?.let { formatE1rm(animatedCountUp(it)) } ?: "—",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight(650),
                             color = MaterialTheme.colorScheme.onSurface,
@@ -674,7 +682,9 @@ private fun KeyLiftRowItem(
                                 minFontSize = minValueSize,
                                 maxFontSize = maxValueSize
                             ),
-                            modifier = Modifier.alignByBaseline()
+                            modifier = Modifier.alignByBaseline().semantics {
+                                contentDescription = trend.latest?.let { formatE1rm(it) } ?: "—"
+                            }
                         )
                         Text(
                             text = "\u00A0kg",
@@ -725,6 +735,25 @@ private fun KeyLiftRowItem(
 internal fun sparklineIsGain(series: List<Float>): Boolean =
     series.size >= 2 && series.last() >= series.first()
 
+/** Startværdi for tal-optælling: første visning tæller fra 0, senere fra forrige værdi. */
+internal fun countUpStart(previousTarget: Float?): Float = previousTarget ?: 0f
+
+/** Afgør om en sparkline skal tegnes ind: kun når serien ikke allerede er tegnet. */
+internal fun sparklineShouldAnimate(playedHash: Int?, seriesHash: Int): Boolean = playedHash != seriesHash
+
+/** Tæller op til [target] (~400 ms); første gang fra 0, ved ændring fra forrige værdi. */
+@Composable
+internal fun animatedCountUp(target: Float): Float {
+    if (!motionEnabled()) return target
+    var previous by rememberSaveable { mutableStateOf<Float?>(null) }
+    val anim = remember { Animatable(countUpStart(previous)) }
+    LaunchedEffect(target) {
+        previous = target
+        anim.animateTo(target, tween(400, easing = FastOutSlowInEasing))
+    }
+    return anim.value
+}
+
 @Composable
 internal fun E1rmSparkline(
     series: List<Float>,
@@ -748,7 +777,17 @@ internal fun E1rmSparkline(
     } else {
         "e1RM ${formatE1rm(series.first())} to ${formatE1rm(series.last())}\u00A0kg"
     }
+    val hash = series.hashCode()
+    var playedHash by rememberSaveable { mutableStateOf<Int?>(null) }
+    val animate = motionEnabled() && sparklineShouldAnimate(playedHash, hash)
+    val progress = remember(hash) { Animatable(if (animate) 0f else 1f) }
+    LaunchedEffect(hash) {
+        val run = animate
+        playedHash = hash
+        if (run) progress.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
+    }
     Canvas(modifier.semantics { contentDescription = description }) {
+        val p = progress.value
         val fractions = sparklineFractions(series)
         if (fractions.isEmpty()) return@Canvas
         val pad = 3.dp.toPx()
@@ -761,13 +800,15 @@ internal fun E1rmSparkline(
         }
         if (points.size > 1) {
             val baselineY = points.first().y
-            drawLine(
-                color = outlineColor,
-                start = Offset(pad, baselineY),
-                end = Offset(size.width - pad, baselineY),
-                strokeWidth = 1.dp.toPx(),
-                pathEffect = dashEffect
-            )
+            if (p >= 1f) {
+                drawLine(
+                    color = outlineColor,
+                    start = Offset(pad, baselineY),
+                    end = Offset(size.width - pad, baselineY),
+                    strokeWidth = 1.dp.toPx(),
+                    pathEffect = dashEffect
+                )
+            }
             val fillPath = Path().apply {
                 moveTo(points.first().x, points.first().y)
                 points.drop(1).forEach { lineTo(it.x, it.y) }
@@ -787,34 +828,36 @@ internal fun E1rmSparkline(
             // Farve pr. side af startlinjen: under = onSurfaceVariant, over = tertiary. Den øvre
             // klipning når en halv stregbredde under startlinjen, så en flad serie står helt i tertiary.
             val bottomY = pad + usableHeight
-            clipRect(top = baselineY, bottom = size.height) {
-                if (bottomY > baselineY) {
-                    drawPath(
-                        path = fillPath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(lossColor.copy(alpha = 0f), lossColor.copy(alpha = 0.32f)),
-                            startY = baselineY,
-                            endY = bottomY
+            clipRect(right = pad + usableWidth * p) {
+                clipRect(top = baselineY, bottom = size.height) {
+                    if (bottomY > baselineY) {
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(lossColor.copy(alpha = 0f), lossColor.copy(alpha = 0.32f)),
+                                startY = baselineY,
+                                endY = bottomY
+                            )
                         )
-                    )
+                    }
+                    drawPath(path = linePath, color = lossColor, style = stroke)
                 }
-                drawPath(path = linePath, color = lossColor, style = stroke)
-            }
-            clipRect(top = 0f, bottom = baselineY + stroke.width / 2f) {
-                if (baselineY > pad) {
-                    drawPath(
-                        path = fillPath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(gainColor.copy(alpha = 0.32f), gainColor.copy(alpha = 0f)),
-                            startY = pad,
-                            endY = baselineY
+                clipRect(top = 0f, bottom = baselineY + stroke.width / 2f) {
+                    if (baselineY > pad) {
+                        drawPath(
+                            path = fillPath,
+                            brush = Brush.verticalGradient(
+                                colors = listOf(gainColor.copy(alpha = 0.32f), gainColor.copy(alpha = 0f)),
+                                startY = pad,
+                                endY = baselineY
+                            )
                         )
-                    )
+                    }
+                    drawPath(path = linePath, color = gainColor, style = stroke)
                 }
-                drawPath(path = linePath, color = gainColor, style = stroke)
             }
         }
-        drawCircle(color = trendColor, radius = 2.5.dp.toPx(), center = points.last())
+        if (p >= 1f) drawCircle(color = trendColor, radius = 2.5.dp.toPx(), center = points.last())
     }
 }
 
@@ -953,7 +996,8 @@ private fun WholeBodyStats(
     val hardSetsTile: @Composable (Modifier) -> Unit = { m ->
         KpiTile(
             label = "Hard sets",
-            value = hardSets?.toString() ?: "—",
+            value = hardSets?.let { Math.round(animatedCountUp(it.toFloat())).toString() } ?: "—",
+            valueDescription = hardSets?.toString(),
             sub = "RPE ≥ ${formatRpe(HardSetConstants.RPE_THRESHOLD)} or unrated",
             modifier = m
         )
@@ -1000,6 +1044,7 @@ private fun KpiTile(
     value: String,
     sub: String?,
     modifier: Modifier = Modifier,
+    valueDescription: String? = null,
     onClick: (() -> Unit)? = null
 ) {
     Surface(
@@ -1058,7 +1103,12 @@ private fun KpiTile(
                     autoSize = TextAutoSize.StepBased(
                         minFontSize = minValueSize,
                         maxFontSize = maxValueSize
-                    )
+                    ),
+                    modifier = if (valueDescription != null) {
+                        Modifier.semantics { contentDescription = valueDescription }
+                    } else {
+                        Modifier
+                    }
                 )
                 if (onClick != null) {
                     Spacer(modifier = Modifier.width(8.dp))
