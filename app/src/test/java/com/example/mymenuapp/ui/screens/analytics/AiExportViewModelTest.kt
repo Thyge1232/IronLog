@@ -32,6 +32,7 @@ import com.example.mymenuapp.domain.ai.AiReportEngine
 import com.example.mymenuapp.domain.ai.ExportConfig
 import com.example.mymenuapp.domain.ai.Granularity
 import com.example.mymenuapp.domain.ai.MetricType
+import com.example.mymenuapp.domain.ai.ValidatedAiAction
 import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -799,9 +800,12 @@ class AiExportViewModelTest {
         coEvery { programDao.getSlotById(21L) } returns slot
     }
 
-    private fun stubSwapImport(extraOpenRow: PlannedExercise? = null) {
+    private fun stubSwapImport(
+        extraOpenRow: PlannedExercise? = null,
+        previousTargetWeight: Double? = null
+    ) {
         val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
-        val squatSlot = slot.copy(id = 23L, targetWeight = 150.0)
+        val squatSlot = slot.copy(id = 23L, targetWeight = 150.0, previousTargetWeight = previousTargetWeight)
         val squat = openPlannedExercise.copy(id = 13L, targetWeight = 150.0)
         every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(program)
         every { trainingProgramRepository.getDaysWithSlotsForProgram(1L) } returns
@@ -1337,6 +1341,118 @@ class AiExportViewModelTest {
         viewModel.applySelectedActions()
 
         coVerify(exactly = 1) { programDao.updateSlotSetsDirect(21L, 4) }
+    }
+
+    // K3:DATA-09
+    @Test
+    fun `an adjust sets rewrites the open plan and undo restores its set count`() {
+        stubProgramWithSlot(slot)
+        val openRow = openPlannedExercise.copy(targetSets = 3)
+        coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns listOf(openRow)
+
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"ADJUST_SETS","exercise":"Bench Press","day":"Day 1","targetSets":4}]}"""
+        )
+        viewModel.parseImportedText()
+        viewModel.applySelectedActions()
+
+        val updates = mutableListOf<PlannedExercise>()
+        coVerify { workoutDao.updatePlannedExercise(capture(updates)) }
+        assertEquals(4, updates.single().targetSets)
+
+        viewModel.undoLastImport()
+
+        coVerify(exactly = 2) { workoutDao.updatePlannedExercise(capture(updates)) }
+        assertEquals("undo must put the old set count back", 3, updates.last().targetSets)
+    }
+
+    // K3:DATA-09
+    @Test
+    fun `a swap clears the old lift's previous target weight`() {
+        stubSwapImport(previousTargetWeight = 145.0)
+
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"SWAP_EXERCISE","day":"Day 1","currentExercise":"Back Squat","replacementExercise":"Front Squat"}]}"""
+        )
+        viewModel.parseImportedText()
+        viewModel.applySelectedActions()
+
+        val updated = io.mockk.slot<ExerciseSlot>()
+        coVerify { programDao.updateSlot(capture(updated)) }
+        assertEquals(8L, updated.captured.exerciseId)
+        assertNull(updated.captured.targetWeight)
+        assertNull("the new lift has no history to show as a previous target", updated.captured.previousTargetWeight)
+    }
+
+    // K3:DATA-09
+    @Test
+    fun `an adjust target rewrites the reps and rpe inside the strategy json`() {
+        val strategyJson = Json.encodeToString(
+            ProgressionStrategy.serializer(),
+            ProgressionStrategy.RpeAuto(targetRpe = 7.0f, targetReps = 5, backoffSetCount = 0)
+        )
+        val strategySlot = slot.copy(progressionStrategyJson = strategyJson)
+        val strategyRow = openPlannedExercise.copy(progressionStrategyJson = strategyJson)
+        stubProgramWithSlot(strategySlot)
+        coEvery { programDao.getSlotById(21L) } returns strategySlot
+        coEvery { workoutDao.getOpenPlannedExercisesForExerciseAndDay(7L, 5L) } returns listOf(strategyRow)
+
+        parseAndApplyAdjustTarget()
+
+        val updatedSlot = io.mockk.slot<ExerciseSlot>()
+        coVerify { programDao.updateSlot(capture(updatedSlot)) }
+        val slotStrategy = Json.decodeFromString<ProgressionStrategy>(
+            updatedSlot.captured.progressionStrategyJson!!
+        ) as ProgressionStrategy.RpeAuto
+        assertEquals(6, slotStrategy.targetReps)
+        assertEquals(8.0f, slotStrategy.targetRpe, 0.001f)
+
+        val updatedRow = io.mockk.slot<PlannedExercise>()
+        coVerify { workoutDao.updatePlannedExercise(capture(updatedRow)) }
+        val rowStrategy = Json.decodeFromString<ProgressionStrategy>(
+            updatedRow.captured.progressionStrategyJson!!
+        ) as ProgressionStrategy.RpeAuto
+        assertEquals(6, rowStrategy.targetReps)
+        assertEquals(8.0f, rowStrategy.targetRpe, 0.001f)
+    }
+
+    // R7:LOGIC-015 / R8:LOGIC-011
+    @Test
+    fun `the before target comes from the newest completed plan in the database`() {
+        stubAdjustTargetImport()
+        stubCompletedPlan()
+
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","day":"Day 1","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
+        )
+        viewModel.parseImportedText()
+
+        val action = viewModel.uiState.value.parsedPatch?.actions?.single() as ValidatedAiAction.AdjustTarget
+        assertEquals(
+            "a plan outside the export window must still be the before value",
+            95.0,
+            action.currentTargetWeight!!,
+            0.0
+        )
+    }
+
+    // K3:CACHE-05
+    @Test
+    fun `the split description is read again on every load instead of cached`() {
+        val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(program)
+        every { trainingProgramRepository.getWorkoutDaysForProgram(1L) } returns flowOf(listOf(day))
+        every { trainingProgramRepository.getDaysWithSlotsForProgram(1L) } returns
+            flowOf(listOf(ProgramDao.WorkoutDayWithSlots(day, listOf(slot))))
+        every { analyticsRepository.getCompletedSessionDays(1L, any()) } returns flowOf(emptyList())
+
+        viewModel.setCustomDateRange(today.minusDays(5), today)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.setCustomDateRange(today.minusDays(6), today)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Once for the program context and once for the rotation slicer on each load.
+        verify(exactly = 4) { trainingProgramRepository.getWorkoutDaysForProgram(1L) }
     }
 }
 

@@ -20,6 +20,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,12 +56,39 @@ class AiExportShareFailureTest {
         compose.onAllNodesWithText(SHARE_SHEET_FAILED).assertCountEquals(0)
     }
 
-    private fun render(context: Context) {
+    // K3:BUG-03
+    @Test
+    fun `ChatGPT opens before the snackbar is shown`() {
+        val context = RecordingContext(ApplicationProvider.getApplicationContext<Context>(), fail = false)
+        render(context, ExportEvent.CopyAndOpenChatGpt(PROMPT))
+
+        // Far less than the snackbar's duration: only the app launch may have happened by now.
+        compose.mainClock.advanceTimeBy(100L)
+
+        assertTrue("the app must open without waiting for the snackbar", context.started.isNotEmpty())
+        assertEquals(Intent.ACTION_VIEW, context.started.single().action)
+        assertEquals("https://chat.openai.com/", context.started.single().data.toString())
+    }
+
+    // K3:BUG-03
+    @Test
+    fun `Gemini opens before the snackbar is shown`() {
+        val context = RecordingContext(ApplicationProvider.getApplicationContext<Context>(), fail = false)
+        render(context, ExportEvent.CopyAndOpenGemini(PROMPT))
+
+        compose.mainClock.advanceTimeBy(100L)
+
+        assertTrue("the app must open without waiting for the snackbar", context.started.isNotEmpty())
+        assertEquals(Intent.ACTION_VIEW, context.started.single().action)
+        assertEquals("https://gemini.google.com/", context.started.single().data.toString())
+    }
+
+    private fun render(context: Context, event: ExportEvent = ExportEvent.SharePrompt(PROMPT)) {
         val viewModel = mockk<AiExportViewModel>(relaxed = true)
         every { viewModel.uiState } returns MutableStateFlow(
             AiExportUiState(today = LocalDate.of(2026, 10, 28), generatedPrompt = PROMPT)
         )
-        every { viewModel.events } returns flowOf(ExportEvent.SharePrompt(PROMPT))
+        every { viewModel.events } returns flowOf(event)
 
         compose.setContent {
             CompositionLocalProvider(LocalContext provides context) {
