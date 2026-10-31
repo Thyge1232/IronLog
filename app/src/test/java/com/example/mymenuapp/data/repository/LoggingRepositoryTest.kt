@@ -12,6 +12,7 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.TimeSource
 import androidx.room.withTransaction
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -41,6 +42,10 @@ class LoggingRepositoryTest {
     private val db = mockk<AppDatabase>(relaxed = true)
     private val json = Json { ignoreUnknownKeys = true }
     private val testDispatcher = kotlinx.coroutines.test.UnconfinedTestDispatcher()
+    private val fixedTime = object : TimeSource {
+        override fun elapsedRealtimeMs() = 0L
+        override fun wallClockMs() = 1_700_000_000_000L
+    }
 
     @Before
     fun stubRoomTransactions() {
@@ -59,10 +64,10 @@ class LoggingRepositoryTest {
         unmockkStatic("androidx.room.RoomDatabaseKt")
     }
 
-    private val repository = LoggingRepository(workoutDao, programDao, exerciseDao, db, json, testDispatcher)
+    private val repository = LoggingRepository(workoutDao, programDao, exerciseDao, db, json, testDispatcher, fixedTime)
 
-    // createSessionFromTemplate skips soft-deleted exercises (R5:LOGIC-009) and so asks for each slot's exercise.
-    init { coEvery { programDao.getExerciseById(any()) } returns null }
+    // The soft-delete filter reads the whole slot batch in one call (K3:PERF-01).
+    init { coEvery { exerciseDao.getExercisesByIds(any<Set<Long>>()) } returns emptyList() }
 
     private fun day(id: Long, orderIndex: Int, programId: Long = 1L, isRestDay: Boolean = false) =
         WorkoutDayTemplate(
@@ -453,12 +458,12 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns
             lastExercise?.let { completedWorkout(templateDayId) }
         coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns listOfNotNull(lastExercise)
-        coEvery { workoutDao.getSetsForExerciseDirect(any()) } returns lastSets
+        coEvery { workoutDao.getSetsForPlannedExercises(any()) } returns lastSets
         coEvery { workoutDao.getWorkoutByDate(importDate) } returns null
         coEvery { workoutDao.insertPlannedWorkout(any()) } returns 1000L
 
-        val insertedExercise = slot<PlannedExercise>()
-        coEvery { workoutDao.insertExercise(capture(insertedExercise)) } returns 2000L
+        val insertedExercises = slot<List<PlannedExercise>>()
+        coEvery { workoutDao.insertExercises(capture(insertedExercises)) } returns listOf(2000L)
         val insertedSets = slot<List<SetInput>>()
         coEvery { workoutDao.insertSets(capture(insertedSets)) } returns listOf(3000L)
 
@@ -466,7 +471,7 @@ class LoggingRepositoryTest {
             templateDayId, importDate, volumeMultiplier = volumeMultiplier
         )
 
-        return insertedExercise.captured to insertedSets.captured
+        return insertedExercises.captured.single() to insertedSets.captured
     }
 
     private suspend fun importSession(
@@ -748,7 +753,7 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns null
         coEvery { workoutDao.getWorkoutByDate(importDate) } returns existing
         coEvery { workoutDao.insertPlannedWorkout(any()) } returns 1000L
-        coEvery { workoutDao.insertExercise(any()) } returns 2000L
+        coEvery { workoutDao.insertExercises(any()) } returns listOf(2000L)
         coEvery { workoutDao.insertSets(any()) } returns listOf(3000L)
         coEvery { workoutDao.deleteExercisesByWorkoutId(any()) } just Runs
         coEvery { workoutDao.deleteWorkoutById(any()) } just Runs
@@ -795,14 +800,14 @@ class LoggingRepositoryTest {
         coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns completed
         coEvery { workoutDao.getExercisesForWorkoutDirect(42L) } returns
             listOf(plannedExercise(nextSessionTargetWeight = 120.0))
-        coEvery { workoutDao.getSetsForExerciseDirect(any()) } returns emptyList()
-        val inserted = slot<PlannedExercise>()
-        coEvery { workoutDao.insertExercise(capture(inserted)) } returns 2000L
+        coEvery { workoutDao.getSetsForPlannedExercises(any()) } returns emptyList()
+        val inserted = slot<List<PlannedExercise>>()
+        coEvery { workoutDao.insertExercises(capture(inserted)) } returns listOf(2000L)
 
         repository.createSessionFromTemplate(templateDayId, importDate, forceOverwrite = true)
 
         coVerify(exactly = 1) { workoutDao.deleteWorkoutById(42L) }
-        assertEquals(120.0, inserted.captured.targetWeight!!, 0.001)
+        assertEquals(120.0, inserted.captured.single().targetWeight!!, 0.001)
     }
 
     @Test
@@ -951,5 +956,49 @@ class LoggingRepositoryTest {
         )
 
         coVerify(exactly = 1) { workoutDao.updateNextSessionTargets(1L, null, 8, 8.0f, 0, any()) }
+    }
+
+    // K3:DATA-18
+    @Test
+    fun `a blank session reads and inserts in one transaction`() = runTest {
+        coEvery { workoutDao.getWorkoutByDate(importDate) } returns null
+        coEvery { programDao.getActiveProgram() } returns program()
+        coEvery { workoutDao.insertPlannedWorkout(any()) } returns 500L
+
+        val id = repository.createBlankSession(importDate)
+
+        assertEquals(500L, id)
+        coVerify(exactly = 1) { db.withTransaction<Any?>(any()) }
+    }
+
+    // K3:PERF-01
+    @Test
+    fun `importing a two-slot day batches reads and writes once each`() = runTest {
+        val first = templateSlot(cellWeight = 100.0)
+        val second = templateSlot(cellWeight = 90.0).copy(
+            id = 501L, exerciseId = 101L, orderIndex = 1
+        )
+        coEvery { programDao.getWorkoutDayWithSlotsSync(templateDayId) } returns
+            ProgramDao.WorkoutDayWithSlots(day(templateDayId, 0), listOf(first, second))
+        coEvery { workoutDao.getLastCompletedWorkoutByDayId(templateDayId) } returns
+            completedWorkout(templateDayId)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(any()) } returns
+            listOf(
+                plannedExercise().copy(id = 1L, exerciseId = 100L),
+                plannedExercise().copy(id = 2L, exerciseId = 101L)
+            )
+        coEvery { workoutDao.getSetsForPlannedExercises(any()) } returns emptyList()
+        coEvery { workoutDao.getWorkoutByDate(importDate) } returns null
+        coEvery { workoutDao.insertPlannedWorkout(any()) } returns 1000L
+        coEvery { workoutDao.insertExercises(any()) } returns listOf(2000L, 2001L)
+        coEvery { workoutDao.insertSets(any()) } returns emptyList()
+
+        repository.createSessionFromTemplate(templateDayId, importDate)
+
+        coVerify(exactly = 1) { exerciseDao.getExercisesByIds(any<Set<Long>>()) }
+        coVerify(exactly = 0) { workoutDao.getSetsForExerciseDirect(any()) }
+        coVerify(exactly = 0) { workoutDao.insertExercise(any()) }
+        coVerify(exactly = 1) { workoutDao.insertExercises(any()) }
+        coVerify(exactly = 1) { workoutDao.insertSets(any()) }
     }
 }

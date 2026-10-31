@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import org.junit.Assert.assertEquals
@@ -24,6 +25,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.time.LocalDate
 
 /** #86(e): the post-session metrics row and the streak spelling the Next-time card uses. */
 @RunWith(AndroidJUnit4::class)
@@ -265,6 +267,42 @@ class PostSessionMetricsTest {
 
         compose.onNodeWithText("Discard metrics?").assertExists()
         compose.onAllNodesWithText("Workout will remain active.").assertCountEquals(0)
+    }
+
+    // R7:LOGIC-007
+    @Test
+    fun `a finished session prefills the sheet from its stored survey`() {
+        compose.setContent {
+            IronLogTheme {
+                PostSessionFlashScreen(
+                    summary = summary,
+                    isToday = false,
+                    activePeriodization = null,
+                    onAdvanceWeek = {},
+                    onExport = {},
+                    onNavigateToBackup = {},
+                    onSaveMetrics = { _, _, _, _ -> },
+                    onDone = {},
+                    completedWorkout = PlannedWorkout(
+                        scheduledDate = LocalDate.of(2026, 10, 29),
+                        programId = 1L,
+                        dayId = 1L,
+                        dayType = null,
+                        isCompleted = true,
+                        sleepQuality = 4,
+                        lifeStress = 2,
+                        sessionFatigueRating = 8.5f,
+                        bodyweightKg = 82.5
+                    )
+                )
+            }
+        }
+
+        compose.onNodeWithText("Sleep 4 · Stress 2 · RPE 8.5 · 82.5 kg", substring = true)
+            .assertExists()
+        compose.onNodeWithText("Session metrics").performClick()
+        compose.onNodeWithText("4").assertIsSelected()
+        compose.onNodeWithText("82.5").assertExists()
     }
 
     @Test

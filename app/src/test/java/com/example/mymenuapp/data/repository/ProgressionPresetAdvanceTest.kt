@@ -15,6 +15,7 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.domain.TimeSource
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -90,7 +91,11 @@ class ProgressionPresetAdvanceTest {
         workoutDao = db.workoutDao()
         programRepository = ProgramRepository(programDao, workoutDao, db, json, ioDispatcher)
         loggingRepository = LoggingRepository(
-            workoutDao, programDao, db.exerciseDao(), db, json, ioDispatcher
+            workoutDao, programDao, db.exerciseDao(), db, json, ioDispatcher,
+            object : TimeSource {
+                override fun elapsedRealtimeMs() = 0L
+                override fun wallClockMs() = 0L
+            }
         )
 
         programId = programDao.insertProgram(
