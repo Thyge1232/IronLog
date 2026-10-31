@@ -40,11 +40,11 @@ Vælg skills før opgaven; skriv valgte og fravalgte i svaret. Skill-kaldet er u
 
 | Rolle | Model i dag | Startes med |
 |---|---|---|
-| Orkestratoren | `opencode-go/deepseek-v4.1-flash#max` eller Claude (interaktiv, #79) | brugeren |
-| Flash | `opencode-go/deepseek-v4.1-flash#max` (Go-saldo) | `opencode run` |
-| Frisk reviewer | samme, altid ny session | `opencode run` |
+| Orkestratoren | Claude Opus (interaktiv) | brugeren |
+| Flash | Gemini Flash | `invoke_subagent` med `Model: flash`, eget worktree |
+| Frisk reviewer | Claude Opus, altid ny session | `invoke_subagent` med `Model: inherit` |
 
-Flash og reviewer er altid DeepSeek; kun Orkestratoren må være Claude (#79). Roller omtales aldrig med modelnavn.
+Modelvalget følger `owner_decisions.md` #103 (ophæver modeldelen af #79/#102); højst 6 samtidige spor (#102). Roller omtales aldrig med modelnavn.
 
 ## 4. Regler
 
