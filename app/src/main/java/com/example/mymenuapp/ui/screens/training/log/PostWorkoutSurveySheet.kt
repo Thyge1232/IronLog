@@ -165,89 +165,116 @@ fun PostWorkoutSurveyDialog(
             }
         }
     ) {
-        Column(
+        SurveyFields(
+            sleep = sleep,
+            onSleep = { sleep = it },
+            stress = stress,
+            onStress = { stress = it },
+            rpe = rpe,
+            onRpe = { rpe = it },
+            bodyweight = bodyweight,
+            onBodyweight = { bodyweight = it },
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(bottom = 8.dp)
+        )
+    }
+}
+
+/** Felterne deles af arket og af trinnet lige efter et pas ([SessionMetricsStepScreen]). */
+@Composable
+internal fun SurveyFields(
+    sleep: Int?,
+    onSleep: (Int?) -> Unit,
+    stress: Int?,
+    onStress: (Int?) -> Unit,
+    rpe: Float?,
+    onRpe: (Float?) -> Unit,
+    bodyweight: String,
+    onBodyweight: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        SegmentedGridRow(
+            label = "Sleep quality",
+            options = listOf(1, 2, 3, 4, 5),
+            selectedValue = sleep,
+            onValueChange = {
+                onSleep(it); haptic.perform(TouchRole.TICK)
+            },
+            display = { it.toString() },
+            startLabel = "Poor",
+            endLabel = "Good"
+        )
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = CardHairline)
+        SegmentedGridRow(
+            label = "Life stress",
+            options = listOf(1, 2, 3, 4, 5),
+            selectedValue = stress,
+            onValueChange = {
+                onStress(it); haptic.perform(TouchRole.TICK)
+            },
+            display = { it.toString() },
+            startLabel = "Low",
+            endLabel = "High"
+        )
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = CardHairline)
+        SegmentedGridRow(
+            label = "Effort (RPE 6–10)",
+            options = SESSION_RPE_WHOLE,
+            selectedValue = rpe,
+            onValueChange = {
+                onRpe(it); haptic.perform(TouchRole.TICK)
+            },
+            display = { formatRpe(it) },
+            startLabel = "Light",
+            endLabel = "Maximal"
+        )
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = CardHairline)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            SegmentedGridRow(
-                label = "Sleep quality",
-                options = listOf(1, 2, 3, 4, 5),
-                selectedValue = sleep,
-                onValueChange = {
-                    sleep = it; haptic.perform(TouchRole.TICK)
-                },
-                display = { it.toString() },
-                startLabel = "Poor",
-                endLabel = "Good"
+            Text(
+                text = "Bodyweight (kg)",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider(color = CardHairline)
-            SegmentedGridRow(
-                label = "Life stress",
-                options = listOf(1, 2, 3, 4, 5),
-                selectedValue = stress,
-                onValueChange = {
-                    stress = it; haptic.perform(TouchRole.TICK)
+            IronLogTextField(
+                value = bodyweight,
+                onValueChange = { input: String ->
+                    val cleaned = input.replace(',', '.').filter { it.isDigit() || it == '.' }
+                    if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 6) onBodyweight(cleaned)
                 },
-                display = { it.toString() },
-                startLabel = "Low",
-                endLabel = "High"
-            )
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider(color = CardHairline)
-            SegmentedGridRow(
-                label = "Effort (RPE 6–10)",
-                options = SESSION_RPE_WHOLE,
-                selectedValue = rpe,
-                onValueChange = {
-                    rpe = it; haptic.perform(TouchRole.TICK)
+                placeholder = {
+                    Text(
+                        "—",
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight(650),
+                            textAlign = TextAlign.Center
+                        ),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 },
-                display = { formatRpe(it) },
-                startLabel = "Light",
-                endLabel = "Maximal"
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                textStyle = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight(650),
+                    textAlign = TextAlign.Center
+                ),
+                modifier = Modifier.width(136.dp)
             )
-            Spacer(Modifier.height(16.dp))
-            HorizontalDivider(color = CardHairline)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Bodyweight (kg)",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                IronLogTextField(
-                    value = bodyweight,
-                    onValueChange = { input: String ->
-                        val cleaned = input.replace(',', '.').filter { it.isDigit() || it == '.' }
-                        if (cleaned.count { it == '.' } <= 1 && cleaned.length <= 6) bodyweight = cleaned
-                    },
-                    placeholder = {
-                        Text(
-                            "—",
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontWeight = FontWeight(650),
-                                textAlign = TextAlign.Center
-                            ),
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    textStyle = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight(650),
-                        textAlign = TextAlign.Center
-                    ),
-                    modifier = Modifier.width(136.dp)
-                )
-            }
         }
     }
 }

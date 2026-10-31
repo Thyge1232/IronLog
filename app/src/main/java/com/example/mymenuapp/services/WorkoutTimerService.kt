@@ -22,6 +22,7 @@ import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -50,6 +51,7 @@ class WorkoutTimerService : Service() {
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
     private var hasAudioFocus = false
+    private var duckJob: Job? = null
 
     private val finishedNotification by lazy {
         FinishedRestNotification(
@@ -99,16 +101,7 @@ class WorkoutTimerService : Service() {
         createNotificationChannels(this)
 
         serviceScope.launch {
-            timerManager.onTimerFinished.collect {
-                if (isBeepEnabled) {
-                    playBeep()
-                } else if (isSoundEnabled && requestAudioFocus()) {
-                    serviceScope.launch {
-                        delay(MUTE_DURATION_MS)
-                        abandonAudioFocus()
-                    }
-                }
-            }
+            timerManager.onTimerFinished.collect { onRestFinished() }
         }
 
         serviceScope.launch {
@@ -142,6 +135,23 @@ class WorkoutTimerService : Service() {
         }
     }
 
+    // Dæmpningen er uafhængig af bippet: før slap bip-grenen fokus efter ~1s (for kort til at
+    // høre musikken gå ned), og et fejlet ToneGenerator-kald sprang dæmpningen helt over.
+    private fun onRestFinished() {
+        if (isSoundEnabled) {
+            if (requestAudioFocus()) {
+                duckJob?.cancel()
+                duckJob = serviceScope.launch {
+                    delay(MUTE_DURATION_MS)
+                    abandonAudioFocus()
+                }
+            } else {
+                Log.w(TAG, "Audio focus denied; other audio is not ducked")
+            }
+        }
+        if (isBeepEnabled) playBeep()
+    }
+
     // ToneGenerator bygges og frigives per bip: en delt instans ville reservere en audio-session
     // hvert par minutter, og konstruktøren kaster, hvis lydhardwaren er optaget.
     private fun playBeep() {
@@ -149,7 +159,6 @@ class WorkoutTimerService : Service() {
             val tone = runCatching { ToneGenerator(AudioManager.STREAM_ALARM, BEEP_VOLUME) }
                 .onFailure { Log.w(TAG, "Beep failed", it) }
                 .getOrNull() ?: return@launch
-            if (isSoundEnabled) requestAudioFocus()
             try {
                 repeat(BEEP_COUNT) {
                     tone.startTone(ToneGenerator.TONE_PROP_BEEP, BEEP_DURATION_MS)
@@ -157,7 +166,6 @@ class WorkoutTimerService : Service() {
                 }
             } finally {
                 tone.release()
-                abandonAudioFocus()
             }
         }
     }
@@ -192,6 +200,8 @@ class WorkoutTimerService : Service() {
     }
 
     private fun abandonAudioFocus() {
+        duckJob?.cancel()
+        duckJob = null
         if (!hasAudioFocus) return
         audioFocusRequest?.let { request ->
             audioManager?.abandonAudioFocusRequest(request)

@@ -233,7 +233,7 @@ class ShellBarsScreenshotTest {
     }
 
     @Test
-    fun `skip ends flush with the timer pill`() {
+    fun `skip sits 8dp inside the timer pill`() {
         compose.setContent {
             IronLogTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -243,7 +243,7 @@ class ShellBarsScreenshotTest {
         }
         val root = compose.onRoot().getUnclippedBoundsInRoot()
         val skip = compose.onNodeWithText("Skip").getUnclippedBoundsInRoot()
-        assertEquals("Skip skal røre pillens 12dp kant", 12f, (root.right - skip.right).value, 0.5f)
+        assertEquals("Skip skal sidde 8dp inde i pillen (12dp kant + 8dp)", 20f, (root.right - skip.right).value, 0.5f)
     }
 
     @Test

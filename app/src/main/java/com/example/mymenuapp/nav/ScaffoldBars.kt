@@ -48,8 +48,8 @@ import com.example.mymenuapp.ui.components.RestTimePresets
 import com.example.mymenuapp.ui.components.formatRestTime
 import com.example.mymenuapp.ui.theme.ActionShape
 import com.example.mymenuapp.ui.theme.ControlBorderStroke
-import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.IronLogCompactShape
+import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.TimerBarShape
 import com.example.mymenuapp.ui.theme.TouchRole
@@ -133,15 +133,20 @@ internal fun RestTimerBar(
             shape = TimerBarShape,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
+                .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 if (stackActions) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                            .heightIn(min = TimerBarMinHeight)
+                            .padding(
+                                start = 16.dp,
+                                end = TimerActionEndPadding,
+                                top = TimerBarVerticalPadding,
+                                bottom = TimerBarVerticalPadding
+                            ),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         TimerReadout(timeText = timeText)
@@ -159,8 +164,13 @@ internal fun RestTimerBar(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 56.dp)
-                            .padding(start = 16.dp),
+                            .heightIn(min = TimerBarMinHeight)
+                            .padding(
+                                start = 16.dp,
+                                end = TimerActionEndPadding,
+                                top = TimerBarVerticalPadding,
+                                bottom = TimerBarVerticalPadding
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -174,11 +184,13 @@ internal fun RestTimerBar(
                         )
                     }
                 }
+                // Indrykket, så pillens 32dp-hjørner ikke klipper stregen; den ligger under knapperne.
                 RestTimerProgress(
                     progress = elapsed,
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
+                        .padding(horizontal = TimerProgressInset, vertical = 2.dp)
                 )
             }
         }
@@ -196,7 +208,12 @@ private fun TimerReadout(timeText: String) {
     )
 }
 
-private val TimerActionEndPadding = 6.dp
+// Knapperne (56dp, DESIGN.md:271) sidder 8dp inde i en 72dp-pille; ellers klipper pillens hjørner "Skip".
+private val TimerActionHeight = PrimaryActionHeight
+private val TimerBarVerticalPadding = 8.dp
+private val TimerBarMinHeight = TimerActionHeight + TimerBarVerticalPadding * 2
+private val TimerActionEndPadding = 8.dp
+private val TimerProgressInset = 24.dp
 
 @Composable
 private fun RestTimerActions(
@@ -285,7 +302,7 @@ private fun RestTimerActionButton(
     IronLogTertiaryButton(
         text = text,
         onClick = onClick,
-        height = PrimaryActionHeight,
+        height = TimerActionHeight,
         shape = shape,
         border = ControlBorderStroke,
         colors = ButtonDefaults.outlinedButtonColors(
