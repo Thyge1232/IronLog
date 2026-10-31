@@ -33,10 +33,8 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.footerTopEdge
 import com.example.mymenuapp.ui.theme.perform
 
-/**
- * Eget trin mellem "Finish" og opsummeringen. Alt er valgfrit: "Skip" (og tilbage) går videre
- * uden at gemme; passet er allerede gemt, så trinnet kun skriver målingerne.
- */
+// Valgfrit trin mellem "Finish" og opsummeringen; passet er allerede gemt.
+// "Skip" og tilbage går videre uden at gemme; "Save" skriver kun målingerne.
 @Composable
 internal fun SessionMetricsStepScreen(
     initial: SurveyAnswers,
