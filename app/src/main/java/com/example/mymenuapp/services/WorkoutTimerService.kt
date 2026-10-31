@@ -14,6 +14,7 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.example.mymenuapp.MainActivity
@@ -29,7 +30,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import java.util.Locale
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -222,6 +222,7 @@ class WorkoutTimerService : Service() {
                     totalSeconds = restTotal.total(),
                     appInForeground = timerManager.appInForeground.value,
                     nextSet = nextSet,
+                    restEndsAtWallClockMs = restEndsAtWallClockMs(seconds),
                 )
                 postForeground(NOTIFICATION_ID, notification)
             }
@@ -249,10 +250,20 @@ class WorkoutTimerService : Service() {
             totalSeconds = restTotal.total(),
             appInForeground = appInForeground,
             nextSet = nextSet,
+            restEndsAtWallClockMs = restEndsAtWallClockMs(seconds),
         )
         // "Rest over" needs a new notification id: Android keeps an already-posted notification's channel.
         if (seconds > 0) postForeground(NOTIFICATION_ID, notification)
         else postForeground(DONE_NOTIFICATION_ID, notification)
+    }
+
+    // Wall-clock end of the rest for the chronometer: the elapsed-realtime deadline carried over
+    // to wall clock here, in one place; falls back to the whole seconds if no live deadline exists.
+    private fun restEndsAtWallClockMs(seconds: Int): Long? {
+        if (seconds <= 0) return null
+        val nowWall = System.currentTimeMillis()
+        val leftMs = timerManager.deadline - SystemClock.elapsedRealtime()
+        return nowWall + if (leftMs > 0L) leftMs else seconds * 1000L
     }
 
     private fun postForeground(id: Int, notification: Notification) {
@@ -331,15 +342,12 @@ internal fun buildNotification(
     totalSeconds: Int,
     appInForeground: Boolean,
     nextSet: NextSetInfo?,
+    restEndsAtWallClockMs: Long? = null,
 ): Notification {
     val isResting = seconds > 0
     val go = if (isResting) null else nextSet?.let(::goText)
-    val contentText = when {
-        go != null -> go
-        isResting && appInForeground -> "Rest"
-        isResting -> "Rest · " + String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60)
-        else -> null
-    }
+    // The chronometer shows the time, so the text is only the label.
+    val contentText = go ?: if (isResting) "Rest" else null
     val addPendingIntent = PendingIntent.getService(
         context, 1,
         Intent(context, WorkoutTimerService::class.java).apply { action = "ACTION_ADD_30S" },
@@ -364,6 +372,17 @@ internal fun buildNotification(
         .setSmallIcon(R.drawable.ic_rest_timer)
         .setOnlyAlertOnce(true)
         .setOngoing(isResting)
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+
+    if (isResting) {
+        builder.setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+        if (restEndsAtWallClockMs != null) {
+            builder.setShowWhen(true)
+                .setWhen(restEndsAtWallClockMs)
+                .setUsesChronometer(true)
+                .setChronometerCountDown(true)
+        }
+    }
 
     if (!isResting) {
         builder.setContentIntent(openSetPendingIntent)
