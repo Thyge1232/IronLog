@@ -45,8 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -717,14 +719,26 @@ private fun KeyLiftRowItem(
     }
 }
 
+/** Aktie-stil trend-afgørelse (#108): sand hvis serien har ≥ 2 punkter og slutter ≥ starten. */
+internal fun sparklineIsGain(series: List<Float>): Boolean =
+    series.size >= 2 && series.last() >= series.first()
+
 @Composable
 internal fun E1rmSparkline(
     series: List<Float>,
     modifier: Modifier = Modifier,
     isRelativeStrength: Boolean = false
 ) {
-    val strokeColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val endpointColor = MaterialTheme.colorScheme.onSurface
+    if (series.isEmpty()) return
+    val isGain = sparklineIsGain(series)
+    val trendColor = if (isGain) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+    val outlineColor = MaterialTheme.colorScheme.outline
+    val density = LocalDensity.current
+    val dashEffect = remember(density) {
+        with(density) {
+            PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))
+        }
+    }
     val description = if (isRelativeStrength) {
         String.format(Locale.US, "Relative strength %.2f×BW to %.2f×BW", series.first(), series.last())
     } else {
@@ -742,13 +756,58 @@ internal fun E1rmSparkline(
             Offset(x, pad + (1f - fraction) * usableHeight)
         }
         if (points.size > 1) {
-            val path = Path().apply {
+            val baselineY = points.first().y
+            drawLine(
+                color = outlineColor,
+                start = Offset(pad, baselineY),
+                end = Offset(size.width - pad, baselineY),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = dashEffect
+            )
+            val fillPath = Path().apply {
+                moveTo(points.first().x, points.first().y)
+                points.drop(1).forEach { lineTo(it.x, it.y) }
+                lineTo(points.last().x, baselineY)
+                lineTo(points.first().x, baselineY)
+                close()
+            }
+            if (isGain) {
+                if (baselineY > pad) {
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                trendColor.copy(alpha = 0.32f),
+                                trendColor.copy(alpha = 0f)
+                            ),
+                            startY = pad,
+                            endY = baselineY
+                        )
+                    )
+                }
+            } else {
+                val bottomY = pad + usableHeight
+                if (bottomY > baselineY) {
+                    drawPath(
+                        path = fillPath,
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                trendColor.copy(alpha = 0f),
+                                trendColor.copy(alpha = 0.32f)
+                            ),
+                            startY = baselineY,
+                            endY = bottomY
+                        )
+                    )
+                }
+            }
+            val linePath = Path().apply {
                 moveTo(points.first().x, points.first().y)
                 points.drop(1).forEach { lineTo(it.x, it.y) }
             }
             drawPath(
-                path = path,
-                color = strokeColor,
+                path = linePath,
+                color = trendColor,
                 style = Stroke(
                     width = 2.dp.toPx(),
                     cap = StrokeCap.Round,
@@ -756,7 +815,7 @@ internal fun E1rmSparkline(
                 )
             )
         }
-        drawCircle(color = endpointColor, radius = 2.5.dp.toPx(), center = points.last())
+        drawCircle(color = trendColor, radius = 2.5.dp.toPx(), center = points.last())
     }
 }
 
