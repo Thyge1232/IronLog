@@ -339,8 +339,8 @@ class NumpadFitTest {
         }
         if (openNumpad) {
             compose.onNodeWithContentDescription("Edit weight, currently 150").performClick()
-            compose.waitForIdle()
         }
+        compose.waitForIdle()
     }
 
     /** Numpad og timer skal begge ligge mellem topbaren og finish-baren uden at dække hinanden. */

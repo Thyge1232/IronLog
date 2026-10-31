@@ -24,13 +24,11 @@ import com.example.mymenuapp.domain.TrainingFrequency
 import com.example.mymenuapp.ui.screens.analytics.AnalyticsUiState
 import com.example.mymenuapp.ui.screens.analytics.BodyweightSheetState
 import com.example.mymenuapp.ui.screens.analytics.ChartPeriod
-import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSet
 import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailSheet
 import com.example.mymenuapp.ui.screens.analytics.ExerciseDetailState
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.ui.screens.analytics.buildExerciseDetail
-import com.example.mymenuapp.ui.screens.analytics.ExerciseNextTarget
 import com.example.mymenuapp.ui.screens.analytics.ExerciseOption
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftE1rmTrend
 import com.example.mymenuapp.ui.screens.analytics.KeyLiftPickerSheet
