@@ -1053,6 +1053,33 @@ class WorkoutSessionPageTest {
         )
     }
 
+    @Test
+    fun `a cleared record cache does not erase the session PR flag`() {
+        observePages()
+        pageLoader.givePage(
+            testPage(
+                day,
+                exercises = listOf(
+                    testExercise(
+                        sets = listOf(
+                            testSet(id = 1000L, weight = 110.0, reps = 5, isCompleted = true)
+                        ),
+                        historicalBest1RM = 100.0
+                    )
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(day))
+        settle()
+
+        viewModel.updateSetAtomically(1000L, 111.0, 5, 8f, day)
+        settle()
+        viewModel.updateSetAtomically(1000L, 112.0, 5, 8f, day)
+        settle()
+
+        assertTrue(page()!!.exercises.single().isPrInSession)
+    }
+
     // K3:CACHE-04: the date strip shows whole weeks, so a day's preload must bring its week's labels.
     @Test
     fun `preloading a day fetches the whole week's day labels`() {
