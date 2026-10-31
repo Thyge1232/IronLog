@@ -51,9 +51,10 @@ class BackupViewModel @Inject constructor(
         val message: String? = null,
         val preRestoreCopies: List<PreRestoreCopy> = emptyList(),
         val lastBackupAt: Long? = null,
-        val lastBackupSizeBytes: Long? = null
+        val lastBackupSizeBytes: Long? = null,
+        val nowMillis: Long = 0L
     )
-    private val _uiState = MutableStateFlow(UiState())
+    private val _uiState = MutableStateFlow(UiState(nowMillis = timeSource.wallClockMs()))
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     init {
@@ -119,6 +120,16 @@ class BackupViewModel @Inject constructor(
                 _uiState.update { it.copy(isWorking = false, message = message) }
             }
         refreshPreRestoreCopies()
+    }
+
+    /** The snackbar has shown the message; keeping it would replay it on the next entry. */
+    fun clearMessage() {
+        if (_uiState.value.message != null) _uiState.update { it.copy(message = null) }
+    }
+
+    /** Re-reads the injected clock so the age label follows a screen that stays open. */
+    fun refreshNow() {
+        _uiState.update { it.copy(nowMillis = timeSource.wallClockMs()) }
     }
 
     // The provider can be remote; keep the binder call off Main.

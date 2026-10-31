@@ -182,12 +182,22 @@ class BackupRepository @Inject constructor(
             workouts.isEmpty() && plannedExercises.isEmpty() && sets.isEmpty() && muscleTargets.isEmpty()
 
     // SYS-07: written after validation and before restore(); a failed write aborts the import.
+    // The copy lands under its final name only after the whole file is on disk.
     private suspend fun writePreRestoreCopy() {
         val payload = buildPayload()
         val text = json.encodeToString(BackupPayload.serializer(), payload)
         val dir = preRestoreDir()
         if (!dir.isDirectory && !dir.mkdirs()) error("Cannot create ${dir.path}")
-        File(dir, "$PRE_RESTORE_PREFIX${payload.exportedAtMillis}.json").writeText(text, Charsets.UTF_8)
+        val target = File(dir, "$PRE_RESTORE_PREFIX${payload.exportedAtMillis}.json")
+        val temp = File(dir, "${target.name}.tmp")
+        try {
+            temp.writeText(text, Charsets.UTF_8)
+            if (!temp.renameTo(target) && (!target.delete() || !temp.renameTo(target))) {
+                error("Cannot move the pre-restore copy into place")
+            }
+        } finally {
+            if (temp.exists()) runCatching { temp.delete() }
+        }
         prunePreRestoreCopies(dir)
     }
 

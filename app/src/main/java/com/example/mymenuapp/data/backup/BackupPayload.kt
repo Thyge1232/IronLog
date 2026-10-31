@@ -45,5 +45,7 @@ data class PreferencesSnapshot(
     val aiSelectedExercises: List<Long>? = null,
     val timerBeepEnabled: Boolean? = null,
     val themeMode: String? = null,
-    val volumeCockpitEnabled: Boolean? = null
+    val volumeCockpitEnabled: Boolean? = null,
+    /** Per-exercise rest length, keyed by exercise id; null for backups written before it existed. */
+    val exerciseRestSeconds: Map<Long, Int>? = null
 )

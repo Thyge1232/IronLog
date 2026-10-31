@@ -27,6 +27,8 @@ import javax.inject.Singleton
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "user_prefs")
 
+private const val EXERCISE_REST_PREFIX = "rest_seconds_exercise_"
+
 // AC10: SYSTEM is the default; the override exists for gym lighting.
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -143,7 +145,12 @@ class UserPreferencesRepository @Inject constructor(
                 aiSelectedExercises = (p[AI_SELECTED_EXERCISES] ?: emptySet()).mapNotNull { it.toLongOrNull() },
                 timerBeepEnabled = p[TIMER_BEEP_ENABLED_KEY],
                 themeMode = p[THEME_MODE_KEY],
-                volumeCockpitEnabled = p[VOLUME_COCKPIT_ENABLED_KEY]
+                volumeCockpitEnabled = p[VOLUME_COCKPIT_ENABLED_KEY],
+                exerciseRestSeconds = p.asMap().entries.mapNotNull { (key, value) ->
+                    val name = key.name
+                    if (!name.startsWith(EXERCISE_REST_PREFIX) || value !is Int) return@mapNotNull null
+                    name.removePrefix(EXERCISE_REST_PREFIX).toLongOrNull()?.let { it to value }
+                }.toMap()
             )
         }
 
@@ -156,16 +163,45 @@ class UserPreferencesRepository @Inject constructor(
             p[NEXT_WORKOUT_INDEX_KEY] = s.nextWorkoutIndex
             val startDate = s.startDate?.takeIf { runCatching { LocalDate.parse(it) }.isSuccess }
             if (startDate != null) p[START_DATE_KEY] = startDate else p.remove(START_DATE_KEY)
-            s.pinnedKeyLiftIds?.let { p[PINNED_KEY_LIFT_IDS] = it.map { id -> id.toString() }.toSet() }
-            s.restTimerSeconds?.let { p[REST_TIMER_SECONDS_KEY] = it.coerceIn(30, 600) }
-            s.aiSelectedExercises?.let { p[AI_SELECTED_EXERCISES] = it.map { id -> id.toString() }.toSet() }
-            s.timerBeepEnabled?.let { p[TIMER_BEEP_ENABLED_KEY] = it }
-            s.themeMode?.let { p[THEME_MODE_KEY] = it }
-            s.volumeCockpitEnabled?.let { p[VOLUME_COCKPIT_ENABLED_KEY] = it }
+            // A null field means the backup predates it; keeping the phone's value would mix two databases.
+            if (s.pinnedKeyLiftIds != null) {
+                p[PINNED_KEY_LIFT_IDS] = s.pinnedKeyLiftIds.map { id -> id.toString() }.toSet()
+            } else {
+                p.remove(PINNED_KEY_LIFT_IDS)
+            }
+            if (s.restTimerSeconds != null) {
+                p[REST_TIMER_SECONDS_KEY] = s.restTimerSeconds.coerceIn(30, 600)
+            } else {
+                p.remove(REST_TIMER_SECONDS_KEY)
+            }
+            if (s.aiSelectedExercises != null) {
+                p[AI_SELECTED_EXERCISES] = s.aiSelectedExercises.map { id -> id.toString() }.toSet()
+            } else {
+                p.remove(AI_SELECTED_EXERCISES)
+            }
+            if (s.timerBeepEnabled != null) {
+                p[TIMER_BEEP_ENABLED_KEY] = s.timerBeepEnabled
+            } else {
+                p.remove(TIMER_BEEP_ENABLED_KEY)
+            }
+            if (s.themeMode != null) p[THEME_MODE_KEY] = s.themeMode else p.remove(THEME_MODE_KEY)
+            if (s.volumeCockpitEnabled != null) {
+                p[VOLUME_COCKPIT_ENABLED_KEY] = s.volumeCockpitEnabled
+            } else {
+                p.remove(VOLUME_COCKPIT_ENABLED_KEY)
+            }
+            p.asMap().keys
+                .filter { it.name.startsWith(EXERCISE_REST_PREFIX) }
+                .forEach { p.remove(it) }
+            s.exerciseRestSeconds.orEmpty().forEach { (exerciseId, seconds) ->
+                p[exerciseRestKey(exerciseId)] = seconds.coerceIn(30, 600)
+            }
             // A restored timer would count down against a session from the old database.
             p.remove(SESSION_START_TIME_KEY)
             p.remove(SESSION_START_DATE_KEY)
             p.remove(TIMER_DEADLINE_KEY)
+            // The undo snapshot points at row ids from the database that was just replaced.
+            p.remove(AI_IMPORT_UNDO_KEY)
         }
     }
 
@@ -273,7 +309,7 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { prefs -> prefs[DATA_SEEDED_KEY] = true }
     }
 
-    private fun exerciseRestKey(exerciseId: Long) = intPreferencesKey("rest_seconds_exercise_$exerciseId")
+    private fun exerciseRestKey(exerciseId: Long) = intPreferencesKey("$EXERCISE_REST_PREFIX$exerciseId")
 
     /** Rest length chosen for one exercise; null falls back to the global [setRestTimerSeconds]. */
     fun getExerciseRestSeconds(exerciseId: Long): Flow<Int?> =

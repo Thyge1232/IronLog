@@ -93,11 +93,11 @@ internal fun preRestoreTimeLabel(exportedAtMillis: Long): String =
     Instant.ofEpochMilli(exportedAtMillis).atZone(ZoneId.systemDefault())
         .format(BACKUP_DATE_TIME_STAMP)
 
-private val BACKUP_NAME_STAMP = Regex("""ironlog-backup-(\d{4}-\d{2}-\d{2}-\d{6})\.json""")
+private val BACKUP_NAME_STAMP = Regex("""^ironlog-backup-([0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{6})\.json$""")
 
 /** IronLog stamps the export time into its own file names; a foreign name carries none. */
 internal fun restoreExportedAtLabel(fileName: String): String? {
-    val stamp = BACKUP_NAME_STAMP.find(fileName)?.groupValues?.getOrNull(1) ?: return null
+    val stamp = BACKUP_NAME_STAMP.matchEntire(fileName)?.groupValues?.getOrNull(1) ?: return null
     val exportedAt = runCatching { LocalDateTime.parse(stamp, BACKUP_FILE_STAMP) }.getOrNull()
         ?: return null
     return exportedAt.format(BACKUP_DATE_TIME_STAMP)
@@ -143,7 +143,7 @@ private const val BACKUP_COVERAGE =
     "Included: workouts, sets, programs, exercises, muscle targets and your settings."
 
 private const val RESTORE_REPLACES =
-    "All workouts, programs, exercises, muscle targets and settings on this phone are replaced"
+    "All workouts, sets, programs, exercises, muscle targets and settings on this phone are replaced"
 
 private data class PendingRestore(
     val uri: Uri,
@@ -177,12 +177,13 @@ private val PreRestoreCopySaver = Saver<PreRestoreCopy?, ArrayList<String>>(
 fun BackupScreen(
     onBack: () -> Unit,
     viewModel: BackupViewModel = hiltViewModel(),
-    // Pinned by goldens; reading the clock inside drifts the relative label.
-    nowMillis: Long = System.currentTimeMillis()
+    // Pinned by goldens; production reads the injected TimeSource through the ViewModel.
+    nowMillis: Long? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val clockMillis = nowMillis ?: uiState.nowMillis
     var pendingRestore by rememberSaveable(stateSaver = PendingRestoreSaver) {
         mutableStateOf<PendingRestore?>(null)
     }
@@ -202,9 +203,14 @@ fun BackupScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.refreshNow()
+    }
+
     LaunchedEffect(uiState.message) {
         uiState.message?.let {
             snackbarHostState.showSnackbar(message = it, duration = SnackbarDuration.Long)
+            viewModel.clearMessage()
         }
     }
 
@@ -272,7 +278,7 @@ fun BackupScreen(
                 BackupStatus(
                     lastBackupAt = uiState.lastBackupAt,
                     sizeBytes = uiState.lastBackupSizeBytes,
-                    nowMillis = nowMillis
+                    nowMillis = clockMillis
                 )
                 Text(
                     text = BACKUP_COVERAGE,

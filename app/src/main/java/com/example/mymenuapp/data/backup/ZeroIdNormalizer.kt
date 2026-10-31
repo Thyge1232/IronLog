@@ -70,7 +70,9 @@ internal fun BackupPayload.withZeroIdsNormalized(): BackupPayload {
             pinnedKeyLiftIds = preferences.pinnedKeyLiftIds
                 ?.map { it.redirect(0L, firstExerciseId) },
             aiSelectedExercises = preferences.aiSelectedExercises
-                ?.map { it.redirect(0L, firstExerciseId) }
+                ?.map { it.redirect(0L, firstExerciseId) },
+            exerciseRestSeconds = preferences.exerciseRestSeconds
+                ?.mapKeys { (id, _) -> id.redirect(0L, firstExerciseId) }
         )
     )
 }
