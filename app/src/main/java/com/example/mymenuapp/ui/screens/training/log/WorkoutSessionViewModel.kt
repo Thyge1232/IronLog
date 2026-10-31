@@ -22,6 +22,7 @@ import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
 import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.today
 import com.example.mymenuapp.domain.TimerManager
 import com.example.mymenuapp.services.WorkoutTimerService
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -56,9 +57,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.Json
 import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -173,10 +172,7 @@ class WorkoutSessionViewModel @Inject constructor(
     val exerciseRestSeconds: StateFlow<Map<Long, Int>> = _exerciseRestSeconds.asStateFlow()
 
     /** The app's calendar day on the injected clock; the rest of the screen reads dates through it. */
-    private fun today(): LocalDate =
-        Instant.ofEpochMilli(timeSource.wallClockMs())
-            .atZone(ZoneId.systemDefault())
-            .toLocalDate()
+    private fun today(): LocalDate = timeSource.today()
 
 
     private val _activeInput = MutableStateFlow<ActiveInputTarget?>(null)
