@@ -205,6 +205,7 @@ internal fun RestTimerBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
+                        // design-rules:allow GRID-4dp — 2dp lodret luft under stregen i 32dp-pillen (uændret fra før #114)
                         .padding(horizontal = TimerProgressInset, vertical = 2.dp)
                 )
             }

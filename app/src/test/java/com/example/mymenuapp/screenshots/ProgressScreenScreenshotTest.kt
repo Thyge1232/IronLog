@@ -383,7 +383,7 @@ class ProgressScreenScreenshotTest {
     }
 
     @Test
-    fun `progress records card carries the period caption and one badge per row`() {
+    fun `progress records card carries the period caption and a badge only on record rows`() {
         compose.setContent {
             IronLogTheme(darkTheme = false) { Content(uiState) }
         }
@@ -391,7 +391,8 @@ class ProgressScreenScreenshotTest {
 
         compose.onNodeWithText("best set · last 12 weeks").assertExists()
         compose.onNodeWithText("other exercises · best set").assertDoesNotExist()
-        compose.onAllNodesWithContentDescription("Personal record").assertCountEquals(3)
+        // #112: Barbell Row er periodens bedste uden all-time rekord, så kun 2 af 3 rækker har mærket.
+        compose.onAllNodesWithContentDescription("Personal record").assertCountEquals(2)
     }
 
     @Test

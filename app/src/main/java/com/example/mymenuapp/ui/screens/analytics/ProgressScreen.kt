@@ -889,6 +889,7 @@ private fun RecordRow(pr: PrRow, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Fast 28 dp-plads, så navnene flugter med og uden PR-mærke.
+        // design-rules:allow GRID-4dp — samme bredde som RecordBadge (28 dp)
         if (pr.isRecord) RecordBadge() else Spacer(Modifier.size(28.dp))
         Text(
             text = pr.exerciseName,

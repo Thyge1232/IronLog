@@ -144,9 +144,9 @@ class WorkoutTimerServiceNotificationTest {
 
     private fun updateNotification(service: WorkoutTimerService, seconds: Int) {
         WorkoutTimerService::class.java
-            .getDeclaredMethod("updateNotification", Int::class.java, Boolean::class.java)
+            .getDeclaredMethod("updateNotification", Int::class.java)
             .apply { isAccessible = true }
-            .invoke(service, seconds, false)
+            .invoke(service, seconds)
     }
 
     @Test

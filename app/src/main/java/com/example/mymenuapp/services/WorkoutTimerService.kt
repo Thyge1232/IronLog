@@ -257,7 +257,8 @@ class WorkoutTimerService : Service() {
     private fun restEndsAtWallClockMs(seconds: Int): Long? {
         if (seconds <= 0) return null
         val nowWall = System.currentTimeMillis()
-        val leftMs = timerManager.deadline - SystemClock.elapsedRealtime()
+        // Uden injiceret TimerManager (fx i tests) tæller notifikationen fra de viste sekunder.
+        val leftMs = if (::timerManager.isInitialized) timerManager.deadline - SystemClock.elapsedRealtime() else 0L
         return nowWall + if (leftMs > 0L) leftMs else seconds * 1000L
     }
 
