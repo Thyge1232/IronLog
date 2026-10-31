@@ -368,9 +368,10 @@ class PostSessionFlashScreenshotTest {
         val weight = compose.onNodeWithText("27.5 kg × 12", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
 
-        val centers = listOf(name, verdict, weight).map { (it.top.value + it.bottom.value) / 2f }
+        val centers = listOf(name, verdict).map { (it.top.value + it.bottom.value) / 2f }
         val spread = centers.maxOrNull()!! - centers.minOrNull()!!
-        assertTrue("verdict and weight sit on the name's line, spread ${spread}dp", spread <= 1f)
+        assertTrue("verdict sits on the name's line, spread ${spread}dp", spread <= 1f)
+        assertTrue("weight sits on the second row below name", weight.top.value >= name.bottom.value - 1f)
     }
 
     @Test
@@ -390,7 +391,7 @@ class PostSessionFlashScreenshotTest {
         val root = compose.onRoot().getUnclippedBoundsInRoot()
 
         assertTrue("the name ends before the verdict starts", name.right <= verdict.left)
-        assertTrue("the verdict ends before the weight starts", verdict.right <= weight.left)
+        assertTrue("the weight sits on the second row below name", weight.top.value >= name.bottom.value - 1f)
         assertTrue("the weight is not pushed out of the card", weight.right <= root.right)
     }
 
@@ -493,7 +494,7 @@ class PostSessionFlashScreenshotTest {
             .getUnclippedBoundsInRoot()
         assertTrue("the verdict stays on one line", verdict.height.value < 24f * 1.3f)
         assertTrue("the name ends before the verdict", name.right <= verdict.left)
-        assertTrue("the verdict ends before the weight", verdict.right <= weight.left)
+        assertTrue("the weight sits on the second row below name", weight.top.value >= name.bottom.value - 1f)
     }
 
     @Config(sdk = [34], qualifiers = "w360dp-h873dp-440dpi", fontScale = 1.3f)

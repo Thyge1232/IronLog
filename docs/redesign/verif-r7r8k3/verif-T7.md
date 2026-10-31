@@ -4,9 +4,9 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 
 | ID | dom | fil:linje | rettelse | str | R5R6 |
 |---|---|---|---|---|---|
-| R7:TEST-001 | delvist sandt (inset80 ikke forældreløs) | `NumpadFitTest.kt:172,521`, `IronLogSheetFooterFontScaleTest.kt:34` | renderWithMeasuredBars i shell-today-2x; fillMaxSize i s15b; 6 manglende -dark | M | FR-59a/b |
-| R7:TEST-002 | delvist sandt (calendar-expanded ER åben) | `WorkoutSessionScreenshotTest.kt:264`, `LogStatesScreenshotTest.kt:258,282`, `PostSessionFlashScreenshotTest.kt:244-253`, `WorkoutCalendarScreenshotTest.kt:234` | ret 5 fixtures | M | IL-141 |
-| R7:TEST-003 | sandt nu | `ExerciseLibraryScreenshotTest.kt:104-114`, `AiCoachStudioScreenshotTest.kt:85-90,189`, `ProgressScreenScreenshotTest.kt:597-608` | ret fixtures | S | |
+| R7:TEST-001 [LUKKET 2026-10-31 — c26d33c4] | delvist sandt (inset80 ikke forældreløs) | `NumpadFitTest.kt:172,521`, `IronLogSheetFooterFontScaleTest.kt:34` | renderWithMeasuredBars i shell-today-2x; fillMaxSize i s15b; 6 manglende -dark | M | FR-59a/b |
+| R7:TEST-002 [LUKKET 2026-10-31 — c26d33c4] | delvist sandt (calendar-expanded ER åben) | `WorkoutSessionScreenshotTest.kt:264`, `LogStatesScreenshotTest.kt:258,282`, `PostSessionFlashScreenshotTest.kt:244-253`, `WorkoutCalendarScreenshotTest.kt:234` | ret 5 fixtures | M | IL-141 |
+| R7:TEST-003 [LUKKET 2026-10-31 — c26d33c4] | sandt nu | `ExerciseLibraryScreenshotTest.kt:104-114`, `AiCoachStudioScreenshotTest.kt:85-90,189`, `ProgressScreenScreenshotTest.kt:597-608` | ret fixtures | S | |
 | R7:DS-010 [LUKKET 2026-10-31 — 02eabd0d] | sandt nu | `docs/arkitektur/PROJEKTKORT.md:105,134,256,270` | synk PROJEKTKORT | S | |
 | K3:HYG-01 [LUKKET 2026-10-31 — bbc35c53] | sandt nu | `WorkoutSessionState.kt:105,117,214-237`, `Converters.kt:24-47`, ~42 DAO-metoder | slet død kode (grep-citat pr. sletning) | M | |
 | K3:HYG-03 [DELVIST LUKKET 2026-10-31 — bbc35c53: TimeSource.today(); R8 + flyt backup-filer i T4] | sandt nu | `app/build.gradle.kts:45`, `data/backup/BackupScreen.kt:1`, 6 VM'er | R8 i release; flyt backup-filer; TimeSource.today() | M | |
