@@ -290,8 +290,9 @@ class UserPreferencesRepositoryTest {
         assertEquals(false, fresh.volumeCockpitEnabled.first())
     }
 
+    // K3:DATA-16 / R8:LOGIC-009
     @Test
-    fun `an old-format snapshot leaves the six current values standing`() = runTest {
+    fun `an old-format snapshot clears the nullable values instead of keeping the phone's`() = runTest {
         repository.savePinnedKeyLiftIds(setOf(3L))
         repository.setRestTimerSeconds(240)
         repository.saveAiSelectedExercises(setOf(9L))
@@ -313,12 +314,47 @@ class UserPreferencesRepositoryTest {
 
         repository.importSnapshot(old)
 
-        assertEquals(setOf(3L), repository.getPinnedKeyLiftIds().first())
-        assertEquals(240, repository.userPreferencesFlow.first().restTimerSeconds)
-        assertEquals(setOf(9L), repository.getAiSelectedExercises().first())
-        assertTrue(repository.userPreferencesFlow.first().isTimerBeepEnabled)
-        assertEquals(ThemeMode.DARK, repository.userPreferencesFlow.first().themeMode)
-        assertEquals(false, repository.volumeCockpitEnabled.first())
+        assertNull(repository.getPinnedKeyLiftIds().first())
+        assertEquals(180, repository.userPreferencesFlow.first().restTimerSeconds)
+        assertEquals(emptySet<Long>(), repository.getAiSelectedExercises().first())
+        assertFalse(repository.userPreferencesFlow.first().isTimerBeepEnabled)
+        assertEquals(ThemeMode.SYSTEM, repository.userPreferencesFlow.first().themeMode)
+        assertTrue(repository.volumeCockpitEnabled.first())
+    }
+
+    // K3:DATA-16 / R8:LOGIC-009
+    @Test
+    fun `restoring a backup clears the AI import undo from the old database`() = runTest {
+        repository.saveAiImportUndoJson("{\"appliedAtMs\":1}")
+
+        repository.importSnapshot(PreferencesSnapshot())
+
+        assertNull(repository.aiImportUndoJson.first())
+    }
+
+    // K3:DATA-16 / R8:LOGIC-009
+    @Test
+    fun `per-exercise rest lengths survive a backup round trip`() = runTest {
+        repository.setExerciseRestSeconds(7L, 120)
+        val exported = repository.exportSnapshot()
+
+        val fresh = UserPreferencesRepository(FakeDataStore())
+        fresh.importSnapshot(exported)
+
+        assertEquals(mapOf(7L to 120), exported.exerciseRestSeconds)
+        assertEquals(120, fresh.getExerciseRestSeconds(7L).first())
+    }
+
+    // K3:DATA-16 / R8:LOGIC-009
+    @Test
+    fun `a restore drops per-exercise rest lengths the backup does not carry`() = runTest {
+        repository.setExerciseRestSeconds(7L, 120)
+        repository.setExerciseRestSeconds(8L, 90)
+
+        repository.importSnapshot(PreferencesSnapshot(exerciseRestSeconds = mapOf(7L to 120)))
+
+        assertEquals(120, repository.getExerciseRestSeconds(7L).first())
+        assertNull(repository.getExerciseRestSeconds(8L).first())
     }
 
     @Test

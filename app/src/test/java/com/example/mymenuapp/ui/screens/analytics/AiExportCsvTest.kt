@@ -42,4 +42,27 @@ class AiExportCsvTest {
         assertEquals(1, lines.size)
         assertTrue(lines.single().startsWith("2026-03-11,Bench Press,"))
     }
+
+    // K3:SEC-02
+    @Test
+    fun `a formula character at the start of a field is neutralised`() {
+        assertEquals("'=2+2", escapeCsv("=2+2"))
+        assertEquals("'+1", escapeCsv("+1"))
+        assertEquals("'-1", escapeCsv("-1"))
+        assertEquals("'@SUM(A1)", escapeCsv("@SUM(A1)"))
+    }
+
+    // K3:SEC-02
+    @Test
+    fun `a carriage return cannot break the csv row`() {
+        assertEquals("\"Squat\nPress\"", escapeCsv("Squat\rPress"))
+        assertEquals("\"Squat\nPress\"", escapeCsv("Squat\r\nPress"))
+    }
+
+    // K3:SEC-02
+    @Test
+    fun `a formula character inside a name is not changed`() {
+        assertEquals("Bench Press", escapeCsv("Bench Press"))
+        assertEquals("1=1", escapeCsv("1=1"))
+    }
 }

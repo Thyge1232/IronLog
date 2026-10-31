@@ -56,6 +56,7 @@ class ZeroIdNormalizerTest {
         assertTrue("nothing may be left at 0", ids.none { it == 0L })
     }
 
+    // K3:DATA-17
     @Test
     fun `two id-0 rows take sequential ids instead of sharing one`() {
         val payload = BackupPayload(
@@ -90,7 +91,8 @@ class ZeroIdNormalizerTest {
             preferences = PreferencesSnapshot(
                 favoriteExerciseIds = listOf(0L, 3L),
                 pinnedKeyLiftIds = listOf(0L),
-                aiSelectedExercises = listOf(0L, 9L)
+                aiSelectedExercises = listOf(0L, 9L),
+                exerciseRestSeconds = mapOf(0L to 120, 9L to 90)
             )
         )
 
@@ -99,6 +101,7 @@ class ZeroIdNormalizerTest {
         assertEquals(listOf(4L, 3L), fixed.favoriteExerciseIds)
         assertEquals(listOf(4L), fixed.pinnedKeyLiftIds)
         assertEquals(listOf(4L, 9L), fixed.aiSelectedExercises)
+        assertEquals(mapOf(4L to 120, 9L to 90), fixed.exerciseRestSeconds)
     }
 
     // ── Every other relationship ───────────────────────────────────────────────

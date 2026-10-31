@@ -30,6 +30,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -472,6 +473,26 @@ class BackupRepositoryTest {
         coVerify(exactly = 0) { backupDao.clearSets() }
         coVerify(exactly = 0) { backupDao.clearExercises() }
         coVerify(exactly = 0) { backupDao.clearMuscleTargets() }
+        coVerify(exactly = 0) { userPrefsRepository.importSnapshot(any()) }
+    }
+
+    // K3:DATA-17
+    @Test
+    fun `a half-written pre-restore copy never replaces the existing copy`() = runTest {
+        val dir = File(temporaryFolder.root, "pre-restore").apply { mkdirs() }
+        val existing = File(dir, "pre-restore-4242.json").apply { writeText("old copy") }
+        // The temp path cannot be written, so the new copy must fail before it touches the old one.
+        File(dir, "pre-restore-4242.json.tmp").mkdirs()
+        val payloadJson = validPayloadJson()
+        every { context.contentResolver.openInputStream(any()) } answers { payloadJson.byteInputStream() }
+        now = 4_242L
+
+        val result = repository.importBackup(mockk<Uri>())
+
+        assertTrue("a failed safety copy must abort the restore", result.isFailure)
+        assertEquals("old copy", existing.readText())
+        assertFalse(File(dir, "pre-restore-4242.json.tmp").isDirectory)
+        coVerify(exactly = 0) { backupDao.clearSets() }
         coVerify(exactly = 0) { userPrefsRepository.importSnapshot(any()) }
     }
 

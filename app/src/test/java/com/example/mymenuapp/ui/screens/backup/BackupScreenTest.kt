@@ -190,6 +190,24 @@ class BackupScreenTest {
         compose.onNodeWithText("Overwrites your current data", substring = true).assertExists()
     }
 
+    // R8:LOGIC-023
+    @Test
+    fun `restore dialog says that sets are replaced too`() {
+        compose.setContent {
+            IronLogTheme(darkTheme = false) {
+                RestoreConfirmDialog(
+                    fileName = "ironlog-backup-2026-10-27-193000.json",
+                    exportedAtLabel = null,
+                    onConfirm = {},
+                    onDismiss = {}
+                )
+            }
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("workouts, sets, programs", substring = true).assertExists()
+    }
+
     /** STATE-09: a recreate must keep the dialog for the file the owner already picked. */
     @Test
     fun `the picked restore file and its dialog survive a recreate`() {
