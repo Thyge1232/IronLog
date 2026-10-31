@@ -276,11 +276,17 @@ internal fun RowMenuHeader(title: String, onClick: (() -> Unit)? = null) {
                 .fillMaxWidth()
                 .widthIn(max = 240.dp)
                 .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 12.dp, vertical = 12.dp)
                 .semantics { heading() },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Icon(
+                imageVector = Lucide.Pencil,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
@@ -289,12 +295,6 @@ internal fun RowMenuHeader(title: String, onClick: (() -> Unit)? = null) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
-            )
-            Icon(
-                imageVector = Lucide.Pencil,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(16.dp)
             )
         }
     }
