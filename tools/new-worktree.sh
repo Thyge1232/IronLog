@@ -12,8 +12,11 @@ slug=$1
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 repo_win="$(cd "$(dirname "$0")/.." && pwd -W)"
 
-# Kun hovedtræet har en .git-mappe; et linket worktree har en .git-fil.
-[ -d "$repo/.git" ] || { echo "kør fra hovedtræet ($repo_win er et agent-worktree)"; exit 1; }
+# Orkestratorens træ kan selv være linket (E:/ironlog-redesign); kun agent-træer afvises.
+branch="$(git -C "$repo_win" rev-parse --abbrev-ref HEAD)"
+case "$branch" in
+    agents/*) echo "kør fra Orkestratorens træ ($repo_win er agent-worktree på $branch)"; exit 1 ;;
+esac
 
 # Alle agent-træer samles i én mappe ved siden af repoet (ejer 2026-10-29).
 mkdir -p "$repo/../workingtree"
