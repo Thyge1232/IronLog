@@ -29,7 +29,7 @@ Regel: skrivende spor i samme bølge har disjunkte filer; én port pr. bølge i 
 ### Bølge 0 — strukturvindue (ren flyt, ingen adfærd)
 | Spor | Artefakt | Accept |
 |---|---|---|
-| S0 | `WorkoutCalendarScreen.kt` → hver ny fil < 800 l. | 0 ændrede goldens; berørte tests uændrede og grønne; `python tools/detect_antipatterns.py` 0 hits |
+| S0 [LUKKET 2026-10-31 — 1fca5b0a; 633/391/58 l., port 2283/0 fejl, 0 goldens] | `WorkoutCalendarScreen.kt` → hver ny fil < 800 l. | 0 ændrede goldens; berørte tests uændrede og grønne; `python tools/detect_antipatterns.py` 0 hits |
 
 ### Bølge 1 — datatab og state (P0/P1)
 | Spor | Fund | Filer (eksklusive) |
