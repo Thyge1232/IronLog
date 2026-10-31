@@ -40,7 +40,6 @@ class WorkoutTimerServiceNotificationTest {
             context = context,
             seconds = 0,
             totalSeconds = 120,
-            appInForeground = false,
             nextSet = nextSet(),
         )
 
@@ -58,7 +57,7 @@ class WorkoutTimerServiceNotificationTest {
 
     @Test
     fun `rest over without a next set only says rest over`() {
-        val notification = buildNotification(context, 0, 120, false, null)
+        val notification = buildNotification(context, 0, 120, null)
 
         assertEquals(
             "Rest over",
@@ -70,7 +69,7 @@ class WorkoutTimerServiceNotificationTest {
 
     @Test
     fun `an active rest shows progress and skip rest`() {
-        val notification = buildNotification(context, 30, 120, false, null)
+        val notification = buildNotification(context, 30, 120, null)
 
         assertEquals(WorkoutTimerService.CHANNEL_ID, notification.channelId)
         assertEquals(120, notification.extras.getInt(NotificationCompat.EXTRA_PROGRESS_MAX, -1))
@@ -84,7 +83,7 @@ class WorkoutTimerServiceNotificationTest {
     @Test
     fun `an active rest counts down with the system chronometer and shows on the lock screen`() {
         val deadline = 1_700_000_090_000L
-        val notification = buildNotification(context, 90, 120, false, null, deadline)
+        val notification = buildNotification(context, 90, 120, null, deadline)
 
         assertEquals(
             "Rest",
@@ -96,13 +95,13 @@ class WorkoutTimerServiceNotificationTest {
         assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)
         assertEquals(Notification.CATEGORY_STOPWATCH, notification.category)
 
-        val extended = buildNotification(context, 120, 150, true, null, deadline + 30_000L)
+        val extended = buildNotification(context, 120, 150, null, deadline + 30_000L)
         assertEquals(deadline + 30_000L, extended.`when`)
     }
 
     @Test
     fun `rest over is public on the lock screen without a chronometer`() {
-        val notification = buildNotification(context, 0, 120, false, nextSet(), 1_700_000_000_000L)
+        val notification = buildNotification(context, 0, 120, nextSet(), 1_700_000_000_000L)
 
         assertFalse(notification.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER))
         assertEquals(Notification.VISIBILITY_PUBLIC, notification.visibility)

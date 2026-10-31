@@ -28,7 +28,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -106,23 +105,21 @@ class WorkoutTimerService : Service() {
 
         serviceScope.launch {
             var wasRunning = false
-            combine(timerManager.timerState, timerManager.appInForeground) { state, fg ->
-                state to fg
-            }.collect { (state, fg) ->
+            timerManager.timerState.collect { state ->
                 if (state.isRunning) {
                     wasRunning = true
                     // The in-app +30 goes through TimerManager, not this service; its deadline
                     // jump is what keeps the notification's total in step (R7:LOGIC-001).
                     restTotal.onRunning(timerManager.deadline)
                     finishedNotification.onRestarted()
-                    updateNotification(state.secondsRemaining, appInForeground = fg)
+                    updateNotification(state.secondsRemaining)
                 } else if (wasRunning) {
                     wasRunning = false
                     // A rest started in between owns the service now; onDestroy would stop it.
                     if (!timerManager.timerState.value.isRunning) {
                         if (timerManager.hasExpired()) {
                             // "Rest over" stays readable for 3s; +30s inside the window cancels the teardown.
-                            updateNotification(0, appInForeground = fg)
+                            updateNotification(0)
                             finishedNotification.onFinished()
                         } else {
                             // Skipped or stopped early: no "Rest over" and no 3s window to keep alive.
@@ -220,7 +217,6 @@ class WorkoutTimerService : Service() {
                     this,
                     seconds = seconds,
                     totalSeconds = restTotal.total(),
-                    appInForeground = timerManager.appInForeground.value,
                     nextSet = nextSet,
                     restEndsAtWallClockMs = restEndsAtWallClockMs(seconds),
                 )
@@ -243,12 +239,11 @@ class WorkoutTimerService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun updateNotification(seconds: Int, appInForeground: Boolean) {
+    private fun updateNotification(seconds: Int) {
         val notification = buildNotification(
             this,
             seconds = seconds,
             totalSeconds = restTotal.total(),
-            appInForeground = appInForeground,
             nextSet = nextSet,
             restEndsAtWallClockMs = restEndsAtWallClockMs(seconds),
         )
@@ -340,7 +335,6 @@ internal fun buildNotification(
     context: Context,
     seconds: Int,
     totalSeconds: Int,
-    appInForeground: Boolean,
     nextSet: NextSetInfo?,
     restEndsAtWallClockMs: Long? = null,
 ): Notification {
