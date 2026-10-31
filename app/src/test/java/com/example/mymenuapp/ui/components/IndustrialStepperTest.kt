@@ -39,13 +39,17 @@ class IndustrialStepperTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private data class RestProbe(val scheme: ColorScheme, val rest: Color)
+    private data class RestProbe(val scheme: ColorScheme, val rest: Color, val pressed: Color)
 
     private fun probeRest(dark: Boolean): RestProbe {
         var result: RestProbe? = null
         compose.setContent {
             IronLogTheme(darkTheme = dark) {
-                result = RestProbe(MaterialTheme.colorScheme, industrialStepperContainerColor())
+                result = RestProbe(
+                    MaterialTheme.colorScheme,
+                    industrialStepperContainerColor(),
+                    pressedStateTone()
+                )
             }
         }
         compose.waitForIdle()
@@ -90,7 +94,7 @@ class IndustrialStepperTest {
         val probe = probeRest(dark)
         val card = probe.scheme.surfaceVariant
         assertEquals(probe.scheme.surfaceBright, probe.rest)
-        assertNotEquals(probe.scheme.onSurfaceVariant.copy(alpha = PressedStateAlpha), probe.rest)
+        assertNotEquals(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.rest)
         assertTrue(
             "minus/plus paa hvilefladen skal maale mindst 4,5:1, var ${contrast(probe.scheme.onSurface, probe.rest)}",
             contrast(probe.scheme.onSurface, probe.rest) >= 4.5
@@ -123,6 +127,24 @@ class IndustrialStepperTest {
 
     @Test
     fun `vaerdien staar i onSurface i moerkt tema`() = assertValueIsOnSurface(dark = true)
+
+    @Test
+    fun `pressed-tilstand beholder mindst 4,5 til 1 ikonkontrast i moerkt tema`() {
+        val probe = probeRest(dark = true)
+        assertEquals(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.pressed)
+        val pressedSurface = composite(probe.pressed, probe.rest)
+        val ratio = contrast(probe.scheme.onSurface, pressedSurface)
+        assertTrue("ikon paa pressed flade skal maale mindst 4,5:1, var $ratio", ratio >= 4.5)
+    }
+
+    @Test
+    fun `pressed-tilstand beholder mindst 4,5 til 1 ikonkontrast i lyst tema`() {
+        val probe = probeRest(dark = false)
+        assertEquals(probe.scheme.onSurface.copy(alpha = PressedStateAlpha), probe.pressed)
+        val pressedSurface = composite(probe.pressed, probe.rest)
+        val ratio = contrast(probe.scheme.onSurface, pressedSurface)
+        assertTrue("ikon paa pressed flade skal maale mindst 4,5:1, var $ratio", ratio >= 4.5)
+    }
 
     private data class DisabledProbe(val backdrop: Color, val tint: Color)
 

@@ -133,10 +133,10 @@ internal fun IndustrialStepperCard(
     }
 }
 
-/** Den ene definition af tryktone på flader uden egen indication (B3-16). */
+/** Den ene definition af tryktone på flader uden egen indication (B3-16, R7:DS-005). */
 @Composable
 internal fun pressedStateTone(): Color =
-    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = PressedStateAlpha)
+    MaterialTheme.colorScheme.onSurface.copy(alpha = PressedStateAlpha)
 
 /** Hvileflade: surfaceBright med outline-ramme (målt >= 3:1 mod kort og flade); trykket lægges ovenpå. */
 @Composable

@@ -271,11 +271,15 @@ val IronLogDataLabel: TextStyle
 val IronLogSheetSubtitle: TextStyle
     @Composable get() = MaterialTheme.typography.bodyMedium
 
-// TextAutoSize-gulve: faste sp-værdier, der skalerer med fontScale som al anden tekst — rå sp til autoSize hører kun til her.
-val IronLogAutoSizeFloorTitle: TextUnit = 12.sp
-val IronLogAutoSizeFloorMeta: TextUnit = 11.sp
-val IronLogAutoSizeFloorCaption: TextUnit = 10.sp
-val IronLogAutoSizeFloorValue: TextUnit = 14.sp
+// TextAutoSize-gulve: skaleringsuafhængige gulve via ironLogScaleIndependentFloor (R7:DS-004 / R8:A11Y-001).
+val IronLogAutoSizeFloorTitle: TextUnit
+    @Composable get() = ironLogScaleIndependentFloor(floorDp = 12f, max = 24.sp)
+val IronLogAutoSizeFloorMeta: TextUnit
+    @Composable get() = ironLogScaleIndependentFloor(floorDp = 11f, max = 22.sp)
+val IronLogAutoSizeFloorCaption: TextUnit
+    @Composable get() = ironLogScaleIndependentFloor(floorDp = 10f, max = 20.sp)
+val IronLogAutoSizeFloorValue: TextUnit
+    @Composable get() = ironLogScaleIndependentFloor(floorDp = 14f, max = 28.sp)
 
 // 12sp-stilarter til rækkers status og undertekst.
 val IronLogRowStatusStyle: TextStyle
@@ -294,6 +298,7 @@ fun ironLogScaleIndependentFloor(floorDp: Float, max: TextUnit): TextUnit {
 // Tre funktionelle radietrin: gruppe 16, handling 12, input 8 (DESIGN.md §Spacing & radius).
 val GroupShape = RoundedCornerShape(16.dp)
 val ActionShape = RoundedCornerShape(12.dp)
+val IronLogTextFieldShape = RoundedCornerShape(10.dp)
 val InputShape = RoundedCornerShape(8.dp)
 
 private val IronLogShapes = androidx.compose.material3.Shapes(
@@ -331,7 +336,8 @@ val SheetScrim: Color
 val PrimaryActionHeight = 56.dp
 
 /** Gulvet for fanelabels i nav-baren, så autoSize kan krympe ved stor skrift. */
-val NavLabelMinFontSize = 8.sp
+val NavLabelMinFontSize: TextUnit
+    @Composable get() = ironLogScaleIndependentFloor(floorDp = 8f, max = 16.sp)
 val SecondaryActionHeight = 48.dp
 val SetRowHeight = 56.dp
 val CollapsedExerciseCardHeight = 64.dp
@@ -339,8 +345,8 @@ val ChipMinHeight = 40.dp
 
 const val HighlightAlpha = 0.15f
 
-/** State-layer overlay til tryktilstande på overflader. */
-const val PressedStateAlpha = 0.50f
+/** State-layer overlay til tryktilstande på overflader (0.16f sikrer ≥4.5:1 kontrast for onSurface-ikoner). */
+const val PressedStateAlpha = 0.16f
 
 /** Alfa til foreslåede placeholder-værdier (sikrer ≥4.5:1 kontrast). */
 const val PlaceholderAlpha = 0.65f

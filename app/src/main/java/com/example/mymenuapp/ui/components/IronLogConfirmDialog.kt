@@ -28,7 +28,7 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
-/** Delt bekræftelsesdialog; dismiss er altid den sekundære stil (DS-007). */
+/** Delt bekræftelsesdialog; dismiss er altid den tertiære stil (R7:DS-002). */
 @Composable
 internal fun IronLogConfirmDialog(
     title: String,
@@ -74,7 +74,7 @@ internal fun IronLogConfirmDialog(
             )
         },
         dismissButton = {
-            IronLogSecondaryButton(
+            IronLogTertiaryButton(
                 text = dismissLabel,
                 onClick = {
                     haptic.perform(TouchRole.TICK)
@@ -92,7 +92,7 @@ private fun DialogIcon(imageVector: ImageVector, destructive: Boolean) {
             .size(48.dp)
             .clip(CircleShape)
             .background(
-                if (destructive) MaterialTheme.colorScheme.errorContainer
+                if (destructive) DestructiveFill.copy(alpha = 0.16f)
                 else MaterialTheme.colorScheme.primaryContainer
             ),
         contentAlignment = Alignment.Center
@@ -100,7 +100,7 @@ private fun DialogIcon(imageVector: ImageVector, destructive: Boolean) {
         Icon(
             imageVector = imageVector,
             contentDescription = null,
-            tint = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = if (destructive) DestructiveFill else MaterialTheme.colorScheme.onPrimaryContainer,
             modifier = Modifier.size(24.dp)
         )
     }

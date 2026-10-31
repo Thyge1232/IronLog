@@ -12,12 +12,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.TextFieldValue
 import com.example.mymenuapp.ui.theme.ControlOutline
-import com.example.mymenuapp.ui.theme.InputShape
+import com.example.mymenuapp.ui.theme.IronLogTextFieldShape
 
 @Composable
 private fun ironLogTextFieldColors(emphasizedBorder: Boolean): TextFieldColors {
     val container = if (emphasizedBorder) MaterialTheme.colorScheme.surfaceContainerHigh
-    else MaterialTheme.colorScheme.surfaceVariant
+    else Color.Transparent
     return OutlinedTextFieldDefaults.colors(
         focusedContainerColor = container,
         unfocusedContainerColor = container,
@@ -69,7 +69,7 @@ internal fun IronLogTextField(
         keyboardActions = keyboardActions,
         minLines = minLines,
         maxLines = maxLines,
-        shape = InputShape,
+        shape = IronLogTextFieldShape,
         colors = ironLogTextFieldColors(emphasizedBorder)
     )
 }
@@ -112,7 +112,7 @@ internal fun IronLogTextField(
         keyboardActions = keyboardActions,
         minLines = minLines,
         maxLines = maxLines,
-        shape = InputShape,
+        shape = IronLogTextFieldShape,
         colors = ironLogTextFieldColors(emphasizedBorder)
     )
 }
