@@ -11,6 +11,6 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | K3:HYG-01 | sandt nu | `WorkoutSessionState.kt:105,117,214-237`, `Converters.kt:24-47`, ~42 DAO-metoder | slet død kode (grep-citat pr. sletning) | M | |
 | K3:HYG-03 | sandt nu | `app/build.gradle.kts:45`, `data/backup/BackupScreen.kt:1`, 6 VM'er | R8 i release; flyt backup-filer; TimeSource.today() | M | |
 | K3:PERF-06 | sandt nu | `TrainingProgramListScreen.kt:285,304`, `ExerciseLibraryScreen.kt:309` | remember + key | S | |
-| K3:TEST-01 | sandt nu | `WorkoutSessionPageTest.kt:1848,1858` | startForegroundService + test for startExerciseRestTimer | S | |
+| K3:TEST-01 [LUKKET 2026-10-31 — 2c1c6846] | sandt nu | `WorkoutSessionPageTest.kt:1848,1858` | startForegroundService + test for startExerciseRestTimer | S | |
 | K3:TEST-02 | delvist sandt (MigrationTest #83) | StrengthTrend/DataSeeder 0 tests; `ProgressionEngine.kt:155,157`; `AiPatchValidator.kt:145` | nye tests | M | R5:LOGIC-023 |
 | K3:DATA-20 | delvist (exercise_equivalence/@Ignore = #83; restoreSequence mangler) | `MIGRATION_21_22.kt:52` m.fl. | restoreSequence i 6 migrationer | S | |

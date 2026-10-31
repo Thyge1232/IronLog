@@ -150,3 +150,6 @@ Fravalg: `CompactIndustrialTopBar` (fælles skal, afvist); Cockpit som egen skæ
 - [ÅBEN] KANDIDAT 2026-10-31 (A2-review): `CustomProgressionBottomSheet.kt:353` — `backoffPercentLine` uden `smallestIncrementKg`; procentlinjen gulver stadig 0,1 kg (rest af R7:LOGIC-009) → U3.
 - [ÅBEN] KANDIDAT 2026-10-31 (A2-review): `VolumeCockpitScreen.kt:265` — `state?.week == null` dropper stepper-trykket lydløst (ikke nåeligt i dag).
 - [ÅBEN] KANDIDAT 2026-10-31 (A2-review): back flusher to gange (`ProgramBuilderScreen.kt:166` leaveScreen + onDispose, `ProgramBuilderViewModel.kt:750`); idempotent, én ekstra skrivning.
+- [ÅBEN] KANDIDAT 2026-10-31 (A1c-review): +30 i appen hæver ikke `WorkoutTimerService`'s `restTotalSeconds` (`WorkoutTimerService.kt:224,241,323`), så notifikationens progress står på den gamle total — rest af R7:LOGIC-001 → A1a.
+- [ÅBEN] KANDIDAT 2026-10-31 (A1c-review): en øvelses egen hvile (fx 90 s) bliver `restTimerDuration` via toggle-vejen og persisteres som global standard ved næste automatiske hvile (`WorkoutSessionToggle.kt:146`, `WorkoutSessionViewModel.kt:380`) → A1a.
+- [ÅBEN] KANDIDAT 2026-10-31 (A1c-review): in-place swap sender ingen `swapUndoEvent`; `SwapUndoPayload` kan ikke udtrykke den (`WorkoutSessionExercises.kt:354-366`; ingen loggede sæt tabes) — rest af K3:DATA-08.
