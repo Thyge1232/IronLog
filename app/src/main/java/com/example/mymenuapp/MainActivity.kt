@@ -11,7 +11,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.navigation.compose.rememberNavController
-import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.repository.ThemeMode
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.nav.IronLogScaffold
@@ -22,9 +21,6 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-
-    @Inject
-    lateinit var db: AppDatabase
 
     @Inject
     lateinit var userPrefsRepository: UserPreferencesRepository

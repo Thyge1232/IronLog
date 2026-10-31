@@ -149,6 +149,9 @@ class WorkoutSessionViewModel @Inject constructor(
     private val _swapUndoEvent = Channel<SwapUndoPayload>(Channel.BUFFERED)
     val swapUndoEvent: Flow<SwapUndoPayload> = _swapUndoEvent.receiveAsFlow()
 
+    private val _exerciseDeletedEvent = Channel<DeletedExerciseInfo>(Channel.BUFFERED)
+    val exerciseDeletedEvent: Flow<DeletedExerciseInfo> = _exerciseDeletedEvent.receiveAsFlow()
+
     private val _state = MutableStateFlow(
         WorkoutSessionState(
             isLoading = true,
@@ -264,8 +267,7 @@ class WorkoutSessionViewModel @Inject constructor(
         _state.update { it.copy(isEditingCompletedSession = enabled) }
     }
 
-    fun startExerciseRestTimer(seconds: Int) =
-        startRestTimer(seconds, persistAsDefault = false)
+    fun startExerciseRestTimer(seconds: Int) = startRestTimerService(seconds)
 
     fun setExerciseRestSeconds(exerciseTemplateId: Long, seconds: Int) {
         _exerciseRestSeconds.update { it + (exerciseTemplateId to seconds) }
@@ -293,11 +295,15 @@ class WorkoutSessionViewModel @Inject constructor(
     }
 
     fun startRestTimer(seconds: Int, persistAsDefault: Boolean = true) {
-        _state.update { it.copy(restTimerDuration = seconds) }
-        // The bar's preset sets the persisted default (AC3/AC4); an exercise's own length must not.
         if (persistAsDefault) {
+            _state.update { it.copy(restTimerDuration = seconds) }
+            // The bar's preset sets the persisted default (AC3/AC4); an exercise's own length must not.
             viewModelScope.launch { userPrefsRepository.setRestTimerSeconds(seconds) }
         }
+        startRestTimerService(seconds)
+    }
+
+    private fun startRestTimerService(seconds: Int) {
         timerManager.startTimer(seconds)
         val focus = _activeFocusTarget.value
         val nextSet = focus?.let { target ->
@@ -377,7 +383,7 @@ class WorkoutSessionViewModel @Inject constructor(
         toggleMutex = toggleMutex, toggleDbChannel = toggleDbChannel,
         resolvedBackoffIds = resolvedBackoffIds, pendingBackoffDeletes = pendingBackoffDeletes,
         invalidateCache = ::invalidateCache, dbSyncError = _dbSyncError,
-        sets = sets, startRestTimer = { seconds -> startRestTimer(seconds) },
+        sets = sets, startRestTimer = { seconds -> startRestTimer(seconds, persistAsDefault = false) },
         startExerciseRestTimer = ::startExerciseRestTimer, timeSource = timeSource,
     )
 
@@ -423,6 +429,7 @@ class WorkoutSessionViewModel @Inject constructor(
         _dbSyncError.close()
         _setDeletedEvent.close()
         _swapUndoEvent.close()
+        _exerciseDeletedEvent.close()
     }
 
     fun toggleMuscleVisibility(muscle: MuscleGroup) {
@@ -701,8 +708,14 @@ class WorkoutSessionViewModel @Inject constructor(
 
     fun undoSwap(payload: SwapUndoPayload) = exercises.undoSwap(payload)
 
-    fun deleteExercise(plannedExerciseId: Long, date: LocalDate) =
+    fun deleteExercise(plannedExerciseId: Long, date: LocalDate) {
+        val pageExercises = _state.value.pageCache[date]?.exercises.orEmpty()
+        val index = pageExercises.indexOfFirst { it.exercise.id == plannedExerciseId }
+        _exerciseDeletedEvent.trySend(
+            DeletedExerciseInfo(exercise = pageExercises.getOrNull(index), index = index, date = date)
+        )
         exercises.deleteExercise(plannedExerciseId, date)
+    }
 
     fun undoDeleteExercise() = exercises.undoDeleteExercise()
 

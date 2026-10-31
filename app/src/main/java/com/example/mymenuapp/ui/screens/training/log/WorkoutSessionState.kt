@@ -115,7 +115,7 @@ data class HistoricalWorkoutState(
 
 @Immutable
 data class DeletedExerciseInfo(
-    val exercise: ExerciseWithSets, val index: Int, val date: LocalDate
+    val exercise: ExerciseWithSets?, val index: Int, val date: LocalDate
 )
 
 @Immutable

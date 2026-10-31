@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
@@ -105,6 +106,8 @@ fun WorkoutSessionScreen(
     val exercises = remember(pageState.date) {
         mutableStateListOf<ExerciseWithSets>().also { it.addAll(pageState.exercises) }
     }
+    // The drag effect outlives the page state it started with; reorder must still read fresh rows.
+    val latestPageExercises by rememberUpdatedState(pageState.exercises)
     val activeInput by activeInputFlow.collectAsStateWithLifecycle()
     val isReadOnly = pageState.workout?.isCompleted == true
 
@@ -138,7 +141,7 @@ fun WorkoutSessionScreen(
             .distinctUntilChanged()
             .drop(1)
             .collect { isDragging ->
-                if (!isDragging) onReorder(exercises.toList())
+                if (!isDragging) onReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
             }
     }
 
@@ -273,14 +276,14 @@ fun WorkoutSessionScreen(
                                         if (exerciseIndex > 0) {
                                             CustomAccessibilityAction("Move ${item.template?.name ?: "exercise"} up") {
                                                 exercises.add(exerciseIndex - 1, exercises.removeAt(exerciseIndex))
-                                                onReorder(exercises.toList())
+                                                onReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
                                                 true
                                             }
                                         } else null,
                                         if (exerciseIndex != -1 && exerciseIndex < exercises.lastIndex) {
                                             CustomAccessibilityAction("Move ${item.template?.name ?: "exercise"} down") {
                                                 exercises.add(exerciseIndex + 1, exercises.removeAt(exerciseIndex))
-                                                onReorder(exercises.toList())
+                                                onReorder(freshExerciseOrder(exercises.toList(), latestPageExercises))
                                                 true
                                             }
                                         } else null
