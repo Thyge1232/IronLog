@@ -128,12 +128,13 @@ class PageSupportCachesTest {
         assertEquals(1, caches.parsedStrategyCount())
     }
 
+    /** K3:CACHE-02: the cache had no writer and is removed rather than kept warm for a future caller. */
     @Test
-    fun `a fallback strategy is held per template, not per json`() {
-        caches.putFallbackStrategy(10L, strategy)
-
-        assertEquals(strategy, caches.fallbackStrategy(10L))
-        assertNull(caches.fallbackStrategy(11L))
+    fun `the dead fallback strategy cache is gone`() {
+        assertTrue(
+            "fallbackStrategies must not come back",
+            PageSupportCaches::class.java.declaredFields.none { it.name == "fallbackStrategies" }
+        )
     }
 
     // ── Client ids ──────────────────────────────────────────────────────────
@@ -180,7 +181,6 @@ class PageSupportCachesTest {
     fun `clearing templates drops stale names but keeps the parsed strategies`() {
         // EditExercise and a backup restore rewrite names outside the page path.
         caches.putTemplates(mapOf(10L to exercise(10L)))
-        caches.putFallbackStrategy(10L, strategy)
         caches.putParsedStrategy("live", strategy)
         caches.assignClientId(100L, "keep")
 
@@ -189,7 +189,6 @@ class PageSupportCachesTest {
         assertTrue(caches.templateSnapshot().isEmpty())
         assertEquals(listOf(10L), caches.missingTemplateIds(listOf(10L)))
         assertEquals(strategy, caches.parsedStrategy("live"))
-        assertEquals(strategy, caches.fallbackStrategy(10L))
         assertEquals("keep", caches.clientIdFor(100L))
     }
 
@@ -213,8 +212,6 @@ class PageSupportCachesTest {
     fun `pruning keeps what is still on a cached page and drops the rest`() {
         caches.putTemplates(mapOf(10L to exercise(10L), 11L to exercise(11L)))
         caches.putPersonalRecords(1L, mapOf(10L to 140.0, 11L to 90.0))
-        caches.putFallbackStrategy(10L, strategy)
-        caches.putFallbackStrategy(11L, strategy)
         caches.assignClientId(100L, "keep")
         caches.assignClientId(101L, "drop")
         caches.putParsedStrategy("live", strategy)
@@ -229,8 +226,6 @@ class PageSupportCachesTest {
         assertEquals(mapOf(10L to exercise(10L)), caches.templateSnapshot())
         assertEquals(140.0, caches.personalRecord(1L, 10L), 0.001)
         assertEquals(0.0, caches.personalRecord(1L, 11L), 0.001)
-        assertEquals(strategy, caches.fallbackStrategy(10L))
-        assertNull(caches.fallbackStrategy(11L))
         assertEquals("keep", caches.clientIdFor(100L))
         assertNotEquals("drop", caches.clientIdFor(101L))
         assertEquals(strategy, caches.parsedStrategy("live"))

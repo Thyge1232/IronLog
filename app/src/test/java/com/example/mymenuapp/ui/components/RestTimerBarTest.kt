@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.nav.RestTimerBar
@@ -58,5 +59,17 @@ class RestTimerBarTest {
         show()
 
         compose.onNodeWithText("Skip").assertHeightIsAtLeast(56.dp).assertHasClickAction()
+    }
+
+    // R7:LOGIC-001: +30 must extend the total the bar counts from, or the progress is measured
+    // against the old length while the service keeps counting.
+    @Test
+    fun `plus 30 haever den totale hviletid`() {
+        show()
+        compose.onNodeWithText("2:30 ▾").assertExists()
+
+        compose.onNodeWithText("+30").performClick()
+
+        compose.onNodeWithText("3:00 ▾").assertExists()
     }
 }
