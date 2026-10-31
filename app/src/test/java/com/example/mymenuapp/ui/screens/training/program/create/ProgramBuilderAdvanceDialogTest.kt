@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -82,20 +83,62 @@ class ProgramBuilderAdvanceDialogTest {
     }
 
     @Test
-    fun `change block opens editing from the periodization sheet`() {
+    fun `selecting block segment clamps week and applies changes on save`() {
+        var savedBlockType: BlockType? = null
+        var savedScheme: String? = null
+        var savedWeek: Int? = null
+
         compose.setContent {
             IronLogTheme {
                 ProgramPeriodizationSheet(
                     current = weekOne.copy(weekInBlock = 4),
+                    onDismiss = {},
+                    onSave = { block, scheme, week ->
+                        savedBlockType = block
+                        savedScheme = scheme
+                        savedWeek = week
+                    }
+                )
+            }
+        }
+
+        compose.onNodeWithContentDescription("Intensification")
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        val expectedWeek = BlockType.INTENSIFICATION.maxWeeks
+        val applyButton = compose.onNodeWithText("Apply Intensification, week $expectedWeek")
+        applyButton.assertExists()
+        applyButton.performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(BlockType.INTENSIFICATION, savedBlockType)
+        assertEquals(weekOne.progressionScheme, savedScheme)
+        assertEquals(expectedWeek, savedWeek)
+    }
+
+    @Test
+    fun `adjusting week switches action to apply and cancel reverts to advance`() {
+        compose.setContent {
+            IronLogTheme {
+                ProgramPeriodizationSheet(
+                    current = weekOne,
                     onDismiss = {},
                     onSave = { _, _, _ -> }
                 )
             }
         }
 
-        compose.onNodeWithText("Change block or week…").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText(advanceLabel(weekOne)).assertExists()
 
-        compose.onNodeWithText("Apply block").assertExists()
+        compose.onNodeWithContentDescription("Next week")
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        compose.onNodeWithText("Apply Accumulation, week 2").assertExists()
+
+        compose.onNodeWithText("Cancel changes")
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        compose.onNodeWithText(advanceLabel(weekOne)).assertExists()
+        compose.onNodeWithText("Cancel changes").assertDoesNotExist()
     }
 
     @Test
