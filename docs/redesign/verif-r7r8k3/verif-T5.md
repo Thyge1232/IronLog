@@ -22,13 +22,13 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R7:DS-005 [LUKKET 2026-10-31 — be9f31ae] | sandt nu | `IndustrialStepper.kt:138,251`, `Theme.kt:343` | PressedStateAlpha ned | S | | | j |
 | R7:DS-006 [LUKKET 2026-10-31 — 02eabd0d] | falsk præmis (#20/#83; DESIGN.md:286 forældet) | `WorkoutSetRowComponents.kt:80,113` | ret DESIGN.md:286 | S | | R6:A11Y-006b | n |
 | R7:A11Y-002 | falsk præmis (M3 48dp touch-target) | `WorkoutSessionComponents.kt:178`, `ExerciseNotesSheet.kt:162` | ingen | – | | | n |
-| R7:A11Y-003 | delvist sandt (SegmentedGridCell har Radio) | `WorkoutSetRowComponents.kt:490`, `CopyHistoryBottomSheet.kt:211`, `ProgressScreen.kt:380,419` | sætnummer i semantik; fjern dobbelt-fokus; heading() | S | | | n |
+| R7:A11Y-003 [DELVIST LUKKET 2026-10-31 — 232f376b + f6bea9ea: WorkoutSetRowComponents, CopyHistoryBottomSheet; ProgressScreen → U5] | delvist sandt (SegmentedGridCell har Radio) | `WorkoutSetRowComponents.kt:490`, `CopyHistoryBottomSheet.kt:211`, `ProgressScreen.kt:380,419` | sætnummer i semantik; fjern dobbelt-fokus; heading() | S | | | n |
 | R8:UI-001 [LUKKET 2026-10-31 — 7f0504a9] | sandt nu | `PostSessionFlashScreen.kt:660-698` | NextSessionCard i 2 rækker | S | | IL-139 | j |
 | R8:UI-002 [LUKKET 2026-10-31 — ea36e343] | sandt nu | = R7:UI-001 | | S | R7:UI-001 | | j |
 | R8:UI-003 [LUKKET 2026-10-31 — 232f376b] | sandt nu | = R7:UI-002 | | S | R7:UI-002 | | j |
 | R8:UI-007 [LUKKET 2026-10-31 — 232f376b] | sandt nu | `IronLogScaffold.kt:567,583` | = R7:UI-007 + label-padding | S | R7:UI-007 | | j |
 | R8:UI-010 [LUKKET 2026-10-31 — 232f376b] | sandt nu | `ScaffoldBars.kt:157` | progress som fuldbredde bjælke | S | | R5:UI-008 | j |
-| R8:UI-011 [DELVIST LUKKET 2026-10-31 — 232f376b: ExerciseGridCard; WorkoutPageBuilders → state01] | sandt nu | `ExerciseGridCard.kt:291`, `WorkoutPageBuilders.kt:77` | fjern "→ " på read-only | S | | | n |
+| R8:UI-011 [LUKKET 2026-10-31 — 232f376b + f6bea9ea] | sandt nu | `ExerciseGridCard.kt:291`, `WorkoutPageBuilders.kt:77` | fjern "→ " på read-only | S | | | n |
 | R8:UI-012 [LUKKET 2026-10-31 — 7f0504a9] | sandt nu | `PostSessionFlashScreen.kt:448,462,491` | PR-farver, divider, fade | S | R7:UX-003 (del) | R5:UX-014 | n |
 | R8:A11Y-001 [LUKKET 2026-10-31 — be9f31ae] | sandt nu | = R7:DS-004 | | S | R7:DS-004 | | n |
 | R8:A11Y-005 [LUKKET 2026-10-31 — 7f0504a9] | sandt nu | `PostSessionFlashScreen.kt:550`, `WorkoutCalendarComponents.kt:154-175` | Advance-kant; Finish vs Discard | S | R7:DS-003 (del) | | j |

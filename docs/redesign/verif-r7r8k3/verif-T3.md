@@ -13,7 +13,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R7:LOGIC-013 [LUKKET 2026-10-31 — 2eecbfb8] | sandt nu | `ProgressScreen.kt:154-158,707,729` → `RelativeStrength.kt:106-114,168` | weighInY åbner skærmen; KPI = seneste rå vejning | M | ⊃ R8:LOGIC-001, R8:LOGIC-005 | R5:UX-022 lukket (regression) |
 | R7:LOGIC-014 [LUKKET 2026-10-31 — 2eecbfb8] | delvist sandt (del 1; del 2 ejerkonflikt #14/#47/#76) | `ExerciseDetail.kt:50` ← `AnalyticsDao.kt:466` | setNumber i RawPrSet, sortér lastSets | S | ⊃ R8:LOGIC-003 | IL-136 lukket |
 | R7:UX-010 [LUKKET 2026-10-31 — 2eecbfb8] | sandt nu | `EmptyDayCard:95-102` → `TrainingProgramNavHost.kt:79` | CTA → ProgramList når programmer findes; skjul Copy ved 0 pas | S | | R5:UX-003 lukket |
-| R7:UX-011 | delvist sandt (del 1-2; del 3 falsk) | `ExerciseLibraryScreen.kt:227-238,535` | Add til bund-CTA; "Filtered by" | S | R8:UX-010 (del 1) | R5:UX-021 |
+| R7:UX-011 [LUKKET 2026-10-31 — ea9afb21] | delvist sandt (del 1-2; del 3 falsk) | `ExerciseLibraryScreen.kt:227-238,535` | Add til bund-CTA; "Filtered by" | S | R8:UX-010 (del 1) | R5:UX-021 |
 | R8:LOGIC-001 [LUKKET 2026-10-31 — 2eecbfb8] | sandt nu | `ProgressScreen.kt:158` → `RelativeStrength.kt:168` | = R7:LOGIC-013 del 1 | S | R7:LOGIC-013 | |
 | R8:LOGIC-002 | ejerkonflikt #14/#47/#76 | `ActualRepPrCalculator.kt:15-18` | ingen | – | | R6:LOGIC-008a afvist |
 | R8:LOGIC-003 [LUKKET 2026-10-31 — 2eecbfb8] | sandt nu | `ExerciseDetail.kt:50` ← `AnalyticsDao.kt:466` | = R7:LOGIC-014 del 1 | S | R7:LOGIC-014 | |
@@ -21,8 +21,8 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R8:LOGIC-005 [LUKKET 2026-10-31 — 2eecbfb8] | sandt nu | `ProgressScreen.kt:707,729` → `RelativeStrength.kt:60,106-114` | = R7:LOGIC-013 del 2 | S | R7:LOGIC-013 | |
 | R8:LOGIC-008 [LUKKET 2026-10-31 — 2eecbfb8] | sandt nu | `ExerciseLibraryList.kt:283-294` ← `ExerciseLibraryViewModel.kt:314,335-343` | = R7:LOGIC-010 | S | R7:LOGIC-010 | |
 | R8:LOGIC-014 [LUKKET 2026-10-31 — 2eecbfb8] | sandt nu | `EditExerciseViewModel.kt:232-279`, `EditExerciseScreen.kt:169-182,281` | duplikattjek (name,equipment,brand); "Update existing"; kræv isDirty | M | R7:LOGIC-011 | R5:LOGIC-028 |
-| R8:LOGIC-015 [DELVIST LUKKET 2026-10-31 — 2eecbfb8: tilbage ved slet + consumeError; Undo på biblioteket ikke leveret] | sandt nu | `EditExerciseScreen.kt:119-130`, `ExerciseLibraryViewModel.kt:232` | naviger straks tilbage ved slet; consumeError; ryd _selectedIds | S | K3:BUG-10 | R5:LOGIC-009/032, R6:UX-005a |
+| R8:LOGIC-015 [LUKKET 2026-10-31 — 2eecbfb8 + f6bea9ea] | sandt nu | `EditExerciseScreen.kt:119-130`, `ExerciseLibraryViewModel.kt:232` | naviger straks tilbage ved slet; consumeError; ryd _selectedIds | S | K3:BUG-10 | R5:LOGIC-009/032, R6:UX-005a |
 | R8:LOGIC-019 | ejerkonflikt #86g | `AnalyticsViewModel.kt:346-348` | ingen | – | | #86g |
 | R8:LOGIC-020 [LUKKET 2026-10-31 — 2eecbfb8] | sandt nu | `AnalyticsViewModel.kt:501,618-623` | nulstil/combine periodeflows før isLoading=false | M | | |
 | R8:UX-009 | sandt nu | `LogBodyweightSheet.kt:145-151,185-189` | numerisk indtastning + DatePicker | M | | R5:A11Y-011 |
-| R8:UX-010 | sandt nu | `ExerciseLibraryScreen.kt:227-238,325-347` | skjul FAB i batch; bundbar "Add N" | S | R7:UX-011 | R6:UI-012e |
+| R8:UX-010 [LUKKET 2026-10-31 — ea9afb21] | sandt nu | `ExerciseLibraryScreen.kt:227-238,325-347` | skjul FAB i batch; bundbar "Add N" | S | R7:UX-011 | R6:UI-012e |

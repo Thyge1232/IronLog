@@ -33,7 +33,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 | R8:DS-009 | sandt nu | `ProgressScreen.kt:177,252` | fjern top-padding; 300 ms delay | S | | | n |
 | R8:DS-010 [LUKKET 2026-10-31 — ea9afb21] | sandt nu | `EditExerciseScreen.kt:365-384,528` | to FormSections | S | | | n |
 | R8:DS-011 | sandt nu | `ExerciseDetailSheet.kt:101-107`, `ProgressScreen.kt:192-202` | grøn delta; loadFailed DANGER + retry | S | R7:DS-007 (del 2) | | n |
-| R8:DS-012 [DELVIST LUKKET 2026-10-31 — ea9afb21: EditExerciseScreen; ExerciseLibraryViewmodel → state01] | sandt nu | `EditExerciseScreen.kt:188`, `ExerciseLibraryViewmodel.kt:37,46,331` | heading(); sortKey Locale.ENGLISH | S | | | n |
+| R8:DS-012 [LUKKET 2026-10-31 — ea9afb21 + f6bea9ea] | sandt nu | `EditExerciseScreen.kt:188`, `ExerciseLibraryViewmodel.kt:37,46,331` | heading(); sortKey Locale.ENGLISH | S | | | n |
 | R8:DS-013 [DELVIST LUKKET 2026-10-31 — ea9afb21: BrandPickerBottomSheet; ProgressScreen → U5] | sandt nu | `ProgressScreen.kt:910-925`, `BrandPickerBottomSheet.kt:229-230` | \u00A0kg; enhed på e1RM | S | | | n |
 | R8:DS-014 [LUKKET 2026-10-31 — ea36e343] | sandt nu | `SettingsScreen.kt:81,122-160,302` | topbar, 16dp, dividers | S | | | n |
 | R8:A11Y-002 [LUKKET 2026-10-31 — ea9afb21] | sandt nu | `BrandPickerBottomSheet.kt:247,254,267` | Role.Button; labels | S | | | n |

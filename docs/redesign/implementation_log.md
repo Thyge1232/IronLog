@@ -88,8 +88,8 @@ Fravalg: `CompactIndustrialTopBar` (fælles skal, afvist); Cockpit som egen skæ
 - [ÅBEN] KANDIDAT 2026-10-31 (A2-review): back flusher to gange (`ProgramBuilderScreen.kt:166` leaveScreen + onDispose, `ProgramBuilderViewModel.kt:750`); idempotent, én ekstra skrivning.
 - [LUKKET 2026-10-31 — dec7c4eb] KANDIDAT 2026-10-31 (A1c-review): +30 i appen hæver ikke `WorkoutTimerService`'s `restTotalSeconds` (`WorkoutTimerService.kt:224,241,323`), så notifikationens progress står på den gamle total — rest af R7:LOGIC-001 → A1a.
 - [LUKKET 2026-10-31 — dec7c4eb] KANDIDAT 2026-10-31 (A1c-review): en øvelses egen hvile (fx 90 s) bliver `restTimerDuration` via toggle-vejen og persisteres som global standard ved næste automatiske hvile (`WorkoutSessionToggle.kt:146`, `WorkoutSessionViewModel.kt:380`) → A1a.
-- [ÅBEN] KANDIDAT 2026-10-31 (A1c-review): in-place swap sender ingen `swapUndoEvent`; `SwapUndoPayload` kan ikke udtrykke den (`WorkoutSessionExercises.kt:354-366`; ingen loggede sæt tabes) — rest af K3:DATA-08.
-- [ÅBEN] KANDIDAT 2026-10-31 (A5-review): R8:LOGIC-015's "Undo på ExerciseLibraryScreen" efter sletning i editoren er ikke leveret (`EditExerciseScreen.kt:117-122`).
+- [LUKKET 2026-10-31 — f6bea9ea] KANDIDAT 2026-10-31 (A1c-review): in-place swap sender ingen `swapUndoEvent`; `SwapUndoPayload` kan ikke udtrykke den (`WorkoutSessionExercises.kt:354-366`; ingen loggede sæt tabes) — rest af K3:DATA-08.
+- [LUKKET 2026-10-31 — f6bea9ea] KANDIDAT 2026-10-31 (A5-review): R8:LOGIC-015's "Undo på ExerciseLibraryScreen" efter sletning i editoren er ikke leveret (`EditExerciseScreen.kt:117-122`).
 - [ÅBEN] KANDIDAT 2026-10-31 (A5-review): "Update existing" arver formularens `originalIsCustom`, så en built-in kan blive custom (`EditExerciseViewModel.kt:288`; flaget har 0 læsere i dag).
 - [LUKKET 2026-10-31 — dec7c4eb] KANDIDAT 2026-10-31 (A5-review): ON_RESUME-reload i `WorkoutCalendarScreen.kt:118-121` dobbelt-læser med `:356` → tjekkes sammen med K3:PERF-05 i A1a.
 - [ÅBEN] KANDIDAT 2026-10-31 (A4-review): `latestPlannedByDay` laver 2 DB-kald pr. dag×øvelse ved hver parse (N+1) (`AiExportViewModel.kt:541-552`).
