@@ -177,9 +177,9 @@ spacing:
 components:
   button-primary:
     backgroundColor: "{colors.dark-primary}"
-    textColor: "#FFFFFF"
-    rounded: "{rounded.md}"
-    height: "48dp"
+    textColor: "{colors.dark-on-primary}"
+    rounded: "{rounded.pill}"
+    height: "56dp"
   keypad-cell:
     backgroundColor: "{colors.dark-surface}"
     textColor: "#FFFFFF"
@@ -233,7 +233,7 @@ Alle farver er C1-rollerne fra Fundament; `Theme.kt` hardcoder dem i `lightColor
 | label | `labelMedium` | 12 / 16 | 650 | 100 |
 | overline | `labelSmall` | 12 / 16 (+0,04em) | 650 | 100 |
 
-Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `IronLogHeroValue` = `displayMedium`, `IronLogCellValue` = `titleLarge`, `IronLogDataLabel` = `labelMedium`, `IronLogSheetSubtitle` = `bodyMedium`. Nye skærme bruger `MaterialTheme.typography` eller disse tokens — aldrig `fontSize = N.sp` uden for `ui/theme/`. TextAutoSize-gulve: `IronLogAutoSizeFloorTitle` 12sp, `IronLogAutoSizeFloorMeta` 11sp, `IronLogAutoSizeFloorCaption` 10sp, `IronLogAutoSizeFloorValue` 14sp og `NavLabelMinFontSize` 8sp (bundbjælkens etiket) er faste gulve til `TextAutoSize.StepBased(minFontSize = …)` og følger ikke typografiskalaen.
+Navngivne tokens i `Theme.kt` (aliaser til slottene, så temaet følger med): `IronLogHeroValue` = `displayMedium`, `IronLogCellValue` = `titleLarge`, `IronLogDataLabel` = `labelMedium`, `IronLogSheetSubtitle` = `bodyMedium`. Nye skærme bruger `MaterialTheme.typography` eller disse tokens — aldrig `fontSize = N.sp` uden for `ui/theme/`. TextAutoSize-gulve: `IronLogAutoSizeFloorTitle` (12dp), `IronLogAutoSizeFloorMeta` (11dp), `IronLogAutoSizeFloorCaption` (10dp), `IronLogAutoSizeFloorValue` (14dp) og `NavLabelMinFontSize` (8dp) bruger alle `ironLogScaleIndependentFloor(floorDp, max)` til at skalere gulvet ved tilgængeligheds-fontskalering (`R7:DS-004`) og følger ikke den statiske typografiskala.
 
 ### Rollefordeling (bindende)
 | Rolle | Token | M3-slot | Må bruges til | Må ikke bruges til |
@@ -280,14 +280,14 @@ Bevægelse er kun tilladt, når den forklarer en tilstandsændring, og må aldri
 - **Grafer:** ingen lodrette gitterlinjer; vandrette hjælpelinjer solide og afdæmpede (`alpha ≤ 0.14f`), så datakurven dominerer.
 
 ## Grundregler (bindende)
-1. **Fortryd frem for bekræft:** ingen dialog under træning; slet og færdig fortrydes via snackbar. Dialog kun ved blokskifte og gendannelse.
+1. **Fortryd frem for bekræft:** sletning af enkelte sæt eller øvelser uden sæt bruger 5-sekunders undo-snackbar uden dialog (#66/#76), mens destruktive/uafsluttede handlinger med datatab (`Discard workout`, `Finish workout` med ufuldstændige sæt, slet/swap øvelse med loggede sæt, slet program/dag, `block advance`, `restore backup`) bruger `IronLogConfirmDialog`.
 2. **Tommelzone:** handlinger under logning ligger i nederste halvdel — timer-bar og sæt-knap til højre.
 3. **Kontrast:** tekst 4,5:1; kg/reps/RPE ≥ 7:1 (færdige sæt dæmpet med vilje: ≥ 4,5:1); stor tekst (≥ 24px / ≥ 18,66px fed) 3:1; ringe, ikoner og kanter ≥ 3:1 (`outline`, aldrig `outlineVariant`).
-4. **Næste sæt er altid markeret:** første uafsluttede sæt bærer 3dp `primary`-accent til venstre (`CircleShape`) og `primary` sætnummer, og markeringen består uden åbent input. Aktiv-felt-tilstanden — 24sp `displayMedium`, 2dp `primary`-kant og `SetStatus.Active` — kræver et åbent numpad. Færdige sæt dæmpes og får aldrig accenten (`WorkoutSetRowComponents.kt:86,129,147-156`).
+4. **Aktivt sæt markering:** aktivt sæt i `WorkoutSetRow` markeres med en `6dp` `primary`-prik til venstre for sætnummeret når rækken har aktivt fokus/numpad åben (#20/#83), mens sætnummeret selv forbliver i neutral `onSurface`-farve. Aktiv-felt-tilstanden — 24sp `displayMedium`, 2dp `primary`-kant og `SetStatus.Active` — kræver et åbent numpad. Færdige sæt dæmpes og får aldrig accenten (`WorkoutSetRowComponents.kt:80,111-126`).
 5. **Input blokeres aldrig:** ingen animation eller overgang forsinker logning.
 6. **Afvigelse er ikke fejl:** plan-afvigelse vises neutralt; advarsel kun ved reel risiko (belastningsgrænse, misset reps).
 7. **Data er neutral:** søjler, grafer og sparklines i `onSurfaceVariant`; blå kun til fokus. Overskridelse er neutral tekst, aldrig farve.
-8. **Valg:** enkeltvalg = pill (20dp), flervalg = 12dp med flueben. Valgt dag = `secondaryContainer`-flade + 16dp `navigationBlue`-flueben + 1dp `SelectedOutline`-ring (#76, `DateStrip.kt:135`); i dag = fed `primary` "Today"-label; færdig = `Lucide.Check`, misset = `Lucide.X`, loggede sæt uden afsluttet pas = "partial" (`DateStrip.kt:56-75,149,167`).
+8. **Valg:** enkeltvalg = pill (20dp), flervalg = 12dp med flueben. Valgt dag markeres med `2dp SelectedOutline`-kant (og `primaryContainer`-fill på cirklen), mens flueben (`Check`) i statusprikken markerer en gennemført træning på dagen (#76, `DateStrip.kt:145,163`); i dag = fed `primary` "Today"-label; misset = `Lucide.X`, loggede sæt uden afsluttet pas = "partial" (`DateStrip.kt:56-75,149,167`).
 9. **Skelet:** vises først efter 300 ms; samme layout som skærmen.
 10. **Bundnavigation:** skærme inde i en fane beholder den og fremhæver fanen man kom fra; globale skærme og fokusflows skjuler den.
 11. **Haptik:** kort tik ved sæt færdigt, dobbeltvibration når hvile slutter, eget mønster ved PR — altid via `TouchRole`, aldrig rå `HapticFeedbackType`.
@@ -301,13 +301,13 @@ Gentages et UI-mønster 2+ steder, skal det bruge standardkomponenten i `ui/comp
 - `IronLogSheetHeader` — `titleLarge`, valgfrit ikon i 36dp `primaryContainer`-cirkel, luk i 40dp cirkel med 48dp touch.
 - `IronLogSheetFooter`, `IronLogSheetSearchField`, `IronLogSelectableRow`, `IronLogConfirmDialog` — faste sheet- og dialogmønstre (`SheetShape` 28dp, `DialogShape` 28dp, `PillShape` på alle knapper; ark-footeren har `.footerTopEdge()`, `IronLogBottomSheet.kt:114`).
 - `NumericKeypad` — tonale talfelter (56dp), auto-advance, direkte RPE-trin, decimalbeskyttelse.
-- `UnifiedSetRow` — `SetRowHeight = 56dp`, kompakte input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), `primary`-accent på næste uafsluttede sæt og `SetStatus.Done` (tertiary scallop + check) på fuldførte sæt.
+- `UnifiedSetRow` — `SetRowHeight = 56dp`, kompakte input-celler (`SET`, `KG`, `REPS`, `RPE`, checkbox), `6dp` `primary`-prik ved aktivt fokus/numpad åben (#20/#83) og `SetStatus.Done` (tertiary scallop + check) på fuldførte sæt.
 - **Anti-nesting:** maksimalt ét ydre kort-lag; indvendig opdeling med sektionsluft (8–16dp) eller 1dp `outlineVariant`.
 
 ## Do's and Don'ts
 - **DO:** brug `MaterialTheme.typography` eller de navngivne tokens; tal-stilarter har `tnum` og tabulære cifre.
 - **DO:** brug tonale overflader (`surfaceContainer*`) frem for hårde 1dp-rammer om alle kort og taster.
-- **DO:** brug `Haze` på sticky top-/timer-bars, så de ikke stjæler skærmplads.
+- **DO:** brug kun `Haze`-blur på `BottomNavBar`; sticky top-bar og rest-timer-bar er solide/tonale `surface`/`surfaceContainerHigh`-flader uden blur (#92e).
 - **DO:** brug `haptic.perform(TouchRole.TICK)` ved alle interaktive bekræftelser og non-breaking space `\u00A0` mellem tal og enheder (`100\u00A0kg`).
 - **DON'T:** tegn aldrig stiplede gitterlinjer på begge akser i grafer.
 - **DON'T:** byg aldrig kort inde i kort, og brug aldrig rå hex-farveliteraler (`Color(0xFF...)`) eller rå `fontSize = N.sp` uden for `ui/theme/` (`designRules`).
