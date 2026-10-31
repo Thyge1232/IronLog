@@ -222,7 +222,10 @@ class AiPatchValidatorTest {
     @Test
     fun validate_adjustSets_whenSetsAreLockedByBackoffStrategy_isRejected() {
         val strategyWithBackoffs = """{"type":"RpeAuto","targetRpe":8.0,"targetReps":8,"backoffPercentage":0.85,"backoffSetCount":2,"smallestIncrementKg":2.5}"""
-        val lockedSlot = slotBench.copy(progressionStrategyJson = strategyWithBackoffs)
+        val lockedSlot = slotBench.copy(
+            progressionPreset = "CUSTOM",
+            progressionStrategyJson = strategyWithBackoffs
+        )
         val lockedContext = context.copy(
             exerciseSlots = listOf(lockedSlot, slotJm, slotSquat, slotBenchDay2)
         )
