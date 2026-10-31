@@ -50,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -392,6 +393,19 @@ fun EditExerciseScreen(
                                         selectedBrand = uiState.brand,
                                         onPick = { viewModel.setBrand(it) },
                                         modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
+                        if (uiState.equipment == EquipmentType.MACHINE) {
+                            item(key = "starting_weight") {
+                                FormSection(title = "Starting weight (optional)") {
+                                    IronLogTextField(
+                                        value = uiState.startingWeightKg,
+                                        onValueChange = viewModel::setStartingWeight,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        placeholder = { Text("0 kg (enter sled or base weight for plate math)") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                                     )
                                 }
                             }

@@ -163,13 +163,16 @@ fun ExerciseGridCard(
             null
         }
     }
-    val plateLine = remember(item.template?.equipment, targetWeightKg) {
-        if (item.template?.equipment != EquipmentType.BARBELL ||
-            targetWeightKg == null || targetWeightKg <= PlateCalculator.BAR_KG
-        ) {
+    val plateLine = remember(item.template?.equipment, item.template?.startingWeightKg, targetWeightKg) {
+        val baseWeightKg = when (item.template?.equipment) {
+            EquipmentType.BARBELL -> PlateCalculator.BAR_KG
+            EquipmentType.MACHINE -> item.template.startingWeightKg.toDouble().takeIf { it > 0.0 }
+            else -> null
+        }
+        if (baseWeightKg == null || targetWeightKg == null || targetWeightKg <= baseWeightKg) {
             null
         } else {
-            val breakdown = PlateCalculator.calculate(targetWeightKg)
+            val breakdown = PlateCalculator.calculate(targetWeightKg, baseWeightKg)
             val perSide = breakdown.perSideKg.map { formatWeight(it) } +
                 breakdown.remainderPerSideKg.takeIf { it > 0.0 }
                     ?.let { listOf(formatWeight(it)) }.orEmpty()

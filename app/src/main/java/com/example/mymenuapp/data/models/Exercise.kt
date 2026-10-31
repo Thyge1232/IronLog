@@ -18,7 +18,8 @@ data class Exercise(
     val notes: String? = null,
     val isDeleted: Boolean = false,
     val brand: String? = null,
-    val preferredIncrementKg: Float = 2.5f
+    val preferredIncrementKg: Float = 2.5f,
+    val startingWeightKg: Float = 0f
 )
 /**
  * Name plus brand, for anywhere two machines share a movement name.

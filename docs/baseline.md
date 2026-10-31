@@ -8,7 +8,7 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
-| 2026-10-31 (R7+R8+K3 bølge 0–4 + state01 + kandidat #1/#11) | **2491** | 242 | `recordRoborazziDebug` → `testDebugUnitTest assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; alle 186 rækker + 2 ejerposter + kandidat #1/#11 lukket; Room 41→43; goldens 236 ændrede + 8 nye (manifest `docs/redesign/golden-manifest-2026-10-31-r78.json`) |
+| 2026-10-31 (R7+R8+K3 bølge 0–4 + state01 + kandidat #1/#11) | **2492** | 242 | `recordRoborazziDebug` → `testDebugUnitTest assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; alle 186 rækker + 2 ejerposter + kandidat #1/#11 lukket; Room 41→44; goldens 236 ændrede + 8 nye (manifest `docs/redesign/golden-manifest-2026-10-31-r78.json`) |
 | 2026-10-29 (R5+R6 telefonfund) | **2283** | 224 | `recordRoborazziDebug` → `testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; T-01..T-06 fra telefontesten (#99), T-01 genmålt 24/24 på telefonen; + 2 full-prompt-tavler (overskrift); goldens 22 ændrede (manifest `docs/redesign/golden-manifest-2026-10-29-r56-tel.json`) |
 | 2026-10-29 (R5+R6 bølge 4–5, afslutning) | **2275** | 221 | `recordRoborazziDebug` → `testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; alle fundregister-rækker lukket; 9 tests rettet til ny adfærd (`agents/r56-fix3` + 3 stubs); goldens 20 ændrede + 2 nye (manifest `docs/redesign/golden-manifest-2026-10-29-r56-b45.json`) |
 | 2026-10-29 (R5+R6 bølge 3, 5 spor) | **2254** | 219 | `recordRoborazziDebug` → `testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; builders/reviewere på opencode (DeepSeek); 2 testrettelser (Lucide-imports, native grafik i kort-test); AI-rapport læst end-to-end; goldens 118 ændrede + 8 nye (manifest `docs/redesign/golden-manifest-2026-10-29-r56-b3.json`) |
@@ -18,13 +18,13 @@ Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 10
 
 ## 2. Room-skema (`AppDatabase.kt`)
 
-- **Aktuel version:** **`version = 43`** (`exportSchema = true`, skema-JSON i `app/schemas/`). Ingen `fallbackToDestructiveMigration`.
+- **Aktuel version:** **`version = 44`** (`exportSchema = true`, skema-JSON i `app/schemas/`). Ingen `fallbackToDestructiveMigration`.
 
 ## 3. Kendte golden-afvigelser (redesign)
 
 | Målt | Røde goldens | Kommando | Årsag | Re-record når |
 |---|---|---|---|---|
-| 2026-10-31 (R7+R8+K3) | **0 / 327** | `recordRoborazziDebug` + `testDebugUnitTest assembleDebug verifyDesign printTestCount` (`tests=2491 failures=0`) | R7+R8+K3 bølge 0–4 + state01: Today/sætrække/numpad, Program/bygger/chips, Progress (`kg \| ×BW`, arkoverskrifter, farver), Volume/Library/Settings, AI-eksport, + 8 nye screenshot-tavler (`T1`); `[AUTO-BESLUTTET — kræver ejer-review]` (#28/#71/#106) | ejerens telefon-test efter runden |
+| 2026-10-31 (R7+R8+K3) | **0 / 327** | `recordRoborazziDebug` + `testDebugUnitTest assembleDebug verifyDesign printTestCount` (`tests=2492 failures=0`) | R7+R8+K3 bølge 0–4 + state01: Today/sætrække/numpad, Program/bygger/chips, Progress (`kg \| ×BW`, arkoverskrifter, farver), Volume/Library/Settings, AI-eksport, + 8 nye screenshot-tavler (`T1`); `[AUTO-BESLUTTET — kræver ejer-review]` (#28/#71/#106) | ejerens telefon-test efter runden |
 | 2026-10-29 (R5+R6 telefonfund) | **0 / 319** | `recordRoborazziDebug` + `verifyRoborazziDebug printTestCount` (`tests=2282 failures=0`) | datostribe-etiket fast højde, kort-undertitel, AI-eksportens Volume-tekst; `[AUTO-BESLUTTET — kræver ejer-review]` (#99) | — |
 | 2026-10-29 (R5+R6 bølge 4–5) | **0 / 319** | `recordRoborazziDebug` + `verifyRoborazziDebug printTestCount` (`tests=2275 failures=0`) | stepper pill-form, Today-bar ikon 22dp, numpad-advarsel 640dp, completed-format, Progress 6M/1Y-captions; `[AUTO-BESLUTTET — kræver ejer-review]` (#28/#71/#92) | telefon-test (#99) |
 | 2026-10-29 (R5+R6 bølge 3) | **0 / 317** | `recordRoborazziDebug` + `verifyRoborazziDebug printTestCount` (`tests=2254 failures=0`) | rod-header (Settings yderst), programkort centreret, Straight sets på forsiden (#97), knapper én pill-form, numpad-advarsel, Next time "100 → 102.5 kg", survey-fejl, hviletid i kortmenu, ét målformat; `[AUTO-BESLUTTET — kræver ejer-review]` (#28/#71/#92) | ejerens telefon-test efter runden |

@@ -8,13 +8,13 @@ data class PlateBreakdown(
 object PlateCalculator {
     const val BAR_KG = 20.0
 
-    private val PLATE_SIZES_KG = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
+    private val PLATE_SIZES_KG = listOf(20.0, 15.0, 10.0, 5.0, 2.5, 1.25)
     private const val EPSILON = 1e-9
 
-    fun calculate(totalKg: Double): PlateBreakdown {
-        if (totalKg <= BAR_KG) return PlateBreakdown(emptyList(), 0.0)
+    fun calculate(totalKg: Double, baseWeightKg: Double = BAR_KG): PlateBreakdown {
+        if (totalKg <= baseWeightKg) return PlateBreakdown(emptyList(), 0.0)
 
-        var remainingPerSideKg = (totalKg - BAR_KG) / 2.0
+        var remainingPerSideKg = (totalKg - baseWeightKg) / 2.0
         val plates = buildList {
             PLATE_SIZES_KG.forEach { plateKg ->
                 while (remainingPerSideKg + EPSILON >= plateKg) {

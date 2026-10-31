@@ -29,6 +29,8 @@ data class EditExerciseUiState(
     val preferredIncrementKg: Float = 2.5f,
     /** Udstyrets standardtrin; forskel fra [preferredIncrementKg] = bevidst override. */
     val originalPreferredIncrementKg: Float = 2.5f,
+    val startingWeightKg: String = "",
+    val originalStartingWeightKg: Float = 0f,
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
     val isSaving: Boolean = false,
@@ -100,6 +102,10 @@ class EditExerciseViewModel @Inject constructor(
                         preferredIncrementKg = exercise.preferredIncrementKg,
                         originalPreferredIncrementKg = exercise.equipment?.defaultIncrementKg()
                             ?: exercise.preferredIncrementKg,
+                        startingWeightKg = if (exercise.startingWeightKg > 0f) {
+                            com.example.mymenuapp.ui.components.fmtInc(exercise.startingWeightKg)
+                        } else "",
+                        originalStartingWeightKg = exercise.startingWeightKg,
                         originalIsCustom = exercise.isCustom,
                         isDirty = false, showDiscardDialog = false,
                         showValidationErrors = false,
@@ -168,6 +174,7 @@ class EditExerciseViewModel @Inject constructor(
             originalPreferredIncrementKg = newType?.defaultIncrementKg()
                 ?: current.originalPreferredIncrementKg,
             brand = if (isMachineOrCable) current.brand else "",
+            startingWeightKg = if (newType == EquipmentType.MACHINE) current.startingWeightKg else "",
             noticeMessage = if (clearsBrand) {
                 "Brand cleared: it only applies to Machine or Cable."
             } else {
@@ -180,6 +187,10 @@ class EditExerciseViewModel @Inject constructor(
     fun setBrand(brand: String) = updateState { it.copy(brand = brand, isDirty = true) }
 
     fun setPreferredIncrement(increment: Float) = updateState { it.copy(preferredIncrementKg = increment.coerceAtLeast(0.1f), isDirty = true) }
+    fun setStartingWeight(weight: String) = updateState {
+        val cleaned = weight.replace(',', '.').filter { c -> c.isDigit() || c == '.' }
+        if (cleaned.count { c -> c == '.' } <= 1) it.copy(startingWeightKg = cleaned, isDirty = true) else it
+    }
     /** Henter programantallet først, så dialogen viser det fra første billede. */
     fun requestDelete() {
         if (currentExerciseId == -1L) return
@@ -288,7 +299,10 @@ class EditExerciseViewModel @Inject constructor(
                     isCustom = if (isNew) true else state.originalIsCustom,
                     equipment = state.equipment,
                     brand = state.brand.trim().ifBlank { null },
-                    preferredIncrementKg = state.preferredIncrementKg
+                    preferredIncrementKg = state.preferredIncrementKg,
+                    startingWeightKg = if (state.equipment == EquipmentType.MACHINE) {
+                        (state.startingWeightKg.toFloatOrNull() ?: 0f).coerceAtLeast(0f)
+                    } else 0f
                 )
                 val savedId = exerciseRepository.insertOrUpdateExercise(exerciseToSave)
                 if (currentExerciseId == -1L || asNew || existingId != null) currentExerciseId = savedId
@@ -341,6 +355,8 @@ class EditExerciseViewModel @Inject constructor(
         savedStateHandle[KEY_ORIGINAL_EQUIPMENT] = state.originalEquipment?.name
         savedStateHandle[KEY_INCREMENT] = state.preferredIncrementKg
         savedStateHandle[KEY_ORIGINAL_INCREMENT] = state.originalPreferredIncrementKg
+        savedStateHandle[KEY_STARTING_WEIGHT] = state.startingWeightKg
+        savedStateHandle[KEY_ORIGINAL_STARTING_WEIGHT] = state.originalStartingWeightKg
         savedStateHandle[KEY_ORIGINAL_CUSTOM] = state.originalIsCustom
         savedStateHandle[KEY_IS_DIRTY] = state.isDirty
     }
@@ -363,6 +379,8 @@ class EditExerciseViewModel @Inject constructor(
             originalEquipment = savedStateHandle.get<String>(KEY_ORIGINAL_EQUIPMENT)?.let(::equipmentOrNull),
             preferredIncrementKg = savedStateHandle[KEY_INCREMENT] ?: 2.5f,
             originalPreferredIncrementKg = savedStateHandle[KEY_ORIGINAL_INCREMENT] ?: 2.5f,
+            startingWeightKg = savedStateHandle[KEY_STARTING_WEIGHT] ?: "",
+            originalStartingWeightKg = savedStateHandle[KEY_ORIGINAL_STARTING_WEIGHT] ?: 0f,
             originalIsCustom = savedStateHandle[KEY_ORIGINAL_CUSTOM] ?: true,
             isDirty = savedStateHandle[KEY_IS_DIRTY] ?: false
         )
@@ -388,6 +406,8 @@ class EditExerciseViewModel @Inject constructor(
         const val KEY_ORIGINAL_EQUIPMENT = "ee_original_equipment"
         const val KEY_INCREMENT = "ee_increment"
         const val KEY_ORIGINAL_INCREMENT = "ee_original_increment"
+        const val KEY_STARTING_WEIGHT = "ee_starting_weight"
+        const val KEY_ORIGINAL_STARTING_WEIGHT = "ee_original_starting_weight"
         const val KEY_ORIGINAL_CUSTOM = "ee_original_custom"
         const val KEY_IS_DIRTY = "ee_is_dirty"
     }

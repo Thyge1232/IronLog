@@ -260,3 +260,9 @@ val MIGRATION_42_43 = object : Migration(42, 43) {
         db.execSQL("DROP TABLE IF EXISTS `exercise_equivalence`")
     }
 }
+
+val MIGRATION_43_44 = object : Migration(43, 44) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `exercises` ADD COLUMN `startingWeightKg` REAL NOT NULL DEFAULT 0.0")
+    }
+}
