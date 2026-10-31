@@ -6,7 +6,7 @@ Kilde: review7.md (R7), review8.md (R8), review-kode-3.md (K3). Målt mod `3af80
 |---|---|---|---|---|---|---|
 | K3:BUG-10 | sandt nu | `ExerciseLibraryViewModel.kt:232`, `EditExerciseViewModel.kt:265` | fjern id fra _selectedIds; filtrér secondary mod alle primære | S | R8:LOGIC-015 (del 2) | |
 | K3:DATA-12 | delvist sandt (del 1-2; del 3 ejerkonflikt #14/#47/#76) | `HardSetConstants.kt:15`, `AnalyticsRepository.kt:285`, `AiReportEngine.kt:784` | ensret warmup-udelukkelse isHardSet ↔ AiReportEngine; trends filtrerer isWarmup | M | | R5:LOGIC-015 lukket, R6:LOGIC-008a afvist |
-| K3:DATA-15 | sandt nu | `MyMenuApp.kt:20` → `DataSeeder.kt:20-28` | program-seeding som selvstændig if | S | | R5:LOGIC-023 lukket |
+| K3:DATA-15 [LUKKET 2026-10-31 — bb101cc4] | sandt nu | `MyMenuApp.kt:20` → `DataSeeder.kt:20-28` | program-seeding som selvstændig if | S | | R5:LOGIC-023 lukket |
 | R7:LOGIC-010 | delvist sandt (del 1; del 2 rettet) | `ExerciseLibraryViewModel.kt:314,335-343` | gruppér 2-primære i begge grupper | S | R8:LOGIC-008 | |
 | R7:LOGIC-011 | sandt nu | `EditExerciseScreen.kt:169-182` ← `EditExerciseViewModel.kt:252-257` | nameChanged-trigger + Cancel | S | R8:LOGIC-014 (del 2) | R5:LOGIC-028 lukket |
 | R7:LOGIC-012 | delvist sandt (del 2-3; del 1 #25/R5:UX-020; del 4 falsk) | `EditExerciseScreen.kt:87`, `EditExerciseViewModel.kt:148` | nulstil vægttrin ved udstyrsskift hvis default; Cybex i brandPresets | S | | R6:TEST-001b, R5:UX-020 |
