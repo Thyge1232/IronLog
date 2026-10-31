@@ -162,12 +162,12 @@ internal fun ProgressionStrategySheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = false)
-                .verticalScroll(scrollState)
                 .scrollAwareFadeEdgesVertical(
                     color = SheetContainer,
                     canScrollUp = scrollState.canScrollBackward,
                     canScrollDown = scrollState.canScrollForward
                 )
+                .verticalScroll(scrollState)
                 .padding(top = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -535,8 +535,8 @@ fun ProgramPeriodizationSheet(
     followsBlock: BlockSyncSummary? = null
 ) {
     var editing by remember { mutableStateOf(false) }
-    var selectedBlockType by remember { mutableStateOf(current.blockType) }
-    var week by remember { mutableIntStateOf(current.weekInBlock) }
+    var selectedBlockType by remember(current.blockType) { mutableStateOf(current.blockType) }
+    var week by remember(current.weekInBlock) { mutableIntStateOf(current.weekInBlock) }
     val haptic = LocalHapticFeedback.current
     var showClampMessage by remember { mutableStateOf(false) }
     LaunchedEffect(selectedBlockType) {
@@ -593,12 +593,12 @@ fun ProgramPeriodizationSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f, fill = false)
-                .verticalScroll(scrollState)
                 .scrollAwareFadeEdgesVertical(
                     color = SheetContainer,
                     canScrollUp = scrollState.canScrollBackward,
                     canScrollDown = scrollState.canScrollForward
                 )
+                .verticalScroll(scrollState)
                 .padding(top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -920,13 +920,6 @@ private fun WeekPreview(
                 value = "${formatPercent(previewConfig.volumeMultiplier * 100)} (${formatMultiplier(previewConfig.volumeMultiplier)}×)",
                 isPrimary = false
             )
-            Text(
-                text = if (blockType == BlockType.DELOAD) "50% volume multiplier · 0 back-offs · recovery week"
-                else "${formatPercent(previewConfig.volumeMultiplier * 100)} volume multiplier (${formatMultiplier(previewConfig.volumeMultiplier)}× baseline)",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp, start = 4.dp)
-            )
             if (previewConfig.backoffSets > 0) {
                 HorizontalDivider(
                     modifier = Modifier.padding(vertical = 8.dp),
@@ -934,9 +927,9 @@ private fun WeekPreview(
                     color = MaterialTheme.colorScheme.outlineVariant
                 )
                 PreviewRow(
-                    label = "Backoffs",
+                    label = "Back-offs",
                     value = "${previewConfig.backoffSets} " +
-                            "${if (previewConfig.backoffSets == 1) "backoff" else "backoffs"} " +
+                            "${if (previewConfig.backoffSets == 1) "back-off" else "back-offs"} " +
                             "−${formatPercent((1 - previewConfig.backoffPercent) * 100)} (${formatPercent(previewConfig.backoffPercent * 100)} load)",
                     isPrimary = false
                 )

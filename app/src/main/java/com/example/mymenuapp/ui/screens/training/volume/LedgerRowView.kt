@@ -85,10 +85,11 @@ internal fun LedgerTile(
 /** Afvigelsen er neutral tekst; kun "On target" bærer den grønne dom. */
 internal fun volumeDeltaLabel(planned: Int, target: Int): String {
     val diff = planned - target
+    val unit = if (abs(diff) == 1) "set" else "sets"
     return when {
         diff == 0 -> "On target"
-        diff > 0 -> "+$diff sets"
-        else -> "−${abs(diff)} sets"
+        diff > 0 -> "+$diff $unit"
+        else -> "−${abs(diff)} $unit"
     }
 }
 
@@ -100,6 +101,9 @@ internal fun volumeStatusWord(status: VolumeRowStatus): String = when (status) {
 }
 
 internal fun volumeRowLabel(status: VolumeRowStatus, planned: Int, target: Int): String {
+    if (target == 0) {
+        return if (planned > 0) "$planned ${if (planned == 1) "set" else "sets"} · no direct target" else "No direct target"
+    }
     val delta = if (planned == 0) "0 sets" else volumeDeltaLabel(planned, target)
     return "${volumeStatusWord(status)} · $delta"
 }
@@ -147,8 +151,8 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
     val bandColor = MaterialTheme.colorScheme.primary.copy(alpha = VOLUME_BAND_ALPHA)
     val fill = MaterialTheme.colorScheme.primary
     val overFill = signalPalette(volumeOvershootRole()).base
-    // Kanten males kun uden for fyldet; onPrimary mod den lyse bånd-zone: fyld/bånd 2,42:1, kant/bånd 2,40:1 (målt 2026-10-29).
-    val bandEdge = MaterialTheme.colorScheme.onPrimary
+    // Kanten males kun uden for fyldet; primary mod track: 7.80:1 i dark, 3.17:1 i light (R7:A11Y-001).
+    val bandEdge = MaterialTheme.colorScheme.primary
     val tick = MaterialTheme.colorScheme.onSurface
     val tickOnFill = MaterialTheme.colorScheme.onPrimary
 
@@ -196,7 +200,7 @@ fun VolumeBar(row: LedgerRow, modifier: Modifier = Modifier) {
                 )
             }
             // B7-01: kanten males kun der, hvor fyldet ikke allerede dækker den.
-            val edgeStroke = 1.dp.toPx()
+            val edgeStroke = 1.5.dp.toPx()
             if (volumeBandEdgeVisible(edges.left, fillFraction)) {
                 drawLine(
                     color = bandEdge,
@@ -292,22 +296,36 @@ fun LedgerRowView(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = "${row.planned} / ${row.chain.target}",
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight(650)),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "sets",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(bottom = 2.dp)
-                )
+                if (row.chain.target == 0) {
+                    Text(
+                        text = if (row.planned > 0) {
+                            "${row.planned} ${if (row.planned == 1) "set" else "sets"} · no direct target"
+                        } else {
+                            "No direct target"
+                        },
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight(650)),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                } else {
+                    Text(
+                        text = "${row.planned} / ${row.chain.target}",
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight(650)),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "sets",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                }
                 Spacer(Modifier.width(4.dp))
                 Icon(
                     imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,

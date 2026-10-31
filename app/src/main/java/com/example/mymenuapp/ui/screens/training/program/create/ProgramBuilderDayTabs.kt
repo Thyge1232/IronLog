@@ -73,6 +73,7 @@ import com.composables.icons.lucide.Pencil
 import com.composables.icons.lucide.Trash2
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.IronLogTextField
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdges
 import com.example.mymenuapp.ui.theme.DialogShape
@@ -468,8 +469,8 @@ private fun RenameDayDialog(
             haptic.perform(TouchRole.TICK)
             onDismiss()
         },
-        shape = DialogShape,
-        containerColor = SheetContainer,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
             Text(
                 text = "Rename day",
@@ -493,22 +494,17 @@ private fun RenameDayDialog(
         confirmButton = {
             IronLogPrimaryButton(
                 text = "Save",
-                onClick = commit,
-                height = SecondaryActionHeight,
-                shape = PillShape
+                onClick = commit
             )
         },
         dismissButton = {
-            TextButton(
+            IronLogTertiaryButton(
+                text = "Cancel",
                 onClick = {
                     haptic.perform(TouchRole.TICK)
                     onDismiss()
-                },
-                shape = PillShape,
-                modifier = Modifier.heightIn(min = SecondaryActionHeight)
-            ) {
-                Text("Cancel")
-            }
+                }
+            )
         }
     )
 }

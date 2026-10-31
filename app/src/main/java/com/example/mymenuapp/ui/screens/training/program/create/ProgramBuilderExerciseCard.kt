@@ -612,12 +612,12 @@ internal fun logTopSetLine(slot: ExerciseSlotDraft, topWeight: Double, reps: Str
         append("1 × $reps")
         val rpe = nextRpe?.takeIf { it > 0f }?.let { formatRpeTarget(it) } ?: formatRpeText(slot.rpe)
         if (rpe.isNotBlank()) append(" $rpe")
-        append(" · ${formatWeight(topWeight)} kg")
+        append(" · ${formatWeight(topWeight)}\u00A0kg")
     }
 
 /** Shared by both previews: computed kg on the 0,1 kg step with no bare ".0", as the board shows "85 kg". */
 internal fun logBackoffLine(backoff: ProgressionEngine.BackoffMetrics, count: Int): String =
-    "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${trimmedKg(backoff.weight)} kg"
+    "$count × ${backoff.reps} ${formatRpeTarget(backoff.rpe)} · ${trimmedKg(backoff.weight)}\u00A0kg"
 
 /** Procentresultatet før trinnet: 85% af 102.5 = 87.1; ", rounded down" kun når trinnet ændrer vægten. */
 internal fun backoffPercentLine(
@@ -636,7 +636,7 @@ private fun trimmedKg(kg: Double): String = formatComputedKg(kg).trimEnd('0').tr
 /** SlotEdit note when a finished session moved the weight; null when nothing was replaced or it is back where it was. */
 internal fun updatedByWorkoutLine(previousKg: Double?, currentKg: Double?): String? =
     previousKg?.takeIf { currentKg != null && kotlin.math.abs(it - currentKg) > 1e-9 }
-        ?.let { "Updated by workout · was ${trimmedKg(it)} kg" }
+        ?.let { "Updated by workout · was ${trimmedKg(it)}\u00A0kg" }
 
 /** Sets-forklaringen under felterne; "the block" nævnes kun ved BLOCK_DEFAULT (#93.3). */
 internal fun setsFollowText(preset: ProgressionPreset, blockLabel: String?, backoffCount: Int): String {
@@ -653,7 +653,7 @@ internal fun prescriptionText(slot: ExerciseSlotDraft, backoffCount: Int?): Stri
     val sets = if (backoffCount != null) backoffSetsText(slot.reps, backoffCount)
     else "${slot.sets} × ${slot.reps}"
     val rpe = slot.rpe.takeIf { it.isNotBlank() }?.let { " ${formatRpeText(it)}" }.orEmpty()
-    val load = slot.weight.takeIf { it.isNotBlank() }?.let { "$it kg" }
+    val load = slot.weight.takeIf { it.isNotBlank() }?.let { "$it\u00A0kg" }
     return listOfNotNull("$sets$rpe", load).joinToString(" · ")
 }
 

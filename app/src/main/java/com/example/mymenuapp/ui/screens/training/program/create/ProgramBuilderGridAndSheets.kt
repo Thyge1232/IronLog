@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpeTarget
@@ -86,19 +87,16 @@ internal fun BackoffSetsInfoDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = DialogShape,
-        containerColor = SheetContainer,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         confirmButton = {
-            TextButton(
+            IronLogPrimaryButton(
+                text = "Got it",
                 onClick = {
                     haptic.perform(TouchRole.TICK)
                     onDismiss()
-                },
-                shape = PillShape,
-                modifier = Modifier.heightIn(min = SecondaryActionHeight)
-            ) {
-                Text("Close", fontWeight = FontWeight(650))
-            }
+                }
+            )
         },
         title = {
             Text(
@@ -168,7 +166,7 @@ internal fun SheetFieldCell(
 
     Column(
         modifier = modifier
-            .height(SetRowHeight)
+            .heightIn(min = SetRowHeight)
             .clip(shape)
             .background(if (locked) colors.surfaceContainerHighest else Color.Transparent)
             .then(if (locked) Modifier else Modifier.border(1.dp, colors.outline, shape))

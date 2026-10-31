@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.training.program.create
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.IronLogOverflowMenu
 import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.ArrowLeftRight
 import com.composables.icons.lucide.CaseSensitive
 import com.composables.icons.lucide.SlidersHorizontal
 import com.composables.icons.lucide.Check
@@ -107,12 +108,9 @@ internal fun programMeta(summary: ProgramSummary): String {
         trainingDays = summary.daysCount,
         restDaysPerRotation = summary.program.restDaysPerRotation
     )
-    return buildString {
-        append(rotationDays)
-        append("-day rotation, ")
-        append(summary.daysCount)
-        append(if (summary.daysCount == 1) " training day" else " training days")
-    }
+    val daysText = if (summary.daysCount == 1) "1 training day" else "${summary.daysCount} training days"
+    val base = "$rotationDays-day rotation, $daysText"
+    return listOfNotNull(base, summary.dayNames?.takeIf { it.isNotBlank() }).joinToString(" · ")
 }
 
 /** "Intensification week 1/3" — bloknavn + uge som i målbilledet (C1-Programs). */
@@ -174,6 +172,7 @@ fun TrainingProgramListScreen(
             title = "Delete program?",
             body = "Permanently delete \"$deleteName\" and all associated training days?",
             confirmLabel = "Delete",
+            icon = Lucide.Trash2,
             onConfirm = {
                 viewModel.onEvent(TrainingProgramListEvent.OnConfirmDeleteProgram(uiState.showDeleteConfirmForId!!))
             },
@@ -190,6 +189,7 @@ fun TrainingProgramListScreen(
             title = "Switch active program?",
             body = "Switch to \"$activateName\"? Calendar will update to new schedule.",
             confirmLabel = "Switch",
+            icon = Lucide.ArrowLeftRight,
             onConfirm = {
                 viewModel.onEvent(TrainingProgramListEvent.OnConfirmActivateProgram(uiState.showActivateConfirmForId!!))
             },
@@ -282,15 +282,14 @@ fun TrainingProgramListScreen(
                     .padding(innerPadding)
             )
         } else {
-            val (activePrograms, unsortedInactive) = uiState.programs.partition { it.program.isActive }
-
-            // Inactive programs sort most recently trained first, never-trained last by name.
-            val inactivePrograms = remember(unsortedInactive) {
-                unsortedInactive.sortedWith(
+            val sortedPrograms = remember(uiState.programs) {
+                val (active, unsortedInactive) = uiState.programs.partition { it.program.isActive }
+                val sortedInactive = unsortedInactive.sortedWith(
                     compareBy<ProgramSummary> { it.lastTrainedDate == null }
                         .thenByDescending { it.lastTrainedDate ?: LocalDate.MIN }
                         .thenBy { it.program.name }
                 )
+                active + sortedInactive
             }
 
             LazyColumn(
@@ -301,7 +300,7 @@ fun TrainingProgramListScreen(
                 contentPadding = PaddingValues(top = 8.dp, bottom = 96.dp + LocalBottomBarPadding.current),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(activePrograms + inactivePrograms, key = { it.program.id }) { summary ->
+                items(sortedPrograms, key = { it.program.id }) { summary ->
                     ProgramCard(
                         summary = summary,
                         today = today,
@@ -457,7 +456,7 @@ private fun ProgramCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 Column(
                     modifier = Modifier.weight(1f),

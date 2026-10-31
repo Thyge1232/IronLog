@@ -47,6 +47,7 @@ import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
+import com.example.mymenuapp.ui.components.IronLogConfirmDialog
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
@@ -65,92 +66,21 @@ import com.composables.icons.lucide.Lucide
 
 @Composable
 internal fun TargetCalculationInfoDialog(onDismiss: () -> Unit) {
-    val haptic = LocalHapticFeedback.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = DialogShape,
-        containerColor = SheetContainer,
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    haptic.perform(TouchRole.TICK)
-                    onDismiss()
-                },
-                modifier = Modifier.heightIn(min = SecondaryActionHeight)
-            ) {
-                Text("Close", fontWeight = FontWeight(650))
-            }
-        },
-        icon = {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Lucide.CircleHelp,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        },
-        title = {
-            Text(
-                text = "Volume target calculation",
-                fontWeight = FontWeight(650),
-                modifier = Modifier.semantics { heading() }
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Targets scale your weekly baselines by the active block and rotation schedule, then round to whole sets per rotation (2–36 per muscle):",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Target = Baseline × Block\u00A0Multiplier × Rotation\u00A0Factor",
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight(650)),
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    val bullets = listOf(
-                        "Baseline" to "Configured per muscle under Baselines; the stepper edits this baseline.",
-                        "Block multiplier" to "Progression intensity based on current cycle week.",
-                        "Rotation factor" to "Accounts for training vs. rest days in your split.",
-                        "Band" to "In band means the planned sets are within ±20% of the target, with each edge rounded outward; every row names its status: In band, Above band or Under band.",
-                        "Total targets" to "The sum of the per-muscle targets listed in the ledger."
-                    )
-                    bullets.forEach { (label, desc) ->
-                        Row(modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                text = "• ",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = buildAnnotatedString {
-                                    withStyle(SpanStyle(fontWeight = FontWeight(650))) {
-                                        append(label)
-                                        append(": ")
-                                    }
-                                    append(desc)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            }
-        }
+    IronLogConfirmDialog(
+        title = "Volume target calculation",
+        body = "Targets scale your weekly baselines by the active block and rotation schedule, then round to whole sets per rotation (2–36 per muscle):\n\n" +
+            "Target = Baseline × Block Multiplier × Rotation Factor\n\n" +
+            "• Baseline: Configured per muscle under Baselines\n" +
+            "• Block multiplier: Progression intensity based on current cycle week\n" +
+            "• Rotation factor: Accounts for training vs. rest days in your split\n" +
+            "• Band: In band means planned sets are within ±20% of target (rounded outward)\n" +
+            "• Total targets: Sum of per-muscle targets in ledger",
+        confirmLabel = "Got it",
+        onConfirm = onDismiss,
+        onDismiss = onDismiss,
+        dismissLabel = null,
+        destructive = false,
+        icon = Lucide.CircleHelp
     )
 }
 
@@ -249,7 +179,8 @@ internal fun KpiDashboard(
     totalTargets: Int,
     hasTargets: Boolean,
     isFirstWeek: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    hasError: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -275,7 +206,14 @@ internal fun KpiDashboard(
                     BlockPhaseBadge(label = if (week.block == BlockType.PEAK) "Taper" else "Deload")
                 }
                 Spacer(Modifier.height(4.dp))
-                if (hasTargets && totalTargets > 0) {
+                if (hasError) {
+                    Text(
+                        text = "—",
+                        style = IronLogHeroValue,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1
+                    )
+                } else if (hasTargets && totalTargets > 0) {
                     Row(
                         verticalAlignment = Alignment.Bottom,
                         modifier = Modifier.semantics(mergeDescendants = true) {

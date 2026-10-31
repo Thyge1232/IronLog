@@ -31,6 +31,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +63,38 @@ import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.util.Locale
 
+private val TargetsMapSaver = listSaver<SnapshotStateMap<MuscleGroup, Int>, String>(
+    save = { map -> map.map { "${it.key.name}:${it.value}" } },
+    restore = { list ->
+        mutableStateMapOf<MuscleGroup, Int>().apply {
+            list.forEach { item ->
+                val parts = item.split(':')
+                if (parts.size == 2) {
+                    try {
+                        put(MuscleGroup.valueOf(parts[0]), parts[1].toInt())
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+    }
+)
+
+private val VisibleMapSaver = listSaver<SnapshotStateMap<MuscleGroup, Boolean>, String>(
+    save = { map -> map.map { "${it.key.name}:${it.value}" } },
+    restore = { list ->
+        mutableStateMapOf<MuscleGroup, Boolean>().apply {
+            list.forEach { item ->
+                val parts = item.split(':')
+                if (parts.size == 2) {
+                    try {
+                        put(MuscleGroup.valueOf(parts[0]), parts[1].toBoolean())
+                    } catch (_: Exception) {}
+                }
+            }
+        }
+    }
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MuscleTargetEditorSheet(
@@ -76,7 +111,7 @@ fun MuscleTargetEditorSheet(
     val haptic = LocalHapticFeedback.current
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
-    val targetsState = remember {
+    val targetsState = rememberSaveable(currentBaselines, saver = TargetsMapSaver) {
         mutableStateMapOf<MuscleGroup, Int>().apply {
             MuscleGroup.entries.forEach { muscle ->
                 this[muscle] = currentBaselines[muscle] ?: getDefaultTarget(muscle)
@@ -87,7 +122,7 @@ fun MuscleTargetEditorSheet(
         MuscleGroup.entries.associateWith { currentBaselines[it] ?: getDefaultTarget(it) }
     }
     // Synlighed buffres som stepperne; først Save all skriver den (R4:UX-011b).
-    val visibleState = remember {
+    val visibleState = rememberSaveable(hiddenMuscles, saver = VisibleMapSaver) {
         mutableStateMapOf<MuscleGroup, Boolean>().apply {
             MuscleGroup.entries.forEach { muscle -> this[muscle] = muscle !in hiddenMuscles }
         }
@@ -217,89 +252,189 @@ fun MuscleTargetEditorSheet(
                 val isVisible = visibleState[muscle] ?: (muscle !in hiddenMuscles)
                 val muscleName =
                     muscle.name.lowercase().replaceFirstChar { it.uppercase(Locale.ENGLISH) }
+                val fontScale = LocalDensity.current.fontScale
+                val decreaseEnabled = baseline > 2
+                val increaseEnabled = baseline < 36
+                val isModified = baseline != getDefaultTarget(muscle)
+
                 TargetRowTile(
                     shape = ledgerTileShape(
                         isFirst = index == 0,
                         isLast = index == MuscleGroup.entries.lastIndex
                     )
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 64.dp)
-                            .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Switch(
-                            checked = isVisible,
-                            onCheckedChange = {
-                                haptic.perform(if (isVisible) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
-                                visibleState[muscle] = !isVisible
-                            },
+                    if (fontScale >= 1.3f) {
+                        Column(
                             modifier = Modifier
-                                .semantics {
-                                    contentDescription = if (isVisible) {
-                                        "Hide $muscleName on volume bar"
-                                    } else {
-                                        "Show $muscleName on volume bar"
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .padding(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Switch(
+                                    checked = isVisible,
+                                    onCheckedChange = {
+                                        haptic.perform(if (isVisible) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
+                                        visibleState[muscle] = !isVisible
+                                    },
+                                    modifier = Modifier.semantics {
+                                        contentDescription = if (isVisible) {
+                                            "Hide $muscleName on volume bar"
+                                        } else {
+                                            "Show $muscleName on volume bar"
+                                        }
                                     }
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            muscle.displayName(),
+                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        if (isModified) {
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                "Modified",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = if (activeBlock != null) {
+                                            "$baseline sets/week · target $effective per rotation"
+                                        } else {
+                                            "$baseline sets/week"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                muscle.displayName(),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IndustrialStepperButton(
+                                    icon = Icons.Default.Remove,
+                                    onClick = {
+                                        targetsState[muscle] =
+                                            ((targetsState[muscle] ?: baseline) - 1).coerceAtLeast(2)
+                                    },
+                                    enabled = decreaseEnabled,
+                                    repeatable = true,
+                                    label = "Decrease ${muscle.displayName()}",
+                                    shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
+                                )
+                                Text(
+                                    baseline.toString(),
+                                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.widthIn(min = 32.dp)
+                                )
+                                IndustrialStepperButton(
+                                    icon = Icons.Default.Add,
+                                    onClick = {
+                                        targetsState[muscle] =
+                                            ((targetsState[muscle] ?: baseline) + 1).coerceAtMost(36)
+                                    },
+                                    enabled = increaseEnabled,
+                                    repeatable = true,
+                                    label = "Increase ${muscle.displayName()}",
+                                    shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Switch(
+                                checked = isVisible,
+                                onCheckedChange = {
+                                    haptic.perform(if (isVisible) TouchRole.TOGGLE_OFF else TouchRole.TOGGLE_ON)
+                                    visibleState[muscle] = !isVisible
+                                },
+                                modifier = Modifier
+                                    .semantics {
+                                        contentDescription = if (isVisible) {
+                                            "Hide $muscleName on volume bar"
+                                        } else {
+                                            "Show $muscleName on volume bar"
+                                        }
+                                    }
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    muscle.displayName(),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(650)),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = if (activeBlock != null) {
+                                        "$baseline sets/week · target $effective per rotation"
+                                    } else {
+                                        "$baseline sets/week"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            IndustrialStepperButton(
+                                icon = Icons.Default.Remove,
+                                onClick = {
+                                    targetsState[muscle] =
+                                        ((targetsState[muscle] ?: baseline) - 1).coerceAtLeast(2)
+                                },
+                                enabled = decreaseEnabled,
+                                repeatable = true,
+                                label = "Decrease ${muscle.displayName()}",
+                                shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
                             )
                             Text(
-                                text = if (activeBlock != null) {
-                                    "$baseline\u00A0sets/week · target $effective per rotation"
-                                } else {
-                                    "$baseline\u00A0sets/week"
+                                baseline.toString(),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.widthIn(min = 32.dp)
+                            )
+                            IndustrialStepperButton(
+                                icon = Icons.Default.Add,
+                                onClick = {
+                                    targetsState[muscle] =
+                                        ((targetsState[muscle] ?: baseline) + 1).coerceAtMost(36)
                                 },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                enabled = increaseEnabled,
+                                repeatable = true,
+                                label = "Increase ${muscle.displayName()}",
+                                shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
                             )
                         }
-                        Spacer(Modifier.width(8.dp))
-                        val decreaseEnabled = baseline > 2
-                        val increaseEnabled = baseline < 36
-                        IndustrialStepperButton(
-                            icon = Icons.Default.Remove,
-                            onClick = {
-                                targetsState[muscle] =
-                                    ((targetsState[muscle] ?: baseline) - 1).coerceAtLeast(2)
-                            },
-                            enabled = decreaseEnabled,
-                            repeatable = true,
-                            label = "Decrease ${muscle.displayName()}",
-                            shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp, topEnd = 6.dp, bottomEnd = 6.dp)
-                        )
-                        Text(
-                            baseline.toString(),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650)),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            softWrap = false,
-                            // Tavlens 32dp er et minimum; bredden vokser med "20" ved stor skrift.
-                            modifier = Modifier.widthIn(min = 32.dp)
-                        )
-                        IndustrialStepperButton(
-                            icon = Icons.Default.Add,
-                            onClick = {
-                                targetsState[muscle] =
-                                    ((targetsState[muscle] ?: baseline) + 1).coerceAtMost(36)
-                            },
-                            enabled = increaseEnabled,
-                            repeatable = true,
-                            label = "Increase ${muscle.displayName()}",
-                            shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 24.dp, bottomEnd = 24.dp)
-                        )
                     }
                 }
             }
