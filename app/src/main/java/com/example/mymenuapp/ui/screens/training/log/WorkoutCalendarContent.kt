@@ -55,6 +55,14 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 
+/** Pages the pager composes on each side of the visible one; their dates must be preloaded too. */
+internal const val PAGER_BEYOND_VIEWPORT_COUNT = 2
+
+/** Every date the pager currently has composed, centred on the page the lifter is looking at. */
+internal fun visibleDatesAround(page: Int, pageToDate: (Int) -> LocalDate): Set<LocalDate> =
+    (-PAGER_BEYOND_VIEWPORT_COUNT..PAGER_BEYOND_VIEWPORT_COUNT)
+        .mapTo(linkedSetOf()) { offset -> pageToDate(page + offset) }
+
 /** Page holder for the date strip and swipeable day pages; parameter-only so goldens can render it. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
 @Composable
@@ -127,7 +135,7 @@ fun WorkoutCalendarContent(
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.weight(1f),
-            beyondViewportPageCount = 2
+            beyondViewportPageCount = PAGER_BEYOND_VIEWPORT_COUNT
         ) { page ->
             val pageDate = pageToDate(page)
             val ps = pageCache[pageDate] ?: WorkoutPageState.loading(pageDate)

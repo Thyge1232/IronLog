@@ -565,6 +565,24 @@ class WorkoutDaoTest {
         assertEquals(110.0, grouped.blockBest1RM, 0.001)
     }
 
+    // R7:LOGIC-016: the single-exercise report must not count the workout it is reporting.
+    @Test
+    fun `a single exercise's block record excludes the workout being reported`() = runTest {
+        val earlier = blockWorkout(LocalDate.of(2026, 10, 20), isCompleted = true)
+        prSet(exercise(earlier, order = 1), reps = 5, weight = 100.0, estimated1RM = 116.7)
+        val reported = blockWorkout(LocalDate.of(2026, 10, 21), isCompleted = true)
+        prSet(exercise(reported, order = 1), reps = 3, weight = 140.0, estimated1RM = 154.0)
+
+        val best = dao.getBlockPRForExercise(
+            1L,
+            "ACCUMULATION",
+            excludeWorkoutId = reported,
+            legacyCutoff = importCutoff
+        )
+
+        assertEquals(116.7, best ?: 0.0, 0.001)
+    }
+
     @Test
     fun `renumbering closes the gaps in insertion order without moving a set`() = runTest {
         val workoutId = workout(LocalDate.of(2026, 10, 20))

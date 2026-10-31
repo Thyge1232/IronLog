@@ -4,7 +4,6 @@ import com.example.mymenuapp.data.models.Exercise
 import com.example.mymenuapp.domain.ProgressionStrategy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 /** Keyed on workout: a record is "best e1RM excluding this workout", not a per-exercise number. */
@@ -73,7 +72,7 @@ class PageSupportCaches {
 
     /** Stable Compose identity that survives the temp-id to real-id swap, so focus is not lost. */
     fun clientIdFor(plannedExerciseId: Long): String =
-        clientIds.getOrPut(plannedExerciseId) { UUID.randomUUID().toString() }
+        clientIds.getOrPut(plannedExerciseId) { "ex-$plannedExerciseId" }
 
     fun assignClientId(plannedExerciseId: Long, clientId: String) {
         clientIds[plannedExerciseId] = clientId

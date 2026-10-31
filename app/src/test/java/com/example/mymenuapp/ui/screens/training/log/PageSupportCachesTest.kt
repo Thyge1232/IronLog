@@ -146,6 +146,12 @@ class PageSupportCachesTest {
         assertEquals(first, caches.clientIdFor(100L))
     }
 
+    // K3:CACHE-03
+    @Test
+    fun `a client id is derived from the planned exercise id`() {
+        assertEquals("ex-100", caches.clientIdFor(100L))
+    }
+
     @Test
     fun `two exercises get different client ids`() {
         assertNotEquals(caches.clientIdFor(100L), caches.clientIdFor(101L))
@@ -255,12 +261,13 @@ class PageSupportCachesTest {
         assertFalse(caches.missingTemplateIds(listOf(10L)).isEmpty())
     }
 
+    // K3:CACHE-03: a derived id comes back identical after a prune, so a reload keeps Compose keys.
     @Test
-    fun `a pruned client id is reissued rather than resurrected`() {
-        val before = caches.clientIdFor(100L)
+    fun `a pruned client id is the same on the next load`() {
+        assertEquals("ex-100", caches.clientIdFor(100L))
 
         caches.prune(setOf(10L), activePlannedIds = emptySet(), activeStrategyJson = emptySet())
 
-        assertNotEquals(before, caches.clientIdFor(100L))
+        assertEquals("ex-100", caches.clientIdFor(100L))
     }
 }

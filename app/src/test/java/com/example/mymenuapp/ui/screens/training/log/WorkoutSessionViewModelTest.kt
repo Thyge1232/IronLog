@@ -32,6 +32,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -468,6 +469,35 @@ class WorkoutSessionViewModelTest {
         assertNull(viewModel.activeInput.value)
     }
 
+    // K3:BUG-01 / R7:LOGIC-002
+    @Test
+    fun `switching day commits an open numpad on the day being left`() {
+        val previous = LocalDate.of(2026, 3, 4)
+        val next = previous.plusDays(1)
+        pageLoader.givePage(
+            testPage(
+                previous,
+                exercises = listOf(
+                    testExercise(sets = listOf(testSet(id = 1000L, weight = 100.0)))
+                )
+            )
+        )
+        viewModel.setCurrentPageDate(previous)
+        viewModel.preloadDates(setOf(previous))
+        settle()
+        viewModel.setActiveInput(100L, 1000L, AdjustType.WEIGHT, "120")
+
+        viewModel.setCurrentPageDate(next)
+        settle()
+
+        assertNull(viewModel.activeInput.value)
+        assertEquals(
+            120.0,
+            viewModel.state.value.pageCache[previous]!!.exercises.single().sets.single().weight,
+            0.001
+        )
+    }
+
     @Test
     fun `Done commits weights with and without decimals and refuses one above 500 kg`() {
         val day = LocalDate.of(2026, 3, 4)
@@ -689,6 +719,32 @@ class WorkoutSessionViewModelTest {
         assertTrue(state.showUndoSnackbar)
         assertEquals(5L, state.deletedExerciseId)
         assertEquals(date, state.deletedDate)
+    }
+
+    // K3:STATE-04
+    @Test
+    fun `a delete reaches the screen as one event carrying the exercise`() {
+        val date = LocalDate.of(2026, 3, 4)
+        pageLoader.givePage(
+            testPage(
+                date,
+                exercises = listOf(
+                    testExercise(plannedId = 100L, sets = listOf(testSet(id = 1000L)))
+                )
+            )
+        )
+        viewModel.preloadDates(setOf(date))
+        settle()
+        var event: DeletedExerciseInfo? = null
+        collectors.launch { event = viewModel.exerciseDeletedEvent.first() }
+        settle()
+
+        viewModel.deleteExercise(plannedExerciseId = 100L, date = date)
+        settle()
+
+        assertEquals("Bench Press", event?.exercise?.template?.name)
+        assertEquals(0, event?.index)
+        assertEquals(date, event?.date)
     }
 
     @Test

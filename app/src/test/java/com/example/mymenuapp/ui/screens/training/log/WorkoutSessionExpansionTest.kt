@@ -46,14 +46,16 @@ class WorkoutSessionExpansionTest {
         assertEquals("open", firstUnfinishedClientId(exercises))
     }
 
+    // R7:LOGIC-006
     @Test
-    fun `a suggested set nobody performed does not make a card unfinished`() {
+    fun `an unperformed auto-generated back-off still makes a card unfinished`() {
         val exercises = listOf(
             card("suggested", set(completed = false, auto = true)),
-            card("empty", set(completed = true))
+            card("done", set(completed = true))
         )
 
-        assertNull(firstUnfinishedClientId(exercises))
+        assertEquals("suggested", firstUnfinishedClientId(exercises))
+        assertEquals(1, unfinishedSetCount(exercises))
     }
 
     @Test
