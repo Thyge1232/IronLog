@@ -661,10 +661,13 @@ class AiPatchValidatorTest {
         assertTrue(result.unresolvableErrors.single().contains("locked"))
     }
 
-    // K3:DATA-09
+    // K3:DATA-09 + kandidat #11 (setsLocked ensrettet med ProgramBuilderExerciseCard.kt:395)
     @Test
-    fun `a block default slot locks the sets even without back-offs`() {
-        val blockSlot = slotJm.copy(progressionPreset = "BLOCK_DEFAULT")
+    fun `a block default slot without back-offs allows adjusting sets to match the builder card`() {
+        val blockSlot = slotJm.copy(
+            progressionPreset = "BLOCK_DEFAULT",
+            progressionStrategyJson = """{"type":"RpeAuto","targetReps":8,"targetRpe":8.5,"backoffPercentage":0.0,"backoffSetCount":0}"""
+        )
         val patchRaw = AiPatchRaw(
             actions = listOf(
                 AiActionRaw(
@@ -681,8 +684,8 @@ class AiPatchValidatorTest {
             context.copy(exerciseSlots = listOf(blockSlot))
         )
 
-        assertEquals(0, result.actions.size)
-        assertTrue(result.unresolvableErrors.single().contains("locked"))
+        assertEquals(0, result.unresolvableErrors.size)
+        assertEquals(1, result.actions.size)
     }
 
     // R8:LOGIC-021

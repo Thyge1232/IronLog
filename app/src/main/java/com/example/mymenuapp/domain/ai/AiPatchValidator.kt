@@ -7,7 +7,6 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.models.displayName
 import com.example.mymenuapp.domain.ProgressionEngine
-import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategyParser
 import java.util.Locale
 
@@ -305,10 +304,9 @@ object AiPatchValidator {
 
     /** Et slot med back-offs genererer sine sæt fra strategien; targetSets er derfor ikke AI'ens at skrive. */
     private fun setsAreLocked(slot: ExerciseSlot): Boolean =
-        ProgressionPreset.fromStored(slot.progressionPreset) == ProgressionPreset.BLOCK_DEFAULT ||
-            ProgressionEngine.producesBackoffs(
-                ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson)
-            )
+        ProgressionEngine.producesBackoffs(
+            ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson)
+        )
 
     private fun normalizeName(str: String): String =
         str.lowercase(Locale.US).replace(Regex("[^a-z0-9]"), "").trim()
