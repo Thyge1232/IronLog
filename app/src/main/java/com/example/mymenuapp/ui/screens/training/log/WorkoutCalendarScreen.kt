@@ -504,7 +504,8 @@ fun WorkoutCalendarScreen(
                 surveySaveState = surveySaveState,
                 onSurveySaveHandled = viewModel::consumeSurveySaveResult,
                 onDone = { viewModel.dismissSessionSummary() },
-                completedWorkout = pageCache[sessionDate]?.workout)
+                completedWorkout = pageCache[sessionDate]?.workout,
+                askMetricsFirst = true)
         } else {
             if (uiMeta.showSurvey && !pageIsCompleted && incompleteSets > 0) {
                 val title =

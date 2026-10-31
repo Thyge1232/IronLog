@@ -186,7 +186,7 @@ class WorkoutFinishFlowTest {
     }
 
     @Test
-    fun `the last logged set closes straight to the post-session report`() {
+    fun `the last logged set asks for optional metrics, and skip opens the report`() {
         every { viewModel.finishWorkout(day, null, null, null, null) } answers {
             uiMeta.value = uiMeta.value.copy(
                 showSurvey = false,
@@ -207,7 +207,14 @@ class WorkoutFinishFlowTest {
 
         compose.waitForIdle()
         verify(exactly = 1) { viewModel.finishWorkout(day, null, null, null, null) }
+        compose.onNodeWithText("Optional. Your workout is already saved.").assertExists()
+        compose.onAllNodesWithText("Workout complete").assertCountEquals(0)
+
+        compose.onNodeWithText("Skip").performClick()
+        compose.waitForIdle()
+
         compose.onNodeWithText("Workout complete").assertExists()
         compose.onAllNodesWithText("Sleep quality").assertCountEquals(0)
+        verify(exactly = 1) { viewModel.finishWorkout(any(), any(), any(), any(), any()) }
     }
 }

@@ -63,8 +63,8 @@ class WorkoutTimerServiceLifecycleTest {
         WorkoutTimerService::class.java.getDeclaredField(name).apply { isAccessible = true }.set(service, value)
     }
 
-    private fun playBeep() {
-        WorkoutTimerService::class.java.getDeclaredMethod("playBeep")
+    private fun finishRest() {
+        WorkoutTimerService::class.java.getDeclaredMethod("onRestFinished")
             .apply { isAccessible = true }.invoke(service)
     }
 
@@ -96,24 +96,35 @@ class WorkoutTimerServiceLifecycleTest {
         )
     }
 
-    // R8:LOGIC-017
+    // R8:LOGIC-017: med bip slap fokus efter ~1s, så musikken nåede ikke at blive dæmpet hørbart.
     @Test
-    fun `audio focus is released when the beep ends`() {
-        playBeep()
+    fun `rest end ducks for the full window also when the beep is on`() {
+        setPrivate("isBeepEnabled", true)
+        finishRest()
         shadowOf(Looper.getMainLooper()).idle()
 
         assertNotNull(shadowOf(audioManager).lastAudioFocusRequest)
-        assertNull(
-            "focus must stay held while the beep plays",
-            shadowOf(audioManager).lastAbandonedAudioFocusRequest
-        )
 
         shadowOf(Looper.getMainLooper()).idleFor(1200, TimeUnit.MILLISECONDS)
-
-        assertNotNull(
-            "focus must be released once the beep is over",
+        assertNull(
+            "focus must outlast the beep",
             shadowOf(audioManager).lastAbandonedAudioFocusRequest
         )
+
+        shadowOf(Looper.getMainLooper()).idleFor(1500, TimeUnit.MILLISECONDS)
+        assertNotNull(
+            "focus must be released once the duck window is over",
+            shadowOf(audioManager).lastAbandonedAudioFocusRequest
+        )
+    }
+
+    @Test
+    fun `rest end does not take focus when ducking is off`() {
+        setPrivate("isSoundEnabled", false)
+        finishRest()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertNull(shadowOf(audioManager).lastAudioFocusRequest)
     }
 
     @Test
