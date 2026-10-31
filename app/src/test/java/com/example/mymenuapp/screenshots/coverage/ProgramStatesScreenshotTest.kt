@@ -216,7 +216,7 @@ class ProgramStatesScreenshotTest {
     fun `program builder periodization edit`() = captureBoth(
         name = "program-builder-periodization-edit",
         interact = {
-            compose.onNodeWithText("Change block or week…")
+            compose.onNodeWithContentDescription("Intensification")
                 .performSemanticsAction(SemanticsActions.OnClick)
         },
         content = periodizationSheet()
