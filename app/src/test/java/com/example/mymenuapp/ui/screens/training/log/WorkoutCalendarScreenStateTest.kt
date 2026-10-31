@@ -65,7 +65,7 @@ class WorkoutCalendarScreenStateTest {
         every { timerManager.onTimerFinished } returns MutableSharedFlow<Unit>()
         every { viewModel.timerManager } returns timerManager
         every { viewModel.state } returns MutableStateFlow(
-            WorkoutSessionState(isLoading = false, currentPageDate = today)
+            WorkoutSessionState(currentPageDate = today)
         )
         every { viewModel.pageCacheFlow } returns pageCache
         every { viewModel.uiMetaFlow } returns uiMeta

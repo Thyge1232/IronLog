@@ -284,7 +284,7 @@ class ProgramWeekAdvanceTest {
             assertEquals(8.0f, squatSlot.targetRpe!!, 0f)
             assertEquals(straightJson, squatSlot.progressionStrategyJson)
 
-            val openRows = workoutDao.getExercisesForWorkout(openWorkoutId)
+            val openRows = workoutDao.getExercisesForWorkoutDirect(openWorkoutId)
                 .associateBy { it.id }
             val openBench = requireNotNull(openRows[openBenchId])
             assertEquals(3, openBench.targetSets)
@@ -302,7 +302,7 @@ class ProgramWeekAdvanceTest {
             assertEquals(8.5f, openSquat.nextSessionTargetRpe!!, 0f)
             assertEquals(straightJson, openSquat.progressionStrategyJson)
 
-            val undecided = workoutDao.getExercisesForWorkout(laterWorkoutId).single()
+            val undecided = workoutDao.getExercisesForWorkoutDirect(laterWorkoutId).single()
             assertEquals(3, undecided.targetSets)
             assertEquals(9.0f, undecided.targetRpe!!, 0f)
             assertNull(
@@ -310,7 +310,7 @@ class ProgramWeekAdvanceTest {
                 undecided.nextSessionTargetRpe
             )
 
-            val oldBench = workoutDao.getExercisesForWorkout(oldWorkoutId).single()
+            val oldBench = workoutDao.getExercisesForWorkoutDirect(oldWorkoutId).single()
             assertEquals("history keeps the week it was trained in", 1, oldBench.targetSets)
             assertEquals(accWeek1.baseRpe, oldBench.targetRpe!!, 0f)
             assertEquals(blockJson, oldBench.progressionStrategyJson)
@@ -328,7 +328,7 @@ class ProgramWeekAdvanceTest {
             )
             assertEquals(4, cockpitPlanned(MuscleGroup.QUADS, cockpitBlock, advanced.weekInBlock))
 
-            workoutDao.markWorkoutComplete(openWorkoutId)
+            workoutDao.markWorkoutCompleteWithSurvey(openWorkoutId)
             workoutDao.insertSetRaw(
                 SetInput(
                     plannedExerciseId = openBenchId,

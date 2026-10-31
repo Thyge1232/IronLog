@@ -21,11 +21,6 @@ class Converters {
     fun toInstant(millis: Long?): Instant? = millis?.let { Instant.ofEpochMilli(it) }
 
     @TypeConverter
-    fun fromStringList(list: List<String>?): String? = list?.joinToString(separator = "||")
-    @TypeConverter
-    fun toStringList(value: String?): List<String> = value?.split("||") ?: emptyList()
-
-    @TypeConverter
     fun fromMuscleGroupList(muscles: List<MuscleGroup>): String = muscles.joinToString(",") { it.name }
     @TypeConverter
     fun toMuscleGroupList(value: String): List<MuscleGroup> {
@@ -40,11 +35,6 @@ class Converters {
     @TypeConverter
     fun toEquipmentType(value: String?): EquipmentType? =
         value?.let { runCatching { EquipmentType.valueOf(it) }.getOrNull() }
-
-    @TypeConverter
-    fun fromImmutableStringList(list: ImmutableList<String>?): String? = list?.joinToString(separator = "||")
-    @TypeConverter
-    fun toImmutableStringList(value: String?): ImmutableList<String> = value?.split("||")?.toImmutableList() ?: persistentListOf()
 
     @TypeConverter
     fun fromImmutableMuscleGroupList(muscles: ImmutableList<MuscleGroup>): String = muscles.joinToString(",") { it.name }

@@ -71,7 +71,7 @@ class WorkoutCalendarSavedExerciseTest {
         every { timerManager.onTimerFinished } returns MutableSharedFlow<Unit>()
         every { viewModel.timerManager } returns timerManager
         every { viewModel.state } returns MutableStateFlow(
-            WorkoutSessionState(isLoading = false, currentPageDate = day)
+            WorkoutSessionState(currentPageDate = day)
         )
         every { viewModel.pageCacheFlow } returns MutableStateFlow(
             persistentMapOf<LocalDate, WorkoutPageState>(day to WorkoutPageState.empty(day))

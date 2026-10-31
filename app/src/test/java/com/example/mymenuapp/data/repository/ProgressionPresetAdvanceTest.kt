@@ -218,7 +218,7 @@ class ProgressionPresetAdvanceTest {
         assertEquals(0, slotStrategy.backoffSetCount)
         assertEquals("the back-off sets are carried, not dropped", 3, slot.targetSets)
 
-        val openBench = workoutDao.getExercisesForWorkout(openWorkoutId)
+        val openBench = workoutDao.getExercisesForWorkoutDirect(openWorkoutId)
             .single { it.id == openBenchId }
         assertEquals(9.0f, openBench.targetRpe!!, 0f)
         assertEquals(
@@ -247,7 +247,7 @@ class ProgressionPresetAdvanceTest {
         val result = loggingRepository.createSessionFromTemplate(dayId, nextDate)
         val workoutId = (result as LoggingRepository.CreateSessionResult.Success).workoutId
 
-        val bench = workoutDao.getExercisesForWorkout(workoutId).single { it.exerciseId == benchId }
+        val bench = workoutDao.getExercisesForWorkoutDirect(workoutId).single { it.exerciseId == benchId }
         assertEquals(9.0f, bench.targetRpe!!, 0f)
         assertEquals(
             "the resolved preset is written back, not left NULL",

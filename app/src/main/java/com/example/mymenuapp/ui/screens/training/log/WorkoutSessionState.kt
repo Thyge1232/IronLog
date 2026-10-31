@@ -102,18 +102,6 @@ data class WeekAdvanceUndoPayload(
 )
 
 @Immutable
-data class HistoricalWorkoutState(
-    val date: LocalDate,
-    val isLoading: Boolean = false,
-    val workout: PlannedWorkout? = null,
-    val exercises: ImmutableList<ExerciseWithSets> = persistentListOf(),
-    val totalVolume: Double = 0.0,
-    val error: String? = null,
-    val hasWorkout: Boolean = false,
-    val loadedAt: Long = System.currentTimeMillis()
-)
-
-@Immutable
 data class DeletedExerciseInfo(
     val exercise: ExerciseWithSets?, val index: Int, val date: LocalDate
 )
@@ -221,21 +209,14 @@ data class WorkoutSessionState(
     val exercisePickerResults: ImmutableMap<MuscleGroup, ImmutableList<ExerciseDao.ExerciseWithMeta>> = persistentMapOf(),
     val exercisePickerSelected: ImmutableSet<Long> = persistentSetOf(),
     val restTimerDuration: Int = 180,
-    val availableTemplateDays: ImmutableList<WorkoutDayTemplate> = persistentListOf(),
     val availableTemplatesByProgram: ImmutableMap<ProgramTemplate, ImmutableList<WorkoutDayTemplate>> = persistentMapOf(),
     val pageCache: ImmutableMap<LocalDate, WorkoutPageState> = persistentMapOf(),
-    val workout: PlannedWorkout? = null,
-    val exercises: ImmutableList<ExerciseWithSets> = persistentListOf(),
-    val isLoading: Boolean = true,
-    val isRestTimerRunning: Boolean = false,
     val pendingSwapPlannedExerciseId: Long? = null,
-    val totalVolume: Double = 0.0,
     val showSurvey: Boolean = false,
     val sessionStartTime: Long = 0L,
     val isSessionFinished: Boolean = false,
     val sessionSummary: AnalyticsCalculator.SessionSummary? = null,
     val nextDayTemplateId: Long? = null,
-    val historicalCache: ImmutableMap<LocalDate, HistoricalWorkoutState> = persistentMapOf(),
     val activeProgramPeriodization: ProgramPeriodization? = null,
     val showTemplateOverwriteDialog: Boolean = false,
     val pendingTemplateDayId: Long? = null,

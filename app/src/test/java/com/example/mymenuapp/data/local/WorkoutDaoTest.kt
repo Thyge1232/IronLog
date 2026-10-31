@@ -8,7 +8,6 @@ import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -514,22 +513,6 @@ class WorkoutDaoTest {
     }
 
     @Test
-    fun `daily volume counts finished workouts and legacy history but no open ones`() = runTest {
-        val finished = workout(LocalDate.of(2026, 10, 20))
-        set(exercise(finished, order = 1), volume = 400.0)
-        val open = openWorkout(LocalDate.of(2026, 10, 21))
-        set(exercise(open, order = 1), volume = 900.0)
-        val legacy = openWorkout(LocalDate.of(2026, 3, 10))
-        set(exercise(legacy, order = 1), volume = 300.0)
-
-        val days = dao.getDailyVolumeFlow(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), importCutoff)
-            .first()
-
-        assertEquals(listOf(LocalDate.of(2026, 3, 10), LocalDate.of(2026, 10, 20)), days.map { it.date })
-        assertEquals(listOf(300.0, 400.0), days.map { it.totalVolume })
-    }
-
-    @Test
     fun `block records read no sets from an unfinished workout`() = runTest {
         val finished = blockWorkout(LocalDate.of(2026, 10, 20), isCompleted = true)
         prSet(exercise(finished, order = 1), reps = 5, weight = 100.0, estimated1RM = 116.7)
@@ -583,42 +566,3 @@ class WorkoutDaoTest {
         assertEquals(116.7, best ?: 0.0, 0.001)
     }
 
-    @Test
-    fun `renumbering closes the gaps in insertion order without moving a set`() = runTest {
-        val workoutId = workout(LocalDate.of(2026, 10, 20))
-        val bench = exercise(workoutId, order = 1)
-        val row = exercise(workoutId, order = 2)
-        listOf(8 to 80.0, 1 to 100.0, 5 to 60.0).forEach { (setNumber, weight) ->
-            dao.insertSetRaw(
-                SetInput(
-                    plannedExerciseId = bench,
-                    setNumber = setNumber,
-                    reps = 5,
-                    weight = weight,
-                    isCompleted = true,
-                    volume = weight * 5,
-                    estimated1RM = 0.0
-                )
-            )
-        }
-        dao.insertSetRaw(
-            SetInput(
-                plannedExerciseId = row,
-                setNumber = 4,
-                reps = 5,
-                weight = 50.0,
-                isCompleted = true,
-                volume = 250.0,
-                estimated1RM = 0.0
-            )
-        )
-
-        dao.renumberSetsForExercise(bench)
-
-        assertEquals(
-            listOf(1 to 80.0, 2 to 100.0, 3 to 60.0),
-            dao.getSetsForExerciseDirect(bench).sortedBy { it.id }.map { it.setNumber to it.weight }
-        )
-        assertEquals(4, dao.getSetsForExerciseDirect(row).single().setNumber)
-    }
-}
