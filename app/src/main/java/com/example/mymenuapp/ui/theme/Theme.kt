@@ -34,7 +34,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.R
 
 // Roboto Flex: ét variabelt snit; TextStyle har ingen wdth-akse, så hver bredde er sin egen family
@@ -432,13 +431,6 @@ val SignalAmberOnTint: Color
 val SignalRedOnTint: Color
     @Composable get() = MaterialTheme.colorScheme.onErrorContainer
 
-@Composable
-fun blockAccent(block: BlockType): Color = when (block) {
-    BlockType.ACCUMULATION -> MaterialTheme.colorScheme.primaryContainer
-    BlockType.INTENSIFICATION -> warningContainer
-    BlockType.PEAK -> MaterialTheme.colorScheme.errorContainer
-    BlockType.DELOAD -> MaterialTheme.colorScheme.tertiaryContainer
-}
 
 // ═════════════════════════════════════════════════════════════════
 // SEMANTIC ROLES

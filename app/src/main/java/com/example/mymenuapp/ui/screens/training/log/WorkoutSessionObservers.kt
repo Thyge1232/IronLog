@@ -202,30 +202,15 @@ internal class WorkoutSessionObservers(
         // 6. Observe Next Day Template
         finish.observeNextDayTemplate()
 
-        // 7. Muscle Group Targets
+        // 7. Muscle Group Target Baselines
         scope.launch {
-            combine(
-                targetRepository.getAllTargetsFlow()
-                .catch { e -> Log.e(TAG, "Targets flow crashed", e); emit(emptyMap()) },
-                state.map { it.activeProgramPeriodization }.distinctUntilChanged(),
-                rotationWindow
-            ) { baselineMap, periodization, window -> Triple(baselineMap, periodization, window) }.collect { (baselineMap, periodization, window) ->
-                val rotationDays = window?.lengthDays ?: 7
-                val effective = MuscleGroup.entries.associateWith {
-                    computeEffectiveTarget(
-                        muscle = it,
-                        periodization = periodization,
-                        baselineFromDb = baselineMap[it],
-                        rotationDays = rotationDays
-                    )
+            targetRepository.getAllTargetsFlow()
+                .catch { e -> Log.e(TAG, "Targets flow crashed", e); emit(emptyMap()) }
+                .collect { baselineMap ->
+                    state.update {
+                        it.copy(muscleGroupTargetBaselines = baselineMap.toImmutableMap())
+                    }
                 }
-                state.update {
-                    it.copy(
-                        muscleGroupTargets = effective.toImmutableMap(),
-                        muscleGroupTargetBaselines = baselineMap.toImmutableMap()
-                    )
-                }
-            }
         }
 
         // 8. Session Start Time (Process Death Recovery)
@@ -256,25 +241,28 @@ internal class WorkoutSessionObservers(
                         analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
                     } else {
                         combine(
-                            trainingProgramRepository.getWorkoutDaysForProgram(program.id),
+                            trainingProgramRepository.getDaysWithSlotsForProgram(program.id),
                             analyticsRepository.getCompletedSessionDays(
                                 programId = program.id,
                                 since = pageDate.minusDays(ROTATION_LOOKBACK_DAYS)
                             ),
                             state.map { st ->
-                                st.pageCache[today()]?.workout
+                                val currentToday = reactiveToday.value
+                                st.pageCache[currentToday]?.workout
                                     ?.takeIf { !it.isCompleted }
                                     ?.let { it.scheduledDate to it.dayId }
-                            }.distinctUntilChanged()
-                        ) { days, completed, open ->
+                            }.distinctUntilChanged(),
+                            reactiveToday
+                        ) { daysWithSlots, completed, open, currentToday ->
+                            val days = daysWithSlots.map { it.day }
                             val sessions = withOpenSession(completed, open, days)
                             RotationCalculator.windowContaining(
                                 sessions = sessions,
-                                trainingDays = days.count { !it.isRestDay },
+                                trainingDays = daysWithSlots.count { !it.day.isRestDay && it.slots.isNotEmpty() },
                                 restDaysPerRotation = program.restDaysPerRotation,
                                 restDaysInList = days.count { it.isRestDay },
                                 date = pageDate,
-                                today = today()
+                                today = currentToday
                             )
                         }.distinctUntilChanged().flatMapLatest { window ->
                             rotationWindow.value = window
@@ -352,11 +340,12 @@ internal class WorkoutSessionObservers(
                     old?.name == new?.name && old?.blockType == new?.blockType && old?.currentWeek == new?.currentWeek && old?.weekInBlock == new?.weekInBlock
                 }.collect { program ->
                     val periodization = program?.let {
+                        val blockType = BlockType.fromString(it.blockType)
                         ProgramPeriodization(
                             programId = it.id,
                             programName = it.name,
-                            blockType = BlockType.fromString(it.blockType),
-                            weekInBlock = it.weekInBlock.coerceAtLeast(1),
+                            blockType = blockType,
+                            weekInBlock = it.weekInBlock.coerceIn(1, blockType.maxWeeks),
                             currentWeek = it.currentWeek,
                             progressionScheme = it.progressionScheme ?: "RPE-based"
                         )
@@ -443,7 +432,12 @@ internal class WorkoutSessionObservers(
                 val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
                 val millis = Duration.between(now, nextMidnight).toMillis().coerceAtLeast(1_000L)
                 delay(millis + 500L)
+                val previous = reactiveToday.value
                 refreshToday()
+                val currentToday = reactiveToday.value
+                if (currentToday != previous) {
+                    state.update { if (it.currentPageDate == previous) it.copy(currentPageDate = currentToday) else it }
+                }
             }
         }
     }

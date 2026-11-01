@@ -111,6 +111,7 @@ fun WorkoutCalendarScreen(
 
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    var firstResume by rememberSaveable { mutableStateOf(true) }
     DisposableEffect(lifecycleOwner) {
         viewModel.timerManager.setScreenMounted(true)
         viewModel.timerManager.setActivityVisible(
@@ -118,7 +119,6 @@ fun WorkoutCalendarScreen(
         )
         // Observing an already resumed owner delivers one synthetic ON_RESUME; the page it
         // would reload was just loaded, so only later resumes refresh the cache.
-        var firstResume = true
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
@@ -656,6 +656,14 @@ fun WorkoutCalendarScreen(
 @Composable
 internal fun rememberAnchorDate(today: LocalDate): LocalDate {
     val epochDay = rememberSaveable { mutableStateOf(today.toEpochDay()) }
+    var lastSeenToday by rememberSaveable { mutableStateOf(today.toEpochDay()) }
+    LaunchedEffect(today) {
+        val current = today.toEpochDay()
+        if (current != lastSeenToday) {
+            lastSeenToday = current
+            epochDay.value = current
+        }
+    }
     return remember(epochDay.value) { LocalDate.ofEpochDay(epochDay.value) }
 }
 

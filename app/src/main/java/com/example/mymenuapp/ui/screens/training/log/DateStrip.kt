@@ -25,9 +25,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -120,134 +126,168 @@ fun DateStrip(
                 val date = anchorMonday.plusDays((index - STRIP_CENTER_INDEX).toLong())
                 val isSelected = date == selectedDate
                 val isToday = date == today
+                val isLabelLoaded = date in dayLabels
                 val dayLabel = dayLabels[date]
-                // Første værdi pr. dato: allerede færdige dage tegnes direkte i sluttilstand.
-                val firstSeenCompleted = remember(date) { dayLabel?.isCompleted == true }
-                val isPartial = date.isBefore(today) && dayLabel != null && !dayLabel.isCompleted &&
-                    (dayLabel.hasLoggedSets || date in partialDates)
-                val isMissed = date.isBefore(today) && dayLabel != null && !dayLabel.isCompleted &&
-                    !isPartial
-                val dayStates = buildList {
-                    if (isSelected) add("selected")
-                    if (dayLabel?.isCompleted == true) add("workout completed")
-                    if (isPartial) add("partial")
-                    if (isMissed) add("missed")
-                }
-                val weekday = date.format(DATE_STRIP_DAY_FORMATTER)
-                val contentLabel = if (isToday) "$weekday ${date.dayOfMonth}, today"
-                else "$weekday ${date.dayOfMonth}"
+                DayCell(
+                    date = date,
+                    isSelected = isSelected,
+                    isToday = isToday,
+                    dayLabel = dayLabel,
+                    isLabelLoaded = isLabelLoaded,
+                    partialDates = partialDates,
+                    today = today,
+                    cellWidth = cellWidth,
+                    motion = motion,
+                    scheme = scheme,
+                    haptic = haptic,
+                    onSelectedDateTapped = onSelectedDateTapped,
+                    onDateSelected = onDateSelected
+                )
+            }
+        }
+    }
+}
 
-                Surface(
-                    onClick = {
-                        haptic.perform(TouchRole.TICK)
-                        if (date == selectedDate && onSelectedDateTapped != null) {
-                            onSelectedDateTapped()
-                        } else {
-                            onDateSelected(date)
-                        }
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .width(cellWidth)
-                        .semantics {
-                            contentDescription = contentLabel
-                            if (dayStates.isNotEmpty()) stateDescription = dayStates.joinToString(", ")
-                            selected = isSelected
-                        }
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 74.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top)
-                    ) {
-                        // Valgt = flade + 1dp SelectedOutline; ✓ kun for gennemførte pas (#64, #76).
-                        // labelMedium er 650 i temaet (DESIGN.md:233), så "Today" bæres af farven
-                        // alene. Gulv 10 dp uanset skala, så "Today" krymper i stedet for at klippe.
-                        val labelMax = MaterialTheme.typography.labelMedium.fontSize
-                        Text(
-                            text = if (isToday) "Today" else weekday,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isToday) scheme.primary else scheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                            // Fast linjehøjde i alle kolonner: et krympet "Today" må ikke flytte datotallet.
-                            modifier = Modifier.height(
-                                with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }
-                            ),
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = ironLogScaleIndependentFloor(10f, labelMax),
-                                maxFontSize = labelMax
-                            )
+@Composable
+private fun DayCell(
+    date: LocalDate,
+    isSelected: Boolean,
+    isToday: Boolean,
+    dayLabel: DayLabel?,
+    isLabelLoaded: Boolean,
+    partialDates: Set<LocalDate>,
+    today: LocalDate,
+    cellWidth: Dp,
+    motion: Boolean,
+    scheme: ColorScheme,
+    haptic: HapticFeedback,
+    onSelectedDateTapped: (() -> Unit)?,
+    onDateSelected: (LocalDate) -> Unit
+) {
+    var firstSeenCompleted by remember(date) {
+        mutableStateOf<Boolean?>(if (isLabelLoaded) dayLabel?.isCompleted == true else null)
+    }
+    if (isLabelLoaded && firstSeenCompleted == null) {
+        firstSeenCompleted = dayLabel?.isCompleted == true
+    }
+    val isCompleted = dayLabel?.isCompleted == true
+    val isPartial = date.isBefore(today) && dayLabel != null && !isCompleted &&
+        (dayLabel.hasLoggedSets || date in partialDates)
+    val isMissed = date.isBefore(today) && dayLabel != null && !isCompleted && !isPartial
+    val dayStates = buildList {
+        if (isSelected) add("selected")
+        if (isCompleted) add("workout completed")
+        if (isPartial) add("partial")
+        if (isMissed) add("missed")
+    }
+    val weekday = date.format(DATE_STRIP_DAY_FORMATTER)
+    val contentLabel = if (isToday) "$weekday ${date.dayOfMonth}, today"
+    else "$weekday ${date.dayOfMonth}"
+
+    Surface(
+        onClick = {
+            haptic.perform(TouchRole.TICK)
+            if (isSelected && onSelectedDateTapped != null) {
+                onSelectedDateTapped()
+            } else {
+                onDateSelected(date)
+            }
+        },
+        shape = RoundedCornerShape(12.dp),
+        color = Color.Transparent,
+        modifier = Modifier
+            .width(cellWidth)
+            .semantics {
+                contentDescription = contentLabel
+                if (dayStates.isNotEmpty()) stateDescription = dayStates.joinToString(", ")
+                selected = isSelected
+            }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 74.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Top)
+        ) {
+            val labelMax = MaterialTheme.typography.labelMedium.fontSize
+            Text(
+                text = if (isToday) "Today" else weekday,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (isToday) scheme.primary else scheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.height(
+                    with(LocalDensity.current) { MaterialTheme.typography.labelMedium.lineHeight.toDp() }
+                ),
+                autoSize = TextAutoSize.StepBased(
+                    minFontSize = ironLogScaleIndependentFloor(10f, labelMax),
+                    maxFontSize = labelMax
+                )
+            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
+                    .background(
+                        if (isSelected) scheme.secondaryContainer else Color.Transparent,
+                        CircleShape
+                    )
+                    .then(
+                        if (isSelected) Modifier.border(1.dp, SelectedOutline, CircleShape)
+                        else Modifier
+                    )
+            ) {
+                val dayMax = MaterialTheme.typography.titleMedium.fontSize
+                Text(
+                    text = date.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight(650),
+                    color = if (isSelected) scheme.onSecondaryContainer else scheme.onSurface,
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(
+                        minFontSize = ironLogScaleIndependentFloor(11f, dayMax),
+                        maxFontSize = dayMax
+                    )
+                )
+            }
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.height(14.dp)
+            ) {
+                when {
+                    dayLabel == null -> Unit
+                    isCompleted -> CompletedDayMarker(
+                        animate = shouldMorphCompletion(
+                            firstSeenCompleted = firstSeenCompleted ?: true,
+                            nowCompleted = true,
+                            motionEnabled = motion
                         )
+                    )
+                    isPartial -> Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(10.dp)
+                            .border(2.dp, scheme.tertiary, CircleShape)
+                    ) {
                         Box(
-                            contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 40.dp, minHeight = 40.dp)
-                                .background(
-                                    if (isSelected) scheme.secondaryContainer else Color.Transparent,
-                                    CircleShape
-                                )
-                                .then(
-                                    if (isSelected) Modifier.border(1.dp, SelectedOutline, CircleShape)
-                                    else Modifier
-                                )
-                        ) {
-                            val dayMax = MaterialTheme.typography.titleMedium.fontSize
-                            Text(
-                                text = date.dayOfMonth.toString(),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight(650),
-                                color = if (isSelected) scheme.onSecondaryContainer else scheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                                autoSize = TextAutoSize.StepBased(
-                                    minFontSize = ironLogScaleIndependentFloor(11f, dayMax),
-                                    maxFontSize = dayMax
-                                )
-                            )
-                        }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.height(14.dp)
-                        ) {
-                            when {
-                                dayLabel == null -> Unit
-                                dayLabel.isCompleted -> CompletedDayMarker(
-                                    animate = shouldMorphCompletion(
-                                        firstSeenCompleted = firstSeenCompleted,
-                                        nowCompleted = true,
-                                        motionEnabled = motion
-                                    )
-                                )
-                                isPartial -> Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .border(2.dp, scheme.tertiary, CircleShape)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(4.dp)
-                                            .background(scheme.tertiary, CircleShape)
-                                    )
-                                }
-                                isMissed -> Icon(
-                                    imageVector = Lucide.X,
-                                    contentDescription = null,
-                                    tint = scheme.onSurfaceVariant,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                else -> Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .border(2.dp, scheme.outline, CircleShape)
-                                )
-                            }
-                        }
+                                .size(4.dp)
+                                .background(scheme.tertiary, CircleShape)
+                        )
                     }
+                    isMissed -> Icon(
+                        imageVector = Lucide.X,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    else -> Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .border(2.dp, scheme.outline, CircleShape)
+                    )
                 }
             }
         }

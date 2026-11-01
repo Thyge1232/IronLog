@@ -13,6 +13,7 @@ import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.ProgressionStrategyParser
+import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatWeight
 import kotlinx.collections.immutable.persistentListOf
@@ -51,6 +52,7 @@ class DefaultWorkoutPageLoader @Inject constructor(
     private val workoutRepository: WorkoutRepository,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
+    private val timeSource: TimeSource = TimeSource.SYSTEM,
 ) : WorkoutPageLoader {
 
     override val caches: PageSupportCaches = PageSupportCaches()
@@ -154,7 +156,7 @@ class DefaultWorkoutPageLoader @Inject constructor(
             // Same validity rule as the stored record, or a 15-rep e1RM would claim a PR (#78).
             val currentBest = sets
                 .filter { it.isCompleted && OneRMCalculator.isReliableSet(it.weight, it.reps) }
-                .maxOfOrNull { it.estimated1RM } ?: 0.0
+                .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) } ?: 0.0
 
             val parsedStrategy = parseStrategy(ex.progressionStrategyJson)
 
@@ -214,7 +216,7 @@ class DefaultWorkoutPageLoader @Inject constructor(
                 ex.sets.filter { it.isCompleted }.sumOf { it.volume }
             },
             hasWorkout = true,
-            loadedAt = System.currentTimeMillis()
+            loadedAt = timeSource.wallClockMs()
         )
     }
 
