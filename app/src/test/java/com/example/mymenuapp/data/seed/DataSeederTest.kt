@@ -149,4 +149,14 @@ class DataSeederTest {
         assertEquals(MuscleCategory.LEGS, MuscleGroup.CALVES.toCategory())
         assertEquals(MuscleCategory.CORE, MuscleGroup.CORE.toCategory())
     }
+
+    // DATA-06
+    @Test
+    fun `all seeded dumbbell exercises have 2kg preferred increment`() {
+        val dumbbells = ExerciseSeedData.allTemplates.filter { it.equipment == EquipmentType.DUMBBELL }
+        assertTrue("Expected dumbbell templates", dumbbells.isNotEmpty())
+        for (exercise in dumbbells) {
+            assertEquals("Dumbbell exercise '${exercise.name}' must have 2.0kg increment", 2.0f, exercise.preferredIncrementKg, 0.0f)
+        }
+    }
 }

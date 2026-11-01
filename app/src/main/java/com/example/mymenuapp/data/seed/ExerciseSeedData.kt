@@ -29,7 +29,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val dumbbellBenchPress = Exercise(
         id = 49L, name = "Flat Dumbbell Bench Press",
@@ -37,7 +37,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val inclinePressTechnogym = Exercise(
         id = 2L, name = "Incline Chest Press",
@@ -245,7 +245,7 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val matrixmachineLateralRaise = Exercise(
         id = 62L, name = "Machine Lateral Raise",
@@ -285,7 +285,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.TRICEPS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val facePull = Exercise(
         id = 24L, name = "Cable Face Pull",
@@ -391,7 +391,7 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
 
     // ===================== BICEPS =====================
@@ -401,7 +401,7 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val inclineDumbbellCurl = Exercise(
         id = 19L, name = "Incline Dumbbell Curl",
@@ -409,7 +409,7 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val hammerCurl = Exercise(
         id = 28L, name = "Hammer Curl",
@@ -417,7 +417,7 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val ezBarCurl = Exercise(
         id = 42L, name = "EZ-Bar Curl",
@@ -540,7 +540,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val walkingLunge = Exercise(
         id = 44L, name = "Walking Lunge",
@@ -548,7 +548,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.HAMSTRINGS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val gobletSquat = Exercise(
         id = 76L, name = "Goblet Squat",
@@ -556,7 +556,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.GLUTES, MuscleGroup.CORE),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val sissySquat = Exercise(
         id = 77L, name = "Sissy Squat",
@@ -590,7 +590,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.BACK),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val barbellRdl = Exercise(
         id = 78L, name = "Barbell Romanian Deadlift",
@@ -759,7 +759,7 @@ object ExerciseSeedData {
         secondaryMuscles = listOf(MuscleGroup.SHOULDERS),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
     val shrugs = Exercise(
         id = 91L, name = "Barbell Shrug",
@@ -775,7 +775,7 @@ object ExerciseSeedData {
         secondaryMuscles = emptyList(),
         equipment = EquipmentType.DUMBBELL,
         brand = null,
-        preferredIncrementKg = 2.5f
+        preferredIncrementKg = 2.0f
     )
 
 
