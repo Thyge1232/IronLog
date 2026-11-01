@@ -66,25 +66,22 @@ class UserPreferencesRepository @Inject constructor(
 
     private val HIDDEN_MUSCLE_GROUPS_KEY = stringSetPreferencesKey("hidden_muscle_groups")
     private val FAVORITE_EXERCISES_KEY = stringSetPreferencesKey("favorite_exercises")
-    private val VOLUME_COCKPIT_ENABLED_KEY = booleanPreferencesKey("volume_cockpit_enabled")
     private val AI_IMPORT_UNDO_KEY = stringPreferencesKey("ai_import_undo_json")
     private val DATA_SEEDED_KEY = booleanPreferencesKey("data_seeded")
+    private val ASKED_NOTIFICATION_PERMISSION_KEY = booleanPreferencesKey("asked_notification_permission")
 
     // IOException falls back to defaults for reads; exportSnapshot must not use this.
     private val prefsData: Flow<Preferences> = dataStore.data.catch { e ->
         if (e is IOException) emit(emptyPreferences()) else throw e
     }
 
-    private val lastExportDestinationKey = stringPreferencesKey("last_export_destination")
-
-    val lastExportDestination: Flow<String?> = prefsData.map { prefs ->
-        prefs[lastExportDestinationKey]
+    val askedNotificationPermission: Flow<Boolean> = prefsData.map { prefs ->
+        prefs[ASKED_NOTIFICATION_PERMISSION_KEY] ?: false
     }
 
-    suspend fun saveLastExportDestination(destination: String?) {
+    suspend fun setAskedNotificationPermission(asked: Boolean) {
         dataStore.edit { prefs ->
-            if (destination == null) prefs.remove(lastExportDestinationKey)
-            else prefs[lastExportDestinationKey] = destination
+            prefs[ASKED_NOTIFICATION_PERMISSION_KEY] = asked
         }
     }
 
@@ -145,7 +142,7 @@ class UserPreferencesRepository @Inject constructor(
                 aiSelectedExercises = (p[AI_SELECTED_EXERCISES] ?: emptySet()).mapNotNull { it.toLongOrNull() },
                 timerBeepEnabled = p[TIMER_BEEP_ENABLED_KEY],
                 themeMode = p[THEME_MODE_KEY],
-                volumeCockpitEnabled = p[VOLUME_COCKPIT_ENABLED_KEY],
+                volumeCockpitEnabled = null,
                 exerciseRestSeconds = p.asMap().entries.mapNotNull { (key, value) ->
                     val name = key.name
                     if (!name.startsWith(EXERCISE_REST_PREFIX) || value !is Int) return@mapNotNull null
@@ -185,11 +182,6 @@ class UserPreferencesRepository @Inject constructor(
                 p.remove(TIMER_BEEP_ENABLED_KEY)
             }
             if (s.themeMode != null) p[THEME_MODE_KEY] = s.themeMode else p.remove(THEME_MODE_KEY)
-            if (s.volumeCockpitEnabled != null) {
-                p[VOLUME_COCKPIT_ENABLED_KEY] = s.volumeCockpitEnabled
-            } else {
-                p.remove(VOLUME_COCKPIT_ENABLED_KEY)
-            }
             p.asMap().keys
                 .filter { it.name.startsWith(EXERCISE_REST_PREFIX) }
                 .forEach { p.remove(it) }
@@ -346,12 +338,4 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    // Fase 2 (4): default ON so a cockpit problem can be rolled back one release.
-    val volumeCockpitEnabled: Flow<Boolean> = prefsData.map { prefs ->
-        prefs[VOLUME_COCKPIT_ENABLED_KEY] ?: true
-    }
-
-    suspend fun setVolumeCockpitEnabled(enabled: Boolean) {
-        dataStore.edit { prefs -> prefs[VOLUME_COCKPIT_ENABLED_KEY] = enabled }
-    }
 }

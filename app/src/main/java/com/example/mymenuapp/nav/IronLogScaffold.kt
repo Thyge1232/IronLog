@@ -118,12 +118,11 @@ fun IronLogScaffold(navController: NavHostController) {
     val scaffoldTimerViewModel: ScaffoldTimerViewModel = hiltViewModel()
     val timerManager = scaffoldTimerViewModel.timerManager
     val onTimerAdd30 = remember(timerManager) { { timerManager.addTime(30) } }
-    val onTimerSkip = remember(timerManager) { { timerManager.skipTimer() } }
-    val onTimerPreset = remember(logViewModel, timerManager) {
+    val onTimerSkip = remember(scaffoldTimerViewModel) { { scaffoldTimerViewModel.skipTimer() } }
+    val onTimerPreset = remember(logViewModel, scaffoldTimerViewModel) {
         { seconds: Int ->
-            // Uden for Log-grafen findes ingen passtilstand; timeren genstartes direkte.
             if (logViewModel != null) logViewModel.startRestTimer(seconds)
-            else timerManager.startTimer(seconds)
+            else scaffoldTimerViewModel.selectRestPreset(seconds)
         }
     }
     val onFinishClick = remember(logViewModel) {
@@ -176,10 +175,11 @@ fun IronLogScaffold(navController: NavHostController) {
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
-    var askedForNotificationPermission by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(timerState.isRunning) {
+    val askedForNotificationPermission by scaffoldTimerViewModel.askedNotificationPermission
+        .collectAsStateWithLifecycle(initialValue = false)
+    LaunchedEffect(timerState.isRunning, askedForNotificationPermission) {
         if (!timerState.isRunning || askedForNotificationPermission) return@LaunchedEffect
-        askedForNotificationPermission = true
+        scaffoldTimerViewModel.setAskedNotificationPermission(true)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(
                 permissionContext, Manifest.permission.POST_NOTIFICATIONS
@@ -326,16 +326,18 @@ fun IronLogScaffold(navController: NavHostController) {
         bottomBar = {
             Column {
                 AnimatedVisibility(visible = timerBarVisible) {
+                    val effectiveTotalSeconds = timerState.totalSeconds.takeIf { it > 0 } ?: restTimerDuration
                     RestTimerBar(
                         secondsRemaining = timerState.secondsRemaining,
-                        selectedDuration = restTimerDuration,
+                        selectedDuration = effectiveTotalSeconds,
                         onPresetSelected = onTimerPreset,
                         onAdd30 = onTimerAdd30,
                         onSkip = onTimerSkip,
                         remainingMs = if (timerState.isRunning) timerManager::remainingMs else null,
                         // The navigation-bar inset belongs to whichever of these bars is LAST,
                         // and the finish bar now sits below this one.
-                        applyNavigationPadding = !showBottomBar && !finishBarVisible
+                        applyNavigationPadding = !showBottomBar && !finishBarVisible,
+                        totalSeconds = timerState.totalSeconds
                     )
                 }
                 AnimatedVisibility(visible = finishBarVisible) {

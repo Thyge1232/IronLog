@@ -11,13 +11,10 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -26,7 +23,8 @@ import javax.inject.Singleton
 
 data class TimerState(
     val isRunning: Boolean = false,
-    val secondsRemaining: Int = 0
+    val secondsRemaining: Int = 0,
+    val totalSeconds: Int = 0
 )
 
 @Singleton
@@ -58,13 +56,12 @@ class TimerManager @Inject constructor(
     )
     val onTimerFinished: SharedFlow<Unit> = _onTimerFinished.asSharedFlow()
 
-    private val _screenMounted = MutableStateFlow(false)
-    private val _activityVisible = MutableStateFlow(false)
-    val appInForeground: StateFlow<Boolean> =
-        combine(_screenMounted, _activityVisible) { mounted, visible -> mounted && visible }
-            .stateIn(scope, SharingStarted.Eagerly, false)
-    fun setScreenMounted(mounted: Boolean) { _screenMounted.value = mounted }
-    fun setActivityVisible(visible: Boolean) { _activityVisible.value = visible }
+    @Deprecated("No-op. WorkoutCalendarScreen lifecycle observer will be cleaned up.")
+    fun setScreenMounted(mounted: Boolean) { /* no-op */ }
+
+    @Deprecated("No-op. WorkoutCalendarScreen lifecycle observer will be cleaned up.")
+    fun setActivityVisible(visible: Boolean) { /* no-op */ }
+
     private val deadlineElapsedMs = AtomicLong(0L)
 
     /** True when the last rest ran past its deadline instead of being stopped or skipped. */
@@ -78,10 +75,14 @@ class TimerManager @Inject constructor(
             val savedWallClockDeadline = userPrefsRepository.getTimerDeadline().first()
             if (savedWallClockDeadline != null && savedWallClockDeadline > timeSource.wallClockMs()) {
                 val remainingMs = savedWallClockDeadline - timeSource.wallClockMs()
-                val remainingSeconds = (remainingMs / 1000L).toInt().coerceAtLeast(0)
+                val remainingSeconds = ((remainingMs + 999L) / 1000L).toInt().coerceAtLeast(0)
                 synchronized(stateLock) {
                     deadlineElapsedMs.set(timeSource.elapsedRealtimeMs() + remainingMs)
-                    _timerState.value = TimerState(isRunning = true, secondsRemaining = remainingSeconds)
+                    _timerState.value = TimerState(
+                        isRunning = true,
+                        secondsRemaining = remainingSeconds,
+                        totalSeconds = remainingSeconds
+                    )
                     timerGeneration.incrementAndGet()
                     startTicking()
                 }
@@ -95,7 +96,11 @@ class TimerManager @Inject constructor(
         val deadline = timeSource.elapsedRealtimeMs() + seconds * 1000L
         synchronized(stateLock) {
             deadlineElapsedMs.set(deadline)
-            _timerState.value = TimerState(isRunning = true, secondsRemaining = seconds)
+            _timerState.value = TimerState(
+                isRunning = true,
+                secondsRemaining = seconds,
+                totalSeconds = seconds
+            )
             timerGeneration.incrementAndGet()
             startTicking()
         }
@@ -108,7 +113,8 @@ class TimerManager @Inject constructor(
     fun tick() {
         val generation = timerGeneration.get()
         if (!_timerState.value.isRunning) return
-        val remaining = ((deadlineElapsedMs.get() - timeSource.elapsedRealtimeMs()) / 1000L)
+        val remainingMs = deadlineElapsedMs.get() - timeSource.elapsedRealtimeMs()
+        val remaining = ((remainingMs + 999L) / 1000L)
             .toInt()
             .coerceAtLeast(0)
         if (remaining > 0) {
@@ -126,10 +132,16 @@ class TimerManager @Inject constructor(
             val now = timeSource.elapsedRealtimeMs()
             // Never add to a deadline that already passed: "+30s" after expiry is a full 30s from now.
             val newDeadline = maxOf(now, deadlineElapsedMs.get()) + seconds * 1000L
-            val remaining = ((newDeadline - now) / 1000L).toInt().coerceAtLeast(0)
+            val remaining = ((newDeadline - now + 999L) / 1000L).toInt().coerceAtLeast(0)
+            val total = if (_timerState.value.isRunning) {
+                _timerState.value.totalSeconds + seconds
+            } else {
+                seconds
+            }
             deadlineElapsedMs.set(newDeadline)
             _timerState.value = _timerState.value.copy(
                 secondsRemaining = remaining,
+                totalSeconds = total,
                 isRunning = true
             )
             timerGeneration.incrementAndGet()
@@ -147,7 +159,7 @@ class TimerManager @Inject constructor(
         synchronized(stateLock) {
             timerGeneration.incrementAndGet()
             cancelTick()
-            _timerState.value = TimerState(isRunning = false, secondsRemaining = 0)
+            _timerState.value = TimerState(isRunning = false, secondsRemaining = 0, totalSeconds = 0)
         }
         clearPersistedDeadline()
     }
@@ -170,7 +182,7 @@ class TimerManager @Inject constructor(
             if (timerGeneration.get() != generation) return false
             timerGeneration.incrementAndGet()
             cancelTick()
-            _timerState.value = TimerState(isRunning = false, secondsRemaining = 0)
+            _timerState.value = TimerState(isRunning = false, secondsRemaining = 0, totalSeconds = 0)
         }
         clearPersistedDeadline()
         return true

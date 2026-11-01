@@ -1,6 +1,8 @@
 package com.example.mymenuapp.services
 
+import android.app.Service
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -56,6 +58,7 @@ class WorkoutTimerServiceLifecycleTest {
 
         service = Robolectric.buildService(WorkoutTimerService::class.java).get()
         service.timerManager = timerManager
+        service.timeSource = FixedClock()
         setPrivate("audioManager", audioManager)
     }
 
@@ -150,5 +153,44 @@ class WorkoutTimerServiceLifecycleTest {
 
         assertTrue(timerManager.timerState.value.isRunning)
         assertEquals(90, timerManager.timerState.value.secondsRemaining)
+    }
+
+    @Test
+    fun `onStartCommand with ACTION_START when timer is not running stops foreground and self immediately`() {
+        val intent = Intent(service, WorkoutTimerService::class.java).apply {
+            action = "ACTION_START"
+            putExtra("SECONDS", 60)
+        }
+        val result = service.onStartCommand(intent, 0, 1)
+
+        assertEquals(Service.START_NOT_STICKY, result)
+        assertTrue(shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test
+    fun `onDestroy while a rest is running does not stop TimerManager`() {
+        timerManager.startTimer(120)
+        assertTrue(timerManager.timerState.value.isRunning)
+
+        service.onDestroy()
+
+        assertTrue(timerManager.timerState.value.isRunning)
+        assertEquals(120, timerManager.timerState.value.secondsRemaining)
+    }
+
+    @Test
+    fun `collector path without beep ducks audio for full window and releases focus without tone`() {
+        setPrivate("isSoundEnabled", true)
+        setPrivate("isBeepEnabled", false)
+        finishRest()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertNotNull(shadowOf(audioManager).lastAudioFocusRequest)
+
+        shadowOf(Looper.getMainLooper()).idleFor(1500, TimeUnit.MILLISECONDS)
+        assertNull(shadowOf(audioManager).lastAbandonedAudioFocusRequest)
+
+        shadowOf(Looper.getMainLooper()).idleFor(1200, TimeUnit.MILLISECONDS)
+        assertNotNull(shadowOf(audioManager).lastAbandonedAudioFocusRequest)
     }
 }

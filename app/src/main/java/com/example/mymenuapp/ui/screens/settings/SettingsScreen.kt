@@ -73,8 +73,8 @@ fun SettingsScreen(
     onNavigateToBackup: () -> Unit,
     onNavigateToAiExport: () -> Unit,
     appVersion: String,
-    // Pinned by goldens; reading the clock inside drifts the relative label.
-    nowMillis: Long = System.currentTimeMillis(),
+    // Pinned by goldens; static fallback when no clock is provided.
+    nowMillis: Long = 0L,
     modifier: Modifier = Modifier,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
@@ -220,8 +220,12 @@ fun SettingsScreen(
                         IronLogSettingRow(
                             label = "Backup & Restore",
                             subtitle = state.lastBackupAt?.let {
-                                "${backupAgeLabel(it, nowMillis)} · " +
-                                    "${backupStatusLabel(it, nowMillis)}\n${backupDateLabel(it)}"
+                                if (nowMillis > 0L) {
+                                    "${backupAgeLabel(it, nowMillis)} · " +
+                                        "${backupStatusLabel(it, nowMillis)}\n${backupDateLabel(it)}"
+                                } else {
+                                    backupDateLabel(it)
+                                }
                             } ?: "No backup yet",
                             titleStyle = MaterialTheme.typography.titleMedium,
                             subtitleStyle = MaterialTheme.typography.bodyMedium,
