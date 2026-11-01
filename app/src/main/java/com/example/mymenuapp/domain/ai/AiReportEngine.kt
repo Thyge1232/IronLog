@@ -4,6 +4,8 @@ import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.today
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
@@ -149,7 +151,7 @@ class AiReportEngine @Inject constructor(
             " > No working sets logged: warm-up sets only, so this session is not scored."
     }
 
-    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+    private val dateFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd", java.util.Locale.US)
 
     /** Sæt-tal er ikke vægt: de beholder én decimal (fx "12.0 sets"). */
     private fun Double.fmt() = String.format(java.util.Locale.US, "%.1f", this)
@@ -163,7 +165,8 @@ class AiReportEngine @Inject constructor(
         baselineTargets: Map<com.example.mymenuapp.data.models.MuscleGroup, Int> = emptyMap(),
         extendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null,
         /** The date the report is written for; the running week's elapsed days derive from it. */
-        today: LocalDate = LocalDate.now()
+        timeSource: TimeSource? = null,
+        today: LocalDate = timeSource?.today() ?: LocalDate.now()
     ): Pair<String, Int> {
         val builder = StringBuilder()
 
@@ -271,8 +274,7 @@ class AiReportEngine @Inject constructor(
             builder.appendLine()
         }
         // 3.5 DATA QUALITY
-        val globalMaxMap = calculateGlobalMax(workouts)
-        appendDataQualitySection(builder, workouts, config.dateRange, weeklyVolume, globalMaxMap)
+        appendDataQualitySection(builder, workouts, config.dateRange, weeklyVolume)
 
         if (config.granularity != Granularity.Insight) {
             builder.appendLine("### TRAINING LOG")
@@ -316,7 +318,7 @@ class AiReportEngine @Inject constructor(
                 // Same population as the set log and DATA QUALITY: a warm-up is not scored, and a
                 // session of warm-ups alone therefore reports no adherence at all.
                 val adherenceSamples = w.exercises.flatMap { ex ->
-                    val exMax = globalMaxMap[ex.exercise.exerciseId] ?: 0.0
+                    val exMax = ex.sets.filter { it.isCompleted }.maxOfOrNull { it.weight } ?: 0.0
                     ex.sets.filter { isLoggedSet(it, exMax) }.map { set ->
                         set.rpe to resolveSetTargetRpe(
                             ex.exercise.progressionStrategyJson,
@@ -346,7 +348,7 @@ class AiReportEngine @Inject constructor(
                     }
                 }
                 w.exercises.forEach { ex ->
-                    val exMax = globalMaxMap[ex.exercise.exerciseId] ?: 0.0
+                    val exMax = ex.sets.filter { it.isCompleted }.maxOfOrNull { it.weight } ?: 0.0
                     val validSets = ex.sets.filter { isLoggedSet(it, exMax) }
 
                     if (validSets.isNotEmpty()) {
@@ -691,12 +693,11 @@ class AiReportEngine @Inject constructor(
         workouts: List<WorkoutWithExercisesAndSetsManual>,
         dateRange: Pair<LocalDate, LocalDate>?,
         volume: Map<Int, WeeklyVolumeData>,
-        globalMaxMap: Map<Long, Double>,
     ) {
         // Same population the set log prints: one rule, counted once.
         val loggedSets = workouts.flatMap { w ->
             w.exercises.flatMap { ex ->
-                val exMax = globalMaxMap[ex.exercise.exerciseId] ?: 0.0
+                val exMax = ex.sets.filter { it.isCompleted }.maxOfOrNull { it.weight } ?: 0.0
                 ex.sets.filter { isLoggedSet(it, exMax) }
             }
         }
@@ -760,16 +761,6 @@ class AiReportEngine @Inject constructor(
         }
         builder.appendLine()
     }
-
-
-    private fun calculateGlobalMax(workouts: List<WorkoutWithExercisesAndSetsManual>) = workouts
-        .flatMap { it.exercises }
-        .groupBy { it.exercise.exerciseId }
-        .mapValues { (_, exercises) ->
-            exercises.flatMap { it.sets }
-                .filter { it.isCompleted }
-                .maxOfOrNull { it.weight } ?: 0.0
-        }
 
     /** The report's one definition of a logged set: the set log, DATA QUALITY and the CSV export use it. */
     fun isLoggedSet(set: SetInput, exMax: Double): Boolean =

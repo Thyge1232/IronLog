@@ -135,6 +135,7 @@ class AnalyticsRepository @Inject constructor(
                         targetRpe = row.targetRpe,
                         notes = row.exerciseNotes,
                         progressionStrategyJson = row.progressionStrategyJson,
+                        progressionPreset = row.peProgressionPreset,
                         nextSessionTargetWeight = row.nextSessionTargetWeight,
                         nextSessionTargetReps = row.nextSessionTargetReps,
                         nextSessionTargetRpe = row.nextSessionTargetRpe,
@@ -179,25 +180,25 @@ class AnalyticsRepository @Inject constructor(
     /** One point per training day: that day's best set by an e1RM computed here, never the
      *  stored column. No rep ceiling on purpose — owner's call (implementation_log.md R2). */
     private fun List<DailyRawSet>.toSession1RMPoints(): List<Session1RMPoint> =
-        mapNotNull { raw ->
-            // Recompute e1RM from weight/reps/rpe: the stored column goes stale when RPE is
-            // filled in after the set was saved.
-            val e1rm = OneRMCalculator.estimate1RM(raw.weight, raw.reps, raw.rpe)
-            if (e1rm <= 0.0) return@mapNotNull null
-            Session1RMPoint(
-                date = raw.date,
-                raw1RM = e1rm.toFloat(),
-                topWeight = raw.weight.toFloat(),
-                hasRpe = raw.rpe != null,
-                topRpe = raw.rpe,
-                topReps = raw.reps
-            )
-        }
-        // Best set of each day, by the e1RM computed just above. `maxByOrNull` on a non-empty
-        // group cannot return null; the elvis is there so the type is not nullable downstream.
-        .groupBy { it.date }
-        .mapNotNull { (_, sets) -> sets.maxByOrNull { it.raw1RM } }
-        .sortedBy { it.date }
+        groupBy { it.date }
+            .mapNotNull { (_, daySets) ->
+                val dayMax = daySets.maxOfOrNull { it.weight } ?: 0.0
+                daySets.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
+                    .mapNotNull { raw ->
+                        val e1rm = OneRMCalculator.estimate1RM(raw.weight, raw.reps, raw.rpe)
+                        if (e1rm <= 0.0) null
+                        else Session1RMPoint(
+                            date = raw.date,
+                            raw1RM = e1rm.toFloat(),
+                            topWeight = raw.weight.toFloat(),
+                            hasRpe = raw.rpe != null,
+                            topRpe = raw.rpe,
+                            topReps = raw.reps
+                        )
+                    }
+                    .maxByOrNull { it.raw1RM }
+            }
+            .sortedBy { it.date }
 
     fun getSession1RMProgression(exerciseId: Long, weeks: Int): Flow<List<Session1RMPoint>> {
         val startDate = today().minusWeeks(weeks.toLong())
@@ -276,12 +277,12 @@ class AnalyticsRepository @Inject constructor(
     ): Flow<List<MuscleVolumeStats>> {
         // 🔥 Eliminerer combine med allExercises. SQL JOIN'et håndterer relationen.
         return analyticsDao.getCompletedSetsForPeriod(weekStart, weekEnd, IMPORT_CUTOFF, today()).map { sets ->
-            val maxWeightByExercise = sets.groupBy { it.exerciseId }
+            val maxWeightByExercise = sets.groupBy { it.exerciseId to it.date }
                 .mapValues { (_, exSets) -> exSets.maxOfOrNull { it.weight } ?: 0.0 }
             val accumulator = mutableMapOf<MuscleGroup, MuscleStatsAccumulator>()
 
             sets.forEach { set ->
-                val exMax = maxWeightByExercise[set.exerciseId] ?: 0.0
+                val exMax = maxWeightByExercise[set.exerciseId to set.date] ?: 0.0
                 // Brug musklerne direkte fra SQL resultatsættet
                 val muscles = set.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }
 
@@ -397,10 +398,13 @@ class AnalyticsRepository @Inject constructor(
     fun getRpeSamples(start: LocalDate, end: LocalDate): Flow<List<RpeSample>> =
         analyticsDao.getRpeAdherenceRows(start, end, IMPORT_CUTOFF)
             .map { rows ->
-                rows.map { row ->
+                val dayExMax = rows.groupBy { it.exerciseId to it.scheduledDate }
+                    .mapValues { (_, rRows) -> rRows.maxOfOrNull { it.weight } ?: 0.0 }
+                rows.filter { row ->
+                    val maxW = dayExMax[row.exerciseId to row.scheduledDate] ?: 0.0
+                    !HardSetConstants.isWarmup(row.weight, maxW)
+                }.map { row ->
                     val strategy = parseStrategy(row.progressionStrategyJson)
-                    // Target source mirrors AnalyticsCalculator and AiReportEngine.resolveTargetRpe:
-                    // the strategy's RPE wins, then the slot's own, then 8.0.
                     val topSetTarget = ProgressionStrategyParser.targetRpe(strategy)
                         ?: row.targetRpe
                         ?: DEFAULT_TARGET_RPE
@@ -426,40 +430,6 @@ class AnalyticsRepository @Inject constructor(
             strategyCache[raw] ?: ProgressionStrategyParser.parseOrNull(raw)
                 ?.also { strategyCache[raw] = it }
         }
-
-    // The `> 0.0` guard is the one-rep row logged without a weight, which must fall through
-    // rather than become a 0 kg PR.
-    private fun heaviestSingle(candidates: List<AnalyticsDao.RepMaxCandidate>): Double? =
-        candidates.filter { it.reps == 1 }
-            .maxOfOrNull { it.maxWeight }
-            ?.takeIf { it > 0.0 }
-
-    /** Heaviest measured single, else the best e1RM inside the reliable ceiling.
-     *  Kept for its tests' sake (owner 2026-08-13, `AnalyticsRepositoryTest`). */
-    suspend fun getActualPR(exerciseId: Long): Double? = withContext(ioDispatcher) {
-        val candidates = analyticsDao.getRepMaxCandidates(exerciseId, IMPORT_CUTOFF)
-        if (candidates.isEmpty()) return@withContext null
-
-        // getRepMaxCandidates now groups by reps AND rpe, so a rep count can appear several
-        // times — once per RPE it was logged at. `find` would have taken whichever row came
-        // first; these take the best across all of them.
-
-        // A single is a MEASURED PR, not an estimate: the R2 ceiling must not touch it.
-        heaviestSingle(candidates)?.let { return@withContext it }
-
-        // Best estimated PR over the same rep range every other card uses; was `2..5`, a fourth
-        // definition of "PR" on one screen.
-        val bestE1RM = candidates
-            .filter { it.reps in 2..OneRMCalculator.E1RM_RELIABLE_REP_CEILING }
-            .maxOfOrNull { OneRMCalculator.estimate1RM(it.maxWeight, it.reps, it.rpe) }
-            ?: 0.0
-
-        if (bestE1RM > 0.0) return@withContext bestE1RM
-
-        // No reliable set exists, so no honest PR to report. `null` is honest; the stored-column
-        // fallback this replaced is why a 13-rep set once read as the all-time PR.
-        null
-    }
 
     suspend fun getRawPrSetsForExercises(exerciseIds: List<Long>): List<RawPrSet> =
         withContext(ioDispatcher) {

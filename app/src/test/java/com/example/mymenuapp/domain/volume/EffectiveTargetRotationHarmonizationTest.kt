@@ -4,28 +4,17 @@ import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.computeEffectiveTarget
 import com.example.mymenuapp.data.models.getDefaultTarget
 import com.example.mymenuapp.domain.BlockType
-import com.example.mymenuapp.domain.RotationCalculator
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * Verificerer harmoniseringen af target-beregninger på tværs af Planned Volume (VolumeCockpit),
- * Analytics (Muscle Balance heatmap) og WorkoutSession (RotationVolumeBar).
- *
- * Fjerner to-trins afrundingsfejlen (pre-round to Int -> scaleWeeklyTarget), som gav 1 sæt for lidt
- * i rotationer længere end 7 dage (f.eks. 8 dages rotation i Peak uge 2).
- */
+/** Verifies harmonized target calculations across VolumeCockpit, Analytics, and WorkoutSession. */
 class EffectiveTargetRotationHarmonizationTest {
 
     private val peakWeek2Multiplier = BlockType.PEAK.weekConfig(2).volumeMultiplier // 0.40f
 
     @Test
     fun `peak week 2 with 8-day rotation produces harmonized targets without shortfall`() {
-        // Peak Wk 2 (0.40f) over 8 dages rotation (faktor 1.14f):
-        // Back (10): 10 * 0.40 * 1.14 = 4.56 -> 5
-        // Chest/Shoulders/Quads/Hamstrings (8): 8 * 0.40 * 1.14 = 3.648 -> 4
-        // Glutes/Biceps/Triceps (6): 6 * 0.40 * 1.14 = 2.736 -> 3
-        // Calves/Core (5): 5 * 0.40 * 1.14 = 2.28 -> 2
 
         assertEquals(5, computeEffectiveTarget(MuscleGroup.BACK, baseline = null, volumeMultiplier = peakWeek2Multiplier, rotationDays = 8))
         assertEquals(4, computeEffectiveTarget(MuscleGroup.CHEST, baseline = null, volumeMultiplier = peakWeek2Multiplier, rotationDays = 8))
@@ -41,18 +30,15 @@ class EffectiveTargetRotationHarmonizationTest {
 
     @Test
     fun `counterfactual proof - legacy two-step rounding causes one set shortfall`() {
-        // Bevis på den fejl der blev fjernet:
-        // Tidligere regnede Analytics og WorkoutSession:
-        // 1) weekly = computeEffectiveTarget(muscle, baseline, 0.40f) [afrundet til Int med 1.0f]
-        // 2) scaled = RotationCalculator.scaleWeeklyTarget(weekly, 8)
+        // Legacy two-step rounding (pre-round to Int then scale over 8 days) loses 1 set:
         val chestPreRounded = computeEffectiveTarget(MuscleGroup.CHEST, baseline = null, volumeMultiplier = peakWeek2Multiplier)
         assertEquals(3, chestPreRounded) // 8 * 0.40 = 3.2 -> 3
-        val chestLegacyScaled = RotationCalculator.scaleWeeklyTarget(chestPreRounded, lengthDays = 8)
+        val chestLegacyScaled = (chestPreRounded * 8 / 7.0).roundToInt()
         assertEquals(3, chestLegacyScaled) // 3 * 8/7 = 3.43 -> 3 (1 sæt for lidt! Harmoniseret er 4)
 
         val glutesPreRounded = computeEffectiveTarget(MuscleGroup.GLUTES, baseline = null, volumeMultiplier = peakWeek2Multiplier)
         assertEquals(2, glutesPreRounded) // 6 * 0.40 = 2.4 -> 2
-        val glutesLegacyScaled = RotationCalculator.scaleWeeklyTarget(glutesPreRounded, lengthDays = 8)
+        val glutesLegacyScaled = (glutesPreRounded * 8 / 7.0).roundToInt()
         assertEquals(2, glutesLegacyScaled) // 2 * 8/7 = 2.29 -> 2 (1 sæt for lidt! Harmoniseret er 3)
     }
 

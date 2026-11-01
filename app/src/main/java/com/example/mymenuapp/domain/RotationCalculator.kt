@@ -10,10 +10,7 @@ data class RotationSession(
     val orderIndex: Int
 )
 
-/**
- * Where the lifter is in their program's rotation, and which stretch of days the previous
- * complete rotation covered.
- */
+/** Where the lifter is in the program's rotation and previous rotation range. */
 data class RotationWindow(
     val lengthDays: Int,
     val currentStart: LocalDate,
@@ -42,39 +39,20 @@ data class RotationRange(
     val isCurrent: Boolean
 )
 
-/**
- * Works out the current rotation from the sessions actually logged.
- *
- * A calendar week is the wrong window for any program whose rotation is not seven days. On an
- * 8-day rotation the cycle slips one day against the week every time round, so a Mon–Sun window
- * holds four training days some weeks and five in others — a ±20% swing on identical training,
- * and a swing that WALKS rather than scattering, producing runs of "under target" weeks that
- * mean nothing.
- *
- * Nothing in the schema records which rotation a session belonged to: sessions are created one
- * at a time for a chosen date (`LoggingRepository.createSessionFromTemplate`), so the rotation
- * has to be inferred. The signal used here is that a rotation restarts when the program day's
- * order index stops increasing — day 4 followed by day 1 is a new cycle. That needs no schema
- * change and tolerates a skipped day, because a skip still leaves the order ascending.
- */
+/** Works out current rotation from logged sessions (restarts when orderIndex stops increasing). */
 object RotationCalculator {
 
     /** Fallback when there is no program to read a rotation from. */
     const val DEFAULT_LENGTH_DAYS = 7
 
-    /**
-     * @param sessions completed sessions in ascending date order.
-     * @param trainingDays days in the program that carry work.
-     * @param restDaysPerRotation `ProgramTemplate.restDaysPerRotation`; -1 means "auto", which
-     *   pads the rotation out to a seven-day week — the same rule the program builder's volume
-     *   sheet uses, so the two screens cannot disagree about how long a rotation is.
-     */
+    /** Resolves rotation window for completed sessions and program configuration. */
     fun resolve(
         sessions: List<RotationSession>,
         trainingDays: Int,
         restDaysPerRotation: Int,
         restDaysInList: Int = 0,
-        today: LocalDate = LocalDate.now()
+        timeSource: TimeSource? = null,
+        today: LocalDate = timeSource?.today() ?: LocalDate.now()
     ): RotationWindow {
         val length = rotationLength(trainingDays, restDaysInList, restDaysPerRotation)
 
@@ -129,12 +107,7 @@ object RotationCalculator {
         )
     }
 
-    /**
-     * The dates on which a rotation started: the first logged session, and every session whose
-     * program-day order failed to advance on the one before it. Shared by [resolve] and
-     * [windowContaining] so the analytics heatmap and the logging screen's muscle bar can never
-     * disagree about where a rotation begins.
-     */
+    /** Rotation boundary dates: first session and sessions where orderIndex failed to advance. */
     private fun boundaryDates(
         sessions: List<RotationSession>,
         length: Int = Int.MAX_VALUE
@@ -149,30 +122,21 @@ object RotationCalculator {
             .map { ordered[it].date }
     }
 
-    /**
-     * The rotation that [date] falls inside — for screens that browse a calendar rather than
-     * always meaning "now".
-     *
-     * A past rotation is returned complete; the one containing today stops at today, because a
-     * running count must not include days that have not happened. [RotationRange.isCurrent] says
-     * which of the two it is, so the caller can label a partial count as partial.
-     */
+    /** The rotation that [date] falls inside for calendar browsing. */
     fun windowContaining(
         sessions: List<RotationSession>,
         trainingDays: Int,
         restDaysPerRotation: Int,
         restDaysInList: Int = 0,
         date: LocalDate,
-        today: LocalDate = LocalDate.now()
+        timeSource: TimeSource? = null,
+        today: LocalDate = timeSource?.today() ?: LocalDate.now()
     ): RotationRange {
         val length = rotationLength(trainingDays, restDaysInList, restDaysPerRotation)
         val boundaries = boundaryDates(sessions, length)
         val startIndex = boundaries.indexOfLast { !it.isAfter(date) }
 
-        // Either nothing was logged before this date, or the nearest boundary is further back
-        // than a whole rotation — a break in training, or days run badly out of order. Anchoring
-        // to it would report a thirty-day "rotation", so fall back to a rolling window and let
-        // `anchored` tell the caller not to present it as a rotation.
+        // Fall back to rolling window if nearest boundary is missing or exceeds rotation length.
         val start = boundaries.getOrNull(startIndex)
         if (start == null || ChronoUnit.DAYS.between(start, date) >= length) {
             val rollingStart = date.minusDays((length - 1).toLong())
@@ -197,21 +161,7 @@ object RotationCalculator {
         )
     }
 
-    /**
-     * Rotation length in days. THE single derivation — the analytics heatmap and the program
-     * builder's volume sheet both call this, so they cannot disagree about how long a rotation
-     * is. They did once, and both screens were quietly wrong in the same direction.
-     *
-     * Rest is expressed two ways in this app, and they must never be added together:
-     *
-     *  - [restDaysInList] — `WorkoutDayTemplate.isRestDay` days sitting in the program's day
-     *    sequence. This says WHERE the rest falls, not merely how much, so it wins when present.
-     *    Nothing writes it today; the builder cannot create rest days.
-     *  - [restDaysPerRotation] — `ProgramTemplate.restDaysPerRotation`, a bare count, added
-     *    because the builder could not express the above. -1 means "auto".
-     *
-     * Counting both would double the rest for any program that ever gains real rest days.
-     */
+    /** Rotation length in days; restDaysInList wins over restDaysPerRotation when present. */
     fun rotationLength(
         trainingDays: Int,
         restDaysInList: Int = 0,
@@ -225,12 +175,4 @@ object RotationCalculator {
         }
         return (trainingDays + rest).coerceAtLeast(1)
     }
-
-    /** A weekly target expressed over a rotation of [lengthDays]. 14/week over 8 days = 16. */
-    @Deprecated(
-        message = "Brug computeEffectiveTarget med rotationDays eller RotationFactor for at undgå compound rounding fejl.",
-        level = DeprecationLevel.WARNING
-    )
-    fun scaleWeeklyTarget(weeklyTarget: Int, lengthDays: Int): Int =
-        Math.round(weeklyTarget * lengthDays / DEFAULT_LENGTH_DAYS.toFloat())
 }

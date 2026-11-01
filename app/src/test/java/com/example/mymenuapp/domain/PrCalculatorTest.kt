@@ -134,12 +134,7 @@ class PrCalculatorTest {
         assertTrue("the first real session is still the bar, not a record", prs.isEmpty())
     }
 
-    /**
-     * The bug the tests missed and the screen showed. `getExtended1RMCandidates` groups by reps
-     * and RPE as well as by date, so one evening arrives as several rows — and a lifter working
-     * up 72.5x8 then 80x8 collected two records for one session. The card filled with the same
-     * lift on the same date.
-     */
+    /** Multiple sets on the same date collapse into at most one record per session. */
     @Test
     fun `one session sets at most one record, however many sets it took`() {
         val prs = PrCalculator.findPrs(

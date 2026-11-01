@@ -284,7 +284,7 @@ class AnalyticsCalculatorTest {
     fun `a top set within the reliable rep range is included in the e1RM comparison`() {
         val exercise = testExerciseWithSets(
             historicalBest1RM = 100.0,
-            sets = listOf(testSet(reps = 10, weight = 90.0, estimated1RM = 120.0))
+            sets = listOf(testSet(reps = 10, weight = 90.0, rpe = 10f))
         )
 
         val summary = AnalyticsCalculator.calculateSessionSummary(
@@ -293,20 +293,21 @@ class AnalyticsCalculatorTest {
             nowMillis = System.currentTimeMillis()
         )
 
+        val expectedDelta = OneRMCalculator.estimate1RM(90.0, 10, 10f) - 100.0
         assertEquals("Bench Press", summary.topLiftName)
-        assertEquals(20.0, summary.topLiftDelta!!, 0.001)
+        assertEquals(expectedDelta, summary.topLiftDelta!!, 0.001)
     }
 
     @Test
     fun `a high-rep burnout cannot outrank a reliable top set`() {
-        // 85x16 carries the higher stored e1RM but sits above the 12-rep ceiling, so it must
+        // 85x16 sits above the 12-rep ceiling, so it must
         // neither become the session's top set nor hide the valid 100x5 record.
         val exercise = testExerciseWithSets(
             isPrInSession = true,
             historicalBest1RM = 110.0,
             sets = listOf(
-                testSet(reps = 5, weight = 100.0, estimated1RM = 116.7, setNumber = 1),
-                testSet(reps = 16, weight = 85.0, estimated1RM = 136.0, setNumber = 2)
+                testSet(reps = 5, weight = 100.0, rpe = 10f, setNumber = 1),
+                testSet(reps = 16, weight = 85.0, rpe = 10f, setNumber = 2)
             )
         )
 
@@ -316,8 +317,9 @@ class AnalyticsCalculatorTest {
             nowMillis = System.currentTimeMillis()
         )
 
+        val expectedDelta = OneRMCalculator.estimate1RM(100.0, 5, 10f) - 110.0
         assertEquals("Bench Press", summary.topLiftName)
-        assertEquals(6.7, summary.topLiftDelta!!, 0.001)
+        assertEquals(expectedDelta, summary.topLiftDelta!!, 0.001)
         assertEquals(1, summary.prsBroken)
     }
 
@@ -327,13 +329,13 @@ class AnalyticsCalculatorTest {
             exerciseId = 1L,
             templateName = "Squat",
             historicalBest1RM = 100.0,
-            sets = listOf(testSet(reps = 5, weight = 90.0, estimated1RM = 90.0)) // -10
+            sets = listOf(testSet(reps = 1, weight = 90.0, rpe = 10f)) // -10
         )
         val deadlift = testExerciseWithSets(
             exerciseId = 2L,
             templateName = "Deadlift",
             historicalBest1RM = 100.0,
-            sets = listOf(testSet(reps = 5, weight = 110.0, estimated1RM = 110.0)) // +10
+            sets = listOf(testSet(reps = 1, weight = 110.0, rpe = 10f)) // +10
         )
 
         val summary = AnalyticsCalculator.calculateSessionSummary(
@@ -352,13 +354,13 @@ class AnalyticsCalculatorTest {
             exerciseId = 1L,
             templateName = "Squat",
             historicalBest1RM = 100.0,
-            sets = listOf(testSet(reps = 5, weight = 95.0, estimated1RM = 95.0)) // -5
+            sets = listOf(testSet(reps = 1, weight = 95.0, rpe = 10f)) // -5
         )
         val deadlift = testExerciseWithSets(
             exerciseId = 2L,
             templateName = "Deadlift",
             historicalBest1RM = 100.0,
-            sets = listOf(testSet(reps = 5, weight = 80.0, estimated1RM = 80.0)) // -20, worst
+            sets = listOf(testSet(reps = 1, weight = 80.0, rpe = 10f)) // -20, worst
         )
 
         val summary = AnalyticsCalculator.calculateSessionSummary(
@@ -376,7 +378,7 @@ class AnalyticsCalculatorTest {
         val exercise = testExerciseWithSets(
             templateName = "Overhead Press",
             historicalBest1RM = 100.0,
-            sets = listOf(testSet(reps = 5, weight = 100.0, estimated1RM = 100.0))
+            sets = listOf(testSet(reps = 1, weight = 100.0, rpe = 10f))
         )
 
         val summary = AnalyticsCalculator.calculateSessionSummary(
@@ -394,7 +396,7 @@ class AnalyticsCalculatorTest {
         val exercise = testExerciseWithSets(
             exerciseId = 42L,
             isPrInSession = false, // no all-time PR flagged...
-            sets = listOf(testSet(reps = 5, weight = 100.0, estimated1RM = 100.0))
+            sets = listOf(testSet(reps = 1, weight = 100.0, rpe = 10f))
         )
 
         val summary = AnalyticsCalculator.calculateSessionSummary(
@@ -415,7 +417,7 @@ class AnalyticsCalculatorTest {
         val exercise = testExerciseWithSets(
             exerciseId = 42L,
             isPrInSession = false,
-            sets = listOf(testSet(reps = 5, weight = 100.0, estimated1RM = 100.0 + 1e-12))
+            sets = listOf(testSet(reps = 1, weight = 100.0 + 1e-12, rpe = 10f))
         )
 
         val summary = AnalyticsCalculator.calculateSessionSummary(
@@ -686,5 +688,60 @@ class AnalyticsCalculatorTest {
         assertEquals(6.667, summary.densityDeltaKgPerMin!!, 0.01)
         assertEquals(50, summary.densityDeltaPercent)
     }
-}
 
+    @Test
+    fun `a small non-negative delta within float precision is selected as top lift`() {
+        val exercise = testExerciseWithSets(
+            templateName = "Incline Press",
+            historicalBest1RM = 100.0,
+            sets = listOf(testSet(reps = 1, weight = 100.02, rpe = 10f))
+        )
+
+        val summary = AnalyticsCalculator.calculateSessionSummary(
+            exercises = listOf(exercise),
+            startTimeMillis = 0L,
+            nowMillis = System.currentTimeMillis()
+        )
+
+        assertEquals("Incline Press", summary.topLiftName)
+        assertEquals(0.02, summary.topLiftDelta!!, 0.001)
+    }
+
+    @Test
+    fun `warmup sets are excluded from rpe compliance calculation`() {
+        val exercise = testExerciseWithSets(
+            targetRpe = 8.0f,
+            sets = listOf(
+                testSet(reps = 5, weight = 40.0, rpe = 6.0f, setNumber = 1),
+                testSet(reps = 5, weight = 100.0, rpe = 8.0f, setNumber = 2)
+            )
+        )
+
+        val summary = AnalyticsCalculator.calculateSessionSummary(
+            exercises = listOf(exercise),
+            startTimeMillis = 0L,
+            nowMillis = System.currentTimeMillis()
+        )
+
+        assertEquals(100, summary.rpeCompliancePercent)
+    }
+
+    @Test
+    fun `warmup sets are excluded from sessionMaxE1RM calculation`() {
+        val exercise = testExerciseWithSets(
+            historicalBest1RM = 90.0,
+            sets = listOf(
+                testSet(reps = 1, weight = 35.0, rpe = 10f, setNumber = 1),
+                testSet(reps = 1, weight = 100.0, rpe = 10f, setNumber = 2)
+            )
+        )
+
+        val summary = AnalyticsCalculator.calculateSessionSummary(
+            exercises = listOf(exercise),
+            startTimeMillis = 0L,
+            nowMillis = System.currentTimeMillis()
+        )
+
+        assertEquals(10.0, summary.topLiftDelta!!, 0.001)
+    }
+}

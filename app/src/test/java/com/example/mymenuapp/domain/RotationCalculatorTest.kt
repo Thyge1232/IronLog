@@ -7,11 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
-/**
- * The rotation is not stored anywhere — sessions are created one at a time for a chosen date —
- * so everything here rests on inferring the cycle boundary from the order the program's days
- * were actually run in. These pin that inference, including the cases where it gives up.
- */
+/** Pins cycle boundary inference from the order the program days were run in. */
 class RotationCalculatorTest {
 
     private val today: LocalDate = LocalDate.of(2026, 8, 8)
@@ -44,17 +40,6 @@ class RotationCalculatorTest {
     @Test
     fun `no program falls back to a week`() {
         assertEquals(7, RotationCalculator.rotationLength(trainingDays = 0, restDaysPerRotation = -1))
-    }
-
-    // ── target scaling ──────────────────────────────────────────────
-
-    @Test
-    fun `a weekly target scales onto the rotation`() {
-        // 14 sets a week over 8 days is 16 — the number the heatmap must compare against, or a
-        // longer rotation looks like overtraining every time.
-        assertEquals(16, RotationCalculator.scaleWeeklyTarget(weeklyTarget = 14, lengthDays = 8))
-        assertEquals(14, RotationCalculator.scaleWeeklyTarget(weeklyTarget = 14, lengthDays = 7))
-        assertEquals(10, RotationCalculator.scaleWeeklyTarget(weeklyTarget = 14, lengthDays = 5))
     }
 
     // ── boundary inference ──────────────────────────────────────────

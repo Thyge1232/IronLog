@@ -27,8 +27,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -198,7 +200,8 @@ class AnalyticsViewModel @Inject constructor(
     private var pendingKeyLiftSaves = 0
 
     init {
-        loadAvailableExercises()
+        setupExercisesFlow()
+        setupPrHistoryFlow()
         loadPrs()
         setupPrFlow()
         setupExerciseFilterFlow()
@@ -323,30 +326,27 @@ class AnalyticsViewModel @Inject constructor(
                     today()
                 ).first()
                 val sortedWeighIns = weighIns.filter { it.kg > 0f }.sortedBy { it.date }
-                fun findWeight(date: LocalDate): Float? {
-                    sortedWeighIns.firstOrNull { it.date == date }?.let { return it.kg }
-                    val before = sortedWeighIns.lastOrNull { it.date < date }
-                    val after = sortedWeighIns.firstOrNull { it.date > date }
-                    if (before != null && after != null) {
-                        val span = java.time.temporal.ChronoUnit.DAYS.between(before.date, after.date)
-                        if (span in 1L..RelativeStrengthCalculator.MAX_GAP_DAYS) {
-                            val t = java.time.temporal.ChronoUnit.DAYS.between(before.date, date).toFloat() / span.toFloat()
-                            return before.kg + (after.kg - before.kg) * t
-                        }
-                    }
-                    return before?.kg ?: after?.kg
-                }
                 // #86g: PR kræver en målbar base før vinduet; uden den er der intet at slå.
                 val bestBeforeWindow = rawSets
                     .filter { it.date.isBefore(since) && OneRMCalculator.isReliableSet(it.weight, it.reps) }
                     .groupBy { it.exerciseId }
                     .mapValues { (_, sets) ->
-                        sets.maxOf { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
+                        val dayBests = sets.groupBy { it.date }.mapNotNull { (_, sameDay) ->
+                            val dayMax = sameDay.maxOfOrNull { it.weight } ?: 0.0
+                            sameDay.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
+                                .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
+                        }
+                        dayBests.maxOrNull() ?: 0.0
                     }
                 val bestInWindow = scoredSets
                     .groupBy { it.exerciseId }
                     .mapValues { (_, sets) ->
-                        sets.maxOf { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
+                        val dayBests = sets.groupBy { it.date }.mapNotNull { (_, sameDay) ->
+                            val dayMax = sameDay.maxOfOrNull { it.weight } ?: 0.0
+                            sameDay.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
+                                .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
+                        }
+                        dayBests.maxOrNull() ?: 0.0
                     }
                 val names = if (targetIds.isNotEmpty()) {
                     exerciseRepository.getExercisesByIds(targetIds).associateBy { it.id }
@@ -360,14 +360,17 @@ class AnalyticsViewModel @Inject constructor(
                         .groupBy { it.date }
                         .entries
                         .sortedBy { it.key }
-                        .map { (date, sets) ->
-                            date to sets.maxOf {
+                        .mapNotNull { (date, sets) ->
+                            val dayMax = sets.maxOfOrNull { it.weight } ?: 0.0
+                            val nonWarmups = sets.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
+                            if (nonWarmups.isEmpty()) null
+                            else date to nonWarmups.maxOf {
                                 OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe).toFloat()
                             }
                         }
                     val daily = dailyWithDates.map { it.second }
                     val relativeDaily = if (sortedWeighIns.isEmpty()) emptyList() else dailyWithDates.mapNotNull { (date, e1rm) ->
-                        findWeight(date)?.let { bw -> (e1rm / bw) }
+                        PrCalculator.resolveBodyweightOn(date, sortedWeighIns)?.toFloat()?.let { bw -> (e1rm / bw) }
                     }
                     KeyLiftRow(
                         exerciseId = id,
@@ -415,13 +418,51 @@ class AnalyticsViewModel @Inject constructor(
         val activeIds: Set<Long>
     )
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun setupExercisesFlow() {
+        exerciseRepository.allExercisesWithPerformance
+            .onEach { libraryWithMeta ->
+                try {
+                    val usedIds = analyticsRepository.getAllUsedExerciseIds().toSet()
+                    val used = if (usedIds.isEmpty()) emptyList()
+                    else exerciseRepository.getExercisesByIds(usedIds)
+                    val library = libraryWithMeta.map { it.exercise }.filter { !it.isDeleted }
+
+                    _allExercises.value = (used + library).distinctBy { it.id }.map { ex ->
+                        ExerciseOption(
+                            id = ex.id, name = ex.name, equipment = ex.equipment?.name, brand = ex.brand,
+                            hasHistory = ex.id in usedIds
+                        )
+                    }.sortedBy { it.name }
+                    _uiState.update { it.copy(loadFailed = false, hasHistory = usedIds.isNotEmpty()) }
+                    clearLoadingWhenStatsEmitted()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e("Analytics", "Failed to load exercises", e)
+                    _uiState.update { it.copy(loadFailed = true, isLoading = false) }
+                }
+            }
+            .flowOn(ioDispatcher)
+            .launchIn(viewModelScope)
+    }
+
+    private fun setupPrHistoryFlow() {
+        loggingRepository.getAllCompletedWorkouts()
+            .drop(1)
+            .onEach {
+                loadPrs()
+            }
+            .flowOn(ioDispatcher)
+            .launchIn(viewModelScope)
+    }
+
     private fun loadAvailableExercises() {
         viewModelScope.launch {
             try {
                 val usedIds = analyticsRepository.getAllUsedExerciseIds().toSet()
                 val used = if (usedIds.isEmpty()) emptyList()
                 else exerciseRepository.getExercisesByIds(usedIds)
-                // The picker offers the whole library; logged lifts sort first (UX-005b).
                 val library = exerciseRepository.getAllExercisesWithPerformance()
                     .map { it.exercise }
                     .filter { !it.isDeleted }
@@ -434,6 +475,8 @@ class AnalyticsViewModel @Inject constructor(
                 }.sortedBy { it.name }
                 _uiState.update { it.copy(loadFailed = false, hasHistory = usedIds.isNotEmpty()) }
                 clearLoadingWhenStatsEmitted()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("Analytics", "Failed to load exercises", e)
                 _uiState.update { it.copy(loadFailed = true, isLoading = false) }
@@ -459,8 +502,6 @@ class AnalyticsViewModel @Inject constructor(
 
     private fun loadPrs() {
         viewModelScope.launch {
-            // A failure here must not take the screen with it: the PR card is the least
-            // important thing on it, and every chart below loads independently.
             val bests = try {
                 analyticsRepository.getSetRowsForPrs()
             } catch (e: CancellationException) {
@@ -469,8 +510,16 @@ class AnalyticsViewModel @Inject constructor(
                 Log.e("Analytics", "Failed to load PRs", e)
                 emptyList()
             }
+            val weighIns = try {
+                analyticsRepository.getBodyweightInRange(LocalDate.MIN, today()).first()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Analytics", "Failed to load weigh-ins for PRs", e)
+                emptyList()
+            }
             _prHistory.value = withContext(defaultDispatcher) {
-                PrHistory(sets = bests, prs = PrCalculator.findPrs(bests))
+                PrHistory(sets = bests, prs = PrCalculator.findPrs(bests, weighIns))
             }
         }
     }
@@ -569,6 +618,10 @@ class AnalyticsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 userPreferencesRepository.savePinnedKeyLiftIds(updated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Analytics", "Failed to save pinned key lift ids", e)
             } finally {
                 pendingKeyLiftSaves--
             }
@@ -596,18 +649,29 @@ class AnalyticsViewModel @Inject constructor(
     // paint yesterday's value onto today.
     private fun resolveBodyweight(date: LocalDate) {
         viewModelScope.launch(ioDispatcher) {
-            val existing = analyticsRepository.getBodyweightOn(date)
-            val latest = analyticsRepository.getLatestWeighIn(today())?.kg?.toDouble()
-            _uiState.update { state ->
-                val sheet = state.bodyweightSheet
-                if (sheet == null || sheet.date != date) state
-                else state.copy(
-                    bodyweightSheet = sheet.copy(
-                        existingKg = existing,
-                        latestKg = latest,
-                        isResolving = false
+            try {
+                val existing = analyticsRepository.getBodyweightOn(date)
+                val latest = analyticsRepository.getLatestWeighIn(today())?.kg?.toDouble()
+                _uiState.update { state ->
+                    val sheet = state.bodyweightSheet
+                    if (sheet == null || sheet.date != date) state
+                    else state.copy(
+                        bodyweightSheet = sheet.copy(
+                            existingKg = existing,
+                            latestKg = latest,
+                            isResolving = false
+                        )
                     )
-                )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Analytics", "Failed to resolve bodyweight", e)
+                _uiState.update { state ->
+                    val sheet = state.bodyweightSheet
+                    if (sheet == null || sheet.date != date) state
+                    else state.copy(bodyweightSheet = sheet.copy(isResolving = false))
+                }
             }
         }
     }
@@ -620,12 +684,18 @@ class AnalyticsViewModel @Inject constructor(
         val sheet = _uiState.value.bodyweightSheet ?: return
         if (sheet.isResolving || sheet.date.isAfter(today())) return
         viewModelScope.launch(ioDispatcher) {
-            analyticsRepository.logBodyweight(sheet.date, weightKg)
-            _uiState.update {
-                it.copy(
-                    bodyweightSheet = null,
-                    bodyweightConfirmation = bodyweightConfirmationText(sheet.date, it.today, weightKg)
-                )
+            try {
+                analyticsRepository.logBodyweight(sheet.date, weightKg)
+                _uiState.update {
+                    it.copy(
+                        bodyweightSheet = null,
+                        bodyweightConfirmation = bodyweightConfirmationText(sheet.date, it.today, weightKg)
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("Analytics", "Failed to log bodyweight", e)
             }
         }
     }

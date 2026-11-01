@@ -8,9 +8,13 @@ object ActualRepPrCalculator {
     fun calculate(sets: List<RawPrSet>): ActualRepPr? {
         val reliable = sets.filter { OneRMCalculator.isReliableSet(it.weight, it.reps) }
         if (reliable.isEmpty()) return null
-        // Warm-ups first: a light single must not outrank the working sets (R5:LOGIC-015).
-        val heaviest = reliable.maxOf { it.weight }
-        val validSets = reliable.filterNot { HardSetConstants.isWarmup(it.weight, heaviest) }
+        val dayMaxByDate = reliable.groupBy { it.exerciseId to it.date }
+            .mapValues { (_, daySets) -> daySets.maxOf { it.weight } }
+        val validSets = reliable.filterNot { set ->
+            val dayMax = dayMaxByDate[set.exerciseId to set.date] ?: set.weight
+            HardSetConstants.isWarmup(set.weight, dayMax)
+        }
+        if (validSets.isEmpty()) return null
 
         val minReps = validSets.minOf { it.reps }
         val candidateSets = validSets.filter { it.reps == minReps }

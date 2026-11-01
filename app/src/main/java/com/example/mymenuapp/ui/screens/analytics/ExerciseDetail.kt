@@ -3,6 +3,7 @@ package com.example.mymenuapp.ui.screens.analytics
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.RawPrSet
 import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.OneRMCalculator
 import com.example.mymenuapp.ui.components.formatComputedKg
 import java.time.LocalDate
@@ -39,8 +40,11 @@ internal fun buildExerciseDetail(
         .groupBy { it.date }
         .toSortedMap()
         .values
-        .map { day ->
-            day.maxOf { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe).toFloat() }
+        .mapNotNull { day ->
+            val dayMax = day.maxOfOrNull { it.weight } ?: 0.0
+            day.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
+                .map { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe).toFloat() }
+                .maxOrNull()
         }
     return ExerciseDetailState(
         exerciseId = exerciseId,

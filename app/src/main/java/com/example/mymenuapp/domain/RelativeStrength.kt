@@ -56,7 +56,8 @@ object RelativeStrengthCalculator {
         weighIns: List<BodyweightReading>,
         startDate: LocalDate,
         periodWeeks: Int,
-        today: LocalDate = LocalDate.now(),
+        timeSource: TimeSource? = null,
+        today: LocalDate = timeSource?.today() ?: LocalDate.now(),
         maxGapDays: Long = MAX_GAP_DAYS
     ): RelativeStrengthTrend {
         val isYearly = periodWeeks >= 52
@@ -85,13 +86,15 @@ object RelativeStrengthCalculator {
         if (measured.isEmpty()) return RelativeStrengthTrend()
 
         fun weightOn(date: LocalDate): Weight? {
-            measured.firstOrNull { it.date == date }?.let { return Weight(it.kg, true) }
-            val before = measured.lastOrNull { it.date < date } ?: return null
-            val after = measured.firstOrNull { it.date > date } ?: return null
-            val span = ChronoUnit.DAYS.between(before.date, after.date)
-            if (span <= 0L || span > maxGapDays) return null
-            val t = ChronoUnit.DAYS.between(before.date, date).toFloat() / span.toFloat()
-            return Weight(before.kg + (after.kg - before.kg) * t, false)
+            val exact = measured.firstOrNull { it.date == date }
+            if (exact != null) return Weight(exact.kg, true)
+            val resolved = PrCalculator.resolveBodyweightOn(
+                date = date,
+                sortedMeasured = measured,
+                maxGapDays = maxGapDays,
+                carryForwardDays = 7L
+            ) ?: return null
+            return Weight(resolved.toFloat(), false)
         }
 
         // The window, plus one reading on each side so a session near the edge can still be
