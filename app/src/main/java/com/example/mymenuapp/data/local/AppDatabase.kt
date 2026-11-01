@@ -37,6 +37,7 @@ import com.example.mymenuapp.data.local.migrations.MIGRATION_40_41
 import com.example.mymenuapp.data.local.migrations.MIGRATION_41_42
 import com.example.mymenuapp.data.local.migrations.MIGRATION_42_43
 import com.example.mymenuapp.data.local.migrations.MIGRATION_43_44
+import com.example.mymenuapp.data.local.migrations.MIGRATION_44_45
 import com.example.mymenuapp.data.local.migrations.MIGRATION_7_8
 import com.example.mymenuapp.data.local.migrations.MIGRATION_8_9
 import com.example.mymenuapp.data.local.migrations.MIGRATION_9_10
@@ -60,7 +61,7 @@ import com.example.mymenuapp.data.models.WorkoutDayTemplate
         ExerciseSlot::class,
         MuscleGroupTarget::class,
     ],
-    version = 44,
+    version = 45,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -81,7 +82,7 @@ abstract class AppDatabase : RoomDatabase() {
             MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28,
             MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32,
             MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36,
-            MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44
+            MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45
         )
     }
 }

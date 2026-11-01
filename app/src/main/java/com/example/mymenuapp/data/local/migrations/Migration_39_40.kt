@@ -266,3 +266,9 @@ val MIGRATION_43_44 = object : Migration(43, 44) {
         db.execSQL("ALTER TABLE `exercises` ADD COLUMN `startingWeightKg` REAL NOT NULL DEFAULT 0.0")
     }
 }
+
+val MIGRATION_44_45 = object : Migration(44, 45) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_planned_exercises_workoutId_order` ON `planned_exercises` (`workoutId`, `order`)")
+    }
+}
