@@ -16,7 +16,8 @@ import kotlinx.serialization.Serializable
     tableName = "planned_exercises",
     indices = [
         Index(value = ["workoutId"]),
-        Index(value = ["exerciseId"])
+        Index(value = ["exerciseId"]),
+        Index(value = ["workoutId", "order"])
     ],
     foreignKeys = [
         ForeignKey(

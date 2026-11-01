@@ -11,6 +11,7 @@ import com.example.mymenuapp.data.local.migrations.MIGRATION_28_29
 import com.example.mymenuapp.data.local.migrations.MIGRATION_40_41
 import com.example.mymenuapp.data.local.migrations.MIGRATION_41_42
 import com.example.mymenuapp.data.local.migrations.MIGRATION_42_43
+import com.example.mymenuapp.data.local.migrations.MIGRATION_44_45
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
@@ -28,7 +29,7 @@ class MigrationTest {
 
     private companion object {
         const val TEST_DB = "migration-test"
-        const val CURRENT_VERSION = 44
+        const val CURRENT_VERSION = 45
     }
 
     @get:Rule
@@ -464,6 +465,33 @@ class MigrationTest {
             while (c.moveToNext()) tables += c.getString(0)
         }
         assertTrue("exercise_equivalence survived 42 -> 43", "exercise_equivalence" !in tables)
+        migrated.close()
+    }
+
+    /** 44 -> 45 opretter sammensat indeks (workoutId, order) paa planned_exercises (PERF-04). */
+    @Test
+    fun migratingFrom44To45CreatesWorkoutIdOrderIndexOnPlannedExercises() {
+        helper.createDatabase(TEST_DB, 44).close()
+
+        val migrated = helper.runMigrationsAndValidate(
+            TEST_DB, 45, true, MIGRATION_44_45
+        )
+
+        val indices = mutableSetOf<String>()
+        migrated.query("PRAGMA index_list(`planned_exercises`)").use { c ->
+            val nameIndex = c.getColumnIndexOrThrow("name")
+            while (c.moveToNext()) indices += c.getString(nameIndex)
+        }
+        assertTrue(
+            "index_planned_exercises_workoutId_order missing in 44 -> 45",
+            "index_planned_exercises_workoutId_order" in indices
+        )
+        val indexedCols = mutableListOf<String>()
+        migrated.query("PRAGMA index_info(`index_planned_exercises_workoutId_order`)").use { c ->
+            val nameIndex = c.getColumnIndexOrThrow("name")
+            while (c.moveToNext()) indexedCols += c.getString(nameIndex)
+        }
+        assertEquals(listOf("workoutId", "order"), indexedCols)
         migrated.close()
     }
 
