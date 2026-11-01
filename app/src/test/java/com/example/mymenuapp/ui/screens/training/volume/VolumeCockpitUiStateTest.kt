@@ -62,12 +62,10 @@ class VolumeCockpitUiStateTest {
 
     private class RecordingEditorHost : VolumeCockpitEditorHost {
         val weekIndexes = mutableListOf<Int>()
-        var advanced = 0
 
         override fun setRestDaysPerRotation(days: Int) {}
         override fun requestFocusDay(dayId: Long, slotId: Long) {}
         override fun setProgramWeekIndex(cycleIndex: Int) { weekIndexes += cycleIndex }
-        override fun advanceProgramWeek() { advanced++ }
     }
 
     /** Baseline 10 × ACC u. 3 (×1.40) × 8-dages rotation (1.14) → target 16, bånd 12–20.
@@ -143,57 +141,36 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("(program is at", substring = true).assertExists()
     }
 
-    // ── Periodization-panelet ────────────────────────────────────────────
+    // ── Periodiseringslinjen (#116) ──────────────────────────────────────
 
     @Test
-    fun `the periodization panel is inline when an editor host is present`() {
+    fun `the cycle card shows one week line instead of the periodization panel`() {
         setContent(editorHost = RecordingEditorHost())
-        compose.onNodeWithText("Now: Accumulation, Week 3 of 4").assertExists()
-        compose.onNodeWithText("Advance to week 4").assertExists()
-        compose.onNodeWithContentDescription("Intensification").assertExists()
+        compose.onAllNodesWithText("×1.40 · RPE", substring = true).onFirst().assertExists()
+        compose.onNodeWithText("Now:", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Advance to week", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Intensification").assertDoesNotExist()
+        compose.onNodeWithText("Set as current").assertDoesNotExist()
     }
 
     @Test
-    fun `the periodization panel is absent without an editor host`() {
+    fun `the week line stays without an editor host but cannot write`() {
         setContent(editorHost = null)
-        compose.onNodeWithText("Now: Accumulation, Week 3 of 4").assertDoesNotExist()
-        compose.onNodeWithText("Advance to week 4").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Next week").performClick()
+
+        compose.onAllNodesWithText("· RPE", substring = true).onFirst().assertExists()
+        compose.onNodeWithText("Set as current").assertDoesNotExist()
     }
 
     @Test
-    fun `apply writes the chosen block and week as a cycle index`() {
+    fun `set as current writes the inspected week as a cycle index`() {
         val host = RecordingEditorHost()
-        setContent(editorHost = host)
+        setContent(weekIndex = 2, editorHost = host)
 
-        compose.onNodeWithContentDescription("Intensification").performSemanticsAction(SemanticsActions.OnClick)
-        // Uge 3 findes i begge blokke; INTENSIFICATION uge 3 er cyklusindeks 6 (ACC 0-3, INT 4-6).
-        compose.onNodeWithText("Apply Intensification, week 3").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("Next week").performClick()
+        compose.onNodeWithText("Set as current").performSemanticsAction(SemanticsActions.OnClick)
 
-        assertEquals(listOf(6), host.weekIndexes)
-        assertEquals(0, host.advanced)
-    }
-
-    @Test
-    fun `advance moves the program one week without writing a cycle index`() {
-        val host = RecordingEditorHost()
-        setContent(editorHost = host)
-
-        compose.onNodeWithText("Advance to week 4").performSemanticsAction(SemanticsActions.OnClick)
-
-        assertEquals(1, host.advanced)
-        assertTrue(host.weekIndexes.isEmpty())
-    }
-
-    @Test
-    fun `cancel reverts the panel to advance`() {
-        setContent(editorHost = RecordingEditorHost())
-
-        compose.onNodeWithContentDescription("Previous program week").performSemanticsAction(SemanticsActions.OnClick)
-        compose.onNodeWithText("Apply Accumulation, week 2").assertExists()
-        compose.onNodeWithText("Cancel").performSemanticsAction(SemanticsActions.OnClick)
-
-        compose.onNodeWithText("Advance to week 4").assertExists()
-        compose.onNodeWithText("Cancel").assertDoesNotExist()
+        assertEquals(listOf(3), host.weekIndexes)
     }
 
     // ── Rækkerne ─────────────────────────────────────────────────────────

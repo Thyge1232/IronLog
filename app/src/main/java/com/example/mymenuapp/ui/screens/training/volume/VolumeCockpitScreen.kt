@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,6 +72,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.RotationCalculator
+import com.example.mymenuapp.domain.WeekConfig
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.domain.volume.VolumeCockpitHost
@@ -84,7 +86,8 @@ import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.formatPercent
-import com.example.mymenuapp.ui.screens.training.program.create.PeriodizationPanel
+import com.example.mymenuapp.ui.components.formatRpe
+import com.example.mymenuapp.ui.screens.training.program.create.backoffLabel
 import com.example.mymenuapp.ui.screens.training.program.create.RetryAction
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -358,6 +361,11 @@ private fun CycleBlockCard(
             currentIndex = s.currentIndex,
             onSelect = onSelectWeek
         )
+        CycleWeekLine(
+            selectedIndex = selectedWeek,
+            currentIndex = s.currentIndex,
+            editorHost = editorHost
+        )
         val note = weekCountNote(
             block = s.week.block,
             hasTargets = s.hasTargets,
@@ -372,22 +380,78 @@ private fun CycleBlockCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        val programWeek = s.currentIndex?.let { CyclePlan.cycle[it] }
-        if (editorHost != null && programWeek != null) {
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(Modifier.height(12.dp))
-            PeriodizationPanel(
-                blockType = programWeek.block,
-                weekInBlock = programWeek.weekInBlock,
-                onApply = { block, week ->
-                    CyclePlan.currentWeekIndex(block, week)?.let { editorHost.setProgramWeekIndex(it) }
-                },
-                onAdvance = { editorHost.advanceProgramWeek() },
-                followsBlock = editorHost.blockSyncSummary()
+    }
+}
+
+internal const val SetAsCurrentTag = "cockpit-set-as-current"
+
+/** #116: den valgte uges tal på én linje; programmet skrives kun via "Set as current". */
+@Composable
+internal fun CycleWeekLine(
+    selectedIndex: Int,
+    currentIndex: Int?,
+    editorHost: VolumeCockpitEditorHost?,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    val week = CyclePlan.cycle.getOrNull(selectedIndex) ?: return
+    val followsBlock = editorHost?.blockSyncSummary()
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = SecondaryActionHeight),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = cycleWeekLineText(week.block.weekConfig(week.weekInBlock)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (editorHost != null && currentIndex != null && selectedIndex != currentIndex) {
+                TextButton(
+                    onClick = {
+                        haptic.perform(TouchRole.COMMIT)
+                        editorHost.setProgramWeekIndex(selectedIndex)
+                    },
+                    modifier = Modifier.heightIn(min = SecondaryActionHeight).testTag(SetAsCurrentTag)
+                ) {
+                    Text(
+                        text = "Set as current",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight(650)
+                    )
+                }
+            }
+        }
+        if (followsBlock != null) {
+            Text(
+                text = followsBlockText(followsBlock),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
+}
+
+/** Deload har ingen back-offs; da udelades delen frem for at vise "—". */
+internal fun cycleWeekLineText(config: WeekConfig): String {
+    val base = "×${formatMultiplier(config.volumeMultiplier)} · RPE ${formatRpe(config.baseRpe)}"
+    val backoff = backoffLabel(config)
+    return if (backoff.isBlank() || backoff == "—") base else "$base · $backoff"
+}
+
+internal fun followsBlockText(summary: BlockSyncSummary): String {
+    val names = summary.syncedExerciseNames.filter { it.isNotBlank() }
+    val scope = when {
+        summary.syncedCount <= 0 -> "0 of ${summary.totalCount} exercises on ${summary.dayName}"
+        names.isEmpty() -> "${summary.syncedCount} of ${summary.totalCount} exercises on ${summary.dayName}"
+        else -> "${summary.syncedCount} of ${summary.totalCount} exercises on ${summary.dayName} " +
+            "(${names.joinToString(", ")})"
+    }
+    return "Only Block sync exercises change: $scope. HIT, Straight sets, Manual, Custom and " +
+        "Double progression keep their own scheme."
 }
 
 @Composable

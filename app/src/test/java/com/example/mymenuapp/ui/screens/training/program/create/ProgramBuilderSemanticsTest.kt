@@ -19,6 +19,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.volume.CyclePlan
+import com.example.mymenuapp.ui.screens.training.volume.BlockSyncSummary
+import com.example.mymenuapp.ui.screens.training.volume.CycleWeekLine
+import com.example.mymenuapp.ui.screens.training.volume.SetAsCurrentTag
+import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitEditorHost
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
@@ -412,28 +417,86 @@ class ProgramBuilderSemanticsTest {
         compose.onNodeWithText("Custom RPE").assertExists()
     }
 
-    @Test
-    fun `periodization panel folds the selected week into one line`() {
+    private class RecordingHost(
+        private val summary: BlockSyncSummary? = null
+    ) : VolumeCockpitEditorHost {
+        val weekIndexes = mutableListOf<Int>()
+        override fun setRestDaysPerRotation(days: Int) {}
+        override fun requestFocusDay(dayId: Long, slotId: Long) {}
+        override fun setProgramWeekIndex(cycleIndex: Int) { weekIndexes += cycleIndex }
+        override fun blockSyncSummary(): BlockSyncSummary? = summary
+    }
+
+    private fun showWeekLine(selected: Int, current: Int?, host: VolumeCockpitEditorHost?) {
         compose.setContent {
             IronLogTheme {
-                PeriodizationPanel(
-                    blockType = BlockType.ACCUMULATION,
-                    weekInBlock = 2,
-                    onApply = { _, _ -> },
-                    onAdvance = {}
-                )
+                CycleWeekLine(selectedIndex = selected, currentIndex = current, editorHost = host)
             }
         }
-
-        compose.onAllNodesWithText("Volume target").assertCountEquals(0)
-        compose.onNodeWithText("Now: Accumulation, Week 2 of 4").assertExists()
-        compose.onNodeWithText("×1.25 · RPE 7.5 · 2 × 85%").assertExists()
-        compose.onNodeWithText("Progression is set per exercise", substring = true).assertDoesNotExist()
     }
 
     @Test
-    fun `the periodization chip opens the volume cockpit`() {
-        var opened = 0
+    fun `cycle week line folds the selected week into one line`() {
+        val accWeek2 = CyclePlan.currentWeekIndex(BlockType.ACCUMULATION, 2)!!
+        showWeekLine(selected = accWeek2, current = accWeek2, host = RecordingHost())
+
+        compose.onNodeWithText("×1.25 · RPE 7.5 · 2 × 85%").assertExists()
+        compose.onAllNodesWithText("Volume target").assertCountEquals(0)
+        compose.onNodeWithText("Now:", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag(SetAsCurrentTag).assertDoesNotExist()
+    }
+
+    @Test
+    fun `deload line drops the back-off part instead of showing a dash`() {
+        val deload = CyclePlan.currentWeekIndex(BlockType.DELOAD, 1)!!
+        showWeekLine(selected = deload, current = 0, host = null)
+
+        compose.onNodeWithText("×0.50 · RPE 6.5").assertExists()
+        compose.onNodeWithText("—", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `set as current writes the inspected week when it differs from the program week`() {
+        val host = RecordingHost()
+        val current = CyclePlan.currentWeekIndex(BlockType.ACCUMULATION, 1)!!
+        val selected = CyclePlan.currentWeekIndex(BlockType.INTENSIFICATION, 2)!!
+        showWeekLine(selected = selected, current = current, host = host)
+
+        compose.onNodeWithText("Set as current").performClick()
+
+        assertEquals(listOf(selected), host.weekIndexes)
+    }
+
+    @Test
+    fun `set as current is hidden without a builder host`() {
+        val selected = CyclePlan.currentWeekIndex(BlockType.PEAK, 1)!!
+        showWeekLine(selected = selected, current = 0, host = null)
+
+        compose.onNodeWithText("×", substring = true).assertExists()
+        compose.onNodeWithTag(SetAsCurrentTag).assertDoesNotExist()
+        compose.onNodeWithText("Only Block sync exercises change", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `set as current is hidden when the program has no current week`() {
+        showWeekLine(selected = 3, current = null, host = RecordingHost())
+
+        compose.onNodeWithTag(SetAsCurrentTag).assertDoesNotExist()
+    }
+
+    @Test
+    fun `block sync summary stays under the line with a builder host`() {
+        val host = RecordingHost(BlockSyncSummary(1, 4, "Push", listOf("Bench Press")))
+        showWeekLine(selected = 0, current = 0, host = host)
+
+        compose.onNodeWithText(
+            "Only Block sync exercises change: 1 of 4 exercises on Push (Bench Press).",
+            substring = true
+        ).assertExists()
+    }
+
+    @Test
+    fun `builder header has no periodization chip`() {
         compose.setContent {
             IronLogTheme {
                 ProgramBuilderContent(
@@ -443,13 +506,13 @@ class ProgramBuilderSemanticsTest {
                     jsonParser = Json { ignoreUnknownKeys = true },
                     snackbarHostState = SnackbarHostState(),
                     today = testToday,
-                    actions = ProgramBuilderActions(onOpenVolumeCockpit = { opened++ })
+                    actions = ProgramBuilderActions()
                 )
             }
         }
 
-        compose.onNodeWithTag(PeriodizationChipTag).performClick()
-
-        assertEquals(1, opened)
+        assertTrue(compose.onAllNodesWithText("Programs").fetchSemanticsNodes().isNotEmpty())
+        compose.onNodeWithTag("program-builder-periodization-chip").assertDoesNotExist()
+        compose.onNodeWithText(" · week ", substring = true).assertDoesNotExist()
     }
 }

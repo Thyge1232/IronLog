@@ -1,8 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.volume
 
+import androidx.compose.runtime.Immutable
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
-import com.example.mymenuapp.ui.screens.training.program.create.BlockSyncSummary
 import com.example.mymenuapp.ui.screens.training.program.create.BuilderSnackbar
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,9 +32,6 @@ interface VolumeCockpitEditorHost {
     /** FUS-5: skriveret for (blockType, weekInBlock) via CyclePlan-indeks; CycleStrip er ren inspektion. */
     fun setProgramWeekIndex(cycleIndex: Int) {}
 
-    /** Rykker programmet én uge frem; efter blokkens sidste uge rulles næste blok i gang. */
-    fun advanceProgramWeek() {}
-
     /** Hvor mange af den valgte dags øvelser en blok/uge-skift rammer; null uden builder-dage. */
     fun blockSyncSummary(): BlockSyncSummary? = null
 
@@ -48,3 +45,12 @@ interface VolumeCockpitEditorHost {
     /** Retry på en mislykket gemning; uden implementering er Retry en no-op. */
     fun onSave() {}
 }
+
+/** Antal øvelser på dagens program, der følger blokken; udelades når kalderen ikke har dagene. */
+@Immutable
+data class BlockSyncSummary(
+    val syncedCount: Int,
+    val totalCount: Int,
+    val dayName: String,
+    val syncedExerciseNames: List<String> = emptyList()
+)

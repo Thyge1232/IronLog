@@ -32,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -41,10 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ChevronLeft
-import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
-import com.example.mymenuapp.domain.BlockType
-import com.example.mymenuapp.domain.volume.stripCode
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PlaceholderAlpha
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
@@ -59,8 +55,7 @@ internal fun ProgramBuilderHeader(
     onActivate: () -> Unit,
     onUndo: () -> Unit,
     onNameChange: (String) -> Unit,
-    onNameEditEnd: () -> Unit,
-    onPeriodizationClick: () -> Unit
+    onNameEditEnd: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -140,11 +135,6 @@ internal fun ProgramBuilderHeader(
             onNameChange = onNameChange,
             onNameEditEnd = onNameEditEnd
         )
-        PeriodizationChip(
-            blockType = uiState.blockType,
-            weekInBlock = uiState.weekInBlock,
-            onClick = onPeriodizationClick
-        )
     }
 }
 
@@ -219,48 +209,5 @@ private fun ProgramNameField(
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(top = 4.dp, start = 4.dp)
         )
-    }
-}
-
-internal const val PeriodizationChipTag = "program-builder-periodization-chip"
-
-@Composable
-private fun PeriodizationChip(
-    blockType: BlockType,
-    weekInBlock: Int,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .testTag(PeriodizationChipTag)
-            .heightIn(min = SecondaryActionHeight)
-            .clip(PillShape)
-            .clickable(onClickLabel = "Edit periodization", onClick = onClick)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            modifier = Modifier
-                .heightIn(min = 32.dp)
-                .clip(PillShape)
-                .background(MaterialTheme.colorScheme.secondaryContainer)
-                .padding(start = 12.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = "${blockType.stripCode} · week $weekInBlock/${blockType.maxWeeks}",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                maxLines = 1
-            )
-            Icon(
-                imageVector = Lucide.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(14.dp)
-            )
-        }
     }
 }

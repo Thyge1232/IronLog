@@ -23,17 +23,19 @@ import com.example.mymenuapp.data.local.ProgramDao.ProgramSummary
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
-import com.example.mymenuapp.ui.screens.training.program.create.BlockSyncSummary
 import com.example.mymenuapp.ui.screens.training.program.create.CustomProgressionBottomSheet
 import com.example.mymenuapp.ui.screens.training.program.create.ExerciseSlotDraft
-import com.example.mymenuapp.ui.screens.training.program.create.PeriodizationPanel
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEffect
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListScreen
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListUiState
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListViewModel
+import com.example.mymenuapp.ui.screens.training.volume.BlockSyncSummary
+import com.example.mymenuapp.ui.screens.training.volume.CycleWeekLine
 import com.example.mymenuapp.ui.screens.training.volume.SupplierSetEditorSheet
+import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitEditorHost
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
@@ -155,7 +157,10 @@ class ProgramStatesScreenshotTest {
         )
     )
 
-    private fun periodizationPanel(
+    private val accumulationWeek2 = CyclePlan.currentWeekIndex(BlockType.ACCUMULATION, 2)!!
+
+    private fun periodizationLine(
+        selectedIndex: Int = accumulationWeek2,
         followsBlock: BlockSyncSummary? = null
     ): @Composable () -> Unit = {
         Box(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp)) {
@@ -163,12 +168,14 @@ class ProgramStatesScreenshotTest {
                 title = "Cycle & block",
                 titleStyle = MaterialTheme.typography.titleSmall
             ) {
-                PeriodizationPanel(
-                    blockType = BlockType.ACCUMULATION,
-                    weekInBlock = 2,
-                    onApply = { _, _ -> },
-                    onAdvance = {},
-                    followsBlock = followsBlock
+                CycleWeekLine(
+                    selectedIndex = selectedIndex,
+                    currentIndex = accumulationWeek2,
+                    editorHost = object : VolumeCockpitEditorHost {
+                        override fun setRestDaysPerRotation(days: Int) {}
+                        override fun requestFocusDay(dayId: Long, slotId: Long) {}
+                        override fun blockSyncSummary() = followsBlock
+                    }
                 )
             }
         }
@@ -217,17 +224,15 @@ class ProgramStatesScreenshotTest {
     @Test
     fun `program builder periodization edit`() = captureBoth(
         name = "program-builder-periodization-edit",
-        interact = {
-            compose.onNodeWithContentDescription("Intensification")
-                .performSemanticsAction(SemanticsActions.OnClick)
-        },
-        content = periodizationPanel()
+        content = periodizationLine(
+            selectedIndex = CyclePlan.currentWeekIndex(BlockType.INTENSIFICATION, 1)!!
+        )
     )
 
     @Test
     fun `program builder periodization follows block`() = captureBoth(
         name = "program-builder-periodization-follows-block",
-        content = periodizationPanel(
+        content = periodizationLine(
             followsBlock = BlockSyncSummary(
                 syncedCount = 2,
                 totalCount = 4,
