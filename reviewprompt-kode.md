@@ -14,9 +14,9 @@ Du er et uafhængigt panel af senior Android-ingeniører (Kotlin, Coroutines/Flo
 
 ## 2. Kilder
 
-Repo-rod `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`). Kun:
+Repo-rod `E:/ironlog-redesign/` (gren `redesign`). Kun:
 1. **Produktionskode:** `app/src/main/java/com/example/mymenuapp/` — `data/` (Room: DAO, entities, migrationer, repositories, backup), `domain/` (beregninger, progression, PR, volumen, AI-rapport), `ui/screens/**` (ViewModels, state, caches), `nav/`, `services/` (`WorkoutTimerService`), `di/` (Hilt-moduler, dispatchers, `TimeSource`).
-2. **Tests:** `app/src/test/` (2492 tests i 242 suiter pr. 2026-10-31; 327 Roborazzi-goldens i `app/src/test/screenshots/`) — som evidens for hvad der er beskyttet, og hvad der ikke er. Et golden beviser kun, at en tilstand ser ud som sidst; det tester ikke logikken bag.
+2. **Tests:** `app/src/test/` (2516 tests i 246 suiter pr. 2026-11-01; 327 Roborazzi-goldens i `app/src/test/screenshots/`) — som evidens for hvad der er beskyttet, og hvad der ikke er. Et golden beviser kun, at en tilstand ser ud som sidst; det tester ikke logikken bag.
 3. **Skema:** `app/schemas/` (Room-JSON pr. version, aktuelt `version = 44`) og `app/build.gradle.kts`.
 4. **Kodekort:** `docs/arkitektur/PROJEKTKORT.md` (tilladt; det er et kort, ikke en beslutningslog).
 
@@ -52,7 +52,7 @@ Repo-rod `C:/IronLog/IronLog_REDESIGN/` (gren `redesign`). Kun:
 - Opstart og første skærm: hvad læses fra DB før Today vises?
 
 ### 4.5 Platform, livscyklus og sikkerhed
-- **Procesdød og konfigurationsskift:** overlever indtastning, aktivt sæt og hviletimer, at systemet dræber appen i baggrunden? (`SavedStateHandle` bruges i 9 filer med 97 referencer pr. 2026-10-31; tjek hvilken state der stadig kun lever i hukommelsen.)
+- **Procesdød og konfigurationsskift:** overlever indtastning, aktivt sæt og hviletimer, at systemet dræber appen i baggrunden? (`SavedStateHandle` bruges i 6 filer med 102 referencer pr. 2026-11-01; tjek hvilken state der stadig kun lever i hukommelsen.)
 - **Hviletimer som forgrundstjeneste:** `WorkoutTimerService` (`foregroundServiceType="specialUse"`, `POST_NOTIFICATIONS`) — start/stop-rækkefølge, manglende notifikationstilladelse, Android 14/15-krav, deadline efter genstart.
 - **Data uden for appen:** `android:allowBackup="true"` + `dataExtractionRules`, `FileProvider` til backup-/eksportfiler og AI-eksportens indhold — hvad kan andre apps eller en skybackup læse, og kan en fremmed fil gendannes?
 - **Formatering:** tal og datoer formateret uden eksplicit `Locale` (komma vs. punktum i vægte ændrer både visning, eksport og parsing).
