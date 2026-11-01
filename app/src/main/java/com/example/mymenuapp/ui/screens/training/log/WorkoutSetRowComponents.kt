@@ -73,6 +73,8 @@ import com.example.mymenuapp.ui.theme.SetRowHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 internal val SetLabelColumnWidth = 72.dp
 internal val SetGridGap = 8.dp
@@ -169,7 +171,9 @@ fun UnifiedSetRow(
     setRole: SetRoleLabel? = null
 ) {
     val haptic = LocalHapticFeedback.current
-    val activeInput by activeInputFlow.collectAsStateWithLifecycle()
+    val activeInput by remember(activeInputFlow, set.id) {
+        activeInputFlow.map { it?.takeIf { s -> s.setId == set.id } }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = activeInputFlow.value?.takeIf { it.setId == set.id })
     val weightText = remember(set.weight) { formatWeight(set.weight) }
     val weightTapValue = remember(set.weight, targetWeight, set.isCompleted) {
         weightTapText(set.weight, targetWeight, set.isCompleted)
@@ -431,10 +435,26 @@ fun SwipeAdjustCell(
     onTap: () -> Unit,
     isReadOnly: Boolean = false
 ) {
-    val activeInput by activeInputFlow.collectAsStateWithLifecycle()
-    val isActive = activeInput?.setId == setId && activeInput?.type == adjustType
+    val cellInputState by remember(activeInputFlow, setId, adjustType) {
+        activeInputFlow.map { target ->
+            val isRow = target?.setId == setId
+            val isCell = isRow && target?.type == adjustType
+            CellActiveState(
+                isActiveRow = isRow,
+                isActive = isCell,
+                currentValue = if (isCell) target?.currentValue else null
+            )
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = CellActiveState(
+            isActiveRow = activeInputFlow.value?.setId == setId,
+            isActive = activeInputFlow.value?.setId == setId && activeInputFlow.value?.type == adjustType,
+            currentValue = activeInputFlow.value?.takeIf { it.setId == setId && it.type == adjustType }?.currentValue
+        )
+    )
+    val isActive = cellInputState.isActive
     // Tavlen giver alle tre felter i den redigerede række activeCell-fladen (C1-Set-Weight.dc.html:125).
-    val isActiveRow = activeInput?.setId == setId
+    val isActiveRow = cellInputState.isActiveRow
     val haptic = LocalHapticFeedback.current
     val density = LocalDensity.current
     val dragStepThresholdPx = with(density) { 35.dp.toPx() }
@@ -462,7 +482,7 @@ fun SwipeAdjustCell(
             AdjustType.REPS -> rememberedValue.toInt().toString()
             AdjustType.RPE -> formatRpe(rememberedValue.toFloat())
         }
-        isActive -> activeInput?.currentValue?.ifEmpty { fallbackText } ?: fallbackText
+        isActive -> cellInputState.currentValue?.ifEmpty { fallbackText } ?: fallbackText
         else -> fallbackText
     }
     val effectiveMax = if (adjustType == AdjustType.RPE) 10.0 else maxValue
@@ -621,3 +641,9 @@ internal fun setCellVisual(
     }
     return SetCellVisual(style = style, color = color, container = container)
 }
+
+private data class CellActiveState(
+    val isActiveRow: Boolean,
+    val isActive: Boolean,
+    val currentValue: String?
+)

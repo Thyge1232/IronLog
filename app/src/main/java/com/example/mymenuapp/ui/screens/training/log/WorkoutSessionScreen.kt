@@ -263,7 +263,7 @@ fun WorkoutSessionScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(exercises, key = { it.clientId }) { item ->
+                    items(exercises, key = { it.clientId }, contentType = { "exercise_card" }) { item ->
                         val currentItem = exerciseLookup[item.clientId] ?: item
                         val clientId = currentItem.clientId
                         val exerciseId = currentItem.exercise.id
@@ -338,7 +338,7 @@ fun WorkoutSessionScreen(
                         }
                     }
                     if (pageState.workout == null || !pageState.workout.isCompleted) {
-                        item(key = "add_exercise_button") {
+                        item(key = "add_exercise_button", contentType = "action_button") {
                             ListActionRow(
                                 text = "Add exercise",
                                 icon = Icons.Default.Add,
@@ -347,7 +347,7 @@ fun WorkoutSessionScreen(
                         }
                     }
                     if (!isToday) {
-                        item(key = "jump_to_today_button") {
+                        item(key = "jump_to_today_button", contentType = "action_button") {
                             ListActionRow(
                                 text = "Jump to today",
                                 icon = Icons.Default.Today,
