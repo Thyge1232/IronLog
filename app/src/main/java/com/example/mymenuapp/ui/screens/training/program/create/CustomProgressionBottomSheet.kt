@@ -111,7 +111,7 @@ fun CustomProgressionBottomSheet(
     )
 
 
-    var strategy by rememberSaveable(slot.id, initialJson, stateSaver = RpeAutoSaver) {
+    var strategy by rememberSaveable(slot.uiKey, initialJson, stateSaver = RpeAutoSaver) {
         mutableStateOf(
             if (initialJson.isNullOrEmpty()) {
                 ProgressionStrategy.RpeAuto(
@@ -150,9 +150,14 @@ fun CustomProgressionBottomSheet(
     }
     // P14: veto i confirmValueChange, ikke onDismissRequest — M3 skjuler arket før
     // onDismissRequest kaldes (samme som MuscleTargetEditorSheet).
-    val initialStrategy = remember(slot.id, initialJson) { strategy }
+    val initialStrategyJson = rememberSaveable(slot.uiKey, initialJson) {
+        jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
+    }
+    val currentStrategyJson = remember(strategy) {
+        jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
+    }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
-    val isDirtyNow by rememberUpdatedState(strategy != initialStrategy)
+    val isDirtyNow by rememberUpdatedState(currentStrategyJson != initialStrategyJson)
     val sheetState = rememberModalBottomSheetState(
         // MS-01: opening half height cut the sheet at Backoff Intensity and left APPLY
         // STRATEGY off-screen, so the guard below fired on edits the user could not keep.
@@ -165,7 +170,7 @@ fun CustomProgressionBottomSheet(
         }
     )
     val requestDismiss: () -> Unit = {
-        if (strategy != initialStrategy) showDiscardDialog = true else onDismiss()
+        if (currentStrategyJson != initialStrategyJson) showDiscardDialog = true else onDismiss()
     }
     if (showDiscardDialog) {
         IronLogConfirmDialog(

@@ -28,6 +28,7 @@ import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -35,7 +36,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -165,6 +168,63 @@ class VolumeCockpitViewModelTest {
 
             assertEquals(4, chestPlanned())                   // uge 3: 1 top + 3 back-offs
             assertEquals("week selection is view state, not a program save", 1, inputs.value.weekInBlock)
+        }
+
+    @Test
+    fun `selecting INT week 3, Peak week 1, and Deload converts block-default backoffs to straight sets`() =
+        runTest(testDispatcher) {
+            val inputs = MutableStateFlow(
+                ProgramVolumeInputs(
+                    days = listOf(DayInput(0, "Dag A", 0, false)),
+                    slots = listOf(
+                        SlotInput(
+                            slotId = 1, exerciseId = 1, exerciseName = "Bænk",
+                            primaryMuscles = listOf(MuscleGroup.CHEST),
+                            strategyJson = week1BlockDefaultJson, rpe = "7.0",
+                            declaredSets = 1, dayId = 0, followsWeekConfig = true
+                        )
+                    ),
+                    restDaysPerRotation = -1,
+                    blockType = BlockType.ACCUMULATION,
+                    weekInBlock = 1,
+                    hiddenMuscles = emptySet()
+                )
+            )
+            val v = vm()
+            collect(v, backgroundScope)
+            v.bind(FakeHost(inputs))
+            advanceUntilIdle()
+
+            fun chestPlanned() =
+                v.state.value!!.rows.first { it.muscle == MuscleGroup.CHEST }.planned
+
+            val int3 = CyclePlan.cycle.indexOfFirst {
+                it.block == BlockType.INTENSIFICATION && it.weekInBlock == 3
+            }
+            v.selectWeek(int3)
+            advanceUntilIdle()
+            assertEquals("INT uge 3 must have 3 straight sets", 3, chestPlanned())
+
+            val peak1 = CyclePlan.cycle.indexOfFirst {
+                it.block == BlockType.PEAK && it.weekInBlock == 1
+            }
+            v.selectWeek(peak1)
+            advanceUntilIdle()
+            assertEquals("Peak uge 1 must have 3 straight sets", 3, chestPlanned())
+
+            val peak2 = CyclePlan.cycle.indexOfFirst {
+                it.block == BlockType.PEAK && it.weekInBlock == 2
+            }
+            v.selectWeek(peak2)
+            advanceUntilIdle()
+            assertEquals("Peak uge 2 must have 3 straight sets", 3, chestPlanned())
+
+            val deload = CyclePlan.cycle.indexOfFirst {
+                it.block == BlockType.DELOAD && it.weekInBlock == 1
+            }
+            v.selectWeek(deload)
+            advanceUntilIdle()
+            assertEquals("Deload baseRpe 6.5 counts 0 hard sets", 0, chestPlanned())
         }
 
     // ── T10: expansion ────────────────────────────────────────────────────
@@ -473,4 +533,26 @@ class VolumeCockpitViewModelTest {
         status = status,
         deltaPercent = 0
     )
+
+
+    @Test
+    fun `retryBaselines recovers from an error in targetRepository`() = runTest(testDispatcher) {
+        every { targetsRepository.getAllTargetsFlow() } returns flow {
+            throw RuntimeException("Target repository failed")
+        }
+        val v = vm()
+        collect(v, backgroundScope)
+        v.bind(FakeHost(MutableStateFlow(sampleInputs())))
+        advanceUntilIdle()
+
+        assertTrue(v.state.value!!.hasError)
+
+        every { targetsRepository.getAllTargetsFlow() } returns flowOf(
+            mapOf(MuscleGroup.CHEST to 10, MuscleGroup.BACK to 10)
+        )
+        v.retryBaselines()
+        advanceUntilIdle()
+
+        assertFalse(v.state.value!!.hasError)
+    }
 }

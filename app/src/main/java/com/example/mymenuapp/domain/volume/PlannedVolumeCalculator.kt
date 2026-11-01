@@ -2,6 +2,7 @@ package com.example.mymenuapp.domain.volume
 
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.getDefaultTarget
+import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
@@ -43,9 +44,24 @@ object PlannedVolumeCalculator {
             .filter { slot -> daysById[slot.dayId]?.isRestDay == false }
             .sortedBy { slot -> daysById[slot.dayId]?.orderIndex ?: Int.MAX_VALUE }
             .forEach { slot ->
-                val strategy = parseStrategy(slot.strategyJson)
+                val rawStrategy = parseStrategy(slot.strategyJson)
+                val strategy = rawStrategy
                     ?.let { if (slot.followsWeekConfig) it.applyWeekConfig(weekConfig) else it }
-                val counted = countedSetsFor(slot, strategy)
+                val effectiveSlot = if (slot.followsWeekConfig) {
+                    val effectiveDeclared = when {
+                        ProgressionEngine.producesBackoffs(strategy) ->
+                            ProgressionEngine.topSetCount(strategy, slot.declaredSets)
+                        ProgressionEngine.producesBackoffs(rawStrategy) ->
+                            ProgressionEngine.generatedSetCount(rawStrategy, slot.declaredSets)
+                        slot.declaredSets == 1 ->
+                            1 + BlockType.ACCUMULATION.weekConfig(1).backoffSets
+                        else -> slot.declaredSets
+                    }
+                    slot.copy(declaredSets = effectiveDeclared)
+                } else {
+                    slot
+                }
+                val counted = countedSetsFor(effectiveSlot, strategy)
                 if (counted <= 0) return@forEach
                 val muscles = slot.primaryMuscles.ifEmpty { listOf(MuscleGroup.CORE) }  // D5
                 muscles.forEach { muscle ->

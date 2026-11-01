@@ -35,6 +35,9 @@ object BlockWeekSync {
             ProgressionEngine.producesBackoffs(previous) ->
                 ProgressionEngine.generatedSetCount(previous, currentSets)
 
+            currentSets == 1 ->
+                1 + BlockType.ACCUMULATION.weekConfig(1).backoffSets
+
             else -> currentSets
         }
         return Targets(
