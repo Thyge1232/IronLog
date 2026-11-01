@@ -118,7 +118,8 @@ class VolumeCockpitStatesScreenshotTest {
     fun `all hidden state names hidden muscles and the full baseline count`() {
         setContent(dark = false, host = FakeHost(MutableStateFlow(inputs(allHidden = true))), allHidden = true)
 
-        compose.onNodeWithText("All muscles hidden").assertExists()
+        compose.onNodeWithText("No muscles visible").assertExists()
+        compose.onNodeWithText("Unhide muscles to see your volume ledger").assertExists()
         compose.onNodeWithText("0 of ${MuscleGroup.entries.size} muscles").assertExists()
         compose.onNodeWithText("No volume targets until muscles are added").assertDoesNotExist()
     }

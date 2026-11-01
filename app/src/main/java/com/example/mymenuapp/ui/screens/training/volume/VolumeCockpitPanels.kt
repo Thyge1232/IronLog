@@ -4,23 +4,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -42,19 +35,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.BlockType
-import com.example.mymenuapp.domain.volume.CycleWeek
 import com.example.mymenuapp.domain.volume.Supplier
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSheetFooter
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.theme.IronLogAutoSizeFloorValue
-import com.example.mymenuapp.ui.theme.IronLogHeroValue
-import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import com.example.mymenuapp.ui.theme.signalPalette
 import com.composables.icons.lucide.CircleHelp
 import com.composables.icons.lucide.Dumbbell
 import com.composables.icons.lucide.Lucide
@@ -203,175 +191,14 @@ internal fun SupplierSetEditorSheet(
     }
 }
 
-/** Fase-badgen er information om blokken — ikke et valg. Der findes ingen valgt tilstand,
- *  så den bærer den neutrale flade og det neutrale indhold fra `DESIGN.md`; valgt-fladens
- *  blå `onPrimaryContainer` er forbeholdt en valgt chip (#34). */
-internal data class BlockPhaseBadgeVisual(val container: Color, val content: Color)
-
-@Composable
-internal fun blockPhaseBadgeVisual(): BlockPhaseBadgeVisual = BlockPhaseBadgeVisual(
-    container = MaterialTheme.colorScheme.surfaceContainerHigh,
-    content = MaterialTheme.colorScheme.onSurfaceVariant
-)
-
-@Composable
-private fun BlockPhaseBadge(label: String, modifier: Modifier = Modifier) {
-    val visual = blockPhaseBadgeVisual()
-    Surface(
-        color = visual.container,
-        contentColor = visual.content,
-        shape = RoundedCornerShape(50),
-        modifier = modifier
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-        )
-    }
-}
-
-/** KPI-badgen er kun SUCCESS ved præcis match; enhver afvigelse er NEUTRAL. */
-internal fun kpiDiffRole(diff: Int): SignalRole =
-    if (diff == 0) SignalRole.SUCCESS else SignalRole.NEUTRAL
-
-@Composable
-internal fun KpiDashboard(
-    week: CycleWeek,
-    delta: VolumeCockpitViewModel.DeltaLine?,
-    totalPlanned: Int,
-    totalTargets: Int,
-    hasTargets: Boolean,
-    isFirstWeek: Boolean,
-    modifier: Modifier = Modifier,
-    hasError: Boolean = false
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            shape = MaterialTheme.shapes.large,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = "Planned / target",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (week.block == BlockType.PEAK || week.block == BlockType.DELOAD) {
-                    Spacer(Modifier.height(4.dp))
-                    BlockPhaseBadge(label = if (week.block == BlockType.PEAK) "Taper" else "Deload")
-                }
-                Spacer(Modifier.height(4.dp))
-                if (hasError) {
-                    Text(
-                        text = "—",
-                        style = IronLogHeroValue,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1
-                    )
-                } else if (hasTargets && totalTargets > 0) {
-                    Row(
-                        verticalAlignment = Alignment.Bottom,
-                        modifier = Modifier.semantics(mergeDescendants = true) {
-                            contentDescription = "$totalPlanned of $totalTargets sets"
-                        }
-                    ) {
-                        Text(
-                            text = "$totalPlanned / $totalTargets",
-                            style = IronLogHeroValue,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Visible,
-                            autoSize = TextAutoSize.StepBased(
-                                minFontSize = IronLogAutoSizeFloorValue,
-                                maxFontSize = IronLogHeroValue.fontSize
-                            ),
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "sets",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 4.dp),
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    val diff = totalPlanned - totalTargets
-                    val role = kpiDiffRole(diff)
-                    Surface(
-                        // NEUTRAL-tint = surfaceVariant = kortets fyld i light (1,00:1).
-                        color = if (role == SignalRole.NEUTRAL) MaterialTheme.colorScheme.surfaceContainerHigh else signalPalette(role).tint,
-                        shape = RoundedCornerShape(50)
-                    ) {
-                        Text(
-                            text = kpiTargetDeltaLabel(diff),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = signalPalette(role).onTint,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                    if (!isFirstWeek && delta != null) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = weekOneDeltaLabel(delta.setDelta),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2
-                        )
-                    }
-                } else if (!hasTargets) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "All muscles hidden",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else if (week.block != BlockType.DELOAD) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "No counted sets this week",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                // Deload tæller 0 hårde sæt; forklaringen står i kortet, ikke kun i ledgeren (#76).
-                if (week.block == BlockType.DELOAD && hasTargets) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = DELOAD_NOT_COUNTED,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-    }
-}
-
 internal const val DELOAD_NOT_COUNTED = "Deload week — sets under RPE 7 are not counted"
 
-/** Badgen er planlagt mod target — ikke en uge-til-uge-dom (R4:UX-010). */
-internal fun kpiTargetDeltaLabel(diff: Int): String = when {
-    diff == 0 -> "On target"
-    diff > 0 -> "vs target +$diff"
-    else -> "vs target −${-diff}"
-}
+internal const val NO_COUNTED_SETS = "No counted sets this week"
 
-/** Uge-til-uge-deltaet fra `DeltaLine.setDelta`; week 1-tallet alene var hypotetisk. */
-internal fun weekOneDeltaLabel(setDelta: Int): String = when {
-    setDelta == 0 -> "same as week 1"
-    setDelta > 0 -> "+$setDelta sets vs week 1"
-    else -> "−${-setDelta} sets vs week 1"
+/** Forklaringen bag en uge uden tællede sæt; skjulte muskler forklares af ledgerens tomtilstand. */
+internal fun weekCountNote(block: BlockType, hasTargets: Boolean, countedTargets: Int, hasError: Boolean): String? = when {
+    hasError || !hasTargets -> null
+    block == BlockType.DELOAD -> DELOAD_NOT_COUNTED
+    countedTargets == 0 -> NO_COUNTED_SETS
+    else -> null
 }

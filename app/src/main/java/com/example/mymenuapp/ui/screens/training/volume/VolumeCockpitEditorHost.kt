@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.volume
 
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
+import com.example.mymenuapp.ui.screens.training.program.create.BlockSyncSummary
 import com.example.mymenuapp.ui.screens.training.program.create.BuilderSnackbar
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,12 @@ interface VolumeCockpitEditorHost {
 
     /** FUS-5: skriveret for (blockType, weekInBlock) via CyclePlan-indeks; CycleStrip er ren inspektion. */
     fun setProgramWeekIndex(cycleIndex: Int) {}
+
+    /** Rykker programmet én uge frem; efter blokkens sidste uge rulles næste blok i gang. */
+    fun advanceProgramWeek() {}
+
+    /** Hvor mange af den valgte dags øvelser en blok/uge-skift rammer; null uden builder-dage. */
+    fun blockSyncSummary(): BlockSyncSummary? = null
 
     // #1: Hoisted undo og snackbar-forbindelse til cockpittet
     // [ARCHITECTURE RISK: LOW] Importerer BuilderSnackbar fra program.create for at undgå

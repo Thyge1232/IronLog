@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.volume
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.height
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,7 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-// Skærm-tilstandstests: KPI, delta-pille (#VC-13), rækker, ZERO VOLUME, empty state, supplier-ark.
+// Skærm-tilstandstests: cyklus-kort, periodization-panel, rækker, ZERO VOLUME, empty state, supplier-ark.
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -58,8 +61,13 @@ class VolumeCockpitUiStateTest {
     }
 
     private class RecordingEditorHost : VolumeCockpitEditorHost {
+        val weekIndexes = mutableListOf<Int>()
+        var advanced = 0
+
         override fun setRestDaysPerRotation(days: Int) {}
         override fun requestFocusDay(dayId: Long, slotId: Long) {}
+        override fun setProgramWeekIndex(cycleIndex: Int) { weekIndexes += cycleIndex }
+        override fun advanceProgramWeek() { advanced++ }
     }
 
     /** Baseline 10 × ACC u. 3 (×1.40) × 8-dages rotation (1.14) → target 16, bånd 12–20.
@@ -112,40 +120,80 @@ class VolumeCockpitUiStateTest {
         vm.selectWeek(weekIndex)
     }
 
-    // ── KPI-kortene ──────────────────────────────────────────────────────
+    // ── Cyklus-kortet ────────────────────────────────────────────────────
 
     @Test
-    fun `kpi card shows total targets and no block status card`() {
-        setContent(weekIndex = 0)   // ACC u. 1: uge 1 ER referencen → ingen baseline linje
+    fun `the planned against target card is gone`() {
+        setContent(weekIndex = 0)
         compose.onNodeWithText("Block Status").assertDoesNotExist()
         compose.onNodeWithText("RPE\u00A07").assertDoesNotExist()
-        compose.onNodeWithText("Planned / target").assertIsDisplayed()
-        compose.onNodeWithText("24 / 26").assertIsDisplayed()
-        compose.onAllNodesWithText("sets").onFirst().assertIsDisplayed()
-        compose.onNodeWithText("vs target −2").assertIsDisplayed()
-        // uge 1 er referencen — der er ingen uge-til-uge-linje at vise mod sig selv
-        compose.onNodeWithText("vs week 1", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Planned / target").assertDoesNotExist()
+        compose.onNodeWithText("24 / 26").assertDoesNotExist()
+        compose.onNodeWithText("Cycle & block").assertIsDisplayed()
     }
 
     @Test
-    fun `kpi total targets excludes muscles without planned volume`() {
-        setContent(weekIndex = 0)
-        // BACK har baseline 10 og target 13, men 0 planlagte sæt; kun CHEST og QUADS tæller.
-        compose.onNodeWithText("24 / 26").assertIsDisplayed()
-        compose.onNodeWithText("24 / 39").assertDoesNotExist()
-    }
-
-    @Test
-    fun `selecting another week shows the baseline reference line and updated badge`() {
-        setContent(weekIndex = 0)
-        // uge 1 ER referencen — ingen uge-til-uge-linje før "Next week"-klikket
-        compose.onNodeWithText("vs week 1", substring = true).assertDoesNotExist()
+    fun `selecting another week names the inspected week against the program week`() {
+        setContent(weekIndex = 2)
+        compose.onNodeWithText("Inspecting", substring = true).assertDoesNotExist()
 
         compose.onNodeWithContentDescription("Next week").performClick()
-        // uge 2 (index 1, ×1.25): planned 24 / target 28, delta -4
-        compose.onNodeWithText("24 / 28").assertIsDisplayed()
-        compose.onNodeWithText("vs target −4").assertIsDisplayed()
-        compose.onNodeWithText("+2 sets vs week 1").assertIsDisplayed()
+
+        compose.onNodeWithText("Inspecting", substring = true).assertExists()
+        compose.onNodeWithText("(program is at", substring = true).assertExists()
+    }
+
+    // ── Periodization-panelet ────────────────────────────────────────────
+
+    @Test
+    fun `the periodization panel is inline when an editor host is present`() {
+        setContent(editorHost = RecordingEditorHost())
+        compose.onNodeWithText("Now: Accumulation, Week 3 of 4").assertExists()
+        compose.onNodeWithText("Advance to week 4").assertExists()
+        compose.onNodeWithContentDescription("Intensification").assertExists()
+    }
+
+    @Test
+    fun `the periodization panel is absent without an editor host`() {
+        setContent(editorHost = null)
+        compose.onNodeWithText("Now: Accumulation, Week 3 of 4").assertDoesNotExist()
+        compose.onNodeWithText("Advance to week 4").assertDoesNotExist()
+    }
+
+    @Test
+    fun `apply writes the chosen block and week as a cycle index`() {
+        val host = RecordingEditorHost()
+        setContent(editorHost = host)
+
+        compose.onNodeWithContentDescription("Intensification").performSemanticsAction(SemanticsActions.OnClick)
+        // Uge 3 findes i begge blokke; INTENSIFICATION uge 3 er cyklusindeks 6 (ACC 0-3, INT 4-6).
+        compose.onNodeWithText("Apply Intensification, week 3").performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(listOf(6), host.weekIndexes)
+        assertEquals(0, host.advanced)
+    }
+
+    @Test
+    fun `advance moves the program one week without writing a cycle index`() {
+        val host = RecordingEditorHost()
+        setContent(editorHost = host)
+
+        compose.onNodeWithText("Advance to week 4").performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(1, host.advanced)
+        assertTrue(host.weekIndexes.isEmpty())
+    }
+
+    @Test
+    fun `cancel reverts the panel to advance`() {
+        setContent(editorHost = RecordingEditorHost())
+
+        compose.onNodeWithContentDescription("Previous program week").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText("Apply Accumulation, week 2").assertExists()
+        compose.onNodeWithText("Cancel").performSemanticsAction(SemanticsActions.OnClick)
+
+        compose.onNodeWithText("Advance to week 4").assertExists()
+        compose.onNodeWithText("Cancel").assertDoesNotExist()
     }
 
     // ── Rækkerne ─────────────────────────────────────────────────────────
@@ -202,8 +250,7 @@ class VolumeCockpitUiStateTest {
         // ingen onBack-løbetur gennem builderen.
         compose.onNodeWithText("No muscles visible").assertIsDisplayed()
         compose.onNodeWithText("Unhide muscles to see your volume ledger").assertIsDisplayed()
-        // KPI-kortet viser ingen uforklarlige tal — kun forklaringen.
-        compose.onNodeWithText("All muscles hidden").assertIsDisplayed()
+        compose.onNodeWithText("Planned / target").assertDoesNotExist()
         compose.onNodeWithText("No volume targets until muscles are added").assertDoesNotExist()
         compose.onNodeWithText("0 of ${MuscleGroup.entries.size} muscles").assertExists()
         compose.onAllNodesWithText("Edit baselines")[0].performClick()
@@ -267,26 +314,6 @@ class VolumeCockpitUiStateTest {
         compose.onNodeWithText("Chest").performClick()   // udfold — leverandøren vises kun der
         val supplier = compose.onNodeWithText("Bænkpres").getUnclippedBoundsInRoot()
         assertTrue("leverandør-rækken måler ${supplier.height}", supplier.height.value >= 48f)
-    }
-
-    // ── Delta-badge og baseline-linje ──────────────────────────────────────
-    @Test
-    @Config(qualifiers = "w360dp-h640dp-440dpi", fontScale = 1.3f)
-    fun `the delta badge and baseline line display cleanly when space is tight`() {
-        setContent()
-        compose.onNodeWithText("24 / 32").assertIsDisplayed()
-        compose.onNodeWithText("vs target −8").assertIsDisplayed()
-        compose.onNodeWithText("+6 sets vs week 1").assertIsDisplayed()
-    }
-
-    /** Samme pille ved 393dp: der er plads til den fulde reference, så den forkortes ikke. */
-    @Test
-    @Config(qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)
-    fun `the delta badge and baseline line display cleanly when there is room`() {
-        setContent()
-        compose.onNodeWithText("24 / 32").assertIsDisplayed()
-        compose.onNodeWithText("vs target −8").assertIsDisplayed()
-        compose.onNodeWithText("+6 sets vs week\u00A01").assertIsDisplayed()
     }
 
     // UX-030: baseline er ugentlig, cockpittets target pr. rotation — dialogen navngiver begge.

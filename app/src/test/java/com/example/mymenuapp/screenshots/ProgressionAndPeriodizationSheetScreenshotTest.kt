@@ -1,6 +1,11 @@
 package com.example.mymenuapp.screenshots
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -14,12 +19,13 @@ import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
-import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.screens.training.program.create.BlockDefaultPreview
 import com.example.mymenuapp.ui.screens.training.program.create.BlockSyncSummary
-import com.example.mymenuapp.ui.screens.training.program.create.ProgramPeriodizationSheet
+import com.example.mymenuapp.ui.screens.training.program.create.PeriodizationPanel
 import com.example.mymenuapp.ui.screens.training.program.create.ProgressionStrategySheet
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
@@ -86,24 +92,27 @@ class ProgressionAndPeriodizationSheetScreenshotTest {
 
     @Composable
     private fun PeriodizationSample() {
-        ProgramPeriodizationSheet(
-            current = ProgramPeriodization(
-                programId = 1L,
-                programName = "Push · Pull · Legs",
-                blockType = BlockType.ACCUMULATION,
-                weekInBlock = 2,
-                currentWeek = 2,
-                progressionScheme = ""
-            ),
-            followsBlock = BlockSyncSummary(
-                syncedCount = 1,
-                totalCount = 4,
-                dayName = "Push",
-                syncedExerciseNames = listOf("Bench Press")
-            ),
-            onDismiss = {},
-            onSave = { _, _, _ -> }
-        )
+        Surface(color = MaterialTheme.colorScheme.background) {
+            Box(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp)) {
+                IndustrialSectionCard(
+                    title = "Cycle & block",
+                    titleStyle = MaterialTheme.typography.titleSmall
+                ) {
+                    PeriodizationPanel(
+                        blockType = BlockType.ACCUMULATION,
+                        weekInBlock = 2,
+                        onApply = { _, _ -> },
+                        onAdvance = {},
+                        followsBlock = BlockSyncSummary(
+                            syncedCount = 1,
+                            totalCount = 4,
+                            dayName = "Push",
+                            syncedExerciseNames = listOf("Bench Press")
+                        )
+                    )
+                }
+            }
+        }
     }
 
     private fun showDoubleProgression(dark: Boolean = false) {
