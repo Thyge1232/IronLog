@@ -73,7 +73,6 @@ import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.NumpadConfig
 import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.rememberCollapsingFabExpandedState
-import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitScreen
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitViewModel
 import com.example.mymenuapp.ui.theme.CardHairline
@@ -85,7 +84,6 @@ import com.example.mymenuapp.ui.theme.SecondaryActionHeight
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 import java.time.LocalDate
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -219,7 +217,6 @@ fun ProgramBuilderScreen(
             onCancelRpeCustom = viewModel::cancelRpeCustom,
             onProgramNameChange = viewModel::onProgramNameChange,
             onNameEditEnd = viewModel::onNameEditEnd,
-            onPeriodizationEditClick = viewModel::onPeriodizationEditClick,
             onOpenVolumeCockpit = viewModel::openVolumeCockpit,
             onToggleDayExpanded = viewModel::toggleDayExpanded,
             onUpdateDayName = viewModel::updateDayName,
@@ -245,9 +242,6 @@ fun ProgramBuilderScreen(
             onFetchNextSessionRpe = viewModel::getNextSessionRpeForSlot,
             onActivateProgram = { viewModel.activateProgram(onActivateProgram) },
             onAddDay = viewModel::addDay,
-            onPeriodizationDismiss = viewModel::onPeriodizationDismiss,
-            onUpdatePeriodization = viewModel::updatePeriodization,
-            onAdvancePeriodization = viewModel::advancePeriodization,
             onNumpadInput = viewModel::onNumpadInput,
             onNumpadBackspace = viewModel::onNumpadBackspace,
             onNumpadContextAdd = viewModel::onNumpadContextAdd,
@@ -295,11 +289,6 @@ fun ProgramBuilderContent(
     val listState = rememberLazyListState()
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
-    LaunchedEffect(listState.isScrollInProgress) {
-        if (listState.isScrollInProgress) {
-            actions.onPeriodizationDismiss()
-        }
-    }
     val focusManager = LocalFocusManager.current
 
     val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
@@ -311,19 +300,6 @@ fun ProgramBuilderContent(
     val haptic = LocalHapticFeedback.current
     val selectedDay = uiState.days.firstOrNull { it.id == uiState.expandedDayId }
         ?: uiState.days.firstOrNull()
-    val followsBlock = remember(selectedDay) {
-        selectedDay?.let { day ->
-            val synced = day.exercises.filter {
-                it.progressionPreset == ProgressionPreset.BLOCK_DEFAULT
-            }
-            BlockSyncSummary(
-                syncedCount = synced.size,
-                totalCount = day.exercises.size,
-                dayName = day.name,
-                syncedExerciseNames = synced.map { it.exerciseName }
-            )
-        }
-    }
     val showAddFab = uiState.activeInput == null &&
         selectedDay != null && selectedDay.exercises.isNotEmpty()
     val hasExercises = remember(uiState.days) { uiState.days.any { it.exercises.isNotEmpty() } }
@@ -386,7 +362,7 @@ fun ProgramBuilderContent(
                 onNameEditEnd = actions.onNameEditEnd,
                 onPeriodizationClick = {
                     haptic.perform(TouchRole.TICK)
-                    actions.onPeriodizationEditClick()
+                    actions.onOpenVolumeCockpit()
                 }
             )
         },
@@ -622,24 +598,6 @@ fun ProgramBuilderContent(
                 }
             }
 
-            if (uiState.showPeriodizationSheet) {
-                ProgramPeriodizationSheet(
-                    current = ProgramPeriodization(
-                        programId = uiState.originalProgramId ?: 0L,
-                        programName = uiState.programName,
-                        blockType = uiState.blockType,
-                        weekInBlock = uiState.weekInBlock,
-                        currentWeek = uiState.currentWeek,
-                        progressionScheme = uiState.progressionScheme
-                    ),
-                    onDismiss = { actions.onPeriodizationDismiss() },
-                    onSave = { blockType, scheme, week ->
-                        actions.onUpdatePeriodization(blockType, scheme, week)
-                    },
-                    onAdvance = { actions.onAdvancePeriodization() },
-                    followsBlock = followsBlock
-                )
-            }
             AnimatedVisibility(
                 visible = uiState.activeInput != null,
                 enter = slideInVertically { it },

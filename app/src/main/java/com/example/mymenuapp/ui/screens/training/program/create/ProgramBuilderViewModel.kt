@@ -491,11 +491,10 @@ class ProgramBuilderViewModel @Inject constructor(
         presets.applyPreset(dayId, slotId, preset)
     fun setDoubleProgressionRange(dayId: Long, slotId: Long, minReps: Int, maxReps: Int) =
         presets.setDoubleProgressionRange(dayId, slotId, minReps, maxReps)
-    fun onPeriodizationEditClick() = presets.onPeriodizationEditClick()
-    fun onPeriodizationDismiss() = presets.onPeriodizationDismiss()
     fun updatePeriodization(blockType: BlockType, progressionScheme: String, weekInBlock: Int) =
         presets.updatePeriodization(blockType, progressionScheme, weekInBlock)
     fun advancePeriodization() = presets.advancePeriodization()
+    override fun advanceProgramWeek() = presets.advancePeriodization()
     fun applyCustomStrategy(
         dayId: Long, slotId: Long,
         json: String, rpe: String, reps: String, increment: Float

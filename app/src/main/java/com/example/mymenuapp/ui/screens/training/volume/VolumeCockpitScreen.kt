@@ -84,6 +84,7 @@ import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import com.example.mymenuapp.ui.components.RepeatablePressBox
 import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.formatPercent
+import com.example.mymenuapp.ui.screens.training.program.create.PeriodizationPanel
 import com.example.mymenuapp.ui.screens.training.program.create.RetryAction
 import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
@@ -220,21 +221,6 @@ fun VolumeCockpitScreen(
                 )
             }
 
-            item(key = "zone_kpis") {
-                val totalPlanned = s.rows.sumOf { it.planned }
-                val totalTargets = s.rows.countedTargets()
-                KpiDashboard(
-                    week = s.week,
-                    delta = s.delta,
-                    totalPlanned = totalPlanned,
-                    totalTargets = totalTargets,
-                    hasTargets = s.hasTargets,
-                    isFirstWeek = selectedWeek == 0,
-                    modifier = Modifier.padding(horizontal = ScreenPadding),
-                    hasError = s.hasError
-                )
-            }
-
             item(key = "zone_ledger") {
                 VolumeLedger(
                     s = s,
@@ -343,7 +329,6 @@ private fun CycleBlockCard(
     editorHost: VolumeCockpitEditorHost?,
     onSelectWeek: (Int) -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
     IndustrialSectionCard(
         title = "Cycle & block",
         titleStyle = MaterialTheme.typography.titleSmall,
@@ -373,22 +358,32 @@ private fun CycleBlockCard(
             currentIndex = s.currentIndex,
             onSelect = onSelectWeek
         )
-        if (editorHost != null && s.currentIndex != null && selectedWeek != s.currentIndex) {
+        val note = weekCountNote(
+            block = s.week.block,
+            hasTargets = s.hasTargets,
+            countedTargets = s.rows.countedTargets(),
+            hasError = s.hasError
+        )
+        if (note != null) {
             Spacer(Modifier.height(8.dp))
-            val targetWeek = CyclePlan.cycle[selectedWeek]
             Text(
-                text = "Set ${targetWeek.block.stripCode} · Wk ${targetWeek.weekInBlock} as current",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = SecondaryActionHeight)
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(onClickLabel = "Set ${targetWeek.block.stripCode} week ${targetWeek.weekInBlock} as current") {
-                        haptic.perform(TouchRole.COMMIT)
-                        editorHost.setProgramWeekIndex(selectedWeek)
-                    }
-                    .padding(horizontal = 4.dp, vertical = 8.dp)
+                text = note,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        val programWeek = s.currentIndex?.let { CyclePlan.cycle[it] }
+        if (editorHost != null && programWeek != null) {
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(12.dp))
+            PeriodizationPanel(
+                blockType = programWeek.block,
+                weekInBlock = programWeek.weekInBlock,
+                onApply = { block, week ->
+                    CyclePlan.currentWeekIndex(block, week)?.let { editorHost.setProgramWeekIndex(it) }
+                },
+                onAdvance = { editorHost.advanceProgramWeek() }
             )
         }
     }

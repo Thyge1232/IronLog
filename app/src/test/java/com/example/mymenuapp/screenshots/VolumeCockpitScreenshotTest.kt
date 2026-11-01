@@ -129,13 +129,12 @@ class VolumeCockpitScreenshotTest {
     }
 
     @Test
-    fun `the kpi separates planned from target and names the week delta`() {
+    fun `the cockpit shows the inline periodization panel and no planned against target card`() {
         setContent(dark = false)
         compose.waitForIdle()
 
-        compose.onNodeWithText("Planned / target", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("vs target −4", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("vs week 1", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Now: Accumulation, Week 3 of 4", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Planned / target", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Config(sdk = [34], qualifiers = "w393dp-h873dp-440dpi", fontScale = 1.3f)

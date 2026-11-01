@@ -1,48 +1,34 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CornerSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -53,39 +39,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.Check
-import com.composables.icons.lucide.ChevronLeft
 import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.WeekConfig
-import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.ui.components.IndustrialStepperCard
 import com.example.mymenuapp.ui.components.IronLogBottomSheet
 import com.example.mymenuapp.ui.components.IronLogConfirmDialog
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IronLogSheetHeader
-import com.example.mymenuapp.ui.components.IronLogTertiaryButton
-import com.example.mymenuapp.ui.components.formatMultiplier
 import com.example.mymenuapp.ui.components.formatPercent
-import com.example.mymenuapp.ui.components.formatRpe
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.fmtInc
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
-import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.CardShadowElevation
-import com.example.mymenuapp.ui.theme.ControlBorder
-import com.example.mymenuapp.ui.theme.IronLogCompactShape
 import com.example.mymenuapp.ui.theme.IronLogSheetSubtitle
 import com.example.mymenuapp.ui.theme.SheetContainer
 import com.example.mymenuapp.ui.theme.SheetSectionShape
-import com.example.mymenuapp.ui.theme.SignalRole
-import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import com.example.mymenuapp.ui.theme.signalPalette
-import kotlinx.coroutines.delay
 
 /** Blokuge-data til Block sync-kortet; udelades når kalderen ikke har blokken ved hånden. */
 @Immutable
@@ -369,7 +341,7 @@ private fun Metric(
     }
 }
 
-private fun backoffLabel(config: WeekConfig): String =
+internal fun backoffLabel(config: WeekConfig): String =
     if (config.backoffSets > 0) {
         "${config.backoffSets} × ${formatPercent(config.backoffPercent * 100)}"
     } else {
@@ -510,375 +482,6 @@ private fun FixedSchemeRow(
                 }
             }
             content?.invoke()
-        }
-    }
-}
-
-/** Antal øvelser på dagens program, der følger blokken; udelades når kalderen ikke har dagene. */
-@Immutable
-data class BlockSyncSummary(
-    val syncedCount: Int,
-    val totalCount: Int,
-    val dayName: String,
-    val syncedExerciseNames: List<String> = emptyList()
-)
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ProgramPeriodizationSheet(
-    current: ProgramPeriodization,
-    onDismiss: () -> Unit,
-    onSave: (BlockType, String, Int) -> Unit,
-    onAdvance: () -> Unit = {},
-    followsBlock: BlockSyncSummary? = null
-) {
-    var selectedBlockType by remember(current.blockType, current.weekInBlock) { mutableStateOf(current.blockType) }
-    var week by remember(current.blockType, current.weekInBlock) { mutableIntStateOf(current.weekInBlock) }
-    val haptic = LocalHapticFeedback.current
-    var showClampMessage by remember { mutableStateOf(false) }
-    val changed = selectedBlockType != current.blockType || week != current.weekInBlock
-    IronLogBottomSheet(
-        onDismissRequest = onDismiss,
-        header = {
-            IronLogSheetHeader(
-                onClose = {
-                    haptic.perform(TouchRole.TICK)
-                    onDismiss()
-                },
-                subtitle = listOfNotNull(
-                    current.programName.takeIf { it.isNotBlank() },
-                    "cycle of ${CyclePlan.cycle.size} weeks"
-                ).joinToString(" · "),
-                closeContentDescription = "Close periodization"
-            ) {
-                Text(
-                    "Periodization",
-                    modifier = Modifier.semantics { heading() }
-                )
-            }
-        }
-    ) {
-        val scrollState = rememberScrollState()
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = false)
-                .scrollAwareFadeEdgesVertical(
-                    color = SheetContainer,
-                    canScrollUp = scrollState.canScrollBackward,
-                    canScrollDown = scrollState.canScrollForward
-                )
-                .verticalScroll(scrollState)
-                .padding(top = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            PeriodizationBand(
-                selectedBlock = selectedBlockType,
-                onSelectBlock = { block ->
-                    haptic.perform(TouchRole.TICK)
-                    selectedBlockType = block
-                    // Clamp i samme event, så knap og kort aldrig viser en uge over blokkens max.
-                    if (week > block.maxWeeks) {
-                        week = block.maxWeeks
-                        showClampMessage = true
-                    }
-                }
-            )
-            NowNextCard(
-                current = current,
-                selectedBlockType = selectedBlockType,
-                week = week,
-                changed = changed,
-                onDecreaseWeek = {
-                    haptic.perform(TouchRole.TICK)
-                    week = (week - 1).coerceAtLeast(1)
-                },
-                onIncreaseWeek = {
-                    haptic.perform(TouchRole.TICK)
-                    week = (week + 1).coerceIn(1, selectedBlockType.maxWeeks)
-                }
-            )
-            AnimatedVisibility(
-                visible = showClampMessage,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                Text(
-                    "Week adjusted to ${selectedBlockType.maxWeeks} (max for ${selectedBlockType.displayName})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = signalPalette(SignalRole.WARNING).onTint,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
-            }
-            LaunchedEffect(showClampMessage) {
-                if (showClampMessage) {
-                    delay(3000)
-                    showClampMessage = false
-                }
-            }
-            if (followsBlock != null) {
-                Text(
-                    text = followsBlockText(followsBlock),
-                    style = IronLogSheetSubtitle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Text(
-                "Progression is set per exercise, on its Progression row.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                IronLogPrimaryButton(
-                    text = if (changed) "Apply ${selectedBlockType.displayName}, week $week" else advanceLabel(current),
-                    onClick = {
-                        haptic.perform(TouchRole.COMMIT)
-                        if (changed) {
-                            onSave(selectedBlockType, current.progressionScheme, week)
-                        } else {
-                            onAdvance()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = SheetSectionShape
-                )
-                if (changed) {
-                    IronLogTertiaryButton(
-                        text = "Cancel changes",
-                        onClick = {
-                            haptic.perform(TouchRole.TICK)
-                            selectedBlockType = current.blockType
-                            week = current.weekInBlock
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = SheetSectionShape,
-                        border = BorderStroke(1.dp, ControlBorder),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color.Transparent,
-                            contentColor = TextBlue
-                        )
-                    )
-                }
-            }
-            Spacer(Modifier.height(4.dp))
-        }
-    }
-}
-
-private fun followsBlockText(summary: BlockSyncSummary): String {
-    val names = summary.syncedExerciseNames.filter { it.isNotBlank() }
-    val scope = when {
-        summary.syncedCount <= 0 -> "0 of ${summary.totalCount} exercises on ${summary.dayName}"
-        names.isEmpty() -> "${summary.syncedCount} of ${summary.totalCount} exercises on ${summary.dayName}"
-        else -> "${summary.syncedCount} of ${summary.totalCount} exercises on ${summary.dayName} " +
-            "(${names.joinToString(", ")})"
-    }
-    return "Only Block sync exercises change: $scope. HIT, Straight sets, Manual, Custom and " +
-        "Double progression keep their own scheme."
-}
-
-@Composable
-private fun PeriodizationBand(
-    selectedBlock: BlockType,
-    onSelectBlock: (BlockType) -> Unit
-) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        CyclePlan.BLOCK_ORDER.forEachIndexed { index, block ->
-            val active = block == selectedBlock
-            val shape = bandSegmentShape(index, CyclePlan.BLOCK_ORDER.size)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .clip(shape)
-                    .selectable(
-                        selected = active,
-                        role = Role.RadioButton,
-                        onClick = { onSelectBlock(block) }
-                    )
-                    .semantics { contentDescription = block.displayName }
-                    .background(if (active) colors.secondaryContainer else Color.Transparent)
-                    .then(if (active) Modifier else Modifier.border(1.dp, colors.outline, shape)),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    if (active) {
-                        Icon(
-                            imageVector = Lucide.Check,
-                            contentDescription = null,
-                            tint = colors.onSecondaryContainer,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                    Text(
-                        text = block.bandLabel(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (active) colors.onSecondaryContainer else colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-    }
-}
-
-// C1-Sheet-Periodization: pille-ender 24dp (halv højde) på striben, indersider 6dp.
-private val BandEdgeCorner = CornerSize(24.dp)
-
-private fun bandSegmentShape(index: Int, count: Int): RoundedCornerShape = when (index) {
-    0 -> RoundedCornerShape(
-        topStart = BandEdgeCorner,
-        topEnd = IronLogCompactShape.topEnd,
-        bottomEnd = IronLogCompactShape.bottomEnd,
-        bottomStart = BandEdgeCorner
-    )
-    count - 1 -> RoundedCornerShape(
-        topStart = IronLogCompactShape.topStart,
-        topEnd = BandEdgeCorner,
-        bottomEnd = BandEdgeCorner,
-        bottomStart = IronLogCompactShape.bottomStart
-    )
-    else -> IronLogCompactShape
-}
-
-private fun BlockType.bandLabel(): String = when (this) {
-    BlockType.ACCUMULATION -> "Accum."
-    BlockType.INTENSIFICATION -> "Intens."
-    BlockType.PEAK -> "Peak"
-    BlockType.DELOAD -> "Deload"
-}
-
-@Composable
-private fun NowNextCard(
-    current: ProgramPeriodization,
-    selectedBlockType: BlockType,
-    week: Int,
-    changed: Boolean,
-    onDecreaseWeek: () -> Unit,
-    onIncreaseWeek: () -> Unit
-) {
-    val selectedPeriodization = current.copy(blockType = selectedBlockType, weekInBlock = week)
-    val next = selectedPeriodization.nextBlockType.weekConfig(selectedPeriodization.nextWeekInBlock)
-    val prefix = if (changed) "Set to" else "Now"
-    val label = "$prefix: ${selectedBlockType.displayName}, Week $week of ${selectedBlockType.maxWeeks}"
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PeriodizationDetail(
-            label = label,
-            config = selectedBlockType.weekConfig(week),
-            week = week,
-            maxWeeks = selectedBlockType.maxWeeks,
-            onDecreaseWeek = onDecreaseWeek,
-            onIncreaseWeek = onIncreaseWeek
-        )
-        Text(
-            text = "Next: ${selectedPeriodization.nextBlockType.displayName}, " +
-                "Week ${selectedPeriodization.nextWeekInBlock} of ${selectedPeriodization.nextBlockType.maxWeeks} · " +
-                "×${formatMultiplier(next.volumeMultiplier)} · RPE ${formatRpe(next.baseRpe)} · " +
-                backoffLabel(next),
-            style = IronLogSheetSubtitle,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
-    }
-}
-
-@Composable
-private fun PeriodizationDetail(
-    label: String,
-    config: WeekConfig,
-    week: Int,
-    maxWeeks: Int,
-    onDecreaseWeek: () -> Unit,
-    onIncreaseWeek: () -> Unit
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = SheetSectionShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        shadowElevation = CardShadowElevation
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    IconButton(
-                        onClick = onDecreaseWeek,
-                        enabled = week > 1,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Lucide.ChevronLeft,
-                            contentDescription = "Previous week",
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onIncreaseWeek,
-                        enabled = week < maxWeeks,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Lucide.ChevronRight,
-                            contentDescription = "Next week",
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-            }
-            val valueStyle = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight(650))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Metric(
-                    label = "Volume target",
-                    value = "×${formatMultiplier(config.volumeMultiplier)}",
-                    valueStyle = valueStyle,
-                    modifier = Modifier.weight(1f)
-                )
-                Metric(
-                    label = "Top-set RPE",
-                    value = formatRpe(config.baseRpe),
-                    valueStyle = valueStyle,
-                    modifier = Modifier.weight(1f)
-                )
-                Metric(
-                    label = "Back-offs",
-                    value = backoffLabel(config),
-                    valueStyle = valueStyle,
-                    modifier = Modifier.weight(1f)
-                )
-            }
         }
     }
 }

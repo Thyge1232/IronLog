@@ -93,14 +93,6 @@ internal class ProgramBuilderPresets(
         }
     }
 
-    fun onPeriodizationEditClick() {
-        uiState.update { it.copy(showPeriodizationSheet = true) }
-    }
-
-    fun onPeriodizationDismiss() {
-        uiState.update { it.copy(showPeriodizationSheet = false) }
-    }
-
     fun updatePeriodization(
         blockType: BlockType,
         progressionScheme: String,
@@ -149,7 +141,6 @@ internal class ProgramBuilderPresets(
             state.copy(
                 blockType = blockType,
                 progressionScheme = progressionScheme,
-                showPeriodizationSheet = false,
                 isDirty = true,
                 days = updatedDays,
                 weekInBlock = safeWeekInBlock,

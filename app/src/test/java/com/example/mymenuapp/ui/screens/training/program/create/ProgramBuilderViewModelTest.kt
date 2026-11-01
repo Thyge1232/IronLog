@@ -304,6 +304,29 @@ class ProgramBuilderViewModelTest {
         assertEquals(2, viewModel.uiState.value.currentWeek)
     }
 
+    @Test
+    fun `setting the program week by cycle index keeps the scheme and the macro week`() {
+        viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 1)
+
+        viewModel.setProgramWeekIndex(CyclePlan.currentWeekIndex(BlockType.INTENSIFICATION, 2)!!)
+
+        assertEquals(BlockType.INTENSIFICATION, viewModel.uiState.value.blockType)
+        assertEquals(2, viewModel.uiState.value.weekInBlock)
+        assertEquals("RPE-based", viewModel.uiState.value.progressionScheme)
+        assertEquals(1, viewModel.uiState.value.currentWeek)
+    }
+
+    @Test
+    fun `advanceProgramWeek advances like the post-session advance`() {
+        viewModel.updatePeriodization(BlockType.ACCUMULATION, "RPE-based", weekInBlock = 4)
+
+        viewModel.advanceProgramWeek()
+
+        assertEquals(BlockType.INTENSIFICATION, viewModel.uiState.value.blockType)
+        assertEquals(1, viewModel.uiState.value.weekInBlock)
+        assertEquals(2, viewModel.uiState.value.currentWeek)
+    }
+
     // ── the Sets column follows the strategy that owns it ───────────
 
     private fun addBlockDefaultExercise(): Long {

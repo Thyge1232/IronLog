@@ -19,7 +19,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
-import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
 import com.example.mymenuapp.ui.theme.IronLogTheme
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.serialization.json.Json
@@ -414,26 +413,43 @@ class ProgramBuilderSemanticsTest {
     }
 
     @Test
-    fun `periodization sheet folds the next week into one line`() {
+    fun `periodization panel folds the selected week into one line`() {
         compose.setContent {
             IronLogTheme {
-                ProgramPeriodizationSheet(
-                    current = ProgramPeriodization(
-                        programId = 1L,
-                        programName = "A1 Test Program",
-                        blockType = BlockType.ACCUMULATION,
-                        weekInBlock = 2,
-                        currentWeek = 2,
-                        progressionScheme = "RPE-based"
-                    ),
-                    onDismiss = {},
-                    onSave = { _, _, _ -> }
+                PeriodizationPanel(
+                    blockType = BlockType.ACCUMULATION,
+                    weekInBlock = 2,
+                    onApply = { _, _ -> },
+                    onAdvance = {}
                 )
             }
         }
 
-        compose.onAllNodesWithText("Volume target").assertCountEquals(1)
-        compose.onNodeWithText("Next: Accumulation, Week 3 of 4", substring = true).assertExists()
-        compose.onNodeWithText("×1.40 · RPE 7.5 · 3 × 85%", substring = true).assertExists()
+        compose.onAllNodesWithText("Volume target").assertCountEquals(0)
+        compose.onNodeWithText("Now: Accumulation, Week 2 of 4").assertExists()
+        compose.onNodeWithText("×1.25 · RPE 7.5 · 2 × 85%").assertExists()
+        compose.onNodeWithText("Progression is set per exercise", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the periodization chip opens the volume cockpit`() {
+        var opened = 0
+        compose.setContent {
+            IronLogTheme {
+                ProgramBuilderContent(
+                    uiState = testState,
+                    canUndo = false,
+                    deleteConfirmDayId = null,
+                    jsonParser = Json { ignoreUnknownKeys = true },
+                    snackbarHostState = SnackbarHostState(),
+                    today = testToday,
+                    actions = ProgramBuilderActions(onOpenVolumeCockpit = { opened++ })
+                )
+            }
+        }
+
+        compose.onNodeWithTag(PeriodizationChipTag).performClick()
+
+        assertEquals(1, opened)
     }
 }

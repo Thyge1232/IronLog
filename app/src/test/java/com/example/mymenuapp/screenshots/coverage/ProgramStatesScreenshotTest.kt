@@ -1,17 +1,19 @@
 package com.example.mymenuapp.screenshots.coverage
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
@@ -22,17 +24,17 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.volume.Supplier
-import com.example.mymenuapp.ui.screens.training.log.ProgramPeriodization
-import com.example.mymenuapp.ui.screens.training.program.create.BlockSyncSummary
+import com.example.mymenuapp.ui.components.IndustrialSectionCard
 import com.example.mymenuapp.ui.screens.training.program.create.CustomProgressionBottomSheet
 import com.example.mymenuapp.ui.screens.training.program.create.ExerciseSlotDraft
-import com.example.mymenuapp.ui.screens.training.program.create.ProgramPeriodizationSheet
+import com.example.mymenuapp.ui.screens.training.program.create.PeriodizationPanel
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListEffect
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListScreen
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListUiState
 import com.example.mymenuapp.ui.screens.training.program.create.TrainingProgramListViewModel
 import com.example.mymenuapp.ui.screens.training.volume.SupplierSetEditorSheet
 import com.example.mymenuapp.ui.theme.IronLogTheme
+import com.example.mymenuapp.ui.theme.ScreenPadding
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import io.mockk.every
@@ -89,15 +91,6 @@ class ProgramStatesScreenshotTest {
             exerciseCount = 30,
             lastTrainedDate = screenDate.minusDays(3)
         )
-    )
-
-    private val periodization = ProgramPeriodization(
-        programId = 1L,
-        programName = "Push · Pull · Legs",
-        blockType = BlockType.ACCUMULATION,
-        weekInBlock = 2,
-        currentWeek = 2,
-        progressionScheme = "RPE-based"
     )
 
     private val customSlot = ExerciseSlotDraft(
@@ -161,15 +154,20 @@ class ProgramStatesScreenshotTest {
         )
     )
 
-    private fun periodizationSheet(
-        followsBlock: BlockSyncSummary? = null
-    ): @Composable () -> Unit = {
-        ProgramPeriodizationSheet(
-            current = periodization,
-            onDismiss = {},
-            onSave = { _, _, _ -> },
-            followsBlock = followsBlock
-        )
+    private fun periodizationPanel(): @Composable () -> Unit = {
+        Box(modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 16.dp)) {
+            IndustrialSectionCard(
+                title = "Cycle & block",
+                titleStyle = MaterialTheme.typography.titleSmall
+            ) {
+                PeriodizationPanel(
+                    blockType = BlockType.ACCUMULATION,
+                    weekInBlock = 2,
+                    onApply = { _, _ -> },
+                    onAdvance = {}
+                )
+            }
+        }
     }
 
     /** Reps = 12 er den bredeste værdi, der skal kunne læses i værdiboksen ved 2,0. */
@@ -219,20 +217,7 @@ class ProgramStatesScreenshotTest {
             compose.onNodeWithContentDescription("Intensification")
                 .performSemanticsAction(SemanticsActions.OnClick)
         },
-        content = periodizationSheet()
-    )
-
-    @Test
-    fun `program builder periodization follows block`() = captureBoth(
-        name = "program-builder-periodization-follows-block",
-        content = periodizationSheet(
-            followsBlock = BlockSyncSummary(
-                syncedCount = 2,
-                totalCount = 4,
-                dayName = "Push A",
-                syncedExerciseNames = listOf("Bench Press", "Overhead Press")
-            )
-        )
+        content = periodizationPanel()
     )
 
     @Test

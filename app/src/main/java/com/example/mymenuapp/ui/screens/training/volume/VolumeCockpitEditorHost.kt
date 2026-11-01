@@ -31,6 +31,9 @@ interface VolumeCockpitEditorHost {
     /** FUS-5: skriveret for (blockType, weekInBlock) via CyclePlan-indeks; CycleStrip er ren inspektion. */
     fun setProgramWeekIndex(cycleIndex: Int) {}
 
+    /** Rykker programmet én uge frem; efter blokkens sidste uge rulles næste blok i gang. */
+    fun advanceProgramWeek() {}
+
     // #1: Hoisted undo og snackbar-forbindelse til cockpittet
     // [ARCHITECTURE RISK: LOW] Importerer BuilderSnackbar fra program.create for at undgå
     // at skulle opdatere ProgramBuilderViewModel.kt. Bør refaktoreres til en fælles pakke senere.

@@ -83,21 +83,20 @@ class ProgramBuilderAdvanceDialogTest {
     }
 
     @Test
-    fun `selecting block segment clamps week and applies changes on save`() {
+    fun `selecting block segment clamps week and applies changes on apply`() {
         var savedBlockType: BlockType? = null
-        var savedScheme: String? = null
         var savedWeek: Int? = null
 
         compose.setContent {
             IronLogTheme {
-                ProgramPeriodizationSheet(
-                    current = weekOne.copy(weekInBlock = 4),
-                    onDismiss = {},
-                    onSave = { block, scheme, week ->
+                PeriodizationPanel(
+                    blockType = BlockType.ACCUMULATION,
+                    weekInBlock = 4,
+                    onApply = { block, week ->
                         savedBlockType = block
-                        savedScheme = scheme
                         savedWeek = week
-                    }
+                    },
+                    onAdvance = {}
                 )
             }
         }
@@ -111,7 +110,6 @@ class ProgramBuilderAdvanceDialogTest {
         applyButton.performSemanticsAction(SemanticsActions.OnClick)
 
         assertEquals(BlockType.INTENSIFICATION, savedBlockType)
-        assertEquals(weekOne.progressionScheme, savedScheme)
         assertEquals(expectedWeek, savedWeek)
     }
 
@@ -119,26 +117,27 @@ class ProgramBuilderAdvanceDialogTest {
     fun `adjusting week switches action to apply and cancel reverts to advance`() {
         compose.setContent {
             IronLogTheme {
-                ProgramPeriodizationSheet(
-                    current = weekOne,
-                    onDismiss = {},
-                    onSave = { _, _, _ -> }
+                PeriodizationPanel(
+                    blockType = BlockType.ACCUMULATION,
+                    weekInBlock = 1,
+                    onApply = { _, _ -> },
+                    onAdvance = {}
                 )
             }
         }
 
         compose.onNodeWithText(advanceLabel(weekOne)).assertExists()
 
-        compose.onNodeWithContentDescription("Next week")
+        compose.onNodeWithContentDescription("Next program week")
             .performSemanticsAction(SemanticsActions.OnClick)
 
         compose.onNodeWithText("Apply Accumulation, week 2").assertExists()
 
-        compose.onNodeWithText("Cancel changes")
+        compose.onNodeWithText("Cancel")
             .performSemanticsAction(SemanticsActions.OnClick)
 
         compose.onNodeWithText(advanceLabel(weekOne)).assertExists()
-        compose.onNodeWithText("Cancel changes").assertDoesNotExist()
+        compose.onNodeWithText("Cancel").assertDoesNotExist()
     }
 
     @Test
@@ -154,14 +153,14 @@ class ProgramBuilderAdvanceDialogTest {
     }
 
     @Test
-    fun `advance button in the periodization sheet advances at once without a confirmation`() {
+    fun `advance button in the periodization panel advances at once without a confirmation`() {
         var advanced = 0
         compose.setContent {
             IronLogTheme {
-                ProgramPeriodizationSheet(
-                    current = weekOne,
-                    onDismiss = {},
-                    onSave = { _, _, _ -> },
+                PeriodizationPanel(
+                    blockType = BlockType.ACCUMULATION,
+                    weekInBlock = 1,
+                    onApply = { _, _ -> },
                     onAdvance = { advanced++ }
                 )
             }
