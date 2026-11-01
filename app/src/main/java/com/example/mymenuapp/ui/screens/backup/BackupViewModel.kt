@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.backup
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.repository.BackupRepository
@@ -137,6 +138,16 @@ class BackupViewModel @Inject constructor(
         runCatching {
             context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
         }.getOrNull()?.takeIf { it > 0L }
+    }
+
+    // SAF exposes the picked file's real name through DISPLAY_NAME; off Main on ioDispatcher.
+    suspend fun pickedFileName(uri: Uri): String = withContext(ioDispatcher) {
+        runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        }.getOrNull()
+            ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+            ?: uri.toString()
     }
 
     private fun refreshPreRestoreCopies() {

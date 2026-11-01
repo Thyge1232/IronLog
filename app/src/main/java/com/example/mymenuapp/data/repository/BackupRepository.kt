@@ -7,6 +7,7 @@ import com.example.mymenuapp.data.backup.BackupPayload
 import com.example.mymenuapp.data.backup.withZeroIdsNormalized
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.TimerManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -38,15 +39,36 @@ class BackupTooNewException(val fileDbVersion: Int, val appDbVersion: Int) :
 data class PreRestoreCopy(val fileName: String, val exportedAtMillis: Long)
 
 @Singleton
-class BackupRepository @Inject constructor(
-    @ApplicationContext private val context: Context,
+class BackupRepository private constructor(
+    private val context: Context,
     private val db: AppDatabase,
     private val userPrefsRepository: UserPreferencesRepository,
     private val timeSource: TimeSource,
-    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
+    private val ioDispatcher: CoroutineDispatcher,
+    private val json: Json,
+    private val timerManager: TimerManager?,
 ) {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        db: AppDatabase,
+        userPrefsRepository: UserPreferencesRepository,
+        timeSource: TimeSource,
+        @Named("io_dispatcher") ioDispatcher: CoroutineDispatcher,
+        @Named("ironlog_json") json: Json,
+        timerManager: TimerManager,
+    ) : this(context, db, userPrefsRepository, timeSource, ioDispatcher, json, timerManager as TimerManager?)
+
+    internal constructor(
+        context: Context,
+        db: AppDatabase,
+        userPrefsRepository: UserPreferencesRepository,
+        timeSource: TimeSource,
+        ioDispatcher: CoroutineDispatcher,
+        json: Json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true },
+        timerManager: TimerManager? = null,
+    ) : this(context, db, userPrefsRepository, timeSource, ioDispatcher, json, timerManager)
     private val backupDao by lazy { db.backupDao() }
-    private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
 
     private val currentDbVersion: Int get() = db.openHelper.readableDatabase.version
 
@@ -192,7 +214,11 @@ class BackupRepository @Inject constructor(
         val temp = File(dir, "${target.name}.tmp")
         try {
             temp.writeText(text, Charsets.UTF_8)
-            if (!temp.renameTo(target) && (!target.delete() || !temp.renameTo(target))) {
+            val moved = temp.renameTo(target) || (target.delete() && temp.renameTo(target)) || runCatching {
+                temp.copyTo(target, overwrite = true)
+                true
+            }.getOrDefault(false)
+            if (!moved) {
                 error("Cannot move the pre-restore copy into place")
             }
         } finally {
@@ -221,8 +247,8 @@ class BackupRepository @Inject constructor(
         removePrefix(PRE_RESTORE_PREFIX).removeSuffix(".json").toLongOrNull() ?: 0L
 
     private suspend fun restore(payload: BackupPayload) {
-        // AC8: a row with id 0 cannot survive a Room insert; normalized before anything is cleared.
-        val p = payload.withZeroIdsNormalized()
+        timerManager?.stopTimer()
+        val p = payload
 
         db.withTransaction {
             // Checks are postponed to the explicit foreign_key_check below, before commit.

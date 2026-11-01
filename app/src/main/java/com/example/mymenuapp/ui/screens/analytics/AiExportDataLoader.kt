@@ -15,6 +15,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.HardSetConstants
+import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.domain.ProgressionStrategyParser
@@ -63,9 +64,8 @@ internal class AiExportDataLoader(
     private val targetRepository: MuscleGroupTargetRepository,
     private val ioDispatcher: CoroutineDispatcher,
     private val defaultDispatcher: CoroutineDispatcher,
+    private val json: Json = defaultIronLogJson,
 ) {
-
-    private val jsonParser = Json { ignoreUnknownKeys = true }
 
     suspend fun load(
         range: Pair<LocalDate, LocalDate>,
@@ -300,9 +300,11 @@ internal class AiExportDataLoader(
 
         // The newest completed plan for this day, i.e. the row Today starts from. A lookup by day
         // id, not a date window: a six-month break must not erase the target the app will serve.
-        val lastPlannedByExercise = withContext(ioDispatcher) {
+        val lastCompletedExercises = withContext(ioDispatcher) {
             loggingRepository.getLastCompletedExercisesForDay(day.day.id)
-        }.associateBy { it.exerciseId }
+        }
+        val completedByExercise = lastCompletedExercises.groupBy { it.exerciseId }
+        val slotsByExercise = day.slots.sortedBy { it.orderIndex }.groupBy { it.exerciseId }
 
         // The lookup only holds exercises that were logged in the window. A slot the lifter has
         // not trained recently would otherwise print as "Exercise 41".
@@ -315,16 +317,25 @@ internal class AiExportDataLoader(
         return AiReportEngine.NextSession(
             dayName = day.day.name,
             slots = day.slots.sortedBy { it.orderIndex }.map { slot ->
+                val occIndex = slotsByExercise[slot.exerciseId]?.indexOf(slot) ?: 0
+                val planned = completedByExercise[slot.exerciseId]?.getOrNull(occIndex)
+                val preset = ProgressionPreset.fromStored(slot.progressionPreset)
+                val parsed = ProgressionStrategyParser.parseOrNull(slot.progressionStrategyJson, json)
+                val effectiveStrategy = (parsed as? ProgressionStrategy.RpeAuto)
+                    ?.let { adjustStrategyForBlock(it, periodization, preset) }
+                    ?: parsed
                 AiReportEngine.NextSessionSlot(
                     exerciseName = names[slot.exerciseId]?.displayName()
                         ?: "Exercise ${slot.exerciseId}",
-                    targetDisplay = resolveNextSessionTarget(
-                        slot = slot,
-                        planned = lastPlannedByExercise[slot.exerciseId],
-                        periodization = periodization,
-                        jsonParser = jsonParser
+                    targetDisplay = buildTargetDisplay(
+                        nextWeight = planned?.nextSessionTargetWeight,
+                        nextReps = planned?.nextSessionTargetReps,
+                        nextRpe = planned?.nextSessionTargetRpe,
+                        prescribedWeight = slot.targetWeight,
+                        strategy = effectiveStrategy,
+                        periodization = periodization
                     ),
-                    sets = slot.targetSets,
+                    sets = ProgressionEngine.generatedSetCount(effectiveStrategy, slot.targetSets),
                     progressionStrategyJson = slot.progressionStrategyJson,
                     progressionPreset = slot.progressionPreset
                 )
@@ -405,10 +416,10 @@ internal class AiExportDataLoader(
         windowStart: LocalDate,
     ): RotationSlicer? {
         val programId = program?.id ?: return null
-        val days = withContext(ioDispatcher) {
-            trainingProgramRepository.getWorkoutDaysForProgram(programId).first()
+        val daysWithSlots = withContext(ioDispatcher) {
+            trainingProgramRepository.getDaysWithSlotsForProgram(programId).first()
         }
-        val trainingDays = days.count { !it.isRestDay }
+        val trainingDays = daysWithSlots.count { !it.day.isRestDay && it.slots.isNotEmpty() }
         if (trainingDays <= 0) return null
 
         val sessions = withContext(ioDispatcher) {
@@ -420,7 +431,7 @@ internal class AiExportDataLoader(
         }
         if (sessions.isEmpty()) return null
 
-        val restDaysInList = days.count { it.isRestDay }
+        val restDaysInList = daysWithSlots.count { it.day.isRestDay }
         val probe = RotationCalculator.windowContaining(
             sessions = sessions,
             trainingDays = trainingDays,
@@ -468,6 +479,3 @@ internal fun resolveNextSessionTarget(
         periodization = periodization
     )
 }
-
-internal fun parseRpeAuto(json: String?, jsonParser: Json): ProgressionStrategy.RpeAuto? =
-    ProgressionStrategyParser.parseOrNull(json, jsonParser) as? ProgressionStrategy.RpeAuto

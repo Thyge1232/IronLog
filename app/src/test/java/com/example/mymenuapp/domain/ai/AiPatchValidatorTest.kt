@@ -710,6 +710,27 @@ class AiPatchValidatorTest {
         assertTrue(result.unresolvableErrors.single().contains("changes nothing"))
     }
 
+    @Test
+    fun `an adjust target with all target fields null is explicitly rejected`() {
+        val patchRaw = AiPatchRaw(
+            actions = listOf(
+                AiActionRaw(
+                    type = "ADJUST_TARGET",
+                    exercise = "Bench Press",
+                    day = "Day 1 - Upper",
+                    targetWeightKg = null,
+                    targetReps = null,
+                    targetRpe = null
+                )
+            )
+        )
+
+        val result = AiPatchValidator.validate(patchRaw, context)
+
+        assertEquals(0, result.actions.size)
+        assertTrue(result.unresolvableErrors.single().contains("specifies no targets"))
+    }
+
     // R8:LOGIC-021
     @Test
     fun `a set adjustment that changes nothing is rejected`() {

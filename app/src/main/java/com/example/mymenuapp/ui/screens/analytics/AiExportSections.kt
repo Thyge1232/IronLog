@@ -1,9 +1,11 @@
 package com.example.mymenuapp.ui.screens.analytics
 
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.PersistableBundle
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -363,7 +365,12 @@ internal fun PeriodPresetsRow(
 
 internal fun copyPromptToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("IronLog AI Prompt", text))
+    val clip = ClipData.newPlainText("IronLog AI Prompt", text).apply {
+        description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+        }
+    }
+    clipboard.setPrimaryClip(clip)
 }
 
 internal fun openExternalApp(context: Context, packageName: String, fallbackUrl: String) {

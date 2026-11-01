@@ -15,7 +15,6 @@ import java.time.LocalDate
 import kotlinx.serialization.Serializable
 
 sealed class ExportEvent {
-    data class SharePrompt(val prompt: String) : ExportEvent()
     data class CopyAndOpenChatGpt(val prompt: String) : ExportEvent()
     data class CopyAndOpenGemini(val prompt: String) : ExportEvent()
     data class ShowInfo(val message: String) : ExportEvent()

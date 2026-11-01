@@ -16,6 +16,7 @@ import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.TimeSource
+import com.example.mymenuapp.domain.TimerManager
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -49,6 +50,7 @@ class BackupRepositoryTest {
     private val db = mockk<AppDatabase>(relaxed = true)
     private val backupDao = mockk<BackupDao>(relaxed = true)
     private val userPrefsRepository = mockk<UserPreferencesRepository>()
+    private val timerManager = mockk<TimerManager>(relaxed = true)
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var repository: BackupRepository
 
@@ -73,7 +75,7 @@ class BackupRepositoryTest {
         coEvery { db.withTransaction<Any?>(any()) } coAnswers {
             secondArg<suspend () -> Any?>().invoke()
         }
-        repository = BackupRepository(context, db, userPrefsRepository, timeSource, testDispatcher)
+        repository = BackupRepository(context, db, userPrefsRepository, timeSource, testDispatcher, timerManager = timerManager)
     }
 
     @After
@@ -616,5 +618,16 @@ class BackupRepositoryTest {
 
         assertRejectedAsNoData(result)
         assertDatabaseUntouched()
+    }
+
+    @Test
+    fun `restoring a backup stops active timer`() = runTest {
+        writePreRestoreFile("pre-restore-1000.json", validPayloadJson())
+        coEvery { userPrefsRepository.importSnapshot(any()) } just Runs
+        now = 2_000L
+
+        repository.importPreRestoreCopy("pre-restore-1000.json")
+
+        coVerify { timerManager.stopTimer() }
     }
 }

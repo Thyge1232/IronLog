@@ -15,8 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.ChipColors
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -42,7 +40,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.ui.theme.ChipMinHeight
 import com.example.mymenuapp.ui.theme.SecondaryActionHeight
-import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
 
@@ -122,14 +119,6 @@ internal fun IronLogFilterChip(
 }
 
 @Composable
-internal fun ironLogAssistChipColors(): ChipColors =
-    AssistChipDefaults.assistChipColors(
-        containerColor = MaterialTheme.colorScheme.primaryContainer,
-        labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        trailingIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer
-    )
-
-@Composable
 internal fun IronLogRemovableChip(
     label: String,
     onRemove: () -> Unit,
@@ -191,15 +180,6 @@ internal fun IronLogRemovableChip(
         } else null
     )
 }
-
-@Composable
-internal fun ironLogAssistChipOutlineColors(): ChipColors =
-    AssistChipDefaults.assistChipColors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        labelColor = TextBlue,
-        leadingIconContentColor = TextBlue,
-        trailingIconContentColor = TextBlue
-    )
 
 /** Lige brede periodechips i én række; uden flueben, som klippede "12W" ved stor skrift. */
 @Composable
