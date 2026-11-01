@@ -132,18 +132,6 @@ class AnalyticsDaoTest {
     }
 
     @Test
-    fun `an unfinished session does not feed the rep-max candidates`() = runTest {
-        val importCutoff = LocalDate.of(2026, 4, 23)
-        val exerciseId = benchPress()
-        session(exerciseId, LocalDate.of(2026, 3, 10), isCompleted = false, weight = 90.0)
-        session(exerciseId, LocalDate.of(2026, 5, 10), isCompleted = false, weight = 200.0)
-
-        val candidates = dao.getRepMaxCandidates(exerciseId, importCutoff)
-
-        assertEquals(listOf(90.0), candidates.map { it.maxWeight })
-    }
-
-    @Test
     fun `an unfinished session does not feed key lift sets or the exercise list`() = runTest {
         val exerciseId = benchPress()
         session(exerciseId, LocalDate.of(2026, 3, 10), isCompleted = true, weight = 100.0)

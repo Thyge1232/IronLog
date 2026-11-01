@@ -8,17 +8,17 @@ Kun aktuelle måltal (loft: **50 linjer**, maks. 5 nyeste rækker). Opdateres i 
 
 | Dato | Antal | Suites | Kommando | Ændret af |
 |---|---|---|---|---|
+| 2026-11-01 (K4 + IMPL + #120 high-rep dæmpning) | **2545** | 244 | `testDebugUnitTest assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; alle 81 rækker fra `review-kode-4.md` + `implementation_log.md` (10 spor flettet) + high-rep dæmpning `> 10` effektive reps i `OneRMCalculator`; Room 44→45; 0 røde goldens |
 | 2026-11-01 (#116 peri-slim) | **2516** | 246 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; merge `5372048a`; periodisering som én linje + Set as current, builder-chip fjernet; goldens 31 ændrede (`docs/redesign/golden-manifest-2026-11-01-peri-slim.json`) |
 | 2026-11-01 (peri-cockpit: periodisering inline i cockpit) | **2519** | 246 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; merge `83b66a0e`, KpiDashboard fjernet, PeriodizationPanel inline; goldens 21 ændrede (`docs/redesign/golden-manifest-2026-11-01-peri.json`) |
 | 2026-10-31 (#110–#115 motion-runde + logo) | **2518** | 247 | `recordRoborazziDebug` → `assembleDebug verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; sparkline pr. side, dagvælger FlowRow, Best this period, 7 motion-spor, timer-notifikation med chronometer, nyt app-ikon; goldens 42 ændrede (`docs/redesign/golden-manifest-2026-10-31-motion.json`) |
 | 2026-10-31 (R7+R8+K3 + telefontilpasninger #107) | **2492** | 242 | `recordRoborazziDebug` → `testDebugUnitTest verifyDesign printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; alle 186 rækker fra R7+R8+K3 + #107 (glidende DateStrip, Machine `startingWeightKg`, skiver ≤ 20 kg, `FOREARMS` fjernet, MoreVert-editor-genvej, slet planlagte pas); Room 41→44; 327 goldens (manifest `docs/redesign/golden-manifest-2026-10-31-r78.json`) |
-| 2026-10-29 (R5+R6 telefonfund) | **2283** | 224 | `recordRoborazziDebug` → `testDebugUnitTest assembleDebug verifyDesign verifyRoborazziDebug printTestCount` | Orkestratoren; `failures=0 errors=0 skipped=1`; T-01..T-06 fra telefontesten (#99), T-01 genmålt 24/24 på telefonen; + 2 full-prompt-tavler; goldens 22 ændrede (`docs/arkiv/2026-10-31/golden-manifest-2026-10-29-r56-tel.json`) |
 
 Historiske rækker: `docs/arkiv/2026-08-09/baseline-historik.md` (2026-10-17: 1051 / 105, frisk baseline).
 
 ## 2. Room-skema (`AppDatabase.kt`)
 
-- **Aktuel version:** **`version = 44`** (`exportSchema = true`, skema-JSON i `app/schemas/`). Ingen `fallbackToDestructiveMigration`.
+- **Aktuel version:** **`version = 45`** (`exportSchema = true`, skema-JSON i `app/schemas/`). Ingen `fallbackToDestructiveMigration`.
 
 ## 3. Kendte golden-afvigelser (redesign)
 

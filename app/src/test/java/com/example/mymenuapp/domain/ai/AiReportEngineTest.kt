@@ -353,8 +353,8 @@ class AiReportEngineTest {
         val lines = prompt.lineSequence().toList()
         val benchLine = lines.firstOrNull { it.startsWith("- Bench Press") }
         org.junit.Assert.assertNotNull("Bench Press must be logged", benchLine)
-        assertTrue("only the 120 kg working set is listed", benchLine!!.contains("120.0 kg × 5"))
-        assertFalse("the 40 kg warmup set is excluded", benchLine.contains("40.0 kg"))
+        assertTrue("only the 120 kg working set is listed", benchLine!!.contains("120 kg × 5"))
+        assertFalse("the 40 kg warmup set is excluded", benchLine.contains("40 kg"))
     }
 
     @Test

@@ -222,7 +222,7 @@ class LoggingRepository @Inject constructor(
             val existing = workoutDao.getWorkoutByDate(targetDate)
             // A day holding only a weigh-in has no exercises: it is not a session to protect.
             val weighInOnly = existing != null && !existing.isCompleted &&
-                existing.dayType == "REST" &&
+                (existing.dayType == "REST" || existing.dayType == null) &&
                 workoutDao.getExercisesForWorkoutDirect(existing.id).isEmpty()
             if (existing != null && !forceOverwrite && !weighInOnly) {
                 return@withTransaction CopyWorkoutResult.Conflict(existing.id)
@@ -460,7 +460,7 @@ class LoggingRepository @Inject constructor(
                 val existingWorkout = workoutDao.getWorkoutByDate(date)
                 // A day holding only a weigh-in has no exercises: it is not a session to protect.
                 val weighInOnly = existingWorkout != null && !existingWorkout.isCompleted &&
-                    existingWorkout.dayType == "REST" &&
+                    (existingWorkout.dayType == "REST" || existingWorkout.dayType == null) &&
                     workoutDao.getExercisesForWorkoutDirect(existingWorkout.id).isEmpty()
                 if (existingWorkout != null) {
                     if (!forceOverwrite && !weighInOnly) return@withTransaction CreateSessionResult.Conflict(

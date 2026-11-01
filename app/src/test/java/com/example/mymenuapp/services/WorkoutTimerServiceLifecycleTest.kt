@@ -193,6 +193,10 @@ class WorkoutTimerServiceLifecycleTest {
 
     @Test
     fun `collector path without beep ducks audio for full window and releases focus without tone`() {
+        WorkoutTimerService::class.java.superclass
+            .getDeclaredField("injected")
+            .apply { isAccessible = true }
+            .setBoolean(service, true)
         service.onCreate()
         timerManager.startTimer(1)
         clock.nowMs = 1_000L

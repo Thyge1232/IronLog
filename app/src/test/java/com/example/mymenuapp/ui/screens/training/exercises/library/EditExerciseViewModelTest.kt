@@ -690,6 +690,11 @@ class EditExerciseViewModelTest {
     // R7:LOGIC-011
     @Test
     fun `update existing writes to the row the dialog named`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } returns Exercise(
+            id = 5L,
+            name = "Squat",
+            primaryMuscles = listOf(MuscleGroup.QUADS)
+        )
         coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns listOf(
             ExerciseWithMeta(
                 exercise = Exercise(
@@ -718,7 +723,7 @@ class EditExerciseViewModelTest {
 
     // DATA-08 / IMPL-07
     @Test
-    fun `update existing on built-in duplicate preserves isCustom false`() = runTest(testDispatcher) {
+    fun `update existing on built-in duplicate preserves isCustom false`() {
         val captured = slot<Exercise>()
         coEvery { exerciseRepository.insertOrUpdateExercise(capture(captured)) } returns 5L
         coEvery { exerciseRepository.getExerciseById(5L) } returns Exercise(

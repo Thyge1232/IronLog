@@ -712,7 +712,7 @@ class AnalyticsCalculatorTest {
         val exercise = testExerciseWithSets(
             targetRpe = 8.0f,
             sets = listOf(
-                testSet(reps = 5, weight = 40.0, rpe = 6.0f, setNumber = 1),
+                testSet(reps = 5, weight = 35.0, rpe = 6.0f, setNumber = 1),
                 testSet(reps = 5, weight = 100.0, rpe = 8.0f, setNumber = 2)
             )
         )

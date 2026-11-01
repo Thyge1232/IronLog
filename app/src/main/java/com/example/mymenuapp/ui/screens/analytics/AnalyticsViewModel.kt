@@ -54,7 +54,7 @@ import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import javax.inject.Named
-import kotlin.coroutines.cancellation.CancellationException
+
 
 
 enum class ChartPeriod(val weeks: Int, val label: String) {

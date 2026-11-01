@@ -31,8 +31,13 @@ import kotlin.math.roundToInt
 
 @Singleton
 class AiReportEngine @Inject constructor(
-    @Named("ironlog_json") private val jsonParser: Json
+    @Named("ironlog_json") private val jsonParser: Json,
+    private val timeSource: TimeSource
 ) {
+    constructor(jsonParser: Json) : this(
+        jsonParser = jsonParser,
+        timeSource = com.example.mymenuapp.di.TimeSourceModule.provideTimeSource()
+    )
 
     // Program-level progression is not modelled; it is chosen per exercise slot.
     data class ActiveProgramContext(
@@ -165,9 +170,9 @@ class AiReportEngine @Inject constructor(
         baselineTargets: Map<com.example.mymenuapp.data.models.MuscleGroup, Int> = emptyMap(),
         extendedTrendData: Map<Long, List<Pair<LocalDate, Double>>>? = null,
         /** The date the report is written for; the running week's elapsed days derive from it. */
-        timeSource: TimeSource? = null,
-        today: LocalDate = timeSource?.today() ?: LocalDate.now()
+        today: LocalDate = timeSource.today()
     ): Pair<String, Int> {
+        val resolvedToday = today
         val builder = StringBuilder()
 
 
@@ -444,7 +449,7 @@ class AiReportEngine @Inject constructor(
                 val sortedWeeks = freqWeeks.toSortedMap()
                 val maxDetailWeeks = 8
 
-                val currentWeekKey = today.let {
+                val currentWeekKey = resolvedToday.let {
                     it.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR) * 100 +
                             it.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)
                 }
@@ -453,7 +458,7 @@ class AiReportEngine @Inject constructor(
                 fun restDaysIn(weekKey: Int, days: List<LocalDate>): Int {
                     val daysTrained = days.map { it.dayOfWeek }.toSet().size
                     val daysElapsed =
-                        if (weekKey == currentWeekKey) today.dayOfWeek.value else 7
+                        if (weekKey == currentWeekKey) resolvedToday.dayOfWeek.value else 7
                     return (daysElapsed - daysTrained).coerceAtLeast(0)
                 }
 

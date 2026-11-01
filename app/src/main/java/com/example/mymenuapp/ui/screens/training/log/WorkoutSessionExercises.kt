@@ -17,6 +17,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toPersistentMap
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -475,7 +476,6 @@ internal class WorkoutSessionExercises(
                         removedSets = oldSets
                     )
                 }
-                pages.invalidateCache(date)
                 swapUndoEvent.trySend(
                     SwapUndoPayload(
                         date = date,
@@ -527,12 +527,15 @@ internal class WorkoutSessionExercises(
     fun deleteExercise(plannedExerciseId: Long, date: LocalDate) {
         deletedExercisesQueue.addLast(plannedExerciseId to date)
         state.update { s ->
-            val page = s.pageCache[date] ?: return@update s
-            val updated = page.exercises.filter { it.exercise.id != plannedExerciseId }
-            val persistentCache = (s.pageCache as PersistentMap<LocalDate, WorkoutPageState>)
-                .filterKeys { it == date }.toPersistentMap()
+            val page = s.pageCache[date]
+            val newCache = if (page != null) {
+                val updated = page.exercises.filter { it.exercise.id != plannedExerciseId }
+                val persistentCache = (s.pageCache as PersistentMap<LocalDate, WorkoutPageState>)
+                    .filterKeys { it == date }.toPersistentMap()
+                persistentCache.put(date, page.copy(exercises = updated.toImmutableList()))
+            } else s.pageCache
             s.copy(
-                pageCache = persistentCache.put(date, page.copy(exercises = updated.toImmutableList())),
+                pageCache = newCache,
                 deletedExerciseId = plannedExerciseId,
                 deletedDate = date,
                 showUndoSnackbar = true

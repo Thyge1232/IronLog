@@ -3,6 +3,7 @@ package com.example.mymenuapp.data.repository
 import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AnalyticsDao
 import com.example.mymenuapp.data.local.AppDatabase
+import com.example.mymenuapp.data.local.DailyRawSet
 import com.example.mymenuapp.data.local.SetForMuscleStats
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.DayLabel
@@ -125,14 +126,12 @@ class AnalyticsRepositoryTest {
         val start = LocalDate.of(2026, 3, 1)
         val end = LocalDate.of(2026, 3, 31)
         coEvery { analyticsDao.getWorkoutDataDirect(any(), any(), any()) } returns listOf(
-            WorkoutExerciseSetJoin(
+            workoutJoinRow(
                 workoutId = 1L,
-                scheduledDate = start,
-                workoutCompleted = true,
+                date = start,
                 exerciseId = 10L,
-                baseExerciseId = 100L,
-                peProgressionPreset = "DOUBLE_PROGRESSION"
-            )
+                baseExerciseId = 100L
+            ).copy(peProgressionPreset = "DOUBLE_PROGRESSION")
         )
 
         val workouts = repository.getCompletedWorkoutsAggregated(start, end)

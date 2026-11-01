@@ -48,11 +48,23 @@ class OneRMCalculatorTest {
     }
 
     @Test
-    fun `effective reps are capped at 15 even for very high rep counts`() {
-        // 20 reps with the RPE-8 default is 22 effective reps, capped at 15:
-        // denom=1.0278-0.417=0.6108. 61.08 / 0.6108 == 100.0 exactly.
-        val result = OneRMCalculator.estimate1RM(weight = 61.08, reps = 20, rpe = null)
+    fun `effective reps are capped at 15 and damped above 10 even for very high rep counts`() {
+        // 20 reps with the RPE-8 default is 22 effective reps, capped at 15 and damped above 10 to 12.5:
+        // denom=1.0278-0.0278*12.5=0.6803. 68.03 / 0.6803 == 100.0 exactly.
+        val result = OneRMCalculator.estimate1RM(weight = 68.03, reps = 20, rpe = null)
         assertEquals(100.0, result, 0.001)
+    }
+
+    @Test
+    fun `high-rep damping above 10 applies to effective reps including 8 reps at RPE 7`() {
+        // 8 reps @ RPE 7 gives 11 effective reps; damping above 10 reduces effectiveReps to 10.5:
+        // denom = 1.0278 - 0.0278 * 10.5 = 0.7359. 73.59 / 0.7359 == 100.0.
+        val e1rm = OneRMCalculator.estimate1RM(weight = 73.59, reps = 8, rpe = 7f)
+        assertEquals(100.0, e1rm, 0.001)
+
+        // Inverse round-trip at 8 reps @ RPE 7:
+        val load = OneRMCalculator.estimateLoad(target1RM = 100.0, targetReps = 8, targetRpe = 7f)
+        assertEquals(73.59, load, 0.001)
     }
 
     @Test

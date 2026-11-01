@@ -3,7 +3,6 @@ package com.example.mymenuapp.ui.screens.training.log
 import android.content.Context
 import android.content.Intent
 import com.example.mymenuapp.services.WorkoutTimerService
-import io.mockk.anyConstructed
 import io.mockk.mockkConstructor
 import io.mockk.unmockkConstructor
 import com.example.mymenuapp.data.models.Exercise
@@ -38,6 +37,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher

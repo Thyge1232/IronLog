@@ -655,16 +655,8 @@ fun WorkoutCalendarScreen(
 /** The pager's zero point, saved so process death cannot re-centre it on the clock's today. */
 @Composable
 internal fun rememberAnchorDate(today: LocalDate): LocalDate {
-    val epochDay = rememberSaveable { mutableStateOf(today.toEpochDay()) }
-    var lastSeenToday by rememberSaveable { mutableStateOf(today.toEpochDay()) }
-    LaunchedEffect(today) {
-        val current = today.toEpochDay()
-        if (current != lastSeenToday) {
-            lastSeenToday = current
-            epochDay.value = current
-        }
-    }
-    return remember(epochDay.value) { LocalDate.ofEpochDay(epochDay.value) }
+    val epochDay = rememberSaveable { today.toEpochDay() }
+    return remember(epochDay) { LocalDate.ofEpochDay(epochDay) }
 }
 
 /** Card expansion is UI state the lifter chose; it must survive process death like the viewed day. */

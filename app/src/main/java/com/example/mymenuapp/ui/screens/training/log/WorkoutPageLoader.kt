@@ -52,7 +52,7 @@ class DefaultWorkoutPageLoader @Inject constructor(
     private val workoutRepository: WorkoutRepository,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
     @Named("default_dispatcher") private val defaultDispatcher: CoroutineDispatcher,
-    private val timeSource: TimeSource = TimeSource.SYSTEM,
+    private val timeSource: TimeSource = com.example.mymenuapp.di.TimeSourceModule.provideTimeSource(),
 ) : WorkoutPageLoader {
 
     override val caches: PageSupportCaches = PageSupportCaches()

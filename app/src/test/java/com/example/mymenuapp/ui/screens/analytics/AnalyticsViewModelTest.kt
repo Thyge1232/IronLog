@@ -12,6 +12,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BodyweightReading
 import com.example.mymenuapp.domain.OneRMCalculator
+import com.example.mymenuapp.domain.PrCalculator
 import com.example.mymenuapp.domain.ProgressionPreset
 import com.example.mymenuapp.domain.RpeSample
 import com.example.mymenuapp.domain.TimeSource
@@ -757,15 +758,17 @@ class AnalyticsViewModelTest {
         coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
             com.example.mymenuapp.data.models.Exercise(id = 2L, name = "Squat")
         )
-        coEvery { exerciseRepository.getAllExercisesWithPerformance() } returns listOf(
-            com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta(
-                com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Arnold Press"), null, null
-            ),
-            com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta(
-                com.example.mymenuapp.data.models.Exercise(id = 2L, name = "Squat"), null, null
-            ),
-            com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta(
-                com.example.mymenuapp.data.models.Exercise(id = 3L, name = "Gone", isDeleted = true), null, null
+        every { exerciseRepository.allExercisesWithPerformance } returns flowOf(
+            listOf(
+                com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta(
+                    com.example.mymenuapp.data.models.Exercise(id = 1L, name = "Arnold Press"), null, null
+                ),
+                com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta(
+                    com.example.mymenuapp.data.models.Exercise(id = 2L, name = "Squat"), null, null
+                ),
+                com.example.mymenuapp.data.local.ExerciseDao.ExerciseWithMeta(
+                    com.example.mymenuapp.data.models.Exercise(id = 3L, name = "Gone", isDeleted = true), null, null
+                )
             )
         )
 
@@ -924,8 +927,8 @@ class AnalyticsViewModelTest {
 
         val keyLift = vm.uiState.value.keyLifts.firstOrNull { it.exerciseId == 1L }
         assertNotNull(keyLift)
-        assertFalse(keyLift!!.relativeTrend.points.isEmpty())
+        assertFalse(keyLift!!.relativeTrend.series.isEmpty())
         val expectedE1rm = OneRMCalculator.estimate1RM(100.0, 5, 8.0f).toFloat()
-        assertEquals(expectedE1rm / 80.0f, keyLift.relativeTrend.points.single(), 0.01f)
+        assertEquals(expectedE1rm / 80.0f, keyLift.relativeTrend.series.single(), 0.01f)
     }
 }
