@@ -744,6 +744,7 @@ class EditExerciseViewModelTest {
         assertEquals(5L, captured.captured.id)
         assertFalse("Built-in duplicate must keep isCustom = false", captured.captured.isCustom)
         assertTrue(viewModel.uiState.value.isSaved)
+        assertEquals(5L, viewModel.uiState.value.savedExerciseId)
     }
 
     // R8:LOGIC-014

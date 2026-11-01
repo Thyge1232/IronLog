@@ -127,15 +127,21 @@ class ExerciseLibraryViewModel @Inject constructor(
 
     private var observeExercisesJob: Job? = null
 
-    /** Id'er før "Create exercise" i valgtilstand; nye id'er bagefter vælges automatisk. */
-    private var idsBeforeCreate: Set<Long>? = null
-
     init {
         viewModelScope.launch {
             userPrefsRepository.getFavoriteExerciseIds().collect { _favoriteIds.value = it }
         }
         viewModelScope.launch {
             _searchQuery.collect { savedStateHandle["search_query"] = it }
+        }
+        viewModelScope.launch {
+            savedStateHandle.getStateFlow<Long?>("created_exercise_id", null)
+                .collect { createdId ->
+                    if (createdId != null) {
+                        onCreatedExerciseResult(createdId)
+                        savedStateHandle.remove<Long>("created_exercise_id")
+                    }
+                }
         }
         viewModelScope.launch {
             _filterMuscle.collect { savedStateHandle["filter_muscle"] = it?.name }
@@ -184,13 +190,6 @@ class ExerciseLibraryViewModel @Inject constructor(
                             sets.maxOf { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) }
                         }
                     _libraryData.value = LibraryData(exercises, e1RmByExerciseId)
-                    idsBeforeCreate?.let { before ->
-                        val created = exercises.map { it.exercise.id }.toSet() - before
-                        if (created.isNotEmpty()) {
-                            _selectedIds.update { it + created }
-                            idsBeforeCreate = null
-                        }
-                    }
                     _loadFailed.value = false
                     _hasInitialLoadCompleted.value = true
                 }
@@ -222,21 +221,25 @@ class ExerciseLibraryViewModel @Inject constructor(
         _selectionMode.value = enabled
         if (!enabled) {
             _selectedIds.value = emptySet()
-            idsBeforeCreate = null
         }
     }
 
-    /** Kaldes før navigation til oprettelse i valgtilstand: den nye øvelse vælges, når den dukker op. */
+    /** Kaldes før navigation til oprettelse i valgtilstand; bevaret for bagudkompatibilitet. */
     fun prepareCreateWhileSelecting() {
-        if (_selectionMode.value) {
-            idsBeforeCreate = _libraryData.value.exercises.map { it.exercise.id }.toSet()
+    }
+
+    /** Kaldes når skærmen igen er synlig; bevaret for bagudkompatibilitet. */
+    fun cancelPendingCreate() {
+    }
+
+    /** Vælger den nyoprettede eller dublet-opdaterede øvelse direkte i valgtilstand (CACHE-06). */
+    fun onCreatedExerciseResult(createdId: Long?) {
+        if (createdId != null && _selectionMode.value) {
+            _selectedIds.update { it + createdId }
         }
     }
 
-    /** Kaldes når skærmen igen er synlig: en oprettelse, der ikke gav en øvelse, skal ikke vælge den næste. */
-    fun cancelPendingCreate() {
-        idsBeforeCreate = null
-    }
+    fun onReturnedFromCreate(createdId: Long?) = onCreatedExerciseResult(createdId)
 
     fun toggleExerciseSelection(id: Long) {
         _selectedIds.update { current ->

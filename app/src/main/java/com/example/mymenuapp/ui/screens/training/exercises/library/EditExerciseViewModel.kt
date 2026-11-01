@@ -32,6 +32,7 @@ data class EditExerciseUiState(
     val startingWeightKg: String = "",
     val originalStartingWeightKg: Float = 0f,
     val isSaved: Boolean = false,
+    val savedExerciseId: Long? = null,
     val errorMessage: String? = null,
     val isSaving: Boolean = false,
     val originalIsCustom: Boolean = true,
@@ -112,6 +113,7 @@ class EditExerciseViewModel @Inject constructor(
                             showValidationErrors = false,
                             showDeleteDialog = false,
                             pendingDuplicateId = null,
+                            savedExerciseId = null,
                             isDeleted = false
                         )
                     } else it.copy(isLoading = false, errorMessage = "Exercise not found")
@@ -319,7 +321,7 @@ class EditExerciseViewModel @Inject constructor(
                 )
                 val savedId = exerciseRepository.insertOrUpdateExercise(exerciseToSave)
                 if (currentExerciseId == -1L || asNew || existingId != null) currentExerciseId = savedId
-                updateState { it.copy(isSaved = true, isDirty = false) }
+                updateState { it.copy(isSaved = true, isDirty = false, savedExerciseId = savedId) }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { updateState { it.copy(errorMessage = "Failed to save: ${e.message}") } }
             finally { updateState { it.copy(isSaving = false) } }

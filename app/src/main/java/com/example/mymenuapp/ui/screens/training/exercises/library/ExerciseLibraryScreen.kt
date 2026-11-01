@@ -1,6 +1,8 @@
 package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
+import androidx.compose.ui.platform.LocalView
+import androidx.navigation.findNavController
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -124,6 +126,25 @@ fun ExerciseLibraryScreen(
     var showMuscleFilterSheet by rememberSaveable { mutableStateOf(false) }
 
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
+
+    val view = LocalView.current
+    val effectiveNavController = remember(view) {
+        try {
+            view.findNavController()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    LaunchedEffect(effectiveNavController) {
+        val handle = effectiveNavController?.currentBackStackEntry?.savedStateHandle ?: return@LaunchedEffect
+        handle.getStateFlow<Long?>("created_exercise_id", null).collect { createdId ->
+            if (createdId != null) {
+                viewModel.onCreatedExerciseResult(createdId)
+                handle.remove<Long>("created_exercise_id")
+            }
+        }
+    }
 
     // Rul i listen lukker muskelarket: et rul er en handling på et resultat, man ikke kan se hele.
     LaunchedEffect(listState.isScrollInProgress) {
