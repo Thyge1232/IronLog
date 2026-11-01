@@ -203,6 +203,18 @@ class EditExerciseViewModelTest {
         assertEquals("Exercise not found", state.errorMessage)
     }
 
+    // STATE-06
+    @Test
+    fun `loadExercise handles database failure gracefully`() {
+        coEvery { exerciseRepository.getExerciseById(5L) } throws RuntimeException("DB error")
+
+        viewModel.loadExercise(5L)
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertEquals("Failed to load: DB error", state.errorMessage)
+    }
+
     @Test
     fun `setting equipment to the same type again toggles it off without changing the increment`() {
         viewModel.setEquipment(EquipmentType.DUMBBELL)

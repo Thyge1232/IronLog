@@ -81,39 +81,45 @@ class EditExerciseViewModel @Inject constructor(
         if (exerciseId == -1L) { updateState { EditExerciseUiState(isLoading = false, originalIsCustom = true) }; return }
         viewModelScope.launch {
             updateState { it.copy(isLoading = true) }
-            val exercise = exerciseRepository.getExerciseById(exerciseId)
-            updateState {
-                if (exercise != null) {
-                    val primaryForEditor = exercise.primaryMuscles.firstOrNull()
-                    val extraPrimaries = exercise.primaryMuscles.drop(1)
-                    it.copy(
-                        isLoading = false, name = exercise.name,
-                        primaryMuscle = primaryForEditor,
-                        extraPrimaryMuscles = extraPrimaries,
-                        secondaryMuscles = exercise.secondaryMuscles
-                            .filter { muscle -> muscle != primaryForEditor && muscle !in extraPrimaries }
-                            .toSet(),
-                        equipment = exercise.equipment,
-                        // Seed-brands er gemt som "HAMMER_STRENGTH"; vist og gemt igen som "Hammer Strength".
-                        brand = brandDisplayName(exercise.brand),
-                        originalName = exercise.name,
-                        originalBrand = brandDisplayName(exercise.brand),
-                        originalEquipment = exercise.equipment,
-                        preferredIncrementKg = exercise.preferredIncrementKg,
-                        originalPreferredIncrementKg = exercise.equipment?.defaultIncrementKg()
-                            ?: exercise.preferredIncrementKg,
-                        startingWeightKg = if (exercise.startingWeightKg > 0f) {
-                            com.example.mymenuapp.ui.components.fmtInc(exercise.startingWeightKg)
-                        } else "",
-                        originalStartingWeightKg = exercise.startingWeightKg,
-                        originalIsCustom = exercise.isCustom,
-                        isDirty = false, showDiscardDialog = false,
-                        showValidationErrors = false,
-                        showDeleteDialog = false,
-                        pendingDuplicateId = null,
-                        isDeleted = false
-                    )
-                } else it.copy(isLoading = false, errorMessage = "Exercise not found")
+            try {
+                val exercise = exerciseRepository.getExerciseById(exerciseId)
+                updateState {
+                    if (exercise != null) {
+                        val primaryForEditor = exercise.primaryMuscles.firstOrNull()
+                        val extraPrimaries = exercise.primaryMuscles.drop(1)
+                        it.copy(
+                            isLoading = false, name = exercise.name,
+                            primaryMuscle = primaryForEditor,
+                            extraPrimaryMuscles = extraPrimaries,
+                            secondaryMuscles = exercise.secondaryMuscles
+                                .filter { muscle -> muscle != primaryForEditor && muscle !in extraPrimaries }
+                                .toSet(),
+                            equipment = exercise.equipment,
+                            // Seed-brands er gemt som "HAMMER_STRENGTH"; vist og gemt igen som "Hammer Strength".
+                            brand = brandDisplayName(exercise.brand),
+                            originalName = exercise.name,
+                            originalBrand = brandDisplayName(exercise.brand),
+                            originalEquipment = exercise.equipment,
+                            preferredIncrementKg = exercise.preferredIncrementKg,
+                            originalPreferredIncrementKg = exercise.equipment?.defaultIncrementKg()
+                                ?: exercise.preferredIncrementKg,
+                            startingWeightKg = if (exercise.startingWeightKg > 0f) {
+                                com.example.mymenuapp.ui.components.fmtInc(exercise.startingWeightKg)
+                            } else "",
+                            originalStartingWeightKg = exercise.startingWeightKg,
+                            originalIsCustom = exercise.isCustom,
+                            isDirty = false, showDiscardDialog = false,
+                            showValidationErrors = false,
+                            showDeleteDialog = false,
+                            pendingDuplicateId = null,
+                            isDeleted = false
+                        )
+                    } else it.copy(isLoading = false, errorMessage = "Exercise not found")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateState { it.copy(isLoading = false, errorMessage = "Failed to load: ${e.message}") }
             }
         }
     }
