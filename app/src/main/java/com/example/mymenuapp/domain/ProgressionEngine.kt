@@ -2,13 +2,7 @@ package com.example.mymenuapp.domain
 
 import kotlin.math.floor
 
-/**
- * A logged set as the progression rules see it.
- *
- * [rpe] stays nullable all the way in here on purpose. The old code substituted the target RPE for
- * a missing one before the rules ever ran, which made an unmeasured set read as "hit target exactly"
- * and progressed the weight off it. A null has to survive long enough to be treated as unmeasurable.
- */
+/** A logged set as the progression rules see it. */
 data class LoggedSetData(
     val setNumber: Int,
     val weight: Double,
@@ -27,34 +21,17 @@ data class NextSessionTarget(
     val rpe: Float,
 )
 
-data class BackoffSet(
-    val weight: Double,
-    val reps: Int,
-    val rpe: Float
-)
-
 object ProgressionEngine {
 
     data class BackoffMetrics(val weight: Double, val reps: Int, val rpe: Float)
 
-    /**
-     * Whether this strategy makes a session generate back-off sets at all.
-     *
-     * Both halves of the condition matter: a percentage of zero produces a back-off at zero weight,
-     * and a count of zero produces none. The program builder's block configs use both — the
-     * Intensification block drops from one back-off in week 2 to none in week 3 by zeroing both.
-     */
+    /** Whether this strategy makes a session generate back-off sets at all. */
     fun producesBackoffs(strategy: ProgressionStrategy?): Boolean =
         strategy is ProgressionStrategy.RpeAuto &&
                 strategy.backoffPercentage > 0f &&
                 strategy.backoffSetCount > 0
 
-    /**
-     * Total hard sets a slot produces — the figure volume is counted in.
-     *
-     * A back-off slot does not use [targetSets]: LoggingRepository generates exactly one top set
-     * and appends the back-offs from the strategy.
-     */
+    /** Total hard sets a slot produces — the figure volume is counted in. */
     fun generatedSetCount(strategy: ProgressionStrategy?, targetSets: Int): Int =
         if (producesBackoffs(strategy)) {
             1 + (strategy as ProgressionStrategy.RpeAuto).backoffSetCount
@@ -62,69 +39,15 @@ object ProgressionEngine {
             targetSets
         }
 
-    /**
-     * Sets performed at the slot's stated weight, reps and RPE — the figure the builder's Sets
-     * column means, which is NOT [generatedSetCount].
-     *
-     * The row is a top-set specification: its Kg, Reps and RPE cells describe one prescription.
-     * A back-off runs at a percentage of that weight and a lower RPE, so it is not covered by
-     * those numbers. Putting the total in the Sets cell would make the whole row read as
-     * "2 × 3 × 137.5 @ 8.5" when only the first set is anything like that. The back-offs are
-     * carried by the strategy label instead, and volume counts them via [generatedSetCount].
-     */
+    /** Sets performed at the slot's stated weight, reps and RPE — the figure the builder's Sets column m... */
     fun topSetCount(strategy: ProgressionStrategy?, targetSets: Int): Int =
         if (producesBackoffs(strategy)) 1 else targetSets
 
-// EFTER:
-    /**
-     * [DEPRECATED — ikke længere kaldt]
-     *
-     * Alle presets betragtes nu som main lifts via [isMainLift] og skaleres ikke
-     * af blokkens volume multiplier. Periodisering styrer RPE og back-offs,
-     * ikke antal sæt. Volumen justeres manuelt af brugeren.
-     *
-     * Funktionen beholdes for at undgå at bryde eksisterende unit tests.
-     * Fjern den når tests er opdateret.
-     */
-
-    /**
-     * Whether the block already governs this slot's volume through its back-off count, and the
-     * multiplier must therefore keep its hands off.
-     *
-     * Read from the preset, not from whether back-offs exist right now. Intensification week 3,
-     * every Peak week and Deload all set backoffSets to zero, so the live back-off count cannot
-     * tell a deadlift from a lateral raise in precisely the four weeks where the difference
-     * decides whether the taper happens. The preset survives those weeks: updatePeriodization
-     * rewrites the strategy JSON and the RPE, never the preset.
-     *
-     * A slot saved before the preset column existed has none, so the old inference stands in.
-     */
-    /**
-     * The RPE a back-off is programmed at, given the top set's.
-     *
-     * Floored at the hard-set threshold, not at a literal 7: a back-off is real work and must
-     * count towards volume targets. Exposed because the session summary has to know what a
-     * back-off was *supposed* to feel like — measuring it against the top set's target instead
-     * reported the lifter as under plan for following the plan.
-     */
+    /** The RPE a back-off is programmed at, given the top set's. */
     fun backoffRpe(topRpe: Float): Float =
         (topRpe - 2.0f).coerceAtLeast(HardSetConstants.RPE_THRESHOLD)
 
-    /**
-     * What THIS set was programmed to feel like — the top set's target, or the back-off's.
-     *
-     * The rule itself is one line, and that is the problem it solves: it was written out
-     * separately in three places that then disagreed. `AnalyticsCalculator` applied the back-off
-     * target; `AiReportEngine` and the CSV export handed every set the top set's target, so a
-     * back-off executed exactly as programmed at RPE 7 was scored two full points under a target
-     * of 9 — the export reported the lifter off-plan for following the plan, which is precisely
-     * what [backoffRpe]'s own note warns against.
-     *
-     * Set 1 is the top set; sets after it are the back-offs the strategy appended. That is
-     * positional rather than flag-based on purpose: `isAutoGenerated` says the app DREW the row
-     * first, not that the lifter skipped it, and B7 removed it from the hard-set count for the
-     * same reason. A row nobody touched is excluded by `isCompleted`, which is what was wanted.
-     */
+    /** What THIS set was programmed to feel like — the top set's target, or the back-off's. */
     fun targetRpeForSet(
         strategy: ProgressionStrategy?,
         topSetTargetRpe: Float,
@@ -143,35 +66,12 @@ object ProgressionEngine {
             else -> true
         }
 
-    /**
-     * How far above target RPE a set has to land before it counts as too hard.
-     *
-     * The band exists so a weight is not dropped over a rounding-level difference in a self-reported
-     * number. It used to be applied to the weight decision only, while the consecutive-failure
-     * counter next to it used a bare `rpe >= targetRpe` — so a set that missed reps at exactly
-     * target RPE incremented the streak but could never trigger the drop the streak exists to
-     * enable. The streak grew forever and the weight never moved. One threshold, one name.
-     */
+    /** How far above target RPE a set has to land before it counts as too hard. */
     private const val RPE_TOLERANCE = 0.25f
 
     fun isOverTargetEffort(rpe: Float, targetRpe: Float): Boolean = rpe > targetRpe + RPE_TOLERANCE
 
-    /**
-     * The sets whose performance decides the next weight — which depends on the strategy.
-     *
-     * With back-offs, only the top set is a verdict on the prescription. Sets 2..N run at a
-     * percentage of the weight and [backoffRpe], so holding them to the top set's reps and RPE
-     * judges them against numbers they were never given. That is the same mistake the session
-     * summary made before [backoffRpe] existed.
-     *
-     * Straight sets are the opposite case: every set carries the same prescription, so every set is
-     * evidence. Reading only set 1 there meant a session of 10 @ 7.5 / 6 @ 9.5 / 6 @ 9.5 progressed
-     * the weight on the strength of its easiest set.
-     *
-     * Auto-generated sets are excluded from the straight-set path because nothing generates them
-     * there — if one appears it is a back-off from a strategy that has since changed, and it is not
-     * evidence about this prescription either.
-     */
+    /** The sets whose performance decides the next weight — which depends on the strategy. */
     fun governingSets(
         strategy: ProgressionStrategy.RpeAuto,
         sets: List<LoggedSetData>
@@ -182,23 +82,7 @@ object ProgressionEngine {
             sets.filter { it.isCompleted && !it.isAutoGenerated }
         }
 
-    /**
-     * Whether the session earns more weight, less, or the same.
-     *
-     * Deliberately symmetric: *every* governing set must clear the target to progress, and *every*
-     * one must miss it to regress. Anything mixed holds. A single hard set should not undo a good
-     * session, and a single good set should not excuse a bad one.
-     *
-     * Two things stop a progression that the old rules allowed:
-     *  - a governing set with no RPE. It cannot be measured, so it cannot be evidence in a rule
-     *    about RPE — the same principle already applied to the session summary's compliance figure.
-     *  - a governing set lighter than [prescribedWeight]. Progression used to be computed from
-     *    whatever was lifted, so one deliberately light day rewrote the target down to that weight
-     *    plus an increment and the original was gone for good.
-     *
-     * [prescribedWeight] null means unknown rather than zero, and an unknown prescription blocks
-     * nothing — same reasoning as the missing RPE, applied to the other direction.
-     */
+    /** Whether the session earns more weight, less, or the same. */
     fun evaluateSession(
         strategy: ProgressionStrategy.RpeAuto,
         sets: List<LoggedSetData>,
@@ -246,21 +130,23 @@ object ProgressionEngine {
         targetSets: Int = 0,
     ): NextSessionTarget {
         val working = sets.filter { it.isCompleted && !it.isAutoGenerated }
+        val minReps = minOf(strategy.minReps, strategy.maxReps)
+        val maxReps = maxOf(strategy.minReps, strategy.maxReps)
         val base = working.minByOrNull { it.setNumber }?.weight
-            ?: return NextSessionTarget(0.0, strategy.minReps, strategy.targetRpe)
+            ?: return NextSessionTarget(0.0, minReps, strategy.targetRpe)
 
         val anchor = prescribedWeight?.takeIf { it > 0.0 } ?: base
-        val hasRpeOvershoot = working.any { it.rpe != null && it.rpe > strategy.targetRpe }
+        val hasRpeOvershoot = working.any { it.rpe != null && isOverTargetEffort(it.rpe, strategy.targetRpe) }
         if (hasRpeOvershoot) {
             return NextSessionTarget(
                 weight = floorToIncrement(anchor, strategy.smallestIncrementKg),
-                reps = working.minOf { it.reps }.coerceIn(strategy.minReps, strategy.maxReps),
+                reps = working.minOf { it.reps }.coerceIn(minReps, maxReps),
                 rpe = strategy.targetRpe,
             )
         }
         val atTopOfRange = working.size >= targetSets &&
-                working.all { it.reps >= strategy.maxReps } &&
-                working.all { it.rpe != null && it.rpe <= strategy.targetRpe }
+                working.all { it.reps >= maxReps } &&
+                working.all { it.rpe == null || !isOverTargetEffort(it.rpe, strategy.targetRpe) }
         val underPrescribed = prescribedWeight != null &&
                 prescribedWeight > 0.0 &&
                 working.any { it.weight < prescribedWeight }
@@ -271,12 +157,16 @@ object ProgressionEngine {
                     anchor + strategy.smallestIncrementKg.toDouble(),
                     strategy.smallestIncrementKg
                 ),
-                reps = strategy.minReps,
+                reps = minReps,
                 rpe = strategy.targetRpe,
             )
         }
 
-        val reps = (working.minOf { it.reps } + 1).coerceIn(strategy.minReps, strategy.maxReps)
+        val reps = if (working.size >= targetSets.coerceAtLeast(1) && !underPrescribed) {
+            (working.minOf { it.reps } + 1).coerceIn(minReps, maxReps)
+        } else {
+            working.minOf { it.reps }.coerceIn(minReps, maxReps)
+        }
         return NextSessionTarget(
             weight = floorToIncrement(anchor, strategy.smallestIncrementKg),
             reps = reps,
@@ -295,17 +185,10 @@ object ProgressionEngine {
 
         if (maxTotalSets < 2) return emptyList() // Guard mod coerceIn(1, 0) crash
         val safePercentage = strategy.backoffPercentage.coerceIn(0.0f, 1.0f)
-        // There used to be a separate branch here for custom strategies, and a computeBackoffCount
-        // helper for the rest. They could only ever differ at backoffSetCount == 0, which the
-        // early return above has already excluded — so four call sites were passing an
-        // isCustomStrategy flag that decided nothing, alongside a volumeMultiplier the helper
-        // suppressed as unused.
+        // There used to be a separate branch here for custom strategies, and a computeBackoffCount helper f...
         val adjustedCount = strategy.backoffSetCount.coerceIn(1, maxTotalSets - 1)
         val backoffWeight = floorToIncrement(topWeight * safePercentage, strategy.smallestIncrementKg)
-        // Floored at the hard-set threshold, not at a literal 7. A back-off is real work and
-        // must count towards volume targets; writing the same number in two places meant that
-        // raising the threshold would have silently stopped every back-off from counting, with
-        // nothing to catch it.
+        // Floored at the hard-set threshold, not at a literal 7.
         val backoffRpe = backoffRpe(topRpe)
         return (0 until adjustedCount).map {
             BackoffMetrics(weight = backoffWeight, reps = strategy.targetReps, rpe = backoffRpe)
@@ -324,28 +207,13 @@ object ProgressionEngine {
         // told "no history" — a session that was never performed must not rewrite the target.
         val base = governing.minByOrNull { it.setNumber }?.weight ?: return 0.0
 
-        // ONE rule, applied to both non-progressing verdicts: only a session that PROGRESSED reads
-        // what was lifted. Everything else reads the prescription.
-        //
-        // Both branches used to fall back to `base` — the weight actually lifted — whenever it
-        // exceeded the prescription, so lifting HEAVIER than programmed and then failing wrote the
-        // failed weight back as the new target. A missed session raised the bar. That is how two
-        // independent training days dragged each other upward: the lifter carried a heavier weight
-        // over from one day, missed the reps on the other, and the other day's target rose to meet
-        // it anyway.
-        //
-        // The old guard was `takeIf { it > base }`, which only protected the direction that had
-        // already caused a bug — a deliberately light day ratcheting the target DOWN. The guard is
-        // now about whether a prescription is known at all, not about which way it points.
+        // ONE rule, applied to both non-progressing verdicts: only a session that PROGRESSED reads what was...
         val anchor = prescribedWeight?.takeIf { it > 0.0 } ?: base
 
         val rawWeight = when (evaluateSession(strategy, sets, prescribedWeight, targetSets)) {
             SessionVerdict.PROGRESS -> base + strategy.smallestIncrementKg.toDouble()
 
-            // The drop lands on the second consecutive failure, not the first: one bad session is
-            // as often a bad day as it is too much weight, and [failureStreak] is the count from
-            // before this one. A first failure is therefore identical to a HOLD, which is what it
-            // has always meant — it just used to say so with a variable that could move upward.
+            // The drop lands on the second consecutive failure, not the first: one bad session is as often a ba...
             SessionVerdict.REGRESS ->
                 if (failureStreak >= 1) anchor - strategy.smallestIncrementKg.toDouble() else anchor
 

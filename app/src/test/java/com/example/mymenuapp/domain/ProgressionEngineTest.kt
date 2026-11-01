@@ -579,6 +579,25 @@ class ProgressionEngineTest {
     }
 
     @Test
+    fun `a working set below the prescription blocks rep progression when inside range`() {
+        val sets = listOf(
+            set(1, weight = 97.5, reps = 10, rpe = 8.0f),
+            set(2, weight = 97.5, reps = 10, rpe = 8.0f),
+            set(3, weight = 97.5, reps = 10, rpe = 8.0f),
+        )
+
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(
+            strategy = doubleProgression,
+            sets = sets,
+            prescribedWeight = 100.0,
+            targetSets = 3
+        )
+
+        assertEquals(100.0, target.weight, 0.0)
+        assertEquals(10, target.reps)
+    }
+
+    @Test
     fun `topping the rep range at the prescribed weight adds an increment`() {
         val sets = listOf(
             set(1, weight = 100.0, reps = 12, rpe = 8.0f),
@@ -664,6 +683,37 @@ class ProgressionEngineTest {
         val short = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 3)
         assertEquals(102.5, full.weight, 1e-9)
         assertEquals(100.0, short.weight, 1e-9)
+    }
+
+    @Test
+    fun `double progression needs every planned set before reps rise`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8f, smallestIncrementKg = 2.5f)
+        val sets = listOf(set(1, reps = 10, rpe = 8f), set(2, reps = 10, rpe = 8f))
+        val full = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 2)
+        val short = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 3)
+        assertEquals(11, full.reps)
+        assertEquals(10, short.reps)
+        assertEquals(100.0, short.weight, 1e-9)
+    }
+
+    @Test
+    fun `double progression at top of range with null rpe still increments weight`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 8, maxReps = 12, targetRpe = 8f, smallestIncrementKg = 2.5f)
+        val sets = listOf(
+            set(1, weight = 100.0, reps = 12, rpe = null),
+            set(2, weight = 100.0, reps = 12, rpe = null)
+        )
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 2)
+        assertEquals(102.5, target.weight, 1e-9)
+        assertEquals(8, target.reps)
+    }
+
+    @Test
+    fun `double progression handles inverted min and max reps gracefully`() {
+        val dp = ProgressionStrategy.DoubleProgression(minReps = 12, maxReps = 8, targetRpe = 8f, smallestIncrementKg = 2.5f)
+        val sets = listOf(set(1, weight = 100.0, reps = 10, rpe = 8f))
+        val target = ProgressionEngine.calculateDoubleProgressionTarget(dp, sets, 100.0, targetSets = 1)
+        assertEquals(11, target.reps)
     }
 
     @Test
