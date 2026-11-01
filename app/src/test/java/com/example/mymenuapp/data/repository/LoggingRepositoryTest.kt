@@ -762,12 +762,12 @@ class LoggingRepositoryTest {
     // It hard-deletes the existing session's exercises (set_inputs CASCADE) and then the
     // session row; nothing in the data layer looks at isCompleted.
 
-    private fun sessionOn(id: Long, completed: Boolean) = PlannedWorkout(
+    private fun sessionOn(id: Long, completed: Boolean, dayType: String? = "Day 0") = PlannedWorkout(
         id = id,
         scheduledDate = importDate,
         programId = 1L,
         dayId = templateDayId,
-        dayType = "Day 0",
+        dayType = dayType,
         isCompleted = completed
     )
 
@@ -1037,5 +1037,54 @@ class LoggingRepositoryTest {
         coVerify(exactly = 0) { workoutDao.insertExercise(any()) }
         coVerify(exactly = 1) { workoutDao.insertExercises(any()) }
         coVerify(exactly = 1) { workoutDao.insertSets(any()) }
+    }
+
+    @Test
+    fun `createSessionFromScratch associates new session with active program`() = runTest {
+        val date = LocalDate.of(2026, 11, 2)
+        val activeProg = mockk<com.example.mymenuapp.data.models.ProgramTemplate>()
+        every { activeProg.id } returns 42L
+        coEvery { workoutDao.getWorkoutByDate(date) } returns null
+        coEvery { programDao.getActiveProgram() } returns activeProg
+        val insertedWorkout = slot<PlannedWorkout>()
+        coEvery { workoutDao.insertPlannedWorkout(capture(insertedWorkout)) } returns 101L
+
+        repository.createSessionFromScratch(date, emptyList())
+
+        assertEquals(42L, insertedWorkout.captured.programId)
+    }
+
+    @Test
+    fun `an occupied non-rest session with no active exercises is not treated as weighInOnly`() = runTest {
+        val existing = sessionOn(id = 42L, completed = false, dayType = "Push")
+        stubImportOnto(existing)
+        coEvery { workoutDao.getExercisesForWorkoutDirect(42L) } returns emptyList()
+
+        val result = repository.createSessionFromTemplate(templateDayId, importDate)
+
+        assertEquals(LoggingRepository.CreateSessionResult.Conflict(42L), result)
+        coVerify(exactly = 0) { workoutDao.deleteWorkoutById(any()) }
+    }
+
+    @Test
+    fun `restoreInPlaceSwappedExercise restores prescription and original sets`() = runTest {
+        val original = plannedExercise(
+            targetReps = 10,
+            targetRpe = 8.5f,
+            nextSessionTargetWeight = 105.0
+        ).copy(id = 50L, targetSets = 3, targetWeight = 100.0)
+        val insertedSets = slot<List<SetInput>>()
+        coEvery { workoutDao.deleteSetsByPlannedExercise(50L) } just Runs
+        coEvery { workoutDao.updatePlannedExercise(original) } just Runs
+        coEvery { workoutDao.insertSets(capture(insertedSets)) } returns listOf(101L, 102L, 103L)
+
+        val setIds = repository.restoreInPlaceSwappedExercise(original)
+
+        assertEquals(listOf(101L, 102L, 103L), setIds)
+        coVerify(exactly = 1) { workoutDao.updatePlannedExercise(original) }
+        assertEquals(3, insertedSets.captured.size)
+        assertEquals(listOf(1, 2, 3), insertedSets.captured.map { it.setNumber })
+        assertEquals(10, insertedSets.captured.first().reps)
+        assertEquals(8.5f, insertedSets.captured.first().rpe)
     }
 }

@@ -331,7 +331,8 @@ class WorkoutSessionViewModel @Inject constructor(
                 set.rpe?.let { putExtra(WorkoutTimerService.EXTRA_RPE, it) }
             }
         }
-        context.startForegroundService(intent)
+        runCatching { context.startForegroundService(intent) }
+            .onFailure { Log.w(TAG, "Starting the timer service failed", it) }
     }
 
     val state: StateFlow<WorkoutSessionState> = _state.asStateFlow()
@@ -352,6 +353,7 @@ class WorkoutSessionViewModel @Inject constructor(
         trainingProgramRepository = trainingProgramRepository, pageLoader = pageLoader,
         reorderChannel = _reorderChannel, dbSyncError = _dbSyncError,
         swapUndoEvent = _swapUndoEvent, nextTempId = ::nextTempId, pages = pages,
+        resolvedBackoffIds = resolvedBackoffIds,
     )
 
     private val workout = WorkoutSessionWorkout(
@@ -591,6 +593,20 @@ class WorkoutSessionViewModel @Inject constructor(
                 Log.e(TAG, "onResume drain failed; cached pages left untouched", e)
                 return@launch
             }
+            _state.update { it.copy(dayLabels = persistentMapOf()) }
+            refreshCalendarDates()
+            val sessionStart = userPrefsRepository.getSessionStart().first()
+            val sixHoursInMs = 6 * 60 * 60 * 1000L
+            val restoredTime = if (sessionStart != null &&
+                timeSource.wallClockMs() - sessionStart.first < sixHoursInMs &&
+                sessionStart.second >= today().minusDays(1)
+            ) {
+                sessionStart.first
+            } else {
+                0L
+            }
+            _state.update { it.copy(sessionStartTime = restoredTime) }
+
             val visibleDates = getCurrentVisibleDates()
             pages.dropPagesOutside(visibleDates)
             // Library edits, AI patches and restores land in the DB without touching these.
@@ -598,6 +614,10 @@ class WorkoutSessionViewModel @Inject constructor(
             caches.clearPersonalRecords()
             visibleDates.forEach { date -> invalidateCache(date, visibleDates) }
         }
+    }
+
+    private fun refreshCalendarDates() {
+        pages.refreshCalendarDates()
     }
 
 
@@ -624,13 +644,7 @@ class WorkoutSessionViewModel @Inject constructor(
         if (_state.value.errorMessage != null) _state.update { it.copy(errorMessage = null) }
     }
 
-    fun dismissUndoSnackbar() {
-        _state.update {
-            it.copy(
-                showUndoSnackbar = false, deletedExerciseId = null, deletedDate = null
-            )
-        }
-    }
+    fun dismissUndoSnackbar() = exercises.dismissUndoSnackbar()
 
 
 

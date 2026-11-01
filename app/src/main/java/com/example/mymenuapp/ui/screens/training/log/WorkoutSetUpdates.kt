@@ -76,13 +76,15 @@ internal fun WorkoutSessionState.withOptimisticSetUpdate(
     // Same validity rule as the stored record, or a 15-rep e1RM would claim a PR (#78).
     val currentBest = finalSets
         .filter { it.isCompleted && OneRMCalculator.isReliableSet(it.weight, it.reps) }
-        .maxOfOrNull { it.estimated1RM } ?: 0.0
+        .maxOfOrNull { OneRMCalculator.estimate1RM(it.weight, it.reps, it.rpe) } ?: 0.0
+    val isNewPr = PrCalculator.isNewPr(currentBest, historicalBest)
+    val prTriggered = isNewPr && !exerciseWithSets.isPrInSession
     val newExercises = page.exercises.map { ex ->
         if (ex.exercise.id != exerciseWithSets.exercise.id) ex
         else {
             ex.copy(
                 sets = finalSets,
-                isPrInSession = PrCalculator.isNewPr(currentBest, historicalBest)
+                isPrInSession = isNewPr
             )
         }
     }
@@ -97,7 +99,12 @@ internal fun WorkoutSessionState.withOptimisticSetUpdate(
         val newCompletedVol = if (afterSet.isCompleted) afterSet.volume else 0.0
         (page.totalVolume - oldCompletedVol + newCompletedVol).coerceAtLeast(0.0)
     }
-    val persistentCache = pageCache as PersistentMap<LocalDate, WorkoutPageState>
+    val baseCache = if (prTriggered) {
+        (pageCache as PersistentMap<LocalDate, WorkoutPageState>).filterKeys { it == date }.toPersistentMap()
+    } else {
+        pageCache as PersistentMap<LocalDate, WorkoutPageState>
+    }
+    val persistentCache = baseCache
     return OptimisticSetUpdateResult(
         copy(
             pageCache = persistentCache.put(

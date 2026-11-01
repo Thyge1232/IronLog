@@ -201,10 +201,11 @@ internal class WorkoutSessionWorkout(
             state.update { current ->
                 val persistentCache =
                     current.pageCache as PersistentMap<LocalDate, WorkoutPageState>
+                val prunedCache = persistentCache.filterKeys { it == date }.toPersistentMap()
                 val persistentLabels =
                     current.dayLabels as PersistentMap<LocalDate, DayLabel>
                 current.copy(
-                    pageCache = persistentCache.put(date, WorkoutPageState.empty(date)),
+                    pageCache = prunedCache.put(date, WorkoutPageState.empty(date)),
                     dayLabels = persistentLabels.remove(date),
                     sessionStartTime = 0L
                 )

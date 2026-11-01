@@ -77,7 +77,8 @@ enum class WeightDirection { UP, SAME, DOWN }
 data class SetUndoPayload(
     val date: LocalDate,
     val deletedSet: SetInput,
-    val originalOrder: List<Long>
+    val originalOrder: List<Long>,
+    val removedZombies: List<SetInput> = emptyList()
 )
 
 /** A swap that kept logged sets by adding a new row; [WorkoutSessionViewModel.undoSwap] reverses it. */

@@ -54,6 +54,8 @@ internal class WorkoutSessionPages(
         }
     }
 
+    fun refreshCalendarDates() = preloadCompletedDayTypes()
+
     fun preloadDates(visibleDates: Set<LocalDate>) {
         val today = reactiveToday.value
         val protectedDates = visibleDates + setOf(today, today.minusDays(1), today.plusDays(1))
