@@ -85,12 +85,22 @@ class AiExportPatchHandler(
             val latestPlannedByDay = withContext(ioDispatcher) {
                 daysWithSlots
                     .flatMap { dayWithSlots ->
-                        val sortedSlots = dayWithSlots.slots.sortedBy { it.orderIndex }
-                        val slotsByEx = sortedSlots.groupBy { it.exerciseId }
-                        sortedSlots.mapNotNull { slot ->
-                            val occIndex = slotsByEx[slot.exerciseId]?.indexOf(slot) ?: 0
-                            latestCompletedPlanned(dayWithSlots.day.id, slot.exerciseId, occIndex)
-                                ?.let { row -> (dayWithSlots.day.id to slot.exerciseId) to row }
+                        dayWithSlots.slots
+                            .sortedBy { it.orderIndex }
+                            .map { slot -> dayWithSlots.day.id to slot.exerciseId }
+                    }
+                    .distinct()
+                    .groupBy({ it.first }, { it.second })
+                    .flatMap { (dayId, exerciseIds) ->
+                        val workoutId = workoutDao.getLastCompletedWorkoutByDayId(dayId)?.id
+                        val completed = if (workoutId != null) {
+                            workoutDao.getExercisesForWorkoutDirect(workoutId)
+                        } else {
+                            emptyList()
+                        }
+                        exerciseIds.mapNotNull { exerciseId ->
+                            completed.firstOrNull { it.exerciseId == exerciseId }
+                                ?.let { row -> (dayId to exerciseId) to row }
                         }
                     }
                     .toMap()

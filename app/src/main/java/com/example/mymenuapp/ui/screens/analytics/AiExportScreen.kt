@@ -1,7 +1,5 @@
 package com.example.mymenuapp.ui.screens.analytics
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn

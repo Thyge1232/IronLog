@@ -39,15 +39,35 @@ class BackupTooNewException(val fileDbVersion: Int, val appDbVersion: Int) :
 data class PreRestoreCopy(val fileName: String, val exportedAtMillis: Long)
 
 @Singleton
-class BackupRepository @Inject constructor(
-    @ApplicationContext private val context: Context,
+class BackupRepository private constructor(
+    private val context: Context,
     private val db: AppDatabase,
     private val userPrefsRepository: UserPreferencesRepository,
     private val timeSource: TimeSource,
-    @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
-    @Named("ironlog_json") private val json: Json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true },
-    private val timerManager: TimerManager? = null,
+    private val ioDispatcher: CoroutineDispatcher,
+    private val json: Json,
+    private val timerManager: TimerManager?,
 ) {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        db: AppDatabase,
+        userPrefsRepository: UserPreferencesRepository,
+        timeSource: TimeSource,
+        @Named("io_dispatcher") ioDispatcher: CoroutineDispatcher,
+        @Named("ironlog_json") json: Json,
+        timerManager: TimerManager,
+    ) : this(context, db, userPrefsRepository, timeSource, ioDispatcher, json, timerManager as TimerManager?)
+
+    internal constructor(
+        context: Context,
+        db: AppDatabase,
+        userPrefsRepository: UserPreferencesRepository,
+        timeSource: TimeSource,
+        ioDispatcher: CoroutineDispatcher,
+        json: Json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true },
+        timerManager: TimerManager? = null,
+    ) : this(context, db, userPrefsRepository, timeSource, ioDispatcher, json, timerManager)
     private val backupDao by lazy { db.backupDao() }
 
     private val currentDbVersion: Int get() = db.openHelper.readableDatabase.version

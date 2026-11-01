@@ -294,13 +294,6 @@ class AiExportViewModelTest {
     // "did the dialog appear" is not enough — nothing may be emitted before consent.
 
     @Test
-    fun `copying prompt before consent opens the privacy dialog instead of exporting`() {
-        viewModel.onCopyPromptClicked()
-
-        assertTrue(viewModel.uiState.value.showPrivacyDialog)
-    }
-
-    @Test
     fun `opening in ChatGPT before consent is also gated`() {
         viewModel.onOpenInChatGptClicked()
 
@@ -731,15 +724,6 @@ class AiExportViewModelTest {
         viewModel.setSearchQuery("bench")
 
         assertEquals("bench", viewModel.uiState.value.exerciseSearchQuery)
-    }
-
-    @Test
-    fun `the export no longer writes a last destination, because nothing reads it`() {
-        viewModel.onCopyPromptClicked()
-        viewModel.acceptPrivacy()
-        viewModel.onOpenInGeminiClicked()
-
-        coVerify(exactly = 0) { userPrefsRepository.saveLastExportDestination(any()) }
     }
 
     // ── AI patch application (PR-05) ───────────────────────────────
@@ -1486,8 +1470,35 @@ class AiExportViewModelTest {
         viewModel.setCustomDateRange(today.minusDays(6), today)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        // Once for the program context and once for the rotation slicer on each load.
-        verify(exactly = 4) { trainingProgramRepository.getWorkoutDaysForProgram(1L) }
+        // Once for the program context (split description) on each load; rotation slicer and next session read daysWithSlots.
+        verify(exactly = 2) { trainingProgramRepository.getWorkoutDaysForProgram(1L) }
+        verify(exactly = 4) { trainingProgramRepository.getDaysWithSlotsForProgram(1L) }
+    }
+
+    // K4:IMPL-08
+    @Test
+    fun `parseImportedText deduplicates day and exercise pairs and queries completed workout once per day`() {
+        val duplicateSlot = slot.copy(id = 22L, orderIndex = 1)
+        val otherExSlot = slot.copy(id = 23L, exerciseId = 8L, orderIndex = 2)
+        val program = ProgramTemplate(id = 1L, name = "Program", isActive = true)
+        every { trainingProgramRepository.getActiveProgramFlow() } returns flowOf(program)
+        every { trainingProgramRepository.getDaysWithSlotsForProgram(1L) } returns
+            flowOf(listOf(ProgramDao.WorkoutDayWithSlots(day, listOf(slot, duplicateSlot, otherExSlot))))
+        every { exerciseRepository.allExercises } returns flowOf(
+            listOf(
+                Exercise(id = 7L, name = "Bench Press"),
+                Exercise(id = 8L, name = "Incline Press")
+            )
+        )
+        stubCompletedPlan()
+
+        viewModel.onImportTextChanged(
+            """{"summary":"S","actions":[{"type":"ADJUST_TARGET","day":"Day 1","exercise":"Bench Press","targetWeightKg":100.0,"targetReps":6,"targetRpe":8.0}]}"""
+        )
+        viewModel.parseImportedText()
+
+        coVerify(exactly = 1) { workoutDao.getLastCompletedWorkoutByDayId(5L) }
+        coVerify(exactly = 1) { workoutDao.getExercisesForWorkoutDirect(300L) }
     }
 
     // K4:DATA-09
