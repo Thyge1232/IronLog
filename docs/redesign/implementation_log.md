@@ -11,6 +11,10 @@ Alle lukkede runder, planer, reviews og lukkede kandidater er arkiveret i `docs/
 
 ## 2. Åbne kode-kandidater (lav prioritet / fremtidige forbedringer)
 
+- [ÅBEN] **EJER-FUND 2026-11-01 (Log / maskine-startvægt):** Sættes en startvægt på en maskine med "Update existing", vises den nye værdi først efter genstart af appen. Hypotese `[UMÅLT]`: loggens plade-linje (`ExerciseGridCard.kt:178-181`) læser `template.startingWeightKg` fra skabelon-snapshot/cache (`WorkoutPageLoader.kt:185` `tplSnapshot`, `WorkoutSessionExercises.kt:90` `caches.template`), som ikke invalideres ved gem (`EditExerciseViewModel.kt:307`). Reproduceres og kaldsvejen måles før en rettelse.
+- [ÅBEN] **KANDIDAT (Volume Cockpit / `PeriodizationPanel.kt:77`, peri-cockpit-review):** Panelet bygger en `ProgramPeriodization` med `programId = 0` og tomme strenge kun for at kunne kalde `advanceLabel`. Det er en omvej.
+- [ÅBEN] **KANDIDAT (Volume Cockpit / `VolumeCockpitScreen.kt:387`, peri-cockpit-review):** `editorHost.blockSyncSummary()` kaldes under komposition og opdaterer sig ikke af sig selv (samme mønster som `hiddenMuscles()`).
+
 - [ÅBEN] **KANDIDAT (Log / `LoggingRepository.kt:199-200,437-438`):** En åben session hvor alle øvelser er soft-slettet (`isDeleted = 1`) har 0 aktive øvelser i `getExercisesForWorkoutDirect` og behandles derfor som tom vejningsdag ved skabelon-import/kopi (overskrives uden konflikt-dialog).
 - [ÅBEN] **KANDIDAT (Timer-test / `WorkoutTimerService.kt:105-110`):** Collector-stien uden beep (2,5 s audio-ducking) har ingen dedikeret JUnit-test; kun beep-stien måler frigivelse af lydfokus.
 - [ÅBEN] **KANDIDAT (Volume Cockpit / `VolumeCockpitScreen.kt:265`):** `state?.week == null` dropper stepper-tryk lydløst (defensiv gren; ikke nåelig i nuværende UI).
