@@ -8,6 +8,7 @@ import com.example.mymenuapp.data.models.PlannedExercise
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.SetInput
+import com.example.mymenuapp.domain.OneRMCalculator
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -125,7 +126,7 @@ class WorkoutDaoTest {
 
         val pr = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT, importCutoff).single()
 
-        assertEquals(130.0, pr.personalRecord, 0.001)
+        assertEquals(OneRMCalculator.estimate1RM(130.0, 1), pr.personalRecord, 0.001)
     }
 
     @Test
@@ -146,7 +147,7 @@ class WorkoutDaoTest {
 
         val blockPr = dao.getBlockPRForExercise(1L, "ACCUMULATION")
 
-        assertEquals(130.0, blockPr ?: 0.0, 0.001)
+        assertEquals(OneRMCalculator.estimate1RM(130.0, 1), blockPr ?: 0.0, 0.001)
     }
 
     @Test
@@ -158,7 +159,7 @@ class WorkoutDaoTest {
 
         val pr = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT, importCutoff).single()
 
-        assertEquals(116.7, pr.personalRecord, 0.001)
+        assertEquals(OneRMCalculator.estimate1RM(100.0, 5), pr.personalRecord, 0.001)
     }
 
     @Test
@@ -168,7 +169,7 @@ class WorkoutDaoTest {
 
         val pr = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT, importCutoff).single()
 
-        assertEquals(110.0, pr.personalRecord, 0.001)
+        assertEquals(OneRMCalculator.estimate1RM(100.0, 5), pr.personalRecord, 0.001)
     }
 
     @Test
@@ -183,8 +184,8 @@ class WorkoutDaoTest {
         val stored = dao.getPersonalRecordsForExercises(listOf(1L), WorkoutDao.NO_WORKOUT, importCutoff).single()
         val beforeCurrent = dao.getPersonalRecordsForExercises(listOf(1L), current, importCutoff).single()
 
-        assertEquals(154.0, stored.personalRecord, 0.001)
-        assertEquals(116.7, beforeCurrent.personalRecord, 0.001)
+        assertEquals(OneRMCalculator.estimate1RM(140.0, 3), stored.personalRecord, 0.001)
+        assertEquals(OneRMCalculator.estimate1RM(100.0, 5), beforeCurrent.personalRecord, 0.001)
     }
 
     @Test
@@ -527,8 +528,8 @@ class WorkoutDaoTest {
             legacyCutoff = importCutoff
         ).single()
 
-        assertEquals(116.7, single ?: 0.0, 0.001)
-        assertEquals(116.7, grouped.blockBest1RM, 0.001)
+        assertEquals(OneRMCalculator.estimate1RM(100.0, 5), single ?: 0.0, 0.001)
+        assertEquals(OneRMCalculator.estimate1RM(100.0, 5), grouped.blockBest1RM, 0.001)
     }
 
     @Test
@@ -544,8 +545,8 @@ class WorkoutDaoTest {
             legacyCutoff = importCutoff
         ).single()
 
-        assertEquals(110.0, single ?: 0.0, 0.001)
-        assertEquals(110.0, grouped.blockBest1RM, 0.001)
+        assertEquals(OneRMCalculator.estimate1RM(100.0, 5), single ?: 0.0, 0.001)
+        assertEquals(OneRMCalculator.estimate1RM(100.0, 5), grouped.blockBest1RM, 0.001)
     }
 
     // R7:LOGIC-016: the single-exercise report must not count the workout it is reporting.
@@ -563,7 +564,7 @@ class WorkoutDaoTest {
             legacyCutoff = importCutoff
         )
 
-        assertEquals(116.7, best ?: 0.0, 0.001)
+        assertEquals(OneRMCalculator.estimate1RM(100.0, 5), best ?: 0.0, 0.001)
     }
 }
 

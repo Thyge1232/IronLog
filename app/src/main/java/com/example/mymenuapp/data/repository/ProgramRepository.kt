@@ -1,15 +1,16 @@
 package com.example.mymenuapp.data.repository
 
+import androidx.room.withTransaction
 import com.example.mymenuapp.data.local.AppDatabase
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.local.WorkoutDao
 import com.example.mymenuapp.data.models.ExerciseSlot
 import com.example.mymenuapp.data.models.ProgramTemplate
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
-import androidx.room.withTransaction
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.BlockWeekSync
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.TimeSource
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -25,6 +26,10 @@ class ProgramRepository @Inject constructor(
     private val db: AppDatabase,
     @Named("ironlog_json") private val json: Json,
     @Named("io_dispatcher") private val ioDispatcher: CoroutineDispatcher,
+    private val timeSource: TimeSource = object : TimeSource {
+        override fun elapsedRealtimeMs(): Long = 0L
+        override fun wallClockMs(): Long = System.currentTimeMillis()
+    }
 ) {
     val allPrograms: Flow<List<ProgramTemplate>> = programDao.getAllPrograms()
 
@@ -45,10 +50,17 @@ class ProgramRepository @Inject constructor(
                     program.copy(createdAt = stored.createdAt),
                     daysWithSlots
                 )
+                val now = timeSource.wallClockMs()
                 // The last session's carried-over reps would otherwise outrank the edited slot.
                 daysWithSlots.forEach { (day, slots) ->
                     slots.filter { it.id > 0 && oldReps[it.id]?.let { r -> r != it.targetReps } == true }
-                        .forEach { workoutDao.clearNextSessionTargetReps(day.id, it.exerciseId) }
+                        .forEach { workoutDao.clearNextSessionTargetReps(day.id, it.exerciseId, now) }
+                }
+                if (program.isActive) {
+                    val daysForSync = saved.mapIndexed { index, (dayId, _) ->
+                        dayId to daysWithSlots[index].second
+                    }
+                    syncOpenPlannedExercisesForDays(daysForSync)
                 }
                 storedId to saved
             } else {
@@ -68,7 +80,31 @@ class ProgramRepository @Inject constructor(
             else programDao.insertSlots(slots.map { it.copy(id = 0, workoutDayId = dayId) })
             dayId to slotIds
         }
+        if (program.isActive) {
+            val daysForSync = dayIds.mapIndexed { index, (dayId, _) ->
+                dayId to daysWithSlots[index].second
+            }
+            syncOpenPlannedExercisesForDays(daysForSync)
+        }
         return programId to dayIds
+    }
+
+    private suspend fun syncOpenPlannedExercisesForDays(
+        daysWithSlots: List<Pair<Long, List<ExerciseSlot>>>
+    ) {
+        val now = timeSource.wallClockMs()
+        daysWithSlots.forEach { (dayId, slots) ->
+            slots.forEach { slot ->
+                workoutDao.updateOpenPlannedExerciseForWeek(
+                    exerciseId = slot.exerciseId,
+                    dayId = dayId,
+                    sets = slot.targetSets,
+                    rpe = slot.targetRpe ?: 8.0f,
+                    json = slot.progressionStrategyJson.orEmpty(),
+                    now = now
+                )
+            }
+        }
     }
 
     suspend fun getProgramById(id: Long): ProgramTemplate? =
@@ -100,13 +136,16 @@ class ProgramRepository @Inject constructor(
                 )
             )
             val config = blockType.weekConfig(weekInBlock)
+            val updatedDaysWithSlots = mutableListOf<Pair<Long, List<ExerciseSlot>>>()
+            val allUpdatedSlots = mutableListOf<ExerciseSlot>()
+
             programDao.getDaysWithSlotsForProgramSync(program.id).forEach { (day, slots) ->
-                slots
+                val blockDefaultSlots = slots
                     .filter {
                         ProgressionPreset.fromStored(it.progressionPreset) ==
                             ProgressionPreset.BLOCK_DEFAULT
                     }
-                    .forEach { slot ->
+                    .map { slot ->
                         val targets = BlockWeekSync.targetsFor(
                             currentSets = slot.targetSets,
                             currentStrategyJson = slot.progressionStrategyJson,
@@ -114,22 +153,19 @@ class ProgramRepository @Inject constructor(
                             config = config,
                             json = json
                         )
-                        programDao.updateSlot(
-                            slot.copy(
-                                targetSets = targets.targetSets,
-                                targetRpe = targets.targetRpe,
-                                progressionStrategyJson = targets.strategyJson
-                            )
-                        )
-                        workoutDao.updateOpenPlannedExerciseForWeek(
-                            exerciseId = slot.exerciseId,
-                            dayId = day.id,
-                            sets = targets.targetSets,
-                            rpe = targets.targetRpe,
-                            json = targets.strategyJson
+                        slot.copy(
+                            targetSets = targets.targetSets,
+                            targetRpe = targets.targetRpe,
+                            progressionStrategyJson = targets.strategyJson
                         )
                     }
+                allUpdatedSlots.addAll(blockDefaultSlots)
+                updatedDaysWithSlots.add(day.id to blockDefaultSlots)
             }
+            if (allUpdatedSlots.isNotEmpty()) {
+                programDao.updateSlots(allUpdatedSlots)
+            }
+            syncOpenPlannedExercisesForDays(updatedDaysWithSlots)
         }
     }
 
@@ -137,5 +173,4 @@ class ProgramRepository @Inject constructor(
         withContext(ioDispatcher) {
             programDao.getSlotsForDaySync(dayId)
         }
-
 }
