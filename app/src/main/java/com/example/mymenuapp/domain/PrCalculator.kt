@@ -67,7 +67,11 @@ object PrCalculator {
             .flatMap { (_, rows) ->
                 var best = 0.0
                 rows.groupBy { it.date }
-                    .mapNotNull { (_, sameDay) -> sameDay.maxByOrNull { it.e1rm } }
+                    .mapNotNull { (_, sameDay) ->
+                        val dayMax = sameDay.maxOfOrNull { it.weight } ?: 0.0
+                        sameDay.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
+                            .maxByOrNull { it.e1rm }
+                    }
                     .sortedBy { it.date }
                     .mapNotNull { row ->
                         val e1rm = row.e1rm
@@ -159,9 +163,15 @@ object PrCalculator {
         return sets
             .filter { !it.date.isBefore(since) && OneRMCalculator.isReliableSet(it.weight, it.reps) }
             .groupBy { it.exerciseId }
-            .map { (id, rows) ->
-                // Earliest of equal bests, matching findPrs, where a tie is not a new record.
-                val top = rows.sortedBy { it.date }.maxBy { it.e1rm }
+            .mapNotNull { (id, rows) ->
+                val dayBests = rows.groupBy { it.date }
+                    .mapNotNull { (_, sameDay) ->
+                        val dayMax = sameDay.maxOfOrNull { it.weight } ?: 0.0
+                        sameDay.filter { !HardSetConstants.isWarmup(it.weight, dayMax) }
+                            .maxByOrNull { it.e1rm }
+                    }
+                if (dayBests.isEmpty()) return@mapNotNull null
+                val top = dayBests.sortedBy { it.date }.maxBy { it.e1rm }
                 PeriodBest(id, top.date, top.weight, top.reps, top.e1rm, isRecord = id in recordIds)
             }
             .sortedWith(compareByDescending<PeriodBest> { it.isRecord }.thenByDescending { it.date })
