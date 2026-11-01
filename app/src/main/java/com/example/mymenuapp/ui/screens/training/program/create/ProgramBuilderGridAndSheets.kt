@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -231,51 +230,5 @@ internal fun SheetFieldCell(
             color = contentColor,
             maxLines = 1
         )
-    }
-}
-
-private val STACK_BOUND_EQUIPMENT = setOf("MACHINE", "CABLE", "KETTLEBELL", "BAND")
-
-internal fun stackRoundWarning(
-    weightStr: String,
-    equipment: String?,
-    increment: Float
-): String? {
-    if (equipment !in STACK_BOUND_EQUIPMENT) return null
-    if (increment <= 0f) return null
-    val w = weightStr.toFloatOrNull() ?: return null
-    if (w <= 0f) return null
-    val rem = w % increment
-    val misaligned = rem > 1e-4f && (increment - rem) > 1e-4f
-    if (!misaligned) return null
-    val rounded = (w / increment).roundToInt() * increment
-    return "≈ ${formatComputedKg(rounded.toDouble())} kg"
-}
-
-@Composable
-internal fun StackRoundChip(label: String) {
-    Surface(
-        color = signalPalette(SignalRole.WARNING).tint,
-        shape = StatusChipShape,
-        modifier = Modifier.padding(top = 2.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-        ) {
-            Icon(
-                Icons.Default.Warning,
-                null,
-                tint = signalPalette(SignalRole.WARNING).onTint,
-                modifier = Modifier.size(12.dp)
-            )
-            Spacer(Modifier.width(3.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = signalPalette(SignalRole.WARNING).onTint,
-                maxLines = 1
-            )
-        }
     }
 }
