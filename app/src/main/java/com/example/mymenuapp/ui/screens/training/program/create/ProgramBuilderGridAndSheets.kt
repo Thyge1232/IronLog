@@ -10,16 +10,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,18 +42,13 @@ import androidx.compose.ui.unit.dp
 import com.example.mymenuapp.domain.ProgressionEngine
 import com.example.mymenuapp.domain.ProgressionStrategy
 import com.example.mymenuapp.ui.components.IronLogPrimaryButton
-import com.example.mymenuapp.ui.components.formatComputedKg
 import com.example.mymenuapp.ui.components.formatPercent
 import com.example.mymenuapp.ui.components.formatRpeTarget
 import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.theme.SetRowHeight
-import com.example.mymenuapp.ui.theme.SignalRole
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.perform
-import com.example.mymenuapp.ui.theme.signalPalette
 import kotlin.math.roundToInt
-
-internal val StatusChipShape = RoundedCornerShape(50)
 
 @Composable
 internal fun BackoffSetsInfoDialog(

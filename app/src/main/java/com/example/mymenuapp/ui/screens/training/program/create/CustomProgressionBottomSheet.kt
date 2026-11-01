@@ -111,7 +111,7 @@ fun CustomProgressionBottomSheet(
     )
 
 
-    var strategy by rememberSaveable(slot.id, initialJson, stateSaver = RpeAutoSaver) {
+    var strategy by rememberSaveable(slot.uiKey, initialJson, stateSaver = RpeAutoSaver) {
         mutableStateOf(
             if (initialJson.isNullOrEmpty()) {
                 ProgressionStrategy.RpeAuto(
@@ -150,7 +150,7 @@ fun CustomProgressionBottomSheet(
     }
     // P14: veto i confirmValueChange, ikke onDismissRequest — M3 skjuler arket før
     // onDismissRequest kaldes (samme som MuscleTargetEditorSheet).
-    val initialStrategyJson = rememberSaveable(slot.id, initialJson) {
+    val initialStrategyJson = rememberSaveable(slot.uiKey, initialJson) {
         jsonParser.encodeToString(ProgressionStrategy.serializer(), strategy)
     }
     val currentStrategyJson = remember(strategy) {

@@ -1,5 +1,6 @@
 package com.example.mymenuapp.ui.screens.training.program.create
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.example.mymenuapp.data.local.ProgramDao
 import com.example.mymenuapp.data.models.Exercise
@@ -1104,7 +1105,9 @@ class ProgramBuilderViewModelTest {
     fun `an edit during an in-flight save preserves isDirty = true`() = runTest(testDispatcher) {
         val saveEntered = CompletableDeferred<Unit>()
         val saveRelease = CompletableDeferred<Unit>()
+        var saveCalls = 0
         coEvery { programRepository.saveFullProgram(any(), any()) } coAnswers {
+            saveCalls++
             saveEntered.complete(Unit)
             saveRelease.await()
             val days = secondArg<List<Pair<WorkoutDayTemplate, List<ExerciseSlot>>>>()
@@ -1120,9 +1123,43 @@ class ProgramBuilderViewModelTest {
         assertTrue(viewModel.uiState.value.isDirty)
 
         saveRelease.complete(Unit)
-        advanceUntilIdle()
+        runCurrent()
 
         assertTrue("isDirty must stay true when edited during save", viewModel.uiState.value.isDirty)
+
+        viewModel.flushPendingSave()
+        viewModel.flushPendingSave()
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isDirty)
+        assertEquals("double flushPendingSave on exit must save the new edit once", 2, saveCalls)
+    }
+
+    @Test
+    fun `reorderExerciseByKey matches by stable uiKey after autosave remaps slot id`() = runTest(testDispatcher) {
+        coEvery { exerciseRepository.getExercisesByIds(any()) } returns listOf(
+            Exercise(id = 1L, name = "Squat"),
+            Exercise(id = 2L, name = "Bench")
+        )
+        coEvery { programRepository.saveFullProgram(any(), any()) } returns (
+            42L to listOf(100L to listOf(501L, 502L))
+        )
+        viewModel.onProgramNameChange("Strength")
+        viewModel.addDay()
+        val tempDayId = viewModel.uiState.value.days.first().id
+        viewModel.onExercisesBatchSelected(tempDayId, listOf(1L, 2L))
+        val initialSlots = viewModel.uiState.value.days.first().exercises
+        val uiKey0 = initialSlots[0].uiKey
+        val uiKey1 = initialSlots[1].uiKey
+
+        advanceUntilIdle()
+        val remappedSlots = viewModel.uiState.value.days.first().exercises
+        assertEquals(501L, remappedSlots[0].id)
+        assertEquals(uiKey0, remappedSlots[0].uiKey)
+
+        viewModel.reorderExerciseByKey(uiKey0, uiKey1)
+        val reordered = viewModel.uiState.value.days.first().exercises
+        assertEquals(listOf(502L, 501L), reordered.map { it.id })
     }
 
     @Test

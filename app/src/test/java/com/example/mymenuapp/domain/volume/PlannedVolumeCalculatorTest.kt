@@ -295,16 +295,19 @@ class PlannedVolumeCalculatorTest {
     }
 
     @Test
-    fun `a block-default slot scrubbed to Deload converts to straight sets`() {
+    fun `a block-default slot scrubbed to Peak week 2 converts to straight sets and Deload counts 0 hard sets`() {
         val strategy = json.encodeToString<ProgressionStrategy>(
             ProgressionStrategy.RpeAuto(targetRpe = 7f, backoffSetCount = 2, backoffPercentage = 0.85f)
         )
         val blockDefault = slot(1, 0, listOf(MuscleGroup.CHEST), sets = 1, rpe = "7.0", strategyJson = strategy)
             .copy(followsWeekConfig = true)
+        val peakWeek2 = CycleWeek(8, BlockType.PEAK, 2, 0.40f, 9.0f)
         val deloadWeek = CycleWeek(9, BlockType.DELOAD, 1, 0.50f, 6.5f)
 
-        val rows = ledger(inputs(trainingDays(1), listOf(blockDefault)), week = deloadWeek)
+        val peakRows = ledger(inputs(trainingDays(1), listOf(blockDefault)), week = peakWeek2)
+        val deloadRows = ledger(inputs(trainingDays(1), listOf(blockDefault)), week = deloadWeek)
 
-        assertEquals("1 top set + 2 back-offs must become 3 straight sets in Deload", 3, rows.first { it.muscle == MuscleGroup.CHEST }.planned)
+        assertEquals("1 top set + 2 back-offs must become 3 straight sets in Peak week 2", 3, peakRows.first { it.muscle == MuscleGroup.CHEST }.planned)
+        assertEquals("Deload baseRpe 6.5 is below RPE 7 threshold so planned hard sets are 0", 0, deloadRows.first { it.muscle == MuscleGroup.CHEST }.planned)
     }
 }

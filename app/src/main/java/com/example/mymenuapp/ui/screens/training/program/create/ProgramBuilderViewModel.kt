@@ -15,6 +15,7 @@ import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.ProgressionPreset
+import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.volume.CyclePlan
 import com.example.mymenuapp.domain.volume.ProgramVolumeInputs
@@ -23,9 +24,7 @@ import com.example.mymenuapp.ui.screens.training.volume.BlockSyncSummary
 import com.example.mymenuapp.ui.screens.training.volume.VolumeCockpitEditorHost
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.text.SimpleDateFormat
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
@@ -516,9 +515,14 @@ class ProgramBuilderViewModel @Inject constructor(
         presets.applyPreset(dayId, slotId, preset)
     fun setDoubleProgressionRange(dayId: Long, slotId: Long, minReps: Int, maxReps: Int) =
         presets.setDoubleProgressionRange(dayId, slotId, minReps, maxReps)
-    fun updatePeriodization(blockType: BlockType, progressionScheme: String, weekInBlock: Int) =
+    fun updatePeriodization(blockType: BlockType, progressionScheme: String, weekInBlock: Int) {
+        editVersion++
         presets.updatePeriodization(blockType, progressionScheme, weekInBlock)
-    fun advancePeriodization() = presets.advancePeriodization()
+    }
+    fun advancePeriodization() {
+        editVersion++
+        presets.advancePeriodization()
+    }
     override fun blockSyncSummary(): BlockSyncSummary? {
         val state = _uiState.value
         val day = state.days.firstOrNull { it.id == state.expandedDayId } ?: state.days.firstOrNull()
@@ -923,3 +927,5 @@ class ProgramBuilderViewModel @Inject constructor(
 
     override fun onSave() = saveProgramFinal()
 }
+
+private const val KEY_PENDING_ADD_EXERCISE_DAY_ID = "pending_add_exercise_day_id"

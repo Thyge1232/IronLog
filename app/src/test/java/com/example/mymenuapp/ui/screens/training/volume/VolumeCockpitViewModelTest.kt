@@ -212,12 +212,19 @@ class VolumeCockpitViewModelTest {
             advanceUntilIdle()
             assertEquals("Peak uge 1 must have 3 straight sets", 3, chestPlanned())
 
+            val peak2 = CyclePlan.cycle.indexOfFirst {
+                it.block == BlockType.PEAK && it.weekInBlock == 2
+            }
+            v.selectWeek(peak2)
+            advanceUntilIdle()
+            assertEquals("Peak uge 2 must have 3 straight sets", 3, chestPlanned())
+
             val deload = CyclePlan.cycle.indexOfFirst {
                 it.block == BlockType.DELOAD && it.weekInBlock == 1
             }
             v.selectWeek(deload)
             advanceUntilIdle()
-            assertEquals("Deload must have 3 straight sets", 3, chestPlanned())
+            assertEquals("Deload baseRpe 6.5 counts 0 hard sets", 0, chestPlanned())
         }
 
     // ── T10: expansion ────────────────────────────────────────────────────
