@@ -70,6 +70,8 @@ class AnalyticsViewModelTest {
         every { analyticsRepository.getSessionsPerDay(any(), any()) } returns flowOf(emptyMap<LocalDate, Int>())
         every { analyticsRepository.getSession1RMProgression(any(), any()) } returns flowOf(emptyList())
         every { analyticsRepository.getBodyweightInRange(any(), any()) } returns flowOf(emptyList())
+        every { exerciseRepository.allExercisesWithPerformance } returns flowOf(emptyList())
+        every { loggingRepository.getAllCompletedWorkouts() } returns flowOf(emptyList())
 
         // Suspend-kald: tomme/mockede returværdier.
         coEvery { analyticsRepository.getAllUsedExerciseIds() } returns emptyList()
@@ -829,5 +831,101 @@ class AnalyticsViewModelTest {
         assertTrue(vm.uiState.value.isRelativeStrength)
         vm.toggleRelativeStrength()
         assertFalse(vm.uiState.value.isRelativeStrength)
+    }
+
+    @Test
+    fun `toggleKeyLiftPinned catches repository exception safely`() {
+        coEvery { userPreferencesRepository.savePinnedKeyLiftIds(any()) } throws RuntimeException("DB error")
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        vm.toggleKeyLiftPinned(10L, true)
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(vm.uiState.value.pinnedKeyLiftIds.contains(10L))
+    }
+
+    @Test
+    fun `resolveBodyweight catches repository exception safely`() {
+        coEvery { analyticsRepository.getBodyweightOn(any()) } throws RuntimeException("DB error")
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        vm.openBodyweightSheet()
+        dispatcher.scheduler.runCurrent()
+
+        val sheet = vm.uiState.value.bodyweightSheet
+        assertNotNull(sheet)
+        assertFalse(sheet!!.isResolving)
+    }
+
+    @Test
+    fun `logBodyweight catches repository exception safely`() {
+        coEvery { analyticsRepository.logBodyweight(any(), any()) } throws RuntimeException("DB error")
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        vm.openBodyweightSheet()
+        dispatcher.scheduler.runCurrent()
+
+        vm.logBodyweight(82.0)
+        dispatcher.scheduler.runCurrent()
+
+        assertNotNull(vm.uiState.value)
+    }
+
+    @Test
+    fun `loadPrs fetches weigh-ins and passes to PrCalculator`() {
+        val testDate = LocalDate.of(2026, 3, 1)
+        val rawSets = listOf(
+            PrCalculator.SetRow(
+                exerciseId = 1L,
+                date = testDate,
+                weight = 100.0,
+                reps = 5,
+                rpe = 8.0f
+            )
+        )
+        val weighIns = listOf(
+            BodyweightReading(date = testDate, kg = 80.0f)
+        )
+        coEvery { analyticsRepository.getSetRowsForPrs() } returns rawSets
+        every { analyticsRepository.getBodyweightInRange(any(), any()) } returns flowOf(weighIns)
+
+        createVm()
+        dispatcher.scheduler.runCurrent()
+
+        coVerify { analyticsRepository.getBodyweightInRange(LocalDate.MIN, any()) }
+    }
+
+    @Test
+    fun `key lift relative trend uses bodyweight carry-forward within 7 days`() {
+        val liftDate = LocalDate.of(2026, 3, 5)
+        val bwDate = LocalDate.of(2026, 3, 1)
+        val weighIns = listOf(BodyweightReading(date = bwDate, kg = 80.0f))
+        val rawSets = listOf(
+            RawPrSet(
+                exerciseId = 1L,
+                exerciseName = "Bench Press",
+                weight = 100.0,
+                reps = 5,
+                rpe = 8.0f,
+                date = liftDate,
+                setNumber = 1
+            )
+        )
+
+        every { userPreferencesRepository.getPinnedKeyLiftIds() } returns flowOf(setOf(1L))
+        coEvery { analyticsRepository.getRawPrSetsForExercises(listOf(1L)) } returns rawSets
+        every { analyticsRepository.getBodyweightInRange(any(), any()) } returns flowOf(weighIns)
+
+        val vm = createVm()
+        dispatcher.scheduler.runCurrent()
+
+        val keyLift = vm.uiState.value.keyLifts.firstOrNull { it.exerciseId == 1L }
+        assertNotNull(keyLift)
+        assertFalse(keyLift!!.relativeTrend.points.isEmpty())
+        val expectedE1rm = OneRMCalculator.estimate1RM(100.0, 5, 8.0f).toFloat()
+        assertEquals(expectedE1rm / 80.0f, keyLift.relativeTrend.points.single(), 0.01f)
     }
 }

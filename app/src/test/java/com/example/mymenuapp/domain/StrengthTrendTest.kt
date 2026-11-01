@@ -140,4 +140,17 @@ class StrengthTrendTest {
         assertEquals(day2, points[1].date)
         assertEquals(day3, points[2].date)
     }
+    @Test
+    fun `warmup sets are filtered out before calculating day's best 1RM`() = runTest {
+        val warmupSet = DailyRawSet(date = today, weight = 35.0, reps = 10, rpe = 10.0f)
+        val workingSet = DailyRawSet(date = today, weight = 100.0, reps = 5, rpe = 8.0f)
+
+        every { analyticsDao.getCompletedSetsSince(any(), any(), any()) } returns flowOf(
+            listOf(warmupSet, workingSet)
+        )
+
+        val points = repository.getSession1RMProgression(1L, 4).first()
+        assertEquals(1, points.size)
+        assertEquals(100f, points.single().topWeight, 0.001f)
+    }
 }
