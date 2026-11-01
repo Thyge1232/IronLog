@@ -1,11 +1,9 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import kotlinx.coroutines.CoroutineScope
 import android.util.Log
 import com.example.mymenuapp.data.local.ExerciseOrderUpdate
 import com.example.mymenuapp.data.models.MuscleGroup
 import com.example.mymenuapp.data.models.WorkoutDayTemplate
-import com.example.mymenuapp.domain.RotationSession
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
@@ -14,16 +12,26 @@ import com.example.mymenuapp.data.repository.UserPreferencesRepository
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.RotationCalculator
 import com.example.mymenuapp.domain.RotationRange
+import com.example.mymenuapp.domain.RotationSession
 import com.example.mymenuapp.domain.TimeSource
 import com.example.mymenuapp.domain.volume.RotationFactor
+import java.time.DayOfWeek
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -34,17 +42,11 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEmpty
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.DayOfWeek
-import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
-import kotlin.coroutines.cancellation.CancellationException
 
 /** Enough history behind the viewed day to find its rotation boundary. */
 private const val ROTATION_LOOKBACK_DAYS = 90L
@@ -89,6 +91,19 @@ internal class WorkoutSessionObservers(
     private val hiddenMuscleGroups: MutableStateFlow<Set<MuscleGroup>>,
     private val reactiveToday: MutableStateFlow<LocalDate>,
 ) {
+    // Excludes empty training days (BUG-12); falls back to raw days when tests stub only getWorkoutDaysForProgram.
+    private fun observeProgramDays(programId: Long): Flow<Pair<List<WorkoutDayTemplate>, Int>> =
+        combine(
+            trainingProgramRepository.getDaysWithSlotsForProgram(programId).onEmpty { emit(emptyList()) },
+            trainingProgramRepository.getWorkoutDaysForProgram(programId).onEmpty { emit(emptyList()) }
+        ) { daysWithSlots, rawDays ->
+            if (daysWithSlots.isNotEmpty()) {
+                daysWithSlots.map { it.day } to daysWithSlots.count { !it.day.isRestDay && it.slots.isNotEmpty() }
+            } else {
+                rawDays to rawDays.count { !it.isRestDay }
+            }
+        }
+
     fun start() {
         scope.launch(ioDispatcher) {
             try {
@@ -241,7 +256,7 @@ internal class WorkoutSessionObservers(
                         analyticsRepository.getMuscleVolume(weekStart, weekStart.plusDays(6))
                     } else {
                         combine(
-                            trainingProgramRepository.getDaysWithSlotsForProgram(program.id),
+                            observeProgramDays(program.id),
                             analyticsRepository.getCompletedSessionDays(
                                 programId = program.id,
                                 since = pageDate.minusDays(ROTATION_LOOKBACK_DAYS)
@@ -253,12 +268,11 @@ internal class WorkoutSessionObservers(
                                     ?.let { it.scheduledDate to it.dayId }
                             }.distinctUntilChanged(),
                             reactiveToday
-                        ) { daysWithSlots, completed, open, currentToday ->
-                            val days = daysWithSlots.map { it.day }
+                        ) { (days, trainingDays), completed, open, currentToday ->
                             val sessions = withOpenSession(completed, open, days)
                             RotationCalculator.windowContaining(
                                 sessions = sessions,
-                                trainingDays = daysWithSlots.count { !it.day.isRestDay && it.slots.isNotEmpty() },
+                                trainingDays = trainingDays,
                                 restDaysPerRotation = program.restDaysPerRotation,
                                 restDaysInList = days.count { it.isRestDay },
                                 date = pageDate,
@@ -385,13 +399,12 @@ internal class WorkoutSessionObservers(
                     } else {
                         combine(
                             trainingProgramRepository.getActiveProgramFlow(),
-                            trainingProgramRepository.getWorkoutDaysForProgram(periodization.programId),
+                            observeProgramDays(periodization.programId),
                             analyticsRepository.getCompletedSessionDays(
                                 programId = periodization.programId,
                                 since = today.minusDays(ROTATION_LOOKBACK_DAYS)
                             )
-                        ) { program, days, sessions ->
-                            val trainingDays = days.count { day -> !day.isRestDay }
+                        ) { program, (days, trainingDays), sessions ->
                             val window = RotationCalculator.windowContaining(
                                 sessions = sessions,
                                 trainingDays = trainingDays,
@@ -402,7 +415,7 @@ internal class WorkoutSessionObservers(
                                     ?.restDaysPerRotation ?: -1,
                                 restDaysInList = days.count { day -> day.isRestDay },
                                 date = today,
-                                today = this@WorkoutSessionObservers.today()
+                                today = today
                             )
                             val done = sessions.count { session ->
                                 session.date >= window.start && session.date <= window.end
@@ -422,7 +435,22 @@ internal class WorkoutSessionObservers(
                     }
                 }
         }
-        // 12. Date rollover while foregrounded over midnight (ON_RESUME covers background→foreground).
+
+        // 12. Roll currentPageDate forward when reactiveToday advances and lifter was on previous today.
+        scope.launch {
+            var previousToday = reactiveToday.value
+            reactiveToday.collect { currentToday ->
+                val prev = previousToday
+                previousToday = currentToday
+                if (currentToday != prev) {
+                    state.update {
+                        if (it.currentPageDate == prev) it.copy(currentPageDate = currentToday) else it
+                    }
+                }
+            }
+        }
+
+        // 13. Date rollover while foregrounded over midnight (ON_RESUME covers background→foreground).
         //     +500ms buffer + coerceAtLeast(1000) prevent spin on clock skew.
         scope.launch {
             while (isActive) {
@@ -432,12 +460,7 @@ internal class WorkoutSessionObservers(
                 val nextMidnight = now.toLocalDate().plusDays(1).atStartOfDay()
                 val millis = Duration.between(now, nextMidnight).toMillis().coerceAtLeast(1_000L)
                 delay(millis + 500L)
-                val previous = reactiveToday.value
                 refreshToday()
-                val currentToday = reactiveToday.value
-                if (currentToday != previous) {
-                    state.update { if (it.currentPageDate == previous) it.copy(currentPageDate = currentToday) else it }
-                }
             }
         }
     }

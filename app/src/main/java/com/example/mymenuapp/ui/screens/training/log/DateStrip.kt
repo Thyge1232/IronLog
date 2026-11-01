@@ -126,7 +126,7 @@ fun DateStrip(
                 val date = anchorMonday.plusDays((index - STRIP_CENTER_INDEX).toLong())
                 val isSelected = date == selectedDate
                 val isToday = date == today
-                val isLabelLoaded = date in dayLabels
+                val isLabelLoaded = dayLabels.isNotEmpty()
                 val dayLabel = dayLabels[date]
                 DayCell(
                     date = date,

@@ -1,6 +1,5 @@
 package com.example.mymenuapp.ui.screens.training.log
 
-import com.example.mymenuapp.ui.theme.TextBlue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -13,12 +12,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -27,12 +24,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
-import com.example.mymenuapp.ui.theme.perform
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,53 +35,33 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
-import com.example.mymenuapp.ui.components.IronLogSnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ArrowDown
-import com.composables.icons.lucide.ArrowUp
-import com.composables.icons.lucide.Equal
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.TrendingUp
-import com.composables.icons.lucide.TriangleAlert
 import com.example.mymenuapp.data.models.PlannedWorkout
 import com.example.mymenuapp.domain.AnalyticsCalculator
 import com.example.mymenuapp.domain.BlockType
-import com.example.mymenuapp.domain.SessionVerdict
-import com.example.mymenuapp.ui.components.IronLogTertiaryButton
-import com.example.mymenuapp.ui.components.IronLogPrimaryButton
 import com.example.mymenuapp.ui.components.IndustrialSectionCard
+import com.example.mymenuapp.ui.components.IronLogPrimaryButton
+import com.example.mymenuapp.ui.components.IronLogSnackbarHost
+import com.example.mymenuapp.ui.components.IronLogTertiaryButton
 import com.example.mymenuapp.ui.components.SetStatus
 import com.example.mymenuapp.ui.components.SetStatusShape
-import com.example.mymenuapp.ui.components.formatCount
 import com.example.mymenuapp.ui.components.formatPercent
-import com.example.mymenuapp.ui.components.formatRpe
-import com.example.mymenuapp.ui.components.formatSignedKg
 import com.example.mymenuapp.ui.components.formatSignedRpeDev
-import com.example.mymenuapp.ui.components.formatWeight
 import com.example.mymenuapp.ui.components.formatWeightInput
 import com.example.mymenuapp.ui.components.scrollAwareFadeEdgesVertical
 import com.example.mymenuapp.ui.screens.training.program.create.AdvancePeriodizationDialog
@@ -99,15 +74,18 @@ import com.example.mymenuapp.ui.theme.LocalIsDarkTheme
 import com.example.mymenuapp.ui.theme.PillShape
 import com.example.mymenuapp.ui.theme.PrimaryActionHeight
 import com.example.mymenuapp.ui.theme.ScreenPadding
-import com.example.mymenuapp.ui.theme.SignalRole
-import com.example.mymenuapp.ui.theme.signalPalette
+import com.example.mymenuapp.ui.theme.TextBlue
 import com.example.mymenuapp.ui.theme.TouchRole
 import com.example.mymenuapp.ui.theme.footerTopEdge
+import com.example.mymenuapp.ui.theme.perform
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 private const val COMPARISON_CAPTION = "vs same workout"
 private const val PARTIAL_SESSION_VOLUME_RATIO = 0.5f
@@ -374,196 +352,81 @@ fun PostSessionFlashScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    StatTile(
-                        label = "Duration",
-                        value = durationValue,
-                        unit = durationUnit,
-                        footnote = durationFootnote,
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                    StatTile(
-                        label = "Volume",
-                        value = formatTonnage(summary.totalTonnage),
-                        unit = "kg",
-                        footnote = volumeFootnote,
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    StatTile(
-                        label = "RPE vs plan",
-                        value = rpeText,
-                        unit = rpeStatus,
-                        footnote = rpeFootnote,
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                    StatTile(
-                        label = "Sets",
-                        value = summary.totalCompletedSets.toString(),
-                        modifier = Modifier.weight(1f).fillMaxHeight()
-                    )
-                }
-                if (
-                    activePeriodization?.blockType?.expectsLowerVolume == true &&
-                    (summary.volumeDeltaKg ?: 0.0) < 0.0
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            Icons.Default.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
+                        StatTile(
+                            label = "Duration",
+                            value = durationValue,
+                            unit = durationUnit,
+                            footnote = durationFootnote,
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Lower volume expected in ${activePeriodization.blockType.displayName}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        StatTile(
+                            label = "Volume",
+                            value = formatTonnage(summary.totalTonnage),
+                            unit = "kg",
+                            footnote = volumeFootnote,
+                            modifier = Modifier.weight(1f).fillMaxHeight()
                         )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StatTile(
+                            label = "RPE vs plan",
+                            value = rpeText,
+                            unit = rpeStatus,
+                            footnote = rpeFootnote,
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                        StatTile(
+                            label = "Sets",
+                            value = summary.totalCompletedSets.toString(),
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                    }
+                    if (
+                        activePeriodization?.blockType?.expectsLowerVolume == true &&
+                        (summary.volumeDeltaKg ?: 0.0) < 0.0
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Lower volume expected in ${activePeriodization.blockType.displayName}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
-            }
-            if (nextSessionTargets.isNotEmpty()) {
-                NextSessionCard(targets = nextSessionTargets)
-            }
+                if (nextSessionTargets.isNotEmpty()) {
+                    NextSessionCard(targets = nextSessionTargets)
+                }
 
                 if (heroCardPresent) {
-                    val hero = heroName
-                    val delta = heroDelta
-                    IndustrialSectionCard {
-                        Text(
-                            "Records",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight(650),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
-                        val allTimeForHero = remember(summary, hero) {
-                            summary.liftDeltas.firstOrNull { it.name == hero }
-                        }
-                        val blockBestIsAllTimeBest = allTimeForHero != null &&
-                                formatSignedKg(delta) == formatSignedKg(allTimeForHero.deltaKg)
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        val selectionReason = when {
-                            delta > 0.0 && isNonTestingPhase -> "New block PR"
-                            delta > 0.0 -> "Top gain"
-                            else -> "Closest to best"
-                        }
-
-                        val deltaText = formatSignedKg(delta)
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    if (delta > 0.0 && isNonTestingPhase) {
-                                        Icon(
-                                            imageVector = Lucide.TrendingUp,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.tertiary,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                    }
-                                    Text(
-                                        text = selectionReason,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (delta > 0.0 && isNonTestingPhase) MaterialTheme.colorScheme.onTertiaryContainer
-                                        else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Text(hero, style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight(650), color = MaterialTheme.colorScheme.onSurface)
-                            }
-                            KgDeltaChip(
-                                text = deltaText,
-                                role = if (delta > 0.0) SignalRole.SUCCESS else SignalRole.NEUTRAL
-                            )
-                        }
-
-                        if (isNonTestingPhase && allTimeForHero != null && !blockBestIsAllTimeBest) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            HorizontalDivider(thickness = 1.dp, color = CardHairline)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = "All-time — same lift",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "vs all-time best ${formatSignedKg(allTimeForHero.deltaKg)}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2
-                            )
-                        }
-
-                        val otherBlockPRs = remember(summary, hero) {
-                            summary.blockLiftDeltas.filter { it.deltaKg > 0.0 && it.name != hero }
-                        }
-                        if (isNonTestingPhase && otherBlockPRs.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            HorizontalDivider(thickness = 1.dp, color = CardHairline)
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Text(
-                                text = otherBlockPRs.size.let { n ->
-                                    val block = activePeriodization?.blockType?.displayName ?: "block"
-                                    if (n == 1) "Another $block PR" else "$n more $block PRs"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            otherBlockPRs.forEachIndexed { index, lift ->
-                                if (index > 0) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    HorizontalDivider(color = CardHairline)
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                } else {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = lift.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 2,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    KgDeltaChip(
-                                        text = formatSignedKg(lift.deltaKg),
-                                        role = SignalRole.SUCCESS
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    RecordsCard(
+                        summary = summary,
+                        hero = heroName,
+                        delta = heroDelta,
+                        isNonTestingPhase = isNonTestingPhase,
+                        activePeriodization = activePeriodization
+                    )
                 } else if (summary.totalCompletedSets > 0) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -687,7 +550,67 @@ fun PostSessionFlashScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun StatTile(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    unit: String? = null,
+    footnote: String? = null
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = CardShape,
+        border = if (LocalIsDarkTheme.current ?: isSystemInDarkTheme()) {
+            null
+        } else {
+            BorderStroke(1.dp, CardHairline)
+        },
+        shadowElevation = CardShadowElevation,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.displayMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                if (unit != null) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = unit,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(bottom = 4.dp)
+                    )
+                }
+            }
+            if (footnote != null) {
+                Text(
+                    text = footnote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
             }
         }
     }
-
+}

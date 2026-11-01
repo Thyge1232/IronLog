@@ -1,15 +1,15 @@
 package com.example.mymenuapp.ui.screens.training.log
 
+import com.example.mymenuapp.data.local.ProgramDao.WorkoutDayWithSlots
+import com.example.mymenuapp.data.models.ExerciseSlot
+import com.example.mymenuapp.data.models.ProgramTemplate
+import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.data.repository.AnalyticsRepository
 import com.example.mymenuapp.data.repository.LoggingRepository
 import com.example.mymenuapp.data.repository.MuscleGroupTargetRepository
 import com.example.mymenuapp.data.repository.TrainingProgramRepository
 import com.example.mymenuapp.data.repository.UserPreferences
 import com.example.mymenuapp.data.repository.UserPreferencesRepository
-import com.example.mymenuapp.data.local.ProgramDao.WorkoutDayWithSlots
-import com.example.mymenuapp.data.models.ExerciseSlot
-import com.example.mymenuapp.data.models.ProgramTemplate
-import com.example.mymenuapp.data.models.WorkoutDayTemplate
 import com.example.mymenuapp.domain.BlockType
 import com.example.mymenuapp.domain.RotationRange
 import com.example.mymenuapp.domain.TimeSource
@@ -17,6 +17,8 @@ import com.example.mymenuapp.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineScope
@@ -29,8 +31,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
-import java.time.LocalDate
-import java.util.concurrent.ConcurrentHashMap
 
 /** The observer's error path; the ViewModel itself cannot reach it, so the class is built directly. */
 class WorkoutSessionObserversTest {
@@ -287,28 +287,18 @@ class WorkoutSessionObserversTest {
         every { analyticsRepository.getMuscleVolume(any(), any()) } returns flowOf(emptyList())
 
         val nextDay = day.plusDays(1)
-        val (observers, _) = createObservers(state, reactiveToday = reactiveToday, refreshToday = {
-            reactiveToday.value = nextDay
-        })
+        val (observers, _) = createObservers(state, reactiveToday = reactiveToday)
         observers.start()
         settle()
 
-        // Rollover condition: previous was day, now is nextDay; state was on day
-        val previous = reactiveToday.value
         reactiveToday.value = nextDay
-        if (reactiveToday.value != previous) {
-            state.value = if (state.value.currentPageDate == previous) state.value.copy(currentPageDate = reactiveToday.value) else state.value
-        }
+        settle()
         assertEquals(nextDay, state.value.currentPageDate)
 
         // But if lifter had navigated to a historical day, rollover does not disturb their view
         state.value = state.value.copy(currentPageDate = day.minusDays(5))
-        val day3 = nextDay.plusDays(1)
-        reactiveToday.value = day3
-        val prev2 = nextDay
-        if (reactiveToday.value != prev2) {
-            state.value = if (state.value.currentPageDate == prev2) state.value.copy(currentPageDate = reactiveToday.value) else state.value
-        }
+        reactiveToday.value = nextDay.plusDays(1)
+        settle()
         assertEquals(day.minusDays(5), state.value.currentPageDate)
     }
 }
