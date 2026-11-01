@@ -2,6 +2,7 @@ package com.example.mymenuapp.ui.screens.training.exercises.library
 
 import com.example.mymenuapp.ui.components.LocalBottomBarPadding
 import androidx.compose.ui.platform.LocalView
+import androidx.navigation.NavController
 import androidx.navigation.findNavController
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -107,6 +108,7 @@ fun ExerciseLibraryScreen(
     onConsumeSavedExercise: () -> Unit = {},
     hasPendingSavedResult: () -> Boolean = { false },
     onOpenSettings: () -> Unit = {},
+    navController: NavController? = null,
     viewModel: ExerciseLibraryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -128,7 +130,7 @@ fun ExerciseLibraryScreen(
     val fabExpanded by rememberCollapsingFabExpandedState(listState)
 
     val view = LocalView.current
-    val effectiveNavController = remember(view) {
+    val effectiveNavController = navController ?: remember(view) {
         try {
             view.findNavController()
         } catch (_: Exception) {

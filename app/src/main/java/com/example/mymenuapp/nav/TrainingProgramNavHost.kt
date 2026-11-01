@@ -224,7 +224,8 @@ fun TrainingProgramNavHost(
                 },
                 onAddExerciseClick = {
                     navController.navigate(Screen.EditExercise(exerciseId = -1L))
-                }
+                },
+                navController = navController
             )
         }
         composable<Screen.EditExercise> { backStackEntry ->
@@ -232,6 +233,7 @@ fun TrainingProgramNavHost(
             EditExerciseScreen(
                 exerciseId = route.exerciseId,
                 onBack = { navController.popBackStack() },
+                navController = navController,
                 onSaved = { name ->
                     if (route.exerciseId == -1L) {
                         navController.previousBackStackEntry
