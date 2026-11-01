@@ -71,7 +71,8 @@ class ExerciseLibraryViewModelTest {
         exercises: List<ExerciseWithMeta>,
         favoriteIds: Set<Long> = emptySet(),
         rawSets: List<RawPrSet> = emptyList(),
-        exercisesFlow: Flow<List<ExerciseWithMeta>> = flowOf(exercises)
+        exercisesFlow: Flow<List<ExerciseWithMeta>> = flowOf(exercises),
+        savedStateHandle: SavedStateHandle = SavedStateHandle()
     ) {
         every { exerciseRepository.allExercisesWithPerformance } returns exercisesFlow
         coEvery { analyticsRepository.getRawPrSetsForExercises(any()) } returns rawSets
@@ -83,7 +84,8 @@ class ExerciseLibraryViewModelTest {
             analyticsRepository,
             userPrefsRepository,
             testDispatcher,
-            testDispatcher
+            testDispatcher,
+            savedStateHandle
         )
     }
 
@@ -456,7 +458,7 @@ class ExerciseLibraryViewModelTest {
             viewModel.toggleSelectionMode(true)
             viewModel.toggleExerciseSelection(1L)
 
-            viewModel.prepareCreateWhileSelecting()
+            viewModel.onCreatedExerciseResult(2L)
             flow.value = flow.value + meta(2L, "Leg Press", muscle = MuscleGroup.QUADS)
             advanceUntilIdle()
 
@@ -472,8 +474,7 @@ class ExerciseLibraryViewModelTest {
             advanceUntilIdle()
             viewModel.toggleSelectionMode(true)
 
-            viewModel.prepareCreateWhileSelecting()
-            viewModel.cancelPendingCreate()
+            viewModel.onCreatedExerciseResult(null)
             flow.value = flow.value + meta(2L, "Leg Press", muscle = MuscleGroup.QUADS)
             advanceUntilIdle()
 
@@ -489,8 +490,7 @@ class ExerciseLibraryViewModelTest {
             advanceUntilIdle()
             viewModel.toggleSelectionMode(true)
 
-            // Skærmen kalder ikke cancelPendingCreate, når editoren sendte saved_exercise_name tilbage.
-            viewModel.prepareCreateWhileSelecting()
+            viewModel.onReturnedFromCreate(2L)
             advanceUntilIdle()
             flow.value = flow.value + meta(2L, "Leg Press", muscle = MuscleGroup.QUADS)
             advanceUntilIdle()
@@ -506,11 +506,44 @@ class ExerciseLibraryViewModelTest {
             backgroundScope.launch { viewModel.uiState.collect {} }
             advanceUntilIdle()
 
-            viewModel.prepareCreateWhileSelecting()
+            viewModel.onCreatedExerciseResult(2L)
             flow.value = flow.value + meta(2L, "Leg Press", muscle = MuscleGroup.QUADS)
             advanceUntilIdle()
 
             assertTrue(viewModel.selectedIds.value.isEmpty())
+        }
+
+    // CACHE-06
+    @Test
+    fun `an existing duplicate updated while in selection mode is auto-selected`() =
+        runTest(testDispatcher) {
+            val flow = MutableStateFlow(listOf(meta(1L, "Squat", muscle = MuscleGroup.QUADS)))
+            setUp(emptyList(), exercisesFlow = flow)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+            viewModel.toggleSelectionMode(true)
+
+            viewModel.onCreatedExerciseResult(1L)
+            advanceUntilIdle()
+
+            assertEquals(setOf(1L), viewModel.selectedIds.value)
+        }
+
+    // CACHE-06
+    @Test
+    fun `created_exercise_id via savedStateHandle is auto-selected in selection mode`() =
+        runTest(testDispatcher) {
+            val flow = MutableStateFlow(listOf(meta(1L, "Squat", muscle = MuscleGroup.QUADS)))
+            val handle = SavedStateHandle(mapOf("selection_mode" to true))
+            setUp(emptyList(), exercisesFlow = flow, savedStateHandle = handle)
+            backgroundScope.launch { viewModel.uiState.collect {} }
+            advanceUntilIdle()
+
+            handle["created_exercise_id"] = 2L
+            advanceUntilIdle()
+
+            assertEquals(setOf(2L), viewModel.selectedIds.value)
+            assertNull(handle.get<Long>("created_exercise_id"))
         }
 
     @Test

@@ -48,6 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.navigation.NavController
+import androidx.navigation.findNavController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -102,6 +105,7 @@ fun EditExerciseScreen(
     exerciseId: Long,
     onBack: () -> Unit,
     onSaved: (name: String) -> Unit,
+    navController: NavController? = null,
     viewModel: EditExerciseViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -115,9 +119,21 @@ fun EditExerciseScreen(
     val showRequirement = formIncomplete && !uiState.isLoading
     val canDelete = !uiState.isLoading && exerciseId != -1L
 
+    val view = LocalView.current
+    val effectiveNavController = navController ?: remember(view) {
+        try {
+            view.findNavController()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     LaunchedEffect(exerciseId) { viewModel.loadExercise(exerciseId) }
     LaunchedEffect(uiState.isSaved) {
         if (uiState.isSaved) {
+            uiState.savedExerciseId?.let { savedId ->
+                effectiveNavController?.previousBackStackEntry?.savedStateHandle?.set("created_exercise_id", savedId)
+            }
             haptic.perform(TouchRole.COMMIT)
             onSaved(uiState.name.trim().ifBlank { "Exercise" })
         }
