@@ -129,11 +129,13 @@ class VolumeCockpitScreenshotTest {
     }
 
     @Test
-    fun `the cockpit shows the inline periodization panel and no planned against target card`() {
+    fun `the cockpit shows the selected week as one line and no planned against target card`() {
         setContent(dark = false)
         compose.waitForIdle()
 
-        compose.onNodeWithText("Now: Accumulation, Week 3 of 4", useUnmergedTree = true).assertExists()
+        // #116: den valgte uges tal på én linje; panelets "Now: …"-række er væk.
+        compose.onNodeWithText("×1.40 · RPE 7.5 · 3 × 85%", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Now: ", substring = true, useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithText("Planned / target", useUnmergedTree = true).assertDoesNotExist()
     }
 
